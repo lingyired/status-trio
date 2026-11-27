@@ -296,6 +296,25 @@ final class LegacyChargeLimitServiceTests: XCTestCase {
         XCTAssertEqual(executor.writes.count, before)
     }
 
+    func testCancelReAppliesTheRequestedLimitAfterAChargedBattery() {
+        let executor = siliconPairExecutor(0x00, 0x00)
+        let service = makeService(
+            executor, battery: FakeBatterySource(level: 100), isIntel: false
+        )
+        service.setLegacyChargeLimit(85, expectedLimit: nil, ownerID: testOwner) { _ in }
+        XCTAssertEqual(executor.readKey("CH0B"), Data([2]), "100% is above 85 → inhibit")
+
+        service.legacyChargeToFullOnce(ownerID: testOwner) { _ in }
+        XCTAssertEqual(executor.readKey("CH0B"), Data([0]), "Full charge allows charging")
+
+        var result: SMLegacyChargeLimitWriteReply?
+        service.cancelLegacyChargeToFull(ownerID: testOwner) { result = $0 }
+        XCTAssertEqual(result?.succeeded, true)
+        // Cancelling re-imposes the previously set 85% ceiling, not 100%.
+        XCTAssertEqual(executor.readKey("CH0B"), Data([2]))
+        XCTAssertEqual(executor.readKey("CH0C"), Data([2]))
+    }
+
     func testFullChargeDoesNotOverwriteAnExternalCeiling() {
         let executor = intelExecutor(90)
         let service = makeService(executor)
