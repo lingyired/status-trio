@@ -387,7 +387,7 @@ final class LegacyChargeLimitControllerTests: XCTestCase {
         controller.stop()
     }
 
-    func testTemporaryFullSurvivesAFullBatteryWithinTheDeadline() async {
+    func testTemporaryFullEndsAtAFullBatteryEvenWithinTheDeadline() async {
         let client = FakeLegacyClient()
         let controller = makeController(client: client)
         let batteries = PassthroughSubject<BatteryStatus, Never>()
@@ -397,10 +397,10 @@ final class LegacyChargeLimitControllerTests: XCTestCase {
         _ = await controller.chargeToFullOnce()
         batteries.send(battery(99))
         batteries.send(battery(100))
-        // The 24h deadline, not a full battery, ends the override now.
-        try? await Task.sleep(for: .milliseconds(150))
-        XCTAssertEqual(client.cancelCalls, 0)
-        XCTAssertEqual(controller.status, .temporarilyChargingToFull)
+        // Reaching 100% ends the override even though the 24h deadline is still
+        // in the future; the held ceiling is re-applied.
+        await waitUntil { client.cancelCalls == 1 }
+        XCTAssertEqual(controller.status, .holding(at: 85))
         XCTAssertEqual(client.setLimitCalls.map(\.limit), [85])
         controller.stop()
     }

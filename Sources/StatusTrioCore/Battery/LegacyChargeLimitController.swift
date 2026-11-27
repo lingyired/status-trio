@@ -155,18 +155,20 @@ final class LegacyChargeLimitController: ObservableObject {
 
     func handleBattery(level: Int, isOnAC: Bool) async {
         lastBatteryLevel = level
-        // A temporary full charge ends when it expires (24h from the toggle) or,
-        // for older records without a deadline, when the battery is full. The
-        // held ceiling is then re-applied; ordinary events never interrupt it.
+        // A temporary full charge ends when the battery is full, when the 24h
+        // deadline expires, or when the session disappeared. Reaching 100% must
+        // end it even though a deadline exists; otherwise the button stays
+        // "cancel" for the whole 24h at a full battery.
         if status == .temporarilyChargingToFull {
-            let ended: Bool
+            let reachedFull =
+                !LegacyChargeLimitEngine.temporaryFullShouldContinue(batteryLevel: level)
+            let deadlinePassed: Bool
             if let until = session?.temporaryFullUntil {
-                ended = Date() >= until
-            } else if let session {
-                ended = !LegacyChargeLimitEngine.temporaryFullShouldContinue(batteryLevel: level)
+                deadlinePassed = Date() >= until
             } else {
-                ended = true
+                deadlinePassed = false
             }
+            let ended = session == nil || reachedFull || deadlinePassed
             if ended { _ = await cancelChargeToFull() }
             updateSleepAssertion(level: level, isOnAC: isOnAC)
             return
