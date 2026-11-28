@@ -577,27 +577,28 @@ final class HardwareMetricsServiceTests: XCTestCase {
 
 
 
-    func testPanelDemandUsesConfiguredCadence() async {
+    func testCollectorCadenceIsSharedByEveryDemand() async {
         let clock = Clock()
         let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date }, reader: { _, _ in .empty })
-        service.panelCadenceProvider = { _ in 5 }
+        service.cadenceProvider = { _ in 5 }
         service.begin(.panel, metrics: [.networkDownload])
-        XCTAssertEqual(service.currentTickIntervalForTesting, 5, "panel-open cadence is configurable")
+        XCTAssertEqual(service.currentTickIntervalForTesting, 5)
         service.begin(.menuBarArc, metrics: [.networkDownload])
-        XCTAssertEqual(service.currentTickIntervalForTesting, 1, "a second consumer keeps the fast cadence")
+        XCTAssertEqual(service.currentTickIntervalForTesting, 5,
+                       "a second consumer shares the collector cadence instead of speeding it up")
         service.end(.menuBarArc)
         XCTAssertEqual(service.currentTickIntervalForTesting, 5)
         service.stopAll()
     }
 
-    func testBackgroundDemandUsesConfiguredCadence() async {
+    func testBackgroundDemandSharesTheCollectorCadence() async {
         let clock = Clock()
         let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date }, reader: { _, _ in .empty })
-        service.backgroundCadenceProvider = { _ in 30 }
+        service.cadenceProvider = { _ in 30 }
         service.begin(.background, metrics: [.networkDownload])
         XCTAssertEqual(service.currentTickIntervalForTesting, 30)
         service.begin(.panel, metrics: [.networkDownload])
-        XCTAssertEqual(service.currentTickIntervalForTesting, 1, "an open panel overrides background cadence")
+        XCTAssertEqual(service.currentTickIntervalForTesting, 30)
         service.end(.panel)
         XCTAssertEqual(service.currentTickIntervalForTesting, 30)
         service.stopAll()
@@ -679,25 +680,29 @@ final class HardwareMetricsServiceTests: XCTestCase {
         let recorder = Recorder()
         let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date },
                                              reader: recorder.countingReader(usage: 10))
-        service.panelCadenceProvider = { _ in 5 }
+        service.cadenceProvider = { collector in
+            switch collector {
+            case .cpuUsage: return 2
+            case .diskThroughput: return 5
+            case .temperature: return 3
+            default: return 1
+            }
+        }
         service.begin(.menuBarArc, metrics: [.cpuUsage])
         service.begin(.dock, metrics: [.cpuUsage])
         service.begin(.panel, metrics: [.cpuUsage, .diskRead, .diskWrite])
 
         XCTAssertEqual(service.intervalForTesting(.cpuUsage), 2,
-                       "a 2 s icon consumer keeps the shared CPU metric fast")
+                       "CPU follows its configured collector cadence")
         XCTAssertEqual(service.intervalForTesting(.diskRead), 5,
-                       "disk is only read by the 5 s panel")
+                       "disk follows its own collector cadence")
         XCTAssertEqual(service.currentTickIntervalForTesting, 2)
         service.stopAll()
 
-        // A slow panel sensor that no icon needs stays at the panel cadence even
-        // while an unrelated fast metric is also demanded.
-        service.panelCadenceProvider = { _ in 3 }
         service.begin(.panel, metrics: [.cpuTemperature])
         service.begin(.menuBarCenter, metrics: [.networkDownload])
         XCTAssertEqual(service.intervalForTesting(.cpuTemperature), 4,
-                       "a 3 s panel cannot push a 4 s sensor faster")
+                       "a 3 s preference never pushes a 4 s sensor faster than its floor")
         XCTAssertEqual(service.intervalForTesting(.networkDownload), 1)
         service.stopAll()
     }

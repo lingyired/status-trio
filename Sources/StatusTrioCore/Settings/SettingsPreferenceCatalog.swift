@@ -75,13 +75,13 @@ enum SettingsPreferenceCatalog {
     /// fold it into the group settings instead of reporting it as unknown.
     private static let legacyPanelRefreshKey = "hardwarePanelRefreshSeconds"
 
-    private static let refreshGroupStorageKeys: [(group: HardwareRefreshGroup, key: String)] = [
+    private static let refreshGroupStorageKeys: [(collector: CollectionCollector, key: String)] = [
         (.cpuUsage, "hardwareCPUUsageRefreshSeconds"),
         (.gpuUsage, "hardwareGPUUsageRefreshSeconds"),
         (.memory, "hardwareMemoryRefreshSeconds"),
         (.network, "hardwareNetworkRefreshSeconds"),
         (.temperature, "hardwareTemperatureRefreshSeconds"),
-        (.disk, "hardwareDiskRefreshSeconds"),
+        (.diskThroughput, "hardwareDiskRefreshSeconds"),
     ]
 
     /// Seeds each group the document does not set explicitly, clamped to the
@@ -98,7 +98,9 @@ enum SettingsPreferenceCatalog {
             return ["Invalid preference; using default: \(legacyPanelRefreshKey)"]
         }
         for entry in refreshGroupStorageKeys where existing[entry.key] == nil {
-            let seeded = min(max(rounded, entry.group.defaultSeconds), 8)
+            let seeded = entry.collector.cadenceOptions.first(where: {
+                $0 >= max(rounded, entry.collector.defaultSeconds)
+            }) ?? entry.collector.defaultSeconds
             result[entry.key] = .number(Double(seeded))
         }
         return []
@@ -256,17 +258,21 @@ enum SettingsPreferenceCatalog {
             boolean("hardwareBackgroundHistoryEnabled", \.hardwareBackgroundHistoryEnabled,
                     default: SettingsStore.defaultHardwareBackgroundHistoryEnabled),
             integer("hardwareCPUUsageRefreshSeconds", \.hardwareCPUUsageRefreshSeconds,
-                    default: HardwareRefreshGroup.cpuUsage.defaultSeconds, range: 2...8),
+                    default: CollectionCollector.cpuUsage.defaultSeconds, range: 2...30),
             integer("hardwareGPUUsageRefreshSeconds", \.hardwareGPUUsageRefreshSeconds,
-                    default: HardwareRefreshGroup.gpuUsage.defaultSeconds, range: 2...8),
+                    default: CollectionCollector.gpuUsage.defaultSeconds, range: 2...30),
             integer("hardwareMemoryRefreshSeconds", \.hardwareMemoryRefreshSeconds,
-                    default: HardwareRefreshGroup.memory.defaultSeconds, range: 2...8),
+                    default: CollectionCollector.memory.defaultSeconds, range: 2...30),
             integer("hardwareNetworkRefreshSeconds", \.hardwareNetworkRefreshSeconds,
-                    default: HardwareRefreshGroup.network.defaultSeconds, range: 1...8),
+                    default: CollectionCollector.network.defaultSeconds, range: 1...30),
             integer("hardwareTemperatureRefreshSeconds", \.hardwareTemperatureRefreshSeconds,
-                    default: HardwareRefreshGroup.temperature.defaultSeconds, range: 4...8),
+                    default: CollectionCollector.temperature.defaultSeconds, range: 4...30),
             integer("hardwareDiskRefreshSeconds", \.hardwareDiskRefreshSeconds,
-                    default: HardwareRefreshGroup.disk.defaultSeconds, range: 1...8),
+                    default: CollectionCollector.diskThroughput.defaultSeconds, range: 1...30),
+            integer("hardwareCPUFrequencyRefreshSeconds", \.hardwareCPUFrequencyRefreshSeconds,
+                    default: CollectionCollector.cpuFrequency.defaultSeconds, range: 2...30),
+            integer("hardwareDiskCapacityRefreshSeconds", \.hardwareDiskCapacityRefreshSeconds,
+                    default: CollectionCollector.diskCapacity.defaultSeconds, range: 10...300),
             integer("hardwareTopAppsRefreshSeconds", \.hardwareTopAppsRefreshSeconds,
                     default: SettingsStore.defaultHardwareTopAppsRefreshSeconds, range: 1...30),
             integer("hardwareHistoryWindowMinutes", \.hardwareHistoryWindowMinutes,
@@ -575,6 +581,9 @@ enum SettingsPreferenceCatalog {
 
     private static var menuBarInstancesPreference: Preference {
         let encoder = JSONEncoder()
+        // The value is compared and exported as text, so key order must be
+        // stable across processes; JSONEncoder does not promise that by default.
+        encoder.outputFormatting = [.sortedKeys]
         let decoder = JSONDecoder()
         func encode(_ config: MenuBarInstancesConfiguration) -> Value {
             guard let data = try? encoder.encode(config), let text = String(data: data, encoding: .utf8) else {

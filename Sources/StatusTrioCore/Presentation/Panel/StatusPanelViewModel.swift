@@ -1262,23 +1262,10 @@ final class StatusPanelViewModel: ObservableObject {
         let detailAllowed = sectionOn || (isInstanceDetailOnly && detailKind != nil)
         let summaryVisible = popoverOpen && sectionOn && isSummaryVisible
         let detailVisible = popoverOpen && detailAllowed && detailKind != nil
-        // Per-group panel cadence: a metric is sampled at the fastest of all
-        // active consumers, so icons stay fast and a panel-only metric slows to
-        // its group's setting.
-        store.hardwareMetrics.panelCadenceProvider = { [settings] group in
-            TimeInterval(settings.hardwareRefreshSeconds(for: group))
-        }
-        // Same cadences drive the panel's display throttle: the physical sample
-        // stays shared, but the panel only adopts a group's latest value once
-        // that group's cadence has elapsed.
-        store.hardwareMetrics.observable.panelDisplayCadence = { [settings] group in
-            TimeInterval(settings.hardwareRefreshSeconds(for: group))
-        }
         // Only the visible detail page pays for its structured payload and the
         // per-page expensive work (frequency for CPU, session totals for network).
         store.hardwareMetrics.setDetailDemand(detailVisible ? detailKind : nil)
-        // The top-app list uses its own cadence so it never outruns the panel and
-        // can be tuned independently of the card refresh.
+        // The top-app list has its own preference and per-list floors.
         store.topApps.minimumIntervalSeconds =
             TimeInterval(topAppsSeconds ?? settings.hardwareTopAppsRefreshSeconds)
         store.topApps.setDemand(detailVisible && showsHardwareTopApps ? detailKind?.topAppMetric : nil)

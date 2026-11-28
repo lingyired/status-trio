@@ -24,15 +24,6 @@ final class HardwareMonitorObservable: ObservableObject {
     /// Last measured (valued) sample per metric, retained across close/stale so
     /// the panel can show the previous reading instead of flashing an em dash.
     private var lastKnown: [HardwareMetricID: HardwareMetricSample] = [:]
-    /// Panel-facing throttle state. The physical sampler stays live (`stored`) so
-    /// icons keep their fast cadence; the panel reads a copy that only adopts a
-    /// group's latest values once that group's cadence has elapsed ("到点取最近
-    /// 样本"). Disabled (all zero) means the panel copy tracks live.
-    private var panelStored: HardwareMetricsSnapshot
-    private var panelLastEmit: [HardwareRefreshGroup: Date] = [:]
-    /// Cadence the panel view should adopt each group at, in seconds. Zero
-    /// disables throttling for that group. Set from settings by the view model.
-    var panelDisplayCadence: @MainActor (HardwareRefreshGroup) -> TimeInterval = { _ in 0 }
     private let snapshotSubject = PassthroughSubject<HardwareMetricsSnapshot, Never>()
     /// Panel-session history of the primary hardware metrics, kept to the
     /// largest selectable detail window (5 minutes). The detail page trims its
@@ -46,18 +37,16 @@ final class HardwareMonitorObservable: ObservableObject {
 
     init(snapshot: HardwareMetricsSnapshot = .empty) {
         self.stored = snapshot
-        self.panelStored = snapshot
     }
 
     var snapshot: HardwareMetricsSnapshot { stored }
 
-    /// Panel-facing snapshot: the live samples filtered down to each group's
-    /// configured cadence. Icons keep reading `snapshot` at full speed.
-    var panelSnapshot: HardwareMetricsSnapshot { panelStored }
+    /// The panel reads the live snapshot now that display throttling is gone.
+    var panelSnapshot: HardwareMetricsSnapshot { stored }
 
     /// Summary variant of `panelSnapshot`, filling missing summary values from
     /// the retained last reading exactly like `summarySnapshot`.
-    var panelSummarySnapshot: HardwareMetricsSnapshot { summarySnapshot(filling: panelStored, at: Date()) }
+    var panelSummarySnapshot: HardwareMetricsSnapshot { summarySnapshot(at: Date()) }
 
     /// Snapshot for the status-panel summary: fills any missing/valued-less
     /// summary metric from the retained last reading (marked stale/dimmed), so a
@@ -98,62 +87,10 @@ final class HardwareMonitorObservable: ObservableObject {
             if let value = sample.value, value.isFinite { lastKnown[id] = sample }
         }
         if next != stored {
+            objectWillChange.send()
             stored = next
             snapshotSubject.send(next)
             recordHistory(from: next)
-        }
-        // Panel-facing copy: adopt each group's latest values only when that
-        // group's cadence has elapsed, so a slow panel does not redraw on every
-        // fast icon sample. Icons read `stored`/`snapshotPublisher` above and are
-        // never delayed by this.
-        let panelNext = throttledPanelSnapshot(from: next, now: now)
-        if panelNext != panelStored {
-            objectWillChange.send()
-            panelStored = panelNext
-        }
-    }
-
-    /// Applies the per-group display cadence, returning the panel copy with due
-    /// groups refreshed from `live` ("到点取最近样本") and others carried over.
-    private func throttledPanelSnapshot(from live: HardwareMetricsSnapshot,
-                                        now: Date) -> HardwareMetricsSnapshot {
-        var merged = panelStored
-        for group in HardwareRefreshGroup.allCases {
-            let cadence = panelDisplayCadence(group)
-            if cadence > 0, let last = panelLastEmit[group],
-               now.timeIntervalSince(last) < cadence {
-                continue
-            }
-            panelLastEmit[group] = now
-            Self.merge(group: group, from: live, into: &merged)
-        }
-        return merged
-    }
-
-    /// Copies one group's sampled values and its structured detail fields from a
-    /// live snapshot into a target snapshot.
-    private static func merge(group: HardwareRefreshGroup,
-                              from live: HardwareMetricsSnapshot,
-                              into target: inout HardwareMetricsSnapshot) {
-        for (id, sample) in live.samples where HardwareRefreshGroup.group(for: id) == group {
-            target.samples[id] = sample
-        }
-        switch group {
-        case .cpuUsage:
-            target.cpuDetail = live.cpuDetail
-            target.cpuFrequency = live.cpuFrequency
-        case .gpuUsage:
-            target.gpuDetail = live.gpuDetail
-        case .memory:
-            target.memoryDetail = live.memoryDetail
-            target.memoryPressure = live.memoryPressure
-        case .network:
-            target.networkDetail = live.networkDetail
-        case .disk:
-            target.diskDetail = live.diskDetail
-            target.diskVolumes = live.diskVolumes
-        case .temperature:
-            target.fanCount = live.fanCount
         }
     }
 
@@ -201,14 +138,11 @@ final class HardwareMonitorObservable: ObservableObject {
         guard next != stored else { return }
         objectWillChange.send()
         stored = next
-        panelStored = panelStored.expiring(at: now)
         snapshotSubject.send(next)
     }
 
     func clear() {
         historyRows.removeAll()
-        panelStored = .empty
-        panelLastEmit.removeAll()
         guard stored != .empty else { return }
         objectWillChange.send()
         stored = .empty
@@ -222,7 +156,6 @@ final class HardwareMonitorObservable: ObservableObject {
         var changed = false
         for id in ids {
             if stored.samples.removeValue(forKey: id) != nil { changed = true }
-            panelStored.samples.removeValue(forKey: id)
             if lastKnown.removeValue(forKey: id) != nil { changed = true }
         }
         guard changed else { return }
@@ -234,7 +167,6 @@ final class HardwareMonitorObservable: ObservableObject {
     func clearCPUFrequency(now: Date) {
         guard stored.cpuFrequency != nil else { return }
         stored.cpuFrequency = nil
-        panelStored.cpuFrequency = nil
         objectWillChange.send()
         snapshotSubject.send(stored)
     }
@@ -247,12 +179,10 @@ final class HardwareMonitorObservable: ObservableObject {
         var changed = false
         if ids.contains(.memoryPressure), stored.memoryPressure != nil {
             stored.memoryPressure = nil
-            panelStored.memoryPressure = nil
             changed = true
         }
         for id in ids {
             if stored.samples.removeValue(forKey: id) != nil { changed = true }
-            panelStored.samples.removeValue(forKey: id)
         }
         for id in ids {
             guard var known = lastKnown[id] else { continue }
@@ -266,9 +196,8 @@ final class HardwareMonitorObservable: ObservableObject {
 
     /// Drops every detail payload that does not belong to the page now on screen,
     /// so switching pages cannot show another page's stale per-core/breakdown data.
-    /// Both snapshots are cleared: the panel renders `panelStored`, so clearing
-    /// only the live copy would leave a previous page's payload to be shown as
-    /// cached data (it has no freshness expiry of its own) until the next merge.
+    /// Only the live snapshot exists now; clearing it drops the previous page's
+    /// payload so it cannot be shown as cached data until the next merge.
     func clearDetailPayloads(except kind: HardwareDetailKind?) {
         func clear(in snapshot: inout HardwareMetricsSnapshot) -> Bool {
             var didChange = false
@@ -285,15 +214,14 @@ final class HardwareMonitorObservable: ObservableObject {
             return didChange
         }
         let liveChanged = clear(in: &stored)
-        let panelChanged = clear(in: &panelStored)
-        guard liveChanged || panelChanged else { return }
+        guard liveChanged else { return }
         objectWillChange.send()
-        if liveChanged { snapshotSubject.send(stored) }
+        snapshotSubject.send(stored)
     }
 }
 
-/// One demand-driven schedule shared by all hardware consumers. Only `.panel`
-/// is used in this feature; other surfaces reserve an independent demand ID.
+/// One schedule shared by all hardware consumers. Every consumer of a metric
+/// reads the same sample; the collector cadence comes from Settings.
 /// Physical reads run on HardwareSampler's utility serial queue, never here.
 @MainActor
 final class HardwareMetricsService: ObservableObject {
@@ -303,14 +231,13 @@ final class HardwareMetricsService: ObservableObject {
         case background
     }
 
-    /// Background cadence per group (0 = metric default). Only consulted when
-    /// the background demand is a consumer, so an open panel or a fast icon
-    /// still refreshes at the fastest effective cadence. Set from settings.
-    var backgroundCadenceProvider: @MainActor (HardwareRefreshGroup) -> TimeInterval = { _ in 0 }
-    /// Panel-open cadence per group (0 = metric default). Applied only when the
-    /// panel is a consumer, so icon/dock consumers keep their own fast needs; a
-    /// metric's effective interval is the fastest of all active consumers.
-    var panelCadenceProvider: @MainActor (HardwareRefreshGroup) -> TimeInterval = { _ in 0 }
+    /// Configured cadence per collector. Injected by AppEnvironment from
+    /// SettingsStore; zero means "use the metric's immutable floor".
+    var cadenceProvider: @MainActor (CollectionCollector) -> TimeInterval = { _ in 0 }
+
+    /// Hardware collectors with at least one demanded metric. Published so the
+    /// Settings page can show running/paused without registering a demand.
+    @Published private(set) var activeCollectors: Set<CollectionCollector> = []
 
     /// Master switch for CPU/GPU temperature sampling. When false, temperature
     /// IDs are removed from every demand set so no SMC or HID temperature read
@@ -331,6 +258,7 @@ final class HardwareMetricsService: ObservableObject {
                 forcedIDs.formUnion(requestedIDs)
             }
             pruneSnapshot()
+            updateActiveCollectors()
             if isRunning, !isAsleep { refreshIfNeeded(forceFamilies: []) }
         }
     }
@@ -458,6 +386,7 @@ final class HardwareMetricsService: ObservableObject {
         guard demands[demand] != metrics else { return }
         let previous = requestedIDs
         demands[demand] = metrics
+        updateActiveCollectors()
         generation &+= 1
         syncTemperatureDemand()
         let removed = previous.subtracting(requestedIDs)
@@ -482,6 +411,7 @@ final class HardwareMetricsService: ObservableObject {
 
     func end(_ demand: Demand) {
         guard demands.removeValue(forKey: demand) != nil else { return }
+        updateActiveCollectors()
         generation &+= 1
         syncTemperatureDemand()
         if demands.isEmpty {
@@ -495,6 +425,7 @@ final class HardwareMetricsService: ObservableObject {
 
     func stopAll() {
         demands.removeAll()
+        updateActiveCollectors()
         generation &+= 1
         syncTemperatureDemand()
         stopLoop()
@@ -578,7 +509,57 @@ final class HardwareMetricsService: ObservableObject {
             let last = lastRead[id] ?? current
             return last.addingTimeInterval(interval(for: id)).timeIntervalSince(current)
         }.min() ?? 2
-        return min(max(soonest, 0.05), 30)
+        return min(max(soonest, 0.05), 3600)
+    }
+
+    /// Recomputes due times after a cadence change and issues one read for the
+    /// metrics that are now due. Batch preset writes are coalesced by the caller.
+    func cadenceDidChange() {
+        guard isRunning, !isAsleep else { return }
+        forcedIDs.formUnion(requestedIDs)
+        refreshIfNeeded(forceFamilies: [])
+        restartLoopAfterRead()
+    }
+
+    func consumerLabels(for collector: CollectionCollector) -> [CollectionConsumer] {
+        func owns(_ demand: Demand) -> Bool {
+            guard let metrics = demands[demand] else { return false }
+            return metrics.contains(where: { collector.owns($0) })
+        }
+        var labels: [CollectionConsumer] = []
+        if owns(.menuBarArc) { labels.append(.icon) }
+        if owns(.dock) { labels.append(.dock) }
+        if owns(.menuBarCenter) { labels.append(.menuBar) }
+        if owns(.panel) { labels.append(.panel) }
+        if owns(.background) { labels.append(.background) }
+        return labels
+    }
+
+    func lastSampleDate(for collector: CollectionCollector) -> Date? {
+        collector.hardwareMetrics
+            .compactMap { observable.snapshot.samples[$0]?.sampledAt }
+            .max()
+    }
+
+    private func updateActiveCollectors() {
+        let ids = requestedIDs
+        var next = Set<CollectionCollector>()
+        for collector in CollectionCollector.hardwareCollectors
+        where ids.contains(where: { collector.owns($0) }) {
+            next.insert(collector)
+        }
+        if next != activeCollectors {
+            activeCollectors = next
+        }
+    }
+
+    private func applyFreshnessWindows(to snapshot: inout HardwareMetricsSnapshot) {
+        for (id, var sample) in snapshot.samples {
+            guard let collector = CollectionCollector.collector(for: id) else { continue }
+            let cadence = max(interval(for: id), cadenceProvider(collector))
+            sample.freshnessWindow = max(8, cadence * 1.25 + 2)
+            snapshot.samples[id] = sample
+        }
     }
 
     func refreshIfNeeded(forceFamilies: Set<HardwareMetricFamily>) {
@@ -684,6 +665,7 @@ final class HardwareMetricsService: ObservableObject {
             if let detail = snapshot.networkDetail { merged.networkDetail = detail }
             if let detail = snapshot.diskDetail { merged.diskDetail = detail }
             if let volumes = snapshot.diskVolumes { merged.diskVolumes = volumes }
+            self.applyFreshnessWindows(to: &merged)
             self.observable.update(merged, now: self.now())
             self.refreshIfNeeded(forceFamilies: [])
             self.restartLoopAfterRead()
@@ -718,29 +700,13 @@ final class HardwareMetricsService: ObservableObject {
         return ids.map(interval(for:)).min() ?? 2
     }
 
-    /// A metric is read as often as its most demanding active consumer needs it.
-    /// A slow panel therefore never drags an icon's fast metric slower, and a
-    /// fast icon never speeds up a metric only the slow panel asked for.
+    /// A metric is read at its collector's configured cadence, never faster
+    /// than the metric's own floor.
     private func interval(for id: HardwareMetricID) -> TimeInterval {
         let base = defaultMetricInterval(for: id)
-        guard let group = HardwareRefreshGroup.group(for: id) else { return base }
-        var result: TimeInterval?
-        for (demand, metrics) in demands {
-            let owns = metrics.contains(id)
-                || (Self.isFanMetric(id) && metrics.contains(where: Self.isFanMetric))
-            guard owns else { continue }
-            let cadence: TimeInterval
-            switch demand {
-            case .panel: cadence = panelCadenceProvider(group)
-            case .background: cadence = backgroundCadenceProvider(group)
-            default: cadence = 0
-            }
-            // A consumer's cadence can slow a metric down but never speed it
-            // past its own floor: a 1 s panel must not drive a 4 s sensor at 1 s.
-            let candidate = cadence > 0 ? max(base, cadence) : base
-            result = min(result ?? candidate, candidate)
-        }
-        return max(0.2, result ?? base)
+        guard let collector = CollectionCollector.collector(for: id) else { return base }
+        let configured = cadenceProvider(collector)
+        return max(base, configured)
     }
 
     private static func isFanMetric(_ id: HardwareMetricID) -> Bool {

@@ -73,7 +73,9 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "hardware.network.downloadCapMbps",
         "hardware.network.uploadCapMbps",
         "hardware.refresh.cpuUsage",
+        "hardware.refresh.cpuFrequency",
         "hardware.refresh.disk",
+        "hardware.refresh.diskCapacity",
         "hardware.refresh.gpuUsage",
         "hardware.refresh.memory",
         "hardware.refresh.network",
@@ -187,6 +189,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.hardwareBackgroundHistoryEnabled)
         case "hardware.refresh.cpuUsage":
             return .number(Double(store.hardwareCPUUsageRefreshSeconds))
+        case "hardware.refresh.cpuFrequency":
+            return .number(Double(store.hardwareCPUFrequencyRefreshSeconds))
+        case "hardware.refresh.diskCapacity":
+            return .number(Double(store.hardwareDiskCapacityRefreshSeconds))
         case "hardware.refresh.gpuUsage":
             return .number(Double(store.hardwareGPUUsageRefreshSeconds))
         case "hardware.refresh.memory":
@@ -468,6 +474,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if let number = Self.number(value) { store.hardwareTemperatureRefreshSeconds = Int(number) }
         case "hardware.refresh.disk":
             if let number = Self.number(value) { store.hardwareDiskRefreshSeconds = Int(number) }
+        case "hardware.refresh.cpuFrequency":
+            if let number = Self.number(value) { store.hardwareCPUFrequencyRefreshSeconds = Int(number) }
+        case "hardware.refresh.diskCapacity":
+            if let number = Self.number(value) { store.hardwareDiskCapacityRefreshSeconds = Int(number) }
         case "hardware.topApps.refreshSeconds":
             if let number = Self.number(value) { store.hardwareTopAppsRefreshSeconds = Int(number) }
         case "hardware.history.windowMinutes":

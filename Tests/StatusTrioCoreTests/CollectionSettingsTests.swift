@@ -1,0 +1,99 @@
+import Foundation
+import XCTest
+@testable import StatusTrioCore
+
+@MainActor
+final class CollectionSettingsTests: XCTestCase {
+    private func makeStore() -> (SettingsStore, UserDefaults, String) {
+        let name = "CollectionSettingsTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        return (store, defaults, name)
+    }
+
+    func testDefaultsResolveToBalanced() {
+        let (store, defaults, name) = makeStore()
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(store.currentSamplingPreset, .balanced)
+    }
+
+    func testApplyingPresetWritesEveryValue() {
+        let (store, defaults, name) = makeStore()
+        defer { defaults.removePersistentDomain(forName: name) }
+        store.applySamplingProfile(.eco)
+        XCTAssertEqual(store.currentSamplingPreset, .eco)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuUsage), 5)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuFrequency), 10)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .diskCapacity), 60)
+        XCTAssertEqual(store.refreshIntervalOnBatterySeconds, 30)
+        XCTAssertEqual(store.refreshIntervalOnPowerSeconds, 30)
+        XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 5)
+        XCTAssertEqual(store.highEnergyAppsRefreshIntervalSeconds, 30)
+
+        store.applySamplingProfile(.responsive)
+        XCTAssertEqual(store.currentSamplingPreset, .responsive)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuFrequency), 2)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .diskCapacity), 10)
+    }
+
+    func testSingleEditBecomesCustom() {
+        let (store, defaults, name) = makeStore()
+        defer { defaults.removePersistentDomain(forName: name) }
+        store.setHardwareCadenceSeconds(10, for: .network)
+        XCTAssertNil(store.currentSamplingPreset)
+        store.applySamplingProfile(.balanced)
+        XCTAssertEqual(store.currentSamplingPreset, .balanced)
+    }
+
+    func testNewKeysDefaultAndPersist() {
+        let (store, defaults, name) = makeStore()
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(store.hardwareCPUFrequencyRefreshSeconds, 5)
+        XCTAssertEqual(store.hardwareDiskCapacityRefreshSeconds, 15)
+        store.hardwareCPUFrequencyRefreshSeconds = 10
+        store.hardwareDiskCapacityRefreshSeconds = 60
+        XCTAssertEqual(
+            defaults.integer(forKey: SettingsStore.hardwareCPUFrequencyRefreshSecondsDefaultsKey),
+            10
+        )
+        XCTAssertEqual(
+            defaults.integer(forKey: SettingsStore.hardwareDiskCapacityRefreshSecondsDefaultsKey),
+            60
+        )
+    }
+
+    func testSlowSampleKeepsItsFreshnessWindow() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var sample = HardwareMetricSample(
+            value: 42, unit: .percent, sampledAt: start,
+            source: .mach, availability: .measured)
+        sample.freshnessWindow = 40
+        XCTAssertTrue(sample.isFresh(at: start.addingTimeInterval(30)))
+        XCTAssertFalse(sample.isFresh(at: start.addingTimeInterval(41)))
+        XCTAssertEqual(sample.expiring(at: start.addingTimeInterval(30)).availability, .measured)
+        XCTAssertEqual(sample.expiring(at: start.addingTimeInterval(41)).availability, .stale)
+    }
+
+    func testCollectorCadenceFloorsAtMetricMinimum() async {
+        let clock = CollectionTestClock()
+        let service = HardwareMetricsService(
+            automaticScheduling: false,
+            now: { clock.date },
+            reader: { _, _ in .empty }
+        )
+        service.cadenceProvider = { _ in 3 }
+        service.begin(.panel, metrics: [.cpuTemperature])
+        XCTAssertEqual(service.currentTickIntervalForTesting, 4,
+                       "temperature never reads faster than its 4 s floor")
+        service.stopAll()
+    }
+}
+
+private final class CollectionTestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = Date(timeIntervalSince1970: 1_700_000_000)
+    var date: Date {
+        get { lock.lock(); defer { lock.unlock() }; return stored }
+        set { lock.lock(); stored = newValue; lock.unlock() }
+    }
+}

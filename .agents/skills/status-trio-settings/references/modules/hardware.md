@@ -10,12 +10,14 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `hardware.metricColors` | 硬件指标颜色 | `map` | — | hardwareMonitorMetricColorsV1 |
 | `hardware.network.downloadCapMbps` | 下载速度上限（Mbps） | `number` | — | hardwareDownloadCapMbps |
 | `hardware.network.uploadCapMbps` | 上传速度上限（Mbps） | `number` | — | hardwareUploadCapMbps |
-| `hardware.refresh.cpuUsage` | CPU 占用刷新频率（秒） | `integer` | — | hardwareCPUUsageRefreshSeconds |
-| `hardware.refresh.disk` | 磁盘刷新频率（秒） | `integer` | — | hardwareDiskRefreshSeconds |
-| `hardware.refresh.gpuUsage` | GPU 占用刷新频率（秒） | `integer` | — | hardwareGPUUsageRefreshSeconds |
-| `hardware.refresh.memory` | 内存刷新频率（秒） | `integer` | — | hardwareMemoryRefreshSeconds |
-| `hardware.refresh.network` | 网络刷新频率（秒） | `integer` | — | hardwareNetworkRefreshSeconds |
-| `hardware.refresh.temperature` | 温度刷新频率（秒） | `integer` | — | hardwareTemperatureRefreshSeconds |
+| `hardware.refresh.cpuFrequency` | CPU 频率采集频率（秒） | `integer` | — | hardwareCPUFrequencyRefreshSeconds |
+| `hardware.refresh.cpuUsage` | CPU 占用采集频率（秒） | `integer` | — | hardwareCPUUsageRefreshSeconds |
+| `hardware.refresh.disk` | 磁盘读写采集频率（秒） | `integer` | — | hardwareDiskRefreshSeconds |
+| `hardware.refresh.diskCapacity` | 磁盘容量采集频率（秒） | `integer` | — | hardwareDiskCapacityRefreshSeconds |
+| `hardware.refresh.gpuUsage` | GPU 占用采集频率（秒） | `integer` | — | hardwareGPUUsageRefreshSeconds |
+| `hardware.refresh.memory` | 内存采集频率（秒） | `integer` | — | hardwareMemoryRefreshSeconds |
+| `hardware.refresh.network` | 网络采集频率（秒） | `integer` | — | hardwareNetworkRefreshSeconds |
+| `hardware.refresh.temperature` | 温度采集频率（秒） | `integer` | — | hardwareTemperatureRefreshSeconds |
 | `hardware.ring.memoryDisplayMode` | 内存环显示模式 | `enumeration` | — | memoryRingDisplayModeV1 |
 | `hardware.ring.ssdDisplayMode` | SSD 环显示模式 | `enumeration` | — | ssdRingDisplayModeV1 |
 | `hardware.rings.enabled` | 显示硬件圆环 | `boolean` | true | showsHardwareRings |

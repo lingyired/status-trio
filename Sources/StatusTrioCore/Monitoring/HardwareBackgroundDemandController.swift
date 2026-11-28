@@ -71,9 +71,6 @@ final class HardwareBackgroundDemandController {
         guard isStarted else { return }
         let sectionOn = settings.enabledPopupSections.contains(.hardwareMonitor)
         let panelOpen = store.isPopoverVisible
-        store.hardwareMetrics.backgroundCadenceProvider = { [settings] group in
-            TimeInterval(settings.hardwareRefreshSeconds(for: group))
-        }
         guard sectionOn, !panelOpen, settings.hardwareBackgroundHistoryEnabled else {
             store.hardwareMetrics.end(.background)
             return

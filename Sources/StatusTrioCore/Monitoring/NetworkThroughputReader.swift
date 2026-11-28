@@ -25,7 +25,7 @@ struct InterfaceByteTotals: Equatable, Sendable {
 /// spike; instead the baseline is rebuilt and one sample reads as collecting.
 final class NetworkThroughputReader: @unchecked Sendable {
     private static let minimumInterval: TimeInterval = 0.2
-    private static let maximumInterval: TimeInterval = 15
+    private static let maximumInterval: TimeInterval = 45
     private static let virtualPrefixes = [
         "utun", "ipsec", "ppp", "awdl", "llw", "gif", "stf", "bridge",
         "ap", "vnic", "tap", "tun", "lo",

@@ -333,6 +333,18 @@ final class AppEnvironment {
     /// it here covers the background and menu-bar demands even while the panel is
     /// closed; the panel view model only mirrors the setting for rendering.
     private func startHardwareSamplingSettings() {
+        store.hardwareMetrics.cadenceProvider = { [weak self] collector in
+            guard let settings = self?.settings else { return 0 }
+            return TimeInterval(settings.hardwareCadenceSeconds(for: collector))
+        }
+        // Batch preset writes fire many published properties; coalesce them into
+        // one reschedule so applying a preset cannot trigger a burst of reads.
+        settings.samplingCadencePublisher
+            .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
+            .sink { [weak self] in
+                self?.store.hardwareMetrics.cadenceDidChange()
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
         applyHardwareSamplingSettings(
             temperatureEnabled: settings.hardwareTemperatureMonitoringEnabled,
             cpuRingCenterContent: settings.cpuRingCenterContent)

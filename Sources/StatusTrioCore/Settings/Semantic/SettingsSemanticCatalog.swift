@@ -360,61 +360,79 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.cpuUsage", "CPU 占用刷新频率（秒）", "hardware", .integer, "面板上 CPU 占用指标多久刷新一次。") { d in
-            d.uiPath = "设置 › 监控 › 面板更新频率"
-            d.range = SettingsNumericRange(min: 2, max: 8)
+        pref("hardware.refresh.cpuUsage", "CPU 占用采集频率（秒）", "hardware", .integer, "CPU 占用采集器的读取间隔；图标、菜单栏和面板共用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
             d.unit = "s"
             d.storageKey = "hardwareCPUUsageRefreshSeconds"
             d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.gpuUsage", "GPU 占用刷新频率（秒）", "hardware", .integer, "面板上 GPU 占用指标多久刷新一次。") { d in
-            d.uiPath = "设置 › 监控 › 面板更新频率"
-            d.range = SettingsNumericRange(min: 2, max: 8)
+        pref("hardware.refresh.gpuUsage", "GPU 占用采集频率（秒）", "hardware", .integer, "GPU 占用采集器的读取间隔；图标、菜单栏和面板共用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
             d.unit = "s"
             d.storageKey = "hardwareGPUUsageRefreshSeconds"
             d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.memory", "内存刷新频率（秒）", "hardware", .integer, "面板上内存指标多久刷新一次。") { d in
-            d.uiPath = "设置 › 监控 › 面板更新频率"
-            d.range = SettingsNumericRange(min: 2, max: 8)
+        pref("hardware.refresh.memory", "内存采集频率（秒）", "hardware", .integer, "内存采集器的读取间隔；图标、菜单栏和面板共用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
             d.unit = "s"
             d.storageKey = "hardwareMemoryRefreshSeconds"
             d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.network", "网络刷新频率（秒）", "hardware", .integer, "面板上网络速度指标多久刷新一次。") { d in
-            d.uiPath = "设置 › 监控 › 面板更新频率"
-            d.range = SettingsNumericRange(min: 1, max: 8)
+        pref("hardware.refresh.network", "网络采集频率（秒）", "hardware", .integer, "网络采集器的读取间隔；图标、菜单栏和面板共用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 1, max: 30)
             d.unit = "s"
             d.storageKey = "hardwareNetworkRefreshSeconds"
             d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.temperature", "温度刷新频率（秒）", "hardware", .integer, "面板上温度指标多久刷新一次。") { d in
-            d.uiPath = "设置 › 监控 › 面板更新频率"
-            d.range = SettingsNumericRange(min: 4, max: 8)
+        pref("hardware.refresh.temperature", "温度采集频率（秒）", "hardware", .integer, "温度与风扇采集器的读取间隔；图标、菜单栏和面板共用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 4, max: 30)
             d.unit = "s"
             d.storageKey = "hardwareTemperatureRefreshSeconds"
             d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.disk", "磁盘刷新频率（秒）", "hardware", .integer, "面板上磁盘读写指标多久刷新一次。") { d in
-            d.uiPath = "设置 › 监控 › 面板更新频率"
-            d.range = SettingsNumericRange(min: 1, max: 8)
+        pref("hardware.refresh.disk", "磁盘读写采集频率（秒）", "hardware", .integer, "磁盘读写采集器的读取间隔；图标、菜单栏和面板共用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 1, max: 30)
             d.unit = "s"
             d.storageKey = "hardwareDiskRefreshSeconds"
             d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.topApps.refreshSeconds", "高占用应用刷新频率（秒）", "hardware", .integer, "详情页底部高占用应用列表多久刷新一次；内存列表受自身 6 秒下限限制。") { d in
+        pref("hardware.refresh.cpuFrequency", "CPU 频率采集频率（秒）", "hardware", .integer, "CPU 频率采集器的读取间隔；只在有使用方时读取。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareCPUFrequencyRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.diskCapacity", "磁盘容量采集频率（秒）", "hardware", .integer, "磁盘容量采集器的读取间隔；容量变化慢，默认 15 秒。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 10, max: 300)
+            d.unit = "s"
+            d.storageKey = "hardwareDiskCapacityRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.topApps.refreshSeconds", "高占用应用刷新频率（秒）", "hardware", .integer, "详情页底部高占用应用列表的偏好值；GPU 最少 1 秒、CPU/网络最少 2 秒、内存最少 6 秒。") { d in
             d.uiPath = "设置 › 监控 › 高占用应用刷新频率"
             d.range = SettingsNumericRange(min: 1, max: 30)
             d.unit = "s"

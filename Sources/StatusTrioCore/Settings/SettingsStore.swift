@@ -263,6 +263,8 @@ final class SettingsStore: ObservableObject {
     static let hardwareNetworkRefreshSecondsDefaultsKey = "hardwareNetworkRefreshSeconds"
     static let hardwareTemperatureRefreshSecondsDefaultsKey = "hardwareTemperatureRefreshSeconds"
     static let hardwareDiskRefreshSecondsDefaultsKey = "hardwareDiskRefreshSeconds"
+    static let hardwareCPUFrequencyRefreshSecondsDefaultsKey = "hardwareCPUFrequencyRefreshSeconds"
+    static let hardwareDiskCapacityRefreshSecondsDefaultsKey = "hardwareDiskCapacityRefreshSeconds"
     static let hardwareTopAppsRefreshSecondsDefaultsKey = "hardwareTopAppsRefreshSeconds"
     static let hardwareHistoryWindowMinutesDefaultsKey = "hardwareHistoryWindowMinutes"
     static let showsHardwareTopAppsDefaultsKey = "showsHardwareTopApps"
@@ -1443,71 +1445,91 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// Per-group panel/background refresh cadence in whole seconds; each is one
-    /// of its group's shipped options (its metric floor … 8 s). A slower value
-    /// only slows the panel-side consumer; icons keep their own fast cadence.
-    @Published var hardwareCPUUsageRefreshSeconds: Int = HardwareRefreshGroup.cpuUsage.defaultSeconds {
+    /// Per-collector hardware cadence in whole seconds. Every consumer of a
+    /// collector shares this value; the sampler resolves a metric's cadence
+    /// through `CollectionCollector.collector(for:)`.
+    @Published var hardwareCPUUsageRefreshSeconds: Int = CollectionCollector.cpuUsage.defaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.cpuUsage.options.contains(hardwareCPUUsageRefreshSeconds) else {
-                hardwareCPUUsageRefreshSeconds = HardwareRefreshGroup.cpuUsage.defaultSeconds
+            guard CollectionCollector.cpuUsage.cadenceOptions.contains(hardwareCPUUsageRefreshSeconds) else {
+                hardwareCPUUsageRefreshSeconds = CollectionCollector.cpuUsage.defaultSeconds
                 return
             }
             defaults.set(hardwareCPUUsageRefreshSeconds, forKey: Self.hardwareCPUUsageRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareGPUUsageRefreshSeconds: Int = HardwareRefreshGroup.gpuUsage.defaultSeconds {
+    @Published var hardwareGPUUsageRefreshSeconds: Int = CollectionCollector.gpuUsage.defaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.gpuUsage.options.contains(hardwareGPUUsageRefreshSeconds) else {
-                hardwareGPUUsageRefreshSeconds = HardwareRefreshGroup.gpuUsage.defaultSeconds
+            guard CollectionCollector.gpuUsage.cadenceOptions.contains(hardwareGPUUsageRefreshSeconds) else {
+                hardwareGPUUsageRefreshSeconds = CollectionCollector.gpuUsage.defaultSeconds
                 return
             }
             defaults.set(hardwareGPUUsageRefreshSeconds, forKey: Self.hardwareGPUUsageRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareMemoryRefreshSeconds: Int = HardwareRefreshGroup.memory.defaultSeconds {
+    @Published var hardwareMemoryRefreshSeconds: Int = CollectionCollector.memory.defaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.memory.options.contains(hardwareMemoryRefreshSeconds) else {
-                hardwareMemoryRefreshSeconds = HardwareRefreshGroup.memory.defaultSeconds
+            guard CollectionCollector.memory.cadenceOptions.contains(hardwareMemoryRefreshSeconds) else {
+                hardwareMemoryRefreshSeconds = CollectionCollector.memory.defaultSeconds
                 return
             }
             defaults.set(hardwareMemoryRefreshSeconds, forKey: Self.hardwareMemoryRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareNetworkRefreshSeconds: Int = HardwareRefreshGroup.network.defaultSeconds {
+    @Published var hardwareNetworkRefreshSeconds: Int = CollectionCollector.network.defaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.network.options.contains(hardwareNetworkRefreshSeconds) else {
-                hardwareNetworkRefreshSeconds = HardwareRefreshGroup.network.defaultSeconds
+            guard CollectionCollector.network.cadenceOptions.contains(hardwareNetworkRefreshSeconds) else {
+                hardwareNetworkRefreshSeconds = CollectionCollector.network.defaultSeconds
                 return
             }
             defaults.set(hardwareNetworkRefreshSeconds, forKey: Self.hardwareNetworkRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareTemperatureRefreshSeconds: Int = HardwareRefreshGroup.temperature.defaultSeconds {
+    @Published var hardwareTemperatureRefreshSeconds: Int = CollectionCollector.temperature.defaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.temperature.options.contains(hardwareTemperatureRefreshSeconds) else {
-                hardwareTemperatureRefreshSeconds = HardwareRefreshGroup.temperature.defaultSeconds
+            guard CollectionCollector.temperature.cadenceOptions.contains(hardwareTemperatureRefreshSeconds) else {
+                hardwareTemperatureRefreshSeconds = CollectionCollector.temperature.defaultSeconds
                 return
             }
             defaults.set(hardwareTemperatureRefreshSeconds, forKey: Self.hardwareTemperatureRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareDiskRefreshSeconds: Int = HardwareRefreshGroup.disk.defaultSeconds {
+    @Published var hardwareDiskRefreshSeconds: Int = CollectionCollector.diskThroughput.defaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.disk.options.contains(hardwareDiskRefreshSeconds) else {
-                hardwareDiskRefreshSeconds = HardwareRefreshGroup.disk.defaultSeconds
+            guard CollectionCollector.diskThroughput.cadenceOptions.contains(hardwareDiskRefreshSeconds) else {
+                hardwareDiskRefreshSeconds = CollectionCollector.diskThroughput.defaultSeconds
                 return
             }
             defaults.set(hardwareDiskRefreshSeconds, forKey: Self.hardwareDiskRefreshSecondsDefaultsKey)
         }
     }
 
-    /// Cadence for the high-usage app list; one value drives every list and is
-    /// decoupled from the per-group panel card cadence.
+    @Published var hardwareCPUFrequencyRefreshSeconds: Int = CollectionCollector.cpuFrequency.defaultSeconds {
+        didSet {
+            guard CollectionCollector.cpuFrequency.cadenceOptions.contains(hardwareCPUFrequencyRefreshSeconds) else {
+                hardwareCPUFrequencyRefreshSeconds = CollectionCollector.cpuFrequency.defaultSeconds
+                return
+            }
+            defaults.set(hardwareCPUFrequencyRefreshSeconds, forKey: Self.hardwareCPUFrequencyRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareDiskCapacityRefreshSeconds: Int = CollectionCollector.diskCapacity.defaultSeconds {
+        didSet {
+            guard CollectionCollector.diskCapacity.cadenceOptions.contains(hardwareDiskCapacityRefreshSeconds) else {
+                hardwareDiskCapacityRefreshSeconds = CollectionCollector.diskCapacity.defaultSeconds
+                return
+            }
+            defaults.set(hardwareDiskCapacityRefreshSeconds, forKey: Self.hardwareDiskCapacityRefreshSecondsDefaultsKey)
+        }
+    }
+
+    /// Cadence for the high-usage app list. This is a preference: each list
+    /// still enforces its own floor (GPU 1 s, CPU/network 2 s, memory 6 s).
     @Published var hardwareTopAppsRefreshSeconds: Int = SettingsStore.defaultHardwareTopAppsRefreshSeconds {
         didSet {
             guard Self.hardwareTopAppsRefreshOptions.contains(hardwareTopAppsRefreshSeconds) else {
@@ -1518,23 +1540,100 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// Convenience accessor for the current value of one group.
-    func hardwareRefreshSeconds(for group: HardwareRefreshGroup) -> Int {
-        switch group {
+    func hardwareCadenceSeconds(for collector: CollectionCollector) -> Int {
+        switch collector {
         case .cpuUsage: return hardwareCPUUsageRefreshSeconds
+        case .cpuFrequency: return hardwareCPUFrequencyRefreshSeconds
         case .gpuUsage: return hardwareGPUUsageRefreshSeconds
         case .memory: return hardwareMemoryRefreshSeconds
         case .network: return hardwareNetworkRefreshSeconds
+        case .diskThroughput: return hardwareDiskRefreshSeconds
+        case .diskCapacity: return hardwareDiskCapacityRefreshSeconds
         case .temperature: return hardwareTemperatureRefreshSeconds
-        case .disk: return hardwareDiskRefreshSeconds
+        case .topApps: return hardwareTopAppsRefreshSeconds
+        case .appEnergy: return Int(highEnergyAppsRefreshIntervalSeconds.rounded())
+        case .systemStatus: return Int(refreshIntervalOnBatterySeconds.rounded())
+        case .batteryDetails: return CollectionCollector.batteryDetails.defaultSeconds
         }
     }
 
-    /// Panel/background cadence for a sampled metric, or `nil` for metrics the
-    /// hardware sampler never reads.
-    func hardwarePanelCadence(for id: HardwareMetricID) -> TimeInterval? {
-        guard let group = HardwareRefreshGroup.group(for: id) else { return nil }
-        return TimeInterval(hardwareRefreshSeconds(for: group))
+    func setHardwareCadenceSeconds(_ seconds: Int, for collector: CollectionCollector) {
+        switch collector {
+        case .cpuUsage: hardwareCPUUsageRefreshSeconds = seconds
+        case .cpuFrequency: hardwareCPUFrequencyRefreshSeconds = seconds
+        case .gpuUsage: hardwareGPUUsageRefreshSeconds = seconds
+        case .memory: hardwareMemoryRefreshSeconds = seconds
+        case .network: hardwareNetworkRefreshSeconds = seconds
+        case .diskThroughput: hardwareDiskRefreshSeconds = seconds
+        case .diskCapacity: hardwareDiskCapacityRefreshSeconds = seconds
+        case .temperature: hardwareTemperatureRefreshSeconds = seconds
+        case .topApps: hardwareTopAppsRefreshSeconds = seconds
+        case .appEnergy: highEnergyAppsRefreshIntervalSeconds = Double(seconds)
+        case .systemStatus:
+            refreshIntervalOnBatterySeconds = Double(seconds)
+            refreshIntervalOnPowerSeconds = Double(seconds)
+        case .batteryDetails: break
+        }
+    }
+
+    /// The preset whose values match every user-editable cadence, or nil when
+    /// at least one value has been changed individually.
+    var currentSamplingPreset: CollectionPreset? {
+        CollectionPreset.allCases.first { preset in
+            let values = preset.values
+            guard values[.cpuUsage] == hardwareCPUUsageRefreshSeconds,
+                  values[.cpuFrequency] == hardwareCPUFrequencyRefreshSeconds,
+                  values[.gpuUsage] == hardwareGPUUsageRefreshSeconds,
+                  values[.memory] == hardwareMemoryRefreshSeconds,
+                  values[.network] == hardwareNetworkRefreshSeconds,
+                  values[.diskThroughput] == hardwareDiskRefreshSeconds,
+                  values[.diskCapacity] == hardwareDiskCapacityRefreshSeconds,
+                  values[.temperature] == hardwareTemperatureRefreshSeconds,
+                  values[.topApps] == hardwareTopAppsRefreshSeconds,
+                  values[.appEnergy] == Int(highEnergyAppsRefreshIntervalSeconds.rounded()),
+                  let system = values[.systemStatus]
+            else { return false }
+            return Int(refreshIntervalOnBatterySeconds.rounded()) == system
+                && Int(refreshIntervalOnPowerSeconds.rounded()) == system
+        }
+    }
+
+    /// Applies all values of a preset. The caller is responsible for asking the
+    /// sampler to reschedule once; `samplingCadencePublisher` coalesces the
+    /// individual property writes.
+    func applySamplingProfile(_ preset: CollectionPreset) {
+        let values = preset.values
+        for collector in CollectionCollector.hardwareCollectors {
+            if let value = values[collector] {
+                setHardwareCadenceSeconds(value, for: collector)
+            }
+        }
+        if let system = values[.systemStatus] {
+            refreshIntervalOnBatterySeconds = Double(system)
+            refreshIntervalOnPowerSeconds = Double(system)
+        }
+        if let topApps = values[.topApps] {
+            hardwareTopAppsRefreshSeconds = topApps
+        }
+        if let appEnergy = values[.appEnergy] {
+            highEnergyAppsRefreshIntervalSeconds = Double(appEnergy)
+        }
+    }
+
+    /// Coalesced signal for any cadence change. `AppEnvironment` debounces this
+    /// and asks the sampler to recompute once.
+    var samplingCadencePublisher: AnyPublisher<Void, Never> {
+        let merged: [AnyPublisher<Void, Never>] = [
+            $hardwareCPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareCPUFrequencyRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareGPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareMemoryRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareNetworkRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareTemperatureRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareDiskRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareDiskCapacityRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+        ]
+        return Publishers.MergeMany(merged).eraseToAnyPublisher()
     }
 
     /// How many minutes of hardware history the detail trend keeps. One of the
@@ -3574,31 +3673,41 @@ final class SettingsStore: ObservableObject {
             ?? Self.defaultHardwareTopAppsRefreshSeconds
         self.hardwareTopAppsRefreshSeconds = Self.hardwareTopAppsRefreshOptions.contains(storedTopApps)
             ? storedTopApps : Self.defaultHardwareTopAppsRefreshSeconds
-        // Per-group cadences. A legacy single panel interval seeds each group on
-        // first run so an existing user keeps their slower choice; otherwise the
-        // group default (its metric floor) applies.
+        // Per-collector cadences. A legacy single panel interval seeds each
+        // hardware collector on first run so an existing user keeps their slower
+        // choice; otherwise the collector default (its metric floor) applies.
         let legacyPanelSeconds = defaults.object(forKey: Self.hardwarePanelRefreshSecondsDefaultsKey) as? Int
-        func seedGroup(_ group: HardwareRefreshGroup, _ key: String) -> Int {
-            if let stored = defaults.object(forKey: key) as? Int, group.options.contains(stored) {
+        func seedCollector(_ collector: CollectionCollector, _ key: String) -> Int {
+            if let stored = defaults.object(forKey: key) as? Int,
+               collector.cadenceOptions.contains(stored) {
                 return stored
             }
-            if let legacyPanelSeconds, legacyPanelSeconds > group.defaultSeconds {
-                return min(max(legacyPanelSeconds, group.defaultSeconds), 8)
+            if let legacyPanelSeconds, legacyPanelSeconds > collector.defaultSeconds {
+                return collector.cadenceOptions.first(where: { $0 >= legacyPanelSeconds })
+                    ?? collector.defaultSeconds
             }
-            return group.defaultSeconds
+            return collector.defaultSeconds
         }
         self.hardwareCPUUsageRefreshSeconds =
-            seedGroup(.cpuUsage, Self.hardwareCPUUsageRefreshSecondsDefaultsKey)
+            seedCollector(.cpuUsage, Self.hardwareCPUUsageRefreshSecondsDefaultsKey)
         self.hardwareGPUUsageRefreshSeconds =
-            seedGroup(.gpuUsage, Self.hardwareGPUUsageRefreshSecondsDefaultsKey)
+            seedCollector(.gpuUsage, Self.hardwareGPUUsageRefreshSecondsDefaultsKey)
         self.hardwareMemoryRefreshSeconds =
-            seedGroup(.memory, Self.hardwareMemoryRefreshSecondsDefaultsKey)
+            seedCollector(.memory, Self.hardwareMemoryRefreshSecondsDefaultsKey)
         self.hardwareNetworkRefreshSeconds =
-            seedGroup(.network, Self.hardwareNetworkRefreshSecondsDefaultsKey)
+            seedCollector(.network, Self.hardwareNetworkRefreshSecondsDefaultsKey)
         self.hardwareTemperatureRefreshSeconds =
-            seedGroup(.temperature, Self.hardwareTemperatureRefreshSecondsDefaultsKey)
+            seedCollector(.temperature, Self.hardwareTemperatureRefreshSecondsDefaultsKey)
         self.hardwareDiskRefreshSeconds =
-            seedGroup(.disk, Self.hardwareDiskRefreshSecondsDefaultsKey)
+            seedCollector(.diskThroughput, Self.hardwareDiskRefreshSecondsDefaultsKey)
+        let storedCPUFrequency = defaults.object(forKey: Self.hardwareCPUFrequencyRefreshSecondsDefaultsKey) as? Int
+        self.hardwareCPUFrequencyRefreshSeconds =
+            storedCPUFrequency.flatMap { CollectionCollector.cpuFrequency.cadenceOptions.contains($0) ? $0 : nil }
+            ?? CollectionCollector.cpuFrequency.defaultSeconds
+        let storedDiskCapacity = defaults.object(forKey: Self.hardwareDiskCapacityRefreshSecondsDefaultsKey) as? Int
+        self.hardwareDiskCapacityRefreshSeconds =
+            storedDiskCapacity.flatMap { CollectionCollector.diskCapacity.cadenceOptions.contains($0) ? $0 : nil }
+            ?? CollectionCollector.diskCapacity.defaultSeconds
         let storedHistoryWindow = defaults.object(forKey: Self.hardwareHistoryWindowMinutesDefaultsKey) as? Int
             ?? Self.defaultHardwareHistoryWindowMinutes
         self.hardwareHistoryWindowMinutes = Self.hardwareHistoryWindowOptions.contains(storedHistoryWindow)

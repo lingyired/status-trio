@@ -21,6 +21,8 @@ final class SettingsStoreHardwareRefreshTests: XCTestCase {
             XCTAssertEqual(store.hardwareNetworkRefreshSeconds, 1)
             XCTAssertEqual(store.hardwareTemperatureRefreshSeconds, 4)
             XCTAssertEqual(store.hardwareDiskRefreshSeconds, 1)
+            XCTAssertEqual(store.hardwareCPUFrequencyRefreshSeconds, 5)
+            XCTAssertEqual(store.hardwareDiskCapacityRefreshSeconds, 15)
             XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
         }
     }
@@ -31,7 +33,7 @@ final class SettingsStoreHardwareRefreshTests: XCTestCase {
             XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 2)
             store.hardwareTemperatureRefreshSeconds = 2   // below 4 floor
             XCTAssertEqual(store.hardwareTemperatureRefreshSeconds, 4)
-            store.hardwareDiskRefreshSeconds = 9          // above 8 cap
+            store.hardwareDiskRefreshSeconds = 9          // not a shipped option
             XCTAssertEqual(store.hardwareDiskRefreshSeconds, 1)
             store.hardwareTopAppsRefreshSeconds = 0       // below 1
             XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
@@ -52,6 +54,8 @@ final class SettingsStoreHardwareRefreshTests: XCTestCase {
         XCTAssertEqual(store.hardwareNetworkRefreshSeconds, 6)
         XCTAssertEqual(store.hardwareTemperatureRefreshSeconds, 6)
         XCTAssertEqual(store.hardwareDiskRefreshSeconds, 6)
+        XCTAssertEqual(store.hardwareCPUFrequencyRefreshSeconds, 5)
+        XCTAssertEqual(store.hardwareDiskCapacityRefreshSeconds, 15)
     }
 
     func testLegacyDefaultLeavesGroupsAtTheirFloors() {
@@ -68,9 +72,9 @@ final class SettingsStoreHardwareRefreshTests: XCTestCase {
     func testCadenceHelpersReadCurrentValues() {
         withStore("helpers") { store, _ in
             store.hardwareNetworkRefreshSeconds = 5
-            XCTAssertEqual(store.hardwareRefreshSeconds(for: .network), 5)
-            XCTAssertEqual(store.hardwarePanelCadence(for: .networkDownload), 5)
-            XCTAssertNil(store.hardwarePanelCadence(for: .volume))
+            XCTAssertEqual(store.hardwareCadenceSeconds(for: .network), 5)
+            XCTAssertEqual(CollectionCollector.collector(for: .networkDownload), .network)
+            XCTAssertNil(CollectionCollector.collector(for: .volume))
         }
     }
 }

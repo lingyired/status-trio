@@ -85,13 +85,13 @@ final class HardwareMonitorPanelDemandTests: XCTestCase {
         fixture.store.setPopoverVisible(false)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertEqual(service.demands[.background], expectedBackground)
-        XCTAssertEqual(service.backgroundCadenceProvider(.cpuUsage),
-                       TimeInterval(fixture.settings.hardwareRefreshSeconds(for: .cpuUsage)))
+        XCTAssertEqual(fixture.settings.hardwareCadenceSeconds(for: .cpuUsage),
+                       fixture.settings.hardwareCPUUsageRefreshSeconds)
 
         fixture.settings.hardwareMemoryRefreshSeconds = 5
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        XCTAssertEqual(service.backgroundCadenceProvider(.memory), 5,
-                       "background history follows the per-group cadence")
+        XCTAssertEqual(fixture.settings.hardwareCadenceSeconds(for: .memory), 5,
+                       "background history follows the collector cadence")
 
         fixture.store.setPopoverVisible(true)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))

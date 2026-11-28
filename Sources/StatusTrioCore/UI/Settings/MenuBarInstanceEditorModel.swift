@@ -52,19 +52,12 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         persist()
     }
 
-    /// Refresh cadence for a metric in this instance, when it comes from the
-    /// hardware sampler. Snapshot metrics return nil.
+    /// Collection cadence for a metric in this instance, when it comes from a
+    /// hardware collector. Snapshot metrics return nil.
     func refreshSeconds(for metric: MenuBarMetricID) -> Int? {
         guard let hardware = MenuBarMetricRegistry.hardwareMetricID(for: metric),
-              let group = HardwareRefreshGroup.group(for: hardware) else { return nil }
-        switch group {
-        case .cpuUsage: return store.hardwareCPUUsageRefreshSeconds
-        case .gpuUsage: return store.hardwareGPUUsageRefreshSeconds
-        case .memory: return store.hardwareMemoryRefreshSeconds
-        case .network: return store.hardwareNetworkRefreshSeconds
-        case .temperature: return store.hardwareTemperatureRefreshSeconds
-        case .disk: return store.hardwareDiskRefreshSeconds
-        }
+              let collector = CollectionCollector.collector(for: hardware) else { return nil }
+        return store.hardwareCadenceSeconds(for: collector)
     }
 
     /// Representative data-source colour for a line, used by the colour well

@@ -339,3 +339,20 @@ These keys are still read for migration/data continuity but are **not** the auth
 | Setting | Storage key | Type | Semantic id | Transfer | Notes |
 |---|---|---|---|---|---|
 | `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | `menubar.instances` | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). |
+
+## Data collection cadence page (2026-11-29)
+
+Settings → 数据采集 owns every cadence. The 12 collectors are declared by
+`CollectionCollector`; eight hardware collectors store one integer per collector
+(`hardwareCPUFrequencyRefreshSeconds` and `hardwareDiskCapacityRefreshSeconds`
+are new, the other six reuse their pre-split keys). The same page also exposes
+the existing system-status pair (`refreshIntervalOnBatterySeconds` /
+`refreshIntervalOnPowerSeconds`), the top-apps preference
+(`hardwareTopAppsRefreshSeconds`), and the app-energy background interval
+(`highEnergyAppsRefreshIntervalSeconds`). Battery details stay on demand and
+show their fixed cadence.
+
+The preset row is derived, not stored: it matches all 12 values and falls back to
+“自定义” after any single edit. `SettingsPreferenceCatalog` exports the twelve
+values individually; it never exports the derived preset name.
+
