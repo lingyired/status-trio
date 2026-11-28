@@ -65,7 +65,7 @@ struct MenuBarRowCanvasView: View {
 
     @State private var isDropTargeted = false
     @State private var showingLeadingIconPicker = false
-    @State private var editingIconElementID: UUID?
+    @State private var editingDetailElementID: UUID?
 
     private var elements: [MenuBarElement] { model.elements(slot: slot) }
     private var line: MenuBarLine? {
@@ -241,33 +241,28 @@ struct MenuBarRowCanvasView: View {
             elementID: element.id
         )))
         .onTapGesture {
-            if case .icon = element.content {
-                selectedSlot = slot
-                selectedElementID = element.id
-                editingIconElementID = element.id
-            } else if selected {
-                selectedElementID = nil
-            } else {
-                selectedSlot = slot
-                selectedElementID = element.id
-            }
+            selectedSlot = slot
+            selectedElementID = element.id
+            editingDetailElementID = element.id
         }
         .popover(isPresented: Binding(
-            get: { editingIconElementID == element.id },
-            set: { if !$0 { editingIconElementID = nil } }
-        )) {
-            if case .icon(let icon) = element.content {
-                MenuBarLeadingIconPicker(
-                    spec: icon,
-                    localization: localization,
-                    onChange: { newIcon in
-                        if let newIcon {
-                            model.updateIcon(newIcon, elementID: element.id, slot: slot)
-                        }
-                    },
-                    titleKey: .menuBarEditorChooseIcon
-                )
+            get: { editingDetailElementID == element.id },
+            set: { presented in
+                if !presented {
+                    editingDetailElementID = nil
+                    if selectedElementID == element.id {
+                        selectedElementID = nil
+                    }
+                }
             }
+        )) {
+            MenuBarElementInspectorView(
+                model: model,
+                elementID: element.id,
+                slot: slot,
+                localization: localization,
+                selectedElementID: $selectedElementID
+            )
         }
         .contextMenu {
             Button(L(.menuBarEditorMoveLeft)) {
@@ -293,16 +288,9 @@ struct MenuBarRowCanvasView: View {
         .accessibilityLabel(label(for: element))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction {
-            if case .icon = element.content {
-                selectedSlot = slot
-                selectedElementID = element.id
-                editingIconElementID = element.id
-            } else if selected {
-                selectedElementID = nil
-            } else {
-                selectedSlot = slot
-                selectedElementID = element.id
-            }
+            selectedSlot = slot
+            selectedElementID = element.id
+            editingDetailElementID = element.id
         }
         .accessibilityAction(named: Text(L(.menuBarEditorMoveLeft))) {
             model.moveElement(id: element.id, to: index - 1, slot: slot)

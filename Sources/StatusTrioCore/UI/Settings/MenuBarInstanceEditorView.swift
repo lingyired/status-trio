@@ -4,10 +4,11 @@ import SwiftUI
 /// Edits the selected menu-bar instance.
 ///
 /// The editor is a normal Settings page column: the item's basics, its two
-/// rows, the selected element, and the line-level styling and interaction
-/// settings. The live preview stays pinned above the page. Nothing here
-/// depends on a separate palette column or an implicit "selected row"; every
-/// control says which instance and which row it edits.
+/// rows, and the line-level styling and interaction settings. Element editing
+/// opens in a popover from the element's chip, keeping the row itself compact.
+/// The live preview stays pinned above the page. Nothing here depends on a
+/// separate palette column or an implicit "selected row"; every control says
+/// which instance and which row it edits.
 struct MenuBarInstanceEditorView: View {
     @ObservedObject var model: MenuBarInstanceEditorModel
     let localization: Localization
@@ -82,11 +83,6 @@ struct MenuBarInstanceEditorView: View {
                 selectedElementID: $selectedElementID
             )
 
-            if selectedSlot == .top, let element = selectedElement(in: .top) {
-                SettingsDivider()
-                elementInspector(element)
-            }
-
             if model.instance.layoutMode.isDoubleLine {
                 SettingsDivider()
                 MenuBarRowCanvasView(
@@ -98,10 +94,6 @@ struct MenuBarInstanceEditorView: View {
                     selectedElementID: $selectedElementID
                 )
 
-                if selectedSlot == .bottom, let element = selectedElement(in: .bottom) {
-                    SettingsDivider()
-                    elementInspector(element)
-                }
             }
 
             if !refreshFrequencyText.isEmpty {
@@ -141,89 +133,6 @@ struct MenuBarInstanceEditorView: View {
             selectedSlot: $selectedSlot,
             selectedElementID: $selectedElementID
         )
-    }
-
-    private func elementInspector(_ element: MenuBarElement) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(L(.menuBarEditorSelectedElement))
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
-
-                Spacer(minLength: 8)
-
-                Button {
-                    selectedElementID = nil
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L(.commonCloseDetail))
-                .help(L(.commonCloseDetail))
-            }
-
-            switch element.content {
-            case .text:
-                TextField(L(.menuBarEditorText), text: Binding(
-                    get: {
-                        if case .text(let value) = element.content { return value }
-                        return ""
-                    },
-                    set: { model.updateText($0, elementID: element.id, slot: selectedSlot) }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel(L(.menuBarEditorText))
-
-            case .metric(let metric):
-                Text(localization.format(
-                    .menuBarEditorDataSourceFormat,
-                    L(MenuBarMetricRegistry.titleKey(for: metric))
-                ))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-
-            case .icon:
-                EmptyView()
-            }
-
-            SettingsDivider()
-
-            SettingsRow("paintpalette", title: L(.menuBarEditorColor)) {
-                elementColorControl(element)
-            }
-
-            elementActions(element)
-        }
-        .padding(.horizontal, SettingsMetrics.rowPaddingH)
-        .padding(.vertical, 10)
-    }
-
-    private func elementActions(_ element: MenuBarElement) -> some View {
-        let elements = model.elements(slot: selectedSlot)
-        let index = elements.firstIndex { $0.id == element.id } ?? 0
-        let selected = selectedElementID == element.id
-
-        return HStack(spacing: 8) {
-            Button(L(.menuBarEditorMoveLeft)) {
-                model.moveElement(id: element.id, to: index - 1, slot: selectedSlot)
-            }
-            .disabled(index == 0)
-
-            Button(L(.menuBarEditorMoveRight)) {
-                model.moveElement(id: element.id, to: index + 1, slot: selectedSlot)
-            }
-            .disabled(index >= elements.count - 1)
-
-            Spacer(minLength: 8)
-
-            Button(L(.menuBarEditorDelete), role: .destructive) {
-                model.removeElement(id: element.id, slot: selectedSlot)
-                if selected { selectedElementID = nil }
-            }
-        }
-        .controlSize(.small)
     }
 
     // MARK: - Row style
@@ -316,105 +225,6 @@ struct MenuBarInstanceEditorView: View {
         case .top: return model.instance.top
         case .bottom: return model.instance.bottom
         }
-    }
-
-    private func effectiveElementColor(_ element: MenuBarElement) -> LineColor {
-        element.color ?? currentLine?.color ?? .systemDefault
-    }
-
-    private func elementColorName(_ element: MenuBarElement) -> String {
-        switch effectiveElementColor(element) {
-        case .systemDefault:
-            return L(.menuBarEditorSystemDefault)
-        case .inheritSource:
-            return L(.menuBarEditorInherit)
-        case .fixed(let value):
-            if matches(value, red: 0.2, green: 0.45, blue: 1) { return L(.menuBarEditorFixedBlue) }
-            if matches(value, red: 0.2, green: 0.75, blue: 0.35) { return L(.menuBarEditorFixedGreen) }
-            if matches(value, red: 0.95, green: 0.25, blue: 0.2) { return L(.menuBarEditorFixedRed) }
-            return String(
-                format: "#%02X%02X%02X",
-                Int((value.red * 255).rounded()),
-                Int((value.green * 255).rounded()),
-                Int((value.blue * 255).rounded())
-            )
-        }
-    }
-
-    private func elementColorControl(_ element: MenuBarElement) -> some View {
-        HStack(spacing: 8) {
-            Menu {
-                Button(L(.menuBarEditorSystemDefault)) {
-                    setElementColor(.systemDefault, for: element)
-                }
-                if case .metric = element.content {
-                    Button(L(.menuBarEditorInherit)) {
-                        setElementColor(.inheritSource, for: element)
-                    }
-                }
-                Button(L(.menuBarEditorFixedBlue)) {
-                    setElementColor(.fixed(ColorValue(red: 0.2, green: 0.45, blue: 1)), for: element)
-                }
-                Button(L(.menuBarEditorFixedGreen)) {
-                    setElementColor(.fixed(ColorValue(red: 0.2, green: 0.75, blue: 0.35)), for: element)
-                }
-                Button(L(.menuBarEditorFixedRed)) {
-                    setElementColor(.fixed(ColorValue(red: 0.95, green: 0.25, blue: 0.2)), for: element)
-                }
-            } label: {
-                Text(elementColorName(element))
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .accessibilityLabel(L(.menuBarEditorColor))
-
-            ColorPicker(
-                "",
-                selection: elementCustomColorBinding(element),
-                supportsOpacity: false
-            )
-            .labelsHidden()
-            .frame(width: 36)
-            .accessibilityLabel(L(.menuBarEditorCustomColor))
-            .help(L(.menuBarEditorCustomColor))
-        }
-    }
-
-    private func setElementColor(_ color: LineColor, for element: MenuBarElement) {
-        model.setElementColor(color, elementID: element.id, slot: selectedSlot)
-    }
-
-    private func elementCustomColorBinding(_ element: MenuBarElement) -> Binding<Color> {
-        Binding(
-            get: { elementColorSwatch(element) },
-            set: { color in
-                let resolved = NSColor(color).usingColorSpace(.sRGB) ?? .systemBlue
-                setElementColor(.fixed(ColorValue(
-                    red: Double(resolved.redComponent),
-                    green: Double(resolved.greenComponent),
-                    blue: Double(resolved.blueComponent),
-                    alpha: Double(resolved.alphaComponent)
-                )), for: element)
-            }
-        )
-    }
-
-    private func elementColorSwatch(_ element: MenuBarElement) -> Color {
-        switch effectiveElementColor(element) {
-        case .systemDefault:
-            return Color(nsColor: .labelColor)
-        case .inheritSource:
-            if let value = model.dataSourceColor(for: element) {
-                return Color(red: value.red, green: value.green, blue: value.blue, opacity: value.alpha)
-            }
-            return Color.secondary.opacity(0.35)
-        case .fixed(let value):
-            return Color(red: value.red, green: value.green, blue: value.blue, opacity: value.alpha)
-        }
-    }
-
-    private func matches(_ value: ColorValue, red: Double, green: Double, blue: Double) -> Bool {
-        abs(value.red - red) < 0.01 && abs(value.green - green) < 0.01 && abs(value.blue - blue) < 0.01
     }
 
     // MARK: - Spacing and interaction
