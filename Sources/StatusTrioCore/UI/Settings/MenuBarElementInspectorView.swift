@@ -167,18 +167,34 @@ struct MenuBarElementInspectorView: View {
                 .fixedSize()
                 .accessibilityLabel(L(.menuBarEditorColor))
 
-                ColorPicker(
-                    "",
-                    selection: customColorBinding(for: element),
-                    supportsOpacity: false
-                )
-                .labelsHidden()
-                .frame(width: 34)
-                .accessibilityLabel(L(.menuBarEditorCustomColor))
-                .help(L(.menuBarEditorCustomColor))
-
                 Spacer(minLength: 0)
+
+                CompactColorWell(
+                    color: nsColor(for: element),
+                    accessibilityLabel: L(.menuBarEditorCustomColor),
+                    onChange: { color in
+                        let resolved = color.usingColorSpace(.sRGB) ?? .systemBlue
+                        setColor(.fixed(ColorValue(
+                            red: Double(resolved.redComponent),
+                            green: Double(resolved.greenComponent),
+                            blue: Double(resolved.blueComponent),
+                            alpha: Double(resolved.alphaComponent)
+                        )), for: element)
+                    }
+                )
+                .frame(width: 24, height: 20)
+                .help(L(.menuBarEditorCustomColor))
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.primary.opacity(0.055))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1)
+            )
         }
     }
 
@@ -263,32 +279,17 @@ struct MenuBarElementInspectorView: View {
         }
     }
 
-    private func customColorBinding(for element: MenuBarElement) -> Binding<Color> {
-        Binding(
-            get: { colorSwatch(for: element) },
-            set: { color in
-                let resolved = NSColor(color).usingColorSpace(.sRGB) ?? .systemBlue
-                setColor(.fixed(ColorValue(
-                    red: Double(resolved.redComponent),
-                    green: Double(resolved.greenComponent),
-                    blue: Double(resolved.blueComponent),
-                    alpha: Double(resolved.alphaComponent)
-                )), for: element)
-            }
-        )
-    }
-
-    private func colorSwatch(for element: MenuBarElement) -> Color {
+    private func nsColor(for element: MenuBarElement) -> NSColor {
         switch effectiveColor(for: element) {
         case .systemDefault:
-            return Color(nsColor: .labelColor)
+            return .labelColor
         case .inheritSource:
-            guard let value = model.dataSourceColor(for: element) else {
-                return Color.secondary.opacity(0.35)
+            if let value = model.dataSourceColor(for: element) {
+                return NSColor(red: value.red, green: value.green, blue: value.blue, alpha: value.alpha)
             }
-            return Color(red: value.red, green: value.green, blue: value.blue, opacity: value.alpha)
+            return .tertiaryLabelColor
         case .fixed(let value):
-            return Color(red: value.red, green: value.green, blue: value.blue, opacity: value.alpha)
+            return NSColor(red: value.red, green: value.green, blue: value.blue, alpha: value.alpha)
         }
     }
 
@@ -298,5 +299,51 @@ struct MenuBarElementInspectorView: View {
 
     private func matches(_ value: ColorValue, red: Double, green: Double, blue: Double) -> Bool {
         abs(value.red - red) < 0.01 && abs(value.green - green) < 0.01 && abs(value.blue - blue) < 0.01
+    }
+}
+
+
+/// `ColorPicker` draws a large, opaque capsule on macOS. A minimal
+/// `NSColorWell` keeps the custom-color affordance small enough to sit beside
+/// the mode menu without competing with it.
+private struct CompactColorWell: NSViewRepresentable {
+    let color: NSColor
+    let accessibilityLabel: String
+    let onChange: (NSColor) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onChange: onChange)
+    }
+
+    func makeNSView(context: Context) -> NSColorWell {
+        let well = NSColorWell()
+        well.colorWellStyle = .minimal
+        well.isContinuous = true
+        well.target = context.coordinator
+        well.action = #selector(Coordinator.colorChanged(_:))
+        well.setAccessibilityLabel(accessibilityLabel)
+        well.translatesAutoresizingMaskIntoConstraints = false
+        well.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        well.heightAnchor.constraint(equalToConstant: 20).isActive = true
+        return well
+    }
+
+    func updateNSView(_ well: NSColorWell, context: Context) {
+        well.color = color
+        well.setAccessibilityLabel(accessibilityLabel)
+        context.coordinator.onChange = onChange
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var onChange: (NSColor) -> Void
+
+        init(onChange: @escaping (NSColor) -> Void) {
+            self.onChange = onChange
+        }
+
+        @objc func colorChanged(_ sender: NSColorWell) {
+            onChange(sender.color)
+        }
     }
 }
