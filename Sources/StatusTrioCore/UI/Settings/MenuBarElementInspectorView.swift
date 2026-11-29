@@ -13,6 +13,7 @@ struct MenuBarElementInspectorView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var showingIconPicker = false
+    @State private var colorWellActivation = 0
 
     private var element: MenuBarElement? {
         model.elements(slot: slot).first { $0.id == elementID }
@@ -161,6 +162,10 @@ struct MenuBarElementInspectorView: View {
                     Button(L(.menuBarEditorFixedRed)) {
                         setColor(.fixed(ColorValue(red: 0.95, green: 0.25, blue: 0.2)), for: element)
                     }
+                    Divider()
+                    Button(L(.menuBarEditorCustomColor)) {
+                        colorWellActivation &+= 1
+                    }
                 } label: {
                     Text(colorName(for: element))
                 }
@@ -185,7 +190,8 @@ struct MenuBarElementInspectorView: View {
                         }
                     ),
                     width: 44,
-                    height: 24
+                    height: 24,
+                    activation: colorWellActivation
                 )
             }
             .padding(.horizontal, 8)

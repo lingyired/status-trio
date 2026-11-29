@@ -11,12 +11,14 @@ struct CompactColorPicker: View {
     @Binding var selection: Color
     var width: CGFloat = 48
     var height: CGFloat = 26
+    var activation: Int = 0
 
     var body: some View {
         CompactColorWell(
             color: NSColor(selection),
             accessibilityLabel: label,
-            size: CGSize(width: width, height: height)
+            size: CGSize(width: width, height: height),
+            activation: activation
         ) { color in
             selection = Color(nsColor: color)
         }
@@ -30,10 +32,11 @@ struct CompactColorWell: NSViewRepresentable {
     let color: NSColor
     let accessibilityLabel: String
     var size = CGSize(width: 48, height: 26)
+    var activation = 0
     let onChange: (NSColor) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onChange: onChange)
+        Coordinator(onChange: onChange, activation: activation)
     }
 
     func makeNSView(context: Context) -> NSColorWell {
@@ -53,14 +56,23 @@ struct CompactColorWell: NSViewRepresentable {
         if !well.color.isEqual(color) { well.color = color }
         well.setAccessibilityLabel(accessibilityLabel)
         context.coordinator.onChange = onChange
+
+        if context.coordinator.activation != activation {
+            context.coordinator.activation = activation
+            DispatchQueue.main.async {
+                well.performClick(nil)
+            }
+        }
     }
 
     @MainActor
     final class Coordinator: NSObject {
         var onChange: (NSColor) -> Void
+        var activation: Int
 
-        init(onChange: @escaping (NSColor) -> Void) {
+        init(onChange: @escaping (NSColor) -> Void, activation: Int) {
             self.onChange = onChange
+            self.activation = activation
         }
 
         @objc func colorChanged(_ sender: NSColorWell) {
