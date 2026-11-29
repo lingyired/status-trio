@@ -77,49 +77,6 @@ struct MenuBarRowCanvasView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Button {
-                    showingLeadingIconPicker = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: leadingIconSymbol)
-                            .font(.system(size: 10, weight: .medium))
-                        Text(L(.menuBarEditorLeadingIcon))
-                            .font(.system(size: 10.5))
-                    }
-                    .foregroundStyle(line?.leadingIcon == nil ? Color.secondary : Color.primary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Color.primary.opacity(0.06))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-                .help(L(.menuBarEditorLeadingIcon))
-                .accessibilityLabel(L(.menuBarEditorLeadingIcon))
-                .popover(isPresented: $showingLeadingIconPicker, arrowEdge: .bottom) {
-                    MenuBarLeadingIconPicker(
-                        spec: line?.leadingIcon,
-                        size: line?.leadingIconSize ?? 16,
-                        color: line?.leadingIconColor,
-                        localization: localization,
-                        onChange: { icon in
-                            model.setLeadingIcon(icon, slot: slot)
-                        },
-                        onSizeChange: { size in
-                            model.setLeadingIconSize(size, slot: slot)
-                        },
-                        onColorChange: { color in
-                            model.setLeadingIconColor(color, slot: slot)
-                        },
-                        dismissOnPick: false
-                    )
-                }
-
                 Text(title)
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
@@ -139,17 +96,17 @@ struct MenuBarRowCanvasView: View {
     }
 
     private var canvas: some View {
-        Group {
-            if elements.isEmpty && line?.leadingIcon == nil {
+        HStack(alignment: .top, spacing: 6) {
+            leadingIconSlot
+
+            if elements.isEmpty {
                 Text(L(.menuBarEditorEmptyRow))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 4)
             } else {
                 WrappingHStack(spacing: 6, rowSpacing: 6) {
-                    if let leading = line?.leadingIcon {
-                        leadingIconChip(leading)
-                    }
                     ForEach(Array(elements.enumerated()), id: \.element.id) { index, element in
                         chip(element, at: index)
                     }
@@ -179,9 +136,54 @@ struct MenuBarRowCanvasView: View {
         }
     }
 
+    /// Fixed leading-icon slot at the far left of the row. It stays outside the
+    /// wrapping element list so it cannot be reordered or duplicated.
+    @ViewBuilder
+    private var leadingIconSlot: some View {
+        if let icon = line?.leadingIcon {
+            leadingIconChip(icon)
+        } else {
+            Button {
+                showingLeadingIconPicker = true
+            } label: {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(
+                        Color.primary.opacity(0.16),
+                        style: StrokeStyle(lineWidth: 1, dash: [3, 2])
+                    )
+                    .frame(width: 28, height: 24)
+                    .overlay {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+            }
+            .buttonStyle(.plain)
+            .help(L(.menuBarEditorLeadingIcon))
+            .accessibilityLabel(L(.menuBarEditorLeadingIcon))
+        }
+        .popover(isPresented: $showingLeadingIconPicker, arrowEdge: .bottom) {
+            MenuBarLeadingIconPicker(
+                spec: line?.leadingIcon,
+                size: line?.leadingIconSize ?? 16,
+                color: line?.leadingIconColor,
+                localization: localization,
+                onChange: { icon in
+                    model.setLeadingIcon(icon, slot: slot)
+                },
+                onSizeChange: { size in
+                    model.setLeadingIconSize(size, slot: slot)
+                },
+                onColorChange: { color in
+                    model.setLeadingIconColor(color, slot: slot)
+                },
+                dismissOnPick: false
+            )
+        }
+    }
+
     /// The leading icon sits at the far left of the row and is intentionally
-    /// fixed: it has no drag payload and no reorder menu. Clicking it opens the
-    /// same icon picker as the header button.
+    /// fixed: it has no drag payload and no reorder menu.
     private func leadingIconChip(_ icon: MenuBarIconSpec) -> some View {
         Button {
             showingLeadingIconPicker = true
@@ -301,16 +303,6 @@ struct MenuBarRowCanvasView: View {
         .accessibilityAction(named: Text(L(.menuBarEditorDelete))) {
             model.removeElement(id: element.id, slot: slot)
             if selected { selectedElementID = nil }
-        }
-    }
-
-    private var leadingIconSymbol: String {
-        guard let icon = line?.leadingIcon else { return "plus.circle" }
-        switch icon.source {
-        case .sfSymbol(let name): return name
-        case .character: return "character"
-        case .emoji: return "face.smiling"
-        case .asset: return "photo"
         }
     }
 
