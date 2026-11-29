@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Settings → 数据采集. One row per collector; hardware rows expose the one
-/// cadence every consumer shares. The page never registers a demand, so opening
-/// it cannot start sampling.
+/// Settings → 数据采集. Hardware rows expose a foreground and a background
+/// cadence; both are preferences and neither starts sampling by itself. The
+/// dots report structural ownership, not whether a control is running now.
 struct CollectionSettingsSectionView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var statusStore: SystemStatusStore
@@ -10,26 +10,42 @@ struct CollectionSettingsSectionView: View {
     @EnvironmentObject private var localization: Localization
     @State private var presetChangeSummary: String?
 
-    private var runningCount: Int { hardware.activeCollectors.count }
-    private var pausedCount: Int {
-        CollectionCollector.hardwareCollectors.count - runningCount
+    private var foregroundUsedCount: Int {
+        CollectionCollector.hardwareCollectors.filter(foregroundUsed).count
     }
-    private var fastestSeconds: Int? {
-        let values = CollectionCollector.hardwareCollectors
-            .filter { hardware.activeCollectors.contains($0) }
-            .map { store.hardwareCadenceSeconds(for: $0) }
-        return values.min()
+    private var backgroundUsedCount: Int {
+        CollectionCollector.hardwareCollectors.filter { !backgroundLabels($0).isEmpty }.count
+    }
+
+    /// Structural foreground ownership. A panel feature may use this collector
+    /// even while the panel is closed; that is what the dot reports.
+    private func foregroundUsed(_ collector: CollectionCollector) -> Bool {
+        guard store.enabledPopupSections.contains(.hardwareMonitor) else { return false }
+        return collector != .temperature || store.hardwareTemperatureMonitoringEnabled
+    }
+
+    /// Structural background ownership: menu bar, Dock, app icon, and the
+    /// history store that feeds detail charts.
+    private func backgroundLabels(_ collector: CollectionCollector) -> [CollectionConsumer] {
+        var labels = hardware.consumerLabels(for: collector).filter { $0 != .panel }
+        if store.hardwareBackgroundHistoryEnabled,
+           !Set(collector.hardwareMetrics)
+            .isDisjoint(with: Set(HardwareMonitorObservable.historyMetricIDs)),
+           !labels.contains(.background) {
+            labels.append(.background)
+        }
+        return labels
     }
 
     var body: some View {
         SettingsPage {
-            statusLine
+            usageSummary
             Text(localization.string(.collectionPageSubtitle))
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 2)
-            Text(localization.string(.collectionNoteTargetCadence))
+            Text(localization.string(.collectionDualCadenceNote))
                 .font(.system(size: 11.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -45,16 +61,15 @@ struct CollectionSettingsSectionView: View {
         }
     }
 
-    private var statusLine: some View {
+    private var usageSummary: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(runningCount > 0 ? Color.green : Color.secondary.opacity(0.4))
+                .fill(Color.accentColor.opacity(0.85))
                 .frame(width: 7, height: 7)
-            Text(localization.format(.collectionStatusSummaryFormat, runningCount, pausedCount))
-            if let fastestSeconds {
-                Text("·").foregroundStyle(.tertiary)
-                Text(localization.format(.collectionStatusFastestFormat, fastestSeconds))
-            }
+            Text(localization.format(
+                .collectionUsageSummaryFormat,
+                foregroundUsedCount,
+                backgroundUsedCount))
             Spacer(minLength: 0)
         }
         .font(.system(size: 11.5))
@@ -94,7 +109,9 @@ struct CollectionSettingsSectionView: View {
     private func applyPreset(_ preset: CollectionPreset) {
         let oldHardware = Dictionary(
             uniqueKeysWithValues: CollectionCollector.hardwareCollectors.map {
-                ($0, store.hardwareCadenceSeconds(for: $0))
+                ($0, CollectionCadencePair(
+                    foreground: store.hardwareCadenceSeconds(for: $0, context: .foreground),
+                    background: store.hardwareCadenceSeconds(for: $0, context: .background)))
             })
         let oldBattery = store.refreshIntervalOnBatterySeconds
         let oldPower = store.refreshIntervalOnPowerSeconds
@@ -104,9 +121,13 @@ struct CollectionSettingsSectionView: View {
         store.applySamplingProfile(preset)
 
         var changed: [String] = []
-        for collector in CollectionCollector.hardwareCollectors
-        where oldHardware[collector] != store.hardwareCadenceSeconds(for: collector) {
-            changed.append(localization.string(collector.titleKey))
+        for collector in CollectionCollector.hardwareCollectors {
+            let current = CollectionCadencePair(
+                foreground: store.hardwareCadenceSeconds(for: collector, context: .foreground),
+                background: store.hardwareCadenceSeconds(for: collector, context: .background))
+            if oldHardware[collector] != current {
+                changed.append(localization.string(collector.titleKey))
+            }
         }
         if oldBattery != store.refreshIntervalOnBatterySeconds
             || oldPower != store.refreshIntervalOnPowerSeconds {
@@ -144,8 +165,18 @@ struct CollectionSettingsSectionView: View {
             localization.string(.collectionGroupHardware),
             footnote: localization.string(.collectionNoteShared)
         ) {
+            hardwareHeader
+            SettingsDivider()
             ForEach(Array(CollectionCollector.hardwareCollectors.enumerated()), id: \.element) { index, collector in
-                hardwareRow(collector)
+                HardwareCadenceRowView(
+                    store: store,
+                    hardware: hardware,
+                    collector: collector,
+                    foregroundUsed: foregroundUsed(collector),
+                    backgroundLabels: backgroundLabels(collector),
+                    isTemperatureOff: collector == .temperature
+                        && !store.hardwareTemperatureMonitoringEnabled
+                )
                 if index < CollectionCollector.hardwareCollectors.count - 1 {
                     SettingsDivider()
                 }
@@ -153,46 +184,37 @@ struct CollectionSettingsSectionView: View {
         }
     }
 
-    private func hardwareRow(_ collector: CollectionCollector) -> some View {
-        let isTemperatureOff = collector == .temperature
-            && !store.hardwareTemperatureMonitoringEnabled
-        let isActive = hardware.activeCollectors.contains(collector)
-        let labels = hardware.consumerLabels(for: collector)
-        let seconds = store.hardwareCadenceSeconds(for: collector)
-        let subtitle = labels.isEmpty
-            ? localization.format(.collectionNoteIdleFormat, seconds)
-            : labels.map { localization.string($0.titleKey) }.joined(separator: " · ")
-        return SettingsRow(
-            collector.symbolName,
-            tint: collector.tint.color,
-            title: localization.string(collector.titleKey),
-            subtitle: subtitle
-        ) {
-            HStack(spacing: 8) {
-                badge(for: collector, isActive: isActive, isTemperatureOff: isTemperatureOff)
-                cadenceSlider(
-                    value: Binding(
-                        get: { Double(store.hardwareCadenceSeconds(for: collector)) },
-                        set: { store.setHardwareCadenceSeconds(Int($0.rounded()), for: collector) }
-                    ),
-                    range: Double(collector.cadenceRange.lowerBound)...Double(collector.cadenceRange.upperBound),
-                    label: localization.string(collector.titleKey),
-                    disabled: isTemperatureOff
-                )
-            }
+    private var hardwareHeader: some View {
+        HStack(spacing: 10) {
+            Text(localization.string(.collectionHardwareSourceColumn))
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 38)
+            cadenceHeader(
+                title: .collectionForegroundFrequency,
+                subtitle: .collectionForegroundFrequencyHint)
+            cadenceHeader(
+                title: .collectionBackgroundFrequency,
+                subtitle: .collectionBackgroundFrequencyHint)
         }
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 7)
     }
 
-    private func badge(for collector: CollectionCollector,
-                       isActive: Bool,
-                       isTemperatureOff: Bool) -> some View {
-        if isTemperatureOff {
-            return AnyView(badgeView(.collectionBadgeClosed, tint: .secondary))
+    private func cadenceHeader(title: LocalizationKey, subtitle: LocalizationKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(localization.string(title))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+            Text(localization.string(subtitle))
+                .font(.system(size: 9.5))
+                .foregroundStyle(.tertiary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        if isActive {
-            return AnyView(badgeView(.collectionBadgeRunning, tint: .green))
-        }
-        return AnyView(badgeView(.collectionBadgePaused, tint: .secondary))
+        .frame(width: HardwareCadenceLayout.columnWidth, alignment: .leading)
     }
 
     private func badgeView(_ key: LocalizationKey, tint: Color) -> some View {
@@ -206,8 +228,7 @@ struct CollectionSettingsSectionView: View {
             .background(tint.opacity(0.14), in: Capsule())
     }
 
-    /// Shared slider + value label for every cadence row. Seconds stay whole
-    /// numbers; `step` is 5 only for the app-energy slider.
+    /// Shared slider + value label for every non-hardware cadence row.
     private func cadenceSlider(
         value: Binding<Double>,
         range: ClosedRange<Double>,
@@ -439,6 +460,157 @@ struct CollectionSettingsSectionView: View {
             .font(.system(size: 11))
             .foregroundStyle(.tertiary)
             .padding(.horizontal, 2)
+    }
+}
+
+private enum HardwareCadenceLayout {
+    static let columnWidth: CGFloat = 154
+    static let sliderWidth: CGFloat = 84
+    static let valueWidth: CGFloat = 40
+    static let dotSize: CGFloat = 8
+    static let dotHitSize: CGFloat = 20
+}
+
+private struct HardwareCadenceRowView: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var hardware: HardwareMetricsService
+    let collector: CollectionCollector
+    let foregroundUsed: Bool
+    let backgroundLabels: [CollectionConsumer]
+    let isTemperatureOff: Bool
+
+    @EnvironmentObject private var localization: Localization
+    @State private var showForegroundUsage = false
+    @State private var showBackgroundUsage = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            SettingsIcon(symbol: collector.symbolName, tint: collector.tint.color)
+                .accessibilityHidden(true)
+            Text(localization.string(collector.titleKey))
+                .font(.system(size: 13))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            cadenceCell(.foreground)
+            cadenceCell(.background)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    private func cadenceCell(_ context: CollectionSamplingContext) -> some View {
+        let isForeground = context == .foreground
+        let range = isForeground ? collector.foregroundRange : collector.backgroundRange
+        let seconds = store.hardwareCadenceSeconds(for: collector, context: context)
+        let used = isForeground ? foregroundUsed : !backgroundLabels.isEmpty
+        return HStack(spacing: 6) {
+            Button {
+                if isForeground {
+                    showForegroundUsage.toggle()
+                } else {
+                    showBackgroundUsage.toggle()
+                }
+            } label: {
+                Circle()
+                    .fill(used ? Color.green : Color.secondary.opacity(0.28))
+                    .frame(width: HardwareCadenceLayout.dotSize,
+                           height: HardwareCadenceLayout.dotSize)
+                    .frame(width: HardwareCadenceLayout.dotHitSize,
+                           height: HardwareCadenceLayout.dotHitSize)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(localization.string(
+                isForeground ? .collectionForegroundFrequency : .collectionBackgroundFrequency))
+            .accessibilityValue(localization.string(
+                used ? .collectionUsageConfigured : .collectionUsageUnused))
+            .popover(isPresented: isForeground ? $showForegroundUsage : $showBackgroundUsage,
+                     arrowEdge: .bottom) {
+                usagePopover(isForeground: isForeground)
+            }
+
+            Slider(
+                value: Binding(
+                    get: { Double(seconds) },
+                    set: { store.setHardwareCadenceSeconds(
+                        Int($0.rounded()), for: collector, context: context) }
+                ),
+                in: Double(range.lowerBound)...Double(range.upperBound)
+            )
+            .frame(width: HardwareCadenceLayout.sliderWidth)
+            .controlSize(.small)
+            .disabled(isTemperatureOff)
+            .accessibilityLabel(
+                "\(localization.string(collector.titleKey)) · "
+                + localization.string(isForeground
+                    ? .collectionForegroundFrequency
+                    : .collectionBackgroundFrequency))
+            .accessibilityValue(localization.format(.settingsRefreshIntervalValue, seconds))
+            .help(localization.format(
+                .collectionSliderRangeFormat,
+                range.lowerBound,
+                range.upperBound))
+
+            Text(localization.format(.settingsRefreshIntervalValue, seconds))
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .frame(width: HardwareCadenceLayout.valueWidth, alignment: .trailing)
+        }
+        .frame(width: HardwareCadenceLayout.columnWidth, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func usagePopover(isForeground: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(localization.string(
+                isForeground ? .collectionForegroundUsageTitle : .collectionBackgroundUsageTitle))
+                .font(.system(size: 12, weight: .semibold))
+            Text(localization.string(
+                (isForeground ? foregroundUsed : !backgroundLabels.isEmpty)
+                    ? .collectionUsageConfigured : .collectionUsageUnused))
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle((isForeground ? foregroundUsed : !backgroundLabels.isEmpty)
+                    ? Color.green : Color.secondary)
+            if isForeground {
+                Text(localization.string(foregroundUsed
+                    ? .collectionForegroundUsageDetail
+                    : .collectionForegroundUnusedDetail))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if backgroundLabels.isEmpty {
+                Text(localization.string(.collectionBackgroundUnusedDetail))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(backgroundLabels) { consumer in
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(Color.green)
+                                .frame(width: 5, height: 5)
+                            Text(localization.string(
+                                consumer == .background
+                                    ? .collectionConsumerHistory
+                                    : consumer.titleKey))
+                                .font(.system(size: 11))
+                        }
+                    }
+                }
+                Text(localization.string(.collectionBackgroundUsageDetail))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if isTemperatureOff {
+                Text(localization.string(.collectionTemperatureMonitoringOff))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .frame(width: 240, alignment: .leading)
     }
 }
 

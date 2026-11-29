@@ -104,7 +104,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
     var policy: CollectionCadencePolicy {
         switch self {
         case .cpuUsage:
-            return .slider(range: 2...30, defaultSeconds: 2)
+            return .slider(range: 1...30, defaultSeconds: 2)
         case .cpuFrequency:
             return .slider(range: 2...30, defaultSeconds: 5)
         case .gpuUsage:
@@ -130,10 +130,15 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Inclusive range the settings slider exposes. The sampler still applies
-    /// each metric's own floor on top of this, so a value below the floor is
-    /// only a preference and never makes the read faster than the metric allows.
-    var cadenceRange: ClosedRange<Int> {
+    /// Inclusive range for the foreground slider. Hardware collectors share the
+    /// same range on both sides; CPU usage is the one collector whose range
+    /// starts at 1 s so the user can opt into it manually.
+    var foregroundRange: ClosedRange<Int> { baseRange }
+
+    /// Inclusive range for the background slider.
+    var backgroundRange: ClosedRange<Int> { baseRange }
+
+    private var baseRange: ClosedRange<Int> {
         switch policy {
         case let .slider(range, _): return range
         case .powerState: return 5...60
@@ -141,10 +146,12 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Every value the slider can represent. Kept for migration tests and for
-    /// callers that need to enumerate a range without building a slider.
+    /// Legacy name used by sliders and migration that only had one cadence.
+    var cadenceRange: ClosedRange<Int> { foregroundRange }
+
+    /// Every value the foreground slider can represent. Kept for migration tests.
     var cadenceOptions: [Int] {
-        let range = cadenceRange
+        let range = foregroundRange
         return Array(range.lowerBound...range.upperBound)
     }
 
@@ -155,6 +162,9 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         case let .fixed(seconds): return seconds
         }
     }
+
+    var foregroundDefaultSeconds: Int { defaultSeconds }
+    var backgroundDefaultSeconds: Int { defaultSeconds }
 
     func owns(_ metric: HardwareMetricID) -> Bool {
         switch self {
@@ -193,6 +203,23 @@ enum CollectionSummaryGroup: String, CaseIterable, Sendable {
 
 enum CollectionTint: String, Sendable {
     case blue, cyan, indigo, green, orange, pink, purple, teal
+}
+
+enum CollectionSamplingContext: String, CaseIterable, Sendable {
+    case foreground
+    case background
+}
+
+struct CollectionCadencePair: Equatable, Sendable {
+    var foreground: Int
+    var background: Int
+
+    subscript(context: CollectionSamplingContext) -> Int {
+        switch context {
+        case .foreground: return foreground
+        case .background: return background
+        }
+    }
 }
 
 enum CollectionCadencePolicy: Equatable, Sendable {
@@ -242,20 +269,26 @@ enum CollectionPreset: String, CaseIterable, Identifiable, Sendable {
     /// Values for the eight hardware collectors plus system status, top apps
     /// and the app-energy background interval. `systemStatus` is applied to both
     /// the battery and external-power keys.
-    var values: [CollectionCollector: Int] {
+    var values: [CollectionCollector: CollectionCadencePair] {
+        func pair(_ value: Int) -> CollectionCadencePair {
+            CollectionCadencePair(foreground: value, background: value)
+        }
         switch self {
         case .eco:
-            return [.cpuUsage: 5, .cpuFrequency: 10, .gpuUsage: 10, .memory: 5,
-                    .network: 2, .diskThroughput: 2, .diskCapacity: 60, .temperature: 10,
-                    .systemStatus: 30, .topApps: 5, .appEnergy: 30]
+            return [.cpuUsage: pair(5), .cpuFrequency: pair(10), .gpuUsage: pair(10),
+                    .memory: pair(5), .network: pair(2), .diskThroughput: pair(2),
+                    .diskCapacity: pair(60), .temperature: pair(10),
+                    .systemStatus: pair(30), .topApps: pair(5), .appEnergy: pair(30)]
         case .balanced:
-            return [.cpuUsage: 2, .cpuFrequency: 5, .gpuUsage: 2, .memory: 2,
-                    .network: 1, .diskThroughput: 1, .diskCapacity: 15, .temperature: 4,
-                    .systemStatus: 15, .topApps: 4, .appEnergy: 10]
+            return [.cpuUsage: pair(2), .cpuFrequency: pair(5), .gpuUsage: pair(2),
+                    .memory: pair(2), .network: pair(1), .diskThroughput: pair(1),
+                    .diskCapacity: pair(15), .temperature: pair(4),
+                    .systemStatus: pair(15), .topApps: pair(4), .appEnergy: pair(10)]
         case .responsive:
-            return [.cpuUsage: 2, .cpuFrequency: 2, .gpuUsage: 2, .memory: 2,
-                    .network: 1, .diskThroughput: 1, .diskCapacity: 10, .temperature: 4,
-                    .systemStatus: 5, .topApps: 1, .appEnergy: 10]
+            return [.cpuUsage: pair(2), .cpuFrequency: pair(2), .gpuUsage: pair(2),
+                    .memory: pair(2), .network: pair(1), .diskThroughput: pair(1),
+                    .diskCapacity: pair(10), .temperature: pair(4),
+                    .systemStatus: pair(5), .topApps: pair(1), .appEnergy: pair(10)]
         }
     }
 }

@@ -333,9 +333,9 @@ final class AppEnvironment {
     /// it here covers the background and menu-bar demands even while the panel is
     /// closed; the panel view model only mirrors the setting for rendering.
     private func startHardwareSamplingSettings() {
-        store.hardwareMetrics.cadenceProvider = { [weak self] collector in
+        store.hardwareMetrics.cadenceProvider = { [weak self] collector, context in
             guard let settings = self?.settings else { return 0 }
-            return TimeInterval(settings.hardwareCadenceSeconds(for: collector))
+            return TimeInterval(settings.hardwareCadenceSeconds(for: collector, context: context))
         }
         store.hardwareMetrics.observable.setDisplayInterval(
             TimeInterval(settings.hardwareUIRefreshIntervalSeconds))

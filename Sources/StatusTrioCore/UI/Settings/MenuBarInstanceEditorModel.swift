@@ -57,7 +57,7 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     func refreshSeconds(for metric: MenuBarMetricID) -> Int? {
         guard let hardware = MenuBarMetricRegistry.hardwareMetricID(for: metric),
               let collector = CollectionCollector.collector(for: hardware) else { return nil }
-        return store.hardwareCadenceSeconds(for: collector)
+        return store.hardwareCadenceSeconds(for: collector, context: .background)
     }
 
     /// Representative data-source colour for a line, used by the colour well

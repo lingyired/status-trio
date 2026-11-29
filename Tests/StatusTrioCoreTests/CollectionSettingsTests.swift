@@ -22,7 +22,8 @@ final class CollectionSettingsTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: name) }
         store.applySamplingProfile(.eco)
         XCTAssertEqual(store.currentSamplingPreset, .eco)
-        XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuUsage), 5)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuUsage, context: .foreground), 5)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuUsage, context: .background), 5)
         XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuFrequency), 10)
         XCTAssertEqual(store.hardwareCadenceSeconds(for: .diskCapacity), 60)
         XCTAssertEqual(store.refreshIntervalOnBatterySeconds, 30)
@@ -30,7 +31,10 @@ final class CollectionSettingsTests: XCTestCase {
         XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 5)
         XCTAssertEqual(store.highEnergyAppsRefreshIntervalSeconds, 30)
 
+        store.setHardwareCadenceSeconds(7, for: .cpuUsage, context: .background)
+        XCTAssertNil(store.currentSamplingPreset)
         store.applySamplingProfile(.responsive)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuUsage, context: .background), 2)
         XCTAssertEqual(store.currentSamplingPreset, .responsive)
         XCTAssertEqual(store.hardwareCadenceSeconds(for: .cpuFrequency), 2)
         XCTAssertEqual(store.hardwareCadenceSeconds(for: .diskCapacity), 10)
@@ -48,16 +52,20 @@ final class CollectionSettingsTests: XCTestCase {
     func testNewKeysDefaultAndPersist() {
         let (store, defaults, name) = makeStore()
         defer { defaults.removePersistentDomain(forName: name) }
-        XCTAssertEqual(store.hardwareCPUFrequencyRefreshSeconds, 5)
-        XCTAssertEqual(store.hardwareDiskCapacityRefreshSeconds, 15)
-        store.hardwareCPUFrequencyRefreshSeconds = 10
-        store.hardwareDiskCapacityRefreshSeconds = 60
+        XCTAssertEqual(store.hardwareCPUUsageForegroundRefreshSeconds, 2)
+        XCTAssertEqual(store.hardwareCPUUsageBackgroundRefreshSeconds, 2)
+        XCTAssertEqual(store.hardwareCPUFrequencyForegroundRefreshSeconds, 5)
+        XCTAssertEqual(store.hardwareCPUFrequencyBackgroundRefreshSeconds, 5)
+        XCTAssertEqual(store.hardwareDiskCapacityForegroundRefreshSeconds, 15)
+        XCTAssertEqual(store.hardwareDiskCapacityBackgroundRefreshSeconds, 15)
+        store.setHardwareCadenceSeconds(10, for: .cpuFrequency, context: .foreground)
+        store.setHardwareCadenceSeconds(60, for: .diskCapacity, context: .background)
         XCTAssertEqual(
-            defaults.integer(forKey: SettingsStore.hardwareCPUFrequencyRefreshSecondsDefaultsKey),
+            defaults.integer(forKey: SettingsStore.hardwareCPUFrequencyForegroundRefreshSecondsDefaultsKey),
             10
         )
         XCTAssertEqual(
-            defaults.integer(forKey: SettingsStore.hardwareDiskCapacityRefreshSecondsDefaultsKey),
+            defaults.integer(forKey: SettingsStore.hardwareDiskCapacityBackgroundRefreshSecondsDefaultsKey),
             60
         )
     }
@@ -96,7 +104,7 @@ final class CollectionSettingsTests: XCTestCase {
             now: { clock.date },
             reader: { _, _ in .empty }
         )
-        service.cadenceProvider = { _ in 3 }
+        service.cadenceProvider = { _, _ in 3 }
         service.begin(.panel, metrics: [.cpuTemperature])
         XCTAssertEqual(service.currentTickIntervalForTesting, 4,
                        "temperature never reads faster than its 4 s floor")

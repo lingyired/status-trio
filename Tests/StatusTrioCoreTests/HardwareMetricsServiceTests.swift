@@ -159,8 +159,8 @@ final class HardwareMetricsServiceTests: XCTestCase {
         XCTAssertEqual(service.currentTickIntervalForTesting, 4,
                        "sensors alone need only wake every 4s")
         service.begin(.menuBarArc, metrics: [.cpuUsage])
-        XCTAssertEqual(service.currentTickIntervalForTesting, 2,
-                       "a 2s usage consumer raises the loop frequency")
+        XCTAssertEqual(service.currentTickIntervalForTesting, 1,
+                       "CPU usage supports a 1s floor when a consumer needs it")
         service.end(.menuBarArc)
         XCTAssertEqual(service.currentTickIntervalForTesting, 4)
         service.stopAll()
@@ -580,7 +580,7 @@ final class HardwareMetricsServiceTests: XCTestCase {
     func testCollectorCadenceIsSharedByEveryDemand() async {
         let clock = Clock()
         let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date }, reader: { _, _ in .empty })
-        service.cadenceProvider = { _ in 5 }
+        service.cadenceProvider = { _, _ in 5 }
         service.begin(.panel, metrics: [.networkDownload])
         XCTAssertEqual(service.currentTickIntervalForTesting, 5)
         service.begin(.menuBarArc, metrics: [.networkDownload])
@@ -591,10 +591,65 @@ final class HardwareMetricsServiceTests: XCTestCase {
         service.stopAll()
     }
 
+    func testForegroundAndBackgroundCadencesAreContextual() async {
+        let clock = Clock()
+        let service = HardwareMetricsService(
+            automaticScheduling: false,
+            now: { clock.date },
+            reader: { _, _ in .empty })
+        service.cadenceProvider = { collector, context in
+            guard collector == .cpuUsage else { return 0 }
+            return context == .foreground ? 1 : 5
+        }
+
+        service.begin(.menuBarArc, metrics: [.cpuUsage])
+        XCTAssertEqual(service.intervalForTesting(.cpuUsage), 5,
+                       "menu bar alone uses the background cadence")
+
+        service.begin(.panel, metrics: [.cpuUsage])
+        XCTAssertEqual(service.intervalForTesting(.cpuUsage), 1,
+                       "panel plus menu bar uses the faster of both targets")
+
+        service.end(.panel)
+        XCTAssertEqual(service.intervalForTesting(.cpuUsage), 5)
+        service.stopAll()
+    }
+
+    func testMenuBarOnlyCollectorKeepsBackgroundCadenceWhilePanelIsOpen() async {
+        let clock = Clock()
+        let service = HardwareMetricsService(
+            automaticScheduling: false,
+            now: { clock.date },
+            reader: { _, _ in .empty })
+        service.cadenceProvider = { collector, context in
+            guard collector == .cpuUsage else { return 0 }
+            return context == .foreground ? 1 : 5
+        }
+        service.begin(.panel, metrics: [.networkDownload])
+        service.begin(.menuBarArc, metrics: [.cpuUsage])
+        XCTAssertEqual(service.intervalForTesting(.cpuUsage), 5,
+                       "panel is open, but only the menu bar consumes CPU")
+        service.stopAll()
+    }
+
+    func testCPUUsageCanActuallyScheduleAtOneSecond() async {
+        let clock = Clock()
+        let service = HardwareMetricsService(
+            automaticScheduling: false,
+            now: { clock.date },
+            reader: { _, _ in .empty })
+        service.cadenceProvider = { collector, context in
+            collector == .cpuUsage && context == .foreground ? 1 : 0
+        }
+        service.begin(.panel, metrics: [.cpuUsage])
+        XCTAssertEqual(service.intervalForTesting(.cpuUsage), 1)
+        service.stopAll()
+    }
+
     func testBackgroundDemandSharesTheCollectorCadence() async {
         let clock = Clock()
         let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date }, reader: { _, _ in .empty })
-        service.cadenceProvider = { _ in 30 }
+        service.cadenceProvider = { _, _ in 30 }
         service.begin(.background, metrics: [.networkDownload])
         XCTAssertEqual(service.currentTickIntervalForTesting, 30)
         service.begin(.panel, metrics: [.networkDownload])
@@ -680,7 +735,7 @@ final class HardwareMetricsServiceTests: XCTestCase {
         let recorder = Recorder()
         let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date },
                                              reader: recorder.countingReader(usage: 10))
-        service.cadenceProvider = { collector in
+        service.cadenceProvider = { collector, _ in
             switch collector {
             case .cpuUsage: return 2
             case .diskThroughput: return 5

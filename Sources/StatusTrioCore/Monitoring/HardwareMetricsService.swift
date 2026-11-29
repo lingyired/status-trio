@@ -292,9 +292,9 @@ final class HardwareMetricsService: ObservableObject {
         case background
     }
 
-    /// Configured cadence per collector. Injected by AppEnvironment from
-    /// SettingsStore; zero means "use the metric's immutable floor".
-    var cadenceProvider: @MainActor (CollectionCollector) -> TimeInterval = { _ in 0 }
+    /// Configured cadence per collector and scene. Injected by AppEnvironment
+    /// from SettingsStore; zero means "use the metric's immutable floor".
+    var cadenceProvider: @MainActor (CollectionCollector, CollectionSamplingContext) -> TimeInterval = { _, _ in 0 }
 
     /// Hardware collectors with at least one demanded metric. Published so the
     /// Settings page can show running/paused without registering a demand.
@@ -573,12 +573,12 @@ final class HardwareMetricsService: ObservableObject {
         return min(max(soonest, 0.05), 3600)
     }
 
-    /// Recomputes due times after a cadence change and issues one read for the
-    /// metrics that are now due. Batch preset writes are coalesced by the caller.
+    /// Recomputes due times after a cadence change. Batch preset writes are
+    /// coalesced by the caller; metrics whose new due time has passed are read
+    /// naturally by the restarted loop, so an inactive scene's value change does
+    /// not force a read.
     func cadenceDidChange() {
         guard isRunning, !isAsleep else { return }
-        forcedIDs.formUnion(requestedIDs)
-        refreshIfNeeded(forceFamilies: [])
         restartLoopAfterRead()
     }
 
@@ -617,7 +617,7 @@ final class HardwareMetricsService: ObservableObject {
     private func applyFreshnessWindows(to snapshot: inout HardwareMetricsSnapshot) {
         for (id, var sample) in snapshot.samples {
             guard let collector = CollectionCollector.collector(for: id) else { continue }
-            let cadence = max(interval(for: id), cadenceProvider(collector))
+            let cadence = interval(for: id)
             sample.freshnessWindow = max(8, cadence * 1.25 + 2)
             snapshot.samples[id] = sample
         }
@@ -761,13 +761,35 @@ final class HardwareMetricsService: ObservableObject {
         return ids.map(interval(for:)).min() ?? 2
     }
 
-    /// A metric is read at its collector's configured cadence, never faster
-    /// than the metric's own floor.
+    /// A metric is read at its collector's effective cadence, never faster than
+    /// the metric's own floor. Foreground demand comes from the visible
+    /// panel/detail; background demand from menu bar, Dock and background
+    /// history. When both exist one physical read must satisfy both, so the
+    /// faster target wins.
     private func interval(for id: HardwareMetricID) -> TimeInterval {
         let base = defaultMetricInterval(for: id)
         guard let collector = CollectionCollector.collector(for: id) else { return base }
-        let configured = cadenceProvider(collector)
-        return max(base, configured)
+        let owns: (Demand) -> Bool = { [unowned self] demand in
+            demands[demand]?.contains(where: { collector.owns($0) }) == true
+        }
+        let foreground = owns(.panel)
+        let background = owns(.menuBarArc) || owns(.menuBarCenter)
+            || owns(.dock) || owns(.background)
+        let foregroundSeconds = cadenceProvider(collector, .foreground)
+        let backgroundSeconds = cadenceProvider(collector, .background)
+        let target: TimeInterval
+        if foreground && background {
+            target = min(foregroundSeconds, backgroundSeconds)
+        } else if foreground {
+            target = foregroundSeconds
+        } else if background {
+            target = backgroundSeconds
+        } else {
+            // Inactive metrics still appear in freshness calculations; keep the
+            // longer preference so a retained sample is not expired early.
+            target = max(foregroundSeconds, backgroundSeconds)
+        }
+        return max(base, target)
     }
 
     private static func isFanMetric(_ id: HardwareMetricID) -> Bool {
@@ -777,7 +799,8 @@ final class HardwareMetricsService: ObservableObject {
 
     private func defaultMetricInterval(for id: HardwareMetricID) -> TimeInterval {
         switch id {
-        case .cpuUsage, .cpuFrequency, .gpuUsage, .memoryUsage,
+        case .cpuUsage: 1
+        case .cpuFrequency, .gpuUsage, .memoryUsage,
              .memoryUsedBytes, .memoryFreeBytes, .memoryPressure: 2
         case .cpuTemperature, .gpuTemperature, .batteryTemperature, .fanRPM: 4
         case .networkDownload, .networkUpload: 1

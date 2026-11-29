@@ -31,12 +31,7 @@ final class HardwareBackgroundDemandController {
             settings.$showsHardwareSummaryRow.map { _ in () }.eraseToAnyPublisher(),
             settings.$enabledHardwareRingSlots.map { _ in () }.eraseToAnyPublisher(),
             settings.$enabledHardwareSummaryMetrics.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareCPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareGPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareMemoryRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareNetworkRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareTemperatureRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareDiskRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            settings.samplingCadencePublisher,
             store.$isPopoverVisible.map { _ in () }.eraseToAnyPublisher()
         ]
         Publishers.MergeMany(triggers)

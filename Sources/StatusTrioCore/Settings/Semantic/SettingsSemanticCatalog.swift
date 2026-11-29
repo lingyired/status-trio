@@ -441,6 +441,150 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
+        pref("hardware.refresh.cpuUsage.foreground", "CPU 占用前台频率（秒）", "hardware", .integer, "CPU 占用采集器的前台目标间隔；面板/详情打开时使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 1, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareCPUUsageForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.cpuUsage.background", "CPU 占用后台频率（秒）", "hardware", .integer, "CPU 占用采集器的后台目标间隔；菜单栏/图标或后台历史使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 1, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareCPUUsageBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.cpuFrequency.foreground", "CPU 频率前台频率（秒）", "hardware", .integer, "CPU 频率采集器的前台目标间隔；面板/详情打开时使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareCPUFrequencyForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.cpuFrequency.background", "CPU 频率后台频率（秒）", "hardware", .integer, "CPU 频率采集器的后台目标间隔；菜单栏/图标或后台历史使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareCPUFrequencyBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.gpuUsage.foreground", "GPU 占用前台频率（秒）", "hardware", .integer, "GPU 占用采集器的前台目标间隔；面板/详情打开时使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareGPUUsageForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.gpuUsage.background", "GPU 占用后台频率（秒）", "hardware", .integer, "GPU 占用采集器的后台目标间隔；菜单栏/图标或后台历史使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareGPUUsageBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.memory.foreground", "内存前台频率（秒）", "hardware", .integer, "内存采集器的前台目标间隔；面板/详情打开时使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareMemoryForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.memory.background", "内存后台频率（秒）", "hardware", .integer, "内存采集器的后台目标间隔；菜单栏/图标或后台历史使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 2, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareMemoryBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.network.foreground", "网络前台频率（秒）", "hardware", .integer, "网络采集器的前台目标间隔；面板/详情打开时使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 1, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareNetworkForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.network.background", "网络后台频率（秒）", "hardware", .integer, "网络采集器的后台目标间隔；菜单栏/图标或后台历史使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 1, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareNetworkBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.diskThroughput.foreground", "磁盘读写前台频率（秒）", "hardware", .integer, "磁盘读写采集器的前台目标间隔；面板/详情打开时使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 1, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareDiskForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.diskThroughput.background", "磁盘读写后台频率（秒）", "hardware", .integer, "磁盘读写采集器的后台目标间隔；菜单栏/图标或后台历史使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 1, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareDiskBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.diskCapacity.foreground", "磁盘容量前台频率（秒）", "hardware", .integer, "磁盘容量采集器的前台目标间隔；面板/详情打开时使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 10, max: 300)
+            d.unit = "s"
+            d.storageKey = "hardwareDiskCapacityForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.diskCapacity.background", "磁盘容量后台频率（秒）", "hardware", .integer, "磁盘容量采集器的后台目标间隔；菜单栏/图标或后台历史使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 10, max: 300)
+            d.unit = "s"
+            d.storageKey = "hardwareDiskCapacityBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.temperature.foreground", "温度前台频率（秒）", "hardware", .integer, "温度采集器的前台目标间隔；面板/详情打开时使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 4, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareTemperatureForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.temperature.background", "温度后台频率（秒）", "hardware", .integer, "温度采集器的后台目标间隔；菜单栏/图标或后台历史使用。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 4, max: 30)
+            d.unit = "s"
+            d.storageKey = "hardwareTemperatureBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
         pref("hardware.topApps.refreshSeconds", "高占用应用刷新频率（秒）", "hardware", .integer, "详情页底部高占用应用列表的偏好值；GPU 最少 1 秒、CPU/网络最少 2 秒、内存最少 6 秒。") { d in
             d.uiPath = "设置 › 数据采集 › 应用列表"
             d.range = SettingsNumericRange(min: 1, max: 30)

@@ -51,28 +51,31 @@ final class CollectionCollectorTests: XCTestCase {
 
     func testPresetsOnlyUseShippedOptions() {
         for preset in CollectionPreset.allCases {
-            for (collector, value) in preset.values {
-                switch collector.policy {
-                case let .slider(range, _):
-                    XCTAssertTrue(range.contains(value), "\(preset) uses an out-of-range \(collector) value")
-                case let .powerState(defaultSeconds):
-                    XCTAssertTrue(SettingsStore.refreshIntervalRange.contains(Double(value)))
-                    XCTAssertEqual(defaultSeconds, CollectionCollector.systemStatus.defaultSeconds)
-                case .fixed:
-                    XCTFail("\(collector) should not be in a preset")
-                }
+            for (collector, pair) in preset.values {
+                XCTAssertTrue(
+                    collector.foregroundRange.contains(pair.foreground),
+                    "\(preset) foreground for \(collector) is out of range")
+                XCTAssertTrue(
+                    collector.backgroundRange.contains(pair.background),
+                    "\(preset) background for \(collector) is out of range")
             }
         }
+        XCTAssertTrue(CollectionCollector.cpuUsage.foregroundRange.contains(1))
+        XCTAssertTrue(CollectionCollector.cpuUsage.backgroundRange.contains(1))
+        XCTAssertEqual(CollectionCollector.cpuUsage.foregroundDefaultSeconds, 2)
+        XCTAssertEqual(CollectionCollector.cpuUsage.backgroundDefaultSeconds, 2)
     }
 
     func testBalancedPresetMatchesEveryDefault() {
         let values = CollectionPreset.balanced.values
         for collector in CollectionCollector.hardwareCollectors {
-            XCTAssertEqual(values[collector], collector.defaultSeconds)
+            XCTAssertEqual(values[collector],
+                           CollectionCadencePair(foreground: collector.defaultSeconds,
+                                                 background: collector.defaultSeconds))
         }
-        XCTAssertEqual(values[.systemStatus], 15)
-        XCTAssertEqual(values[.topApps], 4)
-        XCTAssertEqual(values[.appEnergy], 10)
+        XCTAssertEqual(values[.systemStatus], CollectionCadencePair(foreground: 15, background: 15))
+        XCTAssertEqual(values[.topApps], CollectionCadencePair(foreground: 4, background: 4))
+        XCTAssertEqual(values[.appEnergy], CollectionCadencePair(foreground: 10, background: 10))
     }
 
     func testEverySliderRangeContainsItsDefault() {
