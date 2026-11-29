@@ -1476,8 +1476,12 @@
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
+"menubar.editor.newBlankInstance" = "新規空白インスタンス";
 "menubar.editor.duplicate" = "Duplicate";
 "menubar.editor.delete" = "Delete";
+"menubar.editor.restorePreset" = "プリセットを復元…";
+"menubar.editor.restorePresetMessage" = "既定のレイアウト、要素、色、名前を復元します。有効状態と位置は保持されます。";
+"menubar.editor.restoreDefaultName" = "既定の名前に戻す";
 "menubar.editor.untitled" = "Untitled";
 "menubar.editor.elements" = "Elements";
 "menubar.editor.strip" = "Menu bar strip";

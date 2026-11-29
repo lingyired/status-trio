@@ -29,6 +29,25 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         XCTAssertEqual(contents(model, .top), [.text("CPU "), .metric(.cpuUsage)])
     }
 
+    func testBuiltInNameOverrideRoundTripsThroughDefaultName() {
+        let store = scratchStore()
+        let localization = Localization(
+            defaults: UserDefaults(suiteName: "menubar.editor.naming.\(UUID().uuidString)")!,
+            preferredLanguages: ["zh-Hans"]
+        )
+        var builtIn = MenuBarPreset.cpu.makeBuiltIn(localization: localization)
+        store.updateMenuBarInstance(builtIn)
+        let model = MenuBarInstanceEditorModel(instance: builtIn, store: store)
+        let defaultName = localization.string(.menuBarPresetCPU)
+
+        model.setName("My CPU", defaultPresetName: defaultName)
+        XCTAssertEqual(model.instance.nameOverride, "My CPU")
+
+        model.setName(defaultName, defaultPresetName: defaultName)
+        XCTAssertNil(model.instance.nameOverride)
+        XCTAssertEqual(model.instance.name, defaultName)
+    }
+
     func testElementColorIsIndependentPerElement() {
         let (model, _) = makeModel()
         let metricID = model.addMetricElement(.cpuUsage, slot: .top)!

@@ -63,68 +63,76 @@ struct MenuBarInstancesSectionView: View {
                 instancePendingDeletion = nil
             }
         } message: { instance in
-            Text(instance.name.isEmpty ? L(.menuBarEditorUntitled) : instance.name)
+            Text(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
         }
     }
 
     // MARK: - Left column
 
     private var instanceColumn: some View {
-        List {
-            Section(L(.menuBarEditorInstances)) {
-                ForEach(listModel.instances) { instance in
-                    instanceRow(instance)
-                        .tag(instance.id)
-                        .contentShape(Rectangle())
-                        .onTapGesture { selectedID = instance.id }
-                        .listRowBackground(
-                            selectedID == instance.id
-                                ? Color.accentColor.opacity(0.14)
-                                : Color.clear
-                        )
-                }
-                .onMove { offsets, destination in
-                    guard let source = offsets.first else { return }
-                    listModel.move(from: source, to: destination)
-                }
-            }
-
-            Section(L(.menuBarEditorNew)) {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
                 Button {
                     addBlankInstance()
                 } label: {
-                    Label(L(.menuBarEditorBlankInstance), systemImage: "plus.rectangle")
+                    Label(L(.menuBarEditorNewBlankInstance), systemImage: "plus")
+                        .font(.system(size: 12))
                 }
+                .buttonStyle(.borderless)
                 .disabled(!listModel.canAdd)
+                .help(L(.menuBarEditorNewBlankInstance))
 
-                ForEach(MenuBarPreset.allCases) { preset in
-                    Button {
-                        addPreset(preset)
-                    } label: {
-                        Label(L(preset.titleKey), systemImage: "square.grid.2x2")
+                Spacer(minLength: 8)
+
+                Menu {
+                    Button(L(.menuBarEditorImportInstance)) {
+                        importInstances()
                     }
                     .disabled(!listModel.canAdd)
-                }
 
-                Divider()
-                Button {
-                    importInstances()
+                    Button(L(.menuBarEditorExportAllInstances)) {
+                        exportAllInstances()
+                    }
+                    .disabled(listModel.instances.isEmpty)
                 } label: {
-                    Label(L(.menuBarEditorImportInstance), systemImage: "square.and.arrow.down")
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
                 }
-                .disabled(!listModel.canAdd)
-
-                Button {
-                    exportAllInstances()
-                } label: {
-                    Label(L(.menuBarEditorExportAllInstances), systemImage: "square.and.arrow.up.on.square")
-                }
-                .disabled(listModel.instances.isEmpty)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel(L(.menuMore))
+                .help(L(.menuMore))
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+
+            Divider()
+
+            List {
+                Section(L(.menuBarEditorInstances)) {
+                    ForEach(listModel.instances) { instance in
+                        instanceRow(instance)
+                            .tag(instance.id)
+                            .contentShape(Rectangle())
+                            .onTapGesture { selectedID = instance.id }
+                            .listRowBackground(
+                                selectedID == instance.id
+                                    ? Color.accentColor.opacity(0.14)
+                                    : Color.clear
+                            )
+                    }
+                    .onMove { offsets, destination in
+                        guard let source = offsets.first else { return }
+                        listModel.move(from: source, to: destination)
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 38)
         }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 38)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -140,12 +148,12 @@ struct MenuBarInstancesSectionView: View {
             .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(displayName(for: instance))
+                Text(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
                     .font(.system(size: 12.5, weight: .medium))
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
-                    .help(displayName(for: instance))
+                    .help(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
 
                 Text(summary(for: instance))
                     .font(.system(size: 10.5))
@@ -158,10 +166,6 @@ struct MenuBarInstancesSectionView: View {
             instanceActions(instance)
         }
         .padding(.vertical, 3)
-    }
-
-    private func displayName(for instance: MenuBarInstance) -> String {
-        instance.name.isEmpty ? L(.menuBarEditorUntitled) : instance.name
     }
 
     private func summary(for instance: MenuBarInstance) -> String {
@@ -194,8 +198,19 @@ struct MenuBarInstancesSectionView: View {
             }
             .disabled(index >= lastIndex)
             Divider()
-            Button(L(.menuBarEditorDelete), role: .destructive) {
-                instancePendingDeletion = instance
+            if instance.isBuiltInPreset {
+                Button(L(.menuBarEditorRestorePreset)) {
+                    restorePreset(instance)
+                }
+                if instance.nameOverride != nil {
+                    Button(L(.menuBarEditorRestoreDefaultName)) {
+                        restoreDefaultName(instance)
+                    }
+                }
+            } else {
+                Button(L(.menuBarEditorDelete), role: .destructive) {
+                    instancePendingDeletion = instance
+                }
             }
         } label: {
             Image(systemName: "ellipsis.circle")
@@ -254,7 +269,7 @@ struct MenuBarInstancesSectionView: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
-        let base = displayName(for: instance)
+        let base = MenuBarInstanceNaming.displayName(for: instance, localization: localization)
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")
         panel.nameFieldStringValue = "\(base).statustrio-instance.json"
@@ -319,10 +334,14 @@ struct MenuBarInstancesSectionView: View {
         let remaining = max(0, MenuBarInstancesListModel.limit - listModel.instances.count)
         let accepted = Array(decoded.prefix(remaining))
         let skipped = max(0, decoded.count - accepted.count)
-        var existingNames = Set(store.menuBarInstances.instances.map(\.name))
+        var existingNames = Set(store.menuBarInstances.instances.map {
+            MenuBarInstanceNaming.displayName(for: $0, localization: localization)
+        })
         var lastImportedID: UUID?
         for var instance in accepted {
             instance.id = UUID()
+            instance.presetID = nil
+            instance.nameOverride = nil
             instance.name = uniqueImportedName(for: instance.name, existing: &existingNames)
             if let imported = listModel.importInstance(instance) {
                 lastImportedID = imported.id
@@ -385,29 +404,41 @@ struct MenuBarInstancesSectionView: View {
         selectedID = blank.id
     }
 
-    private func addPreset(_ preset: MenuBarPreset) {
-        guard listModel.canAdd else { return }
-        listModel.addPreset(preset)
-        guard var instance = store.menuBarInstances.instances.last else { return }
-        // The preset's factory name is English; show the localized preset title
-        // instead so a new item does not start with a half-translated name.
-        instance.name = L(preset.titleKey)
-        store.updateMenuBarInstance(instance)
-        selectedID = instance.id
-    }
-
     private func duplicateInstance(_ instance: MenuBarInstance) {
         guard listModel.canAdd else { return }
         listModel.duplicate(id: instance.id)
         guard let raw = store.menuBarInstances.instances.last, raw.id != instance.id else { return }
 
-        // The store-level copy carries a developer-oriented " copy" suffix; give
-        // it a name that reads in every shipped language instead.
+        // The store-level copy starts with the source name; give it a localized
+        // duplicate suffix instead.
         var copy = raw
-        let base = instance.name.isEmpty ? L(.menuBarEditorUntitled) : instance.name
+        let base = MenuBarInstanceNaming.displayName(for: instance, localization: localization)
         copy.name = "\(base) (\(L(.menuBarEditorDuplicate)))"
         store.updateMenuBarInstance(copy)
         selectedID = copy.id
+    }
+
+    private func restorePreset(_ instance: MenuBarInstance) {
+        let alert = NSAlert()
+        alert.messageText = L(.menuBarEditorRestorePreset)
+        alert.informativeText = L(.menuBarEditorRestorePresetMessage)
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: L(.menuBarEditorRestorePreset))
+        alert.addButton(withTitle: L(.commonCancel))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard let restored = listModel.restorePreset(id: instance.id, localization: localization) else {
+            return
+        }
+        selectedID = restored.id
+        rebuildModel()
+    }
+
+    private func restoreDefaultName(_ instance: MenuBarInstance) {
+        guard let restored = listModel.restoreDefaultName(id: instance.id, localization: localization) else {
+            return
+        }
+        selectedID = restored.id
+        rebuildModel()
     }
 
     // MARK: - Selection

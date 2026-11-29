@@ -34,8 +34,21 @@ struct MenuBarInstanceEditorView: View {
         SettingsGroup {
             SettingsRow("tag", title: L(.menuBarEditorName)) {
                 TextField(L(.menuBarEditorUntitled), text: Binding(
-                    get: { model.instance.name },
-                    set: { model.setName($0) }
+                    get: {
+                        MenuBarInstanceNaming.editingName(
+                            for: model.instance,
+                            localization: localization
+                        )
+                    },
+                    set: {
+                        model.setName(
+                            $0,
+                            defaultPresetName: MenuBarInstanceNaming.defaultName(
+                                for: model.instance,
+                                localization: localization
+                            )
+                        )
+                    }
                 ))
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 120, maxWidth: 200)

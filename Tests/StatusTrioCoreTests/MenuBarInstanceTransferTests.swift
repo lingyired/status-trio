@@ -53,6 +53,18 @@ final class MenuBarInstanceTransferTests: XCTestCase {
                        .fixed(ColorValue(red: 0.2, green: 0.4, blue: 0.9)))
     }
 
+    func testBuiltInMetadataRoundTrips() throws {
+        var original = MenuBarInstance(name: "Network")
+        original.presetID = MenuBarPreset.network.rawValue
+        original.nameOverride = "My network"
+        let decoded = try MenuBarInstanceTransfer.decode(
+            MenuBarInstanceTransfer.encode(original)
+        )
+        XCTAssertEqual(decoded.presetID, original.presetID)
+        XCTAssertEqual(decoded.nameOverride, original.nameOverride)
+        XCTAssertTrue(decoded.isBuiltInPreset)
+    }
+
     func testBatchRoundTripPreservesOrderAndCount() throws {
         let a = MenuBarInstance(name: "CPU", top: MenuBarLine(elements: [MenuBarElement(content: .metric(.cpuUsage))]))
         let b = MenuBarInstance(name: "Memory", top: MenuBarLine(elements: [MenuBarElement(content: .metric(.memoryUsage))]))

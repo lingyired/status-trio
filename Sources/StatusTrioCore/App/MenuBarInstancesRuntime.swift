@@ -64,6 +64,10 @@ final class MenuBarInstancesRuntime: NSObject {
         items = MenuBarInstancesController(statusBar: SystemStatusBar(), onUserRemoved: { [weak self] id in
             self?.userRemoved(id)
         })
+        MenuBarInstancePresetSeeder.ensureBuiltIns(
+            store: settings,
+            localization: localization
+        )
         latestHardware = store.hardwareMetrics.observable.snapshot
         latestStatus = store.snapshot
 

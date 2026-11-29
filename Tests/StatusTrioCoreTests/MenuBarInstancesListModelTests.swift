@@ -10,18 +10,19 @@ final class MenuBarInstancesListModelTests: XCTestCase {
         return SettingsStore(defaults: defaults)
     }
 
+    private func makeLocalization(_ language: String = "zh-Hans") -> Localization {
+        let suite = "menubar.list.localization.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return Localization(defaults: defaults, preferredLanguages: [language])
+    }
+
     private func contents(_ instance: MenuBarInstance) -> [MenuBarElementContent] {
         instance.top?.elements.map(\.content) ?? []
     }
 
-    func testAddPresetCPU() {
-        let store = scratchStore()
-        MenuBarInstancesListModel(store: store).addPreset(.cpu)
-        XCTAssertEqual(store.menuBarInstances.instances.count, 1)
-        let instance = store.menuBarInstances.instances[0]
-        XCTAssertEqual(contents(instance), [.text("CPU ")])
-        XCTAssertEqual(instance.bottom?.elements.map(\.content), [.metric(.cpuUsage)])
-        XCTAssertEqual(instance.clickAction, .panel("cpu"))
+    private func ordinary(_ preset: MenuBarPreset) -> MenuBarInstance {
+        preset.makeInstance()
     }
 
     func testPresetCatalogUsesUserTemplates() {
@@ -36,7 +37,9 @@ final class MenuBarInstancesListModelTests: XCTestCase {
     func testCanAddFalseAt20() {
         let store = scratchStore()
         let model = MenuBarInstancesListModel(store: store)
-        for _ in 0..<20 { model.addPreset(.cpu) }
+        for _ in 0..<20 {
+            store.updateMenuBarInstance(ordinary(.cpu))
+        }
         XCTAssertFalse(model.canAdd)
         XCTAssertEqual(store.menuBarInstances.instances.count, 20)
     }
@@ -44,20 +47,87 @@ final class MenuBarInstancesListModelTests: XCTestCase {
     func testDuplicateNewID() {
         let store = scratchStore()
         let model = MenuBarInstancesListModel(store: store)
-        model.addPreset(.memory)
-        let original = store.menuBarInstances.instances[0]
+        let original = ordinary(.memory)
+        store.updateMenuBarInstance(original)
         model.duplicate(id: original.id)
         XCTAssertEqual(store.menuBarInstances.instances.count, 2)
         XCTAssertNotEqual(store.menuBarInstances.instances[1].id, original.id)
         XCTAssertEqual(contents(store.menuBarInstances.instances[1]), contents(original))
     }
 
+    func testDuplicateBuiltInBecomesOrdinary() {
+        let store = scratchStore()
+        let model = MenuBarInstancesListModel(store: store)
+        let builtIn = MenuBarPreset.memory.makeBuiltIn(localization: makeLocalization())
+        store.updateMenuBarInstance(builtIn)
+        model.duplicate(id: builtIn.id)
+
+        let copy = store.menuBarInstances.instances[1]
+        XCTAssertNil(copy.presetID)
+        XCTAssertFalse(copy.isBuiltInPreset)
+        model.delete(id: copy.id)
+        XCTAssertEqual(store.menuBarInstances.instances.count, 1)
+    }
+
+    func testBuiltInCannotBeDeleted() {
+        let store = scratchStore()
+        let model = MenuBarInstancesListModel(store: store)
+        let builtIn = MenuBarPreset.network.makeBuiltIn(localization: makeLocalization())
+        store.updateMenuBarInstance(builtIn)
+        model.delete(id: builtIn.id)
+        XCTAssertEqual(store.menuBarInstances.instances.count, 1)
+    }
+
+    func testImportClearsBuiltInMetadata() {
+        let store = scratchStore()
+        let model = MenuBarInstancesListModel(store: store)
+        let imported = MenuBarPreset.cpu.makeBuiltIn(localization: makeLocalization())
+        let result = model.importInstance(imported)
+        XCTAssertNotNil(result)
+        XCTAssertNil(result?.presetID)
+        XCTAssertNil(result?.nameOverride)
+    }
+
+    func testRestorePresetKeepsIdentityAndEnabledState() {
+        let store = scratchStore()
+        let model = MenuBarInstancesListModel(store: store)
+        let localization = makeLocalization()
+        var builtIn = MenuBarPreset.cpu.makeBuiltIn(localization: localization)
+        builtIn.isEnabled = false
+        builtIn.nameOverride = "My CPU"
+        builtIn.top = MenuBarLine(elements: [MenuBarElement(content: .text("changed"))])
+        store.updateMenuBarInstance(builtIn)
+
+        let restored = model.restorePreset(id: builtIn.id, localization: localization)
+        XCTAssertEqual(restored?.id, builtIn.id)
+        XCTAssertEqual(restored?.isEnabled, false)
+        XCTAssertEqual(restored?.nameOverride, nil)
+        XCTAssertEqual(restored?.presetID, MenuBarPreset.cpu.rawValue)
+        XCTAssertEqual(restored?.name, localization.string(.menuBarPresetCPU))
+        XCTAssertEqual(restored?.top?.elements.map(\.content), [.text("CPU ")])
+    }
+
+    func testRestoreDefaultNameClearsOnlyOverride() {
+        let store = scratchStore()
+        let model = MenuBarInstancesListModel(store: store)
+        let localization = makeLocalization()
+        var builtIn = MenuBarPreset.fan.makeBuiltIn(localization: localization)
+        builtIn.nameOverride = "My fan"
+        store.updateMenuBarInstance(builtIn)
+
+        let restored = model.restoreDefaultName(id: builtIn.id, localization: localization)
+        XCTAssertNil(restored?.nameOverride)
+        XCTAssertEqual(restored?.name, localization.string(.menuBarPresetFan))
+        XCTAssertEqual(restored?.presetID, builtIn.presetID)
+    }
+
     func testDeleteAndMovePersist() {
         let store = scratchStore()
         let model = MenuBarInstancesListModel(store: store)
-        model.addPreset(.cpu)
-        let a = store.menuBarInstances.instances[0]
-        model.addPreset(.memory)
+        let a = ordinary(.cpu)
+        let b = ordinary(.memory)
+        store.updateMenuBarInstance(a)
+        store.updateMenuBarInstance(b)
         let firstID = store.menuBarInstances.instances[0].id
         model.move(from: 0, to: 1)
         XCTAssertEqual(store.menuBarInstances.instances[1].id, firstID)

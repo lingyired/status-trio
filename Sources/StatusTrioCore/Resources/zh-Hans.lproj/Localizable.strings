@@ -1476,8 +1476,12 @@
 "menubar.editor.instances" = "实例";
 "menubar.editor.new" = "新建";
 "menubar.editor.blankInstance" = "空白实例";
+"menubar.editor.newBlankInstance" = "新建空白实例";
 "menubar.editor.duplicate" = "复制";
 "menubar.editor.delete" = "删除";
+"menubar.editor.restorePreset" = "恢复预设…";
+"menubar.editor.restorePresetMessage" = "将恢复默认布局、元素、颜色和名称。开关状态和位置会保留。";
+"menubar.editor.restoreDefaultName" = "恢复默认名称";
 "menubar.editor.untitled" = "未命名";
 "menubar.editor.elements" = "元素";
 "menubar.editor.strip" = "菜单栏条带";

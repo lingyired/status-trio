@@ -1476,8 +1476,12 @@
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
+"menubar.editor.newBlankInstance" = "إنشاء نسخة فارغة جديدة";
 "menubar.editor.duplicate" = "Duplicate";
 "menubar.editor.delete" = "Delete";
+"menubar.editor.restorePreset" = "استعادة الإعداد المسبق…";
+"menubar.editor.restorePresetMessage" = "سيؤدي هذا إلى استعادة التخطيط والعناصر والألوان والاسم الافتراضية. ستبقى حالة التفعيل والموضع كما هما.";
+"menubar.editor.restoreDefaultName" = "استعادة الاسم الافتراضي";
 "menubar.editor.untitled" = "Untitled";
 "menubar.editor.elements" = "Elements";
 "menubar.editor.strip" = "Menu bar strip";

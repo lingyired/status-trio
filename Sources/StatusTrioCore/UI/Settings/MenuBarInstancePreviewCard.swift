@@ -85,7 +85,7 @@ private struct MenuBarInstancePreviewImage: View {
                 .fixedSize()
                 .accessibilityLabel(localization.string(.menuBarEditorPreview))
         } else {
-            Text(model.instance.name.isEmpty ? localization.string(.menuBarEditorUntitled) : model.instance.name)
+            Text(MenuBarInstanceNaming.displayName(for: model.instance, localization: localization))
                 .font(.system(size: 11))
                 .lineLimit(1)
         }

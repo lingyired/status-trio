@@ -237,7 +237,20 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         persist()
     }
 
-    func setName(_ name: String) {
+    func setName(_ name: String, defaultPresetName: String? = nil) {
+        if instance.isBuiltInPreset {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                // Keep an empty draft in the override so the text field does
+                // not snap back to the localized default while the user is
+                // clearing it to type a new name.
+                instance.nameOverride = ""
+            } else if trimmed == defaultPresetName {
+                instance.nameOverride = nil
+            } else {
+                instance.nameOverride = trimmed
+            }
+        }
         instance.name = name
         persist()
     }

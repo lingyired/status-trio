@@ -1476,8 +1476,12 @@
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
+"menubar.editor.newBlankInstance" = "새 빈 인스턴스";
 "menubar.editor.duplicate" = "Duplicate";
 "menubar.editor.delete" = "Delete";
+"menubar.editor.restorePreset" = "프리셋 복원…";
+"menubar.editor.restorePresetMessage" = "기본 레이아웃, 요소, 색상 및 이름을 복원합니다. 활성화 상태와 위치는 유지됩니다.";
+"menubar.editor.restoreDefaultName" = "기본 이름 복원";
 "menubar.editor.untitled" = "Untitled";
 "menubar.editor.elements" = "Elements";
 "menubar.editor.strip" = "Menu bar strip";

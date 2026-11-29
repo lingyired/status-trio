@@ -1475,8 +1475,12 @@
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
+"menubar.editor.newBlankInstance" = "New Blank Instance";
 "menubar.editor.duplicate" = "Duplicate";
 "menubar.editor.delete" = "Delete";
+"menubar.editor.restorePreset" = "Restore Preset…";
+"menubar.editor.restorePresetMessage" = "This restores the default layout, elements, colors, and name. The enabled state and position are kept.";
+"menubar.editor.restoreDefaultName" = "Restore Default Name";
 "menubar.editor.untitled" = "Untitled";
 "menubar.editor.elements" = "Elements";
 "menubar.editor.strip" = "Menu bar strip";

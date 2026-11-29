@@ -1476,8 +1476,12 @@
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
+"menubar.editor.newBlankInstance" = "Nova instância vazia";
 "menubar.editor.duplicate" = "Duplicate";
 "menubar.editor.delete" = "Delete";
+"menubar.editor.restorePreset" = "Restaurar predefinição…";
+"menubar.editor.restorePresetMessage" = "Isso restaura o layout, os elementos, as cores e o nome padrão. O estado de ativação e a posição são mantidos.";
+"menubar.editor.restoreDefaultName" = "Restaurar nome padrão";
 "menubar.editor.untitled" = "Untitled";
 "menubar.editor.elements" = "Elements";
 "menubar.editor.strip" = "Menu bar strip";

@@ -76,6 +76,9 @@ final class SettingsStore: ObservableObject {
     }
 
     func deleteMenuBarInstance(id: UUID) {
+        guard !menuBarInstances.instances.contains(where: { $0.id == id && $0.isBuiltInPreset }) else {
+            return
+        }
         var config = menuBarInstances
         config.instances.removeAll { $0.id == id }
         menuBarInstances = config.validated().config

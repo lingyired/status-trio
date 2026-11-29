@@ -401,6 +401,14 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
     var clickAction: InstanceActivation
     var hoverAction: InstanceActivation
     var rightClick: InstanceRightClick
+    /// Stable catalog id for the nine built-in presets; nil for ordinary
+    /// user-created or imported instances.
+    var presetID: String?
+    /// Set only when the user renames a built-in preset. When nil, the name
+    /// follows the current interface language.
+    var nameOverride: String?
+
+    var isBuiltInPreset: Bool { presetID != nil }
 
     init(
         id: UUID = UUID(),
@@ -415,7 +423,9 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         minimumWidth: Double? = nil,
         clickAction: InstanceActivation = .panel("summary"),
         hoverAction: InstanceActivation = .none,
-        rightClick: InstanceRightClick = .sameAsMainIcon
+        rightClick: InstanceRightClick = .sameAsMainIcon,
+        presetID: String? = nil,
+        nameOverride: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -430,6 +440,8 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         self.clickAction = clickAction
         self.hoverAction = hoverAction
         self.rightClick = rightClick
+        self.presetID = presetID
+        self.nameOverride = nameOverride
     }
 
     static func `default`() -> MenuBarInstance {
@@ -476,6 +488,7 @@ extension MenuBarInstance: Codable {
     private enum CodingKeys: String, CodingKey {
         case id, name, isEnabled, layoutMode, top, bottom, leadingIcon
         case innerPadding, outerMargin, minimumWidth, clickAction, hoverAction, rightClick
+        case presetID, nameOverride
     }
 
     init(from decoder: Decoder) throws {
@@ -498,6 +511,8 @@ extension MenuBarInstance: Codable {
         self.clickAction = try container.decodeIfPresent(InstanceActivation.self, forKey: .clickAction) ?? .panel("summary")
         self.hoverAction = try container.decodeIfPresent(InstanceActivation.self, forKey: .hoverAction) ?? .none
         self.rightClick = try container.decodeIfPresent(InstanceRightClick.self, forKey: .rightClick) ?? .sameAsMainIcon
+        self.presetID = try container.decodeIfPresent(String.self, forKey: .presetID)
+        self.nameOverride = try container.decodeIfPresent(String.self, forKey: .nameOverride)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -515,10 +530,13 @@ extension MenuBarInstance: Codable {
         try container.encode(clickAction, forKey: .clickAction)
         try container.encode(hoverAction, forKey: .hoverAction)
         try container.encode(rightClick, forKey: .rightClick)
+        try container.encodeIfPresent(presetID, forKey: .presetID)
+        try container.encodeIfPresent(nameOverride, forKey: .nameOverride)
     }
 }
 
 struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
+    static let maximumInstances = 20
     var schemaVersion: Int
     var instances: [MenuBarInstance]
 
@@ -529,7 +547,7 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
 
     static let empty = MenuBarInstancesConfiguration()
 
-    func validated(limit: Int = 20) -> (config: MenuBarInstancesConfiguration, warnings: [String]) {
+    func validated(limit: Int = MenuBarInstancesConfiguration.maximumInstances) -> (config: MenuBarInstancesConfiguration, warnings: [String]) {
         var warnings: [String] = []
         var seen = Set<UUID>()
         var kept: [MenuBarInstance] = []

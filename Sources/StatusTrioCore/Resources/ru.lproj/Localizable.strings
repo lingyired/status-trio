@@ -1476,8 +1476,12 @@
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
+"menubar.editor.newBlankInstance" = "Новый пустой экземпляр";
 "menubar.editor.duplicate" = "Duplicate";
 "menubar.editor.delete" = "Delete";
+"menubar.editor.restorePreset" = "Восстановить шаблон…";
+"menubar.editor.restorePresetMessage" = "Будут восстановлены макет, элементы, цвета и имя по умолчанию. Состояние включения и позиция сохранятся.";
+"menubar.editor.restoreDefaultName" = "Восстановить имя по умолчанию";
 "menubar.editor.untitled" = "Untitled";
 "menubar.editor.elements" = "Elements";
 "menubar.editor.strip" = "Menu bar strip";
