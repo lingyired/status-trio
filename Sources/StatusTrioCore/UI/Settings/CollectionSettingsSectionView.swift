@@ -210,13 +210,14 @@ struct CollectionSettingsSectionView: View {
         disabled: Bool = false
     ) -> some View {
         HStack(spacing: 8) {
+            // No `step:` here: discrete steps draw the dotted tick track on
+            // macOS. Quantize in the setter instead so the track stays clean.
             Slider(
                 value: Binding(
                     get: { value.wrappedValue },
                     set: { value.wrappedValue = ($0 / step).rounded() * step }
                 ),
-                in: range,
-                step: step
+                in: range
             )
             .frame(width: 120)
             .controlSize(.small)
@@ -397,8 +398,7 @@ struct CollectionSettingsSectionView: View {
                             get: { Double(store.hardwareHistoryWindowMinutes) },
                             set: { store.hardwareHistoryWindowMinutes = Int($0.rounded()) }
                         ),
-                        in: Double(SettingsStore.hardwareHistoryWindowOptions.first ?? 1)...Double(SettingsStore.hardwareHistoryWindowOptions.last ?? 5),
-                        step: 1
+                        in: Double(SettingsStore.hardwareHistoryWindowOptions.first ?? 1)...Double(SettingsStore.hardwareHistoryWindowOptions.last ?? 5)
                     )
                     .frame(width: 120)
                     .controlSize(.small)
