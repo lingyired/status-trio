@@ -311,10 +311,11 @@ final class HardwareMonitorPanelDemandTests: XCTestCase {
         XCTAssertEqual(service.demands[.background], Set(HardwareMonitorObservable.historyMetricIDs))
 
         // Hiding the rings while the panel stays closed must drop CPU/GPU/RAM
-        // from the background set, leaving only the data row's history metrics.
+        // from the background set, leaving only the charted network history.
+        // Disk throughput has no trend chart and is no longer recorded.
         fixture.settings.showsHardwareRings = false
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        XCTAssertEqual(service.demands[.background], Set([.networkDownload, .networkUpload, .diskRead, .diskWrite]))
+        XCTAssertEqual(service.demands[.background], Set([.networkDownload, .networkUpload]))
 
         // Hiding the row too leaves no history consumer at all.
         fixture.settings.showsHardwareSummaryRow = false

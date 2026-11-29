@@ -1616,7 +1616,7 @@
 "collection.note.shared" = "圖示、選單列和面板讀的是同一份取樣；只有這裡的一個頻率。";
 "collection.note.exceptions" = "功率、藍牙掃描等隨需或協定級讀取不受本頁控制；實際讀取可能因系統繁忙略慢於設定。";
 "collection.note.system" = "系統狀態是常駐後備輪詢，不因沒有使用方而暫停；音量、亮度、藍牙連線、輸入法由系統事件驅動。";
-"collection.note.historyDensity" = "各來源依自己的頻率記錄：2 秒來源約 90 點 / 3 分鐘，1 秒來源約 180 點，4 秒來源約 45 點。";
+"collection.note.historyDensity" = "各源按自己的頻率記錄：2 秒源約 90 點 / 3 分鐘，1 秒源約 180 點，4 秒源約 45 點；磁碟讀寫和風扇沒有歷史曲線，不記錄。";
 "collection.note.paused" = "沒有使用方，採集已停止；用到時自動恢復";
 "collection.note.topApps" = "詳細資料頁開啟時掃描；GPU 最少 1 秒，CPU/網路最少 2 秒，記憶體最少 6 秒。";
 "collection.note.appEnergy" = "電池頁開啟時固定 5 秒；關閉後依此間隔記錄。";

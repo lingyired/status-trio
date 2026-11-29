@@ -85,6 +85,8 @@ final class HardwareMetricDemandResolverTests: XCTestCase {
         XCTAssertEqual(all, Set(HardwareMonitorObservable.historyMetricIDs))
         XCTAssertFalse(all.contains(.cpuTemperature), "temperatures are not history rows")
         XCTAssertFalse(all.contains(.fanRPM(index: 0)))
+        XCTAssertFalse(all.contains(.diskRead), "disk has no trend card, so it has no history demand")
+        XCTAssertFalse(all.contains(.diskWrite))
 
         let cpuOnly = HardwareMetricDemandResolver.backgroundHistoryMetrics(
             summary: summary(slots: [.cpu], row: false))

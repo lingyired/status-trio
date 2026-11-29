@@ -81,7 +81,7 @@ struct HardwareDetailView: View {
             }
         }
         .onAppear {
-            guard previewHistory == nil else { return }
+            guard previewHistory == nil, kind.hasTrendChart else { return }
             history.start(observable: hardware,
                           timestamp: kind.sampleDate,
                           values: kind.sampleValues,
@@ -736,6 +736,15 @@ extension HardwareDetailKind {
         }
     }
 
+    /// Disk and fan pages have cards only, no trend chart, so they neither read
+    /// nor record a history series.
+    var hasTrendChart: Bool {
+        switch self {
+        case .disk, .fan: return false
+        case .cpu, .gpu, .memory, .network: return true
+        }
+    }
+
     /// Primary metrics the summary already samples, used to prefill the chart.
     var historyMetricIDs: [HardwareMetricID] {
         switch self {
@@ -743,8 +752,7 @@ extension HardwareDetailKind {
         case .gpu: return [.gpuUsage]
         case .memory: return [.memoryUsage]
         case .network: return [.networkDownload, .networkUpload]
-        case .disk: return [.diskRead, .diskWrite]
-        case .fan: return [.cpuTemperature]
+        case .disk, .fan: return []
         }
     }
 

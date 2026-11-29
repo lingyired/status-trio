@@ -1616,7 +1616,7 @@
 "collection.note.shared" = "图标、菜单栏和面板读的是同一份采样；只有这里的一个频率。";
 "collection.note.exceptions" = "功率、蓝牙扫描等按需或协议级读取不受本页控制；实际读取可能因系统繁忙略慢于设置。";
 "collection.note.system" = "系统状态是常驻兜底轮询，不因没有使用方而暂停；音量、亮度、蓝牙连接、输入法由系统事件驱动。";
-"collection.note.historyDensity" = "各源按自己的频率记录：2 秒源约 90 点 / 3 分钟，1 秒源约 180 点，4 秒源约 45 点。";
+"collection.note.historyDensity" = "各源按自己的频率记录：2 秒源约 90 点 / 3 分钟，1 秒源约 180 点，4 秒源约 45 点；磁盘读写和风扇没有历史曲线，不记录。";
 "collection.note.paused" = "没有使用方，采集已停止；用到时自动恢复";
 "collection.note.topApps" = "详情页打开时扫描；GPU 最少 1 秒，CPU/网络最少 2 秒，内存最少 6 秒。";
 "collection.note.appEnergy" = "电池页打开时固定 5 秒；关闭后按此间隔记录。";

@@ -37,9 +37,12 @@ final class HardwareMonitorObservable: ObservableObject {
     /// own buffer to the user's 1–5 minute setting when seeding.
     private var historyRows: [HardwareHistoryRow] = []
     static let historyWindow: TimeInterval = 300
+    /// Only metrics that a detail page actually plots. Disk throughput has no
+    /// trend card, so recording it here would keep the disk collector awake for
+    /// data no view consumes.
     nonisolated static let historyMetricIDs: [HardwareMetricID] = [
         .cpuUsage, .gpuUsage, .memoryUsage,
-        .networkDownload, .networkUpload, .diskRead, .diskWrite
+        .networkDownload, .networkUpload
     ]
 
     init(snapshot: HardwareMetricsSnapshot = .empty) {
