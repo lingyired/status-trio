@@ -685,7 +685,8 @@ enum SettingsSemanticCatalog {
         },
         pref("battery.highEnergyApps.refreshIntervalSeconds", "高耗能 App 刷新间隔", "battery", .number, "高耗能 App 列表的刷新间隔。") { d in
             d.uiPath = "设置 › 数据采集 › 应用列表"
-            d.unit = "s"; d.storageKey = "highEnergyAppsRefreshIntervalSeconds"; d.accessPolicy = .profileSafe; d.provider = "core"
+            d.unit = "s"; d.range = SettingsNumericRange(min: 10, max: 60)
+            d.storageKey = "highEnergyAppsRefreshIntervalSeconds"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.marker.onBattery", "使用电池时标记", "battery", .enumeration, "使用电池时电量环顶部的标记样式。") { d in
             d.uiPath = "设置 › 电池 › 标记 › 使用电池"
@@ -787,10 +788,12 @@ enum SettingsSemanticCatalog {
         // ---- Refresh intervals / SSD / remaining scalars ----
         pref("battery.refreshInterval.onBattery", "电池供电刷新间隔", "battery", .number, "电池供电时状态刷新间隔（秒）。") { d in
             d.uiPath = "设置 › 数据采集 › 系统状态"; d.unit = "s"
+            d.range = SettingsNumericRange(min: 5, max: 60)
             d.storageKey = "statusRefreshIntervalOnBatterySeconds"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.refreshInterval.onPower", "接电源刷新间隔", "battery", .number, "接电源时状态刷新间隔（秒）。") { d in
             d.uiPath = "设置 › 数据采集 › 系统状态"; d.unit = "s"
+            d.range = SettingsNumericRange(min: 5, max: 60)
             d.storageKey = "statusRefreshIntervalOnPowerSeconds"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.appleBattery.refreshIntervalMinutes", "Apple 设备电量刷新间隔", "battery", .integer, "后台读取 Apple 设备电量的间隔（分钟）。") { d in

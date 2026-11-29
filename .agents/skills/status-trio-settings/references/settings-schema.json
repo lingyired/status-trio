@@ -552,6 +552,10 @@
       "description" : "高耗能 App 列表的刷新间隔。",
       "id" : "battery.highEnergyApps.refreshIntervalSeconds",
       "provider" : "core",
+      "range" : {
+        "max" : 60,
+        "min" : 10
+      },
       "storageKey" : "highEnergyAppsRefreshIntervalSeconds",
       "title" : "高耗能 App 刷新间隔",
       "type" : "number",
@@ -781,6 +785,10 @@
       "description" : "电池供电时状态刷新间隔（秒）。",
       "id" : "battery.refreshInterval.onBattery",
       "provider" : "core",
+      "range" : {
+        "max" : 60,
+        "min" : 5
+      },
       "storageKey" : "statusRefreshIntervalOnBatterySeconds",
       "title" : "电池供电刷新间隔",
       "type" : "number",
@@ -802,6 +810,10 @@
       "description" : "接电源时状态刷新间隔（秒）。",
       "id" : "battery.refreshInterval.onPower",
       "provider" : "core",
+      "range" : {
+        "max" : 60,
+        "min" : 5
+      },
       "storageKey" : "statusRefreshIntervalOnPowerSeconds",
       "title" : "接电源刷新间隔",
       "type" : "number",

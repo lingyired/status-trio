@@ -75,6 +75,24 @@ final class CollectionCollectorTests: XCTestCase {
         XCTAssertEqual(values[.appEnergy], 10)
     }
 
+    func testEverySliderRangeContainsItsDefault() {
+        for collector in CollectionCollector.allCases {
+            XCTAssertTrue(
+                collector.cadenceRange.contains(collector.defaultSeconds),
+                "\(collector) default is outside its own slider range"
+            )
+        }
+    }
+
+    func testHistoryMetricsMatchChartBackedDetailPages() {
+        let charted = HardwareDetailKind.allCases
+            .filter(\.hasTrendChart)
+            .flatMap(\.historyMetricIDs)
+        XCTAssertEqual(Set(charted), Set(HardwareMonitorObservable.historyMetricIDs))
+        XCTAssertFalse(HardwareDetailKind.disk.hasTrendChart)
+        XCTAssertFalse(HardwareDetailKind.fan.hasTrendChart)
+    }
+
     func testConsumerLabelsAreUnique() {
         XCTAssertEqual(Set(CollectionConsumer.allCases).count, CollectionConsumer.allCases.count)
     }
