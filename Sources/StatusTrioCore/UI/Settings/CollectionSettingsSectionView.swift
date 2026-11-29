@@ -29,6 +29,11 @@ struct CollectionSettingsSectionView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 2)
+            Text(localization.string(.collectionNoteTargetCadence))
+                .font(.system(size: 11.5))
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 2)
             interfaceGroup
             presetGroup
             hardwareGroup
@@ -153,8 +158,9 @@ struct CollectionSettingsSectionView: View {
             && !store.hardwareTemperatureMonitoringEnabled
         let isActive = hardware.activeCollectors.contains(collector)
         let labels = hardware.consumerLabels(for: collector)
+        let seconds = store.hardwareCadenceSeconds(for: collector)
         let subtitle = labels.isEmpty
-            ? localization.string(.collectionNotePaused)
+            ? localization.format(.collectionNoteIdleFormat, seconds)
             : labels.map { localization.string($0.titleKey) }.joined(separator: " · ")
         return SettingsRow(
             collector.symbolName,

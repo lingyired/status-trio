@@ -1601,7 +1601,7 @@
 "collection.row.appEnergy" = "App energy background recording";
 "collection.row.batteryDetails" = "Battery details and power flow";
 "collection.badge.running" = "Running";
-"collection.badge.paused" = "Paused";
+"collection.badge.paused" = "Not sampling";
 "collection.badge.onDemand" = "On demand";
 "collection.badge.background" = "Background";
 "collection.badge.closed" = "Off";
@@ -1611,7 +1611,7 @@
 "collection.preset.responsive" = "Responsive";
 "collection.preset.currentFormat" = "Current: %@";
 "collection.preset.custom" = "Custom";
-"collection.status.summaryFormat" = "%d running · %d paused";
+"collection.status.summaryFormat" = "%d sampling · %d not sampling";
 "collection.status.fastestFormat" = "Fastest %d s";
 "collection.note.shared" = "The icon, menu bar and panel read the same sample; this is the only cadence for it.";
 "collection.note.exceptions" = "Power, Bluetooth scanning and other on-demand or protocol-level reads are not controlled here. Reads can be slightly slower when the system is busy.";
@@ -1630,3 +1630,5 @@
 "collection.row.uiRefresh" = "UI refresh interval";
 "collection.note.uiRefresh" = "Only limits panel, menu-bar and Dock redraws; collection cadence is unchanged.";
 "collection.slider.rangeFormat" = "Range %d–%d s";
+"collection.note.targetCadence" = "The seconds below are target intervals while a collector has a consumer. Without one the collector pauses and does not poll at this rate.";
+"collection.note.idleFormat" = "Not sampling now; when used, reads every %d s.";

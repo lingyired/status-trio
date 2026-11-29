@@ -1601,7 +1601,7 @@
 "collection.row.appEnergy" = "应用能耗后台记录";
 "collection.row.batteryDetails" = "电池详情与功率流";
 "collection.badge.running" = "运行中";
-"collection.badge.paused" = "已暂停";
+"collection.badge.paused" = "未采集";
 "collection.badge.onDemand" = "按需";
 "collection.badge.background" = "后台记录";
 "collection.badge.closed" = "已关闭";
@@ -1611,7 +1611,7 @@
 "collection.preset.responsive" = "响应优先";
 "collection.preset.currentFormat" = "当前：%@";
 "collection.preset.custom" = "自定义";
-"collection.status.summaryFormat" = "%d 个运行中 · %d 个已暂停";
+"collection.status.summaryFormat" = "%d 个运行中 · %d 个未采集";
 "collection.status.fastestFormat" = "最快 %d 秒";
 "collection.note.shared" = "图标、菜单栏和面板读的是同一份采样；只有这里的一个频率。";
 "collection.note.exceptions" = "功率、蓝牙扫描等按需或协议级读取不受本页控制；实际读取可能因系统繁忙略慢于设置。";
@@ -1630,3 +1630,5 @@
 "collection.row.uiRefresh" = "界面刷新间隔";
 "collection.note.uiRefresh" = "只限制面板、菜单栏和 Dock 的重绘频率，不改变采集频率。";
 "collection.slider.rangeFormat" = "范围 %d–%d 秒";
+"collection.note.targetCadence" = "这里的秒数是采集器有使用方时的目标间隔；没有使用方时采集器暂停，不按这个频率轮询。";
+"collection.note.idleFormat" = "当前未采集；有使用方时按 %d 秒/次采集";

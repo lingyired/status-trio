@@ -1601,7 +1601,7 @@
 "collection.row.appEnergy" = "應用程式能耗背景記錄";
 "collection.row.batteryDetails" = "電池詳細資料與功率流";
 "collection.badge.running" = "執行中";
-"collection.badge.paused" = "已暫停";
+"collection.badge.paused" = "未採集";
 "collection.badge.onDemand" = "隨需";
 "collection.badge.background" = "背景記錄";
 "collection.badge.closed" = "已關閉";
@@ -1611,7 +1611,7 @@
 "collection.preset.responsive" = "回應優先";
 "collection.preset.currentFormat" = "目前：%@";
 "collection.preset.custom" = "自訂";
-"collection.status.summaryFormat" = "%d 個執行中 · %d 個已暫停";
+"collection.status.summaryFormat" = "%d 個執行中 · %d 個未採集";
 "collection.status.fastestFormat" = "最快 %d 秒";
 "collection.note.shared" = "圖示、選單列和面板讀的是同一份取樣；只有這裡的一個頻率。";
 "collection.note.exceptions" = "功率、藍牙掃描等隨需或協定級讀取不受本頁控制；實際讀取可能因系統繁忙略慢於設定。";
@@ -1630,3 +1630,5 @@
 "collection.row.uiRefresh" = "介面重新整理間隔";
 "collection.note.uiRefresh" = "只限制面板、選單列和 Dock 的重繪頻率，不改變採集頻率。";
 "collection.slider.rangeFormat" = "範圍 %d–%d 秒";
+"collection.note.targetCadence" = "這裡的秒數是採集器有使用方時的目標間隔；沒有使用方時採集器暫停，不按這個頻率輪詢。";
+"collection.note.idleFormat" = "目前未採集；有使用方時按 %d 秒/次採集";

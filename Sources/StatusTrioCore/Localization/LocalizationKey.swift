@@ -1644,6 +1644,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case collectionNoteSystem = "collection.note.system"
     case collectionNoteHistoryDensity = "collection.note.historyDensity"
     case collectionNotePaused = "collection.note.paused"
+    case collectionNoteTargetCadence = "collection.note.targetCadence"
+    case collectionNoteIdleFormat = "collection.note.idleFormat"
     case collectionNoteTopApps = "collection.note.topApps"
     case collectionNoteAppEnergy = "collection.note.appEnergy"
     case collectionNoteBatteryDetails = "collection.note.batteryDetails"
