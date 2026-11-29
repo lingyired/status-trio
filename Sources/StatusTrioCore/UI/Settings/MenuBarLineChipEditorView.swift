@@ -138,11 +138,11 @@ struct MenuBarRowCanvasView: View {
 
     /// Fixed leading-icon slot at the far left of the row. It stays outside the
     /// wrapping element list so it cannot be reordered or duplicated.
-    @ViewBuilder
     private var leadingIconSlot: some View {
-        if let icon = line?.leadingIcon {
-            leadingIconChip(icon)
-        } else {
+        Group {
+            if let icon = line?.leadingIcon {
+                leadingIconChip(icon)
+            } else {
             Button {
                 showingLeadingIconPicker = true
             } label: {
@@ -161,6 +161,7 @@ struct MenuBarRowCanvasView: View {
             .buttonStyle(.plain)
             .help(L(.menuBarEditorLeadingIcon))
             .accessibilityLabel(L(.menuBarEditorLeadingIcon))
+            }
         }
         .popover(isPresented: $showingLeadingIconPicker, arrowEdge: .bottom) {
             MenuBarLeadingIconPicker(
