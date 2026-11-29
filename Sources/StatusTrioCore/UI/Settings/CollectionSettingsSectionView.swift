@@ -196,6 +196,8 @@ struct CollectionSettingsSectionView: View {
         Text(localization.string(key))
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(tint)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(tint.opacity(0.14), in: Capsule())
@@ -247,7 +249,7 @@ struct CollectionSettingsSectionView: View {
                     ),
                     in: SettingsStore.refreshIntervalRange
                 )
-                .frame(width: 120)
+                .frame(width: 104)
                 .controlSize(.small)
                 .accessibilityLabel(title)
                 .accessibilityValue(
@@ -262,7 +264,7 @@ struct CollectionSettingsSectionView: View {
                 ))
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(.secondary)
-                .frame(width: 50, alignment: .trailing)
+                .frame(width: 46, alignment: .trailing)
             }
         }
     }
@@ -321,7 +323,7 @@ struct CollectionSettingsSectionView: View {
                     ))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.secondary)
-                    .frame(width: 50, alignment: .trailing)
+                    .frame(width: 46, alignment: .trailing)
                 }
             }
         }
