@@ -126,6 +126,30 @@ enum MenuBarMetricRegistry {
         }
     }
 
+    /// The combined disk metrics only need external-volume samples when the
+    /// user has configured external volumes. Without that demand the sampler
+    /// can avoid enumerating every mounted volume just to fall back internally.
+    static func hardwareMetricIDs(
+        for metric: MenuBarMetricID,
+        externalVolumePaths: Set<String>
+    ) -> Set<HardwareMetricID> {
+        let hasExternalVolumes = !externalVolumePaths.isEmpty
+        switch metric {
+        case .diskUsagePercent:
+            return [.diskUsedBytes, .diskFreeBytes]
+        case .diskExternalUsagePercent:
+            return hasExternalVolumes ? [.diskExternalTotalBytes, .diskExternalFreeBytes] : []
+        case .diskCombinedUsagePercent, .diskCombinedFree:
+            if hasExternalVolumes {
+                return [.diskUsedBytes, .diskFreeBytes,
+                        .diskExternalTotalBytes, .diskExternalFreeBytes]
+            }
+            return [.diskUsedBytes, .diskFreeBytes]
+        default:
+            return hardwareMetricID(for: metric).map { [$0] } ?? []
+        }
+    }
+
     static func format(_ value: Double, for metric: MenuBarMetricID) -> String {
         switch metric {
         case .cpuUsage, .gpuUsage, .memoryUsage, .batteryLevel, .outputVolume, .screenBrightness:

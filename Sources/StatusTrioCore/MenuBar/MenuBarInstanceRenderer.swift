@@ -140,9 +140,10 @@ enum MenuBarInstanceRenderer {
     static func render(
         _ input: MenuBarRenderInput,
         appearance: NSAppearance,
-        scale: CGFloat
+        scale: CGFloat,
+        measurement measurementOverride: MenuBarInstanceMeasurement? = nil
     ) -> NSImage? {
-        let measurement = measure(input, appearance: appearance)
+        let measurement = measurementOverride ?? measure(input, appearance: appearance)
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0 else { return nil }
         let instance = input.instance

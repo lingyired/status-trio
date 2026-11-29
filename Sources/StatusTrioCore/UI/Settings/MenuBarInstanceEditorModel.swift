@@ -63,7 +63,14 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         case .memory: return store.hardwareMemoryRefreshSeconds
         case .network: return store.hardwareNetworkRefreshSeconds
         case .temperature: return store.hardwareTemperatureRefreshSeconds
-        case .disk: return store.hardwareDiskRefreshSeconds
+        case .disk:
+            switch hardware {
+            case .diskUsedBytes, .diskFreeBytes,
+                 .diskExternalTotalBytes, .diskExternalFreeBytes:
+                return max(store.hardwareDiskRefreshSeconds, 5)
+            default:
+                return store.hardwareDiskRefreshSeconds
+            }
         }
     }
 

@@ -702,6 +702,19 @@ final class HardwareMetricsServiceTests: XCTestCase {
         service.stopAll()
     }
 
+    func testDiskCapacityUsesSlowCadenceWhileThroughputStaysFast() {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date },
+                                             reader: recorder.countingReader(usage: 10))
+        service.begin(.menuBarCenter, metrics: [.diskUsedBytes, .diskFreeBytes])
+        XCTAssertEqual(service.intervalForTesting(.diskUsedBytes), 5)
+        XCTAssertEqual(service.intervalForTesting(.diskFreeBytes), 5)
+        service.begin(.panel, metrics: [.diskRead, .diskWrite])
+        XCTAssertEqual(service.intervalForTesting(.diskRead), 1)
+        service.stopAll()
+    }
+
     func testSwitchingDetailDropsLatePayloadFromPreviousPage() async {
         let clock = Clock()
         let recorder = Recorder()

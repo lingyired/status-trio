@@ -74,7 +74,9 @@ final class MenuBarInstancesController {
 
     func update(id: UUID, renderState: MenuBarRenderState) {
         guard let handle = items[id] else { return }
-        handle.length = renderState.width
+        if abs(handle.length - renderState.width) > 0.5 {
+            handle.length = renderState.width
+        }
         if let image = renderState.image {
             handle.image = image
         }

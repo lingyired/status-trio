@@ -26,11 +26,16 @@ final class MenuBarInstancesRuntime: NSObject {
     private var renderedFingerprints: [UUID: RenderFingerprint] = [:]
     private struct RenderFingerprint: Equatable {
         var instance: MenuBarInstance
-        var readings: [MenuBarMetricID: MenuBarMetricReading]
+        /// Only rendered text matters for invalidation. Raw values can change
+        /// more often than the formatted text and would otherwise rasterize an
+        /// identical image.
+        var readingText: [MenuBarMetricID: String]
+        var batteryLevel: Double?
         var colors: [HardwareMonitorMetric: IconRGBA]
         var appearance: String
         var scale: CGFloat
     }
+    private var renderScheduled = false
     private var trackedButtons = Set<ObjectIdentifier>()
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
     private var hoverWorkItems: [UUID: DispatchWorkItem] = [:]
@@ -79,25 +84,37 @@ final class MenuBarInstancesRuntime: NSObject {
         store.hardwareMetrics.observable.snapshotPublisher
             .sink { [weak self] hardware in
                 self?.latestHardware = hardware
-                self?.renderAll()
+                self?.scheduleRender()
             }
             .store(in: &cancellables)
 
         store.$snapshot
             .sink { [weak self] status in
                 self?.latestStatus = status
-                self?.renderAll()
+                self?.scheduleRender()
             }
             .store(in: &cancellables)
 
         store.powerSampling.$systemPower
-            .sink { [weak self] _ in self?.renderAll() }
+            .sink { [weak self] _ in self?.scheduleRender() }
             .store(in: &cancellables)
         store.powerSampling.$inputPower
-            .sink { [weak self] _ in self?.renderAll() }
+            .sink { [weak self] _ in self?.scheduleRender() }
             .store(in: &cancellables)
         store.powerSampling.$batteryPower
-            .sink { [weak self] _ in self?.renderAll() }
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+
+        // Combined disk metrics only demand external-volume reads when the
+        // user has selected external volumes. Re-evaluate that demand when
+        // the selection changes instead of waiting for an instance edit.
+        settings.$hardwareSSDExternalVolumePaths
+            .dropFirst()
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.updateDemand(self.configuration)
+                self.scheduleRender()
+            }
             .store(in: &cancellables)
     }
 
@@ -124,7 +141,13 @@ final class MenuBarInstancesRuntime: NSObject {
         let metrics = config.instances
             .filter { $0.isEnabled && $0.hasVisibleContent }
             .flatMap { $0.demandedMetrics }
-        let ids = Set(metrics.flatMap { MenuBarMetricRegistry.hardwareMetricIDs(for: $0) })
+        let externalPaths = settings.hardwareSSDExternalVolumePaths
+        let ids = Set(metrics.flatMap {
+            MenuBarMetricRegistry.hardwareMetricIDs(
+                for: $0,
+                externalVolumePaths: externalPaths
+            )
+        })
         if ids.isEmpty {
             store.hardwareMetrics.end(.menuBarCenter)
         } else {
@@ -141,6 +164,18 @@ final class MenuBarInstancesRuntime: NSObject {
 
     // MARK: - Rendering
 
+    /// Coalesce bursts from the hardware, status and power publishers into one
+    /// render pass per run loop.
+    private func scheduleRender() {
+        guard !renderScheduled else { return }
+        renderScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.renderScheduled = false
+            self.renderAll()
+        }
+    }
+
     private func renderAll() {
         guard items != nil else { return }
         let appearance = NSApp.effectiveAppearance
@@ -153,7 +188,8 @@ final class MenuBarInstancesRuntime: NSObject {
             )
             let fingerprint = RenderFingerprint(
                 instance: instance,
-                readings: readings,
+                readingText: readings.mapValues(\.text),
+                batteryLevel: readings[.batteryLevel]?.value,
                 colors: settings.hardwareMonitorMetricColors,
                 appearance: appearance.name.rawValue,
                 scale: 2
@@ -161,7 +197,12 @@ final class MenuBarInstancesRuntime: NSObject {
             if renderedFingerprints[instance.id] == fingerprint { continue }
             let input = MenuBarRenderInput(instance: instance, readings: readings, colorOverrides: settings.hardwareMonitorMetricColors)
             let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
-            let image = MenuBarInstanceRenderer.render(input, appearance: appearance, scale: 2)
+            let image = MenuBarInstanceRenderer.render(
+                input,
+                appearance: appearance,
+                scale: 2,
+                measurement: measurement
+            )
             items.update(
                 id: instance.id,
                 renderState: MenuBarRenderState(image: image, width: CGFloat(measurement.totalWidth))

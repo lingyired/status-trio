@@ -754,8 +754,11 @@ final class HardwareMetricsService: ObservableObject {
              .memoryUsedBytes, .memoryFreeBytes, .memoryPressure: 2
         case .cpuTemperature, .gpuTemperature, .batteryTemperature, .fanRPM: 4
         case .networkDownload, .networkUpload: 1
-        case .diskRead, .diskWrite, .diskTotal, .diskUsedBytes, .diskFreeBytes,
-             .diskExternalTotalBytes, .diskExternalFreeBytes: 1
+        case .diskRead, .diskWrite, .diskTotal: 1
+        // Capacity changes slowly, and enumerating mounted volumes is much
+        // more expensive than the throughput counters.
+        case .diskUsedBytes, .diskFreeBytes,
+             .diskExternalTotalBytes, .diskExternalFreeBytes: 5
         case .volume, .wifiSignal, .batteryLevel: 2
         }
     }

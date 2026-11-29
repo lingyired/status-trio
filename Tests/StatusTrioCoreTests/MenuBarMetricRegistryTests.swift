@@ -50,6 +50,15 @@ final class MenuBarMetricRegistryTests: XCTestCase {
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .diskTotalSpeed), .diskTotal)
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricIDs(for: .diskCombinedFree),
                        [.diskUsedBytes, .diskFreeBytes, .diskExternalTotalBytes, .diskExternalFreeBytes])
+        XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricIDs(
+            for: .diskCombinedFree, externalVolumePaths: []
+        ), [.diskUsedBytes, .diskFreeBytes])
+        XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricIDs(
+            for: .diskCombinedFree, externalVolumePaths: ["/Volumes/SSD"]
+        ), [.diskUsedBytes, .diskFreeBytes, .diskExternalTotalBytes, .diskExternalFreeBytes])
+        XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricIDs(
+            for: .diskExternalUsagePercent, externalVolumePaths: []
+        ), [])
         XCTAssertNil(MenuBarMetricRegistry.hardwareMetricID(for: .systemPower))
         XCTAssertNil(MenuBarMetricRegistry.hardwareMonitorMetric(for: .batteryPower))
         XCTAssertNil(MenuBarMetricRegistry.hardwareMetricID(for: .wifiConnectionStatus))
