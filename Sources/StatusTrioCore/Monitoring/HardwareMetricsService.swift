@@ -756,9 +756,10 @@ final class HardwareMetricsService: ObservableObject {
         case .networkDownload, .networkUpload: 1
         case .diskRead, .diskWrite, .diskTotal: 1
         // Capacity changes slowly, and enumerating mounted volumes is much
-        // more expensive than the throughput counters.
+        // more expensive than the throughput counters. One minute keeps SSD
+        // capacity labels current without paying that read every few seconds.
         case .diskUsedBytes, .diskFreeBytes,
-             .diskExternalTotalBytes, .diskExternalFreeBytes: 5
+             .diskExternalTotalBytes, .diskExternalFreeBytes: 60
         case .volume, .wifiSignal, .batteryLevel: 2
         }
     }

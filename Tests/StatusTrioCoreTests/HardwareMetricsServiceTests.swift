@@ -708,8 +708,8 @@ final class HardwareMetricsServiceTests: XCTestCase {
         let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date },
                                              reader: recorder.countingReader(usage: 10))
         service.begin(.menuBarCenter, metrics: [.diskUsedBytes, .diskFreeBytes])
-        XCTAssertEqual(service.intervalForTesting(.diskUsedBytes), 5)
-        XCTAssertEqual(service.intervalForTesting(.diskFreeBytes), 5)
+        XCTAssertEqual(service.intervalForTesting(.diskUsedBytes), 60)
+        XCTAssertEqual(service.intervalForTesting(.diskFreeBytes), 60)
         service.begin(.panel, metrics: [.diskRead, .diskWrite])
         XCTAssertEqual(service.intervalForTesting(.diskRead), 1)
         service.stopAll()

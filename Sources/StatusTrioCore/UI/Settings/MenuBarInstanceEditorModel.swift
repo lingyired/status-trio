@@ -67,7 +67,7 @@ final class MenuBarInstanceEditorModel: ObservableObject {
             switch hardware {
             case .diskUsedBytes, .diskFreeBytes,
                  .diskExternalTotalBytes, .diskExternalFreeBytes:
-                return max(store.hardwareDiskRefreshSeconds, 5)
+                return max(store.hardwareDiskRefreshSeconds, 60)
             default:
                 return store.hardwareDiskRefreshSeconds
             }
