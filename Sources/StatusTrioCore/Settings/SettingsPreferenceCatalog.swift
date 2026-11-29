@@ -85,8 +85,8 @@ enum SettingsPreferenceCatalog {
     ]
 
     /// Seeds each group the document does not set explicitly, clamped to the
-    /// group's own floor and the shared 8 s cap — the same rule the store applies
-    /// when it seeds a legacy value on first launch. Explicit new keys win.
+    /// collector's slider range — the same rule the store applies when it seeds
+    /// a legacy value on first launch. Explicit new keys win.
     private static func migrateLegacyPanelRefresh(
         _ value: Value?, into result: inout [String: Value], existing: [String: Value]
     ) -> [String] {
@@ -98,9 +98,9 @@ enum SettingsPreferenceCatalog {
             return ["Invalid preference; using default: \(legacyPanelRefreshKey)"]
         }
         for entry in refreshGroupStorageKeys where existing[entry.key] == nil {
-            let seeded = entry.collector.cadenceOptions.first(where: {
-                $0 >= max(rounded, entry.collector.defaultSeconds)
-            }) ?? entry.collector.defaultSeconds
+            let seeded = SettingsStore.clamped(
+                max(rounded, entry.collector.defaultSeconds),
+                to: entry.collector.cadenceRange)
             result[entry.key] = .number(Double(seeded))
         }
         return []
@@ -275,6 +275,9 @@ enum SettingsPreferenceCatalog {
                     default: CollectionCollector.diskCapacity.defaultSeconds, range: 10...300),
             integer("hardwareTopAppsRefreshSeconds", \.hardwareTopAppsRefreshSeconds,
                     default: SettingsStore.defaultHardwareTopAppsRefreshSeconds, range: 1...30),
+            integer("hardwareUIRefreshIntervalSeconds", \.hardwareUIRefreshIntervalSeconds,
+                    default: SettingsStore.defaultHardwareUIRefreshIntervalSeconds,
+                    range: SettingsStore.hardwareUIRefreshIntervalRange),
             integer("hardwareHistoryWindowMinutes", \.hardwareHistoryWindowMinutes,
                     default: SettingsStore.defaultHardwareHistoryWindowMinutes,
                     range: 1...5),

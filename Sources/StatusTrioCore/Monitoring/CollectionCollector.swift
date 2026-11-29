@@ -104,21 +104,21 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
     var policy: CollectionCadencePolicy {
         switch self {
         case .cpuUsage:
-            return .picker(options: [2, 3, 4, 5, 6, 7, 8, 10, 15, 30], defaultSeconds: 2)
+            return .slider(range: 2...30, defaultSeconds: 2)
         case .cpuFrequency:
-            return .picker(options: [2, 3, 4, 5, 6, 7, 8, 10, 15, 30], defaultSeconds: 5)
+            return .slider(range: 2...30, defaultSeconds: 5)
         case .gpuUsage:
-            return .picker(options: [2, 3, 4, 5, 6, 7, 8, 10, 15, 30], defaultSeconds: 2)
+            return .slider(range: 2...30, defaultSeconds: 2)
         case .memory:
-            return .picker(options: [2, 3, 4, 5, 6, 7, 8, 10, 15, 30], defaultSeconds: 2)
+            return .slider(range: 2...30, defaultSeconds: 2)
         case .network:
-            return .picker(options: [1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 30], defaultSeconds: 1)
+            return .slider(range: 1...30, defaultSeconds: 1)
         case .diskThroughput:
-            return .picker(options: [1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 30], defaultSeconds: 1)
+            return .slider(range: 1...30, defaultSeconds: 1)
         case .diskCapacity:
-            return .picker(options: [10, 15, 30, 60, 120, 300], defaultSeconds: 15)
+            return .slider(range: 10...300, defaultSeconds: 15)
         case .temperature:
-            return .picker(options: [4, 5, 6, 7, 8, 10, 15, 30], defaultSeconds: 4)
+            return .slider(range: 4...30, defaultSeconds: 4)
         case .topApps:
             return .slider(range: 1...30, defaultSeconds: 4)
         case .systemStatus:
@@ -130,16 +130,26 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var options: [Int]? {
-        if case let .picker(options, _) = policy { return options }
-        return nil
+    /// Inclusive range the settings slider exposes. The sampler still applies
+    /// each metric's own floor on top of this, so a value below the floor is
+    /// only a preference and never makes the read faster than the metric allows.
+    var cadenceRange: ClosedRange<Int> {
+        switch policy {
+        case let .slider(range, _): return range
+        case .powerState: return 5...60
+        case let .fixed(seconds): return seconds...seconds
+        }
     }
 
-    var cadenceOptions: [Int] { options ?? [] }
+    /// Every value the slider can represent. Kept for migration tests and for
+    /// callers that need to enumerate a range without building a slider.
+    var cadenceOptions: [Int] {
+        let range = cadenceRange
+        return Array(range.lowerBound...range.upperBound)
+    }
 
     var defaultSeconds: Int {
         switch policy {
-        case let .picker(_, defaultSeconds): return defaultSeconds
         case let .slider(_, defaultSeconds): return defaultSeconds
         case let .powerState(defaultSeconds): return defaultSeconds
         case let .fixed(seconds): return seconds
@@ -186,9 +196,7 @@ enum CollectionTint: String, Sendable {
 }
 
 enum CollectionCadencePolicy: Equatable, Sendable {
-    /// Discrete picker values, including every value the old settings stored.
-    case picker(options: [Int], defaultSeconds: Int)
-    /// Continuous preference (top apps, app energy); the page renders a slider.
+    /// Continuous preference; the page renders one slider per collector.
     case slider(range: ClosedRange<Int>, defaultSeconds: Int)
     /// One effective interval at a time, selected by the power source.
     case powerState(defaultSeconds: Int)

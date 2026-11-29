@@ -555,7 +555,7 @@
       "storageKey" : "highEnergyAppsRefreshIntervalSeconds",
       "title" : "高耗能 App 刷新间隔",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 高耗能 App › 刷新间隔",
+      "uiPath" : "设置 › 数据采集 › 应用列表",
       "unit" : "s"
     },
     {
@@ -784,7 +784,7 @@
       "storageKey" : "statusRefreshIntervalOnBatterySeconds",
       "title" : "电池供电刷新间隔",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 刷新间隔",
+      "uiPath" : "设置 › 数据采集 › 系统状态",
       "unit" : "s"
     },
     {
@@ -805,7 +805,7 @@
       "storageKey" : "statusRefreshIntervalOnPowerSeconds",
       "title" : "接电源刷新间隔",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 刷新间隔",
+      "uiPath" : "设置 › 数据采集 › 系统状态",
       "unit" : "s"
     },
     {
@@ -1541,7 +1541,7 @@
       "storageKey" : "hardwareHistoryWindowMinutes",
       "title" : "历史记录长度（分钟）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 历史长度",
+      "uiPath" : "设置 › 数据采集 › 历史与记录",
       "unit" : "min"
     },
     {
@@ -1905,6 +1905,37 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
+      "description" : "面板、菜单栏和 Dock 两次重绘之间的最小间隔；只限制渲染节奏，不改变采集频率。",
+      "id" : "hardware.refresh.ui",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "uiRendering"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 5,
+        "min" : 1
+      },
+      "storageKey" : "hardwareUIRefreshIntervalSeconds",
+      "title" : "界面刷新间隔（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 界面",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
       "description" : "内存环显示已用或剩余。",
       "id" : "hardware.ring.memoryDisplayMode",
       "optionsProvider" : "RingValueDisplayMode",
@@ -2128,7 +2159,7 @@
       "storageKey" : "hardwareTopAppsRefreshSeconds",
       "title" : "高占用应用刷新频率（秒）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 高占用应用刷新频率",
+      "uiPath" : "设置 › 数据采集 › 应用列表",
       "unit" : "s"
     },
     {

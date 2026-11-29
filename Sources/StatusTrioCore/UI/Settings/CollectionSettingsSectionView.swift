@@ -33,6 +33,7 @@ struct CollectionSettingsSectionView: View {
             hardwareGroup
             systemGroup
             appsGroup
+            interfaceGroup
             onDemandGroup
             historyGroup
             footnote
@@ -163,19 +164,15 @@ struct CollectionSettingsSectionView: View {
         ) {
             HStack(spacing: 8) {
                 badge(for: collector, isActive: isActive, isTemperatureOff: isTemperatureOff)
-                if let options = collector.options {
-                    Picker("", selection: Binding(
-                        get: { store.hardwareCadenceSeconds(for: collector) },
-                        set: { store.setHardwareCadenceSeconds($0, for: collector) })) {
-                        ForEach(options, id: \.self) { seconds in
-                            Text(localization.format(.settingsRefreshIntervalValue, seconds))
-                                .tag(seconds)
-                        }
-                    }
-                    .labelsHidden()
-                    .settingsMenuPickerWidth()
-                    .disabled(isTemperatureOff)
-                }
+                cadenceSlider(
+                    value: Binding(
+                        get: { Double(store.hardwareCadenceSeconds(for: collector)) },
+                        set: { store.setHardwareCadenceSeconds(Int($0.rounded()), for: collector) }
+                    ),
+                    range: Double(collector.cadenceRange.lowerBound)...Double(collector.cadenceRange.upperBound),
+                    label: localization.string(collector.titleKey),
+                    disabled: isTemperatureOff
+                )
             }
         }
     }
@@ -201,6 +198,50 @@ struct CollectionSettingsSectionView: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(tint.opacity(0.14), in: Capsule())
+    }
+
+    /// Shared slider + value label for every cadence row. Seconds stay whole
+    /// numbers; `step` is 5 only for the app-energy slider.
+    private func cadenceSlider(
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        label: String,
+        step: Double = 1,
+        disabled: Bool = false
+    ) -> some View {
+        HStack(spacing: 8) {
+            Slider(
+                value: Binding(
+                    get: { value.wrappedValue },
+                    set: { value.wrappedValue = ($0 / step).rounded() * step }
+                ),
+                in: range,
+                step: step
+            )
+            .frame(width: 120)
+            .controlSize(.small)
+            .disabled(disabled)
+            .help(localization.format(
+                .collectionSliderRangeFormat,
+                Int(range.lowerBound),
+                Int(range.upperBound)
+            ))
+            .accessibilityLabel(label)
+            .accessibilityValue(
+                localization.format(
+                    .settingsRefreshIntervalValue,
+                    Int(value.wrappedValue.rounded())
+                )
+            )
+
+            Text(localization.format(
+                .settingsRefreshIntervalValue,
+                Int(value.wrappedValue.rounded())
+            ))
+            .font(.system(size: 12, design: .monospaced))
+            .foregroundStyle(.secondary)
+            .frame(width: 46, alignment: .trailing)
+        }
     }
 
     private var systemGroup: some View {
@@ -242,29 +283,14 @@ struct CollectionSettingsSectionView: View {
                 if isActive {
                     badgeView(.collectionSystemCurrent, tint: .green)
                 }
-                Slider(
+                cadenceSlider(
                     value: Binding(
                         get: { value.wrappedValue },
                         set: { value.wrappedValue = $0.rounded() }
                     ),
-                    in: SettingsStore.refreshIntervalRange
+                    range: SettingsStore.refreshIntervalRange,
+                    label: title
                 )
-                .frame(width: 104)
-                .controlSize(.small)
-                .accessibilityLabel(title)
-                .accessibilityValue(
-                    localization.format(
-                        .settingsRefreshIntervalValue,
-                        Int(value.wrappedValue)
-                    )
-                )
-                Text(localization.format(
-                    .settingsRefreshIntervalValue,
-                    Int(value.wrappedValue)
-                ))
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: 46, alignment: .trailing)
             }
         }
     }
@@ -283,15 +309,15 @@ struct CollectionSettingsSectionView: View {
                     } else {
                         badgeView(.collectionBadgeOnDemand, tint: .blue)
                     }
-                    Picker("", selection: $store.hardwareTopAppsRefreshSeconds) {
-                        ForEach(SettingsStore.hardwareTopAppsRefreshOptions, id: \.self) { seconds in
-                            Text(localization.format(.settingsRefreshIntervalValue, seconds))
-                                .tag(seconds)
-                        }
-                    }
-                    .labelsHidden()
-                    .settingsMenuPickerWidth()
-                    .disabled(!store.showsHardwareTopApps)
+                    cadenceSlider(
+                        value: Binding(
+                            get: { Double(store.hardwareTopAppsRefreshSeconds) },
+                            set: { store.hardwareTopAppsRefreshSeconds = Int($0.rounded()) }
+                        ),
+                        range: Double(CollectionCollector.topApps.cadenceRange.lowerBound)...Double(CollectionCollector.topApps.cadenceRange.upperBound),
+                        label: localization.string(.collectionRowTopApps),
+                        disabled: !store.showsHardwareTopApps
+                    )
                 }
             }
             SettingsDivider()
@@ -307,24 +333,36 @@ struct CollectionSettingsSectionView: View {
                     } else {
                         badgeView(.collectionBadgeBackground, tint: .teal)
                     }
-                    Slider(
-                        value: Binding(
-                            get: { store.highEnergyAppsRefreshIntervalSeconds },
-                            set: { store.highEnergyAppsRefreshIntervalSeconds = ($0 / 5).rounded() * 5 }
-                        ),
-                        in: SettingsStore.highEnergyAppsRefreshIntervalRange
+                    cadenceSlider(
+                        value: $store.highEnergyAppsRefreshIntervalSeconds,
+                        range: SettingsStore.highEnergyAppsRefreshIntervalRange,
+                        label: localization.string(.collectionRowAppEnergy),
+                        step: 5,
+                        disabled: !store.showsHighEnergyApps
                     )
-                    .frame(width: 120)
-                    .controlSize(.small)
-                    .disabled(!store.showsHighEnergyApps)
-                    Text(localization.format(
-                        .settingsRefreshIntervalValue,
-                        Int(store.highEnergyAppsRefreshIntervalSeconds)
-                    ))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 46, alignment: .trailing)
                 }
+            }
+        }
+    }
+
+    private var interfaceGroup: some View {
+        SettingsGroup(
+            localization.string(.collectionGroupInterface),
+            footnote: localization.string(.collectionNoteUIRefresh)
+        ) {
+            SettingsRow(
+                "display",
+                tint: .blue,
+                title: localization.string(.collectionRowUIRefresh)
+            ) {
+                cadenceSlider(
+                    value: Binding(
+                        get: { Double(store.hardwareUIRefreshIntervalSeconds) },
+                        set: { store.hardwareUIRefreshIntervalSeconds = Int($0.rounded()) }
+                    ),
+                    range: Double(SettingsStore.hardwareUIRefreshIntervalRange.lowerBound)...Double(SettingsStore.hardwareUIRefreshIntervalRange.upperBound),
+                    label: localization.string(.collectionRowUIRefresh)
+                )
             }
         }
     }

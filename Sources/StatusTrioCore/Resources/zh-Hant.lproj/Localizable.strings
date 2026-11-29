@@ -1626,3 +1626,7 @@
 "collection.row.preset" = "整體檔位";
 "collection.preset.changedFormat" = "已調整 %d 項：%@";
 "collection.preset.noChange" = "檔位沒有改變任何值。";
+"collection.group.interface" = "介面";
+"collection.row.uiRefresh" = "介面重新整理間隔";
+"collection.note.uiRefresh" = "只限制面板、選單列和 Dock 的重繪頻率，不改變採集頻率。";
+"collection.slider.rangeFormat" = "範圍 %d–%d 秒";

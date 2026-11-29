@@ -256,6 +256,12 @@ final class SettingsStore: ObservableObject {
     static let hardwareDownloadCapMbpsDefaultsKey = "hardwareDownloadCapMbps"
     static let hardwareUploadCapMbpsDefaultsKey = "hardwareUploadCapMbps"
     static let hardwareBackgroundHistoryEnabledDefaultsKey = "hardwareBackgroundHistoryEnabled"
+    /// Clamps slider input instead of rejecting values that are not on an
+    /// old discrete option list.
+    static func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+
     static let hardwarePanelRefreshSecondsDefaultsKey = "hardwarePanelRefreshSeconds"
     static let hardwareCPUUsageRefreshSecondsDefaultsKey = "hardwareCPUUsageRefreshSeconds"
     static let hardwareGPUUsageRefreshSecondsDefaultsKey = "hardwareGPUUsageRefreshSeconds"
@@ -296,6 +302,11 @@ final class SettingsStore: ObservableObject {
     /// independent of the per-group panel card cadence. 1–30 s, default 4 s.
     static let hardwareTopAppsRefreshOptions: [Int] = Array(1...30)
     static let defaultHardwareTopAppsRefreshSeconds: Int = 4
+    /// Minimum spacing between hardware UI redraws in whole seconds. Only the
+    /// presentation layers are throttled; collection keeps its own cadence.
+    static let hardwareUIRefreshIntervalRange: ClosedRange<Int> = 1...5
+    static let defaultHardwareUIRefreshIntervalSeconds: Int = 1
+    static let hardwareUIRefreshIntervalSecondsDefaultsKey = "hardwareUIRefreshIntervalSeconds"
     /// Detail-chart history window in whole minutes. Bounded to 1–5 minutes so
     /// the in-memory buffer stays small; three minutes matches the previous
     /// fixed default.
@@ -1450,8 +1461,9 @@ final class SettingsStore: ObservableObject {
     /// through `CollectionCollector.collector(for:)`.
     @Published var hardwareCPUUsageRefreshSeconds: Int = CollectionCollector.cpuUsage.defaultSeconds {
         didSet {
-            guard CollectionCollector.cpuUsage.cadenceOptions.contains(hardwareCPUUsageRefreshSeconds) else {
-                hardwareCPUUsageRefreshSeconds = CollectionCollector.cpuUsage.defaultSeconds
+            let clamped = Self.clamped(hardwareCPUUsageRefreshSeconds, to: CollectionCollector.cpuUsage.cadenceRange)
+            if clamped != hardwareCPUUsageRefreshSeconds {
+                hardwareCPUUsageRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareCPUUsageRefreshSeconds, forKey: Self.hardwareCPUUsageRefreshSecondsDefaultsKey)
@@ -1460,8 +1472,9 @@ final class SettingsStore: ObservableObject {
 
     @Published var hardwareGPUUsageRefreshSeconds: Int = CollectionCollector.gpuUsage.defaultSeconds {
         didSet {
-            guard CollectionCollector.gpuUsage.cadenceOptions.contains(hardwareGPUUsageRefreshSeconds) else {
-                hardwareGPUUsageRefreshSeconds = CollectionCollector.gpuUsage.defaultSeconds
+            let clamped = Self.clamped(hardwareGPUUsageRefreshSeconds, to: CollectionCollector.gpuUsage.cadenceRange)
+            if clamped != hardwareGPUUsageRefreshSeconds {
+                hardwareGPUUsageRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareGPUUsageRefreshSeconds, forKey: Self.hardwareGPUUsageRefreshSecondsDefaultsKey)
@@ -1470,8 +1483,9 @@ final class SettingsStore: ObservableObject {
 
     @Published var hardwareMemoryRefreshSeconds: Int = CollectionCollector.memory.defaultSeconds {
         didSet {
-            guard CollectionCollector.memory.cadenceOptions.contains(hardwareMemoryRefreshSeconds) else {
-                hardwareMemoryRefreshSeconds = CollectionCollector.memory.defaultSeconds
+            let clamped = Self.clamped(hardwareMemoryRefreshSeconds, to: CollectionCollector.memory.cadenceRange)
+            if clamped != hardwareMemoryRefreshSeconds {
+                hardwareMemoryRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareMemoryRefreshSeconds, forKey: Self.hardwareMemoryRefreshSecondsDefaultsKey)
@@ -1480,8 +1494,9 @@ final class SettingsStore: ObservableObject {
 
     @Published var hardwareNetworkRefreshSeconds: Int = CollectionCollector.network.defaultSeconds {
         didSet {
-            guard CollectionCollector.network.cadenceOptions.contains(hardwareNetworkRefreshSeconds) else {
-                hardwareNetworkRefreshSeconds = CollectionCollector.network.defaultSeconds
+            let clamped = Self.clamped(hardwareNetworkRefreshSeconds, to: CollectionCollector.network.cadenceRange)
+            if clamped != hardwareNetworkRefreshSeconds {
+                hardwareNetworkRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareNetworkRefreshSeconds, forKey: Self.hardwareNetworkRefreshSecondsDefaultsKey)
@@ -1490,8 +1505,9 @@ final class SettingsStore: ObservableObject {
 
     @Published var hardwareTemperatureRefreshSeconds: Int = CollectionCollector.temperature.defaultSeconds {
         didSet {
-            guard CollectionCollector.temperature.cadenceOptions.contains(hardwareTemperatureRefreshSeconds) else {
-                hardwareTemperatureRefreshSeconds = CollectionCollector.temperature.defaultSeconds
+            let clamped = Self.clamped(hardwareTemperatureRefreshSeconds, to: CollectionCollector.temperature.cadenceRange)
+            if clamped != hardwareTemperatureRefreshSeconds {
+                hardwareTemperatureRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareTemperatureRefreshSeconds, forKey: Self.hardwareTemperatureRefreshSecondsDefaultsKey)
@@ -1500,8 +1516,9 @@ final class SettingsStore: ObservableObject {
 
     @Published var hardwareDiskRefreshSeconds: Int = CollectionCollector.diskThroughput.defaultSeconds {
         didSet {
-            guard CollectionCollector.diskThroughput.cadenceOptions.contains(hardwareDiskRefreshSeconds) else {
-                hardwareDiskRefreshSeconds = CollectionCollector.diskThroughput.defaultSeconds
+            let clamped = Self.clamped(hardwareDiskRefreshSeconds, to: CollectionCollector.diskThroughput.cadenceRange)
+            if clamped != hardwareDiskRefreshSeconds {
+                hardwareDiskRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareDiskRefreshSeconds, forKey: Self.hardwareDiskRefreshSecondsDefaultsKey)
@@ -1510,8 +1527,9 @@ final class SettingsStore: ObservableObject {
 
     @Published var hardwareCPUFrequencyRefreshSeconds: Int = CollectionCollector.cpuFrequency.defaultSeconds {
         didSet {
-            guard CollectionCollector.cpuFrequency.cadenceOptions.contains(hardwareCPUFrequencyRefreshSeconds) else {
-                hardwareCPUFrequencyRefreshSeconds = CollectionCollector.cpuFrequency.defaultSeconds
+            let clamped = Self.clamped(hardwareCPUFrequencyRefreshSeconds, to: CollectionCollector.cpuFrequency.cadenceRange)
+            if clamped != hardwareCPUFrequencyRefreshSeconds {
+                hardwareCPUFrequencyRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareCPUFrequencyRefreshSeconds, forKey: Self.hardwareCPUFrequencyRefreshSecondsDefaultsKey)
@@ -1520,8 +1538,9 @@ final class SettingsStore: ObservableObject {
 
     @Published var hardwareDiskCapacityRefreshSeconds: Int = CollectionCollector.diskCapacity.defaultSeconds {
         didSet {
-            guard CollectionCollector.diskCapacity.cadenceOptions.contains(hardwareDiskCapacityRefreshSeconds) else {
-                hardwareDiskCapacityRefreshSeconds = CollectionCollector.diskCapacity.defaultSeconds
+            let clamped = Self.clamped(hardwareDiskCapacityRefreshSeconds, to: CollectionCollector.diskCapacity.cadenceRange)
+            if clamped != hardwareDiskCapacityRefreshSeconds {
+                hardwareDiskCapacityRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareDiskCapacityRefreshSeconds, forKey: Self.hardwareDiskCapacityRefreshSecondsDefaultsKey)
@@ -1532,11 +1551,26 @@ final class SettingsStore: ObservableObject {
     /// still enforces its own floor (GPU 1 s, CPU/network 2 s, memory 6 s).
     @Published var hardwareTopAppsRefreshSeconds: Int = SettingsStore.defaultHardwareTopAppsRefreshSeconds {
         didSet {
-            guard Self.hardwareTopAppsRefreshOptions.contains(hardwareTopAppsRefreshSeconds) else {
-                hardwareTopAppsRefreshSeconds = Self.defaultHardwareTopAppsRefreshSeconds
+            let clamped = Self.clamped(hardwareTopAppsRefreshSeconds,
+                                       to: CollectionCollector.topApps.cadenceRange)
+            if clamped != hardwareTopAppsRefreshSeconds {
+                hardwareTopAppsRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareTopAppsRefreshSeconds, forKey: Self.hardwareTopAppsRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareUIRefreshIntervalSeconds: Int = SettingsStore.defaultHardwareUIRefreshIntervalSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareUIRefreshIntervalSeconds,
+                                       to: Self.hardwareUIRefreshIntervalRange)
+            if clamped != hardwareUIRefreshIntervalSeconds {
+                hardwareUIRefreshIntervalSeconds = clamped
+                return
+            }
+            defaults.set(hardwareUIRefreshIntervalSeconds,
+                         forKey: Self.hardwareUIRefreshIntervalSecondsDefaultsKey)
         }
     }
 
@@ -3671,20 +3705,23 @@ final class SettingsStore: ObservableObject {
             ?? Self.defaultHardwareBackgroundHistoryEnabled
         let storedTopApps = defaults.object(forKey: Self.hardwareTopAppsRefreshSecondsDefaultsKey) as? Int
             ?? Self.defaultHardwareTopAppsRefreshSeconds
-        self.hardwareTopAppsRefreshSeconds = Self.hardwareTopAppsRefreshOptions.contains(storedTopApps)
-            ? storedTopApps : Self.defaultHardwareTopAppsRefreshSeconds
+        self.hardwareTopAppsRefreshSeconds = Self.clamped(
+            storedTopApps,
+            to: CollectionCollector.topApps.cadenceRange)
+        self.hardwareUIRefreshIntervalSeconds = Self.clamped(
+            defaults.object(forKey: Self.hardwareUIRefreshIntervalSecondsDefaultsKey) as? Int
+                ?? Self.defaultHardwareUIRefreshIntervalSeconds,
+            to: Self.hardwareUIRefreshIntervalRange)
         // Per-collector cadences. A legacy single panel interval seeds each
         // hardware collector on first run so an existing user keeps their slower
         // choice; otherwise the collector default (its metric floor) applies.
         let legacyPanelSeconds = defaults.object(forKey: Self.hardwarePanelRefreshSecondsDefaultsKey) as? Int
         func seedCollector(_ collector: CollectionCollector, _ key: String) -> Int {
-            if let stored = defaults.object(forKey: key) as? Int,
-               collector.cadenceOptions.contains(stored) {
-                return stored
+            if let stored = defaults.object(forKey: key) as? Int {
+                return Self.clamped(stored, to: collector.cadenceRange)
             }
             if let legacyPanelSeconds, legacyPanelSeconds > collector.defaultSeconds {
-                return collector.cadenceOptions.first(where: { $0 >= legacyPanelSeconds })
-                    ?? collector.defaultSeconds
+                return Self.clamped(legacyPanelSeconds, to: collector.cadenceRange)
             }
             return collector.defaultSeconds
         }
@@ -3702,11 +3739,11 @@ final class SettingsStore: ObservableObject {
             seedCollector(.diskThroughput, Self.hardwareDiskRefreshSecondsDefaultsKey)
         let storedCPUFrequency = defaults.object(forKey: Self.hardwareCPUFrequencyRefreshSecondsDefaultsKey) as? Int
         self.hardwareCPUFrequencyRefreshSeconds =
-            storedCPUFrequency.flatMap { CollectionCollector.cpuFrequency.cadenceOptions.contains($0) ? $0 : nil }
+            storedCPUFrequency.map { Self.clamped($0, to: CollectionCollector.cpuFrequency.cadenceRange) }
             ?? CollectionCollector.cpuFrequency.defaultSeconds
         let storedDiskCapacity = defaults.object(forKey: Self.hardwareDiskCapacityRefreshSecondsDefaultsKey) as? Int
         self.hardwareDiskCapacityRefreshSeconds =
-            storedDiskCapacity.flatMap { CollectionCollector.diskCapacity.cadenceOptions.contains($0) ? $0 : nil }
+            storedDiskCapacity.map { Self.clamped($0, to: CollectionCollector.diskCapacity.cadenceRange) }
             ?? CollectionCollector.diskCapacity.defaultSeconds
         let storedHistoryWindow = defaults.object(forKey: Self.hardwareHistoryWindowMinutesDefaultsKey) as? Int
             ?? Self.defaultHardwareHistoryWindowMinutes

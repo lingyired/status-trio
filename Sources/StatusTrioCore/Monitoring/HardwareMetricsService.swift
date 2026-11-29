@@ -25,6 +25,13 @@ final class HardwareMonitorObservable: ObservableObject {
     /// the panel can show the previous reading instead of flashing an em dash.
     private var lastKnown: [HardwareMetricID: HardwareMetricSample] = [:]
     private let snapshotSubject = PassthroughSubject<HardwareMetricsSnapshot, Never>()
+    private let displaySubject = PassthroughSubject<HardwareMetricsSnapshot, Never>()
+    /// Minimum spacing between UI redraws. 0 disables the throttle (tests and
+    /// any consumer that has not opted in yet).
+    private var displayInterval: TimeInterval = 0
+    private var lastDisplayAt: Date?
+    private var pendingDisplay: HardwareMetricsSnapshot?
+    private var displayTask: Task<Void, Never>?
     /// Panel-session history of the primary hardware metrics, kept to the
     /// largest selectable detail window (5 minutes). The detail page trims its
     /// own buffer to the user's 1–5 minute setting when seeding.
@@ -81,17 +88,68 @@ final class HardwareMonitorObservable: ObservableObject {
         snapshotSubject.eraseToAnyPublisher()
     }
 
+    /// Throttled publisher for views, the menu bar and the Dock. History keeps
+    /// using `snapshotPublisher` so a UI throttle cannot delete chart points.
+    var displayPublisher: AnyPublisher<HardwareMetricsSnapshot, Never> {
+        displaySubject.eraseToAnyPublisher()
+    }
+
+    /// Sets the minimum spacing between visual updates. The stored snapshot is
+    /// always current; only notifications are delayed.
+    func setDisplayInterval(_ seconds: TimeInterval) {
+        let clamped = max(0, seconds)
+        guard clamped != displayInterval else { return }
+        displayInterval = clamped
+        guard let pendingDisplay else { return }
+        displayTask?.cancel()
+        displayTask = nil
+        publishDisplay(pendingDisplay, at: Date())
+    }
+
     func update(_ snapshot: HardwareMetricsSnapshot, now: Date = Date()) {
         let next = snapshot.expiring(at: now)
         for (id, sample) in next.samples where sample.availability == .measured {
             if let value = sample.value, value.isFinite { lastKnown[id] = sample }
         }
         if next != stored {
-            objectWillChange.send()
             stored = next
             snapshotSubject.send(next)
             recordHistory(from: next)
+            publishDisplay(next, at: now)
         }
+    }
+
+    private func publishDisplay(_ snapshot: HardwareMetricsSnapshot, at now: Date) {
+        guard displayInterval > 0 else {
+            publishDisplayNow(snapshot, at: now)
+            return
+        }
+        if let lastDisplayAt,
+           now.timeIntervalSince(lastDisplayAt) < displayInterval {
+            pendingDisplay = snapshot
+            scheduleDisplay(after: displayInterval - now.timeIntervalSince(lastDisplayAt))
+        } else {
+            publishDisplayNow(snapshot, at: now)
+        }
+    }
+
+    private func scheduleDisplay(after delay: TimeInterval) {
+        displayTask?.cancel()
+        let nanoseconds = UInt64(max(0, delay) * 1_000_000_000)
+        displayTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled, let self, let snapshot = self.pendingDisplay else { return }
+            self.publishDisplayNow(snapshot, at: Date())
+        }
+    }
+
+    private func publishDisplayNow(_ snapshot: HardwareMetricsSnapshot, at now: Date = Date()) {
+        displayTask?.cancel()
+        displayTask = nil
+        pendingDisplay = nil
+        lastDisplayAt = now
+        objectWillChange.send()
+        displaySubject.send(snapshot)
     }
 
     /// Records measured primary samples once per timestamp. Shared by every
@@ -136,17 +194,17 @@ final class HardwareMonitorObservable: ObservableObject {
     func markStale(now: Date = Date()) {
         let next = stored.expiring(at: now)
         guard next != stored else { return }
-        objectWillChange.send()
         stored = next
         snapshotSubject.send(next)
+        publishDisplayNow(next)
     }
 
     func clear() {
         historyRows.removeAll()
         guard stored != .empty else { return }
-        objectWillChange.send()
         stored = .empty
         snapshotSubject.send(stored)
+        publishDisplayNow(stored)
     }
 
     /// Drops stored and cached readings for metrics that are no longer allowed to
@@ -159,16 +217,16 @@ final class HardwareMonitorObservable: ObservableObject {
             if lastKnown.removeValue(forKey: id) != nil { changed = true }
         }
         guard changed else { return }
-        objectWillChange.send()
         snapshotSubject.send(stored)
+        publishDisplayNow(stored)
     }
 
     /// Drops the live CPU frequency when a ring stops needing it.
     func clearCPUFrequency(now: Date) {
         guard stored.cpuFrequency != nil else { return }
         stored.cpuFrequency = nil
-        objectWillChange.send()
         snapshotSubject.send(stored)
+        publishDisplayNow(stored)
     }
 
     /// Removes the live snapshot for metrics that just lost their last consumer,
@@ -190,8 +248,8 @@ final class HardwareMonitorObservable: ObservableObject {
             lastKnown[id] = known
         }
         guard changed else { return }
-        objectWillChange.send()
         snapshotSubject.send(stored)
+        publishDisplayNow(stored)
     }
 
     /// Drops every detail payload that does not belong to the page now on screen,
@@ -215,8 +273,8 @@ final class HardwareMonitorObservable: ObservableObject {
         }
         let liveChanged = clear(in: &stored)
         guard liveChanged else { return }
-        objectWillChange.send()
         snapshotSubject.send(stored)
+        publishDisplayNow(stored)
     }
 }
 

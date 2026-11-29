@@ -27,18 +27,20 @@ final class SettingsStoreHardwareRefreshTests: XCTestCase {
         }
     }
 
-    func testInvalidValuesFallBackToGroupFloor() {
+    func testValuesClampToEachCollectorRange() {
         withStore("invalid") { store, _ in
             store.hardwareCPUUsageRefreshSeconds = 1      // below 2 floor
             XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 2)
             store.hardwareTemperatureRefreshSeconds = 2   // below 4 floor
             XCTAssertEqual(store.hardwareTemperatureRefreshSeconds, 4)
-            store.hardwareDiskRefreshSeconds = 9          // not a shipped option
-            XCTAssertEqual(store.hardwareDiskRefreshSeconds, 1)
+            store.hardwareDiskRefreshSeconds = 9          // valid mid-range value
+            XCTAssertEqual(store.hardwareDiskRefreshSeconds, 9)
             store.hardwareTopAppsRefreshSeconds = 0       // below 1
-            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
+            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 1)
             store.hardwareTopAppsRefreshSeconds = 31      // above 30
-            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
+            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 30)
+            store.hardwareDiskCapacityRefreshSeconds = 500
+            XCTAssertEqual(store.hardwareDiskCapacityRefreshSeconds, 300)
         }
     }
 

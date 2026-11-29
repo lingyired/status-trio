@@ -80,6 +80,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "hardware.refresh.memory",
         "hardware.refresh.network",
         "hardware.refresh.temperature",
+        "hardware.refresh.ui",
         "hardware.ring.memoryDisplayMode",
         "hardware.ring.ssdDisplayMode",
         "hardware.rings.enabled",
@@ -193,6 +194,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .number(Double(store.hardwareCPUFrequencyRefreshSeconds))
         case "hardware.refresh.diskCapacity":
             return .number(Double(store.hardwareDiskCapacityRefreshSeconds))
+        case "hardware.refresh.ui":
+            return .number(Double(store.hardwareUIRefreshIntervalSeconds))
         case "hardware.refresh.gpuUsage":
             return .number(Double(store.hardwareGPUUsageRefreshSeconds))
         case "hardware.refresh.memory":
@@ -478,6 +481,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if let number = Self.number(value) { store.hardwareCPUFrequencyRefreshSeconds = Int(number) }
         case "hardware.refresh.diskCapacity":
             if let number = Self.number(value) { store.hardwareDiskCapacityRefreshSeconds = Int(number) }
+        case "hardware.refresh.ui":
+            if let number = Self.number(value) { store.hardwareUIRefreshIntervalSeconds = Int(number) }
         case "hardware.topApps.refreshSeconds":
             if let number = Self.number(value) { store.hardwareTopAppsRefreshSeconds = Int(number) }
         case "hardware.history.windowMinutes":

@@ -18,6 +18,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `hardware.refresh.memory` | 内存采集频率（秒） | `integer` | — | hardwareMemoryRefreshSeconds |
 | `hardware.refresh.network` | 网络采集频率（秒） | `integer` | — | hardwareNetworkRefreshSeconds |
 | `hardware.refresh.temperature` | 温度采集频率（秒） | `integer` | — | hardwareTemperatureRefreshSeconds |
+| `hardware.refresh.ui` | 界面刷新间隔（秒） | `integer` | — | hardwareUIRefreshIntervalSeconds |
 | `hardware.ring.memoryDisplayMode` | 内存环显示模式 | `enumeration` | — | memoryRingDisplayModeV1 |
 | `hardware.ring.ssdDisplayMode` | SSD 环显示模式 | `enumeration` | — | ssdRingDisplayModeV1 |
 | `hardware.rings.enabled` | 显示硬件圆环 | `boolean` | true | showsHardwareRings |

@@ -74,6 +74,21 @@ final class CollectionSettingsTests: XCTestCase {
         XCTAssertEqual(sample.expiring(at: start.addingTimeInterval(41)).availability, .stale)
     }
 
+    func testUIRefreshIntervalDefaultsPersistsAndClamps() {
+        let (store, defaults, name) = makeStore()
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertEqual(store.hardwareUIRefreshIntervalSeconds, 1)
+        store.hardwareUIRefreshIntervalSeconds = 3
+        XCTAssertEqual(
+            defaults.integer(forKey: SettingsStore.hardwareUIRefreshIntervalSecondsDefaultsKey),
+            3
+        )
+        store.hardwareUIRefreshIntervalSeconds = 99
+        XCTAssertEqual(store.hardwareUIRefreshIntervalSeconds, 5)
+        store.hardwareUIRefreshIntervalSeconds = 0
+        XCTAssertEqual(store.hardwareUIRefreshIntervalSeconds, 1)
+    }
+
     func testCollectorCadenceFloorsAtMetricMinimum() async {
         let clock = CollectionTestClock()
         let service = HardwareMetricsService(

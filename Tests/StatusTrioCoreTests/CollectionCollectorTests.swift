@@ -53,8 +53,6 @@ final class CollectionCollectorTests: XCTestCase {
         for preset in CollectionPreset.allCases {
             for (collector, value) in preset.values {
                 switch collector.policy {
-                case let .picker(options, _):
-                    XCTAssertTrue(options.contains(value), "\(preset) uses an unshipped \(collector) value")
                 case let .slider(range, _):
                     XCTAssertTrue(range.contains(value), "\(preset) uses an out-of-range \(collector) value")
                 case let .powerState(defaultSeconds):

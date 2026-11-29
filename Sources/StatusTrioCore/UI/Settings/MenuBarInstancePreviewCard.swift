@@ -43,7 +43,7 @@ struct MenuBarInstancePreviewCard: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
         }
-        .onReceive(hardwareObservable.snapshotPublisher) { _ in
+        .onReceive(hardwareObservable.displayPublisher) { _ in
             hardwareRevision &+= 1
         }
     }

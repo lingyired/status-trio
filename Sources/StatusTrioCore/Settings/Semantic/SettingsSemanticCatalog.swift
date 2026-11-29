@@ -432,8 +432,17 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
+        pref("hardware.refresh.ui", "界面刷新间隔（秒）", "hardware", .integer, "面板、菜单栏和 Dock 两次重绘之间的最小间隔；只限制渲染节奏，不改变采集频率。") { d in
+            d.uiPath = "设置 › 数据采集 › 界面"
+            d.range = SettingsNumericRange(min: 1, max: 5)
+            d.unit = "s"
+            d.storageKey = "hardwareUIRefreshIntervalSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["uiRendering"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
         pref("hardware.topApps.refreshSeconds", "高占用应用刷新频率（秒）", "hardware", .integer, "详情页底部高占用应用列表的偏好值；GPU 最少 1 秒、CPU/网络最少 2 秒、内存最少 6 秒。") { d in
-            d.uiPath = "设置 › 监控 › 高占用应用刷新频率"
+            d.uiPath = "设置 › 数据采集 › 应用列表"
             d.range = SettingsNumericRange(min: 1, max: 30)
             d.unit = "s"
             d.storageKey = "hardwareTopAppsRefreshSeconds"
@@ -442,7 +451,7 @@ enum SettingsSemanticCatalog {
             d.provider = "core"
         },
         pref("hardware.history.windowMinutes", "历史记录长度（分钟）", "hardware", .integer, "硬件历史图表的窗口长度。") { d in
-            d.uiPath = "设置 › 监控 › 历史长度"
+            d.uiPath = "设置 › 数据采集 › 历史与记录"
             d.range = SettingsNumericRange(min: 1, max: 180)
             d.unit = "min"
             d.storageKey = "hardwareHistoryWindowMinutes"
@@ -675,7 +684,7 @@ enum SettingsSemanticCatalog {
             d.storageKey = "chargeToFullRestoreLimit"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.highEnergyApps.refreshIntervalSeconds", "高耗能 App 刷新间隔", "battery", .number, "高耗能 App 列表的刷新间隔。") { d in
-            d.uiPath = "设置 › 电池 › 高耗能 App › 刷新间隔"
+            d.uiPath = "设置 › 数据采集 › 应用列表"
             d.unit = "s"; d.storageKey = "highEnergyAppsRefreshIntervalSeconds"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.marker.onBattery", "使用电池时标记", "battery", .enumeration, "使用电池时电量环顶部的标记样式。") { d in
@@ -777,11 +786,11 @@ enum SettingsSemanticCatalog {
 
         // ---- Refresh intervals / SSD / remaining scalars ----
         pref("battery.refreshInterval.onBattery", "电池供电刷新间隔", "battery", .number, "电池供电时状态刷新间隔（秒）。") { d in
-            d.uiPath = "设置 › 电池 › 刷新间隔"; d.unit = "s"
+            d.uiPath = "设置 › 数据采集 › 系统状态"; d.unit = "s"
             d.storageKey = "statusRefreshIntervalOnBatterySeconds"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.refreshInterval.onPower", "接电源刷新间隔", "battery", .number, "接电源时状态刷新间隔（秒）。") { d in
-            d.uiPath = "设置 › 电池 › 刷新间隔"; d.unit = "s"
+            d.uiPath = "设置 › 数据采集 › 系统状态"; d.unit = "s"
             d.storageKey = "statusRefreshIntervalOnPowerSeconds"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.appleBattery.refreshIntervalMinutes", "Apple 设备电量刷新间隔", "battery", .integer, "后台读取 Apple 设备电量的间隔（分钟）。") { d in

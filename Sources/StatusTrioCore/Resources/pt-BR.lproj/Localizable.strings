@@ -1626,3 +1626,7 @@
 "collection.row.preset" = "Overall preset";
 "collection.preset.changedFormat" = "Changed %d settings: %@";
 "collection.preset.noChange" = "This preset did not change any value.";
+"collection.group.interface" = "Interface";
+"collection.row.uiRefresh" = "UI refresh interval";
+"collection.note.uiRefresh" = "Only limits panel, menu-bar and Dock redraws; collection cadence is unchanged.";
+"collection.slider.rangeFormat" = "Range %d–%d s";
