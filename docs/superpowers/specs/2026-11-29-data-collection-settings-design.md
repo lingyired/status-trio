@@ -620,3 +620,14 @@ enum DisplaySpec
 - **内部渲染合并窗口**：首版不加；仅在有卡顿证据时加，且不暴露为设置。
 - **系统状态拆细**：保持一个兜底轮询；如果以后要为每个状态源单独设频率，需要新的定时器模型，另开设计。
 - **应用能耗前台节奏**：保持 5 秒固定；如果用户需要调节，再加第二个数字前先解决“一行两个频率”的表达问题。
+
+## 2026-11-29 amendment: sliders and UI throttle
+
+- Every cadence control is a slider, not a menu. Collector ranges stay
+  independent (CPU/GPU/memory 2–30 s, network/disk 1–30 s, disk capacity
+  10–300 s, temperature 4–30 s, top apps 1–30 s, system status 5–60 s, app
+  energy 10–60 s); stored/imported values clamp to the range.
+- `hardwareUIRefreshIntervalSeconds` (1–5 s, default 1 s) limits how often the
+  panel, menu bar and Dock are notified. `HardwareMonitorObservable` keeps the
+  full-rate `snapshotPublisher` for history and exposes a throttled
+  `displayPublisher` for visual consumers, so no chart point or sample is lost.
