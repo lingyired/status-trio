@@ -32,11 +32,11 @@ struct MenuBarElementInspectorView: View {
             VStack(spacing: 0) {
                 header(element)
                 Divider()
-                VStack(alignment: .leading, spacing: 14) {
-                    content(element)
-                    colorControl(element)
-                }
-                .padding(14)
+                contentRow(element)
+                Divider()
+                    .opacity(0.4)
+                    .padding(.leading, SettingsMetrics.rowPaddingH)
+                colorRow(element)
                 Divider()
                 footer
             }
@@ -87,18 +87,17 @@ struct MenuBarElementInspectorView: View {
             .accessibilityLabel(L(.commonCloseDetail))
             .help(L(.commonCloseDetail))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
     }
 
     @ViewBuilder
-    private func content(_ element: MenuBarElement) -> some View {
-        switch element.content {
-        case .text:
-            VStack(alignment: .leading, spacing: 5) {
+    private func contentRow(_ element: MenuBarElement) -> some View {
+        HStack(spacing: 10) {
+            switch element.content {
+            case .text:
                 Text(L(.menuBarEditorText))
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13))
                 TextField(L(.menuBarEditorText), text: Binding(
                     get: {
                         if case .text(let value) = element.content { return value }
@@ -108,22 +107,21 @@ struct MenuBarElementInspectorView: View {
                 ))
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel(L(.menuBarEditorText))
-            }
-        case .metric(let metric):
-            Text(localization.format(
-                .menuBarEditorDataSourceFormat,
-                L(MenuBarMetricRegistry.titleKey(for: metric))
-            ))
-            .font(.system(size: 11))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        case .icon(let icon):
-            HStack(spacing: 9) {
+            case .metric(let metric):
+                Text(localization.format(
+                    .menuBarEditorDataSourceFormat,
+                    L(MenuBarMetricRegistry.titleKey(for: metric))
+                ))
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            case .icon(let icon):
                 Image(systemName: "photo")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                 Text(iconLabel(icon))
-                    .font(.system(size: 11))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
@@ -133,13 +131,16 @@ struct MenuBarElementInspectorView: View {
                 .controlSize(.small)
             }
         }
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
     }
 
-    private func colorControl(_ element: MenuBarElement) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func colorRow(_ element: MenuBarElement) -> some View {
+        HStack(spacing: 10) {
             Text(L(.menuBarEditorColor))
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 13))
+
+            Spacer(minLength: 8)
 
             HStack(spacing: 8) {
                 Menu {
@@ -185,8 +186,8 @@ struct MenuBarElementInspectorView: View {
                 .frame(width: 24, height: 20)
                 .help(L(.menuBarEditorCustomColor))
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(Color.primary.opacity(0.055))
@@ -196,6 +197,8 @@ struct MenuBarElementInspectorView: View {
                     .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1)
             )
         }
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
     }
 
     private var footer: some View {
@@ -219,8 +222,8 @@ struct MenuBarElementInspectorView: View {
             }
         }
         .controlSize(.small)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
     }
 
     private var iconSpec: MenuBarIconSpec? {

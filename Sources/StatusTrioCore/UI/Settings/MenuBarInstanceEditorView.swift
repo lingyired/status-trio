@@ -72,7 +72,7 @@ struct MenuBarInstanceEditorView: View {
     private var contentGroup: some View {
         SettingsGroup(
             L(.menuBarEditorStrip),
-            footnote: selectedElement == nil ? L(.menuBarEditorSelectHint) : nil
+            footnote: L(.menuBarEditorSelectHint)
         ) {
             MenuBarRowCanvasView(
                 model: model,
@@ -116,14 +116,6 @@ struct MenuBarInstanceEditorView: View {
         }
         guard !parts.isEmpty else { return "" }
         return localization.format(.menuBarEditorRefreshSummary, parts.joined(separator: " · "))
-    }
-
-    private var selectedElement: MenuBarElement? {
-        selectedElement(in: selectedSlot)
-    }
-
-    private func selectedElement(in slot: MenuBarLineSlot) -> MenuBarElement? {
-        model.elements(slot: slot).first { $0.id == selectedElementID }
     }
 
     private var paletteGroup: some View {
