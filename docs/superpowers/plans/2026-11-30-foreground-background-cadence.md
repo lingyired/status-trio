@@ -161,3 +161,12 @@
 - 两个圆点可同时亮；不误显示“当前”。
 - 旧设置升级后前后台都保留旧值；Preset 可识别/应用双值。
 - 720 宽度下表格不溢出，说明不遮挡滑杆，UI 工整。
+
+## 执行结果（2026-11-30）
+
+- 代码提交：`2fb66891 feat(collection): add foreground and background cadences`
+- `bash scripts/test.sh`：通过（4207 XCTest + 1381 Swift Testing，105 skipped）。
+- `bash scripts/verify-local.sh full`：通过；`head=2fb66891667ba7c232a2652860f76512d6a498dc`。
+- `bash scripts/verify-local.sh docs`：通过（文档/本地化改动）。
+- 720×600 离屏渲染截图：`docs/design/data-collection-dual-cadence.png`（硬件模块开启、后台历史开启；前台归属 8、后台归属 4）。
+- 开发版：`Status Trio Dev` / `Dual Cadence` / `com.lingsmbp.StatusTrio.dev.datacollection`，Developer ID 签名。仓库没有 `scripts/build-dev-app-notarized.sh`，本机也没有 notarytool profile，因此**未公证、未 staple**；这是本次唯一未满足的交付项。

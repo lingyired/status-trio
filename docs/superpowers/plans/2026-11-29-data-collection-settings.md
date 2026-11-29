@@ -1,5 +1,8 @@
 # 数据采集频率与设置页 — 实施计划
 
+> **已被取代**：2026-11-30 起硬件采集器改为前台/后台双频率，见
+> `2026-11-30-foreground-background-cadence.md`。本文保留为初版单频率实施记录。
+
 2026-11-29
 设计稿：`docs/superpowers/specs/2026-11-29-data-collection-settings-design.md`
 分支：`feat/data-collection-settings`（基于 `dsh-22af0bcb-5a55`）

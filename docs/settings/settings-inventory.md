@@ -181,12 +181,23 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `hardwareHistoryWindowMinutes` | `Int` | `SettingsStore.defaultHardwareHistoryWindowMinutes` | `hardwareHistoryWindowMinutes` | SettingsStore.swift:1395 | `publicPreference` | ✅ |
 | `hardwareMonitorMetricColors` | `[HardwareMonitorMetric: IconRGBA]` | `[:]` | `hardwareMonitorMetricColorsV1` | SettingsStore.swift:1320 | `publicPreference` | ✅ |
 | `hardwareMonitorMetricOrder` | `[HardwareMonitorMetric]` | `init` | `hardwareMonitorMetricOrder` | SettingsStore.swift:1943 | `publicPreference` | — |
-| `hardwareCPUUsageRefreshSeconds` | `Int` | `HardwareRefreshGroup.cpuUsage.defaultSeconds` | `hardwareCPUUsageRefreshSeconds` | SettingsStore.swift:1414 | `publicPreference` | ✅ |
-| `hardwareGPUUsageRefreshSeconds` | `Int` | `HardwareRefreshGroup.gpuUsage.defaultSeconds` | `hardwareGPUUsageRefreshSeconds` | SettingsStore.swift:1424 | `publicPreference` | ✅ |
-| `hardwareMemoryRefreshSeconds` | `Int` | `HardwareRefreshGroup.memory.defaultSeconds` | `hardwareMemoryRefreshSeconds` | SettingsStore.swift:1434 | `publicPreference` | ✅ |
-| `hardwareNetworkRefreshSeconds` | `Int` | `HardwareRefreshGroup.network.defaultSeconds` | `hardwareNetworkRefreshSeconds` | SettingsStore.swift:1444 | `publicPreference` | ✅ |
-| `hardwareTemperatureRefreshSeconds` | `Int` | `HardwareRefreshGroup.temperature.defaultSeconds` | `hardwareTemperatureRefreshSeconds` | SettingsStore.swift:1454 | `publicPreference` | ✅ |
-| `hardwareDiskRefreshSeconds` | `Int` | `HardwareRefreshGroup.disk.defaultSeconds` | `hardwareDiskRefreshSeconds` | SettingsStore.swift:1464 | `publicPreference` | ✅ |
+| `hardwareCPUUsageForegroundRefreshSeconds` | `Int` | `2` | `hardwareCPUUsageForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareCPUUsageBackgroundRefreshSeconds` | `Int` | `2` | `hardwareCPUUsageBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareCPUFrequencyForegroundRefreshSeconds` | `Int` | `5` | `hardwareCPUFrequencyForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareCPUFrequencyBackgroundRefreshSeconds` | `Int` | `5` | `hardwareCPUFrequencyBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareGPUUsageForegroundRefreshSeconds` | `Int` | `2` | `hardwareGPUUsageForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareGPUUsageBackgroundRefreshSeconds` | `Int` | `2` | `hardwareGPUUsageBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareMemoryForegroundRefreshSeconds` | `Int` | `2` | `hardwareMemoryForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareMemoryBackgroundRefreshSeconds` | `Int` | `2` | `hardwareMemoryBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareNetworkForegroundRefreshSeconds` | `Int` | `1` | `hardwareNetworkForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareNetworkBackgroundRefreshSeconds` | `Int` | `1` | `hardwareNetworkBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareDiskForegroundRefreshSeconds` | `Int` | `1` | `hardwareDiskForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareDiskBackgroundRefreshSeconds` | `Int` | `1` | `hardwareDiskBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareDiskCapacityForegroundRefreshSeconds` | `Int` | `15` | `hardwareDiskCapacityForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareDiskCapacityBackgroundRefreshSeconds` | `Int` | `15` | `hardwareDiskCapacityBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareTemperatureForegroundRefreshSeconds` | `Int` | `4` | `hardwareTemperatureForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareTemperatureBackgroundRefreshSeconds` | `Int` | `4` | `hardwareTemperatureBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| legacy single keys | `Int` | foreground alias | `hardware<Collector>RefreshSeconds` | SettingsStore.swift | `legacyPreference` | — |
 | `hardwareTopAppsRefreshSeconds` | `Int` | `SettingsStore.defaultHardwareTopAppsRefreshSeconds` | `hardwareTopAppsRefreshSeconds` | SettingsStore.swift:1476 | `publicPreference` | ✅ |
 | `hardwareSSDIncludeExternalInPercent` | `Bool` | `false` | `hardwareSSDIncludeExternalInPercentV1` | SettingsStore.swift:1480 | `publicPreference` | ✅ |
 | `metricBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `metricBottomIndicatorStyle` | SettingsStore.swift:1642 | `publicPreference` | ✅ |
@@ -340,26 +351,39 @@ These keys are still read for migration/data continuity but are **not** the auth
 |---|---|---|---|---|---|
 | `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | `menubar.instances` | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). |
 
-## Data collection cadence page (2026-11-29)
+## Data collection cadence page (2026-11-29, dual cadence 2026-11-30)
 
 Settings → 数据采集 owns every cadence. The 12 collectors are declared by
-`CollectionCollector`; eight hardware collectors store one integer per collector
-(`hardwareCPUFrequencyRefreshSeconds` and `hardwareDiskCapacityRefreshSeconds`
-are new, the other six reuse their pre-split keys). The same page also exposes
-the existing system-status pair (`refreshIntervalOnBatterySeconds` /
-`refreshIntervalOnPowerSeconds`), the top-apps preference
-(`hardwareTopAppsRefreshSeconds`), and the app-energy background interval
-(`highEnergyAppsRefreshIntervalSeconds`). Battery details stay on demand and
-show their fixed cadence.
+`CollectionCollector`; each of the eight hardware collectors stores a
+foreground/background pair:
 
-The preset row is derived, not stored: it matches all 12 values and falls back to
-“自定义” after any single edit. `SettingsPreferenceCatalog` exports the twelve
-values individually; it never exports the derived preset name.
+- `hardware<Collector>ForegroundRefreshSeconds`
+- `hardware<Collector>BackgroundRefreshSeconds`
 
-Every cadence is edited with a slider over the collector's own inclusive range
-(CPU/GPU/memory 2–30 s, network/disk 1–30 s, disk capacity 10–300 s,
-temperature 4–30 s, top apps 1–30 s, system status 5–60 s, app energy 10–60 s).
-The history window is the same slider pattern (1–5 minutes). Values clamp to
+The old single keys (`hardwareCPUUsageRefreshSeconds`, …) remain as
+compatibility accessors for the foreground value and are copied to both
+channels on first launch. CPU frequency and disk capacity keep their later
+standalone defaults instead of inheriting the legacy panel interval.
+
+Foreground demand comes from the visible panel/detail page; background demand
+comes from menu bar, app icon, Dock and background history. The sampler uses one
+target at a time, and `min(foreground, background)` while both demand classes
+are active. The same page also exposes the existing system-status pair
+(`refreshIntervalOnBatterySeconds` / `refreshIntervalOnPowerSeconds`), the
+top-apps preference (`hardwareTopAppsRefreshSeconds`), and the app-energy
+background interval (`highEnergyAppsRefreshIntervalSeconds`). Battery details
+stay on demand and show their fixed cadence.
+
+The preset row is derived, not stored: it matches every hardware pair plus the
+four single cadences, and falls back to “自定义” after any single edit.
+`SettingsPreferenceCatalog` exports the 16 new pair keys; the eight legacy keys
+remain for compatibility with older transfer documents. It never exports the
+derived preset name.
+
+Hardware sliders use each collector's own range: CPU usage 1–30 s (default 2 s,
+manual 1 s allowed), CPU frequency/GPU/memory 2–30 s, network/disk 1–30 s,
+disk capacity 10–300 s, temperature 4–30 s. System status is 5–60 s, top apps
+1–30 s, app energy 10–60 s. The history window is 1–5 minutes. Values clamp to
 their range instead of snapping to an old option list.
 
 `hardwareUIRefreshIntervalSeconds` (1–5 s, default 1 s) throttles only UI
