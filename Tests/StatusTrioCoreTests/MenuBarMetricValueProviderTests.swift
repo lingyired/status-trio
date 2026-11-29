@@ -157,6 +157,24 @@ final class MenuBarMetricValueProviderTests: XCTestCase {
         XCTAssertEqual(result[.diskCombinedFree]?.text, "400.0 GB")
     }
 
+    func testDiskCapacityUsesCachedValueBeforeFirstSample() {
+        let now = Date()
+        let cache = DiskCapacityCache(
+            usedBytes: .init(bytes: 600 * 1_000_000_000, sampledAt: now),
+            freeBytes: .init(bytes: 400 * 1_000_000_000, sampledAt: now)
+        )
+        var cachedProvider = provider
+        cachedProvider.cachedDiskCapacity = { cache }
+        let result = cachedProvider.readings(
+            for: [.diskUsagePercent, .diskCombinedUsagePercent, .diskCombinedFree],
+            hardware: HardwareMetricsSnapshot(),
+            status: status()
+        )
+        XCTAssertEqual(result[.diskUsagePercent]?.text, "60%")
+        XCTAssertEqual(result[.diskCombinedUsagePercent]?.text, "60%")
+        XCTAssertEqual(result[.diskCombinedFree]?.text, "400.0 GB")
+    }
+
     func testPowerMetricsUseLiveSamplesAndBatterySign() {
         let now = Date()
         let power = MenuBarMetricValueProvider(

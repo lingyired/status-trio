@@ -18,6 +18,9 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
     /// Paths the user ticked for the SSD card's external total. Kept as a
     /// closure so the provider remains a pure read of current settings.
     var externalVolumePaths: () -> Set<String> = { [] }
+    /// Last known capacity values, used before the first sample of a launch.
+    /// The cache store returns nil once the record is too old.
+    var cachedDiskCapacity: () -> DiskCapacityCache? = { nil }
     /// Live power samples owned by `PowerSamplingService`; the menu-bar
     /// runtime registers its own demand so the panel's rails stay independent.
     var systemPower: () -> SystemPowerSample? = { nil }
@@ -104,7 +107,8 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
                                         availability: .measured)
         case .diskExternalTotal, .diskExternalFree:
             let selected = externalVolumePaths()
-            let volumes = (hardware.diskVolumes ?? []).filter {
+            let cachedVolumes = cachedDiskCapacity()?.volumes?.map(\.reading) ?? []
+            let volumes = (hardware.diskVolumes ?? cachedVolumes).filter {
                 $0.isExternal && selected.contains($0.mountPath)
             }
             guard !volumes.isEmpty else {
@@ -184,8 +188,14 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
     private func internalDiskCapacity(
         in hardware: HardwareMetricsSnapshot
     ) -> (used: Double, free: Double)? {
-        guard let usedValue = diskCapacityValue(hardware.samples[.diskUsedBytes]),
-              let freeValue = diskCapacityValue(hardware.samples[.diskFreeBytes]),
+        if let usedValue = diskCapacityValue(hardware.samples[.diskUsedBytes]),
+           let freeValue = diskCapacityValue(hardware.samples[.diskFreeBytes]),
+           usedValue >= 0, freeValue >= 0 {
+            return (usedValue, freeValue)
+        }
+        guard let cached = cachedDiskCapacity(),
+              let usedValue = cached.usedBytes?.bytes,
+              let freeValue = cached.freeBytes?.bytes,
               usedValue >= 0, freeValue >= 0 else { return nil }
         return (usedValue, freeValue)
     }

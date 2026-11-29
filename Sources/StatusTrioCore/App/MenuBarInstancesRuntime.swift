@@ -10,6 +10,7 @@ final class MenuBarInstancesRuntime: NSObject {
     private let settings: SettingsStore
     private let statusBarController: StatusBarController
     private let localization: Localization
+    private let diskCapacityCache: DiskCapacityCacheStore
     private let openSettings: () -> Void
     private let openMenuBarInstanceSettings: (UUID) -> Void
 
@@ -47,17 +48,20 @@ final class MenuBarInstancesRuntime: NSObject {
         statusBarController: StatusBarController,
         localization: Localization,
         openSettings: @escaping () -> Void,
-        openMenuBarInstanceSettings: @escaping (UUID) -> Void
+        openMenuBarInstanceSettings: @escaping (UUID) -> Void,
+        diskCapacityCache: DiskCapacityCacheStore = .standard
     ) {
         self.store = store
         self.settings = settings
         self.statusBarController = statusBarController
         self.localization = localization
+        self.diskCapacityCache = diskCapacityCache
         self.openSettings = openSettings
         self.openMenuBarInstanceSettings = openMenuBarInstanceSettings
         self.provider = MenuBarMetricValueProvider(
             localize: { localization.string($0) },
             externalVolumePaths: { settings.hardwareSSDExternalVolumePaths },
+            cachedDiskCapacity: { diskCapacityCache.isFresh ? diskCapacityCache.cache : nil },
             systemPower: { store.powerSampling.systemPower },
             inputPower: { store.powerSampling.inputPower },
             batteryPower: { store.powerSampling.batteryPower }
@@ -83,6 +87,7 @@ final class MenuBarInstancesRuntime: NSObject {
 
         store.hardwareMetrics.observable.snapshotPublisher
             .sink { [weak self] hardware in
+                self?.diskCapacityCache.record(hardware)
                 self?.latestHardware = hardware
                 self?.scheduleRender()
             }
