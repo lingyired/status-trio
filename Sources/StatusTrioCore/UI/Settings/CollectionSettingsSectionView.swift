@@ -29,11 +29,11 @@ struct CollectionSettingsSectionView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 2)
+            interfaceGroup
             presetGroup
             hardwareGroup
             systemGroup
             appsGroup
-            interfaceGroup
             onDemandGroup
             historyGroup
             footnote
