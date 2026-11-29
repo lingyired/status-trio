@@ -83,27 +83,6 @@ struct MenuBarInstancesSectionView: View {
                 .help(L(.menuBarEditorNewBlankInstance))
 
                 Spacer(minLength: 8)
-
-                Menu {
-                    Button(L(.menuBarEditorImportInstance)) {
-                        importInstances()
-                    }
-                    .disabled(!listModel.canAdd)
-
-                    Button(L(.menuBarEditorExportAllInstances)) {
-                        exportAllInstances()
-                    }
-                    .disabled(listModel.instances.isEmpty)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .accessibilityLabel(L(.menuMore))
-                .help(L(.menuMore))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -132,6 +111,31 @@ struct MenuBarInstancesSectionView: View {
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 38)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 2) {
+                Button {
+                    importInstances()
+                } label: {
+                    Label(L(.menuBarEditorImportInstance), systemImage: "square.and.arrow.down")
+                        .font(.system(size: 12))
+                }
+                .buttonStyle(.borderless)
+                .disabled(!listModel.canAdd)
+
+                Button {
+                    exportAllInstances()
+                } label: {
+                    Label(L(.menuBarEditorExportAllInstances), systemImage: "square.and.arrow.up.on.square")
+                        .font(.system(size: 12))
+                }
+                .buttonStyle(.borderless)
+                .disabled(listModel.instances.isEmpty)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }

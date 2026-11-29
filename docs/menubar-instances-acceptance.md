@@ -38,8 +38,8 @@ Feature: `settings.tab.menuBarInstances` → 设置 › 菜单栏实例.
 
 ## Editor (v4)
 
-Two columns: the left column has a top toolbar (new blank instance plus
-import/export) and lists the built-in presets plus ordinary instances; the
+Two columns: the left column has a top new-blank-instance action, a bottom
+import/export bar, and lists the built-in presets plus ordinary instances; the
 right column is the selected instance's editor. The editor is one
 scrolling column: live preview, name/layout, menu-bar strip, the element
 library under the strip, the selected-element inspector, row style, and
@@ -64,7 +64,7 @@ spacing/interaction.
 | E15 | 实例右键菜单 | 顶部显示版本号；提供「打开 App 设置」（默认进入菜单栏实例页）和「禁用此实例」 |
 | E16 | 点击面板选项 | 「点击」菜单包含主面板、CPU、GPU、内存、电池，以及网络、磁盘、风扇 |
 | E17 | 行首图标列表 | 行首图标固定在元素列表左侧，不参与元素换行和拖动排序；添加元素时不会在 chip 列表里重复显示图标 |
-| E18 | 导入导出实例 | 实例行尾菜单可「导出实例…」；列表顶部菜单可「导出全部实例…」/「导入实例…」；导入的实例一律作为普通实例，最多 20 个 |
+| E18 | 导入导出实例 | 实例行尾菜单可「导出实例…」；列表底部可「导出全部实例…」/「导入实例…」；导入的实例一律作为普通实例，最多 20 个 |
 | E19 | 图标库 | 行首图标只保留 SF Symbol 与 Emoji；Emoji 扩充为约 150 个常用图案；不再显示普通用户难以理解的资源名称入口 |
 | E20 | 双行布局 | 布局菜单包含单行、双行、双行-上大下小、双行-上小下大；后两种默认字号分别为 11/8 与 8/11，行高不等 |
 | E21 | 实例右键菜单 | 顶部版本号；「设置…」打开普通设置；「修改样式…」打开菜单栏实例页并选中该实例；「禁用此实例」保留 |
