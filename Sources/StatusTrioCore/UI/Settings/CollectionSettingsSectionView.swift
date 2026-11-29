@@ -391,14 +391,31 @@ struct CollectionSettingsSectionView: View {
                 title: localization.string(.hardwareMonitorSettingsHistoryWindow),
                 subtitle: localization.string(.hardwareMonitorSettingsHistoryWindowDescription)
             ) {
-                Picker("", selection: $store.hardwareHistoryWindowMinutes) {
-                    ForEach(SettingsStore.hardwareHistoryWindowOptions, id: \.self) { minutes in
-                        Text(localization.format(.hardwareMonitorHistoryWindowMinutes, minutes))
-                            .tag(minutes)
-                    }
+                HStack(spacing: 8) {
+                    Slider(
+                        value: Binding(
+                            get: { Double(store.hardwareHistoryWindowMinutes) },
+                            set: { store.hardwareHistoryWindowMinutes = Int($0.rounded()) }
+                        ),
+                        in: Double(SettingsStore.hardwareHistoryWindowOptions.first ?? 1)...Double(SettingsStore.hardwareHistoryWindowOptions.last ?? 5),
+                        step: 1
+                    )
+                    .frame(width: 120)
+                    .controlSize(.small)
+                    .accessibilityLabel(localization.string(.hardwareMonitorSettingsHistoryWindow))
+                    .accessibilityValue(localization.format(
+                        .hardwareMonitorHistoryWindowMinutes,
+                        store.hardwareHistoryWindowMinutes
+                    ))
+
+                    Text(localization.format(
+                        .hardwareMonitorHistoryWindowMinutes,
+                        store.hardwareHistoryWindowMinutes
+                    ))
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 52, alignment: .trailing)
                 }
-                .labelsHidden()
-                .settingsMenuPickerWidth()
             }
             SettingsDivider()
             SettingsToggleRow(

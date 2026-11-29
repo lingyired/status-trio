@@ -626,7 +626,8 @@ enum DisplaySpec
 - Every cadence control is a slider, not a menu. Collector ranges stay
   independent (CPU/GPU/memory 2–30 s, network/disk 1–30 s, disk capacity
   10–300 s, temperature 4–30 s, top apps 1–30 s, system status 5–60 s, app
-  energy 10–60 s); stored/imported values clamp to the range.
+  energy 10–60 s), as is the 1–5 minute history window; stored/imported values
+  clamp to the range.
 - `hardwareUIRefreshIntervalSeconds` (1–5 s, default 1 s) limits how often the
   panel, menu bar and Dock are notified. `HardwareMonitorObservable` keeps the
   full-rate `snapshotPublisher` for history and exposes a throttled

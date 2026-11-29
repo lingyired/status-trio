@@ -359,7 +359,8 @@ values individually; it never exports the derived preset name.
 Every cadence is edited with a slider over the collector's own inclusive range
 (CPU/GPU/memory 2–30 s, network/disk 1–30 s, disk capacity 10–300 s,
 temperature 4–30 s, top apps 1–30 s, system status 5–60 s, app energy 10–60 s).
-Values clamp to that range instead of snapping to an old option list.
+The history window is the same slider pattern (1–5 minutes). Values clamp to
+their range instead of snapping to an old option list.
 
 `hardwareUIRefreshIntervalSeconds` (1–5 s, default 1 s) throttles only UI
 publication: panel, menu bar and Dock redraw at most once per interval, while
