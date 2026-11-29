@@ -475,7 +475,7 @@
       },
       "clickAction" : {
         "panel" : {
-          "_0" : "fan"
+          "_0" : "fanblades"
         }
       },
       "hoverAction" : {
@@ -508,7 +508,7 @@
               "icon" : {
                 "source" : {
                   "sfSymbol" : {
-                    "_0" : "fan.fill"
+                    "_0" : "fanblades.fill"
                   }
                 },
                 "tint" : true
