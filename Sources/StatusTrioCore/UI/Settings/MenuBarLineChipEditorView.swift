@@ -96,7 +96,7 @@ struct MenuBarRowCanvasView: View {
     }
 
     private var canvas: some View {
-        HStack(alignment: .top, spacing: 6) {
+        HStack(alignment: .center, spacing: 6) {
             leadingIconSlot
             elementsBox
         }
