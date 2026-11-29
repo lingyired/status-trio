@@ -184,14 +184,23 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
     private func internalDiskCapacity(
         in hardware: HardwareMetricsSnapshot
     ) -> (used: Double, free: Double)? {
-        guard let used = hardware.samples[.diskUsedBytes],
-              used.availability == .measured,
-              let usedValue = used.value,
-              let free = hardware.samples[.diskFreeBytes],
-              free.availability == .measured,
-              let freeValue = free.value,
+        guard let usedValue = diskCapacityValue(hardware.samples[.diskUsedBytes]),
+              let freeValue = diskCapacityValue(hardware.samples[.diskFreeBytes]),
               usedValue >= 0, freeValue >= 0 else { return nil }
         return (usedValue, freeValue)
+    }
+
+    /// Capacity is sampled rarely, so a stale sample is still the best cached
+    /// value to show between reads. Only unavailable/collecting samples become
+    /// a dash.
+    private func diskCapacityValue(_ sample: HardwareMetricSample?) -> Double? {
+        guard let sample, let value = sample.value else { return nil }
+        switch sample.availability {
+        case .measured, .stale:
+            return value
+        case .collecting, .temporarilyUnavailable, .unsupported:
+            return nil
+        }
     }
 
     private func selectedExternalDiskCapacity(
