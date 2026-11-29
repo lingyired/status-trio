@@ -98,7 +98,12 @@ struct MenuBarRowCanvasView: View {
     private var canvas: some View {
         HStack(alignment: .top, spacing: 6) {
             leadingIconSlot
+            elementsBox
+        }
+    }
 
+    private var elementsBox: some View {
+        Group {
             if elements.isEmpty {
                 Text(L(.menuBarEditorEmptyRow))
                     .font(.system(size: 11))
@@ -114,7 +119,7 @@ struct MenuBarRowCanvasView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(minHeight: 30, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
         .padding(.horizontal, 9)
         .padding(.vertical, 7)
         .background(
@@ -137,7 +142,7 @@ struct MenuBarRowCanvasView: View {
     }
 
     /// Fixed leading-icon slot at the far left of the row. It stays outside the
-    /// wrapping element list so it cannot be reordered or duplicated.
+    /// element box so it cannot be reordered or duplicated.
     private var leadingIconSlot: some View {
         Group {
             if let icon = line?.leadingIcon {
