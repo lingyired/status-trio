@@ -78,8 +78,8 @@ struct PanelLevelSliderColorRow: View {
                 )
             }
 
-            ColorPicker(
-                localization.string(.settingsBatteryColorsCustom),
+            CompactColorPicker(
+                label: localization.string(.settingsBatteryColorsCustom),
                 selection: Binding(
                     get: { currentFill },
                     set: {
@@ -88,11 +88,9 @@ struct PanelLevelSliderColorRow: View {
                         )
                     }
                 ),
-                supportsOpacity: false
+                width: 52,
+                height: 28
             )
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityLabel(localization.string(.settingsBatteryColorsCustom))
 
             Button {
                 store.panelLevelSliderColor = .automatic

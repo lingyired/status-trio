@@ -681,10 +681,12 @@ struct MenuBarLeadingIconPicker: View {
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
-                    ColorPicker("", selection: iconColorBinding, supportsOpacity: false)
-                        .labelsHidden()
-                        .frame(width: 36)
-                        .help(L(.menuBarEditorIconColor))
+                    CompactColorPicker(
+                        label: L(.menuBarEditorIconColor),
+                        selection: iconColorBinding,
+                        width: 44,
+                        height: 24
+                    )
                 }
             }
             .disabled(spec == nil)

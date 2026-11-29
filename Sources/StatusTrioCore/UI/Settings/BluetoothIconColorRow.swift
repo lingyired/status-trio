@@ -31,14 +31,12 @@ struct BluetoothIconColorRow: View {
                     fill: Color.primary,
                     label: localization.string(.settingsBluetoothIconColorPrimary)
                 )
-                ColorPicker(
-                    localization.string(.settingsBluetoothIconColorCustom),
+                CompactColorPicker(
+                    label: localization.string(.settingsBluetoothIconColorCustom),
                     selection: customColorBinding,
-                    supportsOpacity: false
+                    width: 44,
+                    height: 24
                 )
-                .labelsHidden()
-                .fixedSize()
-                .accessibilityLabel(localization.string(.settingsBluetoothIconColorCustom))
             }
         }
     }
