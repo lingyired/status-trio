@@ -1648,3 +1648,5 @@
 "collection.usage.backgroundUnusedDetail" = "Menu bar, icon and background history do not use this source.";
 "collection.consumer.history" = "Background history";
 "collection.temperature.off" = "Temperature monitoring is off.";
+"collection.usage.legendUsed" = "Green dot: used";
+"collection.usage.legendUnused" = "Gray dot: unused";

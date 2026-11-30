@@ -1679,7 +1679,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareCPUFrequencyRefreshSeconds",
@@ -1710,7 +1710,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareCPUFrequencyBackgroundRefreshSeconds",
@@ -1741,7 +1741,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareCPUFrequencyForegroundRefreshSeconds",
@@ -1772,8 +1772,8 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
-        "min" : 2
+        "max" : 20,
+        "min" : 1
       },
       "storageKey" : "hardwareCPUUsageRefreshSeconds",
       "title" : "CPU 占用采集频率（秒）",
@@ -1803,7 +1803,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareCPUUsageBackgroundRefreshSeconds",
@@ -1834,7 +1834,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareCPUUsageForegroundRefreshSeconds",
@@ -1865,7 +1865,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareDiskRefreshSeconds",
@@ -2051,7 +2051,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareGPUUsageRefreshSeconds",
@@ -2082,7 +2082,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareGPUUsageBackgroundRefreshSeconds",
@@ -2113,7 +2113,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareGPUUsageForegroundRefreshSeconds",
@@ -2144,7 +2144,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareMemoryRefreshSeconds",
@@ -2175,7 +2175,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareMemoryBackgroundRefreshSeconds",
@@ -2206,7 +2206,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareMemoryForegroundRefreshSeconds",
@@ -2237,7 +2237,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareNetworkRefreshSeconds",
@@ -2268,7 +2268,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareNetworkBackgroundRefreshSeconds",
@@ -2299,7 +2299,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareNetworkForegroundRefreshSeconds",
@@ -2330,7 +2330,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 4
       },
       "storageKey" : "hardwareTemperatureRefreshSeconds",
@@ -2361,7 +2361,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 4
       },
       "storageKey" : "hardwareTemperatureBackgroundRefreshSeconds",
@@ -2392,7 +2392,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 4
       },
       "storageKey" : "hardwareTemperatureForegroundRefreshSeconds",
@@ -2661,7 +2661,7 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareTopAppsRefreshSeconds",

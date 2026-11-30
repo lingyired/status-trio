@@ -380,10 +380,10 @@ four single cadences, and falls back to “自定义” after any single edit.
 remain for compatibility with older transfer documents. It never exports the
 derived preset name.
 
-Hardware sliders use each collector's own range: CPU usage 1–30 s (default 2 s,
-manual 1 s allowed), CPU frequency/GPU/memory 2–30 s, network/disk 1–30 s,
-disk capacity 10–300 s, temperature 4–30 s. System status is 5–60 s, top apps
-1–30 s, app energy 10–60 s. The history window is 1–5 minutes. Values clamp to
+Hardware sliders use each collector's own range: CPU usage 1–20 s (default 2 s,
+manual 1 s allowed), CPU frequency/GPU/memory 2–20 s, network/disk 1–20 s,
+disk capacity 10–300 s, temperature 4–20 s. System status is 5–60 s, top apps
+1–20 s, app energy 10–60 s. The history window is 1–5 minutes. Values clamp to
 their range instead of snapping to an old option list.
 
 `hardwareUIRefreshIntervalSeconds` (1–5 s, default 1 s) throttles only UI

@@ -1649,3 +1649,5 @@
 "collection.usage.backgroundUnusedDetail" = "菜单栏、图标和后台历史都不使用这个数据源。";
 "collection.consumer.history" = "后台历史";
 "collection.temperature.off" = "温度监控已关闭。";
+"collection.usage.legendUsed" = "绿点：有使用方";
+"collection.usage.legendUnused" = "灰点：无使用方";

@@ -27,7 +27,7 @@
 
 - `Sources/StatusTrioCore/Monitoring/CollectionCollector.swift`
   - 新增 `CollectionSamplingContext`、`CollectionCadencePair`。
-  - 每个硬件 Collector 提供 `foregroundRange`、`backgroundRange`、`foregroundDefaultSeconds`、`backgroundDefaultSeconds`；CPU 使用率前后台范围 `1...30`。
+  - 每个硬件 Collector 提供 `foregroundRange`、`backgroundRange`、`foregroundDefaultSeconds`、`backgroundDefaultSeconds`；CPU 使用率前后台范围 `1...20`。
   - Preset values 改为前后台值对。
 - `Sources/StatusTrioCore/Settings/SettingsStore.swift`
   - 新增 16 个双频率存储键和 `@Published` 属性。
@@ -76,7 +76,7 @@
        subscript(context: CollectionSamplingContext) -> Int { ... }
    }
    ```
-2. 硬件 Collector 提供前后台范围/默认值；CPU 使用率 `1...30`，前后台默认 2。其它沿用现有范围/默认。
+2. 硬件 Collector 提供前后台范围/默认值；CPU 使用率 `1...20`，前后台默认 2；其余 30 秒上限的滑杆统一降到 20 秒。响应优先使用各采集器允许的最快值（CPU 使用率 1 秒）。
 3. `CollectionPreset.values` 改为 `[CollectionCollector: CollectionCadencePair]`；CPU 使用率 Preset 继续使用现有 5/2/2，前后台同值。
 4. 保留 `cadenceRange` / `defaultSeconds` 作为前台兼容别名，避免旧调用点全部重写。
 5. 测试：每个 Collector 默认值落在两个范围内；Preset 全部值落在范围内；CPU 使用率范围包含 1。
@@ -170,3 +170,10 @@
 - `bash scripts/verify-local.sh docs`：通过（文档/本地化改动）。
 - 720×600 离屏渲染截图：`docs/design/data-collection-dual-cadence.png`（硬件模块开启、后台历史开启；前台归属 8、后台归属 4）。
 - 开发版：`Status Trio Dev` / `Dual Cadence` / `com.lingsmbp.StatusTrio.dev.datacollection`，Developer ID 签名。仓库没有 `scripts/build-dev-app-notarized.sh`，本机也没有 notarytool profile，因此**未公证、未 staple**；这是本次唯一未满足的交付项。
+
+## 追加调整（2026-11-30 验收反馈）
+
+- 所有原来上限 30 秒的硬件/高占用应用滑杆改为最高 20 秒。
+- 响应优先改为各采集器允许的最快值：CPU 使用率 1 秒；CPU 频率/GPU/内存 2 秒；温度 4 秒；磁盘容量 10 秒；系统状态 5 秒；高占用应用 1 秒；应用能耗 10 秒。
+- 硬件分组顶部增加绿点/灰点图例，绿点增加轻微光晕。
+- 上述改动通过 `scripts/test.sh` 与 `scripts/verify-local.sh full`（工作树基于 `d436ed79`）。

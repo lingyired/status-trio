@@ -146,13 +146,13 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             store.hardwareCPUUsageRefreshSeconds = 9
             XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 9, "mid-range values are valid now")
             store.hardwareCPUUsageRefreshSeconds = 31
-            XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 30)
+            XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 20)
             store.hardwareCPUUsageRefreshSeconds = 5
             XCTAssertEqual(SettingsPreferenceCatalog.snapshot(store)["hardwareCPUUsageRefreshSeconds"], .number(5))
 
             XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
-            store.hardwareTopAppsRefreshSeconds = 30
-            XCTAssertEqual(SettingsStore(defaults: defaults).hardwareTopAppsRefreshSeconds, 30)
+            store.hardwareTopAppsRefreshSeconds = 20
+            XCTAssertEqual(SettingsStore(defaults: defaults).hardwareTopAppsRefreshSeconds, 20)
             store.hardwareTopAppsRefreshSeconds = 0
             XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 1)
             store.hardwareTopAppsRefreshSeconds = 9

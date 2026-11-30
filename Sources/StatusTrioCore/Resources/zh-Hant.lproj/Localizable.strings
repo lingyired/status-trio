@@ -1649,3 +1649,5 @@
 "collection.usage.backgroundUnusedDetail" = "選單列、圖示和背景歷史都不使用這個資料來源。";
 "collection.consumer.history" = "背景歷史";
 "collection.temperature.off" = "溫度監控已關閉。";
+"collection.usage.legendUsed" = "綠點：有使用方";
+"collection.usage.legendUnused" = "灰點：無使用方";

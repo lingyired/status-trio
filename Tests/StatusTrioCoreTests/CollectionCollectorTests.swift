@@ -64,6 +64,10 @@ final class CollectionCollectorTests: XCTestCase {
         XCTAssertTrue(CollectionCollector.cpuUsage.backgroundRange.contains(1))
         XCTAssertEqual(CollectionCollector.cpuUsage.foregroundDefaultSeconds, 2)
         XCTAssertEqual(CollectionCollector.cpuUsage.backgroundDefaultSeconds, 2)
+        XCTAssertEqual(CollectionCollector.cpuUsage.foregroundRange.upperBound, 20)
+        XCTAssertEqual(CollectionCollector.topApps.foregroundRange.upperBound, 20)
+        XCTAssertEqual(CollectionPreset.responsive.values[.cpuUsage],
+                       CollectionCadencePair(foreground: 1, background: 1))
     }
 
     func testBalancedPresetMatchesEveryDefault() {

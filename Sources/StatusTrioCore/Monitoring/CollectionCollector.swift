@@ -104,23 +104,23 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
     var policy: CollectionCadencePolicy {
         switch self {
         case .cpuUsage:
-            return .slider(range: 1...30, defaultSeconds: 2)
+            return .slider(range: 1...20, defaultSeconds: 2)
         case .cpuFrequency:
-            return .slider(range: 2...30, defaultSeconds: 5)
+            return .slider(range: 2...20, defaultSeconds: 5)
         case .gpuUsage:
-            return .slider(range: 2...30, defaultSeconds: 2)
+            return .slider(range: 2...20, defaultSeconds: 2)
         case .memory:
-            return .slider(range: 2...30, defaultSeconds: 2)
+            return .slider(range: 2...20, defaultSeconds: 2)
         case .network:
-            return .slider(range: 1...30, defaultSeconds: 1)
+            return .slider(range: 1...20, defaultSeconds: 1)
         case .diskThroughput:
-            return .slider(range: 1...30, defaultSeconds: 1)
+            return .slider(range: 1...20, defaultSeconds: 1)
         case .diskCapacity:
             return .slider(range: 10...300, defaultSeconds: 15)
         case .temperature:
-            return .slider(range: 4...30, defaultSeconds: 4)
+            return .slider(range: 4...20, defaultSeconds: 4)
         case .topApps:
-            return .slider(range: 1...30, defaultSeconds: 4)
+            return .slider(range: 1...20, defaultSeconds: 4)
         case .systemStatus:
             return .powerState(defaultSeconds: 15)
         case .appEnergy:
@@ -285,7 +285,7 @@ enum CollectionPreset: String, CaseIterable, Identifiable, Sendable {
                     .diskCapacity: pair(15), .temperature: pair(4),
                     .systemStatus: pair(15), .topApps: pair(4), .appEnergy: pair(10)]
         case .responsive:
-            return [.cpuUsage: pair(2), .cpuFrequency: pair(2), .gpuUsage: pair(2),
+            return [.cpuUsage: pair(1), .cpuFrequency: pair(2), .gpuUsage: pair(2),
                     .memory: pair(2), .network: pair(1), .diskThroughput: pair(1),
                     .diskCapacity: pair(10), .temperature: pair(4),
                     .systemStatus: pair(5), .topApps: pair(1), .appEnergy: pair(10)]

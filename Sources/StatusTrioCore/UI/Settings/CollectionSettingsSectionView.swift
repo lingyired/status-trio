@@ -165,6 +165,7 @@ struct CollectionSettingsSectionView: View {
             localization.string(.collectionGroupHardware),
             footnote: localization.string(.collectionNoteShared)
         ) {
+            hardwareLegend
             hardwareHeader
             SettingsDivider()
             ForEach(Array(CollectionCollector.hardwareCollectors.enumerated()), id: \.element) { index, collector in
@@ -182,6 +183,26 @@ struct CollectionSettingsSectionView: View {
                 }
             }
         }
+    }
+
+    private var hardwareLegend: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 5) {
+                CollectionUsageDot(used: true)
+                    .frame(width: 8, height: 8)
+                Text(localization.string(.collectionUsageLegendUsed))
+            }
+            HStack(spacing: 5) {
+                CollectionUsageDot(used: false)
+                    .frame(width: 8, height: 8)
+                Text(localization.string(.collectionUsageLegendUnused))
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 10.5))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 14)
+        .padding(.top, 9)
     }
 
     private var hardwareHeader: some View {
@@ -463,6 +484,27 @@ struct CollectionSettingsSectionView: View {
     }
 }
 
+private struct CollectionUsageDot: View {
+    let used: Bool
+
+    var body: some View {
+        Circle()
+            .fill(used ? Color.green : Color.secondary.opacity(0.28))
+            .overlay {
+                if used {
+                    Circle()
+                        .stroke(Color.white.opacity(0.32), lineWidth: 0.5)
+                }
+            }
+            .shadow(
+                color: used ? Color.green.opacity(0.55) : .clear,
+                radius: used ? 2.5 : 0,
+                x: 0,
+                y: 0
+            )
+    }
+}
+
 private enum HardwareCadenceLayout {
     static let columnWidth: CGFloat = 154
     static let sliderWidth: CGFloat = 84
@@ -511,8 +553,7 @@ private struct HardwareCadenceRowView: View {
                     showBackgroundUsage.toggle()
                 }
             } label: {
-                Circle()
-                    .fill(used ? Color.green : Color.secondary.opacity(0.28))
+                CollectionUsageDot(used: used)
                     .frame(width: HardwareCadenceLayout.dotSize,
                            height: HardwareCadenceLayout.dotSize)
                     .frame(width: HardwareCadenceLayout.dotHitSize,

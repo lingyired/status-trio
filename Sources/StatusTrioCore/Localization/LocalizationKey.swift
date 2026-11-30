@@ -1623,6 +1623,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case collectionDualCadenceNote = "collection.note.dualCadence"
     case collectionUsageConfigured = "collection.usage.configured"
     case collectionUsageUnused = "collection.usage.unused"
+    case collectionUsageLegendUsed = "collection.usage.legendUsed"
+    case collectionUsageLegendUnused = "collection.usage.legendUnused"
     case collectionForegroundUsageTitle = "collection.usage.foregroundTitle"
     case collectionBackgroundUsageTitle = "collection.usage.backgroundTitle"
     case collectionForegroundUsageDetail = "collection.usage.foregroundDetail"

@@ -39,8 +39,8 @@ final class SettingsStoreHardwareRefreshTests: XCTestCase {
             XCTAssertEqual(store.hardwareDiskRefreshSeconds, 9)
             store.hardwareTopAppsRefreshSeconds = 0       // below 1
             XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 1)
-            store.hardwareTopAppsRefreshSeconds = 31      // above 30
-            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 30)
+            store.hardwareTopAppsRefreshSeconds = 31      // above 20
+            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 20)
             store.hardwareDiskCapacityRefreshSeconds = 500
             XCTAssertEqual(store.hardwareDiskCapacityRefreshSeconds, 300)
         }

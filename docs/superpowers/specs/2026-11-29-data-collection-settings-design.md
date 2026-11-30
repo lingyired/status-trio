@@ -121,7 +121,7 @@
 | `diskThroughput` | 磁盘读写 | `diskRead`、`diskWrite`、`diskTotal` | IOBlockStorageDriver 计数差分 | 1s | 1–8、10、15、30 | 图标、菜单栏、面板、详情 |
 | `diskCapacity` | 磁盘容量 | `diskUsedBytes`、`diskFreeBytes`、外置容量 | `statfs` | 15s | 10、15、30、60、120、300 | 图标、菜单栏、详情 |
 | `temperature` | 温度与风扇 | CPU/GPU/电池温度、风扇转速 | SMC 主路径 + HID 回退 | 4s | 4–8、10、15、30 | 图标、菜单栏、面板、详情 |
-| `topApps` | 高占用应用列表 | 详情页 Top 应用 | 进程扫描（按需） | 偏好 4s | 1–30（偏好） | 硬件详情 |
+| `topApps` | 高占用应用列表 | 详情页 Top 应用 | 进程扫描（按需） | 偏好 4s | 1–20（偏好） | 硬件详情 |
 | `systemStatus` | 系统状态 | 电池、Wi-Fi、蓝牙、音量等 | 常驻兜底轮询 + 系统事件 | 电池 15s / 电源 15s | 5–60（滑杆） | 图标、菜单栏、面板 |
 | `appEnergy` | 应用能耗后台记录 | 能耗排行 | 进程能耗扫描 | 后台 10s | 10–60（滑杆） | 电池页、后台记录 |
 | `batteryDetails` | 电池详情与功率流 | 电池详情、功率流 | IOPS（按需） | 2s / 15s（可见时） | 固定 | 电池页 |
@@ -629,8 +629,8 @@ enum DisplaySpec
 ## 2026-11-29 amendment: sliders and UI throttle
 
 - Every cadence control is a slider, not a menu. Collector ranges stay
-  independent (CPU/GPU/memory 2–30 s, network/disk 1–30 s, disk capacity
-  10–300 s, temperature 4–30 s, top apps 1–30 s, system status 5–60 s, app
+  independent (CPU/GPU/memory 2–20 s, network/disk 1–20 s, disk capacity
+  10–300 s, temperature 4–20 s, top apps 1–20 s, system status 5–60 s, app
   energy 10–60 s), as is the 1–5 minute history window; stored/imported values
   clamp to the range.
 - `hardwareUIRefreshIntervalSeconds` (1–5 s, default 1 s) limits how often the
