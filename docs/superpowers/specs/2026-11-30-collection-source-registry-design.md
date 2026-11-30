@@ -2,11 +2,11 @@
 
 2026-11-30
 分支：`feat/data-collection-settings`
-状态：设计修订 2（已吸收 `collection-source-registry-review.md`）
+状态：设计修订 3（已吸收 Review 2）
 
 ## 0. 摘要
 
-把“数据源、频率策略、静态使用位置、运行时需求、Preset、导出、语义目录、设置页行”收进一套以 **Job** 为中心的注册体系。内置功能与未来插件使用同一个注册入口；新增功能只注册 Job、Metric、Reader 和 Usage，不再分别修改设置页、导出目录、语义目录和调度器。
+把“数据源、频率策略、静态使用位置、运行时需求、Preset、导出、语义目录、设置页行”收进一套以 **Job** 为中心的注册体系。内置功能与未来插件使用同一个注册入口。**最终目标（Phase 3 完成后）** 是新增功能只注册 Job、Metric、Reader 和 Usage，不再分别修改设置页、导出目录、语义目录和调度器；Phase 1/2 仍保留部分 adapter。
 
 插件化分阶段推进：先做内部注册表、静态 Usage 和设置页驱动；再泛化存储和目录；然后做通用 Metric/Reader/Sample Store 和 Fake Plugin；最后才接外部插件包。
 
@@ -41,6 +41,19 @@
 6. **对 review 建议的两处修正**
    - 不把 Host 下限、Reader 物理下限、Job 预算合并成一个 `minimumEffectiveInterval`。三者分开记录，最终取 `max`；前后台双需求仍先取 `min`。
    - DemandLease 不依赖 `deinit` 释放。使用显式 scope/token，或只在 `@MainActor` 上成对管理。
+
+## 1.1 修订 3 的补充
+
+Review 2 的 P0/P1 主要补边界，不是推翻架构；本版做了以下修订：
+
+- Usage 增加受限的声明式 Predicate 和插件自有设置/ Surface 贡献，内置强类型条件保留。
+- 增加 Settings Presentation Descriptor 和动态 Job UI 状态，Phase 1B 才能真正删除行级 switch。
+- Provider 采用**单 Reader** 模型；多 Provider fallback 推迟，不在当前模型里半支持。
+- 明确 Phase 1/2 的接入范围，不再承诺“任何新 Job 只注册就完成端到端接入”。
+- Usage ID 与 Owner ID 分离；Demand Lease 使用独立 token。
+- Sample 改为 per-metric 时间戳、availability、quality；Job 级错误与 Metric 级失败分开。
+- 明确 Preset 的“未参与”和“值不匹配”语义。
+- 补齐 Semantic/Core Adapter、pluginExtensions 中的 cadence、History 职责拆分、Registry 原子提交。
 
 ## 2. 为什么现在要改
 
@@ -109,6 +122,8 @@ struct CollectionProviderID: RawRepresentable, Hashable, Sendable { let rawValue
 struct CollectionJobID: RawRepresentable, Hashable, Sendable { let rawValue: String }
 struct CollectionMetricID: RawRepresentable, Hashable, Sendable { let rawValue: String }
 struct CollectionOwnerID: RawRepresentable, Hashable, Sendable { let rawValue: String }
+struct CollectionUsageID: RawRepresentable, Hashable, Sendable { let rawValue: String }
+struct CollectionPresetID: RawRepresentable, Hashable, Sendable { let rawValue: String }
 ```
 
 内置 ID：
@@ -148,13 +163,14 @@ struct CollectionJobDescriptor: Identifiable, Sendable {
     let title: LocalizedText
     let symbolName: String
     let group: CollectionJobGroup
+    let presentation: CollectionSettingsPresentationDescriptor
     let metrics: [CollectionMetricDescriptor]
     let cadence: CollectionCadenceDescriptor
     let activation: CollectionActivationPolicy
     let storage: CollectionStorageDescriptor
     let transfer: CollectionTransferPolicy
     let semantic: CollectionSemanticDescriptor?
-    let history: CollectionHistoryPolicy
+    let recording: CollectionJobRecordingPolicy
     let presetValues: [CollectionPresetID: CollectionPresetValue]
 }
 
@@ -163,6 +179,45 @@ enum CollectionJobGroup: Sendable {
     case system
     case apps
     case onDemand
+}
+
+struct CollectionSettingsPresentationDescriptor: Sendable {
+    let order: Int
+    let subtitle: LocalizedText?
+    let control: CollectionCadenceControlStyle
+    let visibility: CollectionSettingsVisibility
+    let status: CollectionSettingsStatus
+}
+
+enum CollectionCadenceControlStyle: Sendable {
+    case dual
+    case single
+    case powerState
+    case fixed
+}
+
+enum CollectionSettingsVisibility: Sendable {
+    case always
+    case whenSettingEnabled(CollectionSettingKey)
+    case whenSurfaceConfigured(CollectionSurfaceID)
+}
+
+enum CollectionSettingsStatus: Sendable {
+    case none
+    case onDemand
+    case permissionRequired(String)
+    case disabledBySetting(CollectionSettingKey)
+    case failed
+}
+
+/// Host 运行时状态；页面按 descriptor 的顺序和可见性渲染，再叠加这里的当前状态。
+enum CollectionJobUIState: Sendable {
+    case active
+    case paused
+    case onDemand
+    case permissionRequired(String)
+    case disabled(String)
+    case failed(String)
 }
 ```
 
@@ -196,16 +251,27 @@ enum CollectionTransferPolicy: Sendable {
 
 struct CollectionSemanticDescriptor: Sendable {
     let id: String
+    let title: LocalizedText
+    let description: String
     let category: String
     let uiPath: String
     let unit: String
+    let range: ClosedRange<Int>?
+    let valueType: CollectionSettingValueType
+    let legacyIDs: [String]
 }
 
-enum CollectionHistoryPolicy: Sendable {
+enum CollectionSettingValueType: String, Sendable {
+    case integer
+    case boolean
+    case string
+    case enumeration
+}
+
+enum CollectionJobRecordingPolicy: Sendable {
     case none
-    case chart
-    case chartAndTable
-    case recordingOnly
+    case backgroundRecording
+    case detailHistory
 }
 
 enum CollectionVisibilityScope: Sendable {
@@ -230,7 +296,7 @@ struct CollectionMetricDescriptor: Identifiable, Sendable {
     let title: LocalizedText
     let unit: String
     let valueKind: CollectionMetricValueKind
-    let history: CollectionHistoryCapability
+    let presentation: CollectionMetricPresentationCapability
 }
 
 enum CollectionMetricValueKind: Sendable {
@@ -243,9 +309,10 @@ enum CollectionMetricValueKind: Sendable {
     case text
 }
 
-enum CollectionHistoryCapability: Sendable {
-    case none
+enum CollectionMetricPresentationCapability: Sendable {
+    case valueOnly
     case chart
+    case table
     case chartAndTable
 }
 ```
@@ -254,6 +321,8 @@ enum CollectionHistoryCapability: Sendable {
 - 插件 Metric 使用自己的稳定字符串 ID，不塞进 `HardwareMetricID` 枚举。
 - 每个 Metric 只能属于一个 Job；Registry 校验全局唯一。
 - Phase 1/2 仍使用现有 hardware sample；Phase 3 才引入通用 sample store。
+- `unit` 是展示单位（如 `%`、`MB/s`）；`valueKind` 是语义类别（用于格式化、排序、绘图能力判断）。UI 不能只从单位字符串推断行为。
+- 版本语义分开：descriptor `version` 表示 Job/字段含义版本；plugin `version` 是包版本；extension `schemaVersion` 是数据传输 schema 版本。三者不能共用一个数字。
 
 ### 5.3 Cadence 模型
 
@@ -271,9 +340,14 @@ enum CollectionCadenceDescriptor: Sendable {
     case powerState(
         onBattery: ClosedRange<Int>,
         onPower: ClosedRange<Int>,
-        defaultSeconds: Int
+        defaults: CollectionPowerStatePair
     )
     case fixed(seconds: Int)
+}
+
+struct CollectionPowerStatePair: Equatable, Sendable {
+    let onBattery: Int
+    let onPower: Int
 }
 
 enum CollectionCadenceKey: Hashable, Sendable {
@@ -282,7 +356,7 @@ enum CollectionCadenceKey: Hashable, Sendable {
     case single
     case onBattery
     case onPower
-    case fixed
+    // 没有 .fixed：固定值不写存储。
 }
 
 enum CollectionCadenceValue: Equatable, Sendable {
@@ -298,7 +372,7 @@ enum CollectionCadenceValue: Equatable, Sendable {
 - `.dual`：前台/后台都可写；当前 8 个硬件 Job。
 - `.single`：一个可写值；topApps、appEnergy。
 - `.powerState`：电池/电源两项可写；systemStatus。
-- `.fixed`：只读；batteryDetails；不产生可写 Store 项。
+- `.fixed`：只读；batteryDetails；不产生可写 Store 项，也不在 `CollectionCadenceKey` 中占位。
 - 写入范围由 descriptor 校验；`fixed` 不进入设置写路径。
 
 ### 5.4 有效间隔与下限
@@ -327,11 +401,19 @@ effective = max(
 - 三者不合并成单个字段；测试要分别覆盖。
 - 前后台的 `min` 只作用于目标值，不作用于物理下限。
 
+Cadence 选择顺序：
+
+1. `.fixed`：直接返回固定值；不读取 Store，不参与 Demand 频率选择。
+2. `.powerState`：按当前电源状态选 `onBattery`/`onPower`。
+3. `.single`：忽略前台/后台 context，返回 single 值。
+4. `.dual`：按 §5.4 的前后台规则选择。
+
 ### 5.5 静态 Usage
 
 ```swift
 struct CollectionUsageDescriptor: Identifiable, Sendable {
-    let id: CollectionOwnerID
+    let id: CollectionUsageID
+    let ownerID: CollectionOwnerID
     let jobID: CollectionJobID
     let context: CollectionSamplingContext
     let title: LocalizedText
@@ -339,22 +421,54 @@ struct CollectionUsageDescriptor: Identifiable, Sendable {
 }
 
 enum CollectionUsageCondition: Sendable {
+    /// 内置 UI 使用强类型快捷条件，避免字符串拼写错误。
+    case builtin(BuiltinUsageCondition)
+    /// 插件或未来模块使用受限声明式条件；Host 解释，不执行任意闭包。
+    case predicate(CollectionUsagePredicate)
+}
+
+enum BuiltinUsageCondition: Sendable {
     case alwaysConfigured
-    case panelSectionEnabled
+    case hardwareMonitorEnabled
     case ringEnabled(HardwareRingSlot)
     case ringCenterEnabled(HardwareRingSlot, HardwareRingCenterContent)
     case summaryMetricEnabled(HardwareSummaryMetric)
     case detailAvailable(HardwareDetailKind)
-    case menuBarConfigured
-    case appIconConfigured
-    case dockConfigured
+    case ownerConfigured(CollectionOwnerID)
     case backgroundHistoryEnabled
+}
+
+enum CollectionUsagePredicate: Sendable {
+    case settingEquals(key: CollectionSettingKey, value: CollectionSettingValue)
+    case settingEnabled(key: CollectionSettingKey)
+    case surfaceConfigured(id: CollectionSurfaceID)
+    case all([CollectionUsagePredicate])
+    case any([CollectionUsagePredicate])
+    case not(CollectionUsagePredicate)
+}
+
+struct CollectionSettingKey: RawRepresentable, Hashable, Sendable {
+    let rawValue: String
+}
+
+enum CollectionSettingValue: Equatable, Sendable {
+    case bool(Bool)
+    case int(Int)
+    case double(Double)
+    case string(String)
+}
+
+struct CollectionSurfaceID: RawRepresentable, Hashable, Sendable {
+    let rawValue: String
 }
 ```
 
+插件只能使用自己的 namespace（例如 `com.example.plugin.*`）注册 setting/surface key；Host 只评估已注册且授权的条件。插件 Predicate 引用的 setting/surface 必须由同一插件在 manifest 中声明；Host 拒绝跨插件或未知 key，避免插件读取其他插件/内置设置。
+
 ```swift
 struct CollectionUsagePlace: Identifiable, Sendable {
-    let id: CollectionOwnerID
+    let id: CollectionUsageID
+    let ownerID: CollectionOwnerID
     let title: LocalizedText
     let context: CollectionSamplingContext
 }
@@ -362,41 +476,58 @@ struct CollectionUsagePlace: Identifiable, Sendable {
 
 规则：
 
+- `CollectionUsageID` 标识“一个声明”，`CollectionOwnerID` 标识“一个使用位置”；同一 owner 可以有多个 Usage（例如插件一个 Owner 使用两个 Job）。
 - 注册 Usage 只是声明，**不启动采集**。
 - Usage 条件从 `CollectionSettingsSnapshot` 解析，不读取运行时 demand。
 - 设置页绿点 = 至少一条前台 Usage 条件成立。
 - 设置页后台绿点 = 至少一条后台 Usage 条件成立；不再直接使用活跃 consumer 列表。
 - 这是一个有意的行为变化：后台圆点表达配置上的归属，而不是“此刻是否在跑”。需要单独迁移和测试。
 - 运行时 Demand 使用同一个 `CollectionOwnerID`，但走独立的 lease。
+- 内置条件走强类型路径；插件条件只允许声明的 predicate，Host 不执行任意代码。
 
 静态解析使用的设置快照：
 
 ```swift
 struct CollectionSettingsSnapshot: Sendable {
+    /// 内置 UI 的强类型投影。
+    let builtin: BuiltinCollectionSettingsSnapshot
+    /// 插件命名空间下的设置；Host 只读，不解释业务含义。
+    let pluginSettings: [CollectionPluginID: [CollectionSettingKey: CollectionSettingValue]]
+    let configuredSurfaces: Set<CollectionSurfaceID>
+}
+
+struct BuiltinCollectionSettingsSnapshot: Sendable {
     let panelEnabled: Bool
+    let hardwareMonitorEnabled: Bool
     let hardwareRingsEnabled: Bool
     let enabledRingSlots: Set<HardwareRingSlot>
     let summaryRowEnabled: Bool
     let enabledSummaryMetrics: Set<HardwareSummaryMetric>
     let cpuRingCenter: HardwareRingCenterContent
     let gpuRingCenter: HardwareRingCenterContent
-    let menuBarConfigured: Bool
-    let appIconConfigured: Bool
-    let dockConfigured: Bool
+    let configuredOwners: Set<CollectionOwnerID>
     let backgroundHistoryEnabled: Bool
 }
 ```
 
-它是只读投影，不包含运行时 demand。
+它是只读投影，不包含运行时 demand。插件必须通过自己的 Surface/setting 注册把状态投影进 snapshot；Host 不扫描插件 UI 树。
+
+菜单栏/图标/Dock 不能用“任意一个菜单栏实例存在”这种粗粒度布尔值判断。它们按 `ownerConfigured` / `surfaceConfigured` 注册具体 Owner；例如只有菜单栏 CPU 实例时才点亮 CPU 的后台归属。
 
 ### 5.6 运行时 Demand Lease
 
 ```swift
+struct CollectionDemandToken: Hashable, Sendable {
+    let rawValue: UUID
+}
+
 @MainActor
 final class CollectionDemandLease {
+    let token: CollectionDemandToken
     let ownerID: CollectionOwnerID
     let jobID: CollectionJobID
     let context: CollectionSamplingContext
+    let metrics: Set<CollectionMetricID>
     private(set) var isCancelled = false
     func cancel()
 }
@@ -415,24 +546,33 @@ protocol CollectionDemandLeasing {
 
 规则：
 
+- 每次 `acquire` 返回独立 token；不把重复 acquire 静默当成一个 token。
+- Host 按 token 汇总；`cancel` 只释放自己的 token。
+- 同一 owner/job/context 需要变更 metrics 时：先 acquire 新 token，再 cancel 旧 token；Phase 1 不做原地 `replace`。
 - 注册 Usage 不等于 acquire。
-- 同一个 owner/job/context 重复 acquire 是幂等的；必须成对释放。
 - 不使用 `deinit` 释放；由显式 scope、`withDemand` 或 MainActor 状态机负责。
 - Host 汇总所有 lease；没有 lease 的 Job 暂停。
-- 现有 `begin/end` 作为兼容 adapter，内部转换为 lease；迁移完成后删除或保留为测试接口。
+- 现有 `begin/end` 作为兼容 adapter，内部转换为 token；迁移完成后删除或保留为测试接口。
 - 前后台选择只看 lease 的 context 集合，不看 Usage。
+- 测试必须覆盖：重复 acquire、只取消其中一个、取消最后一个、metrics 变更、scope 异常退出。
 
 ### 5.7 CollectionRegistry
 
 ```swift
+struct CollectionRegistryDraft {
+    var jobs: [CollectionJobDescriptor]
+    var metrics: [CollectionMetricDescriptor]
+    var usages: [CollectionUsageDescriptor]
+}
+
 @MainActor
 final class CollectionRegistry {
     private(set) var jobs: [CollectionJobDescriptor]
     private(set) var metrics: [CollectionMetricDescriptor]
     private(set) var usages: [CollectionUsageDescriptor]
 
-    func register(plugin: CollectionPlugin) throws
-    func register(usage: CollectionUsageDescriptor) throws
+    func stage(plugin: CollectionPlugin) throws -> CollectionRegistryDraft
+    func commit(_ draft: CollectionRegistryDraft) throws
     func validate() throws
     func job(for id: CollectionJobID) -> CollectionJobDescriptor?
     func usagePlaces(
@@ -445,14 +585,22 @@ final class CollectionRegistry {
 
 校验：
 
-1. Job ID、Metric ID、Owner ID 唯一。
-2. 每个 Metric 只属于一个 Job。
+1. Job ID、Metric ID、Usage ID 唯一；Owner ID 可以跨 Job 重复。
+2. 同一个 owner/job/context 只能有一条 Usage。
 3. Cadence 默认值在范围内；Preset 值在范围内。
 4. Usage 的 Job 存在；同一 owner/job/context 不重复。
 5. `.single` 不产生前后台双 key；`.fixed` 不产生可写 key。
 6. 每个可编辑 Job 有 transfer 决策和 semantic 决策。
 7. Provider 存在，版本兼容；没有 Provider 的 Job 不能进入可调度状态。
 8. 插件失败只禁用该插件，不影响内置 Job。
+9. 插件 Usage Predicate 引用的 setting/surface key 必须由同一插件声明并通过授权；跨插件或未知 key 拒绝。
+
+原子性：
+
+- 插件先 `stage` 成 draft；对 draft 做全部校验，`commit` 时一次发布。
+- 校验失败不得留下半注册的 Job/Usage。
+- 内置 Registry 也先构建完整 draft，再提交；任何内置冲突在启动时失败，不能带病运行。
+- 启动后 Registry 只读；不支持运行中增删 Job/Usage，插件变更后重启生效。
 
 ### 5.7.1 注册点与新增 Job 清单
 
@@ -469,6 +617,8 @@ final class CollectionRegistry {
 3. 在真正使用它的 UI surface 注册 Usage。
 
 设置页、Preset、导出、Semantic/Core 由 Registry 生成，不再手写该 Job。
+> 这是 **Phase 3 完成后的目标**，不是 Phase 1/2 的现状。Phase 1 只在设置页/usage 层去 switch；Phase 2 才把 cadence/transfer/semantic 生成；Phase 3 才让新 Job 只靠注册接入运行时。阶段能力见 §8。
+
 
 新增一个插件时，插件入口返回 `CollectionPluginDescriptor` + 多个 `CollectionJobRuntime` + Usage；Host 校验后统一注册。插件不能直接写 `CollectionCatalog.builtIn`。
 
@@ -500,8 +650,10 @@ enum CollectionPresetValue: Sendable {
 
 - 内置 Preset 保留 `eco` / `balanced` / `responsive` ID。
 - 每个 Job 的 `presetValues` 显式声明；缺失表示该 Job 不参与这个 Preset。
-- `currentPreset` 只在所有可编辑 Job 都有值且当前值匹配时成立；否则显示“自定义”。
-- 内置 Job 必须提供三个 Preset 值；插件可以只提供一个子集，缺失项显示“该插件未提供预设”，不静默套用 balanced。
+- `currentPreset` 只检查**参与了当前 Preset 的 Job**：参与项存在且值匹配才成立。
+- 没有该 Preset 值的插件 Job 视为“不参与”，不因此强制全局显示“自定义”；应用 Preset 时不改它的当前值。
+- 内置 Job 必须提供三个 Preset 值；插件可以只提供一个子集。设置页对不参与的插件显示说明，不静默套用 balanced。
+- 插件如果声明了某 Preset 值但当前值不一致，仍判定为“自定义”。
 - `.fixed` Job 不参与 Preset 比较。
 - 响应优先继续使用各 Job 允许的最快值。
 
@@ -529,13 +681,49 @@ Phase 1/2 不强制统一 Reader；内置硬件继续由 `HardwareMetricsService
 struct CollectionReadRequest {
     let jobID: CollectionJobID
     let metrics: Set<CollectionMetricID>
+    let requestedAt: Date
+    let deadline: Date
     let reason: String
 }
 
 struct CollectionReadResult {
     let jobID: CollectionJobID
+    /// 每个 Metric 独立时间戳；不允许用一个 job 级 sampledAt 冒充所有值。
+    let samples: [CollectionMetricSample]
+    /// Job 级失败（连接断开、整体超时）；与单 Metric 不可用分开。
+    let jobError: CollectionJobError?
+}
+
+struct CollectionMetricSample {
+    let metricID: CollectionMetricID
     let sampledAt: Date
-    let values: [CollectionMetricID: CollectionMetricValue]
+    let value: CollectionMetricValue?
+    let availability: CollectionMetricAvailability
+    let quality: CollectionMetricQuality
+    let error: CollectionMetricError?
+}
+
+struct CollectionJobError: Error, Sendable {
+    let code: String
+    let message: String
+    let retryable: Bool
+}
+
+struct CollectionMetricError: Error, Sendable {
+    let code: String
+    let message: String
+}
+
+enum CollectionMetricAvailability: Sendable {
+    case available
+    case unavailable(reason: String)
+    case notRequested
+}
+
+enum CollectionMetricQuality: Sendable {
+    case exact
+    case estimated
+    case partial
 }
 
 enum CollectionMetricValue: Sendable {
@@ -548,18 +736,18 @@ enum CollectionMetricValue: Sendable {
 
 Host 负责 sample store、freshness、history、display projection；插件不写 UI 存储。
 
-Provider 只在需要时引入：
+Provider 模型采用**单 Reader**：
 
-- 一个 Job 可以有多个 Provider。
-- 选择顺序由 descriptor 声明。
-- Provider 失败可以 fallback；每个 Provider 有自己的物理下限和能力。
-- 不要求内置 Job 都拆 Provider。
+- 每个 Job 在 Phase 1–3 只有一个 `reader`。
+- 现有 SMC/HID 等内部 fallback 仍然封装在 reader 内，Host 不感知。
+- 多 Provider/fallback 延迟到 Phase 4 单独设计；当前模型不半支持。
+- Phase 1/2 内置 Job 可以没有显式 `CollectionJobReader`；Phase 3 才要求每个可调度 Job 至少有一个 reader。
 
 Provider 与失败处理：
 
-- Phase 1/2 内置 Job 可以没有显式 Provider；Phase 3 才要求每个可调度 Job 至少有一个 Reader。
 - Job 运行状态至少包括：`registered`、`running`、`paused`、`failed(reason)`、`disabled`。
 - Reader 抛错时 Host 记录错误并按策略退避；连续失败超过阈值后禁用该 Job/插件，其他 Job 不受影响。
+- Job 级失败和 Metric 级不可用分开存储；不要把 `jobError` 复制成每个 Metric 的错误。
 - 插件初始化失败只记录并跳过该插件；内置 Job 永远优先注册并可用。
 - 不做热卸载；插件变更后重启生效。
 
@@ -582,12 +770,15 @@ struct CollectionCadenceStorageKey: Hashable, Sendable {
 
 ### 6.1 页面生成
 
-- 按 `group` 排序渲染。
+- 按 `presentation.order` / `group` 排序渲染。
 - `.dual`：现有三列表格。
 - `.single`：单滑杆行。
 - `.powerState`：电池/电源两行。
 - `.fixed`：固定说明，无滑杆。
-- 标题、符号、范围、默认值来自 descriptor。
+- 标题、符号、范围、默认值、可见性来自 descriptor。
+- `presentation.visibility` 决定是否出现：永远、某个设置开启、某个 Surface 已配置。
+- `presentation.status` 提供静态状态（按需、权限、被设置关闭、失败）；Host 再叠加 `CollectionJobUIState` 的动态状态。
+- 动态状态只影响说明/禁用，不改变静态 Usage 的绿点归属。
 - 新增行不改页面 switch；只注册 descriptor。
 
 ### 6.2 圆点与 popover
@@ -605,7 +796,7 @@ enum CollectionActivationPolicy: Sendable {
     case continuousPausedWhenIdle
     case visibleOnly(CollectionVisibilityScope)
     case backgroundOnly
-    case fixed
+    case onDemand
     case systemFallback
 }
 ```
@@ -613,7 +804,7 @@ enum CollectionActivationPolicy: Sendable {
 - `.continuousPausedWhenIdle`：硬件 Job，有 Demand 时连续采，闲置暂停。
 - `.visibleOnly`：topApps 等只在对应页面可见时采。
 - `.backgroundOnly`：appEnergy 等后台记录。
-- `.fixed`：batteryDetails。
+- `.onDemand`：batteryDetails 等只在对应入口打开时读取。
 - `.systemFallback`：systemStatus 常驻兜底。
 
 这些策略只控制“何时可以采”，不能把固定/常驻项误当成可暂停 Job。设置页可以显示策略说明，但不重新引入实时运行状态。
@@ -622,7 +813,8 @@ enum CollectionActivationPolicy: Sendable {
 
 - `hardwareUIRefreshIntervalSeconds` 是 UI 投影节流，不是采集频率。
 - History window、recording policy 是独立策略，不进入 Cadence Store。
-- `CollectionHistoryPolicy` 放在 Job descriptor 或独立配置，和频率分开。
+- **Metric 的展示能力**（`CollectionMetricPresentationCapability`）回答“这个值能不能画图/列表”；**Job 的记录策略**（`CollectionJobRecordingPolicy`）回答“历史是否记录、何时记录”。两者分开，不再共用一个 `HistoryCapability`。
+- History window、recording policy 和 cadence 分开存储；修改 UI 刷新或历史窗口不能改变采集频率。
 
 ## 7. 迁移
 
@@ -638,7 +830,7 @@ enum CollectionActivationPolicy: Sendable {
 
 - ID 不变。
 - 当前值比较遍历 Registry；缺值不匹配。
-- 应用 Preset 一次写所有可写 Job；Host 合并重排。
+- 应用 Preset 只写有该 Preset 值的 Job；没有值的插件 Job 保持不变，Host 合并重排。
 
 ### 7.3 导出扩展
 
@@ -651,15 +843,19 @@ enum CollectionActivationPolicy: Sendable {
   "pluginExtensions": {
     "com.example.plugin": {
       "schemaVersion": 1,
-      "values": {}
+      "jobCadences": {},
+      "settings": {}
     }
   }
 }
 ```
 
-- 未知扩展原样保留，重新安装插件后恢复。
-- 已知 Job 的配置仍走 typed/validated 写入。
-- 插件 ID 和版本进入扩展，不进入内置 preferences。
+- `jobCadences` 保存插件 Job 的 cadence（dual/single/powerState），不能只塞进通用 `values`。
+- `settings` 保存插件自己的设置；Host 不解释其业务含义。
+- 未知扩展原样保留，重新安装插件后恢复；未安装插件的 `jobCadences` 也不能丢。
+- 已知内置 Job 的配置仍走 typed/validated 写入。
+- 插件 ID、版本和 extension schema version 进入扩展；插件负责自己的 extension migration。
+- 内置 preferences 与插件 extensions 不能互相覆盖。
 
 ### 7.4 Semantic/Core Adapter
 
@@ -668,7 +864,26 @@ enum CollectionActivationPolicy: Sendable {
 - `CoreSettingsProvider` 提供通用 `collection.job.<id>.<key>`，旧 ID 转发到内置 Job。
 - 旧 ID 和新 ID 双向可读。
 
+Semantic/Core 的边界是 **Collection 局部 Adapter**，不是重写全局 Settings 语义系统：
+
+- `CollectionSemanticDescriptor` 只提供 collection-specific 字段；`SettingsSemanticAdapter` 补 `accessPolicy`、`performanceImpact`、`provider`、`constraints` 和旧 ID alias，生成现有 `SettingsSemanticDescriptor`。
+- 内置 Job 的旧 semantic ID 继续可读写；新 ID 是 canonical，旧 ID 是 alias。
+- Core provider 只服务内置 Job；插件配置通过插件自己的 settings provider/权限入口，不直接暴露到 Core 任意读写。
+- 外部插件没有 `.profileSafe` 等主机权限默认值；必须显式声明并经过 Host 授权。
+
 ## 8. 阶段
+
+阶段承诺：
+
+| 阶段 | 新增内置 Job 仍需改什么 | 新增插件 |
+| --- | --- | --- |
+| 1A | descriptor、现有 store 的 typed adapter、设置行接入 | 不支持 |
+| 1B | descriptor、现有 store adapter、UI surface usage | 不支持 |
+| 2 | descriptor、reader adapter、usage；cadence/transfer/semantic 自动 | 不支持 |
+| 3 | descriptor、reader adapter、usage；runtime 端到端 | 内置/Fake Plugin |
+| 4 | 同上 | 外部插件 |
+
+本次只请求批准 **Phase 1A / 1B**。Phase 2–4 的接口和边界保留在设计里，但实现前要各自再评审，避免“设计一次批准、实现一路放行”。
 
 ### Phase 1A：Registry + 静态 Usage
 
@@ -749,23 +964,30 @@ Manifest 至少包含：
 - 外部 UI 优先声明式 surface；不在主进程执行任意 SwiftUI。
 - 插件崩溃/超时只影响该 Job，Host 继续其他 Job。
 
+Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descriptor 为权威，再生成/校验 manifest，避免 descriptor 与 manifest 两套定义。
+
 ## 10. 测试契约
 
 必须覆盖：
 
-1. Job/Metric/Owner ID 唯一；Metric 全局唯一归属。
+1. Job/Metric/Usage ID 唯一；同一 owner/job/context 不重复；Metric 全局唯一归属。
 2. 每类 Cadence 的默认值/范围；`.fixed` 没有可写 key；`.powerState` 有电池/电源两项。
-3. Preset：每个内置 Job 完整；`.fixed` 不参与；插件缺值显示自定义。
-4. Usage：source 存在、owner 唯一、condition 可解析；注册 Usage 不产生 Demand。
+3. Preset：每个内置 Job 完整；`.fixed` 不参与；插件缺某 Preset 值视为不参与，不强制全局自定义；参与但值不一致才是自定义。
+4. Usage：Job 存在、Usage ID 唯一、owner/job/context 不重复、condition 可解析；注册 Usage 不产生 Demand。
+4a. 通用 Predicate：插件的 setting/surface 条件可在 snapshot 中解析，不需要改 Host 的内置条件枚举。
 5. 静态 Usage 与运行时 Demand 不一致时，设置页仍按静态归属显示。
-6. Demand Lease：acquire/release 幂等；无 lease 暂停；scope 退出释放；不依赖 deinit。
+5a. Presentation：顺序/可见性来自 descriptor；动态 `CollectionJobUIState` 只改状态说明，不改静态绿点。
+6. Demand Lease：每次 acquire 产生独立 token；只取消自己的 token；取消最后一个后暂停；metrics 变更采用新 token 替换；scope 退出释放；不依赖 deinit。
 7. 有效间隔：前后台 `min` 后分别应用 host/provider/job 下限，三者不互相覆盖。
+7a. Sample：每个 Metric 独立 `sampledAt`；Job 级错误与 Metric 级 unavailable 分开；quality/availability 可表达部分失败。
+7b. Reader 请求有 deadline/cancellation；超时不会被写成“成功空值”。
 8. 旧 key 迁移：单值复制两边、单侧新 key、CPU 频率/容量不继承 panel 间隔、fixed 不产生存储。
-9. 导出/导入：旧文档、pluginExtensions、未知插件数据保留。
+9. 导出/导入：旧文档、pluginExtensions 中的 jobCadences/settings、未知插件数据保留。
 10. Semantic/schema 与 Registry 一致；旧 semantic ID 仍可读。
 11. Fake Plugin 端到端：注册 descriptor/reader/usage 后出现在设置页、可调度、可产生 sample；不改内置 switch。
 12. 插件失败隔离：一个插件初始化失败不影响内置 Job；错误状态可见但不崩。
-13. 后台圆点：配置存在但未激活时仍为绿，运行时无 Demand 不启动。
+12a. 原子注册：插件 draft 校验失败后 Registry 不新增任何 Job/Usage；内置 draft 冲突启动失败。
+13. 后台圆点：具体 owner 已配置但未激活时仍为绿；未配置为灰；运行时无 Demand 不启动；不能用任意菜单栏实例存在推断所有 Job。
 14. UI 节流/history 与 Cadence 独立；改 UI 刷新不改变采样频率。
 
 ## 11. 风险与取舍
@@ -780,7 +1002,7 @@ Manifest 至少包含：
 
 ## 12. 验收标准
 
-- 新增一个内置 Job 时，只改 descriptor、reader、usage 注册和本地化，不改设置页 `switch`、导出目录、语义目录。
+- Phase 3 完成后，新增一个内置 Job 只改 descriptor、reader、usage 注册和本地化，不改设置页 `switch`、导出目录、语义目录。
 - 设置页圆点/popover 与静态 Usage 注册一致；不因运行时 Demand 改变归属。
 - 现有 12 个 Job 的频率、Preset、迁移、导出行为不变。
 - `.powerState`、`.single`、`.fixed` 都有独立测试，不再假设全部是前后台双值。
