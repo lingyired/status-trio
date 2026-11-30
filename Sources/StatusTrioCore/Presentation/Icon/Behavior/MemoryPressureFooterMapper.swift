@@ -1,36 +1,39 @@
 import Foundation
 
-/// Maps the system memory-pressure level to the footer dots/arc and to the
-/// shared three-level colours (#398).
-///
-/// The colours live in `HardwareRingColorConfiguration` so the bottom indicator
-/// and the top marker always draw the same level in the same colour. `unknown`
-/// has no colour: callers draw the inactive track instead of inventing a level.
+/// Maps the system memory-pressure percentage to the footer dots/arc, keeping
+/// the shared three-level colours. The fill is continuous from the percentage
+/// (not the old fixed 2/3/4-step mapping); `unknown` or a missing percentage
+/// draws an inactive/empty track instead of inventing a level.
 enum MemoryPressureFooterMapper {
     static func state(reading: MemoryPressureReading?, now: Date,
                       style: VolumeDisplayStyle, strokeScale: Double,
                       colors: HardwareRingColorConfiguration = HardwareRingColorConfiguration()) -> FooterState {
-        let level = reading.flatMap { $0.isFresh(at: now) ? $0.level : nil } ?? .unknown
-        return state(level: level, style: style, strokeScale: strokeScale,
-                     colors: colors)
+        let fresh = reading.flatMap { $0.isFresh(at: now) ? $0 : nil }
+        return state(level: fresh?.level ?? .unknown, percent: fresh?.percent,
+                     style: style, strokeScale: strokeScale, colors: colors)
     }
 
-    static func state(level: MemoryPressureLevel, style: VolumeDisplayStyle,
+    /// Continuous fill from the 0–100 pressure percentage. Colour still comes
+    /// from the level so the three档 colours stay identical to the top marker.
+    static func state(level: MemoryPressureLevel, percent: Int?, style: VolumeDisplayStyle,
                       strokeScale: Double,
                       colors: HardwareRingColorConfiguration = HardwareRingColorConfiguration()) -> FooterState {
-        let count: Int
-        switch level {
-        case .normal: count = 2
-        case .warning: count = 3
-        case .critical: count = 4
-        case .unknown: count = 0
-        }
         let color = color(for: level, colors: colors).map(IconColorRole.custom) ?? .inactive
+        guard let percent, (0...100).contains(percent) else {
+            switch style {
+            case .dots: return .dots(DotsState(count: 4, activeCount: 0, color: .inactive,
+                                               strokeScale: strokeScale))
+            case .arc: return .arc(ArcState(progress: 0, color: .inactive, strokeScale: strokeScale))
+            }
+        }
+        let fraction = Double(percent) / 100
         switch style {
         case .dots:
-            return .dots(DotsState(count: 4, activeCount: count, color: color, strokeScale: strokeScale))
+            let active = Int((fraction * 4).rounded())
+            return .dots(DotsState(count: 4, activeCount: active, color: color,
+                                   strokeScale: strokeScale))
         case .arc:
-            return .arc(ArcState(progress: Double(count) / 4, color: color, strokeScale: strokeScale))
+            return .arc(ArcState(progress: fraction, color: color, strokeScale: strokeScale))
         }
     }
 

@@ -40,7 +40,7 @@ enum BottomIndicatorMetricPreview {
     ) -> FooterState {
         guard let hardwareMetric = metric.hardwareMetric else {
             return MemoryPressureFooterMapper.state(
-                level: .normal, style: style, strokeScale: strokeScale,
+                level: .normal, percent: 25, style: style, strokeScale: strokeScale,
                 colors: pressureColors)
         }
         let color = IconColorRole.custom(
