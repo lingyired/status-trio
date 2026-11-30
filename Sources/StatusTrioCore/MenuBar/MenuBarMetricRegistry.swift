@@ -27,6 +27,7 @@ enum MenuBarMetricRegistry {
         case .memoryUsage: return .hardwareMonitorMemory
         case .memoryUsed: return .menuBarMetricMemoryUsed
         case .memoryFree: return .menuBarMetricMemoryFree
+        case .memoryPressurePercent: return .hardwareDetailPressure
         case .diskReadSpeed: return .menuBarMetricDiskRead
         case .diskWriteSpeed: return .menuBarMetricDiskWrite
         case .diskTotalSpeed: return .menuBarMetricDiskTotal
@@ -64,6 +65,7 @@ enum MenuBarMetricRegistry {
         case .gpuUsage: return .gpuUsage
         case .gpuTemperature: return .gpuTemperature
         case .memoryUsage, .memoryUsed, .memoryFree: return .memoryUsage
+        case .memoryPressurePercent: return .memoryPressure
         case .networkDownload: return .downloadSpeed
         case .networkUpload: return .uploadSpeed
         case .fanRPM: return .fan
@@ -90,6 +92,7 @@ enum MenuBarMetricRegistry {
         case .memoryUsage: return .memoryUsage
         case .memoryUsed: return .memoryUsedBytes
         case .memoryFree: return .memoryFreeBytes
+        case .memoryPressurePercent: return .memoryPressure
         case .diskReadSpeed: return .diskRead
         case .diskWriteSpeed: return .diskWrite
         case .diskTotalSpeed: return .diskTotal
@@ -152,7 +155,8 @@ enum MenuBarMetricRegistry {
 
     static func format(_ value: Double, for metric: MenuBarMetricID) -> String {
         switch metric {
-        case .cpuUsage, .gpuUsage, .memoryUsage, .batteryLevel, .outputVolume, .screenBrightness:
+        case .cpuUsage, .gpuUsage, .memoryUsage, .memoryPressurePercent,
+             .batteryLevel, .outputVolume, .screenBrightness:
             return String(format: "%.0f%%", value)
         case .cpuFrequency:
             return HardwareDetailFormat.frequency(value)

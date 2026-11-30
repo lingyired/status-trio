@@ -175,6 +175,23 @@ final class MenuBarMetricValueProviderTests: XCTestCase {
         XCTAssertEqual(result[.diskCombinedFree]?.text, "400.0 GB")
     }
 
+    func testMemoryPressurePercentFormats() {
+        var hardware = HardwareMetricsSnapshot()
+        hardware.memoryPressure = MemoryPressureReading(
+            level: .normal,
+            percent: 42,
+            sampledAt: Date()
+        )
+        let result = provider.readings(
+            for: [.memoryPressurePercent],
+            hardware: hardware,
+            status: status()
+        )
+        XCTAssertEqual(result[.memoryPressurePercent]?.text, "42%")
+        XCTAssertEqual(result[.memoryPressurePercent]?.value, 42)
+        XCTAssertEqual(result[.memoryPressurePercent]?.availability, .measured)
+    }
+
     func testPowerMetricsUseLiveSamplesAndBatterySign() {
         let now = Date()
         let power = MenuBarMetricValueProvider(

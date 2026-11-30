@@ -75,6 +75,7 @@ enum MenuBarMetricID: String, Codable, CaseIterable, Identifiable, Sendable {
     case memoryUsage
     case memoryUsed
     case memoryFree
+    case memoryPressurePercent
     case diskReadSpeed
     case diskWriteSpeed
     case diskTotalSpeed

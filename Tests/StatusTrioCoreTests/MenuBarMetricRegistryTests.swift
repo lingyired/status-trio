@@ -3,7 +3,7 @@ import XCTest
 
 final class MenuBarMetricRegistryTests: XCTestCase {
     func testAllIdsHaveTitleAndKind() {
-        XCTAssertEqual(MenuBarMetricID.allCases.count, 29)
+        XCTAssertEqual(MenuBarMetricID.allCases.count, 30)
         for metric in MenuBarMetricID.allCases {
             _ = MenuBarMetricRegistry.titleKey(for: metric)
         }
@@ -45,6 +45,7 @@ final class MenuBarMetricRegistryTests: XCTestCase {
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .diskReadSpeed), .diskRead)
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .cpuFrequency), .cpuFrequency)
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .memoryUsed), .memoryUsedBytes)
+        XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .memoryPressurePercent), .memoryPressure)
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .diskFree), .diskFreeBytes)
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .diskExternalTotal), .diskExternalTotalBytes)
         XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .diskTotalSpeed), .diskTotal)

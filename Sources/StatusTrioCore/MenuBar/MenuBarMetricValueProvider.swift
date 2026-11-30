@@ -51,6 +51,18 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             let connected = status.wifi.state.isNetworkAssociated
             let key: LocalizationKey = connected ? .menuBarMetricWifiConnected : .menuBarMetricWifiDisconnected
             return MenuBarMetricReading(text: localize(key), value: nil, availability: .measured)
+        case .memoryPressurePercent:
+            guard let pressure = hardware.memoryPressure,
+                  let percent = pressure.percent else {
+                return MenuBarMetricReading(text: Self.dash, value: nil,
+                                            availability: .collecting)
+            }
+            let value = Double(percent)
+            return MenuBarMetricReading(
+                text: MenuBarMetricRegistry.format(value, for: metric),
+                value: value,
+                availability: pressure.isFresh(at: Date()) ? .measured : .stale
+            )
         case .batteryLevel:
             guard status.battery.isPresent else {
                 return MenuBarMetricReading(text: Self.dash, value: nil, availability: .unsupported)
