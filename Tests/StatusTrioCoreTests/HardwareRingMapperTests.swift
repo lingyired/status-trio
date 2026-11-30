@@ -619,7 +619,7 @@ final class HardwareRingMapperTests: XCTestCase {
             guard case let .text(text)? = state.accessory else {
                 return XCTFail("expected text accessory for \(level)")
             }
-            XCTAssertEqual(text.text, "\(percent)%")
+            XCTAssertEqual(text.text, "\(percent)")
             XCTAssertEqual(text.color, .custom(color))
         }
     }
@@ -706,7 +706,7 @@ final class HardwareRingMapperTests: XCTestCase {
         guard case let .text(singleText)? = single.accessory else {
             return XCTFail("expected text accessory")
         }
-        XCTAssertEqual(singleText.text, "7%")
+        XCTAssertEqual(singleText.text, "7")
         XCTAssertEqual(singleText.scale, HardwareRingMapper.topValueTextScale(for: .percent), accuracy: 0.0001)
 
         let dual = HardwareRingMapper.resolve(
@@ -717,6 +717,6 @@ final class HardwareRingMapperTests: XCTestCase {
         guard case let .text(dualText)? = dual.accessory else {
             return XCTFail("expected text accessory")
         }
-        XCTAssertEqual(dualText.text, "7%")
+        XCTAssertEqual(dualText.text, "7")
     }
 }

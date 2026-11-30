@@ -414,7 +414,7 @@ enum HardwareRingMapper {
         guard let percent = reading?.percent else {
             return .symbol(symbolState(name: "minus", color: .inactive, scale: scale))
         }
-        return .text(IconTextState(text: "\(percent)%", color: color, scale: scale))
+        return .text(IconTextState(text: "\(percent)", color: color, scale: scale))
     }
 
     private static func topPressureColor(
