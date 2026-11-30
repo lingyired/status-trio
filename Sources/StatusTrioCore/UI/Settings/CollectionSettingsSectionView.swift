@@ -540,6 +540,77 @@ private struct HardwareCadenceRowView: View {
         .padding(.vertical, 8)
     }
 
+    /// Actual places in the panel/detail UI that own this collector. Computed
+    /// from the user's ring/summary configuration so the popover answers
+    /// "where?" instead of only "yes".
+    private var foregroundPlaces: [String] {
+        guard foregroundUsed else { return [] }
+        var places: [String] = []
+        func add(_ text: String) {
+            if !places.contains(text) { places.append(text) }
+        }
+        func place(_ format: LocalizationKey, _ title: LocalizationKey) -> String {
+            localization.format(format, localization.string(title))
+        }
+        let rings = store.showsHardwareRings
+        let slots = store.enabledHardwareRingSlots
+        let summary = store.showsHardwareSummaryRow
+        let summaryMetrics = store.enabledHardwareSummaryMetrics
+
+        func addRing(_ slot: HardwareRingSlot, title: LocalizationKey) {
+            guard rings, slots.contains(slot) else { return }
+            add(place(.collectionUsagePlaceRingFormat, title))
+        }
+        func addRingCenter(_ title: LocalizationKey) {
+            add(place(.collectionUsagePlaceRingCenterFormat, title))
+        }
+        func addSummary(_ metric: HardwareSummaryMetric, title: LocalizationKey) {
+            guard summary, summaryMetrics.contains(metric) else { return }
+            add(place(.collectionUsagePlaceSummaryFormat, title))
+        }
+
+        switch collector {
+        case .cpuUsage:
+            addRing(.cpu, title: .hardwareDetailTitleCPU)
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleCPU))
+        case .cpuFrequency:
+            if rings, slots.contains(.cpu), store.cpuRingCenterContent == .frequency {
+                addRingCenter(.hardwareDetailTitleCPU)
+            }
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleCPU))
+        case .gpuUsage:
+            addRing(.gpu, title: .hardwareDetailTitleGPU)
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleGPU))
+        case .memory:
+            addRing(.ram, title: .hardwareDetailTitleMemory)
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleMemory))
+        case .network:
+            addSummary(.download, title: .hardwareMonitorDownload)
+            addSummary(.upload, title: .hardwareMonitorUpload)
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleNetwork))
+        case .diskThroughput:
+            addSummary(.disk, title: .hardwareMonitorDisk)
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleDisk))
+        case .diskCapacity:
+            addRing(.ssd, title: .hardwareMonitorSettingsItemDiskCapacity)
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleDisk))
+        case .temperature:
+            if rings, slots.contains(.cpu), store.cpuRingCenterContent == .temperature {
+                addRingCenter(.hardwareDetailTitleCPU)
+            }
+            if rings, slots.contains(.gpu), store.gpuRingCenterContent == .temperature {
+                addRingCenter(.hardwareDetailTitleGPU)
+            }
+            addSummary(.fan, title: .hardwareMonitorFan)
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleCPU))
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleGPU))
+            add(place(.collectionUsagePlaceDetailFormat, .hardwareMonitorFan))
+        default:
+            break
+        }
+        return places
+    }
+
     private func cadenceCell(_ context: CollectionSamplingContext) -> some View {
         let isForeground = context == .foreground
         let range = isForeground ? collector.foregroundRange : collector.backgroundRange
@@ -613,10 +684,27 @@ private struct HardwareCadenceRowView: View {
                 .foregroundStyle((isForeground ? foregroundUsed : !backgroundLabels.isEmpty)
                     ? Color.green : Color.secondary)
             if isForeground {
+                if foregroundUsed, !foregroundPlaces.isEmpty {
+                    Text(localization.string(.collectionUsagePlacesTitle))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(foregroundPlaces, id: \.self) { place in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Circle()
+                                    .fill(Color.green)
+                                    .frame(width: 4, height: 4)
+                                Text(place)
+                                    .font(.system(size: 10.5))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
                 Text(localization.string(foregroundUsed
                     ? .collectionForegroundUsageDetail
                     : .collectionForegroundUnusedDetail))
-                    .font(.system(size: 11))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if backgroundLabels.isEmpty {
@@ -651,7 +739,7 @@ private struct HardwareCadenceRowView: View {
             }
         }
         .padding(12)
-        .frame(width: 240, alignment: .leading)
+        .frame(width: 260, alignment: .leading)
     }
 }
 

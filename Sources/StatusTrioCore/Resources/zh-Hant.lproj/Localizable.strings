@@ -1651,3 +1651,8 @@
 "collection.temperature.off" = "溫度監控已關閉。";
 "collection.usage.legendUsed" = "綠點：有使用方";
 "collection.usage.legendUnused" = "灰點：無使用方";
+"collection.usage.placesTitle" = "具體使用位置";
+"collection.usage.placeRingFormat" = "%@ 圓環";
+"collection.usage.placeRingCenterFormat" = "%@ 圓環中心";
+"collection.usage.placeSummaryFormat" = "摘要列 %@";
+"collection.usage.placeDetailFormat" = "%@ 詳情頁";

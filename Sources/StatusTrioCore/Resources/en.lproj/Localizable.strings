@@ -1650,3 +1650,8 @@
 "collection.temperature.off" = "Temperature monitoring is off.";
 "collection.usage.legendUsed" = "Green dot: used";
 "collection.usage.legendUnused" = "Gray dot: unused";
+"collection.usage.placesTitle" = "Places using it";
+"collection.usage.placeRingFormat" = "%@ ring";
+"collection.usage.placeRingCenterFormat" = "%@ ring center";
+"collection.usage.placeSummaryFormat" = "Summary %@";
+"collection.usage.placeDetailFormat" = "%@ detail page";
