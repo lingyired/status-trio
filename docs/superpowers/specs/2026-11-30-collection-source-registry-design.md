@@ -1109,6 +1109,7 @@ Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descript
 - 8 个硬件 Job 的静态前台 Usage 由 Registry 计算；设置页不再按 collector 写位置 switch。
 - 后台归属采用决策 A：自定义菜单栏实例和后台历史按配置静态点亮；主图标/Dock 暂时复用现有 demand 投影，Phase 2 再做完整配置映射。
 - 硬件表的数据源标题、图标、前后台范围、圆点、popover 位置来自 Registry。
+- system/apps/on-demand 三组已从 Registry 取标题、图标、副标题和（top apps）范围；它们的特殊双行/徽标布局和绑定仍保留旧路径。
 - 现有 `SettingsStore`、`HardwareMetricsService`、调度器和 Preset 行为未改。
 
-未在本次迁移：system/apps/on-demand 三组的行渲染仍是旧路径；它们已登记 Job descriptor，后续 Phase 1B 收尾时再替换。
+未在本次迁移：非硬件组的通用行布局/绑定、主图标和 Dock 的完整静态配置映射；后续 Phase 1B/2 继续。

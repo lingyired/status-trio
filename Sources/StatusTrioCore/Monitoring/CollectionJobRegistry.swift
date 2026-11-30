@@ -210,6 +210,7 @@ struct CollectionJobDescriptor: Identifiable, Sendable {
     let cadenceKind: CollectionCadenceKind
     let metrics: [CollectionMetricID]
     let activation: CollectionActivationPolicy
+    let subtitleKey: LocalizationKey?
 
     var titleKey: LocalizationKey { collector.titleKey }
     var symbolName: String { collector.symbolName }
@@ -332,6 +333,15 @@ extension CollectionCollector {
         }
     }
 
+    var collectionSubtitleKey: LocalizationKey? {
+        switch self {
+        case .topApps: return .collectionNoteTopApps
+        case .appEnergy: return .collectionNoteAppEnergy
+        case .batteryDetails: return .collectionNoteBatteryDetails
+        default: return nil
+        }
+    }
+
     var collectionActivation: CollectionActivationPolicy {
         switch self {
         case .batteryDetails: return .onDemand
@@ -360,7 +370,8 @@ enum CollectionBuiltInCatalog {
                 group: collector.collectionGroup,
                 cadenceKind: collector.collectionCadenceKind,
                 metrics: collector.collectionMetrics,
-                activation: collector.collectionActivation
+                activation: collector.collectionActivation,
+                subtitleKey: collector.collectionSubtitleKey
             )
         }
 

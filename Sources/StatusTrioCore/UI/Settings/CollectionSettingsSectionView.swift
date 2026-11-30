@@ -302,8 +302,9 @@ struct CollectionSettingsSectionView: View {
     }
 
     private var systemGroup: some View {
-        SettingsGroup(
-            localization.string(.collectionGroupSystem),
+        let job = registry.job(for: .systemStatus)
+        return SettingsGroup(
+            localization.string(job?.titleKey ?? .collectionGroupSystem),
             footnote: localization.string(.collectionNoteSystem)
         ) {
             systemRow(
@@ -353,12 +354,14 @@ struct CollectionSettingsSectionView: View {
     }
 
     private var appsGroup: some View {
-        SettingsGroup(localization.string(.collectionGroupApps)) {
+        let topApps = registry.job(for: .topApps)
+        let appEnergy = registry.job(for: .appEnergy)
+        return SettingsGroup(localization.string(.collectionGroupApps)) {
             SettingsRow(
-                "list.number",
+                topApps?.symbolName ?? "list.number",
                 tint: .purple,
-                title: localization.string(.collectionRowTopApps),
-                subtitle: localization.string(.collectionNoteTopApps)
+                title: localization.string(topApps?.titleKey ?? .collectionRowTopApps),
+                subtitle: localization.string(topApps?.subtitleKey ?? .collectionNoteTopApps)
             ) {
                 HStack(spacing: 8) {
                     if !store.showsHardwareTopApps {
@@ -371,18 +374,18 @@ struct CollectionSettingsSectionView: View {
                             get: { Double(store.hardwareTopAppsRefreshSeconds) },
                             set: { store.hardwareTopAppsRefreshSeconds = Int($0.rounded()) }
                         ),
-                        range: Double(CollectionCollector.topApps.cadenceRange.lowerBound)...Double(CollectionCollector.topApps.cadenceRange.upperBound),
-                        label: localization.string(.collectionRowTopApps),
+                        range: Double((topApps?.collector ?? .topApps).cadenceRange.lowerBound)...Double((topApps?.collector ?? .topApps).cadenceRange.upperBound),
+                        label: localization.string(topApps?.titleKey ?? .collectionRowTopApps),
                         disabled: !store.showsHardwareTopApps
                     )
                 }
             }
             SettingsDivider()
             SettingsRow(
-                "bolt.fill",
+                appEnergy?.symbolName ?? "bolt.fill",
                 tint: .orange,
-                title: localization.string(.collectionRowAppEnergy),
-                subtitle: localization.string(.collectionNoteAppEnergy)
+                title: localization.string(appEnergy?.titleKey ?? .collectionRowAppEnergy),
+                subtitle: localization.string(appEnergy?.subtitleKey ?? .collectionNoteAppEnergy)
             ) {
                 HStack(spacing: 8) {
                     if !store.showsHighEnergyApps {
@@ -425,12 +428,13 @@ struct CollectionSettingsSectionView: View {
     }
 
     private var onDemandGroup: some View {
-        SettingsGroup(localization.string(.collectionGroupOnDemand)) {
+        let job = registry.job(for: .batteryDetails)
+        return SettingsGroup(localization.string(.collectionGroupOnDemand)) {
             SettingsRow(
-                "battery.75",
+                job?.symbolName ?? "battery.75",
                 tint: .orange,
-                title: localization.string(.collectionRowBatteryDetails),
-                subtitle: localization.string(.collectionNoteBatteryDetails)
+                title: localization.string(job?.titleKey ?? .collectionRowBatteryDetails),
+                subtitle: localization.string(job?.subtitleKey ?? .collectionNoteBatteryDetails)
             ) {
                 badgeView(.collectionBadgeOnDemand, tint: .blue)
             }
