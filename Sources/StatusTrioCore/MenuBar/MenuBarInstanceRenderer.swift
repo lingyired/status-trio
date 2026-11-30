@@ -4,9 +4,6 @@ struct MenuBarRenderInput: Equatable {
     var instance: MenuBarInstance
     var readings: [MenuBarMetricID: MenuBarMetricReading]
     var colorOverrides: [HardwareMonitorMetric: IconRGBA] = [:]
-    /// True when the menu bar behind this item was detected as dark. Only the
-    /// system-default ink uses it; explicit colours stay unchanged.
-    var menuBarBackgroundIsDark: Bool? = nil
 }
 
 struct MenuBarInstanceMeasurement: Equatable {
@@ -15,6 +12,29 @@ struct MenuBarInstanceMeasurement: Equatable {
     var totalWidth: Double
     var lineHeights: [Double]
     var totalHeight: Double
+}
+
+/// The two compositing layers of a custom menu-bar item. Default ink is a
+/// template mask so the system re-tints it for the actual menu-bar background;
+/// explicit colours are a separate non-template overlay.
+struct MenuBarRenderedLayers {
+    var system: NSImage?
+    var custom: NSImage?
+    var size: NSSize
+}
+
+private enum MenuBarInkLayer {
+    case all
+    case system
+    case custom
+
+    func includes(isSystem: Bool) -> Bool {
+        switch self {
+        case .all: true
+        case .system: isSystem
+        case .custom: !isSystem
+        }
+    }
 }
 
 enum MenuBarInstanceRenderer {
@@ -196,6 +216,51 @@ enum MenuBarInstanceRenderer {
         scale: CGFloat,
         measurement measurementOverride: MenuBarInstanceMeasurement? = nil
     ) -> NSImage? {
+        renderImage(
+            input,
+            appearance: appearance,
+            scale: scale,
+            layer: .all,
+            measurement: measurementOverride
+        )
+    }
+
+    static func renderLayers(
+        _ input: MenuBarRenderInput,
+        appearance: NSAppearance,
+        scale: CGFloat,
+        measurement measurementOverride: MenuBarInstanceMeasurement? = nil
+    ) -> MenuBarRenderedLayers {
+        let measurement = measurementOverride ?? measure(input, appearance: appearance)
+        let size = NSSize(
+            width: CGFloat(measurement.totalWidth),
+            height: CGFloat(measurement.totalHeight)
+        )
+        let system = renderImage(
+            input,
+            appearance: appearance,
+            scale: scale,
+            layer: .system,
+            measurement: measurement
+        )
+        system?.isTemplate = true
+        let custom = renderImage(
+            input,
+            appearance: appearance,
+            scale: scale,
+            layer: .custom,
+            measurement: measurement
+        )
+        return MenuBarRenderedLayers(system: system, custom: custom, size: size)
+    }
+
+    private static func renderImage(
+        _ input: MenuBarRenderInput,
+        appearance: NSAppearance,
+        scale: CGFloat,
+        layer: MenuBarInkLayer,
+        measurement measurementOverride: MenuBarInstanceMeasurement?
+    ) -> NSImage? {
         let measurement = measurementOverride ?? measure(input, appearance: appearance)
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0 else { return nil }
@@ -206,6 +271,7 @@ enum MenuBarInstanceRenderer {
         let image = NSImage(size: size)
         image.lockFocusFlipped(false)
         defer { image.unlockFocus() }
+        var didDraw = false
         appearance.performAsCurrentDrawingAppearance {
             guard let context = NSGraphicsContext.current else { return }
             context.imageInterpolation = .high
@@ -235,19 +301,11 @@ enum MenuBarInstanceRenderer {
                         width: iconSize,
                         height: iconSize
                     )
-                    let tint: NSColor
-                    if let fixed = line.leadingIconColor {
-                        tint = NSColor(
-                            srgbRed: CGFloat(fixed.red),
-                            green: CGFloat(fixed.green),
-                            blue: CGFloat(fixed.blue),
-                            alpha: CGFloat(fixed.alpha)
-                        )
-                    } else {
-                        tint = nsColor(for: MenuBarMetricColorResolver.appliedColor(line: line.color, source: nil))
-                            ?? labelColor(for: input)
+                    let tint = leadingIconColor(line: line)
+                    if layer.includes(isSystem: tint.isDefault) {
+                        drawIcon(leading, in: rect, tintColor: tint.color)
+                        didDraw = true
                     }
-                    drawIcon(leading, in: rect, tintColor: tint)
                 }
 
                 let lineRect = NSRect(
@@ -256,19 +314,24 @@ enum MenuBarInstanceRenderer {
                     width: contentWidth,
                     height: rowHeight
                 )
-                draw(line: line, in: lineRect, style: style, fonts: fonts, input: input)
+                if draw(line: line, in: lineRect, style: style, fonts: fonts,
+                        input: input, layer: layer) {
+                    didDraw = true
+                }
             }
         }
-        return image
+        return didDraw ? image : nil
     }
 
+    @discardableResult
     private static func draw(
         line: MenuBarLine,
         in rect: NSRect,
         style: LineStyle,
         fonts: [NSFont],
-        input: MenuBarRenderInput
-    ) {
+        input: MenuBarRenderInput,
+        layer: MenuBarInkLayer
+    ) -> Bool {
         let widths = elementWidths(line: line, style: style, fonts: fonts, readings: input.readings)
         let totalWidth = widths.reduce(0, +)
         var cursor = rect.minX
@@ -277,50 +340,90 @@ enum MenuBarInstanceRenderer {
         case .center: cursor += max(0, (rect.width - totalWidth) / 2)
         case .trailing: cursor += max(0, rect.width - totalWidth)
         }
+        var didDraw = false
         for (index, element) in line.elements.enumerated() {
             let width = widths[index]
-            switch element.content {
-            case .metric, .text:
-                let text = displayText(for: element.content, readings: input.readings)
-                guard !text.isEmpty else { continue }
-                let color = color(for: element, line: line, input: input)
-                let attributes: [NSAttributedString.Key: Any] = [
-                    .font: fonts[index],
-                    .foregroundColor: color,
-                ]
-                let attributed = NSAttributedString(string: text, attributes: attributes)
-                let textSize = attributed.size()
-                attributed.draw(at: NSPoint(x: cursor, y: rect.minY + (rect.height - textSize.height) / 2))
-            case .icon(let icon):
-                let iconRect = NSRect(
-                    x: cursor,
-                    y: rect.minY + (rect.height - style.height) / 2,
-                    width: style.height,
-                    height: style.height
-                )
-                drawIcon(icon, in: iconRect, tintColor: color(for: element, line: line, input: input))
+            let ink = ink(for: element, line: line, input: input)
+            if layer.includes(isSystem: ink.isDefault) {
+                switch element.content {
+                case .metric, .text:
+                    let text = displayText(for: element.content, readings: input.readings)
+                    if !text.isEmpty {
+                        let attributes: [NSAttributedString.Key: Any] = [
+                            .font: fonts[index],
+                            .foregroundColor: ink.color,
+                        ]
+                        let attributed = NSAttributedString(string: text, attributes: attributes)
+                        let textSize = attributed.size()
+                        attributed.draw(at: NSPoint(
+                            x: cursor,
+                            y: rect.minY + (rect.height - textSize.height) / 2
+                        ))
+                        didDraw = true
+                    }
+                case .icon(let icon):
+                    let iconRect = NSRect(
+                        x: cursor,
+                        y: rect.minY + (rect.height - style.height) / 2,
+                        width: style.height,
+                        height: style.height
+                    )
+                    drawIcon(icon, in: iconRect, tintColor: ink.color)
+                    didDraw = true
+                }
             }
             cursor += width
         }
+        return didDraw
     }
 
-    private static func color(for element: MenuBarElement, line: MenuBarLine, input: MenuBarRenderInput) -> NSColor {
+    private static func leadingIconColor(line: MenuBarLine) -> (color: NSColor, isDefault: Bool) {
+        if let fixed = line.leadingIconColor {
+            return (NSColor(
+                srgbRed: CGFloat(fixed.red),
+                green: CGFloat(fixed.green),
+                blue: CGFloat(fixed.blue),
+                alpha: CGFloat(fixed.alpha)
+            ), false)
+        }
+        let rgba = MenuBarMetricColorResolver.appliedColor(line: line.color, source: nil)
+        return (nsColor(for: rgba) ?? .labelColor, rgba == nil)
+    }
+
+    private static func ink(
+        for element: MenuBarElement,
+        line: MenuBarLine,
+        input: MenuBarRenderInput
+    ) -> (color: NSColor, isDefault: Bool) {
         let lineColor = element.color ?? line.color
         switch element.content {
-        case .text, .icon:
-            return nsColor(for: MenuBarMetricColorResolver.appliedColor(line: lineColor, source: nil))
-                ?? labelColor(for: input)
+        case .text:
+            let rgba = MenuBarMetricColorResolver.appliedColor(line: lineColor, source: nil)
+            return (nsColor(for: rgba) ?? .labelColor, rgba == nil)
+        case .icon(let spec):
+            guard iconUsesTint(spec) else {
+                return (.labelColor, false)
+            }
+            let rgba = MenuBarMetricColorResolver.appliedColor(line: lineColor, source: nil)
+            return (nsColor(for: rgba) ?? .labelColor, rgba == nil)
         case .metric(let metric):
             let level = input.readings[.batteryLevel]?.value
-            let source = MenuBarMetricColorResolver.sourceColor(for: metric, overrides: input.colorOverrides, batteryLevel: level)
-            return nsColor(for: MenuBarMetricColorResolver.appliedColor(line: lineColor, source: source))
-                ?? labelColor(for: input)
+            let source = MenuBarMetricColorResolver.sourceColor(
+                for: metric,
+                overrides: input.colorOverrides,
+                batteryLevel: level
+            )
+            let rgba = MenuBarMetricColorResolver.appliedColor(line: lineColor, source: source)
+            return (nsColor(for: rgba) ?? .labelColor, rgba == nil)
         }
     }
 
-    private static func labelColor(for input: MenuBarRenderInput) -> NSColor {
-        guard let dark = input.menuBarBackgroundIsDark else { return .labelColor }
-        return dark ? .white : .black
+    private static func iconUsesTint(_ spec: MenuBarIconSpec) -> Bool {
+        switch spec.source {
+        case .sfSymbol, .asset: spec.tint == true
+        case .character: true
+        case .emoji: false
+        }
     }
 
     static func nsColor(for rgba: IconRGBA?) -> NSColor? {

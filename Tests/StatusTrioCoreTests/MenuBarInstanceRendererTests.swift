@@ -83,6 +83,57 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertEqual(result.totalWidth, 0, accuracy: 0.001)
     }
 
+    private func hasVisiblePixels(_ image: NSImage?) -> Bool {
+        guard let image,
+              let tiff = image.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff) else { return false }
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.01 {
+                return true
+            }
+        }
+        return false
+    }
+
+    func testDefaultInkBecomesTemplateLayer() {
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(top: MenuBarLine(segments: [.text("CPU")])),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertTrue(hasVisiblePixels(layers.system))
+        XCTAssertTrue(layers.system?.isTemplate == true)
+        XCTAssertNil(layers.custom)
+    }
+
+    func testExplicitColourBecomesChromaticLayerOnly() {
+        let line = MenuBarLine(elements: [
+            MenuBarElement(content: .text("CPU"), color: .fixed(ColorValue(red: 1, green: 0, blue: 0))),
+        ])
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(top: line),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertNil(layers.system)
+        XCTAssertTrue(hasVisiblePixels(layers.custom))
+        XCTAssertTrue(layers.custom?.isTemplate == false)
+    }
+
+    func testMixedInkSplitsIntoTemplateAndChromaticLayers() {
+        let line = MenuBarLine(elements: [
+            MenuBarElement(content: .text("CPU")),
+            MenuBarElement(content: .text("45%"), color: .fixed(ColorValue(red: 1, green: 0, blue: 0))),
+        ])
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(top: line),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertTrue(hasVisiblePixels(layers.system))
+        XCTAssertTrue(hasVisiblePixels(layers.custom))
+    }
+
     func testSegmentConcatenation() {
         let segmented = MenuBarInstanceRenderer.measure(
             input(

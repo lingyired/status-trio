@@ -34,13 +34,14 @@ final class MenuBarInstancesRuntime: NSObject {
         var batteryLevel: Double?
         var colors: [HardwareMonitorMetric: IconRGBA]
         var appearance: String
-        var menuBarBackgroundIsDark: Bool?
         var scale: CGFloat
     }
     private var renderScheduled = false
     private var trackedButtons = Set<ObjectIdentifier>()
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
+    private var templatePresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
+    private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
     private var hoverWorkItems: [UUID: DispatchWorkItem] = [:]
     private var hoverOpenID: UUID?
 
@@ -133,6 +134,14 @@ final class MenuBarInstancesRuntime: NSObject {
         renderedFingerprints.removeAll()
         let currentIDs = Set(items.itemIDs)
         appearanceObservations = appearanceObservations.filter { currentIDs.contains($0.key) }
+        for id in templatePresenters.keys where !currentIDs.contains(id) {
+            templatePresenters[id]?.clear()
+        }
+        templatePresenters = templatePresenters.filter { currentIDs.contains($0.key) }
+        for id in overlayPresenters.keys where !currentIDs.contains(id) {
+            overlayPresenters[id]?.clear()
+        }
+        overlayPresenters = overlayPresenters.filter { currentIDs.contains($0.key) }
         for id in items.itemIDs {
             guard let button = items.item(for: id)?.button else { continue }
             button.target = self
@@ -199,14 +208,6 @@ final class MenuBarInstancesRuntime: NSObject {
             // the status-item button so system-default text contrasts with the
             // bar instead of the app window.
             let appearance = item.button?.effectiveAppearance ?? NSApp.effectiveAppearance
-            let appearanceIsDark = appearance.name.rawValue
-                .localizedCaseInsensitiveContains("dark")
-            let sampledMenuBarIsDark = MenuBarContrast.isDarkMenuBar(
-                for: item.button?.window?.screen ?? NSScreen.main
-            )
-            let menuBarBackgroundIsDark: Bool? = appearanceIsDark
-                ? true
-                : sampledMenuBarIsDark
             let readings = provider.readings(
                 for: instance.allMetrics,
                 hardware: latestHardware,
@@ -218,27 +219,32 @@ final class MenuBarInstancesRuntime: NSObject {
                 batteryLevel: readings[.batteryLevel]?.value,
                 colors: settings.hardwareMonitorMetricColors,
                 appearance: appearance.name.rawValue,
-                menuBarBackgroundIsDark: menuBarBackgroundIsDark,
                 scale: 2
             )
             if renderedFingerprints[instance.id] == fingerprint { continue }
             let input = MenuBarRenderInput(
                 instance: instance,
                 readings: readings,
-                colorOverrides: settings.hardwareMonitorMetricColors,
-                menuBarBackgroundIsDark: menuBarBackgroundIsDark
+                colorOverrides: settings.hardwareMonitorMetricColors
             )
             let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
-            let image = MenuBarInstanceRenderer.render(
+            let layers = MenuBarInstanceRenderer.renderLayers(
                 input,
                 appearance: appearance,
                 scale: 2,
                 measurement: measurement
             )
+            let footprint: NSImage?
+            if layers.system != nil, layers.custom != nil {
+                footprint = Self.transparentImage(size: layers.size)
+            } else {
+                footprint = layers.system ?? layers.custom
+            }
             items.update(
                 id: instance.id,
-                renderState: MenuBarRenderState(image: image, width: CGFloat(measurement.totalWidth))
+                renderState: MenuBarRenderState(image: footprint, width: CGFloat(measurement.totalWidth))
             )
+            presentLayerImages(layers, in: item.button, id: instance.id)
             renderedFingerprints[instance.id] = fingerprint
         }
     }
@@ -434,4 +440,44 @@ final class MenuBarInstancesRuntime: NSObject {
             NSWorkspace.shared.open(url)
         }
     }
+    private func presentLayerImages(
+        _ layers: MenuBarRenderedLayers,
+        in button: NSStatusBarButton?,
+        id: UUID
+    ) {
+        guard let button else { return }
+        if let system = layers.system, let custom = layers.custom {
+            let template = templatePresenters[id] ?? StatusBarTemplateImagePresenter()
+            templatePresenters[id] = template
+            let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
+            overlayPresenters[id] = overlay
+            template.display(system, in: button, contentSize: system.size)
+            if let cgImage = custom.cgImage(
+                forProposedRect: nil,
+                context: nil,
+                hints: nil
+            ) {
+                _ = overlay.display(
+                    cgImage,
+                    in: button,
+                    contentSize: custom.size,
+                    backingScale: 2
+                )
+            }
+        } else {
+            templatePresenters[id]?.clear()
+            overlayPresenters[id]?.clear()
+        }
+    }
+
+    private static func transparentImage(size: NSSize) -> NSImage {
+        let image = NSImage(size: size)
+        image.lockFocus()
+        NSColor.clear.setFill()
+        NSRect(origin: .zero, size: size).fill()
+        image.unlockFocus()
+        image.isTemplate = false
+        return image
+    }
+
 }
