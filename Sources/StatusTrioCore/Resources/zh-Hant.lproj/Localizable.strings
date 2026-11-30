@@ -1284,8 +1284,8 @@
 "hardware.monitor.settings.speedCaps.description" = "圖示外環的上傳/下載弧線一律使用這兩個上限；速度趨勢圖僅在開啟「固定網路趨勢刻度」時以它們為滿值。";
 "hardware.monitor.settings.networkScale" = "固定網路趨勢刻度";
 "hardware.monitor.settings.networkScale.description" = "關閉：依視窗峰值自動縮放（留 15% 餘量）；開啟：以下載/上傳上限為滿格。";
-"hardware.monitor.settings.background" = "保留背景歷史";
-"hardware.monitor.settings.background.description" = "面板關閉時也繼續記錄，開啟詳情頁就能看到先前的趨勢；最多保留「趨勢時長」那麼長。";
+"hardware.monitor.settings.background" = "關閉面板後保留趨勢";
+"hardware.monitor.settings.background.description" = "關閉面板後繼續記錄有趨勢圖的指標（CPU、GPU、記憶體、網路），重新開啟詳情頁時曲線不會從空白開始。它不改變背景取樣頻率，也不決定詳情頁有沒有入口。";
 "hardware.monitor.background.off" = "關閉";
 "hardware.monitor.background.seconds" = "%d 秒";
 "hardware.monitor.settings.historyWindow" = "趨勢時長";
@@ -1616,7 +1616,7 @@
 "collection.note.shared" = "圖示、選單列和面板讀的是同一份採樣；前景/背景各有一個目標頻率。";
 "collection.note.exceptions" = "功率、藍牙掃描等隨需或協定級讀取不受本頁控制；實際讀取可能因系統繁忙略慢於設定。";
 "collection.note.system" = "系統狀態是常駐後備輪詢，不因沒有使用方而暫停；音量、亮度、藍牙連線、輸入法由系統事件驅動。";
-"collection.note.historyDensity" = "各源按自己的頻率記錄：2 秒源約 90 點 / 3 分鐘，1 秒源約 180 點，4 秒源約 45 點；磁碟讀寫和風扇沒有歷史曲線，不記錄。";
+"collection.note.historyDensity" = "背景歷史只記錄有趨勢圖的指標：CPU、GPU、記憶體、網路；溫度、風扇、磁碟不記錄。各來源按自己的頻率記錄：2 秒來源約 90 點 / 3 分鐘，1 秒來源約 180 點，4 秒來源約 45 點。";
 "collection.note.paused" = "沒有使用方，採集已停止；用到時自動恢復";
 "collection.note.topApps" = "詳細資料頁開啟時掃描；GPU 最少 1 秒，CPU/網路最少 2 秒，記憶體最少 6 秒。";
 "collection.note.appEnergy" = "電池頁開啟時固定 5 秒；關閉後依此間隔記錄。";

@@ -1616,7 +1616,7 @@
 "collection.note.shared" = "Icon, menu bar and panel share one sample; foreground and background each have a target interval.";
 "collection.note.exceptions" = "Power, Bluetooth scanning and other on-demand or protocol-level reads are not controlled here. Reads can be slightly slower when the system is busy.";
 "collection.note.system" = "System status is an always-on fallback poll and does not pause without consumers. Volume, brightness, Bluetooth connections and input sources update from system events.";
-"collection.note.historyDensity" = "Each source records at its own cadence: about 90 points / 3 min at 2 s, 180 at 1 s, 45 at 4 s. Disk throughput and fans have no trend chart and are not recorded.";
+"collection.note.historyDensity" = "Background history records only metrics with a trend chart (CPU, GPU, memory, network); temperature, fans and disk are not recorded. Each source records at its own cadence: about 90 points / 3 min at 2 s, 180 at 1 s, 45 at 4 s.";
 "collection.note.paused" = "No consumer, so collection is paused; it resumes when used";
 "collection.note.topApps" = "Scanned while the detail page is open. GPU at least 1 s, CPU/network at least 2 s, memory at least 6 s.";
 "collection.note.appEnergy" = "Every 5 s while the battery page is open; recorded at this interval after it closes.";
