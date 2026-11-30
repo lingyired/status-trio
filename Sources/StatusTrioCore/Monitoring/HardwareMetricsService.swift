@@ -646,9 +646,7 @@ final class HardwareMetricsService: ObservableObject {
         needReaderReset = false
         let sampler = self.sampler
         let includeDetail = detailKind
-        // A closed detail page can still need CPU frequency when the panel ring
-        // shows it; the icon-only demand never does.
-        let wantsRingFrequency = wantsRingCPUFrequency && (demands[.panel]?.contains(.cpuUsage) == true)
+        let readCPUFrequency = due.contains(.cpuFrequency)
         let injected = reader
         Task { [weak self] in
             // A surface can close before this task reaches its first suspension.
@@ -665,9 +663,7 @@ final class HardwareMetricsService: ObservableObject {
             if let injected { snapshot = await injected(due, date) }
             else {
                 snapshot = await sampler.read(ids: due, at: date,
-                                              includeCPUFrequency: includeDetail == .cpu
-                                                  || wantsRingFrequency
-                                                  || due.contains(.cpuFrequency),
+                                              includeCPUFrequency: due.contains(.cpuFrequency),
                                               details: includeDetail.map { [$0] } ?? [])
             }
             guard let self else { return }
@@ -716,8 +712,27 @@ final class HardwareMetricsService: ObservableObject {
                     return true
                 }
             }
-            if let frequency = snapshot.cpuFrequency { merged.cpuFrequency = frequency }
-            if let detail = snapshot.cpuDetail { merged.cpuDetail = detail }
+            if readCPUFrequency {
+                if let frequency = snapshot.cpuFrequency {
+                    merged.cpuFrequency = frequency
+                    if var detail = merged.cpuDetail {
+                        detail.frequency = frequency
+                        merged.cpuDetail = detail
+                    }
+                } else {
+                    merged.cpuFrequency = nil
+                    if var detail = merged.cpuDetail {
+                        detail.frequency = nil
+                        merged.cpuDetail = detail
+                    }
+                }
+            }
+            if var detail = snapshot.cpuDetail {
+                if detail.frequency == nil, !readCPUFrequency {
+                    detail.frequency = merged.cpuDetail?.frequency
+                }
+                merged.cpuDetail = detail
+            }
             if let detail = snapshot.gpuDetail { merged.gpuDetail = detail }
             if let detail = snapshot.memoryDetail { merged.memoryDetail = detail }
             if due.contains(.memoryPressure), self.isRequested(.memoryPressure) {

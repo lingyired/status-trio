@@ -221,6 +221,39 @@ final class HardwareMetricsServiceTests: XCTestCase {
         service.stopAll()
     }
 
+    func testCPUDetailFrequencyUsesItsOwnCadence() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(
+            automaticScheduling: false,
+            now: { clock.date },
+            reader: recorder.countingReader(usage: 10))
+        service.cadenceProvider = { collector, _ in
+            switch collector {
+            case .cpuUsage: return 2
+            case .cpuFrequency: return 10
+            case .temperature: return 4
+            default: return 0
+            }
+        }
+        service.begin(.panel, metrics: HardwareMetricsService.detailMetricIDs(for: .cpu))
+        await awaitSettled(service, recorderCalls: { recorder.calls.count }, expected: 1)
+        XCTAssertTrue(recorder.calls[0].contains(.cpuFrequency))
+
+        clock.advance(2)
+        service.refreshIfNeeded(forceFamilies: [])
+        await awaitSettled(service, recorderCalls: { recorder.calls.count }, expected: 2)
+        XCTAssertFalse(recorder.calls[1].contains(.cpuFrequency),
+                       "a CPU-usage tick must not refresh the P/E frequency")
+
+        clock.advance(8)
+        service.refreshIfNeeded(forceFamilies: [])
+        await awaitSettled(service, recorderCalls: { recorder.calls.count }, expected: 3)
+        XCTAssertTrue(recorder.calls[2].contains(.cpuFrequency),
+                      "the frequency job's own cadence must still refresh it")
+        service.stopAll()
+    }
+
     func testUsageOnlyDemandNeverReadsSensors() async {
         let clock = Clock()
         let recorder = Recorder()

@@ -1267,7 +1267,11 @@ final class StatusPanelViewModel: ObservableObject {
             showsHardwareRings: showsHardwareRings,
             enabledRingSlots: enabledHardwareRingSlots,
             showsHardwareSummaryRow: showsHardwareSummaryRow,
-            enabledSummaryMetrics: enabledHardwareSummaryMetrics
+            enabledSummaryMetrics: enabledHardwareSummaryMetrics,
+            showsCPUFrequency: showsHardwareRings
+                && enabledHardwareRingSlots.contains(.cpu)
+                && (cpuRingCenterContent == .frequency
+                    || !settings.hardwareTemperatureMonitoringEnabled)
         )
         let metrics = HardwareMetricDemandResolver.panelMetrics(
             summary: summaryVisible ? summary : nil,
