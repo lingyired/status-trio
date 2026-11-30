@@ -1548,6 +1548,7 @@
 "menubar.editor.fontSize" = "Font Size";
 "menubar.editor.character" = "Character";
 "menubar.editor.fontFamily" = "Font Family";
+"menubar.editor.useRowFont" = "Usa il carattere della riga";
 "menubar.editor.roundedFont" = "Rounded";
 "menubar.editor.serifFont" = "Serif";
 "menubar.editor.monospacedFont" = "Monospaced";

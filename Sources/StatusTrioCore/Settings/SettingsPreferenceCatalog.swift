@@ -300,10 +300,8 @@ enum SettingsPreferenceCatalog {
             enumeration("gpuRingCenterContent", \.gpuRingCenterContent,
                         default: .temperature, allowed: HardwareRingCenterContent.allCases)
             // Appearance-only ring colours (hardwareMonitorMetricColors and
-            // hardwareDiskRingColor) and data-source menu-bar fonts
-            // (hardwareMonitorMetricFonts) are intentionally excluded from
-            // settings transfer: they are per-surface cosmetics, not portable
-            // preferences.
+            // hardwareDiskRingColor) are intentionally excluded from settings
+            // transfer: they are per-surface cosmetics, not portable preferences.
         ]
     }
 

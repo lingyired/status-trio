@@ -189,18 +189,20 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertNotEqual(systemWidth, monoWidth, accuracy: 0.001)
     }
 
-    func testDataSourceFontWinsOverRowFont() {
+    func testElementFontWinsOverRowFont() {
         let line = MenuBarLine(
-            elements: [MenuBarElement(content: .metric(.cpuUsage))],
+            elements: [MenuBarElement(
+                content: .metric(.diskCombinedUsagePercent),
+                fontFamily: "monospaced"
+            )],
             fontSize: 12,
             fontFamily: "serif"
         )
         let reading = MenuBarMetricReading(text: "45%", value: 45, availability: .measured)
-        var input = MenuBarRenderInput(
+        let input = MenuBarRenderInput(
             instance: MenuBarInstance(top: line),
-            readings: [.cpuUsage: reading]
+            readings: [.diskCombinedUsagePercent: reading]
         )
-        input.fontOverrides = [.cpuUsage: "monospaced"]
         let measured = MenuBarInstanceRenderer.measure(input, appearance: appearance)
         let font = MenuBarFontCatalog.font(
             family: "monospaced", size: 12, bold: false, monospacedDigits: true
@@ -209,14 +211,15 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertEqual(measured.lineWidths[0], expected, accuracy: 0.01)
     }
 
-    func testLineFontFamilyRoundTripsThroughJSON() throws {
+    func testFontFamiliesRoundTripThroughJSON() throws {
         let line = MenuBarLine(
-            elements: [MenuBarElement(content: .text("CPU"))],
+            elements: [MenuBarElement(content: .text("CPU"), fontFamily: "serif")],
             fontFamily: "monospaced"
         )
         let data = try JSONEncoder().encode(line)
         let decoded = try JSONDecoder().decode(MenuBarLine.self, from: data)
         XCTAssertEqual(decoded.fontFamily, "monospaced")
+        XCTAssertEqual(decoded.elements.first?.fontFamily, "serif")
     }
 
     func testCharacterIconMeasures() {

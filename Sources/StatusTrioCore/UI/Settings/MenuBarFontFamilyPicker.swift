@@ -6,6 +6,7 @@ import SwiftUI
 struct MenuBarFontFamilyPicker: View {
     let localization: Localization
     @Binding var family: String?
+    var emptyTitleKey: LocalizationKey = .menuBarEditorSystemDefault
 
     private func L(_ key: LocalizationKey) -> String { localization.string(key) }
 
@@ -23,7 +24,7 @@ struct MenuBarFontFamilyPicker: View {
 
     var body: some View {
         Picker("", selection: $family) {
-            Text(L(.menuBarEditorSystemDefault)).tag(Optional<String>.none)
+            Text(L(emptyTitleKey)).tag(Optional<String>.none)
             Text(L(.menuBarEditorRoundedFont)).tag(Optional("rounded"))
             Text(L(.menuBarEditorSerifFont)).tag(Optional("serif"))
             Text(L(.menuBarEditorMonospacedFont)).tag(Optional("monospaced"))

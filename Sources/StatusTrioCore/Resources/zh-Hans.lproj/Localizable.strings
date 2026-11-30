@@ -1548,6 +1548,7 @@
 "menubar.editor.fontSize" = "字体大小";
 "menubar.editor.character" = "字符";
 "menubar.editor.fontFamily" = "字体家族";
+"menubar.editor.useRowFont" = "跟随行字体";
 "menubar.editor.roundedFont" = "圆体";
 "menubar.editor.serifFont" = "衬线";
 "menubar.editor.monospacedFont" = "等宽";

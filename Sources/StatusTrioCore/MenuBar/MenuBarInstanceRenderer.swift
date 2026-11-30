@@ -4,8 +4,6 @@ struct MenuBarRenderInput: Equatable {
     var instance: MenuBarInstance
     var readings: [MenuBarMetricID: MenuBarMetricReading]
     var colorOverrides: [HardwareMonitorMetric: IconRGBA] = [:]
-    /// Data-source font families. A metric override wins over the row font.
-    var fontOverrides: [HardwareMonitorMetric: String] = [:]
 }
 
 struct MenuBarInstanceMeasurement: Equatable {
@@ -150,11 +148,8 @@ enum MenuBarInstanceRenderer {
         let mono = line.usesMonospacedDigits
         return line.elements.map { element in
             let family: String?
-            if case .metric(let metric) = element.content,
-               let hardware = MenuBarMetricRegistry.hardwareMonitorMetric(for: metric),
-               let override = input.fontOverrides[hardware],
-               !override.isEmpty {
-                family = override
+            if let elementFamily = element.fontFamily, !elementFamily.isEmpty {
+                family = elementFamily
             } else {
                 family = line.fontFamily
             }

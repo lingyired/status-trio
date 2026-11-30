@@ -151,6 +151,14 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         }
     }
 
+    func setElementFontFamily(_ family: String?, elementID: UUID, slot: MenuBarLineSlot) {
+        let normalized = family?.trimmingCharacters(in: .whitespacesAndNewlines)
+        mutateLine(slot) { line in
+            guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
+            line.elements[index].fontFamily = (normalized?.isEmpty ?? true) ? nil : normalized
+        }
+    }
+
     func setElementColor(_ color: LineColor?, elementID: UUID, slot: MenuBarLineSlot) {
         mutateLine(slot) { line in
             guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
@@ -275,8 +283,7 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         let input = MenuBarRenderInput(
             instance: instance,
             readings: readings,
-            colorOverrides: store.hardwareMonitorMetricColors,
-            fontOverrides: store.hardwareMonitorMetricFonts
+            colorOverrides: store.hardwareMonitorMetricColors
         )
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) ?? NSAppearance(named: .aqua)!
         return MenuBarInstanceRenderer.render(input, appearance: appearance, scale: 2)

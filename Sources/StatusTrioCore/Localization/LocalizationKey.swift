@@ -402,6 +402,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarEditorCharacter = "menubar.editor.character"
     case menuBarEditorCharacterHint = "menubar.editor.characterHint"
     case menuBarEditorFontFamily = "menubar.editor.fontFamily"
+    case menuBarEditorUseRowFont = "menubar.editor.useRowFont"
     case menuBarEditorRoundedFont = "menubar.editor.roundedFont"
     case menuBarEditorSerifFont = "menubar.editor.serifFont"
     case menuBarEditorMonospacedFont = "menubar.editor.monospacedFont"

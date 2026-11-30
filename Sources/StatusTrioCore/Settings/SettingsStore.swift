@@ -255,7 +255,6 @@ final class SettingsStore: ObservableObject {
     static let airPodsSingleArcColorDefaultsKey = "airPodsSingleArcColor"
     static let hardwareRingConfigurationDefaultsKey = "hardwareRingConfigurationV1"
     static let hardwareMonitorMetricColorsDefaultsKey = "hardwareMonitorMetricColorsV1"
-    static let hardwareMonitorMetricFontsDefaultsKey = "hardwareMonitorMetricFontsV1"
     static let hardwareDiskRingColorDefaultsKey = "hardwareDiskRingColorV1"
     static let hardwareDownloadCapMbpsDefaultsKey = "hardwareDownloadCapMbps"
     static let hardwareUploadCapMbpsDefaultsKey = "hardwareUploadCapMbps"
@@ -1394,17 +1393,6 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// Optional installed-font family per data source. Missing entries follow the
-    /// menu-bar row's font; this map is consumed by menu-bar text only.
-    @Published var hardwareMonitorMetricFonts: [HardwareMonitorMetric: String] = [:] {
-        didSet {
-            guard !isSyncingIconConfiguration else { return }
-            if let data = try? JSONEncoder().encode(hardwareMonitorMetricFonts) {
-                defaults.set(data, forKey: Self.hardwareMonitorMetricFontsDefaultsKey)
-            }
-        }
-    }
-
     /// Colour of the SSD (disk capacity) ring arc. SSD usage is read from the
     /// disk-capacity query rather than a sampled metric, so it is not part of
     /// `hardwareMonitorMetricColors`; it gets its own field but the same
@@ -1422,24 +1410,6 @@ final class SettingsStore: ObservableObject {
     func hardwareColor(for metric: HardwareMonitorMetric) -> IconRGBA {
         hardwareMonitorMetricColors[metric]
             ?? HardwareRingColorConfiguration.recommendedBaseColor(for: metric)
-    }
-
-    /// Optional menu-bar font family for a data source. Nil follows the row font.
-    func hardwareFontFamily(for metric: HardwareMonitorMetric) -> String? {
-        hardwareMonitorMetricFonts[metric]
-    }
-
-    func setHardwareFontFamily(_ family: String?, for metric: HardwareMonitorMetric) {
-        let normalized = family?.trimmingCharacters(in: .whitespacesAndNewlines)
-        var next = hardwareMonitorMetricFonts
-        if let normalized, !normalized.isEmpty {
-            guard next[metric] != normalized else { return }
-            next[metric] = normalized
-        } else {
-            guard next[metric] != nil else { return }
-            next.removeValue(forKey: metric)
-        }
-        hardwareMonitorMetricFonts = next
     }
 
     /// Write the shared per-metric colour (used by both the monitor tab and the
@@ -3587,12 +3557,6 @@ final class SettingsStore: ObservableObject {
             self.hardwareMonitorMetricColors = decoded
         } else {
             self.hardwareMonitorMetricColors = [:]
-        }
-        if let data = defaults.data(forKey: Self.hardwareMonitorMetricFontsDefaultsKey),
-           let decoded = try? JSONDecoder().decode([HardwareMonitorMetric: String].self, from: data) {
-            self.hardwareMonitorMetricFonts = decoded
-        } else {
-            self.hardwareMonitorMetricFonts = [:]
         }
         if let data = defaults.data(forKey: Self.hardwareDiskRingColorDefaultsKey),
            let decoded = try? JSONDecoder().decode(IconRGBA.self, from: data) {

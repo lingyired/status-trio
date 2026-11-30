@@ -38,6 +38,12 @@ struct MenuBarElementInspectorView: View {
                     .opacity(0.4)
                     .padding(.leading, SettingsMetrics.rowPaddingH)
                 colorRow(element)
+                if !isIcon(element) {
+                    Divider()
+                        .opacity(0.4)
+                        .padding(.leading, SettingsMetrics.rowPaddingH)
+                    fontRow(element)
+                }
                 Divider()
                 footer
             }
@@ -131,6 +137,30 @@ struct MenuBarElementInspectorView: View {
                 }
                 .controlSize(.small)
             }
+        }
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
+    }
+
+    private func isIcon(_ element: MenuBarElement) -> Bool {
+        if case .icon = element.content { return true }
+        return false
+    }
+
+    private func fontRow(_ element: MenuBarElement) -> some View {
+        HStack(spacing: 10) {
+            Text(L(.menuBarEditorFontFamily))
+                .font(.system(size: 13))
+            Spacer(minLength: 8)
+            MenuBarFontFamilyPicker(
+                localization: localization,
+                family: Binding(
+                    get: { element.fontFamily },
+                    set: { model.setElementFontFamily($0, elementID: element.id, slot: slot) }
+                ),
+                emptyTitleKey: .menuBarEditorUseRowFont
+            )
+            .frame(width: 150)
         }
         .padding(.horizontal, SettingsMetrics.rowPaddingH)
         .padding(.vertical, SettingsMetrics.rowPaddingV)

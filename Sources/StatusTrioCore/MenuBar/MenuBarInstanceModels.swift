@@ -137,11 +137,20 @@ struct MenuBarElement: Equatable, Identifiable, Sendable {
     /// Per-element colour. `nil` falls back to the legacy line colour so old
     /// instances keep their appearance; the editor writes this field.
     var color: LineColor?
+    /// Per-element font family, used by text and metric elements. It wins over
+    /// the data-source and row font; nil follows those fallbacks.
+    var fontFamily: String?
 
-    init(id: UUID = UUID(), content: MenuBarElementContent, color: LineColor? = nil) {
+    init(
+        id: UUID = UUID(),
+        content: MenuBarElementContent,
+        color: LineColor? = nil,
+        fontFamily: String? = nil
+    ) {
         self.id = id
         self.content = content
         self.color = color
+        self.fontFamily = fontFamily
     }
 }
 
@@ -184,13 +193,14 @@ extension MenuBarElementContent: Codable {
 }
 
 extension MenuBarElement: Codable {
-    private enum CodingKeys: String, CodingKey { case id, content, color }
+    private enum CodingKeys: String, CodingKey { case id, content, color, fontFamily }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         content = try container.decode(MenuBarElementContent.self, forKey: .content)
         color = try container.decodeIfPresent(LineColor.self, forKey: .color)
+        fontFamily = try container.decodeIfPresent(String.self, forKey: .fontFamily)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -198,6 +208,7 @@ extension MenuBarElement: Codable {
         try container.encode(id, forKey: .id)
         try container.encode(content, forKey: .content)
         try container.encodeIfPresent(color, forKey: .color)
+        try container.encodeIfPresent(fontFamily, forKey: .fontFamily)
     }
 }
 

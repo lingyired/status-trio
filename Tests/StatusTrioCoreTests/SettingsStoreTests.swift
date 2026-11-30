@@ -27,24 +27,6 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(normal.enabledPopupSections.contains(.hardwareMonitor))
     }
 
-    func testHardwareMetricFontOverridesPersist() {
-        let suite = makeSuite()
-        defer { clear(suite) }
-
-        let store = SettingsStore(defaults: suite.defaults)
-        store.setHardwareFontFamily("monospaced", for: .cpuUsage)
-        store.setHardwareFontFamily("serif", for: .gpuUsage)
-        XCTAssertEqual(store.hardwareFontFamily(for: .cpuUsage), "monospaced")
-        XCTAssertEqual(store.hardwareFontFamily(for: .gpuUsage), "serif")
-
-        let reloaded = SettingsStore(defaults: suite.defaults)
-        XCTAssertEqual(reloaded.hardwareFontFamily(for: .cpuUsage), "monospaced")
-        XCTAssertEqual(reloaded.hardwareFontFamily(for: .gpuUsage), "serif")
-
-        reloaded.setHardwareFontFamily(nil, for: .cpuUsage)
-        XCTAssertNil(reloaded.hardwareFontFamily(for: .cpuUsage))
-    }
-
     func testConnectedPowerIndicatorDefaultsToPlugAndFeedsTheIconOptions() {
         let store = SettingsStore(defaults: makeSuite().defaults)
 
