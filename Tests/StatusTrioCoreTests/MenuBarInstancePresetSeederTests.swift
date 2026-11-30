@@ -58,6 +58,53 @@ final class MenuBarInstancePresetSeederTests: XCTestCase {
         XCTAssertNil(adopted?.nameOverride)
     }
 
+    func testMigratesLegacyPresetWidthsOnce() {
+        let store = scratchStore()
+        let localization = makeLocalization()
+        var config = MenuBarInstancesConfiguration(schemaVersion: 2)
+        let legacy: [(MenuBarPreset, Double)] = [
+            (.network, 54), (.cpuTemperature, 46),
+            (.gpuTemperature, 46), (.power, 40),
+        ]
+        for (preset, width) in legacy {
+            var instance = preset.makeInstance()
+            instance.presetID = preset.rawValue
+            instance.minimumWidth = width
+            config.instances.append(instance)
+        }
+        store.menuBarInstances = config
+
+        MenuBarInstancePresetSeeder.ensureBuiltIns(store: store, localization: localization)
+
+        let byPreset = Dictionary(uniqueKeysWithValues: store.menuBarInstances.instances.compactMap {
+            instance in instance.presetID.map { ($0, instance) }
+        })
+        XCTAssertEqual(byPreset[MenuBarPreset.network.rawValue]?.minimumWidth, 56)
+        XCTAssertEqual(byPreset[MenuBarPreset.cpuTemperature.rawValue]?.minimumWidth, 54)
+        XCTAssertEqual(byPreset[MenuBarPreset.gpuTemperature.rawValue]?.minimumWidth, 54)
+        XCTAssertEqual(byPreset[MenuBarPreset.power.rawValue]?.minimumWidth, 45)
+        XCTAssertEqual(store.menuBarInstances.schemaVersion, 3)
+    }
+
+    func testMigrationPreservesCustomPresetWidth() {
+        let store = scratchStore()
+        let localization = makeLocalization()
+        var network = MenuBarPreset.network.makeInstance()
+        network.presetID = MenuBarPreset.network.rawValue
+        network.minimumWidth = 60
+        store.menuBarInstances = MenuBarInstancesConfiguration(
+            schemaVersion: 2,
+            instances: [network]
+        )
+
+        MenuBarInstancePresetSeeder.ensureBuiltIns(store: store, localization: localization)
+
+        let migrated = store.menuBarInstances.instances.first {
+            $0.presetID == MenuBarPreset.network.rawValue
+        }
+        XCTAssertEqual(migrated?.minimumWidth, 60)
+    }
+
     func testDoesNotExceedTheInstanceLimit() {
         let store = scratchStore()
         let localization = makeLocalization()

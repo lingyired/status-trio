@@ -146,7 +146,7 @@
       "innerPadding" : 0,
       "isEnabled" : true,
       "layoutMode" : "doubleLineLargeBottom",
-      "minimumWidth" : 46,
+      "minimumWidth" : 54,
       "name" : "CPU 占用+温度",
       "outerMargin" : 4,
       "rightClick" : {
@@ -226,7 +226,7 @@
       "innerPadding" : 0,
       "isEnabled" : true,
       "layoutMode" : "doubleLineLargeBottom",
-      "minimumWidth" : 46,
+      "minimumWidth" : 54,
       "name" : "GPU 占用+温度 ",
       "outerMargin" : 4,
       "rightClick" : {
@@ -422,7 +422,7 @@
       "innerPadding" : 0,
       "isEnabled" : true,
       "layoutMode" : "doubleLineLargeBottom",
-      "minimumWidth" : 40,
+      "minimumWidth" : 45,
       "name" : "功耗",
       "outerMargin" : 4,
       "rightClick" : {

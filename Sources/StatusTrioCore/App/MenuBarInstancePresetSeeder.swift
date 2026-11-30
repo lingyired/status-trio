@@ -10,7 +10,7 @@ enum MenuBarInstancePresetSeeder {
         localization: Localization
     ) {
         var config = store.menuBarInstances
-        var changed = false
+        var changed = Self.migrateLegacyWidths(&config)
 
         for preset in MenuBarPreset.allCases {
             if config.instances.contains(where: { $0.presetID == preset.rawValue }) {
@@ -40,5 +40,32 @@ enum MenuBarInstancePresetSeeder {
         if changed {
             store.menuBarInstances = config
         }
+    }
+
+    /// Version 3 widens presets that clipped their most common three-digit
+    /// values. Only instances still carrying the old preset default migrate;
+    /// a user-customized width is preserved.
+    private static let widthMigrationVersion = 3
+    private static let legacyWidths: [MenuBarPreset: Double] = [
+        .network: 54,
+        .cpuTemperature: 46,
+        .gpuTemperature: 46,
+        .power: 40,
+    ]
+
+    private static func migrateLegacyWidths(
+        _ config: inout MenuBarInstancesConfiguration
+    ) -> Bool {
+        guard config.schemaVersion < widthMigrationVersion else { return false }
+        for index in config.instances.indices {
+            guard let raw = config.instances[index].presetID,
+                  let preset = MenuBarPreset(rawValue: raw),
+                  let legacy = legacyWidths[preset],
+                  config.instances[index].minimumWidth == legacy,
+                  let current = preset.makeInstance().minimumWidth else { continue }
+            config.instances[index].minimumWidth = current
+        }
+        config.schemaVersion = max(config.schemaVersion, widthMigrationVersion)
+        return true
     }
 }
