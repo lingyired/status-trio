@@ -16,8 +16,8 @@ struct HardwareMonitorSummaryView: View {
     var onOpenHardwareDetail: ((HardwareDetailKind) -> Void)? = nil
     /// Ring cards the user kept enabled, in their canonical order.
     var ringSlots: [HardwareRingSlot] = HardwareRingSlot.allCases
-    /// Whether the RAM / SSD rings read as consumed or remaining.
-    var memoryRingDisplayMode: RingValueDisplayMode = .used
+    /// RAM ring semantics (used/remaining/pressure); SSD stays used/remaining.
+    var memoryRingDisplayMode: MemoryRingDisplayMode = .used
     var ssdRingDisplayMode: RingValueDisplayMode = .used
     /// Whether the SSD ring's percentage pools selected external volumes and
     /// whether the card shows the external total footer.
@@ -37,6 +37,16 @@ struct HardwareMonitorSummaryView: View {
     var body: some View {
         if showsAnyBlock {
             content
+        }
+    }
+
+    private static func pressureLevelLabel(_ level: MemoryPressureLevel?,
+                                           localization: Localization) -> String {
+        switch level {
+        case .normal: return localization.string(.hardwareDetailPressureNormal)
+        case .warning: return localization.string(.hardwareDetailPressureWarning)
+        case .critical: return localization.string(.hardwareDetailPressureCritical)
+        case .unknown, .none: return ""
         }
     }
 
@@ -61,6 +71,9 @@ struct HardwareMonitorSummaryView: View {
                                   visibleSlots: ringSlots,
                                   animatesProgress: false,
                                   memoryDisplayMode: memoryRingDisplayMode,
+                                  pressureLabel: Self.pressureLevelLabel(
+                                      model.panelSnapshot.memoryPressure?.level,
+                                      localization: localization),
                                   ssdDisplayMode: ssdRingDisplayMode,
                                   cpuCenterContent: cpuRingCenterContent,
                                   gpuCenterContent: gpuRingCenterContent,

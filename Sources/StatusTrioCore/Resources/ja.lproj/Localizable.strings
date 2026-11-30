@@ -1218,6 +1218,7 @@
 "hardware.monitor.externalDisk.empty" = "外付けドライブが見つかりません";
 "hardware.monitor.ringValue.used" = "使用中";
 "hardware.monitor.ringValue.remaining" = "空き";
+"hardware.monitor.ringValue.pressure" = "メモリ圧力";
 "hardware.monitor.settings.temperatureMonitoring" = "CPU/GPU 温度モニタリング";
 "hardware.monitor.settings.temperatureMonitoring.description" = "オフにすると CPU/GPU 温度を読み取らず、リングは周波数または — を表示し、メニューバーのリング選択でも温度を選べなくなります。";
 "hardware.monitor.ringCenter.cpu" = "CPU リング中央";

@@ -883,9 +883,9 @@ enum SettingsSemanticCatalog {
             d.options = [opt("dots", "点阵"), opt("arc", "弧线")]
             d.storageKey = "wifiBottomIndicatorStyle"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("hardware.ring.memoryDisplayMode", "内存环显示模式", "hardware", .enumeration, "内存环显示已用或剩余。") { d in
+        pref("hardware.ring.memoryDisplayMode", "内存环显示模式", "hardware", .enumeration, "内存环显示已用、剩余或内存压力。") { d in
             d.uiPath = "设置 › 监控 › 内存环"
-            d.optionsProvider = "RingValueDisplayMode"
+            d.optionsProvider = "MemoryRingDisplayMode"
             d.storageKey = "memoryRingDisplayModeV1"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("hardware.ring.ssdDisplayMode", "SSD 环显示模式", "hardware", .enumeration, "SSD 环显示已用或剩余。") { d in

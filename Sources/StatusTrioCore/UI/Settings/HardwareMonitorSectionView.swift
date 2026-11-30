@@ -407,12 +407,14 @@ struct HardwareMonitorSectionView: View {
             ringValueRow(title: localization.string(.hardwareMonitorMemory),
                          symbol: "memorychip", tint: .purple,
                          selection: Binding(get: { store.memoryRingDisplayMode },
-                                            set: { store.memoryRingDisplayMode = $0 }))
+                                            set: { store.memoryRingDisplayMode = $0 }),
+                         label: { localization.string($0.titleKey) })
             SettingsDivider()
             ringValueRow(title: localization.string(.hardwareMonitorRingValueSSD),
                          symbol: "internaldrive", tint: .teal,
                          selection: Binding(get: { store.ssdRingDisplayMode },
-                                            set: { store.ssdRingDisplayMode = $0 }))
+                                            set: { store.ssdRingDisplayMode = $0 }),
+                         label: { localization.string($0.titleKey) })
         }
     }
 
@@ -447,12 +449,17 @@ struct HardwareMonitorSectionView: View {
         }
     }
 
-    private func ringValueRow(title: String, symbol: String, tint: Color,
-                              selection: Binding<RingValueDisplayMode>) -> some View {
-        SettingsRow(symbol, tint: tint, title: title, subtitle: nil) {
+    private func ringValueRow<Mode: RawRepresentable & CaseIterable & Identifiable & Hashable>(
+        title: String, symbol: String, tint: Color,
+        selection: Binding<Mode>,
+        options: [Mode]? = nil,
+        label: @escaping (Mode) -> String
+    ) -> some View where Mode.RawValue == String {
+        let choices = options ?? Array(Mode.allCases)
+        return SettingsRow(symbol, tint: tint, title: title, subtitle: nil) {
             Picker(title, selection: selection) {
-                ForEach(RingValueDisplayMode.allCases) { mode in
-                    Text(localization.string(mode.titleKey)).tag(mode)
+                ForEach(choices, id: \.id) { mode in
+                    Text(label(mode)).tag(mode)
                 }
             }
             .labelsHidden()

@@ -45,8 +45,25 @@ struct HardwareRingValueSpec: Equatable {
 }
 
 enum HardwareRingValuePresentation {
+    /// - Parameters:
+    ///   - pressurePercent: 0–100 from `MemoryReader.pressurePercent()`, used only
+    ///     when `mode == .pressure`. `nil` renders placeholders, never `0%`.
+    ///   - pressureLabel: localised level text (normal/warning/critical) shown in
+    ///     the centre in pressure mode; caller supplies it because this type is
+    ///     locale-independent and unit-testable.
     static func memory(usedPercent: Double?, totalBytes: UInt64,
-                       mode: RingValueDisplayMode) -> HardwareRingValueSpec {
+                       mode: MemoryRingDisplayMode,
+                       pressurePercent: Int? = nil,
+                       pressureLabel: String = "") -> HardwareRingValueSpec {
+        if mode == .pressure {
+            guard let pressurePercent else {
+                return HardwareRingValueSpec(topText: "—", centerText: "--", progress: 0)
+            }
+            let fraction = min(1, max(0, Double(pressurePercent) / 100))
+            return HardwareRingValueSpec(topText: topText(fraction),
+                                         centerText: pressureLabel,
+                                         progress: fraction)
+        }
         guard let usedPercent, usedPercent.isFinite else {
             return HardwareRingValueSpec(topText: "0%", centerText: "--", progress: 0)
         }

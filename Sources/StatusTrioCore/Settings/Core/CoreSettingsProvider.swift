@@ -548,7 +548,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "network.wifiBottomIndicatorStyle":
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.wifiBottomIndicatorStyle = parsed }
         case "hardware.ring.memoryDisplayMode":
-            if case .string(let raw) = value, let parsed = RingValueDisplayMode(rawValue: raw) { store.memoryRingDisplayMode = parsed }
+            if case .string(let raw) = value, let parsed = MemoryRingDisplayMode(rawValue: raw) { store.memoryRingDisplayMode = parsed }
         case "hardware.ring.ssdDisplayMode":
             if case .string(let raw) = value, let parsed = RingValueDisplayMode(rawValue: raw) { store.ssdRingDisplayMode = parsed }
         case "icon.localPluginDirectories":

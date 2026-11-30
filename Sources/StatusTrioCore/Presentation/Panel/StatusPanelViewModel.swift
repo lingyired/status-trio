@@ -203,8 +203,8 @@ final class StatusPanelViewModel: ObservableObject {
     /// items collapse so the rest divide the width evenly.
     @Published private(set) var enabledHardwareRingSlots: Set<HardwareRingSlot>
     @Published private(set) var enabledHardwareSummaryMetrics: Set<HardwareSummaryMetric>
-    /// Whether the RAM/SSD rings read as consumed or remaining.
-    @Published private(set) var memoryRingDisplayMode: RingValueDisplayMode
+    /// Whether the RAM ring reads as consumed/remaining/pressure; SSD stays used/remaining.
+    @Published private(set) var memoryRingDisplayMode: MemoryRingDisplayMode
     @Published private(set) var ssdRingDisplayMode: RingValueDisplayMode
     @Published private(set) var cpuRingCenterContent: HardwareRingCenterContent
     @Published private(set) var gpuRingCenterContent: HardwareRingCenterContent

@@ -1218,6 +1218,7 @@
 "hardware.monitor.externalDisk.empty" = "Keine externen Laufwerke gefunden";
 "hardware.monitor.ringValue.used" = "Belegt";
 "hardware.monitor.ringValue.remaining" = "Frei";
+"hardware.monitor.ringValue.pressure" = "Speicherdruck";
 "hardware.monitor.settings.temperatureMonitoring" = "CPU/GPU-Temperaturüberwachung";
 "hardware.monitor.settings.temperatureMonitoring.description" = "Wenn deaktiviert, werden CPU/GPU-Temperaturen nicht mehr gelesen, die Ringe zeigen Frequenz oder —, und die Menüleisten-Ringauswahl bietet keine Temperatur mehr an.";
 "hardware.monitor.ringCenter.cpu" = "CPU-Ringmitte";

@@ -291,6 +291,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareMonitorExternalDiskEmpty = "hardware.monitor.externalDisk.empty"
     case hardwareMonitorRingValueUsed = "hardware.monitor.ringValue.used"
     case hardwareMonitorRingValueRemaining = "hardware.monitor.ringValue.remaining"
+    case hardwareMonitorRingValuePressure = "hardware.monitor.ringValue.pressure"
     case hardwareMonitorSettingsTemperatureMonitoring = "hardware.monitor.settings.temperatureMonitoring"
     case hardwareMonitorSettingsTemperatureMonitoringDescription = "hardware.monitor.settings.temperatureMonitoring.description"
     case hardwareMonitorRingCenterCPU = "hardware.monitor.ringCenter.cpu"

@@ -284,7 +284,7 @@ enum SettingsPreferenceCatalog {
             enabledHardwareRingSlotsPreference,
             enabledHardwareSummaryMetricsPreference,
             enumeration("memoryRingDisplayMode", \.memoryRingDisplayMode,
-                        default: .used, allowed: RingValueDisplayMode.allCases),
+                        default: .used, allowed: MemoryRingDisplayMode.allCases),
             enumeration("ssdRingDisplayMode", \.ssdRingDisplayMode,
                         default: .used, allowed: RingValueDisplayMode.allCases),
             boolean("hardwareRingSplitGapProgress", \.hardwareRingSplitGapProgress, default: false),

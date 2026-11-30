@@ -1218,6 +1218,7 @@
 "hardware.monitor.externalDisk.empty" = "未检测到外接硬盘";
 "hardware.monitor.ringValue.used" = "已占用";
 "hardware.monitor.ringValue.remaining" = "剩余";
+"hardware.monitor.ringValue.pressure" = "内存压力";
 "hardware.monitor.settings.temperatureMonitoring" = "CPU/GPU 温度监控";
 "hardware.monitor.settings.temperatureMonitoring.description" = "关闭后不再读取 CPU/GPU 温度，圆环改为显示频率或 —，菜单栏圆环也不再提供温度选项。";
 "hardware.monitor.ringCenter.cpu" = "CPU 圆环中间";

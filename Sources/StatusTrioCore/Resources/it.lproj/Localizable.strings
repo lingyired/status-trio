@@ -1218,6 +1218,7 @@
 "hardware.monitor.externalDisk.empty" = "Nessun disco esterno rilevato";
 "hardware.monitor.ringValue.used" = "Usato";
 "hardware.monitor.ringValue.remaining" = "Rimanente";
+"hardware.monitor.ringValue.pressure" = "Pressione memoria";
 "hardware.monitor.settings.temperatureMonitoring" = "Monitoraggio temperatura CPU/GPU";
 "hardware.monitor.settings.temperatureMonitoring.description" = "Se disattivato, le temperature CPU/GPU non vengono più lette, gli anelli mostrano la frequenza o — e l’anello della barra dei menu non offre più la temperatura.";
 "hardware.monitor.ringCenter.cpu" = "Centro dell’anello CPU";

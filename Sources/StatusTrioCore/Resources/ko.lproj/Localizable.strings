@@ -1217,6 +1217,7 @@
 "hardware.monitor.externalDisk.empty" = "외장 드라이브를 찾을 수 없습니다";
 "hardware.monitor.ringValue.used" = "사용 중";
 "hardware.monitor.ringValue.remaining" = "남음";
+"hardware.monitor.ringValue.pressure" = "메모리 압력";
 "hardware.monitor.settings.temperatureMonitoring" = "CPU/GPU 온도 모니터링";
 "hardware.monitor.settings.temperatureMonitoring.description" = "끄면 CPU/GPU 온도를 더 이상 읽지 않고, 링은 주파수 또는 —를 표시하며, 메뉴 막대 링 선택에서도 온도를 고를 수 없습니다.";
 "hardware.monitor.ringCenter.cpu" = "CPU 링 중앙";
