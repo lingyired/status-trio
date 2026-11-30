@@ -12,6 +12,8 @@ struct CollectionSettingsSectionView: View {
 
     private var registry: CollectionJobRegistry { CollectionBuiltInCatalog.registry }
 
+    private var settingsBindings: CollectionJobSettingsBindingRegistry { .builtIn }
+
     private var usageSnapshot: CollectionUsageSnapshot {
         LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware).snapshot()
     }
@@ -343,7 +345,7 @@ struct CollectionSettingsSectionView: View {
         let jobs = registry.jobs.filter { $0.group == .apps }
         return SettingsGroup(localization.string(.collectionGroupApps)) {
             ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
-                appJobRow(job)
+                singleJobRow(job)
                 if index < jobs.count - 1 {
                     SettingsDivider()
                 }
@@ -352,58 +354,42 @@ struct CollectionSettingsSectionView: View {
     }
 
     @ViewBuilder
-    private func appJobRow(_ job: CollectionJobDescriptor) -> some View {
-        switch job.collector {
-        case .topApps:
+    private func singleJobRow(_ job: CollectionJobDescriptor) -> some View {
+        if let binding = settingsBindings.binding(for: job.id) {
             SettingsRow(
                 job.symbolName,
-                tint: .purple,
+                tint: job.collector == .appEnergy ? .orange : .purple,
                 title: localization.string(job.titleKey),
-                subtitle: localization.string(job.subtitleKey ?? .collectionNoteTopApps)
+                subtitle: job.subtitleKey.map { localization.string($0) }
             ) {
                 HStack(spacing: 8) {
-                    if !store.showsHardwareTopApps {
-                        badgeView(.collectionBadgeClosed, tint: .secondary)
-                    } else {
-                        badgeView(.collectionBadgeOnDemand, tint: .blue)
-                    }
-                    cadencePicker(
-                        value: $store.hardwareTopAppsRefreshSeconds,
-                        range: job.collector.cadenceRange,
-                        label: localization.string(job.titleKey),
-                        disabled: !store.showsHardwareTopApps
-                    )
-                }
-            }
-        case .appEnergy:
-            SettingsRow(
-                job.symbolName,
-                tint: .orange,
-                title: localization.string(job.titleKey),
-                subtitle: localization.string(job.subtitleKey ?? .collectionNoteAppEnergy)
-            ) {
-                HStack(spacing: 8) {
-                    if !store.showsHighEnergyApps {
-                        badgeView(.collectionBadgeClosed, tint: .secondary)
-                    } else if store.hardwareBackgroundHistoryEnabled {
-                        badgeView(.collectionBadgeBackground, tint: .teal)
-                    } else {
-                        badgeView(.collectionBadgeOnDemand, tint: .blue)
-                    }
+                    statusBadge(binding.status(in: store))
                     cadencePicker(
                         value: Binding(
-                            get: { Int(store.highEnergyAppsRefreshIntervalSeconds.rounded()) },
-                            set: { store.highEnergyAppsRefreshIntervalSeconds = Double($0) }
+                            get: { binding.value(in: store) },
+                            set: { binding.setValue($0, in: store) }
                         ),
                         range: job.collector.cadenceRange,
                         label: localization.string(job.titleKey),
-                        step: 5,
-                        disabled: !store.showsHighEnergyApps
+                        step: job.collector == .appEnergy ? 5 : 1,
+                        disabled: !binding.isEnabled(in: store)
                     )
                 }
             }
-        default:
-            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func statusBadge(_ status: CollectionJobRowStatus) -> some View {
+        switch status {
+        case .onDemand:
+            badgeView(.collectionBadgeOnDemand, tint: .blue)
+        case .background:
+            badgeView(.collectionBadgeBackground, tint: .teal)
+        case .closed:
+            badgeView(.collectionBadgeClosed, tint: .secondary)
+        case .fixed:
+            badgeView(.collectionBadgeOnDemand, tint: .blue)
         }
     }
 

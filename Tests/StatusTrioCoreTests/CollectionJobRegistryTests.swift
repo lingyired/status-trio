@@ -13,6 +13,7 @@ final class CollectionJobRegistryTests: XCTestCase {
         gpuCenter: HardwareRingCenterContent = .temperature,
         temperature: Bool = true,
         menuBarJobs: Set<CollectionJobID> = [],
+        iconJobs: [CollectionConsumer: Set<CollectionJobID>] = [:],
         runtime: [CollectionJobID: Set<CollectionConsumer>] = [:],
         history: Set<CollectionJobID> = []
     ) -> CollectionUsageSnapshot {
@@ -26,6 +27,7 @@ final class CollectionJobRegistryTests: XCTestCase {
             gpuRingCenter: gpuCenter,
             temperatureMonitoringEnabled: temperature,
             configuredMenuBarJobs: menuBarJobs,
+            configuredIconJobs: iconJobs,
             runtimeConsumers: runtime,
             backgroundHistoryJobs: history
         )
@@ -79,14 +81,61 @@ final class CollectionJobRegistryTests: XCTestCase {
 
         let snapshot = snapshot(
             menuBarJobs: [cpu],
-            runtime: [gpu: [.icon]],
+            iconJobs: [.dock: [gpu]],
+            runtime: [:],
             history: [memory])
 
         XCTAssertTrue(registry.backgroundConsumers(for: cpu, snapshot: snapshot).contains(.menuBar))
-        XCTAssertTrue(registry.backgroundConsumers(for: gpu, snapshot: snapshot).contains(.icon))
+        XCTAssertTrue(registry.backgroundConsumers(for: gpu, snapshot: snapshot).contains(.dock))
         XCTAssertTrue(registry.backgroundConsumers(for: memory, snapshot: snapshot).contains(.background))
         XCTAssertFalse(registry.backgroundConsumers(for: cpu, snapshot: snapshot).contains(.panel))
         XCTAssertFalse(registry.backgroundConsumers(for: memory, snapshot: snapshot).contains(.menuBar))
+    }
+
+    func testLegacySnapshotProviderFindsConfiguredMainIconJob() {
+        let suite = "CollectionJobRegistryTests.icon.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        var configuration = store.iconConfiguration
+        configuration.composition.outerRing = SlotSelection(
+            primary: .hardwareMonitor,
+            fallback: nil)
+        store.iconConfiguration = configuration
+        var bindings = store.iconSlotBindings
+        bindings.outerRing = IconSlotBindingSelection(
+            primary: IconContentBinding(
+                pluginID: "builtin.hardware-monitor",
+                presentationID: "ring"))
+        store.iconSlotBindings = bindings
+        store.appIconPlacement = .both
+
+        let hardware = HardwareMetricsService(
+            automaticScheduling: false,
+            reader: { _, _ in .empty })
+        let snapshot = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
+            .snapshot()
+        XCTAssertFalse(snapshot.configuredIconJobs[.icon, default: []].isEmpty)
+        XCTAssertFalse(snapshot.configuredIconJobs[.dock, default: []].isEmpty)
+    }
+
+    func testSettingsBindingRegistrySupportsBuiltInAndCustomJobs() {
+        let suite = "CollectionJobRegistryTests.bindings.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+
+        let builtIn = CollectionJobSettingsBindingRegistry.builtIn
+        let topApps = builtIn.binding(for: .builtin(.topApps))
+        XCTAssertEqual(topApps?.value(in: store), 4)
+        XCTAssertEqual(topApps?.status(in: store), .onDemand)
+
+        var registry = builtIn
+        let customID = CollectionJobID("com.example.plugin.single")
+        registry.register(FakeSingleJobBinding(), for: customID)
+        let custom = registry.binding(for: customID)
+        XCTAssertEqual(custom?.value(in: store), 7)
+        XCTAssertEqual(custom?.status(in: store), .background)
     }
 
     func testLegacySnapshotProviderFindsConfiguredMenuBarJob() {
@@ -105,4 +154,12 @@ final class CollectionJobRegistryTests: XCTestCase {
             .snapshot()
         XCTAssertTrue(snapshot.configuredMenuBarJobs.contains(.builtin(.cpuUsage)))
     }
+}
+
+@MainActor
+private struct FakeSingleJobBinding: CollectionJobSettingsBinding {
+    func value(in store: SettingsStore) -> Int { 7 }
+    func setValue(_ value: Int, in store: SettingsStore) {}
+    func isEnabled(in store: SettingsStore) -> Bool { true }
+    func status(in store: SettingsStore) -> CollectionJobRowStatus { .background }
 }

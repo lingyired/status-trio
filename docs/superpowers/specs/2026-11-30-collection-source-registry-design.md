@@ -1107,9 +1107,11 @@ Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descript
 
 - `CollectionJobRegistry` 登记 12 个内置 Job，含稳定 ID、Metric ownership、Cadence 类型和激活策略。
 - 8 个硬件 Job 的静态前台 Usage 由 Registry 计算；设置页不再按 collector 写位置 switch。
-- 后台归属采用决策 A：自定义菜单栏实例和后台历史按配置静态点亮；主图标/Dock 暂时复用现有 demand 投影，Phase 2 再做完整配置映射。
+- 后台归属采用决策 A：自定义菜单栏实例、后台历史和主图标/Dock 的硬件依赖都按配置静态点亮；主图标/Dock 通过 `IconContentDependencyResolver` 读取持久化 icon bindings。
 - 硬件表的数据源标题、图标、前后台范围、圆点、popover 位置来自 Registry。
 - system/apps/on-demand 三组已从 Registry 取标题、图标、副标题、范围和分组；apps/on-demand 由 Job 列表迭代，system 的电源双行布局保留专用渲染。
+- 单值 Job 通过 `CollectionJobSettingsBinding` 注册值/写入/启用/状态；内置 topApps/appEnergy 已接入，插件可注册自己的 binding。
+- 主图标/Dock 的静态归属通过持久化 icon bindings + `IconContentDependencyResolver` 计算。
 - 现有 `SettingsStore`、`HardwareMetricsService`、调度器和 Preset 行为未改。
 
-未在本次迁移：插件自定义单值 Job 的通用绑定/状态渲染、主图标和 Dock 的完整静态配置映射；Phase 2/3 继续。
+未在本次迁移：外部插件运行时、动态插件设置存储和完整通用 Job 绑定来源；Phase 2/3 继续。

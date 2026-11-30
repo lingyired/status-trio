@@ -148,6 +148,7 @@ enum CollectionUsageCondition: Sendable {
     case ringOrSummary(HardwareRingSlot, Set<HardwareSummaryMetric>)
     case menuBarConfigured
     case runtimeConsumer(CollectionConsumer)
+    case configuredSurface(CollectionConsumer)
     case backgroundHistory
     case any([CollectionUsageCondition])
 }
@@ -162,6 +163,7 @@ struct CollectionUsageSnapshot: Sendable {
     let gpuRingCenter: HardwareRingCenterContent
     let temperatureMonitoringEnabled: Bool
     let configuredMenuBarJobs: Set<CollectionJobID>
+    let configuredIconJobs: [CollectionConsumer: Set<CollectionJobID>]
     let runtimeConsumers: [CollectionJobID: Set<CollectionConsumer>]
     let backgroundHistoryJobs: Set<CollectionJobID>
 
@@ -195,6 +197,8 @@ struct CollectionUsageSnapshot: Sendable {
             return configuredMenuBarJobs.contains(jobID)
         case .runtimeConsumer(let consumer):
             return runtimeConsumers[jobID]?.contains(consumer) == true
+        case .configuredSurface(let consumer):
+            return configuredIconJobs[consumer]?.contains(jobID) == true
         case .backgroundHistory:
             return backgroundHistoryJobs.contains(jobID)
         case .any(let conditions):
@@ -448,11 +452,11 @@ enum CollectionBuiltInCatalog {
                        consumer: .menuBar)
             background(collector,
                        place: .appIcon,
-                       condition: .runtimeConsumer(.icon),
+                       condition: .any([.runtimeConsumer(.icon), .configuredSurface(.icon)]),
                        consumer: .icon)
             background(collector,
                        place: .dock,
-                       condition: .runtimeConsumer(.dock),
+                       condition: .any([.runtimeConsumer(.dock), .configuredSurface(.dock)]),
                        consumer: .dock)
         }
 
@@ -516,9 +520,29 @@ struct LegacyCollectionUsageSnapshotProvider {
             gpuRingCenter: store.gpuRingCenterContent,
             temperatureMonitoringEnabled: store.hardwareTemperatureMonitoringEnabled,
             configuredMenuBarJobs: configuredMenuBarJobs,
+            configuredIconJobs: configuredIconJobs(),
             runtimeConsumers: runtimeConsumers,
             backgroundHistoryJobs: backgroundHistoryJobs
         )
+    }
+
+    private func configuredIconJobs() -> [CollectionConsumer: Set<CollectionJobID>] {
+        let configuration = store.iconConfiguration.normalized()
+        let dependencies = IconContentDependencyResolver.dependencies(
+            configuration: configuration,
+            targetIsAudio: false,
+            bottomIndicatorSource: store.bottomIndicatorSource,
+            bindings: store.iconSlotBindings
+        )
+        guard !dependencies.hardwareMetricIDs.isEmpty else { return [:] }
+        let jobs = Set(dependencies.hardwareMetricIDs.compactMap { metric in
+            CollectionCollector.collector(for: metric).map { CollectionJobID.builtin($0) }
+        })
+        guard !jobs.isEmpty else { return [:] }
+        var result: [CollectionConsumer: Set<CollectionJobID>] = [:]
+        if store.appIconPlacement.showsMenuBarIcon { result[.icon] = jobs }
+        if store.appIconPlacement.showsDockIcon { result[.dock] = jobs }
+        return result
     }
 
     private func configuredMenuBarJobs() -> Set<CollectionJobID> {
@@ -537,5 +561,82 @@ struct LegacyCollectionUsageSnapshotProvider {
             }
         }
         return jobs
+    }
+}
+
+enum CollectionJobRowStatus: Sendable {
+    case onDemand
+    case background
+    case closed
+    case fixed
+}
+
+@MainActor
+protocol CollectionJobSettingsBinding {
+    func value(in store: SettingsStore) -> Int
+    func setValue(_ value: Int, in store: SettingsStore)
+    func isEnabled(in store: SettingsStore) -> Bool
+    func status(in store: SettingsStore) -> CollectionJobRowStatus
+}
+
+@MainActor
+struct CollectionJobSettingsBindingRegistry {
+    private var bindings: [CollectionJobID: any CollectionJobSettingsBinding] = [:]
+
+    static var builtIn: CollectionJobSettingsBindingRegistry {
+        var registry = CollectionJobSettingsBindingRegistry()
+        registry.register(TopAppsCollectionJobBinding(), for: .builtin(.topApps))
+        registry.register(AppEnergyCollectionJobBinding(), for: .builtin(.appEnergy))
+        return registry
+    }
+
+    mutating func register(
+        _ binding: any CollectionJobSettingsBinding,
+        for jobID: CollectionJobID
+    ) {
+        bindings[jobID] = binding
+    }
+
+    func binding(for jobID: CollectionJobID) -> (any CollectionJobSettingsBinding)? {
+        bindings[jobID]
+    }
+}
+
+@MainActor
+private struct TopAppsCollectionJobBinding: CollectionJobSettingsBinding {
+    func value(in store: SettingsStore) -> Int {
+        store.hardwareTopAppsRefreshSeconds
+    }
+
+    func setValue(_ value: Int, in store: SettingsStore) {
+        store.hardwareTopAppsRefreshSeconds = value
+    }
+
+    func isEnabled(in store: SettingsStore) -> Bool {
+        store.showsHardwareTopApps
+    }
+
+    func status(in store: SettingsStore) -> CollectionJobRowStatus {
+        store.showsHardwareTopApps ? .onDemand : .closed
+    }
+}
+
+@MainActor
+private struct AppEnergyCollectionJobBinding: CollectionJobSettingsBinding {
+    func value(in store: SettingsStore) -> Int {
+        Int(store.highEnergyAppsRefreshIntervalSeconds.rounded())
+    }
+
+    func setValue(_ value: Int, in store: SettingsStore) {
+        store.highEnergyAppsRefreshIntervalSeconds = Double(value)
+    }
+
+    func isEnabled(in store: SettingsStore) -> Bool {
+        store.showsHighEnergyApps
+    }
+
+    func status(in store: SettingsStore) -> CollectionJobRowStatus {
+        guard store.showsHighEnergyApps else { return .closed }
+        return store.hardwareBackgroundHistoryEnabled ? .background : .onDemand
     }
 }
