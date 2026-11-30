@@ -205,6 +205,18 @@ struct MenuBarInstanceEditorView: View {
 
             SettingsDivider()
 
+            SettingsRow("textformat", title: L(.menuBarEditorFontFamily)) {
+                MenuBarFontFamilyPicker(
+                    localization: localization,
+                    family: Binding(
+                        get: { currentLine?.fontFamily },
+                        set: { model.setFontFamily($0, slot: selectedSlot) }
+                    )
+                )
+            }
+
+            SettingsDivider()
+
             SettingsRow("text.alignleft", title: L(.menuBarEditorAlignment)) {
                 Picker("", selection: Binding(
                     get: { currentLine?.alignment ?? .leading },

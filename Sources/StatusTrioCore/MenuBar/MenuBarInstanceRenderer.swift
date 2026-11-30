@@ -4,6 +4,8 @@ struct MenuBarRenderInput: Equatable {
     var instance: MenuBarInstance
     var readings: [MenuBarMetricID: MenuBarMetricReading]
     var colorOverrides: [HardwareMonitorMetric: IconRGBA] = [:]
+    /// Data-source font families. A metric override wins over the row font.
+    var fontOverrides: [HardwareMonitorMetric: String] = [:]
 }
 
 struct MenuBarInstanceMeasurement: Equatable {
@@ -30,12 +32,12 @@ enum MenuBarInstanceRenderer {
     static func style(for line: MenuBarLine?, baseSize: CGFloat) -> LineStyle {
         let size = CGFloat(line?.fontSize ?? Double(baseSize))
         let weight: NSFont.Weight = (line?.isBold ?? false) ? .bold : .regular
-        let font: NSFont
-        if line?.usesMonospacedDigits ?? true {
-            font = .monospacedDigitSystemFont(ofSize: size, weight: weight)
-        } else {
-            font = .systemFont(ofSize: size, weight: weight)
-        }
+        let font = MenuBarFontCatalog.font(
+            family: line?.fontFamily,
+            size: size,
+            bold: weight == .bold,
+            monospacedDigits: line?.usesMonospacedDigits ?? true
+        )
         return LineStyle(font: font, height: ceil(font.ascender - font.descender + font.leading) + 1)
     }
 
@@ -66,9 +68,13 @@ enum MenuBarInstanceRenderer {
             }
             let defaultSize = instance.layoutMode.defaultFontSize(isTopRow: index == 0)
             let style = style(for: line, baseSize: CGFloat(defaultSize))
+            let fonts = elementFonts(line: line, style: style, input: input)
             let iconHeight = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
-            lineWidths.append(Double(elementWidths(line: line, style: style, readings: input.readings).reduce(0, +)))
-            lineHeights.append(Double(max(style.height, iconHeight)))
+            lineWidths.append(Double(elementWidths(
+                line: line, style: style, fonts: fonts, readings: input.readings
+            ).reduce(0, +)))
+            let textHeight = fonts.map(height(of:)).max() ?? style.height
+            lineHeights.append(Double(max(max(style.height, textHeight), iconHeight)))
         }
 
         let hasLeadingIcon = lines.contains { $0?.leadingIcon != nil }
@@ -106,6 +112,55 @@ enum MenuBarInstanceRenderer {
             case .icon:
                 return style.height + elementIconGap
             }
+        }
+    }
+
+    private static func elementWidths(
+        line: MenuBarLine,
+        style: LineStyle,
+        fonts: [NSFont],
+        readings: [MenuBarMetricID: MenuBarMetricReading]
+    ) -> [CGFloat] {
+        line.elements.enumerated().map { index, element in
+            switch element.content {
+            case .metric, .text:
+                let text = displayText(for: element.content, readings: readings)
+                guard !text.isEmpty else { return 0 }
+                let attributes: [NSAttributedString.Key: Any] = [.font: fonts[index]]
+                return (text as NSString).size(withAttributes: attributes).width
+            case .icon:
+                return style.height + elementIconGap
+            }
+        }
+    }
+
+    private static func height(of font: NSFont) -> CGFloat {
+        ceil(font.ascender - font.descender + font.leading) + 1
+    }
+
+    /// One font per element. A metric's data-source family wins over the row
+    /// family; text and inline icons follow the row family.
+    private static func elementFonts(
+        line: MenuBarLine,
+        style: LineStyle,
+        input: MenuBarRenderInput
+    ) -> [NSFont] {
+        let size = style.font.pointSize
+        let bold = line.isBold
+        let mono = line.usesMonospacedDigits
+        return line.elements.map { element in
+            let family: String?
+            if case .metric(let metric) = element.content,
+               let hardware = MenuBarMetricRegistry.hardwareMonitorMetric(for: metric),
+               let override = input.fontOverrides[hardware],
+               !override.isEmpty {
+                family = override
+            } else {
+                family = line.fontFamily
+            }
+            return MenuBarFontCatalog.font(
+                family: family, size: size, bold: bold, monospacedDigits: mono
+            )
         }
     }
 
@@ -169,8 +224,10 @@ enum MenuBarInstanceRenderer {
                 guard lineHasVisibleContent(line, readings: input.readings) else { continue }
                 let defaultSize = instance.layoutMode.defaultFontSize(isTopRow: index == 0)
                 let style = style(for: line, baseSize: CGFloat(defaultSize))
+                let fonts = elementFonts(line: line, style: style, input: input)
                 let iconSize = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
-                let rowHeight = max(style.height, iconSize)
+                let textHeight = fonts.map(height(of:)).max() ?? style.height
+                let rowHeight = max(max(style.height, textHeight), iconSize)
                 y -= rowHeight
 
                 if let leading = line.leadingIcon {
@@ -197,18 +254,24 @@ enum MenuBarInstanceRenderer {
 
                 let lineRect = NSRect(
                     x: contentX,
-                    y: y + (rowHeight - style.height) / 2,
+                    y: y,
                     width: contentWidth,
-                    height: style.height
+                    height: rowHeight
                 )
-                draw(line: line, in: lineRect, style: style, input: input)
+                draw(line: line, in: lineRect, style: style, fonts: fonts, input: input)
             }
         }
         return image
     }
 
-    private static func draw(line: MenuBarLine, in rect: NSRect, style: LineStyle, input: MenuBarRenderInput) {
-        let widths = elementWidths(line: line, style: style, readings: input.readings)
+    private static func draw(
+        line: MenuBarLine,
+        in rect: NSRect,
+        style: LineStyle,
+        fonts: [NSFont],
+        input: MenuBarRenderInput
+    ) {
+        let widths = elementWidths(line: line, style: style, fonts: fonts, readings: input.readings)
         let totalWidth = widths.reduce(0, +)
         var cursor = rect.minX
         switch line.alignment {
@@ -216,7 +279,6 @@ enum MenuBarInstanceRenderer {
         case .center: cursor += max(0, (rect.width - totalWidth) / 2)
         case .trailing: cursor += max(0, rect.width - totalWidth)
         }
-        let attributes: [NSAttributedString.Key: Any] = [.font: style.font]
         for (index, element) in line.elements.enumerated() {
             let width = widths[index]
             switch element.content {
@@ -224,11 +286,20 @@ enum MenuBarInstanceRenderer {
                 let text = displayText(for: element.content, readings: input.readings)
                 guard !text.isEmpty else { continue }
                 let color = color(for: element, line: line, input: input)
-                let attributed = NSAttributedString(string: text, attributes: attributes.merging([.foregroundColor: color]) { _, new in new })
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: fonts[index],
+                    .foregroundColor: color,
+                ]
+                let attributed = NSAttributedString(string: text, attributes: attributes)
                 let textSize = attributed.size()
                 attributed.draw(at: NSPoint(x: cursor, y: rect.minY + (rect.height - textSize.height) / 2))
             case .icon(let icon):
-                let iconRect = NSRect(x: cursor, y: rect.minY, width: style.height, height: style.height)
+                let iconRect = NSRect(
+                    x: cursor,
+                    y: rect.minY + (rect.height - style.height) / 2,
+                    width: style.height,
+                    height: style.height
+                )
                 drawIcon(icon, in: iconRect, tintColor: color(for: element, line: line, input: input))
             }
             cursor += width

@@ -218,6 +218,9 @@ struct MenuBarLine: Equatable, Sendable {
     var color: LineColor
     var isBold: Bool
     var fontSize: Double?
+    /// Font family fallback for text in this row. A data-source font override
+    /// wins over this value; nil means the system font.
+    var fontFamily: String?
     var usesMonospacedDigits: Bool
     var alignment: LineAlignment
 
@@ -229,6 +232,7 @@ struct MenuBarLine: Equatable, Sendable {
         color: LineColor = .systemDefault,
         isBold: Bool = false,
         fontSize: Double? = nil,
+        fontFamily: String? = nil,
         usesMonospacedDigits: Bool = true,
         alignment: LineAlignment = .leading
     ) {
@@ -239,6 +243,7 @@ struct MenuBarLine: Equatable, Sendable {
         self.color = color
         self.isBold = isBold
         self.fontSize = fontSize
+        self.fontFamily = fontFamily
         self.usesMonospacedDigits = usesMonospacedDigits
         self.alignment = alignment
     }
@@ -260,7 +265,7 @@ struct MenuBarLine: Equatable, Sendable {
 
 extension MenuBarLine: Codable {
     private enum CodingKeys: String, CodingKey {
-        case elements, leadingIcon, leadingIconSize, leadingIconColor, color, isBold, fontSize, usesMonospacedDigits, alignment
+        case elements, leadingIcon, leadingIconSize, leadingIconColor, color, isBold, fontSize, fontFamily, usesMonospacedDigits, alignment
     }
     // Legacy v1 keys.
     private enum LegacyKeys: String, CodingKey {
@@ -294,6 +299,7 @@ extension MenuBarLine: Codable {
         self.color = try container.decodeIfPresent(LineColor.self, forKey: .color) ?? .systemDefault
         self.isBold = try container.decodeIfPresent(Bool.self, forKey: .isBold) ?? false
         self.fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize)
+        self.fontFamily = try container.decodeIfPresent(String.self, forKey: .fontFamily)
         self.usesMonospacedDigits = try container.decodeIfPresent(Bool.self, forKey: .usesMonospacedDigits) ?? true
         self.alignment = try container.decodeIfPresent(LineAlignment.self, forKey: .alignment) ?? .leading
 
@@ -332,6 +338,7 @@ extension MenuBarLine: Codable {
         try container.encode(color, forKey: .color)
         try container.encode(isBold, forKey: .isBold)
         try container.encodeIfPresent(fontSize, forKey: .fontSize)
+        try container.encodeIfPresent(fontFamily, forKey: .fontFamily)
         try container.encode(usesMonospacedDigits, forKey: .usesMonospacedDigits)
         try container.encode(alignment, forKey: .alignment)
     }

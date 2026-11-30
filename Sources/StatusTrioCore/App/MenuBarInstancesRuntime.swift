@@ -33,6 +33,7 @@ final class MenuBarInstancesRuntime: NSObject {
         var readingText: [MenuBarMetricID: String]
         var batteryLevel: Double?
         var colors: [HardwareMonitorMetric: IconRGBA]
+        var fonts: [HardwareMonitorMetric: String]
         var appearance: String
         var scale: CGFloat
     }
@@ -113,6 +114,11 @@ final class MenuBarInstancesRuntime: NSObject {
         // Combined disk metrics only demand external-volume reads when the
         // user has selected external volumes. Re-evaluate that demand when
         // the selection changes instead of waiting for an instance edit.
+        settings.$hardwareMonitorMetricFonts
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+
         settings.$hardwareSSDExternalVolumePaths
             .dropFirst()
             .sink { [weak self] _ in
@@ -196,11 +202,17 @@ final class MenuBarInstancesRuntime: NSObject {
                 readingText: readings.mapValues(\.text),
                 batteryLevel: readings[.batteryLevel]?.value,
                 colors: settings.hardwareMonitorMetricColors,
+                fonts: settings.hardwareMonitorMetricFonts,
                 appearance: appearance.name.rawValue,
                 scale: 2
             )
             if renderedFingerprints[instance.id] == fingerprint { continue }
-            let input = MenuBarRenderInput(instance: instance, readings: readings, colorOverrides: settings.hardwareMonitorMetricColors)
+            let input = MenuBarRenderInput(
+                instance: instance,
+                readings: readings,
+                colorOverrides: settings.hardwareMonitorMetricColors,
+                fontOverrides: settings.hardwareMonitorMetricFonts
+            )
             let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
             let image = MenuBarInstanceRenderer.render(
                 input,

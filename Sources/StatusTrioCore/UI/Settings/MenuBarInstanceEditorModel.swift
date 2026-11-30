@@ -207,6 +207,12 @@ final class MenuBarInstanceEditorModel: ObservableObject {
             line.fontSize = size.map { min(18, max(8, $0)) }
         }
     }
+    func setFontFamily(_ family: String?, slot: MenuBarLineSlot) {
+        let normalized = family?.trimmingCharacters(in: .whitespacesAndNewlines)
+        mutateLine(slot) { line in
+            line.fontFamily = (normalized?.isEmpty ?? true) ? nil : normalized
+        }
+    }
 
 
     func setLeadingIcon(_ icon: MenuBarIconSpec?) {
@@ -269,7 +275,8 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         let input = MenuBarRenderInput(
             instance: instance,
             readings: readings,
-            colorOverrides: store.hardwareMonitorMetricColors
+            colorOverrides: store.hardwareMonitorMetricColors,
+            fontOverrides: store.hardwareMonitorMetricFonts
         )
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) ?? NSAppearance(named: .aqua)!
         return MenuBarInstanceRenderer.render(input, appearance: appearance, scale: 2)

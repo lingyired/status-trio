@@ -176,6 +176,49 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertGreaterThan(result.lineHeights[1], result.lineHeights[0])
     }
 
+    func testRowFontChangesMeasuredWidth() {
+        let text = MenuBarElement(content: .text("CPU"))
+        let system = MenuBarLine(elements: [text], fontSize: 12)
+        let monospaced = MenuBarLine(elements: [text], fontSize: 12, fontFamily: "monospaced")
+        let systemWidth = MenuBarInstanceRenderer.measure(
+            input(top: system), appearance: appearance
+        ).lineWidths[0]
+        let monoWidth = MenuBarInstanceRenderer.measure(
+            input(top: monospaced), appearance: appearance
+        ).lineWidths[0]
+        XCTAssertNotEqual(systemWidth, monoWidth, accuracy: 0.001)
+    }
+
+    func testDataSourceFontWinsOverRowFont() {
+        let line = MenuBarLine(
+            elements: [MenuBarElement(content: .metric(.cpuUsage))],
+            fontSize: 12,
+            fontFamily: "serif"
+        )
+        let reading = MenuBarMetricReading(text: "45%", value: 45, availability: .measured)
+        var input = MenuBarRenderInput(
+            instance: MenuBarInstance(top: line),
+            readings: [.cpuUsage: reading]
+        )
+        input.fontOverrides = [.cpuUsage: "monospaced"]
+        let measured = MenuBarInstanceRenderer.measure(input, appearance: appearance)
+        let font = MenuBarFontCatalog.font(
+            family: "monospaced", size: 12, bold: false, monospacedDigits: true
+        )
+        let expected = ("45%" as NSString).size(withAttributes: [.font: font]).width
+        XCTAssertEqual(measured.lineWidths[0], expected, accuracy: 0.01)
+    }
+
+    func testLineFontFamilyRoundTripsThroughJSON() throws {
+        let line = MenuBarLine(
+            elements: [MenuBarElement(content: .text("CPU"))],
+            fontFamily: "monospaced"
+        )
+        let data = try JSONEncoder().encode(line)
+        let decoded = try JSONDecoder().decode(MenuBarLine.self, from: data)
+        XCTAssertEqual(decoded.fontFamily, "monospaced")
+    }
+
     func testCharacterIconMeasures() {
         let line = MenuBarLine(
             elements: [MenuBarElement(content: .icon(MenuBarIconSpec(source: .character("A"))))]

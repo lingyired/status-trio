@@ -272,6 +272,13 @@ struct HardwareMonitorSectionView: View {
                                 )
                                 .frame(width: 40, height: 20)
                                 .accessibilityLabel(localization.string(row.titleKey))
+                                if case .metric(let metric) = row {
+                                    MenuBarFontFamilyPicker(
+                                        localization: localization,
+                                        family: fontBinding(for: metric)
+                                    )
+                                    .frame(width: 115)
+                                }
                             }
                             .padding(.vertical, 6)
                         }
@@ -324,6 +331,14 @@ struct HardwareMonitorSectionView: View {
             (localization.string(.settingsHardwareRingGroupOther),
              HardwareMonitorMetric.colorEditableArcMetrics.map { ColorRow.metric($0) } + [.disk])
         ]
+    }
+
+    /// Data-source font override for menu-bar text. Missing means follow the row.
+    private func fontBinding(for metric: HardwareMonitorMetric) -> Binding<String?> {
+        Binding(
+            get: { store.hardwareMonitorMetricFonts[metric] },
+            set: { store.setHardwareFontFamily($0, for: metric) }
+        )
     }
 
     /// The shared metric colour, editable here and in the ring's colour rows.
