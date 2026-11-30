@@ -10,31 +10,37 @@ struct CollectionSettingsSectionView: View {
     @EnvironmentObject private var localization: Localization
     @State private var presetChangeSummary: String?
 
+    private var registry: CollectionJobRegistry { CollectionBuiltInCatalog.registry }
+
+    private var usageSnapshot: CollectionUsageSnapshot {
+        LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware).snapshot()
+    }
+
     private var foregroundUsedCount: Int {
-        CollectionCollector.hardwareCollectors.filter(foregroundUsed).count
+        registry.hardwareJobs.filter {
+            registry.foregroundUsed(for: $0.id, snapshot: usageSnapshot)
+        }.count
     }
+
     private var backgroundUsedCount: Int {
-        CollectionCollector.hardwareCollectors.filter { !backgroundLabels($0).isEmpty }.count
+        registry.hardwareJobs.filter {
+            !registry.backgroundConsumers(for: $0.id, snapshot: usageSnapshot).isEmpty
+        }.count
     }
 
-    /// Structural foreground ownership. A panel feature may use this collector
-    /// even while the panel is closed; that is what the dot reports.
     private func foregroundUsed(_ collector: CollectionCollector) -> Bool {
-        guard store.enabledPopupSections.contains(.hardwareMonitor) else { return false }
-        return collector != .temperature || store.hardwareTemperatureMonitoringEnabled
+        registry.foregroundUsed(for: .builtin(collector), snapshot: usageSnapshot)
     }
 
-    /// Structural background ownership: menu bar, Dock, app icon, and the
-    /// history store that feeds detail charts.
     private func backgroundLabels(_ collector: CollectionCollector) -> [CollectionConsumer] {
-        var labels = hardware.consumerLabels(for: collector).filter { $0 != .panel }
-        if store.hardwareBackgroundHistoryEnabled,
-           !Set(collector.hardwareMetrics)
-            .isDisjoint(with: Set(HardwareMonitorObservable.historyMetricIDs)),
-           !labels.contains(.background) {
-            labels.append(.background)
-        }
-        return labels
+        registry.backgroundConsumers(for: .builtin(collector), snapshot: usageSnapshot)
+    }
+
+    private func foregroundPlaces(_ collector: CollectionCollector) -> [String] {
+        registry.foregroundPlaceTitles(
+            for: .builtin(collector),
+            snapshot: usageSnapshot,
+            localization: localization)
     }
 
     var body: some View {
@@ -168,17 +174,19 @@ struct CollectionSettingsSectionView: View {
             hardwareLegend
             hardwareHeader
             SettingsDivider()
-            ForEach(Array(CollectionCollector.hardwareCollectors.enumerated()), id: \.element) { index, collector in
+            let jobs = registry.hardwareJobs
+            ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
+                let collector = job.collector
                 HardwareCadenceRowView(
                     store: store,
-                    hardware: hardware,
-                    collector: collector,
+                    job: job,
                     foregroundUsed: foregroundUsed(collector),
+                    foregroundPlaces: foregroundPlaces(collector),
                     backgroundLabels: backgroundLabels(collector),
                     isTemperatureOff: collector == .temperature
                         && !store.hardwareTemperatureMonitoringEnabled
                 )
-                if index < CollectionCollector.hardwareCollectors.count - 1 {
+                if index < jobs.count - 1 {
                     SettingsDivider()
                 }
             }
@@ -515,11 +523,13 @@ private enum HardwareCadenceLayout {
 
 private struct HardwareCadenceRowView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var hardware: HardwareMetricsService
-    let collector: CollectionCollector
+    let job: CollectionJobDescriptor
     let foregroundUsed: Bool
+    let foregroundPlaces: [String]
     let backgroundLabels: [CollectionConsumer]
     let isTemperatureOff: Bool
+
+    private var collector: CollectionCollector { job.collector }
 
     @EnvironmentObject private var localization: Localization
     @State private var showForegroundUsage = false
@@ -527,9 +537,9 @@ private struct HardwareCadenceRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            SettingsIcon(symbol: collector.symbolName, tint: collector.tint.color)
+            SettingsIcon(symbol: job.symbolName, tint: collector.tint.color)
                 .accessibilityHidden(true)
-            Text(localization.string(collector.titleKey))
+            Text(localization.string(job.titleKey))
                 .font(.system(size: 13))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -540,80 +550,11 @@ private struct HardwareCadenceRowView: View {
         .padding(.vertical, 8)
     }
 
-    /// Actual places in the panel/detail UI that own this collector. Computed
-    /// from the user's ring/summary configuration so the popover answers
-    /// "where?" instead of only "yes".
-    private var foregroundPlaces: [String] {
-        guard foregroundUsed else { return [] }
-        var places: [String] = []
-        func add(_ text: String) {
-            if !places.contains(text) { places.append(text) }
-        }
-        func place(_ format: LocalizationKey, _ title: LocalizationKey) -> String {
-            localization.format(format, localization.string(title))
-        }
-        let rings = store.showsHardwareRings
-        let slots = store.enabledHardwareRingSlots
-        let summary = store.showsHardwareSummaryRow
-        let summaryMetrics = store.enabledHardwareSummaryMetrics
-
-        func addRing(_ slot: HardwareRingSlot, title: LocalizationKey) {
-            guard rings, slots.contains(slot) else { return }
-            add(place(.collectionUsagePlaceRingFormat, title))
-        }
-        func addRingCenter(_ title: LocalizationKey) {
-            add(place(.collectionUsagePlaceRingCenterFormat, title))
-        }
-        func addSummary(_ metric: HardwareSummaryMetric, title: LocalizationKey) {
-            guard summary, summaryMetrics.contains(metric) else { return }
-            add(place(.collectionUsagePlaceSummaryFormat, title))
-        }
-
-        switch collector {
-        case .cpuUsage:
-            addRing(.cpu, title: .hardwareDetailTitleCPU)
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleCPU))
-        case .cpuFrequency:
-            if rings, slots.contains(.cpu), store.cpuRingCenterContent == .frequency {
-                addRingCenter(.hardwareDetailTitleCPU)
-            }
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleCPU))
-        case .gpuUsage:
-            addRing(.gpu, title: .hardwareDetailTitleGPU)
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleGPU))
-        case .memory:
-            addRing(.ram, title: .hardwareDetailTitleMemory)
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleMemory))
-        case .network:
-            addSummary(.download, title: .hardwareMonitorDownload)
-            addSummary(.upload, title: .hardwareMonitorUpload)
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleNetwork))
-        case .diskThroughput:
-            addSummary(.disk, title: .hardwareMonitorDisk)
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleDisk))
-        case .diskCapacity:
-            addRing(.ssd, title: .hardwareMonitorSettingsItemDiskCapacity)
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleDisk))
-        case .temperature:
-            if rings, slots.contains(.cpu), store.cpuRingCenterContent == .temperature {
-                addRingCenter(.hardwareDetailTitleCPU)
-            }
-            if rings, slots.contains(.gpu), store.gpuRingCenterContent == .temperature {
-                addRingCenter(.hardwareDetailTitleGPU)
-            }
-            addSummary(.fan, title: .hardwareMonitorFan)
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleCPU))
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareDetailTitleGPU))
-            add(place(.collectionUsagePlaceDetailFormat, .hardwareMonitorFan))
-        default:
-            break
-        }
-        return places
-    }
-
     private func cadenceCell(_ context: CollectionSamplingContext) -> some View {
         let isForeground = context == .foreground
-        let range = isForeground ? collector.foregroundRange : collector.backgroundRange
+        let range = isForeground
+            ? (job.foregroundRange ?? collector.foregroundRange)
+            : (job.backgroundRange ?? collector.backgroundRange)
         let seconds = store.hardwareCadenceSeconds(for: collector, context: context)
         let used = isForeground ? foregroundUsed : !backgroundLabels.isEmpty
         return HStack(spacing: 6) {

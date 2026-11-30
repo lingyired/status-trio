@@ -1100,3 +1100,15 @@ Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descript
 - 前后台双需求仍取 `min`；Host/Provider/Job 下限分别生效。
 - 注册表不变量测试和 Fake Plugin 契约测试通过。
 - 外部插件仍不加载，直到 Phase 4 单独评审。
+
+## 13. 当前实现进度（Phase 1A / 1B）
+
+本分支已完成 Phase 1A 和硬件表的 Phase 1B 切片：
+
+- `CollectionJobRegistry` 登记 12 个内置 Job，含稳定 ID、Metric ownership、Cadence 类型和激活策略。
+- 8 个硬件 Job 的静态前台 Usage 由 Registry 计算；设置页不再按 collector 写位置 switch。
+- 后台归属采用决策 A：自定义菜单栏实例和后台历史按配置静态点亮；主图标/Dock 暂时复用现有 demand 投影，Phase 2 再做完整配置映射。
+- 硬件表的数据源标题、图标、前后台范围、圆点、popover 位置来自 Registry。
+- 现有 `SettingsStore`、`HardwareMetricsService`、调度器和 Preset 行为未改。
+
+未在本次迁移：system/apps/on-demand 三组的行渲染仍是旧路径；它们已登记 Job descriptor，后续 Phase 1B 收尾时再替换。
