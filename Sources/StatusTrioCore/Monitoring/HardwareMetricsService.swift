@@ -783,6 +783,7 @@ final class HardwareMetricsService: ObservableObject {
             if let detail = snapshot.networkDetail { merged.networkDetail = detail }
             if let detail = snapshot.diskDetail { merged.diskDetail = detail }
             if let volumes = snapshot.diskVolumes { merged.diskVolumes = volumes }
+            self.observable.rememberDetailPayloads(from: snapshot)
             self.observable.update(merged, now: self.now())
             self.refreshIfNeeded(forceFamilies: [])
             self.restartLoopAfterRead()

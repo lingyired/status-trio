@@ -34,11 +34,13 @@ final class MenuBarInstancesRuntime: NSObject {
         var batteryLevel: Double?
         var colors: [HardwareMonitorMetric: IconRGBA]
         var appearance: String
+        var menuBarBackgroundIsDark: Bool?
         var scale: CGFloat
     }
     private var renderScheduled = false
     private var trackedButtons = Set<ObjectIdentifier>()
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
+    private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
     private var hoverWorkItems: [UUID: DispatchWorkItem] = [:]
     private var hoverOpenID: UUID?
 
@@ -129,6 +131,8 @@ final class MenuBarInstancesRuntime: NSObject {
         configuration = config
         items.sync(config)
         renderedFingerprints.removeAll()
+        let currentIDs = Set(items.itemIDs)
+        appearanceObservations = appearanceObservations.filter { currentIDs.contains($0.key) }
         for id in items.itemIDs {
             guard let button = items.item(for: id)?.button else { continue }
             button.target = self
@@ -137,6 +141,11 @@ final class MenuBarInstancesRuntime: NSObject {
             button.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
             buttonByInstance[id] = button
             installHoverTracking(button: button, id: id)
+            appearanceObservations[id]?.invalidate()
+            appearanceObservations[id] = button.observe(\.effectiveAppearance, options: [.new]) {
+                [weak self] _, _ in
+                Task { @MainActor in self?.scheduleRender() }
+            }
         }
         updateDemand(config)
         renderAll()
@@ -183,9 +192,21 @@ final class MenuBarInstancesRuntime: NSObject {
 
     private func renderAll() {
         guard items != nil else { return }
-        let appearance = NSApp.effectiveAppearance
         for instance in configuration.instances where instance.hasVisibleContent && instance.isEnabled {
-            guard items.item(for: instance.id) != nil else { continue }
+            guard let item = items.item(for: instance.id) else { continue }
+            // The menu bar's own appearance can differ from the app's (a
+            // transparent dark bar in light mode). Resolve label colours with
+            // the status-item button so system-default text contrasts with the
+            // bar instead of the app window.
+            let appearance = item.button?.effectiveAppearance ?? NSApp.effectiveAppearance
+            let appearanceIsDark = appearance.name.rawValue
+                .localizedCaseInsensitiveContains("dark")
+            let sampledMenuBarIsDark = MenuBarContrast.isDarkMenuBar(
+                for: item.button?.window?.screen ?? NSScreen.main
+            )
+            let menuBarBackgroundIsDark: Bool? = appearanceIsDark
+                ? true
+                : sampledMenuBarIsDark
             let readings = provider.readings(
                 for: instance.allMetrics,
                 hardware: latestHardware,
@@ -197,13 +218,15 @@ final class MenuBarInstancesRuntime: NSObject {
                 batteryLevel: readings[.batteryLevel]?.value,
                 colors: settings.hardwareMonitorMetricColors,
                 appearance: appearance.name.rawValue,
+                menuBarBackgroundIsDark: menuBarBackgroundIsDark,
                 scale: 2
             )
             if renderedFingerprints[instance.id] == fingerprint { continue }
             let input = MenuBarRenderInput(
                 instance: instance,
                 readings: readings,
-                colorOverrides: settings.hardwareMonitorMetricColors
+                colorOverrides: settings.hardwareMonitorMetricColors,
+                menuBarBackgroundIsDark: menuBarBackgroundIsDark
             )
             let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
             let image = MenuBarInstanceRenderer.render(

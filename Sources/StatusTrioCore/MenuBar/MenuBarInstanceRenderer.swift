@@ -4,6 +4,9 @@ struct MenuBarRenderInput: Equatable {
     var instance: MenuBarInstance
     var readings: [MenuBarMetricID: MenuBarMetricReading]
     var colorOverrides: [HardwareMonitorMetric: IconRGBA] = [:]
+    /// True when the menu bar behind this item was detected as dark. Only the
+    /// system-default ink uses it; explicit colours stay unchanged.
+    var menuBarBackgroundIsDark: Bool? = nil
 }
 
 struct MenuBarInstanceMeasurement: Equatable {
@@ -242,7 +245,7 @@ enum MenuBarInstanceRenderer {
                         )
                     } else {
                         tint = nsColor(for: MenuBarMetricColorResolver.appliedColor(line: line.color, source: nil))
-                            ?? NSColor.labelColor
+                            ?? labelColor(for: input)
                     }
                     drawIcon(leading, in: rect, tintColor: tint)
                 }
@@ -305,12 +308,19 @@ enum MenuBarInstanceRenderer {
         let lineColor = element.color ?? line.color
         switch element.content {
         case .text, .icon:
-            return nsColor(for: MenuBarMetricColorResolver.appliedColor(line: lineColor, source: nil)) ?? NSColor.labelColor
+            return nsColor(for: MenuBarMetricColorResolver.appliedColor(line: lineColor, source: nil))
+                ?? labelColor(for: input)
         case .metric(let metric):
             let level = input.readings[.batteryLevel]?.value
             let source = MenuBarMetricColorResolver.sourceColor(for: metric, overrides: input.colorOverrides, batteryLevel: level)
-            return nsColor(for: MenuBarMetricColorResolver.appliedColor(line: lineColor, source: source)) ?? NSColor.labelColor
+            return nsColor(for: MenuBarMetricColorResolver.appliedColor(line: lineColor, source: source))
+                ?? labelColor(for: input)
         }
+    }
+
+    private static func labelColor(for input: MenuBarRenderInput) -> NSColor {
+        guard let dark = input.menuBarBackgroundIsDark else { return .labelColor }
+        return dark ? .white : .black
     }
 
     static func nsColor(for rgba: IconRGBA?) -> NSColor? {
