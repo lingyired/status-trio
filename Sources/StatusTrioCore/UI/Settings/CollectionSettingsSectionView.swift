@@ -303,6 +303,9 @@ struct CollectionSettingsSectionView: View {
 
     private var systemGroup: some View {
         let job = registry.job(for: .systemStatus)
+        let systemCollector = job?.collector ?? .systemStatus
+        let range = Double(systemCollector.cadenceRange.lowerBound)
+            ... Double(systemCollector.cadenceRange.upperBound)
         return SettingsGroup(
             localization.string(job?.titleKey ?? .collectionGroupSystem),
             footnote: localization.string(.collectionNoteSystem)
@@ -311,6 +314,7 @@ struct CollectionSettingsSectionView: View {
                 title: localization.string(.settingsRefreshIntervalOnBattery),
                 subtitle: localization.string(.settingsRefreshIntervalDescription),
                 value: $store.refreshIntervalOnBatterySeconds,
+                range: range,
                 isActive: !isConnectedToPower
             )
             SettingsDivider()
@@ -318,6 +322,7 @@ struct CollectionSettingsSectionView: View {
                 title: localization.string(.settingsRefreshIntervalOnPower),
                 subtitle: nil,
                 value: $store.refreshIntervalOnPowerSeconds,
+                range: range,
                 isActive: isConnectedToPower
             )
         }
@@ -330,6 +335,7 @@ struct CollectionSettingsSectionView: View {
     private func systemRow(title: String,
                            subtitle: String?,
                            value: Binding<Double>,
+                           range: ClosedRange<Double>,
                            isActive: Bool) -> some View {
         SettingsRow(
             "arrow.clockwise",
@@ -346,7 +352,7 @@ struct CollectionSettingsSectionView: View {
                         get: { value.wrappedValue },
                         set: { value.wrappedValue = $0.rounded() }
                     ),
-                    range: SettingsStore.refreshIntervalRange,
+                    range: range,
                     label: title
                 )
             }
@@ -354,14 +360,26 @@ struct CollectionSettingsSectionView: View {
     }
 
     private var appsGroup: some View {
-        let topApps = registry.job(for: .topApps)
-        let appEnergy = registry.job(for: .appEnergy)
+        let jobs = registry.jobs.filter { $0.group == .apps }
         return SettingsGroup(localization.string(.collectionGroupApps)) {
+            ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
+                appJobRow(job)
+                if index < jobs.count - 1 {
+                    SettingsDivider()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func appJobRow(_ job: CollectionJobDescriptor) -> some View {
+        switch job.collector {
+        case .topApps:
             SettingsRow(
-                topApps?.symbolName ?? "list.number",
+                job.symbolName,
                 tint: .purple,
-                title: localization.string(topApps?.titleKey ?? .collectionRowTopApps),
-                subtitle: localization.string(topApps?.subtitleKey ?? .collectionNoteTopApps)
+                title: localization.string(job.titleKey),
+                subtitle: localization.string(job.subtitleKey ?? .collectionNoteTopApps)
             ) {
                 HStack(spacing: 8) {
                     if !store.showsHardwareTopApps {
@@ -374,34 +392,38 @@ struct CollectionSettingsSectionView: View {
                             get: { Double(store.hardwareTopAppsRefreshSeconds) },
                             set: { store.hardwareTopAppsRefreshSeconds = Int($0.rounded()) }
                         ),
-                        range: Double((topApps?.collector ?? .topApps).cadenceRange.lowerBound)...Double((topApps?.collector ?? .topApps).cadenceRange.upperBound),
-                        label: localization.string(topApps?.titleKey ?? .collectionRowTopApps),
+                        range: Double(job.collector.cadenceRange.lowerBound)...Double(job.collector.cadenceRange.upperBound),
+                        label: localization.string(job.titleKey),
                         disabled: !store.showsHardwareTopApps
                     )
                 }
             }
-            SettingsDivider()
+        case .appEnergy:
             SettingsRow(
-                appEnergy?.symbolName ?? "bolt.fill",
+                job.symbolName,
                 tint: .orange,
-                title: localization.string(appEnergy?.titleKey ?? .collectionRowAppEnergy),
-                subtitle: localization.string(appEnergy?.subtitleKey ?? .collectionNoteAppEnergy)
+                title: localization.string(job.titleKey),
+                subtitle: localization.string(job.subtitleKey ?? .collectionNoteAppEnergy)
             ) {
                 HStack(spacing: 8) {
                     if !store.showsHighEnergyApps {
                         badgeView(.collectionBadgeClosed, tint: .secondary)
-                    } else {
+                    } else if store.hardwareBackgroundHistoryEnabled {
                         badgeView(.collectionBadgeBackground, tint: .teal)
+                    } else {
+                        badgeView(.collectionBadgeOnDemand, tint: .blue)
                     }
                     cadenceSlider(
                         value: $store.highEnergyAppsRefreshIntervalSeconds,
-                        range: SettingsStore.highEnergyAppsRefreshIntervalRange,
-                        label: localization.string(.collectionRowAppEnergy),
+                        range: Double(job.collector.cadenceRange.lowerBound)...Double(job.collector.cadenceRange.upperBound),
+                        label: localization.string(job.titleKey),
                         step: 5,
                         disabled: !store.showsHighEnergyApps
                     )
                 }
             }
+        default:
+            EmptyView()
         }
     }
 
@@ -428,15 +450,20 @@ struct CollectionSettingsSectionView: View {
     }
 
     private var onDemandGroup: some View {
-        let job = registry.job(for: .batteryDetails)
+        let jobs = registry.jobs.filter { $0.group == .onDemand }
         return SettingsGroup(localization.string(.collectionGroupOnDemand)) {
-            SettingsRow(
-                job?.symbolName ?? "battery.75",
-                tint: .orange,
-                title: localization.string(job?.titleKey ?? .collectionRowBatteryDetails),
-                subtitle: localization.string(job?.subtitleKey ?? .collectionNoteBatteryDetails)
-            ) {
-                badgeView(.collectionBadgeOnDemand, tint: .blue)
+            ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
+                SettingsRow(
+                    job.symbolName,
+                    tint: .orange,
+                    title: localization.string(job.titleKey),
+                    subtitle: localization.string(job.subtitleKey ?? .collectionNoteBatteryDetails)
+                ) {
+                    badgeView(.collectionBadgeOnDemand, tint: .blue)
+                }
+                if index < jobs.count - 1 {
+                    SettingsDivider()
+                }
             }
         }
     }
