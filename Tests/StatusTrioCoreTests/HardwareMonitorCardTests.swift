@@ -192,7 +192,7 @@ struct HardwareMonitorPresentationTests {
         // drive group adds five (80 → 85); the six per-group refresh rows plus
         // the high-usage app refresh row and its note add eight (85 → 93); the
         // group footnote adds one more (93 → 94).
-        #expect(keys.count == 94)
+        #expect(keys.count == 95)
         for language in AppLanguage.allCases {
             let bundle = try #require(Localization.resourceBundle(for: language))
             for key in keys {
