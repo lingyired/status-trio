@@ -170,6 +170,10 @@ struct CPUDetailReading: Equatable, Sendable {
 
 struct MemoryPressureReading: Equatable, Sendable {
     let level: MemoryPressureLevel
+    /// 0–100 percentage derived from `kern.memorystatus_level` (100 minus the
+    /// kernel's available-memory level). `nil` when the sysctl is unavailable
+    /// or out of range; never substituted with a fabricated value.
+    let percent: Int?
     let sampledAt: Date
 
     func isFresh(at now: Date) -> Bool {

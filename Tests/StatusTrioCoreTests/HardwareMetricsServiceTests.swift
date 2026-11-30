@@ -659,7 +659,7 @@ final class HardwareMetricsServiceTests: XCTestCase {
         await awaitReadingStarted(recorder)
         XCTAssertEqual(recorder.calls, [[.memoryPressure]])
         guard let first = recorder.continuations.first else { return XCTFail("first sample missing") }
-        first.resume(returning: .init(memoryPressure: .init(level: .normal, sampledAt: clock.date)))
+        first.resume(returning: .init(memoryPressure: .init(level: .normal, percent: nil, sampledAt: clock.date)))
         await awaitSettled(service, recorder)
         XCTAssertEqual(service.observable.snapshot.memoryPressure?.level, .normal)
 
@@ -674,7 +674,7 @@ final class HardwareMetricsServiceTests: XCTestCase {
 
         service.end(.menuBarArc)
         XCTAssertNil(service.observable.snapshot.memoryPressure)
-        recorder.continuations[1].resume(returning: .init(memoryPressure: .init(level: .critical, sampledAt: clock.date)))
+        recorder.continuations[1].resume(returning: .init(memoryPressure: .init(level: .critical, percent: nil, sampledAt: clock.date)))
         await awaitSettled(service, recorder)
         XCTAssertFalse(service.isRunning)
         XCTAssertNil(service.observable.snapshot.memoryPressure)

@@ -135,7 +135,7 @@ final class HardwareSamplerTests: XCTestCase {
             pressureProvider: { pressureCalls += 1; return .warning },
             sensorProvider: { _, _, _, _, _ in XCTFail("pressure must not read SMC"); return self.sensors() })
         XCTAssertEqual(pressureCalls, 1)
-        XCTAssertEqual(snapshot.memoryPressure, .init(level: .warning, sampledAt: date))
+        XCTAssertEqual(snapshot.memoryPressure, .init(level: .warning, percent: nil, sampledAt: date))
         XCTAssertTrue(snapshot.samples.isEmpty)
     }
 

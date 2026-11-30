@@ -573,10 +573,10 @@ final class HardwareRingMapperTests: XCTestCase {
 
     // MARK: - Memory pressure top marker (#398)
 
-    private func pressureSnapshot(_ level: MemoryPressureLevel?) -> HardwareMetricsSnapshot {
+    private func pressureSnapshot(_ level: MemoryPressureLevel?, percent: Int? = nil) -> HardwareMetricsSnapshot {
         var snapshot = HardwareMetricsSnapshot()
         if let level {
-            snapshot.memoryPressure = MemoryPressureReading(level: level, sampledAt: now)
+            snapshot.memoryPressure = MemoryPressureReading(level: level, percent: percent, sampledAt: now)
         }
         return snapshot
     }
@@ -627,7 +627,7 @@ final class HardwareRingMapperTests: XCTestCase {
 
     func testMemoryPressureTopMarkerUnknownAndStaleUseInactiveDash() {
         var stale = HardwareMetricsSnapshot()
-        stale.memoryPressure = MemoryPressureReading(level: .critical,
+        stale.memoryPressure = MemoryPressureReading(level: .critical, percent: nil,
                                                      sampledAt: now.addingTimeInterval(-60))
         for snapshot in [pressureSnapshot(nil), stale] {
             let state = HardwareRingMapper.resolve(

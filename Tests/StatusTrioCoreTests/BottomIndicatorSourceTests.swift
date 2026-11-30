@@ -447,7 +447,7 @@ final class BottomIndicatorSourceTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_000)
         var sources = metricSource(metric: .memoryUsage, value: 42)
         sources.hardwareMetrics.samples[.memoryUsage]?.sampledAt = now
-        sources.hardwareMetrics.memoryPressure = .init(level: .critical, sampledAt: now)
+        sources.hardwareMetrics.memoryPressure = .init(level: .critical, percent: nil, sampledAt: now)
         let inputs = IconPresentationInputs(snapshot: snapshot(), audioIcon: nil,
                                             sources: sources, bottomIndicatorSource: .metric,
                                             bottomIndicatorMetric: .memoryUsage, bottomIndicatorStyle: .arc)
@@ -478,7 +478,7 @@ final class BottomIndicatorSourceTests: XCTestCase {
         ]
         for (level, count, progress, color) in cases {
             var sources = IconSourceSnapshot.empty
-            sources.hardwareMetrics.memoryPressure = MemoryPressureReading(level: level, sampledAt: now)
+            sources.hardwareMetrics.memoryPressure = MemoryPressureReading(level: level, percent: nil, sampledAt: now)
             for style in [VolumeDisplayStyle.dots, .arc] {
                 let inputs = IconPresentationInputs(snapshot: snapshot(), audioIcon: nil,
                                                     sources: sources, bottomIndicatorSource: .metric,
@@ -512,7 +512,7 @@ final class BottomIndicatorSourceTests: XCTestCase {
         configuration.behaviors.hardwareRing.color.memoryPressureWarningColor = custom
         let bindings = IconSlotBindingsV1.migrated(from: configuration, bottomIndicatorSource: .metric)
         var sources = IconSourceSnapshot.empty
-        sources.hardwareMetrics.memoryPressure = MemoryPressureReading(level: .warning, sampledAt: now)
+        sources.hardwareMetrics.memoryPressure = MemoryPressureReading(level: .warning, percent: nil, sampledAt: now)
         let inputs = IconPresentationInputs(snapshot: snapshot(), audioIcon: nil,
                                             sources: sources, bottomIndicatorSource: .metric,
                                             bottomIndicatorMetric: .memoryPressure,
@@ -537,7 +537,7 @@ final class BottomIndicatorSourceTests: XCTestCase {
         var sources = IconSourceSnapshot.empty
         sources.hardwareMetrics.samples[.memoryUsage] = .init(value: 82, unit: .percent,
                                                                sampledAt: now, source: .mach, availability: .measured)
-        sources.hardwareMetrics.memoryPressure = .init(level: .normal, sampledAt: now.addingTimeInterval(-9))
+        sources.hardwareMetrics.memoryPressure = .init(level: .normal, percent: nil, sampledAt: now.addingTimeInterval(-9))
         let inputs = IconPresentationInputs(snapshot: snapshot(), audioIcon: nil, sources: sources,
                                             bottomIndicatorSource: .metric, bottomIndicatorMetric: .memoryPressure,
                                             bottomIndicatorStyle: .arc)
