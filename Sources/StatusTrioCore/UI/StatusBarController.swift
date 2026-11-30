@@ -223,6 +223,16 @@ final class StatusBarController: NSObject {
     var isMenuBarVisible: Bool { isStatusItemVisible }
     private var accessibilityKey: StatusBarAccessibilityKey?
     private var latestIconOutput: IconPresentationOutput
+    /// While every display is asleep the status item is not visible; AppKit
+    /// snapshots and icon rasterization would be pure idle work. Wake
+    /// re-renders immediately, and a settings change during display sleep is
+    /// picked up by that same wake render.
+    private var isDisplayAsleep = false
+    /// Bounds how long a missed display-wake notification can freeze the icon:
+    /// while asleep, at most one render per minute still runs.
+    private var lastAsleepRenderAt: Date?
+    private static let asleepRenderInterval: TimeInterval = 60
+    private var displayAsleepCancellable: AnyCancellable?
     private var popoverDismissMonitor: Any?
     private var volumeScrollMonitor: Any?
     private var volumeScrollAdjustment = PopupVolumeScrollAdjustment()
@@ -356,6 +366,16 @@ final class StatusBarController: NSObject {
         observeApplicationFocusChanges()
         observeAppWindowFrontmostChanges()
         observeAppearanceChanges()
+        displayAsleepCancellable = store.$isDisplayAsleep
+            .removeDuplicates()
+            .sink { [weak self] isAsleep in
+                guard let self else { return }
+                isDisplayAsleep = isAsleep
+                if !isAsleep {
+                    renderCoalescer.cancel()
+                    renderLatestScene()
+                }
+            }
         scheduleInitialRender()
 
         iconPresentationCancellable = iconPresentation.$output
@@ -959,6 +979,7 @@ final class StatusBarController: NSObject {
             // Escape in the detail window ends the detail page, not the group,
             // and returns focus to the summary it came from.
             self.panelViewModel.showSummaryPage()
+            self.releaseDetailContentIfPresent()
             if self.popover.isShown { self.popover.makeKey() }
         }
         popover.onUnhandledEscape = { [weak self] in
@@ -1014,11 +1035,13 @@ final class StatusBarController: NSObject {
     private func syncDetailPresentation(enabled delivered: Bool? = nil) {
         guard popover.isShown else {
             detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
             return
         }
         if panelViewModel.isInstanceDetailOnly {
             panelViewModel.setDetailPresentation(.inline)
             detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
             return
         }
         let alongside = Self.detailAlongsidePreference(
@@ -1037,6 +1060,7 @@ final class StatusBarController: NSObject {
         case .hidden, .inline:
             panelViewModel.setDetailPresentation(.inline)
             detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
         case let .alongside(placement):
             panelViewModel.setDetailPresentation(.alongside)
             installDetailContentIfNeeded()
@@ -2067,9 +2091,22 @@ final class StatusBarController: NSObject {
         }
         panelViewModel.stop()
         panelViewModel.releaseInactivePresentationState()
+        releaseDetailContentIfPresent()
         if endedContentOwnership {
             onPopoverContentReleased?()
         }
+    }
+
+    /// Releases the attached detail window's SwiftUI root while it is hidden.
+    ///
+    /// The detail window is built lazily and shares `panelViewModel`, so leaving
+    /// its hosting view installed keeps a second SwiftUI hierarchy observing
+    /// every hardware and status update — a hidden view graph that costs both
+    /// memory and idle CPU. Reopening rebuilds it through
+    /// `installDetailContentIfNeeded`.
+    private func releaseDetailContentIfPresent() {
+        guard !detailPanel.isShown, detailPanel.contentViewController != nil else { return }
+        detailPanel.contentViewController = nil
     }
 
     /// The backing scale a menu-bar raster should be drawn at, plus whether
@@ -2376,13 +2413,12 @@ final class StatusBarController: NSObject {
         in context: PresentationContext
     ) {
         animationLayerPresenter.clear()
-        guard let image = StatusIconRenderer.image(
+        guard let image = StatusIconRenderer.menuBarImage(
             scene: context.scene,
             size: context.iconSize,
             scale: context.backingScale,
             appearance: context.appearance,
-            phase: phase,
-            supersample: 2
+            phase: phase
         ) else {
             return
         }
@@ -2404,6 +2440,16 @@ final class StatusBarController: NSObject {
     /// one cached render, so the newest state wins over a redraw that is still
     /// waiting out the coalescing interval.
     private func renderLatestScene() {
+        if isDisplayAsleep {
+            let now = Date()
+            if let lastAsleepRenderAt,
+               now.timeIntervalSince(lastAsleepRenderAt) < Self.asleepRenderInterval {
+                return
+            }
+            lastAsleepRenderAt = now
+        } else {
+            lastAsleepRenderAt = nil
+        }
         presentMenuBar(phase: currentChargingEffectPhase)
     }
 

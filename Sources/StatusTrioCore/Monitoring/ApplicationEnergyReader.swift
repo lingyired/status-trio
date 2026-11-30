@@ -62,6 +62,7 @@ final class ApplicationEnergyReader: ApplicationEnergyReading, @unchecked Sendab
     }
 
     private func readProcesses(applications: [ProcessApplication]) -> [ProcessEnergySample] {
+        let applicationIndex = ProcessApplicationIndex(applications: applications)
         let bytes = proc_listpids(UInt32(PROC_UID_ONLY), getuid(), nil, 0)
         guard bytes > 0 else { return [] }
         let capacity = min(Int(bytes) / MemoryLayout<pid_t>.stride + 64, 16_384)
@@ -103,9 +104,8 @@ final class ApplicationEnergyReader: ApplicationEnergyReading, @unchecked Sendab
             }
             guard let cpuNanoseconds else { continue }
 
-            let resolution = ProcessAppResolver.resolve(
+            let resolution = applicationIndex.resolve(
                 metadata,
-                applications: applications,
                 parentMetadata: { [weak self] parentPID in
                     self?.metadata(for: parentPID, fallbackName: "")
                 }
@@ -124,6 +124,7 @@ final class ApplicationEnergyReader: ApplicationEnergyReading, @unchecked Sendab
     }
 
     private func readGPUClientSamples(applications: [ProcessApplication]) -> [GPUClientSample] {
+        let applicationIndex = ProcessApplicationIndex(applications: applications)
         switch gpuClientReader.read() {
         case .unsupported, .failed:
             return []
@@ -131,9 +132,8 @@ final class ApplicationEnergyReader: ApplicationEnergyReading, @unchecked Sendab
             return rawClients.map { client in
                 let metadata = client.pid.flatMap { metadata(for: $0, fallbackName: client.name) }
                 let resolution = metadata.map {
-                    ProcessAppResolver.resolve(
+                    applicationIndex.resolve(
                         $0,
-                        applications: applications,
                         parentMetadata: { [weak self] parentPID in
                             self?.metadata(for: parentPID, fallbackName: "")
                         }

@@ -23,7 +23,26 @@ enum SymbolFallback {
         return candidates.first(where: isAvailable) ?? candidates.last ?? "questionmark.circle"
     }
 
+    /// SF Symbol availability is fixed for the lifetime of the process, but
+    /// resolving a name creates an `NSImage` and parses its symbol data. The
+    /// icon pipeline asks the same handful of names on every presentation, so
+    /// the answer is memoized. `NSCache` keeps the cache thread-safe because
+    /// renderers and settings previews can both reach it.
+    /// `NSCache` is documented as thread-safe; the compiler cannot infer that
+    /// for a static stored property, so the safety annotation is explicit.
+    nonisolated(unsafe) private static let availabilityCache: NSCache<NSString, NSNumber> = {
+        let cache = NSCache<NSString, NSNumber>()
+        cache.countLimit = 256
+        return cache
+    }()
+
     static func isAvailable(_ name: String) -> Bool {
-        NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        let key = name as NSString
+        if let cached = availabilityCache.object(forKey: key) {
+            return cached.boolValue
+        }
+        let available = NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        availabilityCache.setObject(NSNumber(value: available), forKey: key)
+        return available
     }
 }

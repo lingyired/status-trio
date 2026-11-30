@@ -841,14 +841,13 @@ extension StatusIconRenderer {
         appearance: NSAppearance?
     ) -> NSImage? {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
-        guard let image = image(
+        guard let image = rasterizedMenuBarImage(
             scene: scene,
             size: size,
             scale: scale,
             appearance: appearance,
             phase: nil,
-            regions: scene.templateRegions,
-            supersample: 2
+            regions: scene.templateRegions
         ) else {
             return nil
         }
@@ -894,18 +893,53 @@ extension StatusIconRenderer {
         phase: ChargingEffectPhase? = nil,
         regions: IconSceneRegion = .all
     ) -> NSImage? {
-        guard let image = image(
+        guard let image = rasterizedMenuBarImage(
             scene: scene,
             size: size,
             scale: scale,
             appearance: appearance,
             phase: phase,
-            regions: regions,
-            supersample: 2
+            regions: regions
         ) else {
             return nil
         }
         return menuBarTemplateAdjusted(image, scene: scene, regions: regions)
+    }
+
+    /// Rasterizes the requested menu-bar primitives into an eagerly drawn
+    /// `NSImage` instead of the lazily drawn handler image that `image(...)`
+    /// returns.
+    ///
+    /// AppKit snapshots a status item's button through
+    /// `CGImageForProposedRect:`, and a drawing-handler `NSImage` re-runs the
+    /// whole Core Graphics render (including SF Symbol vector resolution) on
+    /// every snapshot. The menu bar re-renders only when the scene or the
+    /// button's effective appearance changes, so paying that cost once per
+    /// presentation instead of once per snapshot removes a continuous idle CPU
+    /// drain without changing what is drawn.
+    private static func rasterizedMenuBarImage(
+        scene: IconSceneState,
+        size: CGFloat,
+        scale: CGFloat,
+        appearance: NSAppearance?,
+        phase: ChargingEffectPhase?,
+        regions: IconSceneRegion
+    ) -> NSImage? {
+        guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
+        guard let cgImage = render(
+            scene: scene,
+            environment: renderEnvironment(
+                size: size,
+                scale: scale,
+                appearance: appearance,
+                supersample: 2
+            ),
+            phase: phase,
+            regions: regions
+        ) else {
+            return nil
+        }
+        return NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
     }
 
     /// Applies the menu bar's template rule to an already-rendered image. The
@@ -929,15 +963,16 @@ extension StatusIconRenderer {
         phase: ChargingEffectPhase,
         regions: IconSceneRegion = .all
     ) -> NSImage? {
-        guard let cgImage = render(
+        guard let image = rasterizedMenuBarImage(
             scene: scene,
-            environment: renderEnvironment(size: size, scale: scale, appearance: appearance, supersample: 2),
+            size: size,
+            scale: scale,
+            appearance: appearance,
             phase: phase,
             regions: regions
         ) else {
             return nil
         }
-        let image = NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
         return menuBarTemplateAdjusted(image, scene: scene, regions: regions)
     }
 
@@ -1625,7 +1660,7 @@ extension StatusIconRenderer {
     }
 
     private static func availableSymbol(_ name: String) -> Bool {
-        NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        SymbolFallback.isAvailable(name)
     }
 
     private static func drawSceneFooter(

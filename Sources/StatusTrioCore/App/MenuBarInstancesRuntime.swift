@@ -37,6 +37,12 @@ final class MenuBarInstancesRuntime: NSObject {
         var scale: CGFloat
     }
     private var renderScheduled = false
+    /// Rendering a menu-bar item while every display is asleep only creates
+    /// AppKit snapshots nobody can see. Skip those renders but keep a bounded
+    /// safety refresh in case a display-wake notification is missed.
+    private var isDisplayAsleep = false
+    private var lastAsleepRenderAt: Date?
+    private static let asleepRenderInterval: TimeInterval = 60
     private var trackedButtons = Set<ObjectIdentifier>()
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
@@ -100,6 +106,20 @@ final class MenuBarInstancesRuntime: NSObject {
             .sink { [weak self] status in
                 self?.latestStatus = status
                 self?.scheduleRender()
+            }
+            .store(in: &cancellables)
+
+        store.$isDisplayAsleep
+            .removeDuplicates()
+            .sink { [weak self] isAsleep in
+                guard let self else { return }
+                isDisplayAsleep = isAsleep
+                if isAsleep {
+                    lastAsleepRenderAt = Date()
+                } else {
+                    lastAsleepRenderAt = nil
+                    scheduleRender()
+                }
             }
             .store(in: &cancellables)
 
@@ -190,6 +210,14 @@ final class MenuBarInstancesRuntime: NSObject {
     /// Coalesce bursts from the hardware, status and power publishers into one
     /// render pass per run loop.
     private func scheduleRender() {
+        if isDisplayAsleep {
+            let now = Date()
+            if let lastAsleepRenderAt,
+               now.timeIntervalSince(lastAsleepRenderAt) < Self.asleepRenderInterval {
+                return
+            }
+            lastAsleepRenderAt = now
+        }
         guard !renderScheduled else { return }
         renderScheduled = true
         DispatchQueue.main.async { [weak self] in
