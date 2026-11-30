@@ -2,7 +2,7 @@
 
 2026-11-30
 分支：`feat/data-collection-settings`
-状态：设计修订 3（已吸收 Review 2）
+状态：设计修订 4（Review 4 + 后台归属决策 A）
 
 ## 0. 摘要
 
@@ -54,6 +54,20 @@ Review 2 的 P0/P1 主要补边界，不是推翻架构；本版做了以下修�
 - Sample 改为 per-metric 时间戳、availability、quality；Job 级错误与 Metric 级失败分开。
 - 明确 Preset 的“未参与”和“值不匹配”语义。
 - 补齐 Semantic/Core Adapter、pluginExtensions 中的 cadence、History 职责拆分、Registry 原子提交。
+
+## 1.2 修订 4：Review 4 与决策
+
+已确认 **后台绿点采用方案 A：配置归属**。只要菜单栏/图标/Dock/后台历史配置上会用该 Job，就亮绿，不要求当前有运行时 Demand；运行时未激活不改变绿点。
+
+Review 4 的 P0 决策：
+
+- Metric 只由 Job Descriptor 声明；Registry 从 Job 构建全局 `metric -> owner job` 索引，不再维护第二份定义。
+- 注册有效性与运行时可调度性分开：Phase 1/2 允许 legacy adapter Job 没有通用 Reader；Phase 3 才要求可调度 Job 绑定 Reader。
+- 新增 `CollectionSettingsSnapshotProvider`，静态 Usage 只从它取快照，不直接读取多个 SettingsStore 字段。
+- 新增 `CollectionDemandManager` 统一管理 demand token 的生命周期和释放。
+- 新增 `CollectionCadenceResolver` 统一处理越界、类型错误、未知 Job 和固定值。
+- 静态 Presentation 不包含权限/失败状态；`permissionRequired`、`failed` 只由运行时 `CollectionJobUIState` 提供。
+- Phase 1A/1B 已批准；Phase 2–4 不随本次批准。
 
 ## 2. 为什么现在要改
 
@@ -205,9 +219,8 @@ enum CollectionSettingsVisibility: Sendable {
 enum CollectionSettingsStatus: Sendable {
     case none
     case onDemand
-    case permissionRequired(String)
     case disabledBySetting(CollectionSettingKey)
-    case failed
+    // 权限/失败是运行时状态，不放在静态 descriptor。
 }
 
 /// Host 运行时状态；页面按 descriptor 的顺序和可见性渲染，再叠加这里的当前状态。
@@ -408,6 +421,35 @@ Cadence 选择顺序：
 3. `.single`：忽略前台/后台 context，返回 single 值。
 4. `.dual`：按 §5.4 的前后台规则选择。
 
+### 5.4.1 Cadence Resolver
+
+```swift
+@MainActor
+protocol CollectionCadenceResolving {
+    func resolve(
+        jobID: CollectionJobID,
+        key: CollectionCadenceKey,
+        snapshot: CollectionSettingsSnapshot
+    ) -> Result<Int, CollectionCadenceResolutionError>
+}
+
+enum CollectionCadenceResolutionError: Error, Sendable {
+    case unknownJob(CollectionJobID)
+    case unknownKey(CollectionJobID, CollectionCadenceKey)
+    case wrongValueType(CollectionJobID, CollectionCadenceKey)
+    case outOfRange(CollectionJobID, CollectionCadenceKey, Int, ClosedRange<Int>)
+}
+```
+
+统一规则：
+
+- `.fixed` 不查询 Store，直接返回固定值；对 fixed 写 key 返回 `.unknownKey`。
+- 未知 Job/Key 返回错误，设置页隐藏该行，运行时不为它创建 Job。
+- 类型错误返回错误并使用 descriptor 默认值；记录诊断，不崩溃。
+- 越界返回错误并 clamp 到范围后使用；记录诊断。
+- 设置页显示和运行时调度共用同一个 Resolver，避免两边规则不同。
+- Phase 1 可先用现有 typed accessor 实现 Resolver；Phase 2 接入通用 Store。
+
 ### 5.5 静态 Usage
 
 ```swift
@@ -512,6 +554,21 @@ struct BuiltinCollectionSettingsSnapshot: Sendable {
 
 它是只读投影，不包含运行时 demand。插件必须通过自己的 Surface/setting 注册把状态投影进 snapshot；Host 不扫描插件 UI 树。
 
+```swift
+@MainActor
+protocol CollectionSettingsSnapshotProviding {
+    func snapshot() -> CollectionSettingsSnapshot
+}
+```
+
+规则：
+
+- Registry 和静态 Usage 只依赖这个 provider，不直接读 `SettingsStore`、`HardwareMetricsService` 或菜单栏运行时。
+- Phase 1 提供 `LegacySettingsSnapshotProvider`，从现有 settings/hardware 状态组装快照。
+- 插件贡献通过 `CollectionPlugin` 注册的 setting/surface 投影进入快照；Host 不扫描插件 UI 树。
+- Snapshot 是值类型，可在主线程外只读传递；生成在主线程完成。
+
+
 菜单栏/图标/Dock 不能用“任意一个菜单栏实例存在”这种粗粒度布尔值判断。它们按 `ownerConfigured` / `surfaceConfigured` 注册具体 Owner；例如只有菜单栏 CPU 实例时才点亮 CPU 的后台归属。
 
 ### 5.6 运行时 Demand Lease
@@ -556,19 +613,47 @@ protocol CollectionDemandLeasing {
 - 前后台选择只看 lease 的 context 集合，不看 Usage。
 - 测试必须覆盖：重复 acquire、只取消其中一个、取消最后一个、metrics 变更、scope 异常退出。
 
+### 5.6.1 Demand Manager
+
+```swift
+@MainActor
+protocol CollectionDemandManaging {
+    func acquire(
+        ownerID: CollectionOwnerID,
+        jobID: CollectionJobID,
+        context: CollectionSamplingContext,
+        metrics: Set<CollectionMetricID>,
+        reason: String
+    ) -> CollectionDemandToken
+    func release(_ token: CollectionDemandToken)
+}
+```
+
+规则：
+
+- Manager 是 token 的唯一 owner；调用方只持有 token，不直接改 Demand 集合。
+- `release` 幂等；未知/已释放 token 只记录，不崩溃。
+- Manager 负责按 Job/Context 汇总 metrics、触发 Host 重排、清理最后一个 token 后的暂停。
+- `CollectionDemandLease` 是 Manager 的 RAII/scope 包装；不自己实现计数。
+- Phase 1 现有 `begin/end` 通过 adapter 调用 Manager；不改变采集行为。
+
 ### 5.7 CollectionRegistry
 
 ```swift
 struct CollectionRegistryDraft {
     var jobs: [CollectionJobDescriptor]
-    var metrics: [CollectionMetricDescriptor]
     var usages: [CollectionUsageDescriptor]
+}
+
+struct CollectionMetricOwnership: Sendable {
+    let metric: CollectionMetricDescriptor
+    let jobID: CollectionJobID
 }
 
 @MainActor
 final class CollectionRegistry {
     private(set) var jobs: [CollectionJobDescriptor]
-    private(set) var metrics: [CollectionMetricDescriptor]
+    private(set) var metrics: [CollectionMetricID: CollectionMetricOwnership]
     private(set) var usages: [CollectionUsageDescriptor]
 
     func stage(plugin: CollectionPlugin) throws -> CollectionRegistryDraft
@@ -591,7 +676,7 @@ final class CollectionRegistry {
 4. Usage 的 Job 存在；同一 owner/job/context 不重复。
 5. `.single` 不产生前后台双 key；`.fixed` 不产生可写 key。
 6. 每个可编辑 Job 有 transfer 决策和 semantic 决策。
-7. Provider 存在，版本兼容；没有 Provider 的 Job 不能进入可调度状态。
+7. Phase 1/2 注册不要求 Reader；Phase 3 的运行时要求每个可调度 Job 绑定一个 Reader。Provider 版本兼容只对已绑定的 Reader 校验。
 8. 插件失败只禁用该插件，不影响内置 Job。
 9. 插件 Usage Predicate 引用的 setting/surface key 必须由同一插件声明并通过授权；跨插件或未知 key 拒绝。
 
@@ -777,7 +862,7 @@ struct CollectionCadenceStorageKey: Hashable, Sendable {
 - `.fixed`：固定说明，无滑杆。
 - 标题、符号、范围、默认值、可见性来自 descriptor。
 - `presentation.visibility` 决定是否出现：永远、某个设置开启、某个 Surface 已配置。
-- `presentation.status` 提供静态状态（按需、权限、被设置关闭、失败）；Host 再叠加 `CollectionJobUIState` 的动态状态。
+- `presentation.status` 只提供静态状态（按需、被设置关闭）；权限、暂停、失败只由 `CollectionJobUIState` 提供。
 - 动态状态只影响说明/禁用，不改变静态 Usage 的绿点归属。
 - 新增行不改页面 switch；只注册 descriptor。
 
@@ -808,6 +893,12 @@ enum CollectionActivationPolicy: Sendable {
 - `.systemFallback`：systemStatus 常驻兜底。
 
 这些策略只控制“何时可以采”，不能把固定/常驻项误当成可暂停 Job。设置页可以显示策略说明，但不重新引入实时运行状态。
+
+### 6.3.1 本地化回退
+
+- 内置 `LocalizedText.key` 解析不到时回退当前语言 key，再回退英文，再显示 key。
+- 插件 `bundleID` 缺失或 key 缺失时显示插件名 + key，不崩溃。
+- Usage 条件诊断中的 key 属于内部日志，不直接展示给用户。
 
 ### 6.4 UI 刷新与历史
 
@@ -883,7 +974,7 @@ Semantic/Core 的边界是 **Collection 局部 Adapter**，不是重写全局 Se
 | 3 | descriptor、reader adapter、usage；runtime 端到端 | 内置/Fake Plugin |
 | 4 | 同上 | 外部插件 |
 
-本次只请求批准 **Phase 1A / 1B**。Phase 2–4 的接口和边界保留在设计里，但实现前要各自再评审，避免“设计一次批准、实现一路放行”。
+**批准范围：Phase 1A / 1B。** 用户已确认后台绿点采用方案 A（配置归属）。Phase 2–4 的接口和边界保留在设计里，但实现前要各自再评审。
 
 ### Phase 1A：Registry + 静态 Usage
 
