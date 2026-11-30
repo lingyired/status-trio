@@ -73,6 +73,12 @@ final class CollectionPluginRuntime {
     private(set) var lastError: [CollectionJobID: String] = [:]
     let demands = CollectionPluginDemandRegistry()
 
+    var registeredJobIDs: [CollectionJobID] { Array(entries.keys).sorted { $0.rawValue < $1.rawValue } }
+
+    func descriptor(for jobID: CollectionJobID) -> CollectionPluginJobDescriptor? {
+        entries[jobID]?.descriptor
+    }
+
     func register(_ plugin: any CollectionPlugin) throws {
         for job in plugin.jobs {
             guard entries[job.id] == nil else {
@@ -165,5 +171,40 @@ final class CollectionPluginDemandRegistry {
 
     func hasDemand(for jobID: CollectionJobID) -> Bool {
         tokens[jobID]?.isEmpty == false
+    }
+}
+
+
+@MainActor
+final class CollectionPluginScheduler {
+    let runtime: CollectionPluginRuntime
+    private var lastRead: [CollectionJobID: Date] = [:]
+
+    init(runtime: CollectionPluginRuntime) {
+        self.runtime = runtime
+    }
+
+    /// One deterministic host tick. Production can call this from the shared
+    /// scheduler; tests call it with an explicit clock.
+    @discardableResult
+    func tick(now: Date = Date()) async -> [CollectionJobID] {
+        var read: [CollectionJobID] = []
+        for jobID in runtime.registeredJobIDs {
+            guard runtime.demands.hasDemand(for: jobID),
+                  let descriptor = runtime.descriptor(for: jobID)
+            else { continue }
+            if let last = lastRead[jobID],
+               now.timeIntervalSince(last) < Double(descriptor.minimumIntervalSeconds) {
+                continue
+            }
+            do {
+                _ = try await runtime.read(jobID, now: now)
+                lastRead[jobID] = now
+                read.append(jobID)
+            } catch {
+                lastRead[jobID] = now
+            }
+        }
+        return read
     }
 }

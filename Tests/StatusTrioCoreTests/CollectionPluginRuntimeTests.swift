@@ -21,6 +21,27 @@ final class CollectionPluginRuntimeTests: XCTestCase {
         XCTAssertNil(released)
     }
 
+    func testSchedulerRespectsDemandAndMinimumInterval() async throws {
+        let runtime = CollectionPluginRuntime()
+        try runtime.register(FakeCollectionPlugin())
+        let jobID = CollectionJobID("builtin.test.fake.value")
+        let scheduler = CollectionPluginScheduler(runtime: runtime)
+        let start = Date(timeIntervalSince1970: 100)
+
+        let noDemand = try await scheduler.tick(now: start)
+        XCTAssertTrue(noDemand.isEmpty)
+        let token = runtime.demands.acquire(jobID)
+        let first = try await scheduler.tick(now: start)
+        XCTAssertEqual(first, [jobID])
+        let tooSoon = try await scheduler.tick(now: start.addingTimeInterval(0.5))
+        XCTAssertTrue(tooSoon.isEmpty)
+        let due = try await scheduler.tick(now: start.addingTimeInterval(2))
+        XCTAssertEqual(due, [jobID])
+        runtime.demands.release(token, for: jobID)
+        let released = try await scheduler.tick(now: start.addingTimeInterval(10))
+        XCTAssertTrue(released.isEmpty)
+    }
+
     func testDuplicateRegistrationAndUnknownJobAreRejected() async throws {
         let runtime = CollectionPluginRuntime()
         try runtime.register(FakeCollectionPlugin())

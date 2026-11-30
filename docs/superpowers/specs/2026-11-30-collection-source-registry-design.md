@@ -1128,7 +1128,7 @@ Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descript
 ### Phase 3
 
 - 新增通用 Metric Sample、Reader、Sample Store、Demand token 和 `CollectionPluginRuntime`。
-- Fake Plugin 测试覆盖注册 → Demand → 读取 → Sample。
+- Fake Plugin 测试覆盖注册 → Demand → 读取 → Sample；`CollectionPluginScheduler` 覆盖最小间隔和 demand 释放。
 - 尚未把现有 `HardwareMetricsService` 迁移成通用 runtime；硬件仍走原调度器。
 
 ### Phase 4
