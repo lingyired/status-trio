@@ -51,7 +51,7 @@
       "innerPadding" : 0,
       "isEnabled" : true,
       "layoutMode" : "doubleLine",
-      "minimumWidth" : 54,
+      "minimumWidth" : 56,
       "name" : "网络",
       "outerMargin" : 4,
       "rightClick" : {
