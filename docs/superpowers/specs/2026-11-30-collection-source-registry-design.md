@@ -857,9 +857,9 @@ struct CollectionCadenceStorageKey: Hashable, Sendable {
 
 - 按 `presentation.order` / `group` 排序渲染。
 - `.dual`：现有三列表格。
-- `.single`：单滑杆行。
+- `.single`：单下拉行。
 - `.powerState`：电池/电源两行。
-- `.fixed`：固定说明，无滑杆。
+- `.fixed`：固定说明，无下拉。
 - 标题、符号、范围、默认值、可见性来自 descriptor。
 - `presentation.visibility` 决定是否出现：永远、某个设置开启、某个 Surface 已配置。
 - `presentation.status` 只提供静态状态（按需、被设置关闭）；权限、暂停、失败只由 `CollectionJobUIState` 提供。

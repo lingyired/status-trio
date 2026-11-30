@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | 硬件六组 | 设置 → 监控 → 采样 | 1–8 秒，只作用于面板和后台；图标/菜单栏按代码地板（CPU 2s、网络/磁盘 1s、温度 4s）走 |
 | 系统状态兜底轮询 | 设置 → 通用 → 状态检查 | 电池/电源两档 5–60 秒，一个定时器管电池、Wi-Fi、蓝牙、音量等 |
-| 应用能耗 | 设置 → 电池 → 高耗能 App | 后台用滑杆 10–60 秒；页面打开时写死 5 秒 |
+| 应用能耗 | 设置 → 电池 → 高耗能 App | 后台用下拉 10–60 秒；页面打开时写死 5 秒 |
 | 电池详情 | 无设置 | 写死 2 秒（显示功率流）/15 秒 |
 
 ### 1.2 这带来四个问题
@@ -122,8 +122,8 @@
 | `diskCapacity` | 磁盘容量 | `diskUsedBytes`、`diskFreeBytes`、外置容量 | `statfs` | 15s | 10、15、30、60、120、300 | 图标、菜单栏、详情 |
 | `temperature` | 温度与风扇 | CPU/GPU/电池温度、风扇转速 | SMC 主路径 + HID 回退 | 4s | 4–8、10、15、30 | 图标、菜单栏、面板、详情 |
 | `topApps` | 高占用应用列表 | 详情页 Top 应用 | 进程扫描（按需） | 偏好 4s | 1–20（偏好） | 硬件详情 |
-| `systemStatus` | 系统状态 | 电池、Wi-Fi、蓝牙、音量等 | 常驻兜底轮询 + 系统事件 | 电池 15s / 电源 15s | 5–60（滑杆） | 图标、菜单栏、面板 |
-| `appEnergy` | 应用能耗后台记录 | 能耗排行 | 进程能耗扫描 | 后台 10s | 10–60（滑杆） | 电池页、后台记录 |
+| `systemStatus` | 系统状态 | 电池、Wi-Fi、蓝牙、音量等 | 常驻兜底轮询 + 系统事件 | 电池 15s / 电源 15s | 5–60（下拉） | 图标、菜单栏、面板 |
+| `appEnergy` | 应用能耗后台记录 | 能耗排行 | 进程能耗扫描 | 后台 10s | 10–60（下拉） | 电池页、后台记录 |
 | `batteryDetails` | 电池详情与功率流 | 电池详情、功率流 | IOPS（按需） | 2s / 15s（可见时） | 固定 | 电池页 |
 
 补充：
@@ -170,7 +170,7 @@ enum SamplingPolicy
 
 enum CadenceControl
   .picker(options: [Int])
-  .slider(range: ClosedRange<Int>, step: Int)
+  .menu(range: ClosedRange<Int>, step: Int)
 
 enum DisplaySpec
   .singleValue
@@ -378,12 +378,12 @@ enum DisplaySpec
 ### 7.3 行的结构
 
 - 左：26pt 彩色图标（每个采集器一个固定色/符号）+ 标题。
-- 中：前台频率列（归属圆点 + 滑杆 + 秒数）。
-- 右：后台频率列（归属圆点 + 滑杆 + 秒数）。
+- 中：前台频率列（归属圆点 + 下拉 + 秒数）。
+- 右：后台频率列（归属圆点 + 下拉 + 秒数）。
 - 圆点明细（popover）：前台列出实际位置，例如「CPU 圆环」「摘要行 下载」「CPU 详情页」；后台列出菜单栏、应用图标、Dock、后台历史。**不显示实时频率或最近样本**——这里只回答“谁拥有这个数据源”。
 - 圆点：
   - 绿色：该类使用方存在；灰色：不存在。只表达归属，不表达当前是否正在采集。
-  - 温度监控关闭时该行的圆点灰、滑杆禁用；按需/关闭的行保留固定说明。
+  - 温度监控关闭时该行的圆点灰、下拉禁用；按需/关闭的行保留固定说明。
   - 按需：蓝色 `按需` 徽标；有频率控件的仍可调（高占用应用列表，标注为“偏好”），没有控件的显示固定说明（电池详情）。
   - 后台记录：应用能耗后台记录在开关打开时显示 `后台记录`，关闭时显示 `已关闭`。
   - 已关闭：灰色徽标；温度总开关关闭、高占用应用/应用能耗开关关闭时使用，频率控件灰显但保留值。
@@ -626,9 +626,9 @@ enum DisplaySpec
 - **系统状态拆细**：保持一个兜底轮询；如果以后要为每个状态源单独设频率，需要新的定时器模型，另开设计。
 - **应用能耗前台节奏**：保持 5 秒固定；如果用户需要调节，再加第二个数字前先解决“一行两个频率”的表达问题。
 
-## 2026-11-29 amendment: sliders and UI throttle
+## 2026-11-29 amendment: cadence controls and UI throttle
 
-- Every cadence control is a slider, not a menu. Collector ranges stay
+- Cadence controls are menu pickers, not sliders. Collector ranges stay
   independent (CPU/GPU/memory 2–20 s, network/disk 1–20 s, disk capacity
   10–300 s, temperature 4–20 s, top apps 1–20 s, system status 5–60 s, app
   energy 10–60 s), as is the 1–5 minute history window; stored/imported values

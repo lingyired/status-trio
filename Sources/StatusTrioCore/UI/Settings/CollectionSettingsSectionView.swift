@@ -257,55 +257,32 @@ struct CollectionSettingsSectionView: View {
             .background(tint.opacity(0.14), in: Capsule())
     }
 
-    /// Shared slider + value label for every non-hardware cadence row.
-    private func cadenceSlider(
-        value: Binding<Double>,
-        range: ClosedRange<Double>,
+    /// Shared menu picker for every non-hardware cadence row. A menu makes
+    /// the selected value explicit even though the ranges differ per job.
+    private func cadencePicker(
+        value: Binding<Int>,
+        range: ClosedRange<Int>,
         label: String,
-        step: Double = 1,
-        disabled: Bool = false
+        unit: LocalizationKey = .settingsRefreshIntervalValue,
+        step: Int = 1,
+        disabled: Bool = false,
+        width: CGFloat = 120
     ) -> some View {
-        HStack(spacing: 8) {
-            // No `step:` here: discrete steps draw the dotted tick track on
-            // macOS. Quantize in the setter instead so the track stays clean.
-            Slider(
-                value: Binding(
-                    get: { value.wrappedValue },
-                    set: { value.wrappedValue = ($0 / step).rounded() * step }
-                ),
-                in: range
-            )
-            .frame(width: 120)
-            .controlSize(.small)
-            .disabled(disabled)
-            .help(localization.format(
-                .collectionSliderRangeFormat,
-                Int(range.lowerBound),
-                Int(range.upperBound)
-            ))
-            .accessibilityLabel(label)
-            .accessibilityValue(
-                localization.format(
-                    .settingsRefreshIntervalValue,
-                    Int(value.wrappedValue.rounded())
-                )
-            )
-
-            Text(localization.format(
-                .settingsRefreshIntervalValue,
-                Int(value.wrappedValue.rounded())
-            ))
-            .font(.system(size: 12, design: .monospaced))
-            .foregroundStyle(.secondary)
-            .frame(width: 46, alignment: .trailing)
-        }
+        CollectionCadenceMenuPicker(
+            value: value,
+            range: range,
+            label: label,
+            unit: unit,
+            step: step,
+            disabled: disabled,
+            width: width
+        )
     }
 
     private var systemGroup: some View {
         let job = registry.job(for: .systemStatus)
         let systemCollector = job?.collector ?? .systemStatus
-        let range = Double(systemCollector.cadenceRange.lowerBound)
-            ... Double(systemCollector.cadenceRange.upperBound)
+        let range = systemCollector.cadenceRange
         return SettingsGroup(
             localization.string(job?.titleKey ?? .collectionGroupSystem),
             footnote: localization.string(.collectionNoteSystem)
@@ -313,7 +290,10 @@ struct CollectionSettingsSectionView: View {
             systemRow(
                 title: localization.string(.settingsRefreshIntervalOnBattery),
                 subtitle: localization.string(.settingsRefreshIntervalDescription),
-                value: $store.refreshIntervalOnBatterySeconds,
+                value: Binding(
+                    get: { Int(store.refreshIntervalOnBatterySeconds.rounded()) },
+                    set: { store.refreshIntervalOnBatterySeconds = Double($0) }
+                ),
                 range: range,
                 isActive: !isConnectedToPower
             )
@@ -321,7 +301,10 @@ struct CollectionSettingsSectionView: View {
             systemRow(
                 title: localization.string(.settingsRefreshIntervalOnPower),
                 subtitle: nil,
-                value: $store.refreshIntervalOnPowerSeconds,
+                value: Binding(
+                    get: { Int(store.refreshIntervalOnPowerSeconds.rounded()) },
+                    set: { store.refreshIntervalOnPowerSeconds = Double($0) }
+                ),
                 range: range,
                 isActive: isConnectedToPower
             )
@@ -334,8 +317,8 @@ struct CollectionSettingsSectionView: View {
 
     private func systemRow(title: String,
                            subtitle: String?,
-                           value: Binding<Double>,
-                           range: ClosedRange<Double>,
+                           value: Binding<Int>,
+                           range: ClosedRange<Int>,
                            isActive: Bool) -> some View {
         SettingsRow(
             "arrow.clockwise",
@@ -347,11 +330,8 @@ struct CollectionSettingsSectionView: View {
                 if isActive {
                     badgeView(.collectionSystemCurrent, tint: .green)
                 }
-                cadenceSlider(
-                    value: Binding(
-                        get: { value.wrappedValue },
-                        set: { value.wrappedValue = $0.rounded() }
-                    ),
+                cadencePicker(
+                    value: value,
                     range: range,
                     label: title
                 )
@@ -387,12 +367,9 @@ struct CollectionSettingsSectionView: View {
                     } else {
                         badgeView(.collectionBadgeOnDemand, tint: .blue)
                     }
-                    cadenceSlider(
-                        value: Binding(
-                            get: { Double(store.hardwareTopAppsRefreshSeconds) },
-                            set: { store.hardwareTopAppsRefreshSeconds = Int($0.rounded()) }
-                        ),
-                        range: Double(job.collector.cadenceRange.lowerBound)...Double(job.collector.cadenceRange.upperBound),
+                    cadencePicker(
+                        value: $store.hardwareTopAppsRefreshSeconds,
+                        range: job.collector.cadenceRange,
                         label: localization.string(job.titleKey),
                         disabled: !store.showsHardwareTopApps
                     )
@@ -413,9 +390,12 @@ struct CollectionSettingsSectionView: View {
                     } else {
                         badgeView(.collectionBadgeOnDemand, tint: .blue)
                     }
-                    cadenceSlider(
-                        value: $store.highEnergyAppsRefreshIntervalSeconds,
-                        range: Double(job.collector.cadenceRange.lowerBound)...Double(job.collector.cadenceRange.upperBound),
+                    cadencePicker(
+                        value: Binding(
+                            get: { Int(store.highEnergyAppsRefreshIntervalSeconds.rounded()) },
+                            set: { store.highEnergyAppsRefreshIntervalSeconds = Double($0) }
+                        ),
+                        range: job.collector.cadenceRange,
                         label: localization.string(job.titleKey),
                         step: 5,
                         disabled: !store.showsHighEnergyApps
@@ -437,12 +417,9 @@ struct CollectionSettingsSectionView: View {
                 tint: .blue,
                 title: localization.string(.collectionRowUIRefresh)
             ) {
-                cadenceSlider(
-                    value: Binding(
-                        get: { Double(store.hardwareUIRefreshIntervalSeconds) },
-                        set: { store.hardwareUIRefreshIntervalSeconds = Int($0.rounded()) }
-                    ),
-                    range: Double(SettingsStore.hardwareUIRefreshIntervalRange.lowerBound)...Double(SettingsStore.hardwareUIRefreshIntervalRange.upperBound),
+                cadencePicker(
+                    value: $store.hardwareUIRefreshIntervalSeconds,
+                    range: SettingsStore.hardwareUIRefreshIntervalRange,
                     label: localization.string(.collectionRowUIRefresh)
                 )
             }
@@ -479,30 +456,13 @@ struct CollectionSettingsSectionView: View {
                 title: localization.string(.hardwareMonitorSettingsHistoryWindow),
                 subtitle: localization.string(.hardwareMonitorSettingsHistoryWindowDescription)
             ) {
-                HStack(spacing: 8) {
-                    Slider(
-                        value: Binding(
-                            get: { Double(store.hardwareHistoryWindowMinutes) },
-                            set: { store.hardwareHistoryWindowMinutes = Int($0.rounded()) }
-                        ),
-                        in: Double(SettingsStore.hardwareHistoryWindowOptions.first ?? 1)...Double(SettingsStore.hardwareHistoryWindowOptions.last ?? 5)
-                    )
-                    .frame(width: 120)
-                    .controlSize(.small)
-                    .accessibilityLabel(localization.string(.hardwareMonitorSettingsHistoryWindow))
-                    .accessibilityValue(localization.format(
-                        .hardwareMonitorHistoryWindowMinutes,
-                        store.hardwareHistoryWindowMinutes
-                    ))
-
-                    Text(localization.format(
-                        .hardwareMonitorHistoryWindowMinutes,
-                        store.hardwareHistoryWindowMinutes
-                    ))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 52, alignment: .trailing)
-                }
+                cadencePicker(
+                    value: $store.hardwareHistoryWindowMinutes,
+                    range: (SettingsStore.hardwareHistoryWindowOptions.first ?? 1)
+                        ... (SettingsStore.hardwareHistoryWindowOptions.last ?? 5),
+                    label: localization.string(.hardwareMonitorSettingsHistoryWindow),
+                    unit: .hardwareMonitorHistoryWindowMinutes
+                )
             }
             SettingsDivider()
             SettingsToggleRow(
@@ -544,10 +504,75 @@ private struct CollectionUsageDot: View {
     }
 }
 
+private struct CollectionCadenceMenuPicker: View {
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    let label: String
+    let unit: LocalizationKey
+    var step: Int = 1
+    var disabled: Bool = false
+    var width: CGFloat = 120
+
+    @EnvironmentObject private var localization: Localization
+
+    var body: some View {
+        Picker("", selection: $value) {
+            ForEach(Self.options(in: range, current: value, step: step), id: \.self) { seconds in
+                Text(localization.format(unit, seconds))
+                    .tag(seconds)
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .controlSize(.small)
+        .frame(width: width, alignment: .leading)
+        .disabled(disabled)
+        .help(localization.format(
+            .collectionSliderRangeFormat,
+            range.lowerBound,
+            range.upperBound
+        ))
+        .accessibilityLabel(label)
+        .accessibilityValue(localization.format(unit, value))
+    }
+
+    /// Narrow ranges list every second; wide ranges use a readable stride and
+    /// always include the current value so an old setting never disappears.
+    private static func options(
+        in range: ClosedRange<Int>,
+        current: Int,
+        step: Int
+    ) -> [Int] {
+        let count = range.upperBound - range.lowerBound + 1
+        var values: [Int] = []
+        if step > 1 {
+            var value = range.lowerBound
+            while value <= range.upperBound {
+                values.append(value)
+                value += step
+            }
+        } else if count <= 60 {
+            values = Array(range)
+        } else {
+            var value = range.lowerBound
+            while value <= range.upperBound {
+                values.append(value)
+                value += 10
+            }
+        }
+        if values.last != range.upperBound {
+            values.append(range.upperBound)
+        }
+        if !values.contains(current) {
+            values.append(current)
+        }
+        return Array(Set(values)).sorted()
+    }
+}
+
 private enum HardwareCadenceLayout {
     static let columnWidth: CGFloat = 154
-    static let sliderWidth: CGFloat = 84
-    static let valueWidth: CGFloat = 40
+    static let pickerWidth: CGFloat = 118
     static let dotSize: CGFloat = 8
     static let dotHitSize: CGFloat = 20
 }
@@ -613,32 +638,21 @@ private struct HardwareCadenceRowView: View {
                 usagePopover(isForeground: isForeground)
             }
 
-            Slider(
+            CollectionCadenceMenuPicker(
                 value: Binding(
-                    get: { Double(seconds) },
+                    get: { seconds },
                     set: { store.setHardwareCadenceSeconds(
-                        Int($0.rounded()), for: collector, context: context) }
+                        $0, for: collector, context: context) }
                 ),
-                in: Double(range.lowerBound)...Double(range.upperBound)
+                range: range,
+                label: "\(localization.string(collector.titleKey)) · "
+                    + localization.string(isForeground
+                        ? .collectionForegroundFrequency
+                        : .collectionBackgroundFrequency),
+                unit: .settingsRefreshIntervalValue,
+                disabled: isTemperatureOff,
+                width: HardwareCadenceLayout.pickerWidth
             )
-            .frame(width: HardwareCadenceLayout.sliderWidth)
-            .controlSize(.small)
-            .disabled(isTemperatureOff)
-            .accessibilityLabel(
-                "\(localization.string(collector.titleKey)) · "
-                + localization.string(isForeground
-                    ? .collectionForegroundFrequency
-                    : .collectionBackgroundFrequency))
-            .accessibilityValue(localization.format(.settingsRefreshIntervalValue, seconds))
-            .help(localization.format(
-                .collectionSliderRangeFormat,
-                range.lowerBound,
-                range.upperBound))
-
-            Text(localization.format(.settingsRefreshIntervalValue, seconds))
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: HardwareCadenceLayout.valueWidth, alignment: .trailing)
         }
         .frame(width: HardwareCadenceLayout.columnWidth, alignment: .leading)
     }
