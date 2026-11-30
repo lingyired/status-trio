@@ -115,7 +115,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `iconSlotBindingsLoadError` | `IconSlotBindingsCodecError?` | `init` | `—` | SettingsStore.swift:44 | `internalState` | — |
 | `inputSourceMarkerStyle` | `InputSourceMarkerStyle` | `init` | `inputSourceMarkerStyle` | SettingsStore.swift:1013 | `publicPreference` | ✅ |
 | `localIconPluginDirectories` | `[String]` | `[]` | `localIconPluginDirectories.v1` | SettingsStore.swift:52 | `compositePreference` | ✅ |
-| `memoryRingDisplayMode` | `RingValueDisplayMode` | `init` | `memoryRingDisplayModeV1` | SettingsStore.swift:1455 | `publicPreference` | ✅ |
+| `memoryRingDisplayMode` | `MemoryRingDisplayMode` | `init` | `memoryRingDisplayModeV1` | SettingsStore.swift:1455 | `publicPreference` | ✅ |
 | `monochromeChargingRing` | `Bool?` | `init` | `monochromeChargingRing` | SettingsStore.swift:785 | `publicPreference` | ✅ |
 | `outerRingContent` | `OuterRingContent` | `.systemBattery` | `outerRingContent` | SettingsStore.swift:1274 | `publicPreference` | ✅ |
 | `ringStrokeStyle` | `RingStrokeStyle` | `init` | `ringStrokeStyle` | SettingsStore.swift:1681 | `publicPreference` | ✅ |

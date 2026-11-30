@@ -1843,9 +1843,9 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "内存环显示已用或剩余。",
+      "description" : "内存环显示已用、剩余或内存压力。",
       "id" : "hardware.ring.memoryDisplayMode",
-      "optionsProvider" : "RingValueDisplayMode",
+      "optionsProvider" : "MemoryRingDisplayMode",
       "provider" : "core",
       "storageKey" : "memoryRingDisplayModeV1",
       "title" : "内存环显示模式",
