@@ -385,18 +385,19 @@ enum HardwareRingMapper {
         return .custom(base)
     }
 
-    /// The top gap shows the memory-pressure percentage (100 minus the
-    /// `kern.memorystatus_level` available-memory level) tinted by the shared
-    /// three-level colours. `unknown`/stale or a missing percentage uses an
-    /// inactive dash so the slot never collapses and never shows `0%`.
+    /// Memory pressure is a status, not a number (#398). The top gap therefore
+    /// shows a level-coloured dot instead of text: it keeps the ring's gap
+    /// geometry stable, works in every language, and stays legible at menu-bar
+    /// size. `unknown`/stale uses an inactive dash so the slot never collapses.
     private static func memoryPressureAccessory(
         configuration: HardwareRingConfiguration,
         snapshot: HardwareMetricsSnapshot,
         now: Date
     ) -> RingAccessoryState {
-        let reading = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0 : nil }
-        let level = reading?.level ?? .unknown
-        let scale = topValueTextScale(for: .percent) * configuration.topMarkerScale
+        let level = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0.level : nil } ?? .unknown
+        let base = configuration.layout == .single
+            ? Self.memoryPressureDotScale : Self.memoryPressureDualDotScale
+        let scale = base * configuration.topMarkerScale
         let color: IconColorRole
         switch level {
         case .normal:
@@ -411,10 +412,10 @@ enum HardwareRingMapper {
         case .unknown:
             return .symbol(symbolState(name: "minus", color: .inactive, scale: scale))
         }
-        guard let percent = reading?.percent else {
-            return .symbol(symbolState(name: "minus", color: .inactive, scale: scale))
-        }
-        return .text(IconTextState(text: "\(percent)%", color: color, scale: scale))
+        return .symbol(symbolState(
+            name: SymbolFallback.name("circle.fill", "circle"),
+            color: color,
+            scale: scale))
     }
 
     private static func topPressureColor(
