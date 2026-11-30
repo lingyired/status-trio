@@ -47,6 +47,8 @@ struct CollectionPluginJobDescriptor: Identifiable, Sendable {
     let titleKey: String
     let metrics: [CollectionMetricID]
     let minimumIntervalSeconds: Int
+    var pluginID: String? = nil
+    var budgetReadsPerMinute: Int? = nil
 }
 
 protocol CollectionPlugin: Sendable {
@@ -80,13 +82,15 @@ final class CollectionPluginRuntime {
     }
 
     func register(_ plugin: any CollectionPlugin) throws {
+        var staged: [CollectionJobID: Entry] = [:]
         for job in plugin.jobs {
-            guard entries[job.id] == nil else {
+            guard entries[job.id] == nil, staged[job.id] == nil else {
                 throw CollectionPluginRegistrationError.duplicateJob(job.id)
             }
             let reader = try plugin.reader(for: job.id)
-            entries[job.id] = Entry(descriptor: job, reader: reader)
+            staged[job.id] = Entry(descriptor: job, reader: reader)
         }
+        entries.merge(staged) { current, _ in current }
     }
 
     func readIfDemanded(_ jobID: CollectionJobID, now: Date = Date()) async throws -> CollectionReadResult? {
@@ -179,6 +183,7 @@ final class CollectionPluginDemandRegistry {
 final class CollectionPluginScheduler {
     let runtime: CollectionPluginRuntime
     private var lastRead: [CollectionJobID: Date] = [:]
+    private var readHistory: [CollectionJobID: [Date]] = [:]
 
     init(runtime: CollectionPluginRuntime) {
         self.runtime = runtime
@@ -197,9 +202,17 @@ final class CollectionPluginScheduler {
                now.timeIntervalSince(last) < Double(descriptor.minimumIntervalSeconds) {
                 continue
             }
+            if let budget = descriptor.budgetReadsPerMinute {
+                let recent = (readHistory[jobID] ?? []).filter {
+                    now.timeIntervalSince($0) < 60
+                }
+                readHistory[jobID] = recent
+                if recent.count >= budget { continue }
+            }
             do {
                 _ = try await runtime.read(jobID, now: now)
                 lastRead[jobID] = now
+                readHistory[jobID, default: []].append(now)
                 read.append(jobID)
             } catch {
                 lastRead[jobID] = now

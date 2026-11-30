@@ -122,16 +122,27 @@ struct ExternalCollectionPluginPackage: Sendable {
 }
 
 extension CollectionPluginManifestLoader {
-    /// Loads manifest-backed packages from a directory. The executable is
-    /// intentionally resolved by convention (`reader`); signature and sandbox
-    /// enforcement remain a host policy step before production use.
+    /// Loads manifest-backed packages from a plugin root. Each direct child
+    /// directory is one package with `plugin.json` and `reader`.
     static func loadPackages(from directory: URL) throws -> [ExternalCollectionPluginPackage] {
-        let manifests = try load(from: directory)
-        return manifests.map { manifest in
-            ExternalCollectionPluginPackage(
+        let children = try FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles])
+        var packages: [ExternalCollectionPluginPackage] = []
+        for child in children.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let values = try child.resourceValues(forKeys: [.isDirectoryKey])
+            guard values.isDirectory == true else { continue }
+            let manifestURL = child.appendingPathComponent("plugin.json")
+            guard FileManager.default.fileExists(atPath: manifestURL.path) else { continue }
+            let data = try Data(contentsOf: manifestURL)
+            let manifest = try JSONDecoder().decode(CollectionPluginManifest.self, from: data)
+            try CollectionPluginManifestValidator.validate(manifest)
+            packages.append(ExternalCollectionPluginPackage(
                 manifest: manifest,
-                executableURL: directory.appendingPathComponent("reader"))
+                executableURL: child.appendingPathComponent("reader")))
         }
+        return packages
     }
 }
 
@@ -147,7 +158,9 @@ struct ExternalProcessCollectionPlugin: CollectionPlugin {
                 id: CollectionJobID(job.id),
                 titleKey: job.id,
                 metrics: job.metrics.map { CollectionMetricID($0) },
-                minimumIntervalSeconds: cadence?.min ?? 1)
+                minimumIntervalSeconds: cadence?.min ?? 1,
+                pluginID: package.manifest.id,
+                budgetReadsPerMinute: package.manifest.budgets?.readsPerMinute)
         }
     }
 

@@ -66,16 +66,18 @@ final class CollectionPluginManifestTests: XCTestCase {
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temp) }
 
+        let packageDir = temp.appendingPathComponent("com.example.plugin")
+        try FileManager.default.createDirectory(at: packageDir, withIntermediateDirectories: true)
         let manifestValue = manifest()
         let data = try JSONEncoder().encode(manifestValue)
-        try data.write(to: temp.appendingPathComponent("plugin.json"))
+        try data.write(to: packageDir.appendingPathComponent("plugin.json"))
 
         let script = """
         #!/bin/sh
         cat >/dev/null
         printf '%s' '{"samples":[{"metricID":"com.example.plugin.value","value":42,"available":true,"quality":"exact"}]}'
         """
-        let reader = temp.appendingPathComponent("reader")
+        let reader = packageDir.appendingPathComponent("reader")
         try script.write(to: reader, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o755],
@@ -89,6 +91,51 @@ final class CollectionPluginManifestTests: XCTestCase {
         _ = runtime.demands.acquire(jobID)
         let result = try await runtime.readIfDemanded(jobID)
         XCTAssertEqual(result?.samples.first?.value, .number(42))
+    }
+
+    func testHostIsolatesBadPackageAndLoadsGoodPackage() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CollectionPluginHostTests-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        func makePackage(id: String, executableName: String) throws -> URL {
+            let dir = root.appendingPathComponent(id)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let value = manifest(id: id, jobID: id + ".job", metric: id + ".metric")
+            try JSONEncoder().encode(value).write(to: dir.appendingPathComponent("plugin.json"))
+            let script = """
+            #!/bin/sh
+            cat >/dev/null
+            printf '%s' '{"samples":[{"metricID":"\(id).metric","value":1,"available":true}]}'
+            """
+            let reader = dir.appendingPathComponent(executableName)
+            try script.write(to: reader, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: reader.path)
+            return dir
+        }
+
+        _ = try makePackage(id: "com.example.good", executableName: "reader")
+        _ = try makePackage(id: "com.example.bad", executableName: "bad-reader")
+
+        struct RejectingVerifier: CollectionPluginPackageVerifying {
+            func verify(_ executableURL: URL) throws {
+                if executableURL.lastPathComponent == "bad-reader" {
+                    throw CollectionPluginHostError.invalidSignature
+                }
+            }
+        }
+
+        let runtime = CollectionPluginRuntime()
+        let host = CollectionPluginHost(
+            directory: root,
+            runtime: runtime,
+            verifier: RejectingVerifier())
+        let result = try host.load()
+        XCTAssertTrue(result.loadedPluginIDs.contains("com.example.good"))
+        XCTAssertEqual(result.failures.keys.sorted(), ["com.example.bad"])
+        XCTAssertNotNil(runtime.descriptor(for: CollectionJobID("com.example.good.job")))
+        XCTAssertNil(runtime.descriptor(for: CollectionJobID("com.example.bad.job")))
     }
 
     func testRejectsDuplicateMetrics() {

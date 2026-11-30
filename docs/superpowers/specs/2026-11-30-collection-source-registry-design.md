@@ -1135,7 +1135,9 @@ Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descript
 
 - 新增外部插件 manifest、校验器、package loader 和 `ExternalProcessCollectionPlugin`。
 - 外部 reader 通过独立进程 JSON 协议读取；测试覆盖真实子进程。
-- **尚未完成生产化边界**：签名/公证校验、沙箱/权限强制、UI 注册到设置页、应用内插件目录授权。当前 manifest 校验和进程隔离是边界实现，不等于可安全加载任意第三方包。
+- `CollectionPluginHost` 加载目录包，校验 `hardware.read` 权限、可执行文件与代码签名，失败包不影响健康包。
+- `CollectionPluginScheduler` 执行最小间隔与每分钟读取预算。
+- **尚未完成生产化边界**：插件 Team ID/公证策略、沙箱强制、设置页插件注册、应用内插件目录授权。当前代码签名验证、权限校验、进程隔离和预算限制是宿主边界实现，不等于可安全加载任意第三方包。
 
 ## 15. 仍未完成
 
