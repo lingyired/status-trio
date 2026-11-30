@@ -347,19 +347,23 @@ struct HardwareDetailView: View {
                                       value: HardwareDetailFormat.memoryBytes(detail?.swapUsedBytes))
                     divider
                     HardwareDetailRow(label: localization.string(.hardwareDetailPressure),
-                                      value: pressureText(detail?.pressure))
+                                      value: pressureText(detail?.pressure,
+                                                          percent: snapshot.memoryPressure?.percent))
                 }
             }
         }
     }
 
-    private func pressureText(_ pressure: MemoryPressureLevel?) -> String {
+    private func pressureText(_ pressure: MemoryPressureLevel?, percent: Int?) -> String {
+        let status: String
         switch pressure {
-        case .normal: return localization.string(.hardwareDetailPressureNormal)
-        case .warning: return localization.string(.hardwareDetailPressureWarning)
-        case .critical: return localization.string(.hardwareDetailPressureCritical)
+        case .normal: status = localization.string(.hardwareDetailPressureNormal)
+        case .warning: status = localization.string(.hardwareDetailPressureWarning)
+        case .critical: status = localization.string(.hardwareDetailPressureCritical)
         case .unknown, .none: return HardwareDetailFormat.dash
         }
+        guard let percent else { return status }
+        return localization.format(.hardwareDetailPressureValue, status, percent)
     }
 
     // MARK: - Network

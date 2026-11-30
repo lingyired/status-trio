@@ -1436,6 +1436,7 @@
 "hardware.detail.pressureNormal" = "طبيعي";
 "hardware.detail.pressureWarning" = "تحذير";
 "hardware.detail.pressureCritical" = "حرج";
+"hardware.detail.pressureValue" = "%@ · %d%%";
 "hardware.detail.unavailable" = "غير متاح";
 "hardware.detail.estimated" = "مقدّر";
 "settings.localPlugins.title" = "إضافات JSON المحلية";

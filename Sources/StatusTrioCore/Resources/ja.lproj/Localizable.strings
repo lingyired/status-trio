@@ -1436,6 +1436,7 @@
 "hardware.detail.pressureNormal" = "正常";
 "hardware.detail.pressureWarning" = "警告";
 "hardware.detail.pressureCritical" = "危険";
+"hardware.detail.pressureValue" = "%@ · %d%%";
 "hardware.detail.unavailable" = "利用不可";
 "hardware.detail.estimated" = "推定";
 "settings.localPlugins.title" = "ローカル JSON プラグイン";

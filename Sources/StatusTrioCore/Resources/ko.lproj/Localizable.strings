@@ -1428,6 +1428,7 @@
 "hardware.detail.pressureNormal" = "정상";
 "hardware.detail.pressureWarning" = "경고";
 "hardware.detail.pressureCritical" = "심각";
+"hardware.detail.pressureValue" = "%@ · %d%%";
 "hardware.detail.unavailable" = "사용 불가";
 "hardware.detail.estimated" = "예상";
 "hardware.detail.topApps.title" = "상위 앱";

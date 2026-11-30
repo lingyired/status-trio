@@ -274,6 +274,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareDetailPressureNormal = "hardware.detail.pressureNormal"
     case hardwareDetailPressureWarning = "hardware.detail.pressureWarning"
     case hardwareDetailPressureCritical = "hardware.detail.pressureCritical"
+    case hardwareDetailPressureValue = "hardware.detail.pressureValue"
     case hardwareDetailUnavailable = "hardware.detail.unavailable"
     case hardwareDetailEstimated = "hardware.detail.estimated"
     case hardwareMonitorTitle = "hardware.monitor.title"

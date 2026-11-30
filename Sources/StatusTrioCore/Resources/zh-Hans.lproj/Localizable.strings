@@ -1436,6 +1436,7 @@
 "hardware.detail.pressureNormal" = "正常";
 "hardware.detail.pressureWarning" = "警告";
 "hardware.detail.pressureCritical" = "严重";
+"hardware.detail.pressureValue" = "%@ · %d%%";
 "hardware.detail.unavailable" = "不可用";
 "hardware.detail.estimated" = "估算";
 "settings.localPlugins.title" = "本地 JSON 插件";

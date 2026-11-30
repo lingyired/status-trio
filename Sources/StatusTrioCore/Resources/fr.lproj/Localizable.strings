@@ -1436,6 +1436,7 @@
 "hardware.detail.pressureNormal" = "Normal";
 "hardware.detail.pressureWarning" = "Avertissement";
 "hardware.detail.pressureCritical" = "Critique";
+"hardware.detail.pressureValue" = "%@ · %d%%";
 "hardware.detail.unavailable" = "Indisponible";
 "hardware.detail.estimated" = "Estimé";
 "settings.localPlugins.title" = "Plugins JSON locaux";
