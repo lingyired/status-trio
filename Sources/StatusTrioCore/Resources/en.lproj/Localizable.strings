@@ -1641,13 +1641,13 @@
 "collection.usage.configured" = "Configured";
 "collection.usage.unused" = "Not used";
 "collection.usage.foregroundTitle" = "Foreground frequency usage";
-"collection.usage.backgroundTitle" = "Background frequency usage";
+"collection.usage.backgroundTitle" = "Background usage";
 "collection.usage.foregroundDetail" = "The panel or a detail page uses it; sampling at this interval happens only while that panel/detail is open.";
 "collection.usage.foregroundUnusedDetail" = "Neither the panel nor any detail page uses this source.";
 "collection.usage.backgroundDetail" = "Menu bar/icon reads use the background interval; when a foreground consumer is active too, the smaller interval wins.";
 "collection.usage.backgroundHistoryDetail" = "Background history keeps recording this metric while the panel is closed so its detail chart has data; it does not change the sampling interval.";
 "collection.usage.backgroundUnusedDetail" = "Menu bar, icon and background history do not use this source.";
-"collection.consumer.history" = "Background history";
+"collection.consumer.history" = "Background trend recording";
 "collection.temperature.off" = "Temperature monitoring is off.";
 "collection.usage.legendUsed" = "Green dot: used";
 "collection.usage.legendUnused" = "Gray dot: unused";

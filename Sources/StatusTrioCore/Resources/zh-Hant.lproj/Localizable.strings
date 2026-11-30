@@ -1642,13 +1642,13 @@
 "collection.usage.configured" = "已設定";
 "collection.usage.unused" = "未使用";
 "collection.usage.foregroundTitle" = "前景頻率使用情況";
-"collection.usage.backgroundTitle" = "背景頻率使用情況";
+"collection.usage.backgroundTitle" = "背景使用情況";
 "collection.usage.foregroundDetail" = "狀態面板或詳情頁會使用；僅在對應面板或詳情開啟時按此頻率採集。";
 "collection.usage.foregroundUnusedDetail" = "狀態面板和詳情頁都不使用這個資料來源。";
 "collection.usage.backgroundDetail" = "選單列/圖示按背景頻率讀取；前後台同時有消費者時取較小值。";
 "collection.usage.backgroundHistoryDetail" = "背景歷史：面板關閉後繼續記錄這個指標，供詳情頁趨勢圖使用；不會改變取樣頻率。";
 "collection.usage.backgroundUnusedDetail" = "選單列、圖示和背景歷史都不使用這個資料來源。";
-"collection.consumer.history" = "背景歷史";
+"collection.consumer.history" = "背景趨勢記錄";
 "collection.temperature.off" = "溫度監控已關閉。";
 "collection.usage.legendUsed" = "綠點：有使用方";
 "collection.usage.legendUnused" = "灰點：無使用方";
