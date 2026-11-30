@@ -31,6 +31,17 @@ final class HardwareDetailHeaderShortcutTests: XCTestCase {
         XCTAssertTrue(source.contains("let trailing: Trailing"), "Header should accept optional trailing content")
     }
 
+    func testInstanceDetailHeaderUsesCloseAction() throws {
+        let header = try source("Sources/StatusTrioCore/UI/NavigationBackRow.swift")
+        XCTAssertTrue(header.contains("statusPanelInstanceDetailOnly"))
+        XCTAssertTrue(header.contains("let closes = isDetailHost || isInstanceDetailOnly"))
+
+        let popover = try source("Sources/StatusTrioCore/UI/StatusPopoverView.swift")
+        XCTAssertTrue(popover.contains("statusPanelInstanceDetailOnly"))
+        XCTAssertTrue(popover.contains("onBack: detailBackAction"))
+        XCTAssertTrue(popover.contains("showsHeader: true"))
+    }
+
     func testHardwareDetailViewSuppliesActivityMonitorShortcut() throws {
         let source = try source("Sources/StatusTrioCore/UI/HardwareDetailView.swift")
         XCTAssertTrue(

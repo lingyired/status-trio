@@ -80,6 +80,7 @@ struct StatusPopoverView: View {
         }
         .environment(\.panelCardSurfaceStyle, PanelCardSurfaceStyle.resolve(panel.effectivePanelBackgroundStyle))
         .environment(\.statusPanelDetailHost, host == .detail)
+        .environment(\.statusPanelInstanceDetailOnly, host == .primary && panel.isInstanceDetailOnly)
         .frame(width: 330)
         .environment(\.statusPanelBoldTextEnabled, panel.statusPanelBoldTextEnabled)
         .environment(\.statusPanelMediumTextEnabled, panel.statusPanelMediumTextEnabled)
@@ -108,6 +109,12 @@ struct StatusPopoverView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Direct instance opens have no summary behind them, so the shared header
+    /// closes the panel instead of navigating back.
+    private var detailBackAction: () -> Void {
+        panel.isInstanceDetailOnly ? dismissPanel : { panel.showSummaryPage() }
+    }
+
     @ViewBuilder
     private var pageContent: some View {
         switch panel.route {
@@ -116,7 +123,7 @@ struct StatusPopoverView: View {
             case .battery:
                 BatteryDetailsView(
                     state: panel.batteryDetails,
-                    onBack: { panel.showSummaryPage() },
+                    onBack: detailBackAction,
                     onOpenBatterySettings: openBatterySettings,
                     onOpenAppBatterySettings: openAppBatterySettings,
                     onCopyValue: { copyValue($0) },
@@ -135,7 +142,7 @@ struct StatusPopoverView: View {
             case .wifi:
                 WiFiNetworkListView(
                     state: panel.wifiDetails,
-                    onBack: { panel.showSummaryPage() },
+                    onBack: detailBackAction,
                     onRequestNameAccess: requestWiFiNameAccess,
                     onOpenWiFiSettings: openWiFiSettings,
                     onOpenLocationSettings: openLocationSettings,
@@ -155,7 +162,7 @@ struct StatusPopoverView: View {
             case .ethernet:
                 EthernetLinkView(
                     state: panel.wiredDetails,
-                    onBack: { panel.showSummaryPage() },
+                    onBack: detailBackAction,
                     onOpenNetworkSettings: openNetworkSettings,
                     onOpenSharingSettings: openSharingSettings,
                     onCopyValue: { copyValue($0) }
@@ -163,14 +170,14 @@ struct StatusPopoverView: View {
             case .inputSource:
                 InputSourceListView(
                     state: panel.inputSource,
-                    onBack: { panel.showSummaryPage() },
+                    onBack: detailBackAction,
                     onSelect: { panel.actions.selectInputSource($0) },
                     onOpenKeyboardSettings: openKeyboardSettings
                 )
             case let .hardwareDetail(kind):
                 HardwareDetailView(kind: kind,
                                    hardware: panel.hardwareMonitor,
-                                   onBack: { panel.showSummaryPage() },
+                                   onBack: detailBackAction,
                                    metricColors: panel.hardwareMonitorMetricColors,
                                    diskRingColor: panel.hardwareDiskRingColor,
                                    topApps: panel.showsHardwareTopApps ? panel.topApps : nil,
@@ -178,7 +185,7 @@ struct StatusPopoverView: View {
                                    uploadCapMbps: panel.settings.hardwareUploadCapMbps,
                                    networkChartFixedScale: panel.settings.hardwareNetworkChartFixedScale,
                                    historyWindowSeconds: panel.settings.hardwareHistoryWindowSeconds,
-                                   showsHeader: !(host == .primary && panel.isInstanceDetailOnly))
+                                   showsHeader: true)
                     // Key the detail page by its kind. The detail window is a
                     // long-lived host that only swaps `kind` when the user picks
                     // another metric card in alongside mode, so without a fresh
