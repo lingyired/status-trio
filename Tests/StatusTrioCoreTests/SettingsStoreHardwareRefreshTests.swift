@@ -18,9 +18,9 @@ final class SettingsStoreHardwareRefreshTests: XCTestCase {
             XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 2)
             XCTAssertEqual(store.hardwareGPUUsageRefreshSeconds, 2)
             XCTAssertEqual(store.hardwareMemoryRefreshSeconds, 2)
-            XCTAssertEqual(store.hardwareNetworkRefreshSeconds, 1)
+            XCTAssertEqual(store.hardwareNetworkRefreshSeconds, 2)
             XCTAssertEqual(store.hardwareTemperatureRefreshSeconds, 4)
-            XCTAssertEqual(store.hardwareDiskRefreshSeconds, 1)
+            XCTAssertEqual(store.hardwareDiskRefreshSeconds, 2)
             XCTAssertEqual(store.hardwareCPUFrequencyRefreshSeconds, 5)
             XCTAssertEqual(store.hardwareDiskCapacityRefreshSeconds, 15)
             XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
@@ -107,7 +107,7 @@ final class SettingsStoreHardwareRefreshTests: XCTestCase {
         defaults.set(1, forKey: SettingsStore.hardwarePanelRefreshSecondsDefaultsKey)
         let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
         XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 2)
-        XCTAssertEqual(store.hardwareNetworkRefreshSeconds, 1)
+        XCTAssertEqual(store.hardwareNetworkRefreshSeconds, 2)
         XCTAssertEqual(store.hardwareTemperatureRefreshSeconds, 4)
     }
 

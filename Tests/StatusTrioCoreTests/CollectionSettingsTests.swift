@@ -17,6 +17,20 @@ final class CollectionSettingsTests: XCTestCase {
         XCTAssertEqual(store.currentSamplingPreset, .balanced)
     }
 
+    func testPresetNetworkAndDiskCadence() {
+        let (store, defaults, name) = makeStore()
+        defer { defaults.removePersistentDomain(forName: name) }
+        store.applySamplingProfile(.eco)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .network), 3)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .diskThroughput), 3)
+        store.applySamplingProfile(.balanced)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .network), 2)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .diskThroughput), 2)
+        store.applySamplingProfile(.responsive)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .network), 1)
+        XCTAssertEqual(store.hardwareCadenceSeconds(for: .diskThroughput), 1)
+    }
+
     func testApplyingPresetWritesEveryValue() {
         let (store, defaults, name) = makeStore()
         defer { defaults.removePersistentDomain(forName: name) }

@@ -117,8 +117,8 @@
 | `cpuFrequency` | CPU 频率 | `cpuFrequency` | IOReport | 5s | 2–8、10、15、30 | 图标、菜单栏、面板、详情 |
 | `gpuUsage` | GPU 占用 | `gpuUsage`（+ 设备名） | IOAccelerator | 2s | 2–8、10、15、30 | 图标、菜单栏、面板 |
 | `memory` | 内存 | `memoryUsage`、`memoryUsedBytes`、`memoryFreeBytes`、`memoryPressure` | `host_statistics64`；压力仅详情路径读 | 2s | 2–8、10、15、30 | 图标、菜单栏、面板、详情 |
-| `network` | 网络 | `networkDownload`、`networkUpload` | 接口计数差分 | 1s | 1–8、10、15、30 | 图标、菜单栏、面板、详情 |
-| `diskThroughput` | 磁盘读写 | `diskRead`、`diskWrite`、`diskTotal` | IOBlockStorageDriver 计数差分 | 1s | 1–8、10、15、30 | 图标、菜单栏、面板、详情 |
+| `network` | 网络 | `networkDownload`、`networkUpload` | 接口计数差分 | 2s | 1–8、10、15、30 | 图标、菜单栏、面板、详情 |
+| `diskThroughput` | 磁盘读写 | `diskRead`、`diskWrite`、`diskTotal` | IOBlockStorageDriver 计数差分 | 2s | 1–8、10、15、30 | 图标、菜单栏、面板、详情 |
 | `diskCapacity` | 磁盘容量 | `diskUsedBytes`、`diskFreeBytes`、外置容量 | `statfs` | 15s | 10、15、30、60、120、300 | 图标、菜单栏、详情 |
 | `temperature` | 温度与风扇 | CPU/GPU/电池温度、风扇转速 | SMC 主路径 + HID 回退 | 4s | 4–8、10、15、30 | 图标、菜单栏、面板、详情 |
 | `topApps` | 高占用应用列表 | 详情页 Top 应用 | 进程扫描（按需） | 偏好 4s | 1–20（偏好） | 硬件详情 |
@@ -404,8 +404,8 @@ enum DisplaySpec
 | CPU 频率 | 10 | 5 | 2 |
 | GPU 占用 | 10 | 2 | 2 |
 | 内存 | 5 | 2 | 2 |
-| 网络 | 2 | 1 | 1 |
-| 磁盘读写 | 2 | 1 | 1 |
+| 网络 | 3 | 2 | 1 |
+| 磁盘读写 | 3 | 2 | 1 |
 | 磁盘容量 | 60 | 15 | 10 |
 | 温度与风扇 | 10 | 4 | 4 |
 | 系统状态（电池/电源） | 30 / 30 | 15 / 15 | 5 / 5 |

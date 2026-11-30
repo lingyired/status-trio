@@ -117,9 +117,9 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         case .memory:
             return .slider(range: 2...20, defaultSeconds: 2)
         case .network:
-            return .slider(range: 1...20, defaultSeconds: 1)
+            return .slider(range: 1...20, defaultSeconds: 2)
         case .diskThroughput:
-            return .slider(range: 1...20, defaultSeconds: 1)
+            return .slider(range: 1...20, defaultSeconds: 2)
         case .diskCapacity:
             return .slider(range: 10...300, defaultSeconds: 15)
         case .temperature:
@@ -278,12 +278,12 @@ enum CollectionPreset: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .eco:
             return [.cpuUsage: pair(5), .cpuFrequency: pair(10), .gpuUsage: pair(10),
-                    .memory: pair(5), .network: pair(2), .diskThroughput: pair(2),
+                    .memory: pair(5), .network: pair(3), .diskThroughput: pair(3),
                     .diskCapacity: pair(60), .temperature: pair(10), .fan: pair(10),
                     .systemStatus: pair(30), .topApps: pair(5), .appEnergy: pair(30)]
         case .balanced:
             return [.cpuUsage: pair(2), .cpuFrequency: pair(5), .gpuUsage: pair(2),
-                    .memory: pair(2), .network: pair(1), .diskThroughput: pair(1),
+                    .memory: pair(2), .network: pair(2), .diskThroughput: pair(2),
                     .diskCapacity: pair(15), .temperature: pair(4), .fan: pair(4),
                     .systemStatus: pair(15), .topApps: pair(4), .appEnergy: pair(10)]
         case .responsive:
