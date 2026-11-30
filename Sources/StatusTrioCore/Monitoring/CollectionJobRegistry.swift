@@ -24,6 +24,7 @@ struct CollectionJobID: RawRepresentable, Hashable, Sendable, Identifiable {
         case .diskThroughput: return .init("builtin.job.hardware.diskThroughput")
         case .diskCapacity: return .init("builtin.job.hardware.diskCapacity")
         case .temperature: return .init("builtin.job.hardware.temperature")
+        case .fan: return .init("builtin.job.hardware.fan")
         case .systemStatus: return .init("builtin.job.system.status")
         case .topApps: return .init("builtin.job.apps.top")
         case .appEnergy: return .init("builtin.job.apps.energy")
@@ -316,7 +317,7 @@ extension CollectionCollector {
     var collectionGroup: CollectionJobGroup {
         switch self {
         case .cpuUsage, .cpuFrequency, .gpuUsage, .memory,
-             .network, .diskThroughput, .diskCapacity, .temperature:
+             .network, .diskThroughput, .diskCapacity, .temperature, .fan:
             return .hardware
         case .systemStatus:
             return .system
@@ -359,11 +360,7 @@ extension CollectionCollector {
     }
 
     var collectionMetrics: [CollectionMetricID] {
-        var ids = hardwareMetrics.map(CollectionMetricID.init)
-        if self == .temperature {
-            ids.append(CollectionMetricID(.fanRPM(index: 0)))
-        }
-        return ids
+        hardwareMetrics.map { CollectionMetricID($0) }
     }
 }
 
@@ -422,6 +419,7 @@ enum CollectionBuiltInCatalog {
                    place: .ringCenter(.cpu),
                    condition: .ringCenter(.cpu, .frequency))
         foreground(.cpuFrequency, place: .detail(.cpu), condition: .ring(.cpu))
+        foreground(.fan, place: .detail(.fan), condition: .summary([.fan]))
         foreground(.gpuUsage, place: .ring(.gpu), condition: .ring(.gpu))
         foreground(.gpuUsage, place: .detail(.gpu), condition: .ring(.gpu))
         foreground(.memory, place: .ring(.ram), condition: .ring(.ram))
@@ -442,7 +440,6 @@ enum CollectionBuiltInCatalog {
         foreground(.temperature,
                    place: .ringCenter(.gpu),
                    condition: .ringCenter(.gpu, .temperature))
-        foreground(.temperature, place: .summary(.fan), condition: .summary([.fan]))
         foreground(.temperature, place: .detail(.cpu), condition: .ring(.cpu))
         foreground(.temperature, place: .detail(.gpu), condition: .ring(.gpu))
         foreground(.temperature, place: .detail(.fan), condition: .summary([.fan]))

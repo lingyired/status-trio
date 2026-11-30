@@ -22,6 +22,8 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `hardware.refresh.diskCapacity.foreground` | 磁盘容量前台频率（秒） | `integer` | — | hardwareDiskCapacityForegroundRefreshSeconds |
 | `hardware.refresh.diskThroughput.background` | 磁盘读写后台频率（秒） | `integer` | — | hardwareDiskBackgroundRefreshSeconds |
 | `hardware.refresh.diskThroughput.foreground` | 磁盘读写前台频率（秒） | `integer` | — | hardwareDiskForegroundRefreshSeconds |
+| `hardware.refresh.fan.background` | 风扇后台频率（秒） | `integer` | — | hardwareFanBackgroundRefreshSeconds |
+| `hardware.refresh.fan.foreground` | 风扇前台频率（秒） | `integer` | — | hardwareFanForegroundRefreshSeconds |
 | `hardware.refresh.gpuUsage` | GPU 占用采集频率（秒） | `integer` | — | hardwareGPUUsageRefreshSeconds |
 | `hardware.refresh.gpuUsage.background` | GPU 占用后台频率（秒） | `integer` | — | hardwareGPUUsageBackgroundRefreshSeconds |
 | `hardware.refresh.gpuUsage.foreground` | GPU 占用前台频率（秒） | `integer` | — | hardwareGPUUsageForegroundRefreshSeconds |
@@ -31,7 +33,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `hardware.refresh.network` | 网络采集频率（秒） | `integer` | — | hardwareNetworkRefreshSeconds |
 | `hardware.refresh.network.background` | 网络后台频率（秒） | `integer` | — | hardwareNetworkBackgroundRefreshSeconds |
 | `hardware.refresh.network.foreground` | 网络前台频率（秒） | `integer` | — | hardwareNetworkForegroundRefreshSeconds |
-| `hardware.refresh.temperature` | 温度采集频率（秒） | `integer` | — | hardwareTemperatureRefreshSeconds |
+| `hardware.refresh.temperature` | CPU/GPU 温度采集频率（秒） | `integer` | — | hardwareTemperatureRefreshSeconds |
 | `hardware.refresh.temperature.background` | 温度后台频率（秒） | `integer` | — | hardwareTemperatureBackgroundRefreshSeconds |
 | `hardware.refresh.temperature.foreground` | 温度前台频率（秒） | `integer` | — | hardwareTemperatureForegroundRefreshSeconds |
 | `hardware.refresh.ui` | 界面刷新间隔（秒） | `integer` | — | hardwareUIRefreshIntervalSeconds |

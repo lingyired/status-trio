@@ -2041,6 +2041,68 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
+      "description" : "保留兼容；风扇当前没有后台消费者。",
+      "id" : "hardware.refresh.fan.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 4
+      },
+      "storageKey" : "hardwareFanBackgroundRefreshSeconds",
+      "title" : "风扇后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "风扇详情页的前台读取间隔；风扇没有后台消费者。",
+      "id" : "hardware.refresh.fan.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 4
+      },
+      "storageKey" : "hardwareFanForegroundRefreshSeconds",
+      "title" : "风扇前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
       "description" : "GPU 占用采集器的读取间隔；图标、菜单栏和面板共用。",
       "id" : "hardware.refresh.gpuUsage",
       "performanceImpact" : {
@@ -2320,7 +2382,7 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "温度与风扇采集器的读取间隔；图标、菜单栏和面板共用。",
+      "description" : "CPU/GPU 温度采集器的读取间隔；图标、菜单栏和面板共用。",
       "id" : "hardware.refresh.temperature",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -2334,7 +2396,7 @@
         "min" : 4
       },
       "storageKey" : "hardwareTemperatureRefreshSeconds",
-      "title" : "温度采集频率（秒）",
+      "title" : "CPU/GPU 温度采集频率（秒）",
       "type" : "integer",
       "uiPath" : "设置 › 数据采集 › 硬件指标",
       "unit" : "s"

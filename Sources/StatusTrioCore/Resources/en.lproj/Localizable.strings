@@ -1595,7 +1595,7 @@
 "collection.group.apps" = "App lists";
 "collection.group.onDemand" = "On demand";
 "collection.group.history" = "History and recording";
-"collection.row.temperature" = "Temperature and fans";
+"collection.row.temperature" = "Temperature";
 "collection.row.topApps" = "Top apps list";
 "collection.row.appEnergy" = "App energy background recording";
 "collection.row.batteryDetails" = "Battery details and power flow";

@@ -36,6 +36,7 @@ final class HardwareMonitorObservable: ObservableObject {
     /// largest selectable detail window (5 minutes). The detail page trims its
     /// own buffer to the user's 1–5 minute setting when seeding.
     private var historyRows: [HardwareHistoryRow] = []
+    private var historyMetricFilter: Set<HardwareMetricID> = Set(HardwareMonitorObservable.historyMetricIDs)
     static let historyWindow: TimeInterval = 300
     /// Only metrics that a detail page actually plots. Disk throughput has no
     /// trend card, so recording it here would keep the disk collector awake for
@@ -163,7 +164,7 @@ final class HardwareMonitorObservable: ObservableObject {
         // carries older samples; including those at the newest timestamp would
         // fabricate points for metrics the current page is not sampling.
         var newest: Date?
-        for id in Self.historyMetricIDs {
+        for id in historyMetricFilter {
             guard let sample = snapshot.samples[id], sample.availability == .measured,
                   let value = sample.value, value.isFinite else { continue }
             _ = value
@@ -171,7 +172,7 @@ final class HardwareMonitorObservable: ObservableObject {
         }
         guard let newest else { return }
         var values: [HardwareMetricID: Double] = [:]
-        for id in Self.historyMetricIDs {
+        for id in historyMetricFilter {
             guard let sample = snapshot.samples[id], sample.availability == .measured,
                   let value = sample.value, value.isFinite,
                   abs(sample.sampledAt.timeIntervalSince(newest)) < 0.001 else { continue }
@@ -189,6 +190,16 @@ final class HardwareMonitorObservable: ObservableObject {
 
     func clearHistory() {
         historyRows.removeAll()
+    }
+
+    /// Keeps only series whose detail page still has an entry. Rows that lose
+    /// all values are removed so a disabled page cannot leave an empty shell in
+    /// the chart selector.
+    func retainHistory(metrics: Set<HardwareMetricID>) {
+        historyRows = historyRows.compactMap { row in
+            let values = row.values.filter { metrics.contains($0.key) }
+            return values.isEmpty ? nil : HardwareHistoryRow(date: row.date, values: values)
+        }
     }
 
     /// Keep the last frame as cached, non-fresh values instead of blanking it,
@@ -378,6 +389,7 @@ final class HardwareMetricsService: ObservableObject {
     private let automaticScheduling: Bool
     private let sampler = HardwareSampler()
     private var loopTask: Task<Void, Never>?
+
     private var generation: UInt64 = 0
     /// Physical ownership survives stop/sleep. An outstanding IOKit read cannot
     /// be canceled; reopening must wait for it before starting another read.
@@ -482,6 +494,14 @@ final class HardwareMetricsService: ObservableObject {
             forcedIDs.formIntersection(requestedIDs)
             refreshIfNeeded(forceFamilies: [])
         }
+    }
+
+    /// Restricts the shared panel-session history to detail pages that are
+    /// actually reachable. Also prunes series for pages that just lost their
+    /// entry, so old GPU points do not survive disabling the GPU ring.
+    func setHistoryMetricAvailability(_ metrics: Set<HardwareMetricID>) {
+        let allowed = metrics.intersection(Set(HardwareMonitorObservable.historyMetricIDs))
+        observable.retainHistory(metrics: allowed)
     }
 
     func stopAll() {

@@ -14,6 +14,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
     case diskThroughput
     case diskCapacity
     case temperature
+    case fan
     case topApps
     case systemStatus
     case appEnergy
@@ -31,6 +32,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         case .diskThroughput: return .hardwareMonitorDisk
         case .diskCapacity: return .hardwareMonitorSettingsItemDiskCapacity
         case .temperature: return .collectionRowTemperature
+        case .fan: return .hardwareMonitorFan
         case .topApps: return .collectionRowTopApps
         case .systemStatus: return .collectionGroupSystem
         case .appEnergy: return .collectionRowAppEnergy
@@ -47,6 +49,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         case .diskThroughput: return "internaldrive"
         case .diskCapacity: return "externaldrive"
         case .temperature: return "thermometer"
+        case .fan: return "fanblades"
         case .topApps: return "list.number"
         case .systemStatus: return "battery.100"
         case .appEnergy: return "bolt.fill"
@@ -64,6 +67,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         case .diskThroughput: return .orange
         case .diskCapacity: return .teal
         case .temperature: return .pink
+        case .fan: return .teal
         case .topApps: return .purple
         case .systemStatus: return .green
         case .appEnergy: return .orange
@@ -74,7 +78,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
     var summaryGroup: CollectionSummaryGroup {
         switch self {
         case .cpuUsage, .cpuFrequency, .gpuUsage, .memory, .network,
-             .diskThroughput, .diskCapacity, .temperature:
+             .diskThroughput, .diskCapacity, .temperature, .fan:
             return .hardware
         case .systemStatus: return .system
         case .topApps, .appEnergy: return .apps
@@ -97,6 +101,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         case .diskCapacity: return [.diskUsedBytes, .diskFreeBytes,
                                     .diskExternalTotalBytes, .diskExternalFreeBytes]
         case .temperature: return [.cpuTemperature, .gpuTemperature, .batteryTemperature]
+        case .fan: return [.fanRPM(index: 0)]
         case .topApps, .systemStatus, .appEnergy, .batteryDetails: return []
         }
     }
@@ -118,6 +123,8 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         case .diskCapacity:
             return .slider(range: 10...300, defaultSeconds: 15)
         case .temperature:
+            return .slider(range: 4...20, defaultSeconds: 4)
+        case .fan:
             return .slider(range: 4...20, defaultSeconds: 4)
         case .topApps:
             return .slider(range: 1...20, defaultSeconds: 4)
@@ -167,13 +174,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
     var backgroundDefaultSeconds: Int { defaultSeconds }
 
     func owns(_ metric: HardwareMetricID) -> Bool {
-        switch self {
-        case .temperature:
-            if case .fanRPM = metric { return true }
-            return hardwareMetrics.contains(metric)
-        default:
-            return hardwareMetrics.contains(metric)
-        }
+        hardwareMetrics.contains(metric)
     }
 
     static func collector(for metric: HardwareMetricID) -> CollectionCollector? {
@@ -186,7 +187,8 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         case .diskRead, .diskWrite, .diskTotal: return .diskThroughput
         case .diskUsedBytes, .diskFreeBytes,
              .diskExternalTotalBytes, .diskExternalFreeBytes: return .diskCapacity
-        case .cpuTemperature, .gpuTemperature, .batteryTemperature, .fanRPM: return .temperature
+        case .cpuTemperature, .gpuTemperature, .batteryTemperature: return .temperature
+        case .fanRPM: return .fan
         case .volume, .wifiSignal, .batteryLevel: return nil
         }
     }
@@ -277,17 +279,17 @@ enum CollectionPreset: String, CaseIterable, Identifiable, Sendable {
         case .eco:
             return [.cpuUsage: pair(5), .cpuFrequency: pair(10), .gpuUsage: pair(10),
                     .memory: pair(5), .network: pair(2), .diskThroughput: pair(2),
-                    .diskCapacity: pair(60), .temperature: pair(10),
+                    .diskCapacity: pair(60), .temperature: pair(10), .fan: pair(10),
                     .systemStatus: pair(30), .topApps: pair(5), .appEnergy: pair(30)]
         case .balanced:
             return [.cpuUsage: pair(2), .cpuFrequency: pair(5), .gpuUsage: pair(2),
                     .memory: pair(2), .network: pair(1), .diskThroughput: pair(1),
-                    .diskCapacity: pair(15), .temperature: pair(4),
+                    .diskCapacity: pair(15), .temperature: pair(4), .fan: pair(4),
                     .systemStatus: pair(15), .topApps: pair(4), .appEnergy: pair(10)]
         case .responsive:
             return [.cpuUsage: pair(1), .cpuFrequency: pair(2), .gpuUsage: pair(2),
                     .memory: pair(2), .network: pair(1), .diskThroughput: pair(1),
-                    .diskCapacity: pair(10), .temperature: pair(4),
+                    .diskCapacity: pair(10), .temperature: pair(4), .fan: pair(4),
                     .systemStatus: pair(5), .topApps: pair(1), .appEnergy: pair(10)]
         }
     }

@@ -287,6 +287,9 @@ final class SettingsStore: ObservableObject {
     static let hardwareDiskCapacityBackgroundRefreshSecondsDefaultsKey = "hardwareDiskCapacityBackgroundRefreshSeconds"
     static let hardwareTemperatureForegroundRefreshSecondsDefaultsKey = "hardwareTemperatureForegroundRefreshSeconds"
     static let hardwareTemperatureBackgroundRefreshSecondsDefaultsKey = "hardwareTemperatureBackgroundRefreshSeconds"
+    static let hardwareFanRefreshSecondsDefaultsKey = "hardwareFanRefreshSeconds"
+    static let hardwareFanForegroundRefreshSecondsDefaultsKey = "hardwareFanForegroundRefreshSeconds"
+    static let hardwareFanBackgroundRefreshSecondsDefaultsKey = "hardwareFanBackgroundRefreshSeconds"
     static let hardwareTopAppsRefreshSecondsDefaultsKey = "hardwareTopAppsRefreshSeconds"
     static let hardwareHistoryWindowMinutesDefaultsKey = "hardwareHistoryWindowMinutes"
     static let showsHardwareTopAppsDefaultsKey = "showsHardwareTopApps"
@@ -1654,6 +1657,28 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    @Published var hardwareFanForegroundRefreshSeconds: Int = CollectionCollector.fan.foregroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareFanForegroundRefreshSeconds, to: CollectionCollector.fan.foregroundRange)
+            if clamped != hardwareFanForegroundRefreshSeconds {
+                hardwareFanForegroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareFanForegroundRefreshSeconds, forKey: Self.hardwareFanForegroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareFanBackgroundRefreshSeconds: Int = CollectionCollector.fan.backgroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareFanBackgroundRefreshSeconds, to: CollectionCollector.fan.backgroundRange)
+            if clamped != hardwareFanBackgroundRefreshSeconds {
+                hardwareFanBackgroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareFanBackgroundRefreshSeconds, forKey: Self.hardwareFanBackgroundRefreshSecondsDefaultsKey)
+        }
+    }
+
     // Legacy single-cadence accessors. They address the foreground value so
     // existing callers and old tests keep compiling; background has its own
     // explicit property.
@@ -1696,6 +1721,11 @@ final class SettingsStore: ObservableObject {
     var hardwareTemperatureRefreshSeconds: Int {
         get { hardwareTemperatureForegroundRefreshSeconds }
         set { hardwareTemperatureForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareFanRefreshSeconds: Int {
+        get { hardwareFanForegroundRefreshSeconds }
+        set { hardwareFanForegroundRefreshSeconds = newValue }
     }
     /// Cadence for the high-usage app list. This is a preference: each list
     /// still enforces its own floor (GPU 1 s, CPU/network 2 s, memory 6 s).
@@ -1760,6 +1790,9 @@ final class SettingsStore: ObservableObject {
         case .temperature:
             return pair(hardwareTemperatureForegroundRefreshSeconds,
                         hardwareTemperatureBackgroundRefreshSeconds)
+        case .fan:
+            return pair(hardwareFanForegroundRefreshSeconds,
+                        hardwareFanBackgroundRefreshSeconds)
         case .topApps: return hardwareTopAppsRefreshSeconds
         case .appEnergy: return Int(highEnergyAppsRefreshIntervalSeconds.rounded())
         case .systemStatus: return Int(refreshIntervalOnBatterySeconds.rounded())
@@ -1808,6 +1841,9 @@ final class SettingsStore: ObservableObject {
         case .temperature:
             setPair(&hardwareTemperatureForegroundRefreshSeconds,
                     &hardwareTemperatureBackgroundRefreshSeconds)
+        case .fan:
+            setPair(&hardwareFanForegroundRefreshSeconds,
+                    &hardwareFanBackgroundRefreshSeconds)
         case .topApps: hardwareTopAppsRefreshSeconds = seconds
         case .appEnergy: highEnergyAppsRefreshIntervalSeconds = Double(seconds)
         case .systemStatus:
@@ -1878,6 +1914,8 @@ final class SettingsStore: ObservableObject {
             $hardwareNetworkBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
             $hardwareTemperatureForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
             $hardwareTemperatureBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareFanForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareFanBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
             $hardwareDiskForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
             $hardwareDiskBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
             $hardwareDiskCapacityForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
@@ -4009,6 +4047,14 @@ final class SettingsStore: ObservableObject {
             backgroundKey: Self.hardwareTemperatureBackgroundRefreshSecondsDefaultsKey)
         self.hardwareTemperatureForegroundRefreshSeconds = temperatureSides.0
         self.hardwareTemperatureBackgroundRefreshSeconds = temperatureSides.1
+        let fanSides = seedCadencePair(
+            .fan,
+            oldKey: Self.hardwareFanRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareFanForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareFanBackgroundRefreshSecondsDefaultsKey,
+            includeLegacyPanel: false)
+        self.hardwareFanForegroundRefreshSeconds = fanSides.0
+        self.hardwareFanBackgroundRefreshSeconds = fanSides.1
         let diskSides = seedCadencePair(
             .diskThroughput,
             oldKey: Self.hardwareDiskRefreshSecondsDefaultsKey,

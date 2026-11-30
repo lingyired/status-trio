@@ -396,7 +396,7 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.temperature", "温度采集频率（秒）", "hardware", .integer, "温度与风扇采集器的读取间隔；图标、菜单栏和面板共用。") { d in
+        pref("hardware.refresh.temperature", "CPU/GPU 温度采集频率（秒）", "hardware", .integer, "CPU/GPU 温度采集器的读取间隔；图标、菜单栏和面板共用。") { d in
             d.uiPath = "设置 › 数据采集 › 硬件指标"
             d.range = SettingsNumericRange(min: 4, max: 20)
             d.unit = "s"
@@ -581,6 +581,25 @@ enum SettingsSemanticCatalog {
             d.range = SettingsNumericRange(min: 4, max: 20)
             d.unit = "s"
             d.storageKey = "hardwareTemperatureBackgroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+
+        pref("hardware.refresh.fan.foreground", "风扇前台频率（秒）", "hardware", .integer, "风扇详情页的前台读取间隔；风扇没有后台消费者。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 4, max: 20)
+            d.unit = "s"
+            d.storageKey = "hardwareFanForegroundRefreshSeconds"
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
+        pref("hardware.refresh.fan.background", "风扇后台频率（秒）", "hardware", .integer, "保留兼容；风扇当前没有后台消费者。") { d in
+            d.uiPath = "设置 › 数据采集 › 硬件指标"
+            d.range = SettingsNumericRange(min: 4, max: 20)
+            d.unit = "s"
+            d.storageKey = "hardwareFanBackgroundRefreshSeconds"
             d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .periodic)
             d.accessPolicy = .profileSafe
             d.provider = "core"

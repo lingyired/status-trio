@@ -197,6 +197,8 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `hardwareDiskCapacityBackgroundRefreshSeconds` | `Int` | `15` | `hardwareDiskCapacityBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
 | `hardwareTemperatureForegroundRefreshSeconds` | `Int` | `4` | `hardwareTemperatureForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
 | `hardwareTemperatureBackgroundRefreshSeconds` | `Int` | `4` | `hardwareTemperatureBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareFanForegroundRefreshSeconds` | `Int` | `4` | `hardwareFanForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareFanBackgroundRefreshSeconds` | `Int` | `4` | `hardwareFanBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
 | legacy single keys | `Int` | foreground alias | `hardware<Collector>RefreshSeconds` | SettingsStore.swift | `legacyPreference` | — |
 | `hardwareTopAppsRefreshSeconds` | `Int` | `SettingsStore.defaultHardwareTopAppsRefreshSeconds` | `hardwareTopAppsRefreshSeconds` | SettingsStore.swift:1476 | `publicPreference` | ✅ |
 | `hardwareSSDIncludeExternalInPercent` | `Bool` | `false` | `hardwareSSDIncludeExternalInPercentV1` | SettingsStore.swift:1480 | `publicPreference` | ✅ |

@@ -1596,7 +1596,7 @@
 "collection.group.apps" = "应用列表";
 "collection.group.onDemand" = "按需采集";
 "collection.group.history" = "历史与记录";
-"collection.row.temperature" = "温度与风扇";
+"collection.row.temperature" = "温度";
 "collection.row.topApps" = "高占用应用列表";
 "collection.row.appEnergy" = "应用能耗后台记录";
 "collection.row.batteryDetails" = "电池详情与功率流";

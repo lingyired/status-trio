@@ -45,7 +45,9 @@ final class CollectionJobRegistryTests: XCTestCase {
         let grouped = Dictionary(grouping: metricOwners, by: \.0)
         XCTAssertTrue(grouped.values.allSatisfy { $0.count == 1 },
                       "each metric must belong to exactly one job")
-        XCTAssertTrue(registry.jobs.first { $0.collector == .temperature }?
+        XCTAssertTrue(registry.jobs.first { $0.collector == .fan }?
+            .metrics.contains(CollectionMetricID(.fanRPM(index: 0))) == true)
+        XCTAssertFalse(registry.jobs.first { $0.collector == .temperature }?
             .metrics.contains(CollectionMetricID(.fanRPM(index: 0))) == true)
     }
 

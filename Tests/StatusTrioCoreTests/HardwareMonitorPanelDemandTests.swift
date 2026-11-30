@@ -57,6 +57,31 @@ final class HardwareMonitorPanelDemandTests: XCTestCase {
     }
 
 
+    func testOpenDetailCombinesForegroundAndBackgroundCadence() {
+        let fixture = makeFixture()
+        fixture.settings.hardwareBackgroundHistoryEnabled = true
+        fixture.settings.setHardwareCadenceSeconds(10, for: .network, context: .foreground)
+        fixture.settings.setHardwareCadenceSeconds(2, for: .network, context: .background)
+        fixture.store.hardwareMetrics.cadenceProvider = { collector, context in
+            TimeInterval(fixture.settings.hardwareCadenceSeconds(for: collector, context: context))
+        }
+        let panel = startVisible(fixture)
+        let controller = HardwareBackgroundDemandController(store: fixture.store, settings: fixture.settings)
+        controller.start()
+        defer {
+            controller.stop()
+            panel.showSummaryPage()
+            panel.stop()
+            fixture.store.setPopoverVisible(false)
+            fixture.store.stop()
+        }
+
+        panel.showHardwareDetail(.network)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(fixture.store.hardwareMetrics.intervalForTesting(.networkDownload), 2,
+                       "foreground 10 s and background 2 s must combine to 2 s")
+    }
+
     func testBackgroundHistoryFollowsSettingWhilePanelClosed() {
         let fixture = makeFixture()
         fixture.settings.hardwareBackgroundHistoryEnabled = true
@@ -72,16 +97,17 @@ final class HardwareMonitorPanelDemandTests: XCTestCase {
         }
         let service = fixture.store.hardwareMetrics
         XCTAssertEqual(service.demands[.panel], HardwareMetricsService.hardwareSummaryMetricIDs)
-        XCTAssertNil(service.demands[.background], "an open panel yields the background demand")
 
-        // Opt-in: closing the panel keeps recording only the primary metrics the
-        // enabled summary blocks would record (no temperature/fan).
+        // Opt-in: the background demand stays active alongside the panel and
+        // records only the primary metrics the enabled summary blocks would
+        // record (no temperature/fan), so both consumers combine by min().
         let expectedBackground = HardwareMetricDemandResolver.backgroundHistoryMetrics(
             summary: HardwareMetricDemandResolver.PanelSummaryInputs(
                 showsHardwareRings: fixture.settings.showsHardwareRings,
                 enabledRingSlots: fixture.settings.enabledHardwareRingSlots,
                 showsHardwareSummaryRow: fixture.settings.showsHardwareSummaryRow,
                 enabledSummaryMetrics: fixture.settings.enabledHardwareSummaryMetrics))
+        XCTAssertEqual(service.demands[.background], expectedBackground)
         fixture.store.setPopoverVisible(false)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertEqual(service.demands[.background], expectedBackground)
@@ -96,7 +122,8 @@ final class HardwareMonitorPanelDemandTests: XCTestCase {
         fixture.store.setPopoverVisible(true)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertEqual(service.demands[.panel], HardwareMetricsService.hardwareSummaryMetricIDs)
-        XCTAssertNil(service.demands[.background], "an open panel ends the background demand")
+        XCTAssertEqual(service.demands[.background], expectedBackground,
+                       "opening the panel must not drop the background cadence")
 
         fixture.settings.hardwareBackgroundHistoryEnabled = false
         fixture.store.setPopoverVisible(false)
