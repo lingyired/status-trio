@@ -703,10 +703,17 @@ private struct HardwareCadenceRowView: View {
                         }
                     }
                 }
-                Text(localization.string(.collectionBackgroundUsageDetail))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    if backgroundLabels.contains(.background) {
+                        Text(localization.string(.collectionBackgroundUsageHistoryDetail))
+                    }
+                    if backgroundLabels != [.background] {
+                        Text(localization.string(.collectionBackgroundUsageDetail))
+                    }
+                }
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
             if isTemperatureOff {
                 Text(localization.string(.collectionTemperatureMonitoringOff))

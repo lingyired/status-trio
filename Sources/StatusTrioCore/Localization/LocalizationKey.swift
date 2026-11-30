@@ -1635,6 +1635,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case collectionForegroundUsageDetail = "collection.usage.foregroundDetail"
     case collectionForegroundUnusedDetail = "collection.usage.foregroundUnusedDetail"
     case collectionBackgroundUsageDetail = "collection.usage.backgroundDetail"
+    case collectionBackgroundUsageHistoryDetail = "collection.usage.backgroundHistoryDetail"
     case collectionBackgroundUnusedDetail = "collection.usage.backgroundUnusedDetail"
     case collectionConsumerHistory = "collection.consumer.history"
     case collectionTemperatureMonitoringOff = "collection.temperature.off"

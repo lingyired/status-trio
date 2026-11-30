@@ -1645,7 +1645,8 @@
 "collection.usage.backgroundTitle" = "后台频率使用情况";
 "collection.usage.foregroundDetail" = "状态面板或详情页会使用；仅在对应面板或详情打开时按此频率采集。";
 "collection.usage.foregroundUnusedDetail" = "状态面板和详情页都不使用这个数据源。";
-"collection.usage.backgroundDetail" = "菜单栏、图标或后台历史使用；同时有前台消费者时取较小值。后台历史只记录摘要中启用的指标。";
+"collection.usage.backgroundDetail" = "菜单栏/图标按后台频率读取；前后台同时有消费者时取较小值。";
+"collection.usage.backgroundHistoryDetail" = "后台历史：面板关闭后继续记录这个指标，供详情页趋势图使用；不会改变采样频率。";
 "collection.usage.backgroundUnusedDetail" = "菜单栏、图标和后台历史都不使用这个数据源。";
 "collection.consumer.history" = "后台历史";
 "collection.temperature.off" = "温度监控已关闭。";
