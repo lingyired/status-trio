@@ -105,6 +105,9 @@ struct HardwareMetricSample: Equatable, Sendable {
     var availability: HardwareMetricAvailability
     var sensorLabel: String?
     var metadata: HardwareMetricMetadata
+    /// How long this sample stays live. The sampler sets this from the
+    /// collector's cadence; non-hardware samples keep the 8 s default.
+    var freshnessWindow: TimeInterval = HardwareMetricSample.freshnessInterval
 
     init(value: Double? = nil,
          unit: HardwareMetricUnit,
@@ -129,8 +132,9 @@ struct HardwareMetricSample: Equatable, Sendable {
     static let freshRange = (-5.0)...TimeInterval(8)
 
     func isFresh(at now: Date) -> Bool {
-        availability == .measured &&
-            Self.freshRange.contains(now.timeIntervalSince(sampledAt))
+        let window = max(Self.freshnessInterval, freshnessWindow)
+        return availability == .measured &&
+            (-5.0...window).contains(now.timeIntervalSince(sampledAt))
     }
 
     /// How long a non-fresh reading stays available as a cached last value.
@@ -152,7 +156,8 @@ struct HardwareMetricSample: Equatable, Sendable {
             return copy
         }
         guard availability == .measured else { return self }
-        guard !Self.freshRange.contains(age) else { return self }
+        let window = max(Self.freshnessInterval, freshnessWindow)
+        guard !((-5.0...window).contains(age)) else { return self }
         var copy = self
         copy.availability = .stale
         if age > Self.cacheLifetime || age < -Self.cacheLifetime {

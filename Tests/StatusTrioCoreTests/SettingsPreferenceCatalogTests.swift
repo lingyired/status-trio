@@ -49,7 +49,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "autoEnablesLowPowerMode", "showsAppleDevicesAndBattery",
                 "refreshesAppleBatteriesInBackground", "appleBatteryRefreshIntervalMinutes",
                 "showsBluetoothListeningMode", "bluetoothAudioIconChoiceRawValue", "wifiSymbolScale",
-                "volumeDisplayStyle", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
+                "volumeDisplayStyle", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareCPUFrequencyRefreshSeconds", "hardwareDiskCapacityRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareUIRefreshIntervalSeconds", "hardwareCPUUsageForegroundRefreshSeconds", "hardwareCPUUsageBackgroundRefreshSeconds", "hardwareCPUFrequencyForegroundRefreshSeconds", "hardwareCPUFrequencyBackgroundRefreshSeconds", "hardwareGPUUsageForegroundRefreshSeconds", "hardwareGPUUsageBackgroundRefreshSeconds", "hardwareMemoryForegroundRefreshSeconds", "hardwareMemoryBackgroundRefreshSeconds", "hardwareNetworkForegroundRefreshSeconds", "hardwareNetworkBackgroundRefreshSeconds", "hardwareDiskForegroundRefreshSeconds", "hardwareDiskBackgroundRefreshSeconds", "hardwareDiskCapacityForegroundRefreshSeconds", "hardwareDiskCapacityBackgroundRefreshSeconds", "hardwareTemperatureForegroundRefreshSeconds", "hardwareTemperatureBackgroundRefreshSeconds", "hardwareFanForegroundRefreshSeconds", "hardwareFanBackgroundRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
                 "refreshIntervalOnPowerSeconds", "maxVisibleOutputDevices", "alwaysShowsAllOutputDevices",
                 "maxVisibleInputDevices", "alwaysShowsAllInputDevices", "showsBluetoothDeviceList",
                 "maxVisibleBluetoothDevices", "hidesGhostBluetoothDevices", "popupSectionOrder",
@@ -130,25 +130,31 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
-    func testHardwarePerGroupRefreshValidatesOptionsAndRoundTrips() {
+    func testHardwarePerGroupRefreshClampsAndRoundTrips() {
         withStore { store, defaults in
             XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 2)
             for value in [3, 4, 5, 6, 7, 8] {
                 store.hardwareCPUUsageRefreshSeconds = value
                 XCTAssertEqual(SettingsStore(defaults: defaults).hardwareCPUUsageRefreshSeconds, value)
             }
-            for invalid in [0, 1, 9, 11, -1] {
-                store.hardwareCPUUsageRefreshSeconds = invalid
-                XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 2, "only shipped options are accepted")
+            for belowFloor in [0, -1] {
+                store.hardwareCPUUsageRefreshSeconds = belowFloor
+                XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 1, "values clamp to the slider range")
             }
+            store.hardwareCPUUsageRefreshSeconds = 1
+            XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 1, "CPU usage may be manually set to 1 s")
+            store.hardwareCPUUsageRefreshSeconds = 9
+            XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 9, "mid-range values are valid now")
+            store.hardwareCPUUsageRefreshSeconds = 31
+            XCTAssertEqual(store.hardwareCPUUsageRefreshSeconds, 20)
             store.hardwareCPUUsageRefreshSeconds = 5
             XCTAssertEqual(SettingsPreferenceCatalog.snapshot(store)["hardwareCPUUsageRefreshSeconds"], .number(5))
 
             XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
-            store.hardwareTopAppsRefreshSeconds = 30
-            XCTAssertEqual(SettingsStore(defaults: defaults).hardwareTopAppsRefreshSeconds, 30)
+            store.hardwareTopAppsRefreshSeconds = 20
+            XCTAssertEqual(SettingsStore(defaults: defaults).hardwareTopAppsRefreshSeconds, 20)
             store.hardwareTopAppsRefreshSeconds = 0
-            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 4)
+            XCTAssertEqual(store.hardwareTopAppsRefreshSeconds, 1)
             store.hardwareTopAppsRefreshSeconds = 9
             XCTAssertEqual(SettingsPreferenceCatalog.snapshot(store)["hardwareTopAppsRefreshSeconds"], .number(9))
         }

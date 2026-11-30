@@ -318,9 +318,8 @@ final class HardwareSampler: @unchecked Sendable {
         let gpuTemperature = ids.contains(.gpuTemperature)
         let batteryTemperature = ids.contains(.batteryTemperature)
         let fans = ids.contains { if case .fanRPM = $0 { return true }; return false }
-        let cpu = (ids.contains(.cpuUsage) || ids.contains(.cpuFrequency))
-            ? cpuProvider(date) : nil
-        let frequency = (cpu != nil && includeCPUFrequency) ? frequencyProvider(date) : nil
+        let cpu = ids.contains(.cpuUsage) ? cpuProvider(date) : nil
+        let frequency = includeCPUFrequency ? frequencyProvider(date) : nil
         let gpu = ids.contains(.gpuUsage) ? gpuProvider(date) : nil
         let memory = (ids.contains(.memoryUsage)
                       || ids.contains(.memoryUsedBytes)

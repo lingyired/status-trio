@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Settings → 监控: whether the module appears, its refresh cadence, and two
-/// display groups — the rings and the bottom bar — each with a master switch and
-/// per-item toggles. Hiding an item collapses it so the remaining items share the
-/// width evenly.
+/// Settings → 监控: whether the module appears and its display groups — the
+/// rings and the bottom bar — each with a master switch and per-item toggles.
+/// Sampling cadences live in Settings → 数据采集 now.
 struct HardwareMonitorSectionView: View {
     @ObservedObject var store: SettingsStore
     @EnvironmentObject private var localization: Localization
@@ -14,7 +13,7 @@ struct HardwareMonitorSectionView: View {
     var body: some View {
         SettingsPage {
             placementGroup
-            samplingGroup
+            detailGroup
             networkCapGroup
             temperatureMonitoringGroup
             ringGroup
@@ -101,64 +100,10 @@ struct HardwareMonitorSectionView: View {
         }
     }
 
-    /// Sampling cadence and how much history survives while the panel is
-    /// closed. Grouped together because they trade freshness against readings.
-    private var samplingGroup: some View {
-        SettingsGroup(
-            localization.string(.hardwareMonitorSettingsGroupSampling),
-            footnote: localization.string(.hardwareMonitorSettingsGroupSamplingFootnote)
-        ) {
-            ForEach(HardwareRefreshGroup.allCases, id: \.self) { group in
-                SettingsRow(
-                    "speedometer",
-                    tint: .blue,
-                    title: localization.string(group.titleKey),
-                    subtitle: nil
-                ) {
-                    Picker(localization.string(group.titleKey),
-                           selection: Binding(
-                            get: { store.hardwareRefreshSeconds(for: group) },
-                            set: { setHardwareRefresh(group, $0) })) {
-                        ForEach(group.options, id: \.self) { seconds in
-                            Text(localization.format(.hardwareMonitorBackgroundSeconds, seconds))
-                                .tag(seconds)
-                        }
-                    }
-                    .labelsHidden()
-                    .settingsMenuPickerWidth()
-                }
-                SettingsDivider()
-            }
-            SettingsRow(
-                "chart.line.uptrend.xyaxis",
-                tint: .teal,
-                title: localization.string(.hardwareMonitorSettingsHistoryWindow),
-                subtitle: localization.string(.hardwareMonitorSettingsHistoryWindowDescription)
-            ) {
-                Picker(localization.string(.hardwareMonitorSettingsHistoryWindow),
-                       selection: Binding(
-                        get: { store.hardwareHistoryWindowMinutes },
-                        set: { store.hardwareHistoryWindowMinutes = $0 })) {
-                    ForEach(SettingsStore.hardwareHistoryWindowOptions, id: \.self) { minutes in
-                        Text(localization.format(.hardwareMonitorHistoryWindowMinutes, minutes))
-                            .tag(minutes)
-                    }
-                }
-                .labelsHidden()
-                .settingsMenuPickerWidth()
-            }
-
-            SettingsToggleRow(
-                symbol: "clock.arrow.circlepath",
-                tint: .green,
-                title: localization.string(.hardwareMonitorSettingsBackground),
-                subtitle: localization.string(.hardwareMonitorSettingsBackgroundDescription),
-                isOn: Binding(
-                    get: { store.hardwareBackgroundHistoryEnabled },
-                    set: { store.hardwareBackgroundHistoryEnabled = $0 }
-                )
-            )
-
+    /// The detail-page list toggle stays here; its cadence moved to
+    /// Settings → 数据采集. Visibility and cadence are separate concerns.
+    private var detailGroup: some View {
+        SettingsGroup(footnote: localization.string(.collectionNoteTopApps)) {
             SettingsToggleRow(
                 symbol: "list.number",
                 tint: .orange,
@@ -169,39 +114,6 @@ struct HardwareMonitorSectionView: View {
                     set: { store.showsHardwareTopApps = $0 }
                 )
             )
-
-            SettingsDivider()
-            SettingsRow(
-                "timer",
-                tint: .orange,
-                title: localization.string(.hardwareMonitorSettingsRefreshTopApps),
-                subtitle: localization.string(.hardwareMonitorSettingsRefreshTopAppsDescription)
-            ) {
-                Picker(localization.string(.hardwareMonitorSettingsRefreshTopApps),
-                       selection: Binding(
-                        get: { store.hardwareTopAppsRefreshSeconds },
-                        set: { store.hardwareTopAppsRefreshSeconds = $0 })) {
-                    ForEach(SettingsStore.hardwareTopAppsRefreshOptions, id: \.self) { seconds in
-                        Text(localization.format(.hardwareMonitorBackgroundSeconds, seconds))
-                            .tag(seconds)
-                    }
-                }
-                .labelsHidden()
-                .settingsMenuPickerWidth()
-            }
-        }
-    }
-
-    /// Writes one group's cadence back through its published setter so the panel
-    /// and background providers pick the new value up.
-    private func setHardwareRefresh(_ group: HardwareRefreshGroup, _ seconds: Int) {
-        switch group {
-        case .cpuUsage: store.hardwareCPUUsageRefreshSeconds = seconds
-        case .gpuUsage: store.hardwareGPUUsageRefreshSeconds = seconds
-        case .memory: store.hardwareMemoryRefreshSeconds = seconds
-        case .network: store.hardwareNetworkRefreshSeconds = seconds
-        case .temperature: store.hardwareTemperatureRefreshSeconds = seconds
-        case .disk: store.hardwareDiskRefreshSeconds = seconds
         }
     }
 

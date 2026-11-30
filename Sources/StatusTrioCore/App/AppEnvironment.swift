@@ -333,6 +333,26 @@ final class AppEnvironment {
     /// it here covers the background and menu-bar demands even while the panel is
     /// closed; the panel view model only mirrors the setting for rendering.
     private func startHardwareSamplingSettings() {
+        store.hardwareMetrics.cadenceProvider = { [weak self] collector, context in
+            guard let settings = self?.settings else { return 0 }
+            return TimeInterval(settings.hardwareCadenceSeconds(for: collector, context: context))
+        }
+        store.hardwareMetrics.observable.setDisplayInterval(
+            TimeInterval(settings.hardwareUIRefreshIntervalSeconds))
+        settings.$hardwareUIRefreshIntervalSeconds
+            .removeDuplicates()
+            .sink { [weak self] seconds in
+                self?.store.hardwareMetrics.observable.setDisplayInterval(TimeInterval(seconds))
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
+        // Batch preset writes fire many published properties; coalesce them into
+        // one reschedule so applying a preset cannot trigger a burst of reads.
+        settings.samplingCadencePublisher
+            .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
+            .sink { [weak self] in
+                self?.store.hardwareMetrics.cadenceDidChange()
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
         applyHardwareSamplingSettings(
             temperatureEnabled: settings.hardwareTemperatureMonitoringEnabled,
             cpuRingCenterContent: settings.cpuRingCenterContent)
@@ -679,7 +699,7 @@ final class AppEnvironment {
             highPowerModes: store.highPowerMode.$isHighPowerMode
                 .removeDuplicates()
                 .eraseToAnyPublisher(),
-            hardwareMetrics: store.hardwareMetrics.observable.snapshotPublisher,
+            hardwareMetrics: store.hardwareMetrics.observable.displayPublisher,
             resolveInputs: { [store, settings, hardwareRingTracker] snapshot in
                 var inputs = IconPresentationResourceResolver.inputs(
                     snapshot: snapshot,

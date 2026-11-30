@@ -88,7 +88,7 @@ final class MenuBarInstancesRuntime: NSObject {
             .sink { [weak self] config in self?.apply(config) }
             .store(in: &cancellables)
 
-        store.hardwareMetrics.observable.snapshotPublisher
+        store.hardwareMetrics.observable.displayPublisher
             .sink { [weak self] hardware in
                 self?.diskCapacityCache.record(hardware)
                 self?.latestHardware = hardware

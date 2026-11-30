@@ -13,7 +13,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
 
     /// Ids this provider can read and write. Kept in one place so a
     /// regression test can assert every writable core descriptor is handled.
-    static let handledPreferenceIDs: Set<String> = [
+    static let handledPreferenceIDs: Set<String> = {
+        var ids: Set<String> = [
         "audio.input.maxVisibleDevices",
         "audio.input.showAllDevices",
         "audio.output.maxVisibleDevices",
@@ -73,11 +74,32 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "hardware.network.downloadCapMbps",
         "hardware.network.uploadCapMbps",
         "hardware.refresh.cpuUsage",
+        "hardware.refresh.cpuFrequency",
         "hardware.refresh.disk",
+        "hardware.refresh.diskCapacity",
         "hardware.refresh.gpuUsage",
         "hardware.refresh.memory",
         "hardware.refresh.network",
         "hardware.refresh.temperature",
+        "hardware.refresh.ui",
+        "hardware.refresh.cpuUsage.foreground",
+        "hardware.refresh.cpuUsage.background",
+        "hardware.refresh.cpuFrequency.foreground",
+        "hardware.refresh.cpuFrequency.background",
+        "hardware.refresh.gpuUsage.foreground",
+        "hardware.refresh.gpuUsage.background",
+        "hardware.refresh.memory.foreground",
+        "hardware.refresh.memory.background",
+        "hardware.refresh.network.foreground",
+        "hardware.refresh.network.background",
+        "hardware.refresh.diskThroughput.foreground",
+        "hardware.refresh.diskThroughput.background",
+        "hardware.refresh.diskCapacity.foreground",
+        "hardware.refresh.diskCapacity.background",
+        "hardware.refresh.temperature.foreground",
+        "hardware.refresh.temperature.background",
+        "hardware.refresh.fan.foreground",
+        "hardware.refresh.fan.background",
         "hardware.ring.memoryDisplayMode",
         "hardware.ring.ssdDisplayMode",
         "hardware.rings.enabled",
@@ -132,7 +154,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "panel.behavior.showOnHover",
         "panel.modules.enabled",
         "panel.modules.hardwareMonitor"
-    ]
+        ]
+        ids.formUnion(CollectionSemanticAdapter.allPreferenceIDs)
+        return ids
+    }()
 
 
     init(store: SettingsStore) {
@@ -142,6 +167,11 @@ final class CoreSettingsProvider: SettingsStateProvider {
     // MARK: - Read
 
     func value(for id: String) -> SettingsTransferValue? {
+        if let (jobID, key) = CollectionSemanticAdapter.parse(id) {
+            return CollectionCadenceStore(settings: store)
+                .value(for: jobID, key: key)
+                .map { .number(Double($0)) }
+        }
         switch id {
         case "general.menuBarRightClickAction":
             return .string(store.menuBarRightClickAction.rawValue)
@@ -190,6 +220,48 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.hardwareBackgroundHistoryEnabled)
         case "hardware.refresh.cpuUsage":
             return .number(Double(store.hardwareCPUUsageRefreshSeconds))
+        case "hardware.refresh.cpuFrequency":
+            return .number(Double(store.hardwareCPUFrequencyRefreshSeconds))
+        case "hardware.refresh.diskCapacity":
+            return .number(Double(store.hardwareDiskCapacityRefreshSeconds))
+        case "hardware.refresh.ui":
+            return .number(Double(store.hardwareUIRefreshIntervalSeconds))
+        case "hardware.refresh.cpuUsage.foreground":
+            return .number(Double(store.hardwareCPUUsageForegroundRefreshSeconds))
+        case "hardware.refresh.cpuUsage.background":
+            return .number(Double(store.hardwareCPUUsageBackgroundRefreshSeconds))
+        case "hardware.refresh.cpuFrequency.foreground":
+            return .number(Double(store.hardwareCPUFrequencyForegroundRefreshSeconds))
+        case "hardware.refresh.cpuFrequency.background":
+            return .number(Double(store.hardwareCPUFrequencyBackgroundRefreshSeconds))
+        case "hardware.refresh.gpuUsage.foreground":
+            return .number(Double(store.hardwareGPUUsageForegroundRefreshSeconds))
+        case "hardware.refresh.gpuUsage.background":
+            return .number(Double(store.hardwareGPUUsageBackgroundRefreshSeconds))
+        case "hardware.refresh.memory.foreground":
+            return .number(Double(store.hardwareMemoryForegroundRefreshSeconds))
+        case "hardware.refresh.memory.background":
+            return .number(Double(store.hardwareMemoryBackgroundRefreshSeconds))
+        case "hardware.refresh.network.foreground":
+            return .number(Double(store.hardwareNetworkForegroundRefreshSeconds))
+        case "hardware.refresh.network.background":
+            return .number(Double(store.hardwareNetworkBackgroundRefreshSeconds))
+        case "hardware.refresh.diskThroughput.foreground":
+            return .number(Double(store.hardwareDiskForegroundRefreshSeconds))
+        case "hardware.refresh.diskThroughput.background":
+            return .number(Double(store.hardwareDiskBackgroundRefreshSeconds))
+        case "hardware.refresh.diskCapacity.foreground":
+            return .number(Double(store.hardwareDiskCapacityForegroundRefreshSeconds))
+        case "hardware.refresh.diskCapacity.background":
+            return .number(Double(store.hardwareDiskCapacityBackgroundRefreshSeconds))
+        case "hardware.refresh.temperature.foreground":
+            return .number(Double(store.hardwareTemperatureForegroundRefreshSeconds))
+        case "hardware.refresh.temperature.background":
+            return .number(Double(store.hardwareTemperatureBackgroundRefreshSeconds))
+        case "hardware.refresh.fan.foreground":
+            return .number(Double(store.hardwareFanForegroundRefreshSeconds))
+        case "hardware.refresh.fan.background":
+            return .number(Double(store.hardwareFanBackgroundRefreshSeconds))
         case "hardware.refresh.gpuUsage":
             return .number(Double(store.hardwareGPUUsageRefreshSeconds))
         case "hardware.refresh.memory":
@@ -390,6 +462,12 @@ final class CoreSettingsProvider: SettingsStateProvider {
     // MARK: - Write
 
     func setValue(_ value: SettingsTransferValue, for id: String) {
+        if let (jobID, key) = CollectionSemanticAdapter.parse(id) {
+            if let number = Self.number(value) {
+                CollectionCadenceStore(settings: store).setValue(Int(number), for: jobID, key: key)
+            }
+            return
+        }
         switch id {
         case "general.menuBarRightClickAction":
             if case .string(let raw) = value, let parsed = MenuBarRightClickAction(rawValue: raw) {
@@ -477,6 +555,48 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if let number = Self.number(value) { store.hardwareTemperatureRefreshSeconds = Int(number) }
         case "hardware.refresh.disk":
             if let number = Self.number(value) { store.hardwareDiskRefreshSeconds = Int(number) }
+        case "hardware.refresh.cpuFrequency":
+            if let number = Self.number(value) { store.hardwareCPUFrequencyRefreshSeconds = Int(number) }
+        case "hardware.refresh.diskCapacity":
+            if let number = Self.number(value) { store.hardwareDiskCapacityRefreshSeconds = Int(number) }
+        case "hardware.refresh.ui":
+            if let number = Self.number(value) { store.hardwareUIRefreshIntervalSeconds = Int(number) }
+        case "hardware.refresh.cpuUsage.foreground":
+            if let number = Self.number(value) { store.hardwareCPUUsageForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.cpuUsage.background":
+            if let number = Self.number(value) { store.hardwareCPUUsageBackgroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.cpuFrequency.foreground":
+            if let number = Self.number(value) { store.hardwareCPUFrequencyForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.cpuFrequency.background":
+            if let number = Self.number(value) { store.hardwareCPUFrequencyBackgroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.gpuUsage.foreground":
+            if let number = Self.number(value) { store.hardwareGPUUsageForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.gpuUsage.background":
+            if let number = Self.number(value) { store.hardwareGPUUsageBackgroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.memory.foreground":
+            if let number = Self.number(value) { store.hardwareMemoryForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.memory.background":
+            if let number = Self.number(value) { store.hardwareMemoryBackgroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.network.foreground":
+            if let number = Self.number(value) { store.hardwareNetworkForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.network.background":
+            if let number = Self.number(value) { store.hardwareNetworkBackgroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.diskThroughput.foreground":
+            if let number = Self.number(value) { store.hardwareDiskForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.diskThroughput.background":
+            if let number = Self.number(value) { store.hardwareDiskBackgroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.diskCapacity.foreground":
+            if let number = Self.number(value) { store.hardwareDiskCapacityForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.diskCapacity.background":
+            if let number = Self.number(value) { store.hardwareDiskCapacityBackgroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.temperature.foreground":
+            if let number = Self.number(value) { store.hardwareTemperatureForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.temperature.background":
+            if let number = Self.number(value) { store.hardwareTemperatureBackgroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.fan.foreground":
+            if let number = Self.number(value) { store.hardwareFanForegroundRefreshSeconds = Int(number) }
+        case "hardware.refresh.fan.background":
+            if let number = Self.number(value) { store.hardwareFanBackgroundRefreshSeconds = Int(number) }
         case "hardware.topApps.refreshSeconds":
             if let number = Self.number(value) { store.hardwareTopAppsRefreshSeconds = Int(number) }
         case "hardware.history.windowMinutes":

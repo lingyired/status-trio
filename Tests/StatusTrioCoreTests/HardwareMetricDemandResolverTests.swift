@@ -5,15 +5,24 @@ final class HardwareMetricDemandResolverTests: XCTestCase {
     private func summary(rings: Bool = true,
                          slots: Set<HardwareRingSlot> = Set(HardwareRingSlot.allCases),
                          row: Bool = true,
-                         metrics: Set<HardwareSummaryMetric> = Set(HardwareSummaryMetric.allCases))
+                         metrics: Set<HardwareSummaryMetric> = Set(HardwareSummaryMetric.allCases),
+                         cpuFrequency: Bool = false)
         -> HardwareMetricDemandResolver.PanelSummaryInputs {
         .init(showsHardwareRings: rings, enabledRingSlots: slots,
-              showsHardwareSummaryRow: row, enabledSummaryMetrics: metrics)
+              showsHardwareSummaryRow: row, enabledSummaryMetrics: metrics,
+              showsCPUFrequency: cpuFrequency)
     }
 
     func testOnlyCPURingNeedsUsageAndTemperature() {
         XCTAssertEqual(HardwareMetricDemandResolver.summaryMetrics(
             for: summary(slots: [.cpu], row: false)), Set([.cpuUsage, .cpuTemperature]))
+    }
+
+    func testCPURingWithFrequencyCenterAddsFrequencyMetric() {
+        let inputs = summary(slots: [.cpu], row: false, cpuFrequency: true)
+        XCTAssertEqual(
+            HardwareMetricDemandResolver.summaryMetrics(for: inputs),
+            Set([.cpuUsage, .cpuTemperature, .cpuFrequency]))
     }
 
     func testOnlyGPURingNeedsUsageAndTemperature() {
@@ -85,6 +94,8 @@ final class HardwareMetricDemandResolverTests: XCTestCase {
         XCTAssertEqual(all, Set(HardwareMonitorObservable.historyMetricIDs))
         XCTAssertFalse(all.contains(.cpuTemperature), "temperatures are not history rows")
         XCTAssertFalse(all.contains(.fanRPM(index: 0)))
+        XCTAssertFalse(all.contains(.diskRead), "disk has no trend card, so it has no history demand")
+        XCTAssertFalse(all.contains(.diskWrite))
 
         let cpuOnly = HardwareMetricDemandResolver.backgroundHistoryMetrics(
             summary: summary(slots: [.cpu], row: false))

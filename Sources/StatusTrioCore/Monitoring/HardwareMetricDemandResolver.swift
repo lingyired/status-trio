@@ -13,15 +13,18 @@ enum HardwareMetricDemandResolver {
         var enabledRingSlots: Set<HardwareRingSlot>
         var showsHardwareSummaryRow: Bool
         var enabledSummaryMetrics: Set<HardwareSummaryMetric>
+        var showsCPUFrequency: Bool
 
         init(showsHardwareRings: Bool,
              enabledRingSlots: Set<HardwareRingSlot>,
              showsHardwareSummaryRow: Bool,
-             enabledSummaryMetrics: Set<HardwareSummaryMetric>) {
+             enabledSummaryMetrics: Set<HardwareSummaryMetric>,
+             showsCPUFrequency: Bool = false) {
             self.showsHardwareRings = showsHardwareRings
             self.enabledRingSlots = enabledRingSlots
             self.showsHardwareSummaryRow = showsHardwareSummaryRow
             self.enabledSummaryMetrics = enabledSummaryMetrics
+            self.showsCPUFrequency = showsCPUFrequency
         }
     }
 
@@ -44,6 +47,9 @@ enum HardwareMetricDemandResolver {
                     break
                 }
             }
+        }
+        if inputs.showsCPUFrequency {
+            metrics.insert(.cpuFrequency)
         }
         if inputs.showsHardwareSummaryRow {
             for item in inputs.enabledSummaryMetrics {
@@ -68,7 +74,7 @@ enum HardwareMetricDemandResolver {
     static func detailMetrics(for kind: HardwareDetailKind) -> Set<HardwareMetricID> {
         switch kind {
         case .cpu:
-            return [.cpuUsage, .cpuTemperature]
+            return [.cpuUsage, .cpuTemperature, .cpuFrequency]
         case .gpu:
             return [.gpuUsage, .gpuTemperature]
         case .memory:

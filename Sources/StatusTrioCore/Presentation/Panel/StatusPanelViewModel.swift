@@ -508,15 +508,7 @@ final class StatusPanelViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        let refreshTriggers: [AnyPublisher<Void, Never>] = [
-            settings.$hardwareCPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareGPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareMemoryRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareNetworkRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareTemperatureRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareDiskRefreshSeconds.map { _ in () }.eraseToAnyPublisher()
-        ]
-        Publishers.MergeMany(refreshTriggers)
+        settings.samplingCadencePublisher
             .sink { [weak self] in self?.updateHardwareMetricsDemand() }
             .store(in: &cancellables)
 
@@ -1262,23 +1254,10 @@ final class StatusPanelViewModel: ObservableObject {
         let detailAllowed = sectionOn || (isInstanceDetailOnly && detailKind != nil)
         let summaryVisible = popoverOpen && sectionOn && isSummaryVisible
         let detailVisible = popoverOpen && detailAllowed && detailKind != nil
-        // Per-group panel cadence: a metric is sampled at the fastest of all
-        // active consumers, so icons stay fast and a panel-only metric slows to
-        // its group's setting.
-        store.hardwareMetrics.panelCadenceProvider = { [settings] group in
-            TimeInterval(settings.hardwareRefreshSeconds(for: group))
-        }
-        // Same cadences drive the panel's display throttle: the physical sample
-        // stays shared, but the panel only adopts a group's latest value once
-        // that group's cadence has elapsed.
-        store.hardwareMetrics.observable.panelDisplayCadence = { [settings] group in
-            TimeInterval(settings.hardwareRefreshSeconds(for: group))
-        }
         // Only the visible detail page pays for its structured payload and the
         // per-page expensive work (frequency for CPU, session totals for network).
         store.hardwareMetrics.setDetailDemand(detailVisible ? detailKind : nil)
-        // The top-app list uses its own cadence so it never outruns the panel and
-        // can be tuned independently of the card refresh.
+        // The top-app list has its own preference and per-list floors.
         store.topApps.minimumIntervalSeconds =
             TimeInterval(topAppsSeconds ?? settings.hardwareTopAppsRefreshSeconds)
         store.topApps.setDemand(detailVisible && showsHardwareTopApps ? detailKind?.topAppMetric : nil)
@@ -1288,7 +1267,11 @@ final class StatusPanelViewModel: ObservableObject {
             showsHardwareRings: showsHardwareRings,
             enabledRingSlots: enabledHardwareRingSlots,
             showsHardwareSummaryRow: showsHardwareSummaryRow,
-            enabledSummaryMetrics: enabledHardwareSummaryMetrics
+            enabledSummaryMetrics: enabledHardwareSummaryMetrics,
+            showsCPUFrequency: showsHardwareRings
+                && enabledHardwareRingSlots.contains(.cpu)
+                && (cpuRingCenterContent == .frequency
+                    || !settings.hardwareTemperatureMonitoringEnabled)
         )
         let metrics = HardwareMetricDemandResolver.panelMetrics(
             summary: summaryVisible ? summary : nil,
