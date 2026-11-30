@@ -684,7 +684,7 @@ final class HardwareMetricsService: ObservableObject {
 
     private func applyFreshnessWindows(to snapshot: inout HardwareMetricsSnapshot) {
         for (id, var sample) in snapshot.samples {
-            guard let collector = CollectionCollector.collector(for: id) else { continue }
+            guard CollectionCollector.collector(for: id) != nil else { continue }
             let cadence = interval(for: id)
             sample.freshnessWindow = max(8, cadence * 1.25 + 2)
             snapshot.samples[id] = sample
