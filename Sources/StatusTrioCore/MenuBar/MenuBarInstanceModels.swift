@@ -601,7 +601,12 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
             switch element.content {
             case .text(var text):
                 if text.count > 64 { text = String(text.prefix(64)) }
-                elements.append(MenuBarElement(id: element.id, content: .text(text)))
+                elements.append(MenuBarElement(
+                    id: element.id,
+                    content: .text(text),
+                    color: element.color,
+                    fontFamily: element.fontFamily
+                ))
             case .metric(let metric):
                 if MenuBarMetricID.allCases.contains(metric) {
                     elements.append(element)

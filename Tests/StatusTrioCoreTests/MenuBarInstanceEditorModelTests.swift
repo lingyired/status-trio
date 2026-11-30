@@ -61,6 +61,22 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         XCTAssertNil(elements.first(where: { $0.id == textID })?.color)
     }
 
+    func testElementFontPersistsForMetricAndText() {
+        let (model, store) = makeModel()
+        let metricID = model.addMetricElement(.diskCombinedUsagePercent, slot: .top)!
+        let textID = model.addTextElement("SSD", slot: .top)!
+
+        model.setElementFontFamily("monospaced", elementID: metricID, slot: .top)
+        model.setElementFontFamily("serif", elementID: textID, slot: .top)
+
+        let saved = store.menuBarInstances.instances.first?.top?.elements
+        XCTAssertEqual(saved?.first(where: { $0.id == metricID })?.fontFamily, "monospaced")
+        XCTAssertEqual(saved?.first(where: { $0.id == textID })?.fontFamily, "serif")
+
+        model.setElementFontFamily(nil, elementID: metricID, slot: .top)
+        XCTAssertNil(model.elements(slot: .top).first(where: { $0.id == metricID })?.fontFamily)
+    }
+
     func testMoveElement() {
         let (model, _) = makeModel()
         model.addTextElement("A", slot: .top)

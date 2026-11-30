@@ -155,8 +155,12 @@ struct MenuBarElementInspectorView: View {
             MenuBarFontFamilyPicker(
                 localization: localization,
                 family: Binding(
-                    get: { element.fontFamily },
-                    set: { model.setElementFontFamily($0, elementID: element.id, slot: slot) }
+                    get: {
+                        model.elements(slot: slot)
+                            .first { $0.id == elementID }?
+                            .fontFamily
+                    },
+                    set: { model.setElementFontFamily($0, elementID: elementID, slot: slot) }
                 ),
                 emptyTitleKey: .menuBarEditorUseRowFont
             )
