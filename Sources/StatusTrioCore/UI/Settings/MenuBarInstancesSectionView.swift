@@ -24,12 +24,23 @@ struct MenuBarInstancesSectionView: View {
     private func L(_ key: LocalizationKey) -> String { localization.string(key) }
 
     var body: some View {
-        HSplitView {
-            instanceColumn
-                .frame(minWidth: 214, idealWidth: 236, maxWidth: 280)
-
-            editorColumn
-                .frame(minWidth: 300)
+        GeometryReader { geometry in
+            Group {
+                if geometry.size.width >= 620 {
+                    HStack(spacing: 0) {
+                        instanceColumn
+                            .frame(width: 230)
+                        Divider()
+                        editorColumn
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        compactInstanceBar
+                        Divider()
+                        editorColumn
+                    }
+                }
+            }
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
@@ -71,55 +82,56 @@ struct MenuBarInstancesSectionView: View {
 
     private var instanceColumn: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
+                Text(L(.menuBarEditorInstances))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+
+                Text("\(listModel.instances.count)")
+                    .font(.system(size: 10.5))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+
+                Spacer(minLength: 8)
+
                 Button {
                     addBlankInstance()
                 } label: {
-                    Label(L(.menuBarEditorNewBlankInstance), systemImage: "plus")
-                        .font(.system(size: 12))
+                    Image(systemName: "plus")
+                        .font(.system(size: 12, weight: .medium))
                 }
                 .buttonStyle(.borderless)
                 .disabled(!listModel.canAdd)
                 .help(L(.menuBarEditorNewBlankInstance))
-
-                Spacer(minLength: 8)
+                .accessibilityLabel(L(.menuBarEditorNewBlankInstance))
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.vertical, 9)
 
             Divider()
 
-            List {
-                Section(L(.menuBarEditorInstances)) {
-                    ForEach(listModel.instances) { instance in
-                        instanceRow(instance)
-                            .tag(instance.id)
-                            .contentShape(Rectangle())
-                            .onTapGesture { selectedID = instance.id }
-                            .listRowBackground(
-                                selectedID == instance.id
-                                    ? Color.accentColor.opacity(0.14)
-                                    : Color.clear
-                            )
-                    }
-                    .onMove { offsets, destination in
-                        guard let source = offsets.first else { return }
-                        listModel.move(from: source, to: destination)
-                    }
+            List(selection: $selectedID) {
+                ForEach(listModel.instances) { instance in
+                    instanceRow(instance)
+                        .tag(instance.id)
+                }
+                .onMove { offsets, destination in
+                    guard let source = offsets.first else { return }
+                    listModel.move(from: source, to: destination)
                 }
             }
-            .listStyle(.sidebar)
+            .listStyle(.inset)
             .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, 38)
+            .environment(\.defaultMinListRowHeight, 44)
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Button {
                     importInstances()
                 } label: {
                     Label(L(.menuBarEditorImportInstance), systemImage: "square.and.arrow.down")
-                        .font(.system(size: 12))
+                        .font(.system(size: 11.5))
                 }
                 .buttonStyle(.borderless)
                 .disabled(!listModel.canAdd)
@@ -128,29 +140,80 @@ struct MenuBarInstancesSectionView: View {
                     exportAllInstances()
                 } label: {
                     Label(L(.menuBarEditorExportAllInstances), systemImage: "square.and.arrow.up.on.square")
-                        .font(.system(size: 12))
+                        .font(.system(size: 11.5))
                 }
                 .buttonStyle(.borderless)
                 .disabled(listModel.instances.isEmpty)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.vertical, 9)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    /// Narrow detail columns use a compact instance chooser instead of the
+    /// master list, so the editor keeps a usable width at the window minimum.
+    private var compactInstanceBar: some View {
+        HStack(spacing: 8) {
+            if listModel.instances.isEmpty {
+                Text(L(.menuBarEditorAddOrSelect))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker("", selection: $selectedID) {
+                    ForEach(listModel.instances) { instance in
+                        Text(MenuBarInstanceNaming.displayName(
+                            for: instance,
+                            localization: localization
+                        ))
+                        .tag(Optional(instance.id))
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 180, alignment: .leading)
+                .accessibilityLabel(L(.menuBarEditorInstances))
+            }
+
+            Button {
+                addBlankInstance()
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .buttonStyle(.borderless)
+            .disabled(!listModel.canAdd)
+            .help(L(.menuBarEditorNewBlankInstance))
+            .accessibilityLabel(L(.menuBarEditorNewBlankInstance))
+
+            Spacer(minLength: 8)
+
+            Menu {
+                Button(L(.menuBarEditorImportInstance)) {
+                    importInstances()
+                }
+                .disabled(!listModel.canAdd)
+
+                Button(L(.menuBarEditorExportAllInstances)) {
+                    exportAllInstances()
+                }
+                .disabled(listModel.instances.isEmpty)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 13))
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .accessibilityLabel(L(.menuMore))
+            .help(L(.menuBarEditorInstances))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color(nsColor: .controlBackgroundColor))
     }
 
     private func instanceRow(_ instance: MenuBarInstance) -> some View {
         HStack(spacing: 8) {
-            Toggle("", isOn: Binding(
-                get: { instance.isEnabled },
-                set: { listModel.setEnabled($0, id: instance.id) }
-            ))
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .labelsHidden()
-            .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
-
             VStack(alignment: .leading, spacing: 2) {
                 Text(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
                     .font(.system(size: 12.5, weight: .medium))
@@ -165,7 +228,16 @@ struct MenuBarInstancesSectionView: View {
                     .lineLimit(1)
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+
+            Toggle("", isOn: Binding(
+                get: { instance.isEnabled },
+                set: { listModel.setEnabled($0, id: instance.id) }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .labelsHidden()
+            .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
 
             instanceActions(instance)
         }
@@ -233,7 +305,7 @@ struct MenuBarInstancesSectionView: View {
     @ViewBuilder
     private var editorColumn: some View {
         if let model {
-            VStack(spacing: 0) {
+            SettingsPage(pinnedHeader: {
                 MenuBarInstancePreviewCard(
                     model: model,
                     store: store,
@@ -243,25 +315,25 @@ struct MenuBarInstancesSectionView: View {
                     isDarkBackground: $previewIsDark,
                     localization: localization
                 )
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
-                .padding(.bottom, 6)
-
-                ScrollView {
-                    MenuBarInstanceEditorView(model: model, localization: localization)
-                        .id(model.instance.id)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+            }) {
+                MenuBarInstanceEditorView(model: model, localization: localization)
+                    .id(model.instance.id)
             }
         } else {
-            VStack(spacing: 8) {
+            VStack(spacing: 12) {
                 Image(systemName: "menubar.rectangle")
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 30, weight: .light))
+                    .foregroundStyle(.tertiary)
+
                 Text(L(.menuBarEditorAddOrSelect))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
+
+                Button(L(.menuBarEditorNewBlankInstance)) {
+                    addBlankInstance()
+                }
+                .controlSize(.small)
+                .disabled(!listModel.canAdd)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

@@ -51,33 +51,58 @@ struct MenuBarInstanceEditorView: View {
                     }
                 ))
                 .textFieldStyle(.roundedBorder)
-                .frame(minWidth: 120, maxWidth: 200)
+                .frame(minWidth: 100, maxWidth: 180)
                 .accessibilityLabel(L(.menuBarEditorName))
             }
 
             SettingsDivider()
 
             SettingsRow("rectangle.split.2x1", title: L(.menuBarEditorLayout)) {
-                Picker("", selection: Binding(
-                    get: { model.instance.layoutMode },
-                    set: { mode in
-                        model.setLayoutMode(mode)
-                        if mode == .singleLine {
-                            selectedSlot = .top
-                            selectedElementID = nil
-                        }
-                    }
-                )) {
-                    Text(L(.menuBarEditorSingleLine)).tag(MenuBarLayoutMode.singleLine)
-                    Text(L(.menuBarEditorDoubleLine)).tag(MenuBarLayoutMode.doubleLine)
-                    Text(L(.menuBarEditorDoubleLineLargeTop)).tag(MenuBarLayoutMode.doubleLineLargeTop)
-                    Text(L(.menuBarEditorDoubleLineLargeBottom)).tag(MenuBarLayoutMode.doubleLineLargeBottom)
+                ViewThatFits(in: .horizontal) {
+                    layoutSegmentedPicker
+                    layoutMenuPicker
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(minWidth: 300, maxWidth: 340, alignment: .trailing)
             }
         }
+    }
+
+    private var layoutBinding: Binding<MenuBarLayoutMode> {
+        Binding(
+            get: { model.instance.layoutMode },
+            set: { mode in
+                model.setLayoutMode(mode)
+                if mode == .singleLine {
+                    selectedSlot = .top
+                    selectedElementID = nil
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var layoutOptions: some View {
+        Text(L(.menuBarEditorSingleLine)).tag(MenuBarLayoutMode.singleLine)
+        Text(L(.menuBarEditorDoubleLine)).tag(MenuBarLayoutMode.doubleLine)
+        Text(L(.menuBarEditorDoubleLineLargeTop)).tag(MenuBarLayoutMode.doubleLineLargeTop)
+        Text(L(.menuBarEditorDoubleLineLargeBottom)).tag(MenuBarLayoutMode.doubleLineLargeBottom)
+    }
+
+    private var layoutSegmentedPicker: some View {
+        Picker("", selection: layoutBinding) {
+            layoutOptions
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(minWidth: 250, maxWidth: 340, alignment: .trailing)
+    }
+
+    private var layoutMenuPicker: some View {
+        Picker("", selection: layoutBinding) {
+            layoutOptions
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .frame(width: 150, alignment: .trailing)
     }
 
     // MARK: - Content
@@ -188,7 +213,7 @@ struct MenuBarInstanceEditorView: View {
                         ),
                         in: 8...18
                     )
-                    .frame(width: 130)
+                    .frame(minWidth: 90, maxWidth: 160)
                     .accessibilityLabel(L(.menuBarEditorFontSize))
 
                     Text("\(Int(fontSizeValue))")
@@ -298,9 +323,9 @@ struct MenuBarInstanceEditorView: View {
             HStack(spacing: 8) {
                 // No `step:` here: the default macOS slider draws a dotted
                 // tick track when it has discrete steps. Round in the setter
-                // instead, so the three rows share one clean 150 + 32 layout.
+                // instead, so the three rows share one flexible slider layout.
                 Slider(value: value, in: range)
-                    .frame(width: 150)
+                    .frame(minWidth: 80, maxWidth: 160)
                     .accessibilityLabel(title)
 
                 Text(display)

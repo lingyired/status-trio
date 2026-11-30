@@ -12,6 +12,7 @@ struct MenuBarEditorChipLabel: View {
     let systemImage: String
     var isSelected = false
     var compact = false
+    var fillsWidth = false
 
     @State private var isHovering = false
 
@@ -19,19 +20,20 @@ struct MenuBarEditorChipLabel: View {
         HStack(spacing: 5) {
             if !systemImage.isEmpty {
                 Image(systemName: systemImage)
-                    .font(.system(size: compact ? 10 : 10.5, weight: .medium))
+                    .font(.system(size: compact ? 10.5 : 11, weight: .medium))
             }
             if !title.isEmpty {
                 Text(title)
-                    .font(.system(size: compact ? 11 : 11.5))
+                    .font(.system(size: compact ? 11.5 : 12))
                     .lineLimit(1)
             }
         }
         .foregroundStyle(.primary)
-        .padding(.horizontal, compact ? 7 : 8)
-        .padding(.vertical, compact ? 3 : 4)
+        .padding(.horizontal, compact ? 8 : 9)
+        .padding(.vertical, compact ? 4 : 5)
+        .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .center)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(
                     isSelected
                         ? Color.accentColor.opacity(0.18)
@@ -39,13 +41,13 @@ struct MenuBarEditorChipLabel: View {
                 )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .strokeBorder(
                     isSelected ? Color.accentColor : Color.primary.opacity(isHovering ? 0.2 : 0.1),
                     lineWidth: 1
                 )
         )
-        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
@@ -81,7 +83,7 @@ struct MenuBarRowCanvasView: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
 
-                Text("\(elements.count)")
+                Text("\(elements.count) \(L(.menuBarEditorItems))")
                     .font(.system(size: 10.5))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
@@ -99,25 +101,6 @@ struct MenuBarRowCanvasView: View {
         HStack(alignment: .center, spacing: 6) {
             leadingIconSlot
             elementsBox
-        }
-    }
-
-    private var elementsBox: some View {
-        Group {
-            if elements.isEmpty {
-                Text(L(.menuBarEditorEmptyRow))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 4)
-            } else {
-                WrappingHStack(spacing: 6, rowSpacing: 6) {
-                    ForEach(Array(elements.enumerated()), id: \.element.id) { index, element in
-                        chip(element, at: index)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
         }
         .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
         .padding(.horizontal, 9)
@@ -139,6 +122,25 @@ struct MenuBarRowCanvasView: View {
         } isTargeted: { targeted in
             isDropTargeted = targeted
         }
+    }
+
+    private var elementsBox: some View {
+        Group {
+            if elements.isEmpty {
+                Text(L(.menuBarEditorEmptyRow))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                WrappingHStack(spacing: 6, rowSpacing: 6) {
+                    ForEach(Array(elements.enumerated()), id: \.element.id) { index, element in
+                        chip(element, at: index)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
     }
 
     /// Fixed leading-icon slot at the far left of the row. It stays outside the
@@ -854,8 +856,11 @@ struct MenuBarElementPalette: View {
     private var targetSlot: MenuBarLineSlot { isDoubleLine ? selectedSlot : .top }
 
     var body: some View {
-        SettingsGroup(L(.menuBarEditorLibrary)) {
-            VStack(alignment: .leading, spacing: 12) {
+        SettingsGroup(
+            L(.menuBarEditorLibrary),
+            footnote: L(.menuBarEditorPaletteHint)
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
                 if isDoubleLine {
                     HStack(spacing: 8) {
                         Text(L(.menuBarEditorAddTo))
@@ -875,14 +880,25 @@ struct MenuBarElementPalette: View {
                     }
                 }
 
-                section(title: L(.menuBarEditorMetrics)) {
-                    ForEach(MenuBarMetricID.allCases) { metric in
-                        paletteChip(
-                            .metric(metric),
-                            title: "{\(L(MenuBarMetricRegistry.titleKey(for: metric)))}",
-                            symbol: "",
-                            help: L(MenuBarMetricRegistry.titleKey(for: metric))
-                        )
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L(.menuBarEditorMetrics))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 112), spacing: 6, alignment: .leading)],
+                        alignment: .leading,
+                        spacing: 6
+                    ) {
+                        ForEach(MenuBarMetricID.allCases) { metric in
+                            paletteChip(
+                                .metric(metric),
+                                title: "{\(L(MenuBarMetricRegistry.titleKey(for: metric)))}",
+                                symbol: "",
+                                help: L(MenuBarMetricRegistry.titleKey(for: metric)),
+                                fillsWidth: true
+                            )
+                        }
                     }
                 }
 
@@ -928,9 +944,15 @@ struct MenuBarElementPalette: View {
         _ content: MenuBarElementContent,
         title: String,
         symbol: String,
-        help: String? = nil
+        help: String? = nil,
+        fillsWidth: Bool = false
     ) -> some View {
-        MenuBarEditorChipLabel(title: title, systemImage: symbol, compact: true)
+        MenuBarEditorChipLabel(
+            title: title,
+            systemImage: symbol,
+            compact: true,
+            fillsWidth: fillsWidth
+        )
             .draggable(MenuBarElementDragPayload(source: .palette(content)))
             .onTapGesture { add(content) }
             .help(help ?? title)

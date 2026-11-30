@@ -47,19 +47,8 @@ struct CollectionSettingsSectionView: View {
 
     var body: some View {
         SettingsPage {
-            usageSummary
-            Text(localization.string(.collectionPageSubtitle))
-                .font(.system(size: 11.5))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 2)
-            Text(localization.string(.collectionDualCadenceNote))
-                .font(.system(size: 11.5))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 2)
-            interfaceGroup
             presetGroup
+            interfaceGroup
             hardwareGroup
             systemGroup
             appsGroup
@@ -69,24 +58,11 @@ struct CollectionSettingsSectionView: View {
         }
     }
 
-    private var usageSummary: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(Color.accentColor.opacity(0.85))
-                .frame(width: 7, height: 7)
-            Text(localization.format(
-                .collectionUsageSummaryFormat,
-                foregroundUsedCount,
-                backgroundUsedCount))
-            Spacer(minLength: 0)
-        }
-        .font(.system(size: 11.5))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 2)
-    }
-
     private var presetGroup: some View {
-        SettingsGroup(localization.string(.collectionGroupPresets)) {
+        SettingsGroup(
+            localization.string(.collectionGroupPresets),
+            footnote: localization.string(.collectionPageSubtitle)
+        ) {
             SettingsRow(
                 "slider.horizontal.3",
                 tint: .purple,
@@ -171,11 +147,15 @@ struct CollectionSettingsSectionView: View {
     private var hardwareGroup: some View {
         SettingsGroup(
             localization.string(.collectionGroupHardware),
-            footnote: localization.string(.collectionNoteShared)
+            footnote: localization.string(.collectionDualCadenceNote)
         ) {
-            hardwareLegend
-            hardwareHeader
-            SettingsDivider()
+            VStack(spacing: 0) {
+                hardwareLegend
+                hardwareHeader
+                Divider()
+                    .opacity(0.5)
+            }
+            .background(Color.primary.opacity(0.035))
             let jobs = registry.hardwareJobs
             ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
                 let collector = job.collector
@@ -207,21 +187,28 @@ struct CollectionSettingsSectionView: View {
                     .frame(width: 8, height: 8)
                 Text(localization.string(.collectionUsageLegendUnused))
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+            Text(localization.format(
+                .collectionUsageSummaryFormat,
+                foregroundUsedCount,
+                backgroundUsedCount))
+                .monospacedDigit()
+                .foregroundStyle(.tertiary)
         }
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 14)
         .padding(.top, 9)
+        .padding(.bottom, 8)
     }
 
     private var hardwareHeader: some View {
-        HStack(spacing: 10) {
+        HardwareCadenceColumns {
             Text(localization.string(.collectionHardwareSourceColumn))
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.secondary)
+                .padding(.leading, 36)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 38)
             cadenceHeader(
                 title: .collectionForegroundFrequency,
                 subtitle: .collectionForegroundFrequencyHint)
@@ -230,22 +217,23 @@ struct CollectionSettingsSectionView: View {
                 subtitle: .collectionBackgroundFrequencyHint)
         }
         .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .padding(.bottom, 7)
+        .padding(.top, 7)
+        .padding(.bottom, 8)
     }
 
     private func cadenceHeader(title: LocalizationKey, subtitle: LocalizationKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .center, spacing: 2) {
             Text(localization.string(title))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
             Text(localization.string(subtitle))
-                .font(.system(size: 9.5))
+                .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(width: HardwareCadenceLayout.columnWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private func badgeView(_ key: LocalizationKey, tint: Color) -> some View {
@@ -557,10 +545,49 @@ private struct CollectionCadenceMenuPicker: View {
 }
 
 private enum HardwareCadenceLayout {
-    static let columnWidth: CGFloat = 154
-    static let pickerWidth: CGFloat = 118
+    static let pickerWidth: CGFloat = 100
     static let dotSize: CGFloat = 8
     static let dotHitSize: CGFloat = 20
+}
+
+/// A three-column table row: a flexible source column (32%) and two wider
+/// cadence columns (34% each). Using one layout for the header and every row
+/// keeps the column edges aligned at any window width.
+private struct HardwareCadenceColumns: Layout {
+    private let fractions: [CGFloat] = [0.32, 0.34, 0.34]
+
+    func sizeThatFits(
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout ()
+    ) -> CGSize {
+        let width = proposal.width ?? 0
+        let heights = subviews.enumerated().map { index, subview in
+            subview.sizeThatFits(ProposedViewSize(
+                width: width * fractions[index],
+                height: proposal.height
+            )).height
+        }
+        return CGSize(width: width, height: heights.max() ?? 0)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout ()
+    ) {
+        var x = bounds.minX
+        for (index, subview) in subviews.enumerated() {
+            let width = bounds.width * fractions[index]
+            subview.place(
+                at: CGPoint(x: x, y: bounds.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: width, height: bounds.height)
+            )
+            x += width
+        }
+    }
 }
 
 private struct HardwareCadenceRowView: View {
@@ -581,13 +608,15 @@ private struct HardwareCadenceRowView: View {
     @State private var showBackgroundUsage = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            SettingsIcon(symbol: job.symbolName, tint: collector.tint.color)
-                .accessibilityHidden(true)
-            Text(localization.string(job.titleKey))
-                .font(.system(size: 13))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        HardwareCadenceColumns {
+            HStack(spacing: 10) {
+                SettingsIcon(symbol: job.symbolName, tint: collector.tint.color)
+                    .accessibilityHidden(true)
+                Text(localization.string(job.titleKey))
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             cadenceCell(.foreground)
             cadenceCell(.background)
         }
@@ -604,7 +633,7 @@ private struct HardwareCadenceRowView: View {
         let seconds = cadenceStore.value(for: job.id, key: key)
             ?? store.hardwareCadenceSeconds(for: collector, context: context)
         let used = isForeground ? foregroundUsed : !backgroundLabels.isEmpty
-        return HStack(spacing: 6) {
+        return HStack(spacing: 4) {
             Button {
                 if isForeground {
                     showForegroundUsage.toggle()
@@ -644,7 +673,7 @@ private struct HardwareCadenceRowView: View {
                 width: HardwareCadenceLayout.pickerWidth
             )
         }
-        .frame(width: HardwareCadenceLayout.columnWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     @ViewBuilder
