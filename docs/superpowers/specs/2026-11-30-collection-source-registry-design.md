@@ -1121,6 +1121,7 @@ Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descript
 ### Phase 2
 
 - `CollectionCadenceStore` 提供按 `(jobID, key)` 的读写 facade；硬件表已通过它读写。
+- CPU 频率的详情/圆环中心现在作为独立前台 consumer 请求 `.cpuFrequency`；CPU 使用率 tick 不再刷新 P/E 频率，只保留上次频率样本，直到频率自身周期到期。
 - `CollectionPresetCatalog` 从 Registry 生成 Preset 值和当前档位；仍保留旧 `SettingsStore` Preset API 作为兼容 adapter。
 - `SettingsTransferDocument` 增加可选的 `pluginExtensions` 数据块；未安装插件的数据可原样 round-trip。
 - `CollectionSemanticAdapter` 与 `CoreSettingsProvider` 支持 `collection.job.<id>.<key>`；旧 semantic/core ID 继续可用。
