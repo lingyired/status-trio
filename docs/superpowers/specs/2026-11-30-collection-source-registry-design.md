@@ -1115,3 +1115,31 @@ Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descript
 - 现有 `SettingsStore`、`HardwareMetricsService`、调度器和 Preset 行为未改。
 
 未在本次迁移：外部插件运行时、动态插件设置存储和完整通用 Job 绑定来源；Phase 2/3 继续。
+
+## 14. Phase 2–4 当前实现
+
+### Phase 2
+
+- `CollectionCadenceStore` 提供按 `(jobID, key)` 的读写 facade；硬件表已通过它读写。
+- `CollectionPresetCatalog` 从 Registry 生成 Preset 值和当前档位；仍保留旧 `SettingsStore` Preset API 作为兼容 adapter。
+- `SettingsTransferDocument` 增加可选的 `pluginExtensions` 数据块；未安装插件的数据可原样 round-trip。
+- `CollectionSemanticAdapter` 与 `CoreSettingsProvider` 支持 `collection.job.<id>.<key>`；旧 semantic/core ID 继续可用。
+
+### Phase 3
+
+- 新增通用 Metric Sample、Reader、Sample Store、Demand token 和 `CollectionPluginRuntime`。
+- Fake Plugin 测试覆盖注册 → Demand → 读取 → Sample。
+- 尚未把现有 `HardwareMetricsService` 迁移成通用 runtime；硬件仍走原调度器。
+
+### Phase 4
+
+- 新增外部插件 manifest、校验器、package loader 和 `ExternalProcessCollectionPlugin`。
+- 外部 reader 通过独立进程 JSON 协议读取；测试覆盖真实子进程。
+- **尚未完成生产化边界**：签名/公证校验、沙箱/权限强制、UI 注册到设置页、应用内插件目录授权。当前 manifest 校验和进程隔离是边界实现，不等于可安全加载任意第三方包。
+
+## 15. 仍未完成
+
+- 外部插件在设置页的 Job/Usage 注册和完整 UI 展示。
+- 文件系统插件目录、签名校验、权限与预算的生产级执行。
+- 现有硬件服务迁移到 Phase 3 通用 runtime；目前是并行结构。
+- 完整 Phase 2 的 Transfer/Semantic 全目录动态生成；当前是新旧 adapter 共存。

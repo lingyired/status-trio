@@ -119,6 +119,30 @@ final class CollectionJobRegistryTests: XCTestCase {
         XCTAssertFalse(snapshot.configuredIconJobs[.dock, default: []].isEmpty)
     }
 
+    func testCadenceStoreAndPresetCatalogCoverEveryPolicy() {
+        let suite = "CollectionJobRegistryTests.cadence.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        let registry = CollectionBuiltInCatalog.registry
+        let cadence = CollectionCadenceStore(settings: store, registry: registry)
+
+        XCTAssertEqual(cadence.values(for: .builtin(.cpuUsage)),
+                       [.foreground: 2, .background: 2])
+        XCTAssertEqual(cadence.values(for: .builtin(.topApps)), [.single: 4])
+        XCTAssertEqual(cadence.values(for: .builtin(.systemStatus)),
+                       [.onBattery: 15, .onPower: 15])
+        XCTAssertTrue(cadence.values(for: .builtin(.batteryDetails)).isEmpty)
+
+        let presets = CollectionPresetCatalog(settings: store, registry: registry)
+        XCTAssertEqual(presets.currentPreset(), .balanced)
+        XCTAssertEqual(presets.values(for: .eco)[.builtin(.cpuUsage)],
+                       .dual(CollectionCadencePair(foreground: 5, background: 5)))
+        presets.apply(.eco)
+        XCTAssertEqual(presets.currentPreset(), .eco)
+        XCTAssertEqual(cadence.value(for: .builtin(.cpuUsage), key: .background), 5)
+    }
+
     func testSettingsBindingRegistrySupportsBuiltInAndCustomJobs() {
         let suite = "CollectionJobRegistryTests.bindings.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

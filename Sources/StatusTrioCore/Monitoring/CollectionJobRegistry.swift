@@ -38,6 +38,8 @@ struct CollectionMetricID: RawRepresentable, Hashable, Sendable, Identifiable {
 
     init(rawValue: String) { self.rawValue = rawValue }
 
+    init(_ rawValue: String) { self.rawValue = rawValue }
+
     init(_ hardware: HardwareMetricID) {
         switch hardware {
         case .cpuUsage: self.rawValue = "builtin.metric.cpu.usage"

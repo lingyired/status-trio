@@ -13,7 +13,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
 
     /// Ids this provider can read and write. Kept in one place so a
     /// regression test can assert every writable core descriptor is handled.
-    static let handledPreferenceIDs: Set<String> = [
+    static let handledPreferenceIDs: Set<String> = {
+        var ids: Set<String> = [
         "audio.input.maxVisibleDevices",
         "audio.input.showAllDevices",
         "audio.output.maxVisibleDevices",
@@ -150,7 +151,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "panel.behavior.showOnHover",
         "panel.modules.enabled",
         "panel.modules.hardwareMonitor"
-    ]
+        ]
+        ids.formUnion(CollectionSemanticAdapter.allPreferenceIDs)
+        return ids
+    }()
 
 
     init(store: SettingsStore) {
@@ -160,6 +164,11 @@ final class CoreSettingsProvider: SettingsStateProvider {
     // MARK: - Read
 
     func value(for id: String) -> SettingsTransferValue? {
+        if let (jobID, key) = CollectionSemanticAdapter.parse(id) {
+            return CollectionCadenceStore(settings: store)
+                .value(for: jobID, key: key)
+                .map { .number(Double($0)) }
+        }
         switch id {
         case "general.menuBarRightClickAction":
             return .string(store.menuBarRightClickAction.rawValue)
@@ -444,6 +453,12 @@ final class CoreSettingsProvider: SettingsStateProvider {
     // MARK: - Write
 
     func setValue(_ value: SettingsTransferValue, for id: String) {
+        if let (jobID, key) = CollectionSemanticAdapter.parse(id) {
+            if let number = Self.number(value) {
+                CollectionCadenceStore(settings: store).setValue(Int(number), for: jobID, key: key)
+            }
+            return
+        }
         switch id {
         case "general.menuBarRightClickAction":
             if case .string(let raw) = value, let parsed = MenuBarRightClickAction(rawValue: raw) {

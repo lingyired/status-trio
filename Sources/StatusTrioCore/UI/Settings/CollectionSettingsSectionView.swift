@@ -572,6 +572,9 @@ private struct HardwareCadenceRowView: View {
     let isTemperatureOff: Bool
 
     private var collector: CollectionCollector { job.collector }
+    private var cadenceStore: CollectionCadenceStore {
+        CollectionCadenceStore(settings: store)
+    }
 
     @EnvironmentObject private var localization: Localization
     @State private var showForegroundUsage = false
@@ -597,7 +600,9 @@ private struct HardwareCadenceRowView: View {
         let range = isForeground
             ? (job.foregroundRange ?? collector.foregroundRange)
             : (job.backgroundRange ?? collector.backgroundRange)
-        let seconds = store.hardwareCadenceSeconds(for: collector, context: context)
+        let key: CollectionCadenceKey = isForeground ? .foreground : .background
+        let seconds = cadenceStore.value(for: job.id, key: key)
+            ?? store.hardwareCadenceSeconds(for: collector, context: context)
         let used = isForeground ? foregroundUsed : !backgroundLabels.isEmpty
         return HStack(spacing: 6) {
             Button {
@@ -627,8 +632,7 @@ private struct HardwareCadenceRowView: View {
             CollectionCadenceMenuPicker(
                 value: Binding(
                     get: { seconds },
-                    set: { store.setHardwareCadenceSeconds(
-                        $0, for: collector, context: context) }
+                    set: { cadenceStore.setValue($0, for: job.id, key: key) }
                 ),
                 range: range,
                 label: "\(localization.string(collector.titleKey)) · "
