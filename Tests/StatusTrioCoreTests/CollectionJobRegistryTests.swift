@@ -94,6 +94,23 @@ final class CollectionJobRegistryTests: XCTestCase {
         XCTAssertFalse(registry.backgroundConsumers(for: memory, snapshot: snapshot).contains(.menuBar))
     }
 
+    func testBackgroundHistoryOwnershipFollowsSummarySurface() {
+        let suite = "CollectionJobRegistryTests.backgroundHistory.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        store.setPopupSection(.hardwareMonitor, enabled: true)
+        store.hardwareBackgroundHistoryEnabled = true
+        store.setHardwareRingSlot(.gpu, enabled: false)
+        let hardware = HardwareMetricsService(
+            automaticScheduling: false,
+            reader: { _, _ in .empty })
+        let snapshot = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
+            .snapshot()
+        XCTAssertFalse(snapshot.backgroundHistoryJobs.contains(.builtin(.gpuUsage)))
+        XCTAssertTrue(snapshot.backgroundHistoryJobs.contains(.builtin(.cpuUsage)))
+    }
+
     func testLegacySnapshotProviderFindsConfiguredMainIconJob() {
         let suite = "CollectionJobRegistryTests.icon.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

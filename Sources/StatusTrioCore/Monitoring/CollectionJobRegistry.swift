@@ -503,9 +503,14 @@ struct LegacyCollectionUsageSnapshotProvider {
         }
         var backgroundHistoryJobs = Set<CollectionJobID>()
         if store.hardwareBackgroundHistoryEnabled {
+            let summary = HardwareMetricDemandResolver.PanelSummaryInputs(
+                showsHardwareRings: store.showsHardwareRings,
+                enabledRingSlots: store.enabledHardwareRingSlots,
+                showsHardwareSummaryRow: store.showsHardwareSummaryRow,
+                enabledSummaryMetrics: store.enabledHardwareSummaryMetrics)
+            let historyMetrics = HardwareMetricDemandResolver.backgroundHistoryMetrics(summary: summary)
             for collector in CollectionCollector.hardwareCollectors
-            where !Set(collector.hardwareMetrics)
-                .isDisjoint(with: Set(HardwareMonitorObservable.historyMetricIDs)) {
+            where !Set(collector.hardwareMetrics).isDisjoint(with: historyMetrics) {
                 backgroundHistoryJobs.insert(.builtin(collector))
             }
         }

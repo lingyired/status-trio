@@ -1645,7 +1645,7 @@
 "collection.usage.backgroundTitle" = "背景頻率使用情況";
 "collection.usage.foregroundDetail" = "狀態面板或詳情頁會使用；僅在對應面板或詳情開啟時按此頻率採集。";
 "collection.usage.foregroundUnusedDetail" = "狀態面板和詳情頁都不使用這個資料來源。";
-"collection.usage.backgroundDetail" = "選單列、圖示或背景歷史使用；選單列/圖示始終按背景頻率，背景歷史僅在面板關閉時記錄。";
+"collection.usage.backgroundDetail" = "選單列、圖示或背景歷史使用；同時有前景消費者時取較小值。背景歷史只記錄摘要中啟用的指標。";
 "collection.usage.backgroundUnusedDetail" = "選單列、圖示和背景歷史都不使用這個資料來源。";
 "collection.consumer.history" = "背景歷史";
 "collection.temperature.off" = "溫度監控已關閉。";
