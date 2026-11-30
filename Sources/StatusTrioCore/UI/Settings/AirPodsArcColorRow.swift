@@ -34,12 +34,14 @@ struct AirPodsArcColorRow: View {
                     fill: Color.primary,
                     label: localization.string(.settingsBluetoothIconColorPrimary)
                 )
-                CompactColorPicker(
-                    label: localization.string(.settingsBluetoothIconColorCustom),
+                ColorPicker(
+                    localization.string(.settingsBluetoothIconColorCustom),
                     selection: customColorBinding,
-                    width: 44,
-                    height: 24
+                    supportsOpacity: false
                 )
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel(localization.string(.settingsBluetoothIconColorCustom))
             }
         }
     }

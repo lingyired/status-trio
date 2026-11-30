@@ -525,7 +525,7 @@
 "settings.popup.panelScroll" = "Rolar o painel para ajustar o volume";
 "settings.popup.panelScroll.description" = "Rolar sobre as áreas vazias da página de resumo altera o volume de saída. Os controles deslizantes sempre se ajustam ao rolar.";
 "settings.popup.volumeScroll.natural" = "Rolagem natural";
-"settings.popup.volumeScroll.natural.description" = "Role para cima para aumentar o valor sob o ponteiro; desativado segue a direção do sistema. Se continuar invertido depois de ativar esta opção, adicione Status Trio à lista de exceções/ignorados do MOS, Scroll Reverser ou LinearMouse.";
+"settings.popup.volumeScroll.natural.description" = "Role para cima para aumentar o valor sob o ponteiro; desativado segue a direção do sistema. Aplica-se apenas à rolagem vertical: a horizontal sempre segue o controle, direita aumenta e esquerda diminui. Se continuar invertido depois de ativar esta opção, adicione Status Trio à lista de exceções/ignorados do MOS, Scroll Reverser ou LinearMouse.";
 "settings.audio.volumeFeedbackTitle" = "Feedback de volume";
 "settings.audio.volumeFeedback" = "Reproduzir som ao ajustar o volume com a rolagem";
 "settings.audio.volumeFeedbackDescription" = "Reproduz o som ao ajustar o volume com a rolagem. Por padrão, segue a configuração do macOS “Reproduzir feedback ao alterar o volume”; alternar aqui vale apenas para o Status Trio.";
@@ -1009,10 +1009,18 @@
 "battery.power.usb" = "Saída USB";
 "battery.power.soc" = "SoC";
 "battery.power.other" = "Outro";
-"battery.energy.apps" = "Impacto energético da CPU";
-"battery.energy.empty" = "Nenhuma atividade significativa nesta amostra.";
-"battery.energy.cpuExplanation" = "Ordenados pelos contadores de energia de CPU dos apps acessíveis à sua conta; não é o impacto energético composto do Monitor de Atividade. GPU e processos do sistema podem estar ausentes.";
-"battery.energy.activityExplanation" = "Dados de energia insuficientes: estimativa pela atividade de CPU. GPU e processos do sistema podem estar ausentes.";
+"battery.energy.apps" = "Impacto energético dos apps";
+"battery.energy.appsTitle" = "Energia dos apps · Último minuto";
+"battery.energy.cpuAppsTitle" = "Energia da CPU · Último minuto";
+"battery.energy.gpuAppsTitle" = "Energia da GPU · Último minuto";
+"battery.energy.activityTitle" = "Atividade da CPU";
+"battery.energy.windowBuilding" = "Criando janela de 1 minuto · %d/60 s";
+"battery.energy.partialNote" = "Algumas fontes não estão disponíveis; esta classificação é parcial.";
+"battery.energy.cpuAndGPUExplanation" = "Potência estimada atribuída à CPU e à GPU no último minuto. A energia da GPU é distribuída pelo tempo de GPU dos clientes e pode ser parcial; não é o Impacto Energético do Monitor de Atividade.";
+"battery.energy.gpuExplanation" = "Energia da GPU atribuída no último minuto. A energia da CPU não está disponível, então a classificação é parcial.";
+"battery.energy.empty" = "Nenhuma atividade significativa de apps no último minuto.";
+"battery.energy.cpuExplanation" = "Classificado pelos contadores de energia da CPU de apps legíveis no último minuto; a energia da GPU não está disponível, então é somente CPU. Não é o Impacto Energético do Monitor de Atividade.";
+"battery.energy.activityExplanation" = "Dados de energia insuficientes; classificado por atividade da CPU no último minuto. Contadores de GPU e energia não estão disponíveis.";
 "battery.energy.monitoringDescription" = "Quando ativado, amostra a atividade dos apps em segundo plano mesmo com o painel fechado. A amostragem pausa ao desativar, durante a suspensão do sistema ou da tela e ao encerrar o Status Trio.";
 "settings.battery.showChargeToFullNow" = "Mostrar botão Carregar Completamente Agora";
 "settings.battery.showChargeToFullNowDescription" = "Mostra um botão no painel de status para ignorar temporariamente o limite de carga do macOS ou uma pausa do Carregamento Otimizado da Bateria e carregar até 100%.";
@@ -1210,6 +1218,7 @@
 "hardware.monitor.externalDisk.empty" = "Nenhum disco externo detectado";
 "hardware.monitor.ringValue.used" = "Usado";
 "hardware.monitor.ringValue.remaining" = "Restante";
+"hardware.monitor.ringValue.pressure" = "Pressão de memória";
 "hardware.monitor.settings.temperatureMonitoring" = "Monitoramento de temperatura da CPU/GPU";
 "hardware.monitor.settings.temperatureMonitoring.description" = "Quando desativado, as temperaturas da CPU/GPU deixam de ser lidas, os anéis mostram frequência ou —, e a seleção do anel na barra de menus não oferece mais temperatura.";
 "hardware.monitor.ringCenter.cpu" = "Centro do anel da CPU";
@@ -1428,6 +1437,7 @@
 "hardware.detail.pressureNormal" = "Normal";
 "hardware.detail.pressureWarning" = "Aviso";
 "hardware.detail.pressureCritical" = "Crítico";
+"hardware.detail.pressureValue" = "%@ · %d%%";
 "hardware.detail.unavailable" = "Indisponível";
 "hardware.detail.estimated" = "Estimado";
 "settings.localPlugins.title" = "Plugins JSON locais";

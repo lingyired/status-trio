@@ -28,8 +28,10 @@ struct HardwareRingStrip: View {
     /// status panel refreshes as often as every second, and a 0.55 s tween per
     /// update kept the display link busy almost continuously on Debug builds.
     var animatesProgress: Bool = true
-    /// Ring value semantics for RAM and SSD; CPU/GPU are always consumed.
-    var memoryDisplayMode: RingValueDisplayMode = .used
+    /// Ring value semantics for RAM (including pressure) and SSD (used/remaining only).
+    var memoryDisplayMode: MemoryRingDisplayMode = .used
+    /// Localised level text shown in the memory ring centre in pressure mode.
+    var pressureLabel: String = ""
     var ssdDisplayMode: RingValueDisplayMode = .used
     /// What the CPU/GPU ring draws in its center. GPU only supports temperature
     /// today; when monitoring is off both rings drop the temperature reading.
@@ -214,7 +216,9 @@ struct HardwareRingStrip: View {
             let value = HardwareRingValuePresentation.memory(
                 usedPercent: sample(.memoryUsage)?.value,
                 totalBytes: ProcessInfo.processInfo.physicalMemory,
-                mode: memoryDisplayMode)
+                mode: memoryDisplayMode,
+                pressurePercent: hardware.panelSnapshot.memoryPressure?.percent,
+                pressureLabel: pressureLabel)
             return RingSlotSpec(top: value.topText, center: value.centerText, progress: value.progress,
                                 color: color(.memoryUsage), centerScale: fittedCenterScale(value.centerText, base: 0.8),
                                 footerPrimary: nil, footerSecondary: nil)

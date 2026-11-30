@@ -134,7 +134,7 @@ final class SettingsStore: ObservableObject {
     static let autoDisableLidSleepOnLowBatteryDefaultsKey = "autoDisableLidSleepOnLowBattery"
     static let showsHighEnergyAppsDefaultsKey = "showsHighEnergyApps"
     static let highEnergyAppsRefreshIntervalDefaultsKey = "highEnergyAppsRefreshIntervalSeconds"
-    static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 10...60
+    static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 5...60
     static let defaultHighEnergyAppsRefreshIntervalSeconds: Double = 10
     static let showsChargeToFullNowButtonDefaultsKey = "showsChargeToFullNowButton"
     static let showsChargingIndicatorDefaultsKey = "showsChargingIndicator"
@@ -1601,8 +1601,8 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// Whether the RAM ring reads as consumed or remaining (default consumed).
-    @Published var memoryRingDisplayMode: RingValueDisplayMode {
+    /// What the RAM ring shows: consumed, remaining, or memory pressure.
+    @Published var memoryRingDisplayMode: MemoryRingDisplayMode {
         didSet { defaults.set(memoryRingDisplayMode.rawValue, forKey: Self.memoryRingDisplayModeDefaultsKey) }
     }
 
@@ -3615,7 +3615,7 @@ final class SettingsStore: ObservableObject {
             defaults.array(forKey: Self.enabledHardwareRingSlotsDefaultsKey) as? [String])
         self.enabledHardwareSummaryMetrics = Self.sanitizedEnabledHardwareSummaryMetrics(
             defaults.array(forKey: Self.enabledHardwareSummaryMetricsDefaultsKey) as? [String])
-        self.memoryRingDisplayMode = RingValueDisplayMode(
+        self.memoryRingDisplayMode = MemoryRingDisplayMode(
             rawValue: defaults.string(forKey: Self.memoryRingDisplayModeDefaultsKey) ?? "") ?? .used
         self.ssdRingDisplayMode = RingValueDisplayMode(
             rawValue: defaults.string(forKey: Self.ssdRingDisplayModeDefaultsKey) ?? "") ?? .used

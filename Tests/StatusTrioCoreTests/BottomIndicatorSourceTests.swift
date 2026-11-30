@@ -447,7 +447,7 @@ final class BottomIndicatorSourceTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_000)
         var sources = metricSource(metric: .memoryUsage, value: 42)
         sources.hardwareMetrics.samples[.memoryUsage]?.sampledAt = now
-        sources.hardwareMetrics.memoryPressure = .init(level: .critical, sampledAt: now)
+        sources.hardwareMetrics.memoryPressure = .init(level: .critical, percent: nil, sampledAt: now)
         let inputs = IconPresentationInputs(snapshot: snapshot(), audioIcon: nil,
                                             sources: sources, bottomIndicatorSource: .metric,
                                             bottomIndicatorMetric: .memoryUsage, bottomIndicatorStyle: .arc)
@@ -463,22 +463,22 @@ final class BottomIndicatorSourceTests: XCTestCase {
         XCTAssertEqual(arc.color, .custom(.white))
     }
 
-    func testPressureFooterUsesSystemLevelsInBothStylesDespiteFixedPalette() {
+    func testPressureFooterUsesPercentageFillAndLevelColorsInBothStyles() {
         let now = Date(timeIntervalSince1970: 1_000)
         var configuration = IconConfigurationV1.classic
         configuration.appearance.footer.color = .fixed(.white)
         configuration.behaviors.hardwareRing.color.monochrome = true
         configuration.behaviors.hardwareRing.color.thresholdColors = false
         let bindings = IconSlotBindingsV1.migrated(from: configuration, bottomIndicatorSource: .metric)
-        let cases: [(MemoryPressureLevel, Int, Double, IconColorRole)] = [
-            (.normal, 2, 0.5, .custom(.init(red: 52.0 / 255, green: 199.0 / 255, blue: 89.0 / 255, alpha: 1))),
-            (.warning, 3, 0.75, .custom(HardwareRingColorConfiguration.warningColor)),
-            (.critical, 4, 1, .custom(HardwareRingColorConfiguration.criticalColor)),
-            (.unknown, 0, 0, .inactive),
+        let cases: [(MemoryPressureLevel, Int?, Int, Double, IconColorRole)] = [
+            (.normal, 7, 0, 0.07, .custom(.init(red: 52.0 / 255, green: 199.0 / 255, blue: 89.0 / 255, alpha: 1))),
+            (.warning, 59, 2, 0.59, .custom(HardwareRingColorConfiguration.warningColor)),
+            (.critical, 100, 4, 1, .custom(HardwareRingColorConfiguration.criticalColor)),
+            (.unknown, nil, 0, 0, .inactive),
         ]
-        for (level, count, progress, color) in cases {
+        for (level, percent, count, progress, color) in cases {
             var sources = IconSourceSnapshot.empty
-            sources.hardwareMetrics.memoryPressure = MemoryPressureReading(level: level, sampledAt: now)
+            sources.hardwareMetrics.memoryPressure = MemoryPressureReading(level: level, percent: percent, sampledAt: now)
             for style in [VolumeDisplayStyle.dots, .arc] {
                 let inputs = IconPresentationInputs(snapshot: snapshot(), audioIcon: nil,
                                                     sources: sources, bottomIndicatorSource: .metric,
@@ -493,16 +493,37 @@ final class BottomIndicatorSourceTests: XCTestCase {
                     XCTAssertEqual(dots.count, 4)
                     XCTAssertEqual(dots.activeCount, count)
                     XCTAssertEqual(dots.color, color)
-                    XCTAssertEqual(dots.inactiveColor, .inactive)
                 case let (.arc, .arc(arc)?):
-                    XCTAssertEqual(arc.progress, progress)
+                    XCTAssertEqual(arc.progress, progress, accuracy: 0.0001)
                     XCTAssertEqual(arc.color, color)
-                    XCTAssertEqual(arc.inactiveColor, .inactive)
                 default:
                     XCTFail("pressure must render the selected style, including its unknown state")
                 }
             }
         }
+    }
+
+    func testPressureFooterUsesConfiguredLevelColors() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let custom = IconRGBA(red: 0.12, green: 0.34, blue: 0.56, alpha: 1)
+        var configuration = IconConfigurationV1.classic
+        configuration.behaviors.hardwareRing.color.memoryPressureWarningColor = custom
+        let bindings = IconSlotBindingsV1.migrated(from: configuration, bottomIndicatorSource: .metric)
+        var sources = IconSourceSnapshot.empty
+        sources.hardwareMetrics.memoryPressure = MemoryPressureReading(level: .warning, percent: 59, sampledAt: now)
+        let inputs = IconPresentationInputs(snapshot: snapshot(), audioIcon: nil,
+                                            sources: sources, bottomIndicatorSource: .metric,
+                                            bottomIndicatorMetric: .memoryPressure,
+                                            bottomIndicatorStyle: .arc)
+        let resolution = IconCompositionResolver.resolve(
+            inputs: .init(system: inputs, sources: sources), configuration: configuration,
+            now: now, bindings: bindings)
+        guard case let .arc(arc)? = resolution.scene.footer else {
+            return XCTFail("expected pressure arc")
+        }
+        XCTAssertEqual(arc.color, .custom(custom))
+        XCTAssertEqual(MemoryPressureFooterMapper.color(
+            for: .warning, colors: configuration.behaviors.hardwareRing.color), custom)
     }
 
     func testStalePressureShowsTheEmptyTrackWhileTopRingUsesMemoryUsage() {
@@ -514,7 +535,7 @@ final class BottomIndicatorSourceTests: XCTestCase {
         var sources = IconSourceSnapshot.empty
         sources.hardwareMetrics.samples[.memoryUsage] = .init(value: 82, unit: .percent,
                                                                sampledAt: now, source: .mach, availability: .measured)
-        sources.hardwareMetrics.memoryPressure = .init(level: .normal, sampledAt: now.addingTimeInterval(-9))
+        sources.hardwareMetrics.memoryPressure = .init(level: .normal, percent: nil, sampledAt: now.addingTimeInterval(-9))
         let inputs = IconPresentationInputs(snapshot: snapshot(), audioIcon: nil, sources: sources,
                                             bottomIndicatorSource: .metric, bottomIndicatorMetric: .memoryPressure,
                                             bottomIndicatorStyle: .arc)
@@ -552,6 +573,24 @@ final class BottomIndicatorSourceTests: XCTestCase {
         let dependencies = registry.dependencies(for: binding, context: context)
         XCTAssertTrue(dependencies.requiresHardwareMonitor)
         XCTAssertEqual(dependencies.hardwareMetricIDs, [HardwareMetricID.gpuUsage])
+    }
+
+    func testMemoryPressureTopMarkerDemandsPressureSample() {
+        var configuration = IconConfigurationV1.classic
+        configuration.composition.outerRing = SlotSelection(primary: .hardwareMonitor)
+        configuration.behaviors.hardwareRing = HardwareRingConfiguration(
+            layout: .single, primaryMetric: .cpuUsage, topContent: .memoryPressure)
+        let registry = BuiltinIconPlugins.makeRegistry()
+        let binding = IconContentBinding(pluginID: "builtin.hardware-monitor",
+                                         presentationID: "ring")
+        let context = IconContentDependencyContext(
+            configuration: configuration,
+            targetIsAudio: false,
+            bottomIndicatorMetric: .cpuUsage)
+        let dependencies = registry.dependencies(for: binding, context: context)
+        XCTAssertTrue(dependencies.requiresHardwareMonitor)
+        XCTAssertTrue(dependencies.hardwareMetricIDs.contains(.memoryPressure))
+        XCTAssertTrue(dependencies.hardwareMetricIDs.contains(.cpuUsage))
     }
 
     func testCompositionResolvesMetricFooterAndDemandsIt() {

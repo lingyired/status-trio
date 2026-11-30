@@ -525,7 +525,7 @@
 "settings.popup.panelScroll" = "Прокрутка панели для изменения громкости";
 "settings.popup.panelScroll.description" = "Прокрутка над пустыми областями страницы обзора меняет громкость вывода. Ползунки всегда регулируются прокруткой.";
 "settings.popup.volumeScroll.natural" = "Естественная прокрутка";
-"settings.popup.volumeScroll.natural.description" = "Прокрутка вверх увеличивает значение под указателем; выключено — следует системному направлению. Если после включения этой опции всё ещё наоборот, добавьте Status Trio в список исключений/игнорирования MOS, Scroll Reverser или LinearMouse.";
+"settings.popup.volumeScroll.natural.description" = "Прокрутка вверх увеличивает значение под указателем; выключено — следует системному направлению. Применяется только к вертикальной прокрутке: горизонтальная всегда следует за ползунком (вправо — больше, влево — меньше). Если после включения этой опции всё ещё наоборот, добавьте Status Trio в список исключений/игнорирования MOS, Scroll Reverser или LinearMouse.";
 "settings.audio.volumeFeedbackTitle" = "Обратная связь громкости";
 "settings.audio.volumeFeedback" = "Звук при изменении громкости прокруткой";
 "settings.audio.volumeFeedbackDescription" = "Воспроизводит звук при изменении громкости прокруткой. По умолчанию используется параметр macOS «Воспроизводить звук при изменении громкости»; переключатель здесь действует только для Status Trio.";
@@ -1009,10 +1009,18 @@
 "battery.power.usb" = "USB-выход";
 "battery.power.soc" = "SoC";
 "battery.power.other" = "Прочее";
-"battery.energy.apps" = "Влияние энергопотребления CPU";
-"battery.energy.empty" = "В этом замере нет заметной активности приложений.";
-"battery.energy.cpuExplanation" = "Сортировка по счётчикам энергии CPU приложений, доступных текущему пользователю; это не составное влияние на энергопотребление из Монитора активности. GPU и системные процессы могут не учитываться.";
-"battery.energy.activityExplanation" = "Недостаточно данных об энергии: оценка по активности CPU. GPU и системные процессы могут не учитываться.";
+"battery.energy.apps" = "Влияние энергопотребления приложений";
+"battery.energy.appsTitle" = "Энергия приложений · Последняя минута";
+"battery.energy.cpuAppsTitle" = "Энергия ЦП · Последняя минута";
+"battery.energy.gpuAppsTitle" = "Энергия ГП · Последняя минута";
+"battery.energy.activityTitle" = "Активность ЦП";
+"battery.energy.windowBuilding" = "Формируется окно за 1 минуту · %d/60 с";
+"battery.energy.partialNote" = "Некоторые источники недоступны; рейтинг неполный.";
+"battery.energy.cpuAndGPUExplanation" = "Оценка мощности, отнесённой к ЦП и ГП за последнюю минуту. Энергия ГП распределяется по времени GPU-клиентов и может быть неполной; это не «Влияние энергопотребления» Монитора активности.";
+"battery.energy.gpuExplanation" = "Энергия ГП за последнюю минуту. Энергия ЦП недоступна, поэтому рейтинг неполный.";
+"battery.energy.empty" = "За последнюю минуту заметной активности приложений нет.";
+"battery.energy.cpuExplanation" = "Сортировка по счётчикам энергии ЦП доступных приложений за последнюю минуту; энергия ГП недоступна, поэтому только ЦП. Это не «Влияние энергопотребления» Монитора активности.";
+"battery.energy.activityExplanation" = "Недостаточно данных об энергии; сортировка по активности ЦП за последнюю минуту. Счётчики ГП и энергии недоступны.";
 "battery.energy.monitoringDescription" = "Если включено, активность приложений измеряется в фоне даже при закрытой панели. Сбор приостанавливается при отключении, во время сна системы или экрана и при выходе из Status Trio.";
 "settings.battery.showChargeToFullNow" = "Показывать кнопку «Зарядить полностью сейчас»";
 "settings.battery.showChargeToFullNowDescription" = "Показывает в панели состояния кнопку, которая временно снимает ограничение зарядки macOS или паузу оптимизированной зарядки аккумулятора и заряжает до 100 %.";
@@ -1210,6 +1218,7 @@
 "hardware.monitor.externalDisk.empty" = "Внешние диски не найдены";
 "hardware.monitor.ringValue.used" = "Занято";
 "hardware.monitor.ringValue.remaining" = "Свободно";
+"hardware.monitor.ringValue.pressure" = "Давление памяти";
 "hardware.monitor.settings.temperatureMonitoring" = "Мониторинг температуры CPU/GPU";
 "hardware.monitor.settings.temperatureMonitoring.description" = "Если выключено, температура CPU/GPU не считывается, кольца показывают частоту или —, а в выборе кольца в строке меню больше нет температуры.";
 "hardware.monitor.ringCenter.cpu" = "Центр кольца CPU";
@@ -1428,6 +1437,7 @@
 "hardware.detail.pressureNormal" = "Норма";
 "hardware.detail.pressureWarning" = "Предупреждение";
 "hardware.detail.pressureCritical" = "Критично";
+"hardware.detail.pressureValue" = "%@ · %d%%";
 "hardware.detail.unavailable" = "Недоступно";
 "hardware.detail.estimated" = "Оценка";
 "settings.localPlugins.title" = "Локальные JSON-плагины";

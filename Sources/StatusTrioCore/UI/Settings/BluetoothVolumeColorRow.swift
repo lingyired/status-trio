@@ -65,15 +65,17 @@ struct BluetoothVolumeColorRow: View {
                 .accessibilityAddTraits(currentSelection == preset.selection ? [.isSelected] : [])
             }
 
-            CompactColorPicker(
-                label: localization.string(.settingsBatteryColorsCustom),
+            ColorPicker(
+                localization.string(.settingsBatteryColorsCustom),
                 selection: Binding(
                     get: { currentFill },
                     set: { store.bluetoothVolumeColor = .custom(IconAppearanceColorConversion.iconRGBA(from: $0)) }
                 ),
-                width: 52,
-                height: 28
+                supportsOpacity: false
             )
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel(localization.string(.settingsBatteryColorsCustom))
 
             Button {
                 store.bluetoothVolumeColor = .automatic

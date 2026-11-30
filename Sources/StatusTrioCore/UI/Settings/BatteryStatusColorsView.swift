@@ -67,12 +67,14 @@ private struct BatteryStatusColorRow: View {
                     ForEach(BatteryStatusColorPreset.allCases, id: \.self) { preset in
                         presetSwatch(preset)
                     }
-                    CompactColorPicker(
-                        label: "\(title), \(localization.string(.settingsBatteryColorsCustom))",
+                    ColorPicker(
+                        localization.string(.settingsBatteryColorsCustom),
                         selection: customColorBinding(startingFrom: light),
-                        width: 52,
-                        height: 28
+                        supportsOpacity: false
                     )
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityLabel("\(title), \(localization.string(.settingsBatteryColorsCustom))")
                     Button {
                         selection = .system
                     } label: {

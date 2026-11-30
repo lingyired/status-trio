@@ -162,6 +162,7 @@ final class HardwareSampler: @unchecked Sendable {
                                             pressureProvider: {
                                                 memorySnapshot?.detail.pressure ?? MemoryReader.pressureLevel()
                                             },
+                                            pressurePercentProvider: { MemoryReader.pressurePercent() },
                                             sensorProvider: { temperature, gpuTemperature, batteryTemperature, fans, date in
                     self.readSensors(includeCPU: temperature,
                                      includeGPU: gpuTemperature,
@@ -308,6 +309,7 @@ final class HardwareSampler: @unchecked Sendable {
                         gpuProvider: (Date) -> GPUReading?,
                         memoryProvider: (Date) -> MemoryReader.Reading?,
                         pressureProvider: () -> MemoryPressureLevel = { .unknown },
+                         pressurePercentProvider: () -> Int? = { nil },
                         sensorProvider: (Bool, Bool, Bool, Bool, Date) -> SensorReading,
                         networkProvider: (Date) -> NetworkThroughputReading? = { _ in nil },
                         diskProvider: (Date) -> DiskThroughputReading? = { _ in nil },
@@ -334,7 +336,9 @@ final class HardwareSampler: @unchecked Sendable {
                            includeCPUDetail: includeCPUDetail,
                            isFirstCPURead: isFirstCPURead, at: date)
         if ids.contains(.memoryPressure) {
-            snapshot.memoryPressure = MemoryPressureReading(level: pressureProvider(), sampledAt: date)
+            snapshot.memoryPressure = MemoryPressureReading(level: pressureProvider(),
+                                                             percent: pressurePercentProvider(),
+                                                             sampledAt: date)
         }
         return snapshot
     }

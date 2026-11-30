@@ -525,7 +525,7 @@
 "settings.popup.panelScroll" = "在面板中滚动调节音量";
 "settings.popup.panelScroll.description" = "在摘要页空白处滚动可调节输出音量；滑杆始终支持滚动调节。";
 "settings.popup.volumeScroll.natural" = "自然滚动";
-"settings.popup.volumeScroll.natural.description" = "向上滚动即提高指针下的数值，关闭后跟随系统方向。如果开启后方向仍然相反，请在 MOS、Scroll Reverser 或 LinearMouse 的例外/忽略列表中加入 Status Trio。";
+"settings.popup.volumeScroll.natural.description" = "向上滚动即提高指针下的数值，关闭后跟随系统方向。仅作用于垂直方向：水平滚动始终与滑杆一致，右滑增大、左滑减小。如果开启后方向仍然相反，请在 MOS、Scroll Reverser 或 LinearMouse 的例外/忽略列表中加入 Status Trio。";
 "settings.audio.volumeFeedbackTitle" = "音量反馈";
 "settings.audio.volumeFeedback" = "滚动调节音量时播放提示音";
 "settings.audio.volumeFeedbackDescription" = "滚动调节音量时播放提示音。默认跟随 macOS「音量更改时播放反馈」设置；在此切换后仅对 Status Trio 生效。";
@@ -1009,10 +1009,18 @@
 "battery.power.usb" = "USB 供电";
 "battery.power.soc" = "SoC";
 "battery.power.other" = "其他";
-"battery.energy.apps" = "CPU 能耗影响";
-"battery.energy.empty" = "本次采样未发现明显活跃的应用。";
-"battery.energy.cpuExplanation" = "按当前用户可读取的 CPU 能耗计数排序；不等同于活动监视器的综合能耗影响。可能不包含 GPU 和系统进程。";
-"battery.energy.activityExplanation" = "可读能耗数据不足，按 CPU 活跃度估算排序，可能不包含 GPU 和系统进程。";
+"battery.energy.apps" = "应用能耗影响";
+"battery.energy.appsTitle" = "应用能耗 · 最近 1 分钟";
+"battery.energy.cpuAppsTitle" = "CPU 能耗 · 最近 1 分钟";
+"battery.energy.gpuAppsTitle" = "GPU 能耗 · 最近 1 分钟";
+"battery.energy.activityTitle" = "CPU 活动";
+"battery.energy.windowBuilding" = "正在建立 1 分钟统计窗口 · 已采集 %d/60 秒";
+"battery.energy.partialNote" = "部分数据源不可用，当前排行仅覆盖可用部分。";
+"battery.energy.cpuAndGPUExplanation" = "最近 1 分钟内按 CPU 与 GPU 归因估算的平均功率。GPU 能量按客户端 GPU 时间分摊，可能不完整；不等同于活动监视器的能耗影响。";
+"battery.energy.gpuExplanation" = "最近 1 分钟内按 GPU 归因的能量。CPU 能耗不可用，因此这是部分覆盖的排行。";
+"battery.energy.empty" = "最近 1 分钟未发现明显活跃的应用。";
+"battery.energy.cpuExplanation" = "按最近 1 分钟内当前用户可读取的 CPU 能耗计数排序；GPU 能耗不可用，因此仅显示 CPU 能耗。不等同于活动监视器的能耗影响。";
+"battery.energy.activityExplanation" = "可读能耗数据不足，按最近 1 分钟内的 CPU 活动估算排序；GPU 与能耗计数均不可用。";
 "battery.energy.monitoringDescription" = "开启后即使面板关闭也会在后台采样应用活动；关闭开关、系统或屏幕休眠或退出应用时停止。";
 "settings.battery.showChargeToFullNow" = "显示立即充满电按钮";
 "settings.battery.showChargeToFullNowDescription" = "在状态面板中显示立即充满电按钮，允许临时解除 macOS 的充电上限或优化充电暂停，并充至 100%。";
@@ -1210,6 +1218,7 @@
 "hardware.monitor.externalDisk.empty" = "未检测到外接硬盘";
 "hardware.monitor.ringValue.used" = "已占用";
 "hardware.monitor.ringValue.remaining" = "剩余";
+"hardware.monitor.ringValue.pressure" = "内存压力";
 "hardware.monitor.settings.temperatureMonitoring" = "CPU/GPU 温度监控";
 "hardware.monitor.settings.temperatureMonitoring.description" = "关闭后不再读取 CPU/GPU 温度，圆环改为显示频率或 —，菜单栏圆环也不再提供温度选项。";
 "hardware.monitor.ringCenter.cpu" = "CPU 圆环中间";
@@ -1428,6 +1437,7 @@
 "hardware.detail.pressureNormal" = "正常";
 "hardware.detail.pressureWarning" = "警告";
 "hardware.detail.pressureCritical" = "严重";
+"hardware.detail.pressureValue" = "%@ · %d%%";
 "hardware.detail.unavailable" = "不可用";
 "hardware.detail.estimated" = "估算";
 "settings.localPlugins.title" = "本地 JSON 插件";
