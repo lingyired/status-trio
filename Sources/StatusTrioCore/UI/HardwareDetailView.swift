@@ -172,7 +172,7 @@ struct HardwareDetailView: View {
                 title: localization.string(.hardwareDetailSuperCores),
                 average: detail?.groupUsage?.superAverage,
                 count: topology.superCoreCount,
-                frequency: nil,
+                frequency: detail?.frequency?.superGHz,
                 tint: HardwareCPUCorePalette.superCore))
         }
         if topology.performanceCoreCount > 0 {

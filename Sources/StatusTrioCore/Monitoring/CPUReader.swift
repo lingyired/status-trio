@@ -17,8 +17,9 @@ enum CPUCoreKind: String, Equatable, Sendable {
 }
 
 /// Logical-core topology, index-aligned to the core order returned by
-/// `host_processor_info`. The index is the numeric suffix of the IORegistry
-/// `cpuN` node, which is the same logical-CPU order the Mach host API uses.
+/// `host_processor_info`. Cores are placed by their IORegistry
+/// `logical-cpu-id` (falling back to the `cpuN` suffix when that property is
+/// absent), which is the same logical-CPU order the Mach host API uses.
 struct CPUCoreTopology: Equatable, Sendable {
     let kinds: [CPUCoreKind]
     /// Diagnostic provenance, e.g. "ioreg.AppleARMPE".
@@ -231,7 +232,7 @@ struct CPUReader: Sendable {
             return nil
         }
         defer { IOObjectRelease(iterator) }
-        var kinds: [Int: CPUCoreKind] = [:]
+        var rawKinds: [Int: String] = [:]
         var service = io_iterator_t(0)
         while true {
             service = IOIteratorNext(iterator)
@@ -242,16 +243,15 @@ struct CPUReader: Sendable {
                 while true {
                     child = IOIteratorNext(childIterator)
                     guard child != 0 else { break }
+                    defer { IOObjectRelease(child) }
                     let name = Self.ioName(child)
-                    if name.hasPrefix("cpu"), let index = Int(name.dropFirst(3)), index >= 0, index < coreCount {
-                        if let props = Self.ioProperties(child),
-                           let data = props["cluster-type"] as? Data,
-                           let raw = String(data: data, encoding: .utf8)?
-                               .trimmingCharacters(in: .whitespacesAndNewlines) {
-                            kinds[index] = Self.coreKind(fromClusterType: raw)
-                        }
-                    }
-                    IOObjectRelease(child)
+                    guard name.hasPrefix("cpu"),
+                          let props = Self.ioProperties(child),
+                          let index = Self.logicalCPUIndex(from: props, nodeName: name),
+                          index >= 0, index < coreCount,
+                          let data = props["cluster-type"] as? Data,
+                          let raw = String(data: data, encoding: .utf8) else { continue }
+                    rawKinds[index] = raw
                 }
                 IOObjectRelease(childIterator)
             }
@@ -259,31 +259,72 @@ struct CPUReader: Sendable {
         }
         // Require a complete, index-aligned mapping. A partial map (some cores
         // missing) is not trustworthy, so grouping stays unavailable.
-        guard kinds.count == coreCount else { return nil }
-        let aligned = (0..<coreCount).map { kinds[$0] ?? .unknown }
+        guard rawKinds.count == coreCount else { return nil }
+        // On the M5 Pro/Max/Ultra the "P" cluster is the super tier and "M" is
+        // performance; on M1–M4 and the base M5 there is no "M" cluster, so "P"
+        // stays performance. The same rule drives the frequency reader's
+        // MCPU/PCPU channel split.
+        let hasMidCluster = rawKinds.values.contains {
+            Self.normalizedClusterType($0) == "M"
+        }
+        let aligned = (0..<coreCount).map { index in
+            guard let raw = rawKinds[index] else { return CPUCoreKind.unknown }
+            return Self.coreKind(fromClusterType: raw, hasMidCluster: hasMidCluster)
+        }
         let topology = CPUCoreTopology(kinds: aligned)
         return topology.isRecognized ? topology : nil
     }
 
     /// Maps the IORegistry `cluster-type` token to a core class. "E" is
     /// efficiency and "P" is performance on M1–M4. "M" (M5+ performance) maps to
-    /// performance. Any other non-empty token ("S" today, a future class
-    /// tomorrow) is reported as a super core rather than folded into P-cores or
-    /// dropped, so the most powerful extra class still gets its own card.
+    /// performance. When the chip also reports an "M" cluster, its "P" cluster
+    /// is the top ("Super") tier; without one "P" remains performance so M1–M4
+    /// and the base M5 keep their existing labels. Any other non-empty token
+    /// ("S" today, a future class tomorrow) is reported as a super core rather
+    /// than folded into P-cores or dropped, so the most powerful extra class
+    /// still gets its own card.
     static func coreKind(fromClusterType raw: String) -> CPUCoreKind {
-        // The IORegistry value is a fixed-width buffer and can carry a trailing
-        // NUL; strip NULs and surrounding whitespace before matching.
-        let token = raw
-            .replacingOccurrences(of: "\u{0}", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .uppercased()
+        coreKind(normalizedClusterType(raw), hasMidCluster: false)
+    }
+
+    static func coreKind(fromClusterType raw: String, hasMidCluster: Bool) -> CPUCoreKind {
+        coreKind(normalizedClusterType(raw), hasMidCluster: hasMidCluster)
+    }
+
+    private static func coreKind(_ token: String, hasMidCluster: Bool) -> CPUCoreKind {
         switch token {
         case "E": return .efficiency
-        case "P": return .performance
         case "M": return .performance
+        case "P": return hasMidCluster ? .superCore : .performance
         case "S": return .superCore
         default: return token.isEmpty ? .unknown : .other
         }
+    }
+
+    private static func normalizedClusterType(_ raw: String) -> String {
+        // The IORegistry value is a fixed-width buffer and can carry a trailing
+        // NUL; strip NULs and surrounding whitespace before matching.
+        raw.replacingOccurrences(of: "\u{0}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+    }
+
+    /// Index of a core in the `host_processor_info` order this app samples by.
+    /// The device tree's `logical-cpu-id` is authoritative; the `cpuN` node name
+    /// is only a fallback because recent chips skip names (`cpu5` absent on M5
+    /// Pro), which would shift every core after the gap by one.
+    static func logicalCPUIndex(from properties: [String: Any], nodeName: String) -> Int? {
+        if let number = properties["logical-cpu-id"] as? NSNumber {
+            return number.intValue
+        }
+        if let data = properties["logical-cpu-id"] as? Data, data.count >= 4 {
+            let value = data.withUnsafeBytes {
+                UInt32(littleEndian: $0.loadUnaligned(as: UInt32.self))
+            }
+            return Int(value)
+        }
+        guard nodeName.hasPrefix("cpu") else { return nil }
+        return Int(nodeName.dropFirst(3))
     }
 
     private static func ioName(_ entry: io_registry_entry_t) -> String {

@@ -99,4 +99,78 @@ struct CPUFrequencyReaderTests {
                                          tables: [lower, higher],
                                          preferHighestPeak: true) == higher)
     }
+
+    @Test func classifiesEveryClusterChannelNameVariant() {
+        // M1–M4 and the base M5: ECPU is efficiency, PCPU is the top tier.
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "ECPU", hasMidCluster: false) == .efficiency)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "PCPU", hasMidCluster: false) == .performance)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "PCPU1", hasMidCluster: false) == .performance)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "DIE_1_PCPU", hasMidCluster: false) == .performance)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "DIE_1_PCPU1_CPU3", hasMidCluster: false) == .performance)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "DIE_1_ECPU_CPU0", hasMidCluster: false) == .efficiency)
+
+        // M5 Pro/Max and M6: MCPU is the performance tier, PCPU the super tier.
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "MCPU", hasMidCluster: true) == .performance)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "MCPU0", hasMidCluster: true) == .performance)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "MCPU00", hasMidCluster: true) == .performance)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "DIE_0_MCPU15", hasMidCluster: true) == .performance)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "PCPU", hasMidCluster: true) == .superCluster)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "PCPU0", hasMidCluster: true) == .superCluster)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "PCPU5", hasMidCluster: true) == .superCluster)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "DIE_1_PCPU", hasMidCluster: true) == .superCluster)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "ECPU", hasMidCluster: true) == .efficiency)
+
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "SCPU", hasMidCluster: false) == .superCluster)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "ECPM", hasMidCluster: true) == nil)
+        #expect(CPUFrequencyReader.clusterRole(forChannelName: "PCPM", hasMidCluster: true) == nil)
+    }
+
+    @Test func performanceSkipsTheSuperTableWhenStepCountsMatch() {
+        // M5 Pro/Max and M6 can publish the same DVFS step count for the
+        // performance and super clusters, so the performance lookup must not
+        // simply take the highest-peaking table.
+        let efficiency: [Int32] = [972, 1_200, 3_048]
+        let performance = (0..<20).map { Int32(1_000 + $0 * 100) }
+        let superCluster = (0..<20).map { Int32(1_100 + $0 * 100) }
+        let tables = [efficiency, performance, superCluster]
+        let superTable = CPUFrequencyReader.table(forActiveStateCount: 20,
+                                                  tables: tables,
+                                                  preferHighestPeak: true)
+        #expect(superTable == superCluster)
+        let performanceTables = CPUFrequencyReader.removing(superTable, from: tables)
+        #expect(CPUFrequencyReader.table(forActiveStateCount: 20,
+                                         tables: performanceTables,
+                                         preferHighestPeak: true) == performance)
+    }
+
+    @Test func decodesRepresentativeTablesForEveryAppleSiliconGeneration() throws {
+        // The last step of each generation's efficiency and performance table.
+        // M1–M3 are Hz; M4 and later are kHz. M5 Pro/Max adds a super cluster.
+        let fixtures: [(name: String, hertz: Bool, steps: [UInt32])] = [
+            ("M1", true, [2_064_000_000, 3_204_000_000]),
+            ("M1 Pro/Max", true, [2_064_000_000, 3_228_000_000]),
+            ("M2", true, [2_424_000_000, 3_492_000_000]),
+            ("M2 Pro/Max", true, [2_424_000_000, 3_684_000_000]),
+            ("M3", true, [2_748_000_000, 4_056_000_000]),
+            ("M3 Pro/Max/Ultra", true, [2_748_000_000, 4_056_000_000]),
+            ("M4", false, [2_892_000, 4_464_000]),
+            ("M4 Pro/Max", false, [2_892_000, 4_464_000]),
+            ("M5", false, [3_048_000, 4_464_000]),
+            ("M5 Pro/Max/Ultra", false, [3_048_000, 4_380_000, 4_608_000])
+        ]
+        for fixture in fixtures {
+            var decoded: [[Int32]] = []
+            for (index, peak) in fixture.steps.enumerated() {
+                // Build a plausible ascending two-step table ending at the peak.
+                let base = peak / 2
+                let table = try #require(CPUFrequencyReader.decodeFrequencyTable(
+                    voltageTable([base, peak])))
+                decoded.append(table)
+                #expect(table.last == Int32(peak / (fixture.hertz ? 1_000_000 : 1_000)),
+                        "\(fixture.name) table \(index)")
+            }
+            let clusters = CPUFrequencyReader.clusterTables(from: decoded)
+            #expect(clusters == decoded, "\(fixture.name) cluster filtering")
+        }
+    }
 }

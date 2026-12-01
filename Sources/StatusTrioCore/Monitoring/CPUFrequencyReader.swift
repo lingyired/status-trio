@@ -181,11 +181,38 @@ final class CPUFrequencyReader: @unchecked Sendable {
         let activeStateCount: Int
     }
 
-    private static let clusterChannelNames: Set<String> = ["ECPU", "MCPU", "PCPU", "SCPU"]
+    enum CPUClusterRole: Equatable {
+        case efficiency
+        case performance
+        case superCluster
+    }
 
-    /// One channel per CPU cluster in the delta. On the M5 Pro/Max the
-    /// performance cluster reports `MCPU` and the fastest (`PCPU`) is the super
-    /// cluster; on every earlier chip the top cluster is `PCPU` itself.
+    /// Classifies one IOReport CPU cluster channel. On M1–M4 and the base M5,
+    /// `PCPU*` is the top (performance) cluster. On the M5 Pro/Max and M6,
+    /// `MCPU*` is the performance tier and `PCPU*` is the super tier; M6 adds an
+    /// `ECPU*` efficiency tier. Multi-die chips prefix every channel with
+    /// `DIE_<n>_`, and chips with more than one cluster of a type number the
+    /// clusters, so the match is by substring, not equality.
+    static func clusterRole(forChannelName name: String, hasMidCluster: Bool) -> CPUClusterRole? {
+        let name = stripDiePrefix(name.uppercased())
+        if name.contains("ECPU") { return .efficiency }
+        if name.contains("MCPU") { return .performance }
+        if name.contains("PCPU") { return hasMidCluster ? .superCluster : .performance }
+        if name.contains("SCPU") { return .superCluster }
+        return nil
+    }
+
+    /// Strips the `DIE_<n>_` prefix that multi-die packages put on every channel.
+    private static func stripDiePrefix(_ name: String) -> String {
+        guard name.hasPrefix("DIE_") else { return name }
+        let rest = name.dropFirst(4)
+        let digits = rest.prefix { $0.isASCII && $0.isNumber }
+        guard !digits.isEmpty else { return name }
+        return String(rest.dropFirst(digits.count).drop(while: { $0 == "_" }))
+    }
+
+    /// Every CPU cluster channel in the delta: one per cluster, including the
+    /// second cluster of a core type and the per-die channels of an Ultra chip.
     private static func clusterChannels(in delta: CFDictionary) -> [ClusterChannel] {
         let dictionary = delta as NSDictionary
         guard let list = dictionary["IOReportChannels"] as? NSArray else { return [] }
@@ -198,7 +225,11 @@ final class CPUFrequencyReader: @unchecked Sendable {
             let subgroup = IOReportChannelGetSubGroup(channel)?.takeUnretainedValue() as String? ?? ""
             guard group == "CPU Stats", subgroup.contains("Complex") else { continue }
             let name = IOReportChannelGetChannelName(channel)?.takeUnretainedValue() as String? ?? ""
-            guard clusterChannelNames.contains(name), !seen.contains(name) else { continue }
+            let upper = name.uppercased()
+            guard !name.isEmpty, !seen.contains(name), !upper.contains("IDLE") else { continue }
+            // Recognition only; the final PCPU role depends on whether the sample
+            // also carries MCPU channels, which is resolved after collecting all.
+            guard clusterRole(forChannelName: name, hasMidCluster: false) != nil else { continue }
             guard let activeStateCount = activeStateCount(of: channel) else { continue }
             seen.insert(name)
             clusters.append(ClusterChannel(name: name,
@@ -210,35 +241,71 @@ final class CPUFrequencyReader: @unchecked Sendable {
 
     private func makeReading(from delta: CFDictionary, at date: Date) -> CPUFrequencyReading {
         let clusters = Self.clusterChannels(in: delta)
-        let hasMidCluster = clusters.contains { $0.name == "MCPU" }
-        let efficiency = clusters.first { $0.name == "ECPU" }.flatMap {
-            Self.averageFrequency(for: $0, tables: frequencyTables, preferHighestPeak: false)
+        let hasMidCluster = clusters.contains {
+            Self.stripDiePrefix($0.name.uppercased()).contains("MCPU")
         }
-        let performance = clusters.first { $0.name == (hasMidCluster ? "MCPU" : "PCPU") }.flatMap {
-            Self.averageFrequency(for: $0, tables: frequencyTables, preferHighestPeak: true)
+        var grouped: [CPUClusterRole: [ClusterChannel]] = [:]
+        for cluster in clusters {
+            guard let role = Self.clusterRole(forChannelName: cluster.name,
+                                              hasMidCluster: hasMidCluster) else { continue }
+            grouped[role, default: []].append(cluster)
         }
-        let superChannel = hasMidCluster
-            ? (clusters.first { $0.name == "PCPU" } ?? clusters.first { $0.name == "SCPU" })
-            : clusters.first { $0.name == "SCPU" }
-        let superFrequency = superChannel.flatMap {
-            Self.averageFrequency(for: $0, tables: frequencyTables, preferHighestPeak: true)
-        }
+        let efficiency = Self.averageFrequency(for: grouped[.efficiency] ?? [],
+                                               tables: frequencyTables,
+                                               preferHighestPeak: false)
+        // The super and performance tiers of an M5 Pro/Max or M6 can publish the
+        // same number of DVFS steps, so resolve the super table first and keep
+        // it away from the performance lookup; otherwise performance would take
+        // the faster super table.
+        let superTable = Self.resolvedTable(for: grouped[.superCluster] ?? [],
+                                            tables: frequencyTables,
+                                            preferHighestPeak: true)
+        let performanceTables = Self.removing(superTable, from: frequencyTables)
+        let performance = Self.averageFrequency(for: grouped[.performance] ?? [],
+                                                tables: performanceTables,
+                                                preferHighestPeak: true)
+        let superFrequency = Self.averageFrequency(for: grouped[.superCluster] ?? [],
+                                                   tables: frequencyTables,
+                                                   preferHighestPeak: true)
         return CPUFrequencyReading(efficiencyGHz: efficiency,
                                    performanceGHz: performance,
                                    superGHz: superFrequency,
                                    sampledAt: date)
     }
 
-    /// Residency-weighted average frequency (GHz) for one channel. Mirrors the
-    /// Stats SystemKit approach: skip leading IDLE/DOWN/OFF states, then require
-    /// the remaining state count to match the DVFS table exactly.
-    private static func averageFrequency(for cluster: ClusterChannel,
+    private static func resolvedTable(for clusters: [ClusterChannel],
+                                      tables: [[Int32]],
+                                      preferHighestPeak: Bool) -> [Int32]? {
+        for cluster in clusters {
+            if let table = table(forActiveStateCount: cluster.activeStateCount,
+                                 tables: tables,
+                                 preferHighestPeak: preferHighestPeak) {
+                return table
+            }
+        }
+        return nil
+    }
+
+    static func removing(_ table: [Int32]?, from tables: [[Int32]]) -> [[Int32]] {
+        guard let table else { return tables }
+        return tables.filter { $0 != table }
+    }
+
+    /// Residency-weighted average frequency (GHz) across the clusters of one
+    /// core type. Chips such as the M3 Pro/Max/Ultra and the M5 Max expose more
+    /// than one performance cluster (and Ultra chips one per die); Stats
+    /// averages every matching channel, and so do we.
+    private static func averageFrequency(for clusters: [ClusterChannel],
                                          tables: [[Int32]],
                                          preferHighestPeak: Bool) -> Double? {
-        guard let table = table(forActiveStateCount: cluster.activeStateCount,
-                                tables: tables,
-                                preferHighestPeak: preferHighestPeak) else { return nil }
-        return averageFrequency(channel: cluster.channel, table: table)
+        let frequencies = clusters.compactMap { cluster -> Double? in
+            guard let table = table(forActiveStateCount: cluster.activeStateCount,
+                                    tables: tables,
+                                    preferHighestPeak: preferHighestPeak) else { return nil }
+            return averageFrequency(channel: cluster.channel, table: table)
+        }
+        guard !frequencies.isEmpty else { return nil }
+        return frequencies.reduce(0, +) / Double(frequencies.count)
     }
 
     /// Picks the cluster table whose step count matches the channel's active
