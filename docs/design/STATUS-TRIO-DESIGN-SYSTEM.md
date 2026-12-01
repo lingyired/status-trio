@@ -53,6 +53,7 @@ From `SettingsMetrics`:
 | `dividerInset` | 52 | Divider start: `rowPaddingH + iconSize + 12` |
 | `selectionRingInset` | 5 | Selection ring outside a card edge |
 | `menuPickerWidth` | 160 | Shared pop-up menu width in Settings |
+| `compactMenuPickerWidth` | 96 | Data-collection cadence table only; two pickers share one card |
 | `visualChoiceCardWidth` / `Height` | 82 / 42 | Horizontal picture-card picker |
 | `visualChoiceSpacing` | 8 | Gap between visual-choice cards |
 | `appIconPictureOptionPreviewSize` | 64 × 42 | App-icon picture option preview |
@@ -68,6 +69,11 @@ The 4 pt scale from `layout-grid` is the design basis for new layouts. The
 existing values above are screenshot-tuned and stay as documented exceptions:
 do not mechanically rewrite them to multiples of 4, and do not duplicate them
 as literals when a shared metric exists.
+
+The data-collection hardware table is the one deliberate compact-control
+exception: it uses `compactMenuPickerWidth` and splits into two side-by-side
+cards only when the content column can give each card 800 pt. The table is a
+page-specific view; ordinary settings rows keep `menuPickerWidth`.
 
 ## Sidebar
 
@@ -119,6 +125,10 @@ font only where a changing number would otherwise shift layout.
 - Status colors (battery, Bluetooth, network, memory, etc.) are product
   semantics and keep their existing definitions; the generic card chrome does
   not gain per-status tinting.
+- Approved exception: the menu-bar instance editor's row-style and spacing
+  rows use per-function icon tints (indigo, orange, teal, purple, blue, cyan,
+  green, brown, pink) so the long editor is scannable by color. This is limited
+  to that editor; new generic settings rows still use `.accentColor`.
 
 ## States
 

@@ -167,6 +167,10 @@ struct MenuBarInstanceEditorView: View {
 
     // MARK: - Row style
 
+    /// Product exception: this editor keeps a distinct functional tint per row
+    /// so its long control list can be scanned by color. This exception is
+    /// documented in docs/design/STATUS-TRIO-DESIGN-SYSTEM.md; ordinary
+    /// settings rows still use the system accent.
     private var rowStyleGroup: some View {
         SettingsGroup(L(.menuBarEditorRowStyle)) {
             if model.instance.layoutMode.isDoubleLine {

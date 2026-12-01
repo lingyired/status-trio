@@ -27,6 +27,9 @@ enum SettingsMetrics {
     static let appIconPictureOptionSpacing: CGFloat = 6
     /// Every pop-up menu in Settings keeps one width, independent of its items.
     static let menuPickerWidth: CGFloat = 160
+    /// Compact width for the data-collection cadence table, where two pickers
+    /// share one card. Ordinary settings rows keep `menuPickerWidth`.
+    static let compactMenuPickerWidth: CGFloat = 96
     /// Shared card size for the horizontal picture-card pickers (the middle-icon
     /// source chooser and the ring-content chooser).
     ///

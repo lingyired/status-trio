@@ -60,7 +60,7 @@ struct CollectionSettingsSectionView: View {
             // A single settings column reads better than a table stretched
             // across a very wide window. The menu-bar instance page keeps its
             // full width because it carries a master-detail split.
-            .frame(maxWidth: 860)
+            .frame(maxWidth: HardwareTableLayout.maxPageWidth)
             .frame(maxWidth: .infinity, alignment: .center)
         }
     }
@@ -162,12 +162,12 @@ struct CollectionSettingsSectionView: View {
 
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 16) {
-                    hardwareCard(leftJobs, fractions: [0.30, 0.35, 0.35], showsUsageSummary: false)
-                    hardwareCard(rightJobs, fractions: [0.30, 0.35, 0.35], showsUsageSummary: false)
+                    hardwareCard(leftJobs, fractions: HardwareTableLayout.twoColumnFractions, showsUsageSummary: false)
+                    hardwareCard(rightJobs, fractions: HardwareTableLayout.twoColumnFractions, showsUsageSummary: false)
                 }
-                .frame(minWidth: 800, maxWidth: .infinity)
+                .frame(minWidth: HardwareTableLayout.twoColumnMinimumWidth, maxWidth: .infinity)
 
-                hardwareCard(jobs, fractions: [0.42, 0.29, 0.29], showsUsageSummary: true)
+                hardwareCard(jobs, fractions: HardwareTableLayout.singleColumnFractions, showsUsageSummary: true)
             }
 
             Text(localization.string(.collectionDualCadenceNote))
@@ -208,7 +208,7 @@ struct CollectionSettingsSectionView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.9)
         }
-        .font(.system(size: 10.5))
+        .font(.system(size: 11))
         .foregroundStyle(.secondary)
     }
 
@@ -220,7 +220,6 @@ struct CollectionSettingsSectionView: View {
         SettingsGroup {
             VStack(spacing: 0) {
                 hardwareHeader(fractions: fractions)
-                    .background(Color.primary.opacity(0.035))
                 Divider()
                     .opacity(0.5)
 
@@ -248,7 +247,7 @@ struct CollectionSettingsSectionView: View {
     private func hardwareHeader(fractions: [CGFloat]) -> some View {
         HardwareCadenceColumns(fractions: fractions) {
             Text(localization.string(.collectionHardwareSourceColumn))
-                .font(.system(size: 10.5, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
                 .padding(.leading, 36)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -299,7 +298,7 @@ struct CollectionSettingsSectionView: View {
         unit: LocalizationKey = .settingsRefreshIntervalValue,
         step: Int = 1,
         disabled: Bool = false,
-        width: CGFloat = 96
+        width: CGFloat = SettingsMetrics.compactMenuPickerWidth
     ) -> some View {
         CollectionCadenceMenuPicker(
             value: value,
@@ -533,7 +532,7 @@ private struct CollectionCadenceMenuPicker: View {
     let unit: LocalizationKey
     var step: Int = 1
     var disabled: Bool = false
-    var width: CGFloat = 120
+    var width: CGFloat = SettingsMetrics.compactMenuPickerWidth
 
     @EnvironmentObject private var localization: Localization
 
@@ -593,18 +592,27 @@ private struct CollectionCadenceMenuPicker: View {
 }
 
 private enum HardwareCadenceLayout {
-    static let pickerWidth: CGFloat = 96
     static let dotSize: CGFloat = 8
     static let dotHitSize: CGFloat = 20
 }
 
-/// A three-column table row: a flexible source column (42%) and two compact
-/// cadence columns (29% each). Using one layout for the header and every row
-/// keeps the column edges aligned at any window width.
+/// Page-specific geometry for the hardware monitor table. It is deliberately
+/// separate from `SettingsMetrics`: the table owns two cards at wide widths,
+/// while ordinary settings rows keep the shared control column.
+private enum HardwareTableLayout {
+    static let maxPageWidth: CGFloat = 860
+    static let twoColumnMinimumWidth: CGFloat = 800
+    static let singleColumnFractions: [CGFloat] = [0.42, 0.29, 0.29]
+    static let twoColumnFractions: [CGFloat] = [0.30, 0.35, 0.35]
+}
+
+/// A three-column table row. The single-column table uses 42/29/29; the two
+/// side-by-side cards use 30/35/35. Using one layout for the header and every
+/// row keeps the column edges aligned at any window width.
 private struct HardwareCadenceColumns: Layout {
     private let fractions: [CGFloat]
 
-    init(fractions: [CGFloat] = [0.42, 0.29, 0.29]) {
+    init(fractions: [CGFloat] = HardwareTableLayout.singleColumnFractions) {
         self.fractions = fractions
     }
 
@@ -674,7 +682,7 @@ private struct HardwareCadenceRowView: View {
 
                     if showsUsageSummary {
                         Text(usageSummary)
-                            .font(.system(size: 10.5))
+                            .font(.system(size: 11))
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
@@ -751,7 +759,7 @@ private struct HardwareCadenceRowView: View {
                         : .collectionBackgroundFrequency),
                 unit: .settingsRefreshIntervalValue,
                 disabled: isTemperatureOff,
-                width: HardwareCadenceLayout.pickerWidth
+                width: SettingsMetrics.compactMenuPickerWidth
             )
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
