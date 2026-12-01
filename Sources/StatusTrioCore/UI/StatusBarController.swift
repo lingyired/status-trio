@@ -135,6 +135,10 @@ final class StatusBarController: NSObject {
     /// Whether the current instance panel came from hover and a click should pin
     /// it before the next click closes it.
     var isInstancePanelPresentedByHover: Bool { popoverPresentedByHover }
+    /// Tells the menu-bar instance runtime when the pointer enters or leaves a
+    /// shown instance panel, so hover-opened panels survive being read and
+    /// close only when the pointer truly leaves the hover area.
+    var instancePanelHoverDidChange: ((Bool) -> Void)?
     /// The reveal animation the current presentation actually uses, so the
     /// attached detail can fade for exactly as long as the summary.
     private var activeRevealStyle: AnchoredStatusPanel.RevealStyle = .fade
@@ -862,6 +866,9 @@ final class StatusBarController: NSObject {
         guard isHoverPresentationEnabled else { return }
         cancelHoverTransition()
         _ = hoverGroupTracker.update(inside: true)
+        if presentedInstanceID != nil {
+            instancePanelHoverDidChange?(true)
+        }
     }
 
     private func panelHoverDidExit() {
@@ -871,6 +878,9 @@ final class StatusBarController: NSObject {
         // Re-resolve against the full group: leaving the panel into the 8 pt
         // bridge is not leaving the hover area.
         refreshStatusItemHoverState()
+        if presentedInstanceID != nil {
+            instancePanelHoverDidChange?(false)
+        }
     }
 
     private func scheduleHoverTransition(_ transition: PopoverHoverIntent.Transition) {

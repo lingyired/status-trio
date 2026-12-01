@@ -66,6 +66,14 @@ final class MenuBarHoverPanelStateMachine {
         }
     }
 
+    /// Whether a hover exit for `id` should dismiss the panel: it must be
+    /// open, owned by this instance, and not pinned by a click. Non-owners
+    /// still get the generation bump from `hoverExit` so their pending opens
+    /// are cancelled, but they never schedule a dismiss.
+    func hoverCloseEligible(_ id: UUID) -> Bool {
+        state.isOpen && state.sourceInstanceID == id && state.presentedByHover
+    }
+
     /// Applies a delayed decision only if it was scheduled for the current
     /// generation; otherwise it has been superseded.
     func fire(generation: Int, _ decision: MenuBarHoverDecision) -> MenuBarHoverDecision {

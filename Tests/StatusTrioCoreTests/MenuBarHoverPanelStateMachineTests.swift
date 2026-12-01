@@ -57,4 +57,36 @@ final class MenuBarHoverPanelStateMachineTests: XCTestCase {
         XCTAssertEqual(machine.state.sourceInstanceID, b)
         XCTAssertTrue(machine.state.isOpen)
     }
+
+    func testPinnedPanelIsNotCloseEligible() {
+        let machine = MenuBarHoverPanelStateMachine()
+        let a = UUID()
+        _ = machine.handle(.hoverEnter(a))
+        _ = machine.handle(.openConfirmed(a))
+        _ = machine.handle(.click(a))
+        _ = machine.handle(.hoverExit(a))
+        XCTAssertFalse(machine.hoverCloseEligible(a))
+    }
+
+    func testHoverExitOfNonOwnerIsNotCloseEligible() {
+        let machine = MenuBarHoverPanelStateMachine()
+        let a = UUID()
+        let b = UUID()
+        _ = machine.handle(.hoverEnter(a))
+        _ = machine.handle(.openConfirmed(a))
+        guard case .scheduleClose = machine.handle(.hoverExit(b)) else {
+            return XCTFail("expected scheduleClose")
+        }
+        XCTAssertTrue(machine.hoverCloseEligible(a))
+        XCTAssertFalse(machine.hoverCloseEligible(b))
+    }
+
+    func testCloseEligibleRequiresOpenPanel() {
+        let machine = MenuBarHoverPanelStateMachine()
+        let a = UUID()
+        _ = machine.handle(.hoverEnter(a))
+        XCTAssertFalse(machine.hoverCloseEligible(a))
+        _ = machine.handle(.closeAll)
+        XCTAssertFalse(machine.hoverCloseEligible(a))
+    }
 }
