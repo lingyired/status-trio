@@ -56,30 +56,40 @@ struct SystemProcessMetadataReader: ProcessMetadataReading {
 
     func metadata(for pid: Int32, fallbackName: String) -> ProcessMetadata? {
         guard pid > 0 else { return nil }
+        // One PROC_PIDTBSDINFO read supplies both the start time and the parent
+        // PID; the background energy scan resolves hundreds of processes.
+        let info = Self.bsdInfo(for: pid)
         let name = Self.name(for: pid) ?? fallbackName
         return ProcessMetadata(
-            identity: ProcessIdentity(pid: pid, startedAt: Self.startTime(for: pid)),
+            identity: ProcessIdentity(pid: pid, startedAt: info.flatMap(Self.startTime(from:))),
             name: name.isEmpty ? fallbackName : name,
             executablePath: Self.executablePath(for: pid),
             responsiblePID: Self.responsiblePID(for: pid),
-            parentPID: Self.parentPID(for: pid)
+            parentPID: info.flatMap(Self.parentPID(from:))
         )
     }
 
-    static func parentPID(for pid: Int32) -> Int32? {
+    private static func bsdInfo(for pid: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = MemoryLayout<proc_bsdinfo>.size
         let read = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(size))
-        guard read == Int32(size) else { return nil }
+        return read == Int32(size) ? info : nil
+    }
+
+    static func parentPID(for pid: Int32) -> Int32? {
+        bsdInfo(for: pid).flatMap(parentPID(from:))
+    }
+
+    static func startTime(for pid: Int32) -> UInt64? {
+        bsdInfo(for: pid).flatMap(startTime(from:))
+    }
+
+    private static func parentPID(from info: proc_bsdinfo) -> Int32? {
         let value = Int32(bitPattern: info.pbi_ppid)
         return value > 0 ? value : nil
     }
 
-    static func startTime(for pid: Int32) -> UInt64? {
-        var info = proc_bsdinfo()
-        let size = MemoryLayout<proc_bsdinfo>.size
-        let read = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(size))
-        guard read == Int32(size) else { return nil }
+    private static func startTime(from info: proc_bsdinfo) -> UInt64? {
         let seconds = UInt64(info.pbi_start_tvsec)
         let microseconds = UInt64(info.pbi_start_tvusec)
         let value = seconds &* 1_000_000_000 &+ microseconds &* 1_000

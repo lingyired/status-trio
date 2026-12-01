@@ -349,6 +349,12 @@ final class HardwareMetricsService: ObservableObject {
     /// from SettingsStore; zero means "use the metric's immutable floor".
     var cadenceProvider: @MainActor (CollectionCollector, CollectionSamplingContext) -> TimeInterval = { _, _ in 0 }
 
+    /// Disk capacity moves slowly and reading it through the volume URL asks
+    /// CacheDelete to validate every APFS volume, which is the most expensive
+    /// hardware read in the background. A menu-bar SSD percentage does not need
+    /// the foreground's 15 s freshness while the panel is closed.
+    private static let backgroundDiskCapacityFloor: TimeInterval = 60
+
     /// Hardware collectors with at least one demanded metric. Published so the
     /// Settings page can show running/paused without registering a demand.
     @Published private(set) var activeCollectors: Set<CollectionCollector> = []
@@ -861,7 +867,7 @@ final class HardwareMetricsService: ObservableObject {
             || owns(.dock) || owns(.background)
         let foregroundSeconds = cadenceProvider(collector, .foreground)
         let backgroundSeconds = cadenceProvider(collector, .background)
-        let target: TimeInterval
+        var target: TimeInterval
         if foreground && background {
             target = min(foregroundSeconds, backgroundSeconds)
         } else if foreground {
@@ -872,6 +878,9 @@ final class HardwareMetricsService: ObservableObject {
             // Inactive metrics still appear in freshness calculations; keep the
             // longer preference so a retained sample is not expired early.
             target = max(foregroundSeconds, backgroundSeconds)
+        }
+        if collector == .diskCapacity, background, !foreground {
+            target = max(target, Self.backgroundDiskCapacityFloor)
         }
         return max(base, target)
     }

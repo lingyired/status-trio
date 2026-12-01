@@ -790,6 +790,24 @@ final class HardwareMetricsServiceTests: XCTestCase {
         service.stopAll()
     }
 
+    func testBackgroundDiskCapacityIsCappedAtSixtySeconds() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: recorder.countingReader(usage: 0))
+        service.cadenceProvider = { collector, _ in
+            collector == .diskCapacity ? 15 : 2
+        }
+        service.begin(.menuBarCenter, metrics: [.diskUsedBytes])
+        XCTAssertEqual(service.intervalForTesting(.diskUsedBytes), 60,
+                       "menu-bar capacity reads are a slow background metric")
+        service.begin(.panel, metrics: [.diskUsedBytes])
+        XCTAssertEqual(service.intervalForTesting(.diskUsedBytes), 15,
+                       "the visible panel restores the configured foreground cadence")
+        service.stopAll()
+    }
+
     /// A fast CPU icon (2 s) must not speed up disk I/O that only the slow panel
     /// (5 s) asked for, while the shared CPU metric follows the icon.
     func testSharedCPUAndIndependentPanelDeadlines() async {
