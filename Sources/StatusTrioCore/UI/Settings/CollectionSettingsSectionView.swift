@@ -49,9 +49,9 @@ struct CollectionSettingsSectionView: View {
         SettingsPage {
             VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
                 presetGroup
-                interfaceGroup
                 hardwareGroup
                 systemGroup
+                interfaceGroup
                 appsGroup
                 onDemandGroup
                 historyGroup

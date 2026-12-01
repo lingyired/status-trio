@@ -12,12 +12,8 @@ struct HardwareMonitorSectionView: View {
 
     var body: some View {
         SettingsPage {
-            placementGroup
-            detailGroup
-            networkCapGroup
-            temperatureMonitoringGroup
+            panelDisplayGroup
             ringGroup
-            if store.showsHardwareRings { ringValueGroup }
             if store.showsHardwareRings { externalDiskGroup }
             bottomBarGroup
             colorGroup
@@ -71,6 +67,8 @@ struct HardwareMonitorSectionView: View {
 
     /// Advanced per-metric settings (warning/critical thresholds, display range,
     /// speed cap) for every hardware metric, mirroring the ring's advanced group.
+    /// The network trend scale sits here because it shares the speed caps with
+    /// the download/upload metric rows.
     private var advancedThresholdGroup: some View {
         HardwareMetricAdvancedGroup(
             store: store,
@@ -82,7 +80,9 @@ struct HardwareMonitorSectionView: View {
         )
     }
 
-    private var placementGroup: some View {
+    /// The panel card and its Top Apps switch belong together: both decide what
+    /// the status panel shows. Sampling cadence stays on the collection page.
+    private var panelDisplayGroup: some View {
         SettingsGroup(
             localization.string(.settingsTabPanel),
             footnote: localization.string(.hardwareMonitorSettingsShowInPanelDescription)
@@ -97,13 +97,7 @@ struct HardwareMonitorSectionView: View {
                     set: { store.setPopupSection(.hardwareMonitor, enabled: $0) }
                 )
             )
-        }
-    }
-
-    /// The detail-page list toggle stays here; its cadence moved to
-    /// Settings → 数据采集. Visibility and cadence are separate concerns.
-    private var detailGroup: some View {
-        SettingsGroup(footnote: localization.string(.collectionNoteTopApps)) {
+            SettingsDivider()
             SettingsToggleRow(
                 symbol: "list.number",
                 tint: .orange,
@@ -112,50 +106,6 @@ struct HardwareMonitorSectionView: View {
                 isOn: Binding(
                     get: { store.showsHardwareTopApps },
                     set: { store.showsHardwareTopApps = $0 }
-                )
-            )
-        }
-    }
-
-    /// Mirrors the icon advanced settings so the network trend and the icon
-    /// ring share one editable speed cap.
-    private var networkCapGroup: some View {
-        SettingsGroup(localization.string(.hardwareMonitorSettingsSpeedCapsTitle),
-                      footnote: localization.string(.hardwareMonitorSettingsSpeedCapsDescription)) {
-            SettingsRow(
-                "arrow.down",
-                tint: .blue,
-                title: localization.string(.hardwareDetailDownload),
-                subtitle: localization.string(.hardwareMonitorSpeedCapDescription)
-            ) {
-                HardwareCapField(
-                    value: Binding(
-                        get: { store.hardwareDownloadCapMbps },
-                        set: { store.hardwareDownloadCapMbps = ($0).rounded() }),
-                    range: SettingsStore.hardwareSpeedCapRange)
-            }
-            SettingsDivider()
-            SettingsRow(
-                "arrow.up",
-                tint: .green,
-                title: localization.string(.hardwareDetailUpload),
-                subtitle: localization.string(.hardwareMonitorSpeedCapDescription)
-            ) {
-                HardwareCapField(
-                    value: Binding(
-                        get: { store.hardwareUploadCapMbps },
-                        set: { store.hardwareUploadCapMbps = ($0).rounded() }),
-                    range: SettingsStore.hardwareSpeedCapRange)
-            }
-            SettingsDivider()
-            SettingsToggleRow(
-                symbol: "ruler",
-                tint: .purple,
-                title: localization.string(.hardwareMonitorSettingsNetworkScale),
-                subtitle: localization.string(.hardwareMonitorSettingsNetworkScaleDescription),
-                isOn: Binding(
-                    get: { store.hardwareNetworkChartFixedScale },
-                    set: { store.hardwareNetworkChartFixedScale = $0 }
                 )
             )
         }
@@ -256,6 +206,11 @@ struct HardwareMonitorSectionView: View {
         }
     }
 
+    /// Rings and everything that changes how they read: which slots are drawn,
+    /// the split-gap progress, temperature monitoring and the value shown inside
+    /// each ring. One card keeps the master switch and the settings it governs
+    /// together. Temperature monitoring stays visible when the rings are off,
+    /// because it decides whether temperatures are read at all.
     private var ringGroup: some View {
         SettingsGroup(localization.string(.hardwareMonitorSettingsGroupRings)) {
             SettingsToggleRow(
@@ -289,51 +244,7 @@ struct HardwareMonitorSectionView: View {
                     isOn: $store.hardwareRingSplitGapProgress
                 )
             }
-        }
-    }
-
-    /// RAM and SSD ring value semantics, independent because a user may want
-    /// remaining memory but consumed disk (or the reverse).
-    private var ringValueGroup: some View {
-        SettingsGroup(
-            localization.string(.hardwareMonitorRingValueGroup),
-            footnote: localization.string(.hardwareMonitorRingValueGroupDescription)
-        ) {
-            ringCenterRow(title: localization.string(.hardwareMonitorRingCenterCPU),
-                          symbol: "cpu", tint: .blue,
-                          selection: Binding(
-                            get: {
-                                store.hardwareTemperatureMonitoringEnabled
-                                    ? store.cpuRingCenterContent : .frequency
-                            },
-                            set: { store.cpuRingCenterContent = $0 }),
-                          options: store.hardwareTemperatureMonitoringEnabled
-                              ? HardwareRingCenterContent.allCases : [.frequency])
             SettingsDivider()
-            ringCenterRow(title: localization.string(.hardwareMonitorRingCenterGPU),
-                          symbol: "cpu", tint: .purple,
-                          selection: Binding(get: { store.gpuRingCenterContent },
-                                             set: { store.gpuRingCenterContent = $0 }),
-                          options: [.temperature])
-            SettingsDivider()
-            ringValueRow(title: localization.string(.hardwareMonitorMemory),
-                         symbol: "memorychip", tint: .purple,
-                         selection: Binding(get: { store.memoryRingDisplayMode },
-                                            set: { store.memoryRingDisplayMode = $0 }),
-                         label: { localization.string($0.titleKey) })
-            SettingsDivider()
-            ringValueRow(title: localization.string(.hardwareMonitorRingValueSSD),
-                         symbol: "internaldrive", tint: .teal,
-                         selection: Binding(get: { store.ssdRingDisplayMode },
-                                            set: { store.ssdRingDisplayMode = $0 }),
-                         label: { localization.string($0.titleKey) })
-        }
-    }
-
-    private var temperatureMonitoringGroup: some View {
-        SettingsGroup(
-            footnote: localization.string(.hardwareMonitorSettingsTemperatureMonitoringDescription)
-        ) {
             SettingsToggleRow(
                 symbol: "thermometer.medium",
                 tint: .orange,
@@ -344,9 +255,47 @@ struct HardwareMonitorSectionView: View {
                     set: { store.hardwareTemperatureMonitoringEnabled = $0 }
                 )
             )
+            SettingsHintRow(
+                text: localization.string(.hardwareMonitorSettingsTemperatureMonitoringDescription)
+            )
+            if store.showsHardwareRings {
+                SettingsDivider()
+                ringCenterRow(title: localization.string(.hardwareMonitorRingCenterCPU),
+                              symbol: "cpu", tint: .blue,
+                              selection: Binding(
+                                get: {
+                                    store.hardwareTemperatureMonitoringEnabled
+                                        ? store.cpuRingCenterContent : .frequency
+                                },
+                                set: { store.cpuRingCenterContent = $0 }),
+                              options: store.hardwareTemperatureMonitoringEnabled
+                                  ? HardwareRingCenterContent.allCases : [.frequency])
+                SettingsDivider()
+                ringCenterRow(title: localization.string(.hardwareMonitorRingCenterGPU),
+                              symbol: "cpu", tint: .purple,
+                              selection: Binding(get: { store.gpuRingCenterContent },
+                                                 set: { store.gpuRingCenterContent = $0 }),
+                              options: [.temperature])
+                SettingsDivider()
+                ringValueRow(title: localization.string(.hardwareMonitorMemory),
+                             symbol: "memorychip", tint: .purple,
+                             selection: Binding(get: { store.memoryRingDisplayMode },
+                                                set: { store.memoryRingDisplayMode = $0 }),
+                             label: { localization.string($0.titleKey) })
+                SettingsDivider()
+                ringValueRow(title: localization.string(.hardwareMonitorRingValueSSD),
+                             symbol: "internaldrive", tint: .teal,
+                             selection: Binding(get: { store.ssdRingDisplayMode },
+                                                set: { store.ssdRingDisplayMode = $0 }),
+                             label: { localization.string($0.titleKey) })
+                SettingsHintRow(
+                    text: localization.string(.hardwareMonitorRingValueGroupDescription)
+                )
+            }
         }
     }
 
+    /// What each ring shows in its centre, when the temperature options apply.
     private func ringCenterRow(title: String, symbol: String, tint: Color,
                                selection: Binding<HardwareRingCenterContent>,
                                options: [HardwareRingCenterContent]) -> some View {
