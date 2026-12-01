@@ -89,6 +89,37 @@ struct CPUFrequencyReaderTests {
                                          preferHighestPeak: true) == m5Super)
     }
 
+    /// Decodes a hex fixture captured from a real machine.
+    private func data(hex: String) -> Data {
+        var data = Data()
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            data.append(UInt8(hex[index..<next], radix: 16)!)
+            index = next
+        }
+        return data
+    }
+
+    @Test func decodesRealM5BaseTablesFromTheIssue() throws {
+        // Captured from a base M5: 8 efficiency steps and 19 performance steps,
+        // both encoded in kHz. The performance table is slightly out of order at
+        // the top (4428 before 4416), which is why the reader pairs by index
+        // rather than sorting.
+        let efficiencyHex = "e0d40e00160300000094110016030000802b18002a03000040651e003e03000080e3230061030000e032290089030000203a2d00ca03000040822e00ca030000"
+        let performanceHex = "60f51300160300004089180016030000e07a1d002a030000e0df210048030000e044260052030000a0072b006103000000e02e0084030000a05a3200a203000060a63500b603000040c33800ca030000a0243b00e803000020573d000604000080b83f0024040000c0d1400024040000802f410024040000e019420024040000e0904300240400000062430047040000801d440047040000"
+
+        let efficiency = try #require(CPUFrequencyReader.decodeFrequencyTable(data(hex: efficiencyHex)))
+        #expect(efficiency.count == 8)
+        #expect(efficiency.first == 972)
+        #expect(efficiency.last == 3_048)
+
+        let performance = try #require(CPUFrequencyReader.decodeFrequencyTable(data(hex: performanceHex)))
+        #expect(performance.count == 19)
+        #expect(performance.first == 1_308)
+        #expect(performance.last == 4_464)
+    }
+
     @Test func peakOrderBreaksTiesBetweenEqualLengthTables() {
         let lower: [Int32] = [1_000, 2_000, 3_000]
         let higher: [Int32] = [1_000, 2_000, 4_000]
