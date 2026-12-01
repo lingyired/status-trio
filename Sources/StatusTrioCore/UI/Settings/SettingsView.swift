@@ -543,23 +543,26 @@ struct SettingsView: View {
     static let sidebarWidth: CGFloat = 196
     /// Default content size the first time the window opens. Once the user has
     /// resized or moved it, the window restores its saved frame instead (#304).
-    static let width: CGFloat = 720
+    static let width: CGFloat = 940
     /// Tall enough for the full sidebar to be visible without scrolling on a
     /// normal display. Short screens clamp to their visible area.
-    static let height: CGFloat = 600
+    static let height: CGFloat = 650
 
     /// First-open content size. The saved frame still wins on later launches.
     static func defaultContentSize(for visibleFrame: NSRect?) -> NSSize {
         guard let visibleFrame else { return NSSize(width: width, height: height) }
         let availableHeight = max(minimumHeight, visibleFrame.height - 80)
-        return NSSize(width: width, height: min(height, availableHeight))
+        return NSSize(width: max(minimumWidth, width), height: min(height, availableHeight))
     }
-    /// Smallest content size the user can drag the window down to. The fixed
-    /// 196pt sidebar plus the detail column's widest control (a 180pt pop-up)
-    /// and one line of label copy still fit; narrow rows wrap instead of
-    /// truncating, and pages scroll vertically, so height only needs to stay
-    /// usable rather than exactly fit every page. Keep these below the default
-    /// size so "zoom" and free resizing still have range (#304).
-    static let minimumWidth: CGFloat = 640
-    static let minimumHeight: CGFloat = 460
+    /// Smallest content size the user can drag the window down to, and the size
+    /// the window grows to when a saved frame is smaller.
+    ///
+    /// Width is fixed at the point where the detail column keeps its full
+    /// two-column editor: below 620pt the menu-bar instance page collapses to a
+    /// compact picker bar that offers no per-instance on/off switch, so a
+    /// narrower window hides a control the user needs. Height keeps the tallest
+    /// settings page usable; pages still scroll vertically on shorter screens.
+    /// Growing past this (zoom, full screen, manual resizing) stays free (#304).
+    static let minimumWidth: CGFloat = 940
+    static let minimumHeight: CGFloat = 650
 }

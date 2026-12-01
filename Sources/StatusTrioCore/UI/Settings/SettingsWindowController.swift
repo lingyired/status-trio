@@ -235,6 +235,16 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     /// restore-on-launch path and the AppKit save path cannot drift apart.
     static let frameAutosaveName = "SettingsWindow.Sidebar.v1"
 
+    /// Raises a restored frame to the Settings window minimum, keeping the
+    /// window's current size when it is already large enough.
+    static func enforceMinimumContentSize(on window: NSWindow) {
+        let current = window.contentRect(forFrameRect: window.frame).size
+        let width = max(current.width, SettingsView.minimumWidth)
+        let height = max(current.height, SettingsView.minimumHeight)
+        guard width != current.width || height != current.height else { return }
+        window.setContentSize(NSSize(width: width, height: height))
+    }
+
     private func makeWindow() -> NSWindow {
         let contentSize = SettingsView.defaultContentSize(for: NSScreen.main?.visibleFrame)
         let window = NSWindow(
@@ -292,6 +302,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             // `setContentSize`/`center` (#304).
             window.setContentSize(contentSize)
             window.center()
+        } else {
+            // A saved frame can predate the current minimum. Raise it to the
+            // minimum instead of leaving a window that hides settings controls;
+            // a larger saved frame is never shrunk here.
+            Self.enforceMinimumContentSize(on: window)
         }
         if !backgroundUITesting.isEnabled {
             // Register for future saves only after restoring, so the initial

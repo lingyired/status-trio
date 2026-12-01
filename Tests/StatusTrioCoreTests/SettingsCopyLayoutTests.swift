@@ -6,7 +6,7 @@ import XCTest
 /// Guards the 2026-11-24 settings copy pass: every changed key must ship in all
 /// 12 languages, the short labels that sit in the narrow control column must
 /// still measure inside that column with the real system font, and the panes
-/// whose copy or groups changed must lay out at the minimum 640 pt window width.
+/// whose copy or groups changed must lay out at the minimum 940 pt window width.
 @MainActor
 final class SettingsCopyLayoutTests: XCTestCase {
     /// Keys whose copy, grouping or naming changed in this pass. A missing
@@ -53,7 +53,7 @@ final class SettingsCopyLayoutTests: XCTestCase {
     ]
 
     /// Titles rendered in a picker/menu's narrow trailing column. They must stay
-    /// short enough to keep the 640 pt pane readable in the longest languages.
+    /// short enough to keep the narrowest detail pane readable in the longest languages.
     private static let narrowColumnLabels: [LocalizationKey] = [
         .settingsBottomIndicatorMetric,
         .settingsPopupScrollWheelStep,
@@ -83,7 +83,7 @@ final class SettingsCopyLayoutTests: XCTestCase {
     }
 
     func testShortLabelsFitTheNarrowControlColumnInEveryLanguage() throws {
-        // These labels share the trailing picker/menu column of a 640 pt pane.
+        // These labels share the trailing picker/menu column of the narrowest pane.
         // Keep them short enough to read inside that menu without truncation.
         let budget: CGFloat = 150
         let font = NSFont.systemFont(ofSize: 13)
@@ -150,11 +150,11 @@ final class SettingsCopyLayoutTests: XCTestCase {
             ("brightness", AnyView(BrightnessSectionView(store: store, statusStore: statusStore))),
         ]
 
-        // The 640 pt window leaves a 444 pt detail column. Measure with that
-        // real width proposal instead of an unconstrained fitting width, which
-        // would report the sum of every unwrapped ideal line.
+        // The 940 pt minimum window leaves a 744 pt detail column. Measure with
+        // that real width proposal instead of an unconstrained fitting width,
+        // which would report the sum of every unwrapped ideal line.
         let contentWidth = SettingsView.minimumWidth - SettingsView.sidebarWidth
-        XCTAssertEqual(contentWidth, 444, accuracy: 0.5)
+        XCTAssertEqual(contentWidth, 744, accuracy: 0.5)
 
         for (name, pane) in panes {
             let hosting = NSHostingController(
@@ -168,7 +168,7 @@ final class SettingsCopyLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(
                 measured.width,
                 contentWidth + 1,
-                "\(name) pane needs more than the 444 pt detail column"
+                "\(name) pane needs more than the 744 pt detail column"
             )
             XCTAssertGreaterThan(measured.height, 0, "\(name) pane has no height")
         }
@@ -176,12 +176,12 @@ final class SettingsCopyLayoutTests: XCTestCase {
 
     /// The changed descriptions on the panes that overflowed (monitor, panel)
     /// plus the longest new copy. Each one is laid out with the production
-    /// `SettingsRow` at the real 444 pt detail width: the row must stay inside
+    /// `SettingsRow` at the real 744 pt detail width: the row must stay inside
     /// that width and grow to the height the same text needs without
     /// truncation. Arabic exercises the right-to-left layout.
     func testChangedDescriptionsWrapInsideTheDetailColumnInEveryLanguage() throws {
         let detailWidth = SettingsView.minimumWidth - SettingsView.sidebarWidth
-        XCTAssertEqual(detailWidth, 444, accuracy: 0.5)
+        XCTAssertEqual(detailWidth, 744, accuracy: 0.5)
         let rowWidth = detailWidth - SettingsMetrics.pageMargin * 2
         // Row padding, the icon tile, the three 12 pt HStack gaps, the
         // Spacer's 12 pt minimum and the fixed-width switch leave this much

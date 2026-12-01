@@ -40,18 +40,24 @@ final class SettingsViewTests: XCTestCase {
     func testSettingsViewDimensionsAndSections() {
         XCTAssertEqual(SettingsView.Section.allCases.count, 13)
         XCTAssertEqual(SettingsView.sidebarWidth, 196)
-        XCTAssertEqual(SettingsView.width, 720)
-        XCTAssertEqual(SettingsView.height, 600)
-        // #304: the window is resizable, so the minimums must sit below the
-        // default size and still leave room for the fixed sidebar.
-        XCTAssertEqual(SettingsView.minimumWidth, 640)
-        XCTAssertEqual(SettingsView.minimumHeight, 460)
-        XCTAssertLessThan(SettingsView.minimumWidth, SettingsView.width)
-        XCTAssertLessThan(SettingsView.minimumHeight, SettingsView.height)
+        XCTAssertEqual(SettingsView.width, 940)
+        XCTAssertEqual(SettingsView.height, 650)
+        // The window opens at its minimum and can only grow: a narrower detail
+        // column makes the menu-bar instance page drop to the compact picker
+        // bar, which carries no per-instance on/off switch.
+        XCTAssertEqual(SettingsView.minimumWidth, 940)
+        XCTAssertEqual(SettingsView.minimumHeight, 650)
+        XCTAssertGreaterThanOrEqual(SettingsView.width, SettingsView.minimumWidth)
+        XCTAssertGreaterThanOrEqual(SettingsView.height, SettingsView.minimumHeight)
         XCTAssertGreaterThan(
             SettingsView.minimumWidth - SettingsView.sidebarWidth,
             320,
             "The detail column needs room for its widest 180pt control plus a label."
+        )
+        XCTAssertGreaterThanOrEqual(
+            SettingsView.minimumWidth - SettingsView.sidebarWidth,
+            620,
+            "Below 620pt the menu-bar instance editor hides its instance list and switches."
         )
     }
 
@@ -76,9 +82,33 @@ final class SettingsViewTests: XCTestCase {
     func testDefaultContentSizeShowsTheSidebarAndClampsOnShortScreens() {
         let normal = NSRect(x: 0, y: 0, width: 1440, height: 900)
         let short = NSRect(x: 0, y: 0, width: 1440, height: 500)
-        XCTAssertEqual(SettingsView.defaultContentSize(for: normal).height, 600)
+        XCTAssertEqual(SettingsView.defaultContentSize(for: normal).height, SettingsView.height)
         XCTAssertEqual(SettingsView.defaultContentSize(for: short).height, SettingsView.minimumHeight)
-        XCTAssertEqual(SettingsView.defaultContentSize(for: nil).height, 600)
+        XCTAssertEqual(SettingsView.defaultContentSize(for: nil).height, SettingsView.height)
+    }
+
+    func testEnforceMinimumContentSizeGrowsSmallWindowsAndKeepsLargeOnes() {
+        let small = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 520),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        SettingsWindowController.enforceMinimumContentSize(on: small)
+        let smallContent = small.contentRect(forFrameRect: small.frame).size
+        XCTAssertEqual(smallContent.width, SettingsView.minimumWidth, accuracy: 1)
+        XCTAssertEqual(smallContent.height, SettingsView.minimumHeight, accuracy: 1)
+
+        let largeFrame = NSRect(x: 0, y: 0, width: 1100, height: 760)
+        let large = NSWindow(
+            contentRect: largeFrame,
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        let before = large.frame
+        SettingsWindowController.enforceMinimumContentSize(on: large)
+        XCTAssertEqual(large.frame, before)
     }
 
     func testMenuBarPreviewFollowsSystemAppearanceUntilManuallyOverridden() {
