@@ -1106,6 +1106,17 @@ extension View {
         frame(width: SettingsMetrics.menuPickerWidth)
             .modifier(SettingsMenuPickerSizing())
     }
+
+    /// A fixed-width menu picker that also fills that width on macOS 26+.
+    /// The trailing alignment keeps the control against the same edge on older
+    /// systems, where the menu button still sizes to its own title.
+    func settingsMenuPickerWidth(
+        _ width: CGFloat,
+        alignment: Alignment = .center
+    ) -> some View {
+        frame(width: width, alignment: alignment)
+            .modifier(SettingsMenuPickerSizing())
+    }
 }
 
 // MARK: - Sidebar visual language

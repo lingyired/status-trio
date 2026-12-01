@@ -542,7 +542,7 @@ private struct CollectionCadenceMenuPicker: View {
         .labelsHidden()
         .pickerStyle(.menu)
         .controlSize(.small)
-        .frame(width: width, alignment: .leading)
+        .settingsMenuPickerWidth(width, alignment: .trailing)
         .disabled(disabled)
         .help(localization.format(
             .collectionSliderRangeFormat,
