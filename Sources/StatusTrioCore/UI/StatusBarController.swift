@@ -125,6 +125,16 @@ final class StatusBarController: NSObject {
     /// auto-hide form. Clicking the status item pins it into the normal,
     /// click-opened state instead of closing it.
     private var popoverPresentedByHover = false
+    /// The custom menu-bar instance whose click currently owns the visible
+    /// panel; nil for the main status-item click. A click on the same owner
+    /// toggles the panel closed instead of re-presenting it.
+    private(set) var presentedInstanceID: UUID?
+    /// The last instance that owned a presentation, retained across the
+    /// mouse-down close so the matching mouse-up can be recognised as a toggle.
+    private(set) var lastPresentedInstanceID: UUID?
+    /// Whether the current instance panel came from hover and a click should pin
+    /// it before the next click closes it.
+    var isInstancePanelPresentedByHover: Bool { popoverPresentedByHover }
     /// The reveal animation the current presentation actually uses, so the
     /// attached detail can fade for exactly as long as the summary.
     private var activeRevealStyle: AnchoredStatusPanel.RevealStyle = .fade
@@ -213,6 +223,16 @@ final class StatusBarController: NSObject {
     var isMenuBarVisible: Bool { isStatusItemVisible }
     private var accessibilityKey: StatusBarAccessibilityKey?
     private var latestIconOutput: IconPresentationOutput
+    /// While every display is asleep the status item is not visible; AppKit
+    /// snapshots and icon rasterization would be pure idle work. Wake
+    /// re-renders immediately, and a settings change during display sleep is
+    /// picked up by that same wake render.
+    private var isDisplayAsleep = false
+    /// Bounds how long a missed display-wake notification can freeze the icon:
+    /// while asleep, at most one render per minute still runs.
+    private var lastAsleepRenderAt: Date?
+    private static let asleepRenderInterval: TimeInterval = 60
+    private var displayAsleepCancellable: AnyCancellable?
     private var popoverDismissMonitor: Any?
     private var volumeScrollMonitor: Any?
     private var volumeScrollAdjustment = PopupVolumeScrollAdjustment()
@@ -346,6 +366,16 @@ final class StatusBarController: NSObject {
         observeApplicationFocusChanges()
         observeAppWindowFrontmostChanges()
         observeAppearanceChanges()
+        displayAsleepCancellable = store.$isDisplayAsleep
+            .removeDuplicates()
+            .sink { [weak self] isAsleep in
+                guard let self else { return }
+                isDisplayAsleep = isAsleep
+                if !isAsleep {
+                    renderCoalescer.cancel()
+                    renderLatestScene()
+                }
+            }
         scheduleInitialRender()
 
         iconPresentationCancellable = iconPresentation.$output
@@ -873,6 +903,12 @@ final class StatusBarController: NSObject {
         cancelHoverTransition()
     }
 
+    /// Called by a custom instance's click handler when its hover-opened panel
+    /// should survive as an ordinary click panel.
+    func pinInstancePanelFromHover() {
+        pinHoverPresentedPopover()
+    }
+
     private func performHoverShow() {
         guard isHoverPresentationEnabled,
               !popover.isShown,
@@ -943,6 +979,7 @@ final class StatusBarController: NSObject {
             // Escape in the detail window ends the detail page, not the group,
             // and returns focus to the summary it came from.
             self.panelViewModel.showSummaryPage()
+            self.releaseDetailContentIfPresent()
             if self.popover.isShown { self.popover.makeKey() }
         }
         popover.onUnhandledEscape = { [weak self] in
@@ -998,6 +1035,13 @@ final class StatusBarController: NSObject {
     private func syncDetailPresentation(enabled delivered: Bool? = nil) {
         guard popover.isShown else {
             detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
+            return
+        }
+        if panelViewModel.isInstanceDetailOnly {
+            panelViewModel.setDetailPresentation(.inline)
+            detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
             return
         }
         let alongside = Self.detailAlongsidePreference(
@@ -1016,6 +1060,7 @@ final class StatusBarController: NSObject {
         case .hidden, .inline:
             panelViewModel.setDetailPresentation(.inline)
             detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
         case let .alongside(placement):
             panelViewModel.setDetailPresentation(.alongside)
             installDetailContentIfNeeded()
@@ -1118,6 +1163,87 @@ final class StatusBarController: NSObject {
                 preferredEdge: .minY,
                 activatesApplication: false
             )
+        }
+    }
+
+    /// Closes the shared status panel if visible.
+    func dismissInstancePanel() { if popover.isShown { closePopover() } }
+
+    /// Whether the shared status panel is currently visible.
+    var isStatusPanelShown: Bool { popover.isShown }
+
+    /// Opens the shared status panel anchored to a custom instance's button.
+    func presentInstancePanel(instanceID: UUID? = nil,
+                              routeRaw: String,
+                              anchorButton: NSStatusBarButton,
+                              presentedByHover: Bool) {
+        // Clicking a custom status item while its panel is open closes the panel
+        // on mouse-down through the outside-click monitor. Do not let the same
+        // click's mouse-up reopen it (the main status item already suppresses
+        // this); a different instance is still allowed to take over.
+        if !presentedByHover, let instanceID,
+           !popover.isShown,
+           lastPresentedInstanceID == instanceID,
+           reopenSuppression.shouldSuppressReopen(at: Date()) {
+            return
+        }
+        let detailOnly = isInstanceDetailRoute(routeRaw)
+        panelViewModel.setInstanceDetailOnly(detailOnly)
+        if detailOnly {
+            panelViewModel.setDetailPresentation(.inline)
+        }
+        applyInstanceRoute(routeRaw)
+        presentPopover(
+            relativeTo: anchorButton.bounds,
+            of: anchorButton,
+            preferredEdge: .minY,
+            activatesApplication: false,
+            revealStyle: presentedByHover ? .hoverDrop : .fade,
+            presentedByHover: presentedByHover,
+            instanceDetailOnly: detailOnly
+        )
+        // `presentPopover` restores the user's alongside preference while
+        // laying out the summary. Re-apply the instance's solo mode afterwards;
+        // otherwise the attached detail window survives this presentation.
+        // `presentPopover` runs `prepareForPresentation`, which may restore the
+        // summary on open. Re-apply the instance's route after presentation so
+        // a rapid close/reopen cannot leave the summary in front.
+        applyInstanceRoute(routeRaw)
+        if detailOnly {
+            panelViewModel.setDetailPresentation(.inline)
+            syncDetailPresentation()
+        }
+        presentedInstanceID = instanceID
+        lastPresentedInstanceID = instanceID
+    }
+
+    private func isInstanceDetailRoute(_ raw: String) -> Bool {
+        switch raw {
+        case "battery", "wifi", "ethernet", "inputSource":
+            return true
+        default:
+            return HardwareDetailKind(rawValue: raw) != nil
+        }
+    }
+
+    private func applyInstanceRoute(_ raw: String) {
+        switch raw {
+        case "summary": panelViewModel.showSummaryPage()
+        case "battery":
+            panelViewModel.showBatteryPage(fromMenuBarInstance: true)
+        case "wifi":
+            panelViewModel.showWiFiPage(showsDetailsInitially: false,
+                                        fromMenuBarInstance: true)
+        case "ethernet":
+            panelViewModel.showWiredPage(fromMenuBarInstance: true)
+        case "inputSource":
+            panelViewModel.showInputSourcePage(fromMenuBarInstance: true)
+        default:
+            if let kind = HardwareDetailKind(rawValue: raw) {
+                panelViewModel.showHardwareDetail(kind, fromMenuBarInstance: true)
+            } else {
+                panelViewModel.showSummaryPage()
+            }
         }
     }
 
@@ -1264,11 +1390,16 @@ final class StatusBarController: NSObject {
         dockInset: NSEdgeInsets = DockReveal.noInset,
         revealStyle: AnchoredStatusPanel.RevealStyle = .fade,
         presentedByHover: Bool = false,
-        presentedFromDock: Bool = false
+        presentedFromDock: Bool = false,
+        instanceDetailOnly: Bool = false
     ) {
         popoverPresentedByHover = presentedByHover
         isDockPresented = presentedFromDock
         cancelPopoverContentRelease()
+        panelViewModel.setInstanceDetailOnly(instanceDetailOnly)
+        if instanceDetailOnly {
+            panelViewModel.setDetailPresentation(.inline)
+        }
         // A fresh presentation is not the tail of a mouse-down dismissal.
         reopenSuppression.reset()
         store.setPopoverVisible(true)
@@ -1319,7 +1450,9 @@ final class StatusBarController: NSObject {
         // Render the summary on the first frame when a restored detail will be
         // hosted beside it; a geometry fallback corrects this right after show.
         panelViewModel.setDetailPresentation(
-            settings.showsPanelDetailsAlongside ? .alongside : .inline
+            instanceDetailOnly
+                ? .inline
+                : (settings.showsPanelDetailsAlongside ? .alongside : .inline)
         )
         // With the side detail visible, a summary frame animation would make
         // the detail chase it through layout notifications; use one shared fade
@@ -1484,6 +1617,7 @@ final class StatusBarController: NSObject {
     private func closePopover() {
         guard !isPopoverClosing else { return }
         isPopoverClosing = true
+        presentedInstanceID = nil
         // Whole-group close keeps the route so the reopen preference can restore
         // it; the detail window must go first so focus never lands on it.
         if detailPanel.isShown {
@@ -1957,9 +2091,22 @@ final class StatusBarController: NSObject {
         }
         panelViewModel.stop()
         panelViewModel.releaseInactivePresentationState()
+        releaseDetailContentIfPresent()
         if endedContentOwnership {
             onPopoverContentReleased?()
         }
+    }
+
+    /// Releases the attached detail window's SwiftUI root while it is hidden.
+    ///
+    /// The detail window is built lazily and shares `panelViewModel`, so leaving
+    /// its hosting view installed keeps a second SwiftUI hierarchy observing
+    /// every hardware and status update — a hidden view graph that costs both
+    /// memory and idle CPU. Reopening rebuilds it through
+    /// `installDetailContentIfNeeded`.
+    private func releaseDetailContentIfPresent() {
+        guard !detailPanel.isShown, detailPanel.contentViewController != nil else { return }
+        detailPanel.contentViewController = nil
     }
 
     /// The backing scale a menu-bar raster should be drawn at, plus whether
@@ -2266,13 +2413,12 @@ final class StatusBarController: NSObject {
         in context: PresentationContext
     ) {
         animationLayerPresenter.clear()
-        guard let image = StatusIconRenderer.image(
+        guard let image = StatusIconRenderer.menuBarImage(
             scene: context.scene,
             size: context.iconSize,
             scale: context.backingScale,
             appearance: context.appearance,
-            phase: phase,
-            supersample: 2
+            phase: phase
         ) else {
             return
         }
@@ -2294,6 +2440,16 @@ final class StatusBarController: NSObject {
     /// one cached render, so the newest state wins over a redraw that is still
     /// waiting out the coalescing interval.
     private func renderLatestScene() {
+        if isDisplayAsleep {
+            let now = Date()
+            if let lastAsleepRenderAt,
+               now.timeIntervalSince(lastAsleepRenderAt) < Self.asleepRenderInterval {
+                return
+            }
+            lastAsleepRenderAt = now
+        } else {
+            lastAsleepRenderAt = nil
+        }
         presentMenuBar(phase: currentChargingEffectPhase)
     }
 

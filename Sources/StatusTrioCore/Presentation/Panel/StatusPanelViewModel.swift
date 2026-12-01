@@ -128,6 +128,9 @@ final class StatusPanelViewModel: ObservableObject {
         }
     }
     @Published private(set) var detailPresentation: StatusPanelDetailPresentation = .inline
+    /// A menu-bar instance opened a hardware detail as its whole panel. The
+    /// page fills the primary popover, hides the summary/footer and the header.
+    @Published private(set) var isInstanceDetailOnly = false
 
     /// Called after `route` commits a new value, before the next render pass.
     /// The window owner places the attached detail from here; reading route
@@ -505,15 +508,7 @@ final class StatusPanelViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        let refreshTriggers: [AnyPublisher<Void, Never>] = [
-            settings.$hardwareCPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareGPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareMemoryRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareNetworkRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareTemperatureRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareDiskRefreshSeconds.map { _ in () }.eraseToAnyPublisher()
-        ]
-        Publishers.MergeMany(refreshTriggers)
+        settings.samplingCadencePublisher
             .sink { [weak self] in self?.updateHardwareMetricsDemand() }
             .store(in: &cancellables)
 
@@ -748,24 +743,28 @@ final class StatusPanelViewModel: ObservableObject {
         cancellables.removeAll()
     }
 
-    func showBatteryPage() {
-        guard settings.visiblePopupSections.contains(.battery),
-              canOpenBatteryPage else {
+    func showBatteryPage(fromMenuBarInstance: Bool = false) {
+        guard canOpenBatteryPage,
+              fromMenuBarInstance || settings.visiblePopupSections.contains(.battery) else {
             showSummaryPage()
             return
         }
-        guard !closeOpenDetailIfAlreadyShowing(.battery) else { return }
+        if !fromMenuBarInstance {
+            guard !closeOpenDetailIfAlreadyShowing(.battery) else { return }
+        }
         guard transition(to: .battery) else { return }
         actions.batteryDetailsAppeared()
         refreshBatteryDetails()
     }
 
-    func showWiFiPage(showsDetailsInitially: Bool) {
-        guard settings.visiblePopupSections.contains(.network) else {
+    func showWiFiPage(showsDetailsInitially: Bool, fromMenuBarInstance: Bool = false) {
+        guard fromMenuBarInstance || settings.visiblePopupSections.contains(.network) else {
             showSummaryPage()
             return
         }
-        guard !closeOpenDetailIfAlreadyShowing(.wifi) else { return }
+        if !fromMenuBarInstance {
+            guard !closeOpenDetailIfAlreadyShowing(.wifi) else { return }
+        }
         let opensNewPage = route != .wifi
         if opensNewPage {
             wifiDisclosure = WiFiPanelDisclosureState(
@@ -778,31 +777,46 @@ final class StatusPanelViewModel: ObservableObject {
         refreshWiFiDetails()
     }
 
-    func showWiredPage() {
-        guard settings.visiblePopupSections.contains(.network) else {
+    func showWiredPage(fromMenuBarInstance: Bool = false) {
+        guard fromMenuBarInstance || settings.visiblePopupSections.contains(.network) else {
             showSummaryPage()
             return
         }
-        guard !closeOpenDetailIfAlreadyShowing(.ethernet) else { return }
+        if !fromMenuBarInstance {
+            guard !closeOpenDetailIfAlreadyShowing(.ethernet) else { return }
+        }
         guard transition(to: .ethernet) else { return }
         actions.wiredDetailsOpened()
         refreshWiredDetailsAndNetwork()
     }
 
-    func showInputSourcePage() {
-        guard settings.visiblePopupSections.contains(.inputSource) else {
+    func showInputSourcePage(fromMenuBarInstance: Bool = false) {
+        guard fromMenuBarInstance || settings.visiblePopupSections.contains(.inputSource) else {
             showSummaryPage()
             return
         }
-        guard !closeOpenDetailIfAlreadyShowing(.inputSource) else { return }
+        if !fromMenuBarInstance {
+            guard !closeOpenDetailIfAlreadyShowing(.inputSource) else { return }
+        }
         transition(to: .inputSource)
     }
 
     /// Opens one unified system-monitor detail page. Requires the hardware
-    /// monitor section to be visible (same gate as the summary).
-    func showHardwareDetail(_ kind: HardwareDetailKind) {
-        guard settings.visiblePopupSections.contains(.hardwareMonitor) else {
+    /// monitor section to be visible (same gate as the summary), unless a
+    /// menu-bar instance's explicit click action is the caller: that action is
+    /// an intentional deep link and must not silently fall back to the summary.
+    func showHardwareDetail(_ kind: HardwareDetailKind, fromMenuBarInstance: Bool = false) {
+        guard fromMenuBarInstance || settings.visiblePopupSections.contains(.hardwareMonitor) else {
             showSummaryPage()
+            return
+        }
+        if fromMenuBarInstance {
+            // An instance's click action is a deep link, not the summary card's
+            // "click the same entry again to close" toggle. Reopening after a
+            // panel close must land on the same detail, not the summary.
+            if route != .hardwareDetail(kind) {
+                _ = transition(to: .hardwareDetail(kind))
+            }
             return
         }
         guard !closeOpenDetailIfAlreadyShowing(.hardwareDetail(kind)) else { return }
@@ -814,6 +828,12 @@ final class StatusPanelViewModel: ObservableObject {
     }
 
     /// Switches where the selected detail page is shown without closing it.
+    func setInstanceDetailOnly(_ enabled: Bool) {
+        guard isInstanceDetailOnly != enabled else { return }
+        isInstanceDetailOnly = enabled
+        if enabled { setDetailPresentation(.inline) }
+    }
+
     func setDetailPresentation(_ presentation: StatusPanelDetailPresentation) {
         guard detailPresentation != presentation else { return }
         detailPresentation = presentation
@@ -1226,27 +1246,18 @@ final class StatusPanelViewModel: ObservableObject {
         // `@Published` publishes in willSet, so a subscriber must pass the new
         // value in rather than read `store.isPopoverVisible` (still the old one).
         let sectionOn = visiblePopupSections.contains(.hardwareMonitor)
-        let panelOpen = isStarted && (popoverVisible ?? store.isPopoverVisible) && sectionOn
+        let popoverOpen = isStarted && (popoverVisible ?? store.isPopoverVisible)
         let detailKind = activeDetailKind
-        let summaryVisible = panelOpen && isSummaryVisible
-        let detailVisible = panelOpen && detailKind != nil
-        // Per-group panel cadence: a metric is sampled at the fastest of all
-        // active consumers, so icons stay fast and a panel-only metric slows to
-        // its group's setting.
-        store.hardwareMetrics.panelCadenceProvider = { [settings] group in
-            TimeInterval(settings.hardwareRefreshSeconds(for: group))
-        }
-        // Same cadences drive the panel's display throttle: the physical sample
-        // stays shared, but the panel only adopts a group's latest value once
-        // that group's cadence has elapsed.
-        store.hardwareMetrics.observable.panelDisplayCadence = { [settings] group in
-            TimeInterval(settings.hardwareRefreshSeconds(for: group))
-        }
+        // Instance deep links intentionally open a hardware page even when the
+        // summary's hardware module is hidden; still register the detail demand
+        // so that page is live rather than blank.
+        let detailAllowed = sectionOn || (isInstanceDetailOnly && detailKind != nil)
+        let summaryVisible = popoverOpen && sectionOn && isSummaryVisible
+        let detailVisible = popoverOpen && detailAllowed && detailKind != nil
         // Only the visible detail page pays for its structured payload and the
         // per-page expensive work (frequency for CPU, session totals for network).
         store.hardwareMetrics.setDetailDemand(detailVisible ? detailKind : nil)
-        // The top-app list uses its own cadence so it never outruns the panel and
-        // can be tuned independently of the card refresh.
+        // The top-app list has its own preference and per-list floors.
         store.topApps.minimumIntervalSeconds =
             TimeInterval(topAppsSeconds ?? settings.hardwareTopAppsRefreshSeconds)
         store.topApps.setDemand(detailVisible && showsHardwareTopApps ? detailKind?.topAppMetric : nil)
@@ -1256,7 +1267,11 @@ final class StatusPanelViewModel: ObservableObject {
             showsHardwareRings: showsHardwareRings,
             enabledRingSlots: enabledHardwareRingSlots,
             showsHardwareSummaryRow: showsHardwareSummaryRow,
-            enabledSummaryMetrics: enabledHardwareSummaryMetrics
+            enabledSummaryMetrics: enabledHardwareSummaryMetrics,
+            showsCPUFrequency: showsHardwareRings
+                && enabledHardwareRingSlots.contains(.cpu)
+                && (cpuRingCenterContent == .frequency
+                    || !settings.hardwareTemperatureMonitoringEnabled)
         )
         let metrics = HardwareMetricDemandResolver.panelMetrics(
             summary: summaryVisible ? summary : nil,
@@ -1275,7 +1290,8 @@ final class StatusPanelViewModel: ObservableObject {
     }
 
     private func updatePowerSamplingDemand(showsPowerInfoBar: Bool? = nil) {
-        let panelVisible = isStarted && visiblePopupSections.contains(.battery)
+        let panelVisible = isStarted && (visiblePopupSections.contains(.battery)
+            || (isInstanceDetailOnly && route == .battery))
         if panelVisible {
             store.powerSampling.begin(.panel)
         } else {

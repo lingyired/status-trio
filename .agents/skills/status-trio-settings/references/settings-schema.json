@@ -552,10 +552,14 @@
       "description" : "高耗能 App 列表的刷新间隔。",
       "id" : "battery.highEnergyApps.refreshIntervalSeconds",
       "provider" : "core",
+      "range" : {
+        "max" : 60,
+        "min" : 10
+      },
       "storageKey" : "highEnergyAppsRefreshIntervalSeconds",
       "title" : "高耗能 App 刷新间隔",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 高耗能 App › 刷新间隔",
+      "uiPath" : "设置 › 数据采集 › 应用列表",
       "unit" : "s"
     },
     {
@@ -781,10 +785,14 @@
       "description" : "电池供电时状态刷新间隔（秒）。",
       "id" : "battery.refreshInterval.onBattery",
       "provider" : "core",
+      "range" : {
+        "max" : 60,
+        "min" : 5
+      },
       "storageKey" : "statusRefreshIntervalOnBatterySeconds",
       "title" : "电池供电刷新间隔",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 刷新间隔",
+      "uiPath" : "设置 › 数据采集 › 系统状态",
       "unit" : "s"
     },
     {
@@ -802,10 +810,14 @@
       "description" : "接电源时状态刷新间隔（秒）。",
       "id" : "battery.refreshInterval.onPower",
       "provider" : "core",
+      "range" : {
+        "max" : 60,
+        "min" : 5
+      },
       "storageKey" : "statusRefreshIntervalOnPowerSeconds",
       "title" : "接电源刷新间隔",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 刷新间隔",
+      "uiPath" : "设置 › 数据采集 › 系统状态",
       "unit" : "s"
     },
     {
@@ -1541,7 +1553,7 @@
       "storageKey" : "hardwareHistoryWindowMinutes",
       "title" : "历史记录长度（分钟）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 历史长度",
+      "uiPath" : "设置 › 数据采集 › 历史与记录",
       "unit" : "min"
     },
     {
@@ -1657,7 +1669,100 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "面板上 CPU 占用指标多久刷新一次。",
+      "description" : "CPU 频率采集器的读取间隔；只在有使用方时读取。",
+      "id" : "hardware.refresh.cpuFrequency",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 2
+      },
+      "storageKey" : "hardwareCPUFrequencyRefreshSeconds",
+      "title" : "CPU 频率采集频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "CPU 频率采集器的后台目标间隔；菜单栏/图标或后台历史使用。",
+      "id" : "hardware.refresh.cpuFrequency.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 2
+      },
+      "storageKey" : "hardwareCPUFrequencyBackgroundRefreshSeconds",
+      "title" : "CPU 频率后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "CPU 频率采集器的前台目标间隔；面板/详情打开时使用。",
+      "id" : "hardware.refresh.cpuFrequency.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 2
+      },
+      "storageKey" : "hardwareCPUFrequencyForegroundRefreshSeconds",
+      "title" : "CPU 频率前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "CPU 占用采集器的读取间隔；图标、菜单栏和面板共用。",
       "id" : "hardware.refresh.cpuUsage",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -1667,13 +1772,13 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 8,
-        "min" : 2
+        "max" : 20,
+        "min" : 1
       },
       "storageKey" : "hardwareCPUUsageRefreshSeconds",
-      "title" : "CPU 占用刷新频率（秒）",
+      "title" : "CPU 占用采集频率（秒）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 面板更新频率",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
       "unit" : "s"
     },
     {
@@ -1688,7 +1793,69 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "面板上磁盘读写指标多久刷新一次。",
+      "description" : "CPU 占用采集器的后台目标间隔；菜单栏/图标或后台历史使用。",
+      "id" : "hardware.refresh.cpuUsage.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 1
+      },
+      "storageKey" : "hardwareCPUUsageBackgroundRefreshSeconds",
+      "title" : "CPU 占用后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "CPU 占用采集器的前台目标间隔；面板/详情打开时使用。",
+      "id" : "hardware.refresh.cpuUsage.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 1
+      },
+      "storageKey" : "hardwareCPUUsageForegroundRefreshSeconds",
+      "title" : "CPU 占用前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "磁盘读写采集器的读取间隔；图标、菜单栏和面板共用。",
       "id" : "hardware.refresh.disk",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -1698,13 +1865,13 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 8,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareDiskRefreshSeconds",
-      "title" : "磁盘刷新频率（秒）",
+      "title" : "磁盘读写采集频率（秒）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 面板更新频率",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
       "unit" : "s"
     },
     {
@@ -1719,7 +1886,224 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "面板上 GPU 占用指标多久刷新一次。",
+      "description" : "磁盘容量采集器的读取间隔；容量变化慢，默认 15 秒。",
+      "id" : "hardware.refresh.diskCapacity",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 300,
+        "min" : 10
+      },
+      "storageKey" : "hardwareDiskCapacityRefreshSeconds",
+      "title" : "磁盘容量采集频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "磁盘容量采集器的后台目标间隔；菜单栏/图标或后台历史使用。",
+      "id" : "hardware.refresh.diskCapacity.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 300,
+        "min" : 10
+      },
+      "storageKey" : "hardwareDiskCapacityBackgroundRefreshSeconds",
+      "title" : "磁盘容量后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "磁盘容量采集器的前台目标间隔；面板/详情打开时使用。",
+      "id" : "hardware.refresh.diskCapacity.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 300,
+        "min" : 10
+      },
+      "storageKey" : "hardwareDiskCapacityForegroundRefreshSeconds",
+      "title" : "磁盘容量前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "磁盘读写采集器的后台目标间隔；菜单栏/图标或后台历史使用。",
+      "id" : "hardware.refresh.diskThroughput.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 30,
+        "min" : 1
+      },
+      "storageKey" : "hardwareDiskBackgroundRefreshSeconds",
+      "title" : "磁盘读写后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "磁盘读写采集器的前台目标间隔；面板/详情打开时使用。",
+      "id" : "hardware.refresh.diskThroughput.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 30,
+        "min" : 1
+      },
+      "storageKey" : "hardwareDiskForegroundRefreshSeconds",
+      "title" : "磁盘读写前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "保留兼容；风扇当前没有后台消费者。",
+      "id" : "hardware.refresh.fan.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 4
+      },
+      "storageKey" : "hardwareFanBackgroundRefreshSeconds",
+      "title" : "风扇后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "风扇详情页的前台读取间隔；风扇没有后台消费者。",
+      "id" : "hardware.refresh.fan.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 4
+      },
+      "storageKey" : "hardwareFanForegroundRefreshSeconds",
+      "title" : "风扇前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "GPU 占用采集器的读取间隔；图标、菜单栏和面板共用。",
       "id" : "hardware.refresh.gpuUsage",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -1729,13 +2113,13 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 8,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareGPUUsageRefreshSeconds",
-      "title" : "GPU 占用刷新频率（秒）",
+      "title" : "GPU 占用采集频率（秒）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 面板更新频率",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
       "unit" : "s"
     },
     {
@@ -1750,7 +2134,69 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "面板上内存指标多久刷新一次。",
+      "description" : "GPU 占用采集器的后台目标间隔；菜单栏/图标或后台历史使用。",
+      "id" : "hardware.refresh.gpuUsage.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 2
+      },
+      "storageKey" : "hardwareGPUUsageBackgroundRefreshSeconds",
+      "title" : "GPU 占用后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "GPU 占用采集器的前台目标间隔；面板/详情打开时使用。",
+      "id" : "hardware.refresh.gpuUsage.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 2
+      },
+      "storageKey" : "hardwareGPUUsageForegroundRefreshSeconds",
+      "title" : "GPU 占用前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "内存采集器的读取间隔；图标、菜单栏和面板共用。",
       "id" : "hardware.refresh.memory",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -1760,13 +2206,13 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 8,
+        "max" : 20,
         "min" : 2
       },
       "storageKey" : "hardwareMemoryRefreshSeconds",
-      "title" : "内存刷新频率（秒）",
+      "title" : "内存采集频率（秒）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 面板更新频率",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
       "unit" : "s"
     },
     {
@@ -1781,7 +2227,69 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "面板上网络速度指标多久刷新一次。",
+      "description" : "内存采集器的后台目标间隔；菜单栏/图标或后台历史使用。",
+      "id" : "hardware.refresh.memory.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 2
+      },
+      "storageKey" : "hardwareMemoryBackgroundRefreshSeconds",
+      "title" : "内存后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "内存采集器的前台目标间隔；面板/详情打开时使用。",
+      "id" : "hardware.refresh.memory.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 2
+      },
+      "storageKey" : "hardwareMemoryForegroundRefreshSeconds",
+      "title" : "内存前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "网络采集器的读取间隔；图标、菜单栏和面板共用。",
       "id" : "hardware.refresh.network",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -1791,13 +2299,13 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 8,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareNetworkRefreshSeconds",
-      "title" : "网络刷新频率（秒）",
+      "title" : "网络采集频率（秒）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 面板更新频率",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
       "unit" : "s"
     },
     {
@@ -1812,7 +2320,69 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "面板上温度指标多久刷新一次。",
+      "description" : "网络采集器的后台目标间隔；菜单栏/图标或后台历史使用。",
+      "id" : "hardware.refresh.network.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 1
+      },
+      "storageKey" : "hardwareNetworkBackgroundRefreshSeconds",
+      "title" : "网络后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "网络采集器的前台目标间隔；面板/详情打开时使用。",
+      "id" : "hardware.refresh.network.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 1
+      },
+      "storageKey" : "hardwareNetworkForegroundRefreshSeconds",
+      "title" : "网络前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "CPU/GPU 温度采集器的读取间隔；图标、菜单栏和面板共用。",
       "id" : "hardware.refresh.temperature",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -1822,13 +2392,106 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 8,
+        "max" : 20,
         "min" : 4
       },
       "storageKey" : "hardwareTemperatureRefreshSeconds",
-      "title" : "温度刷新频率（秒）",
+      "title" : "CPU/GPU 温度采集频率（秒）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 面板更新频率",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "温度采集器的后台目标间隔；菜单栏/图标或后台历史使用。",
+      "id" : "hardware.refresh.temperature.background",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 4
+      },
+      "storageKey" : "hardwareTemperatureBackgroundRefreshSeconds",
+      "title" : "温度后台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "温度采集器的前台目标间隔；面板/详情打开时使用。",
+      "id" : "hardware.refresh.temperature.foreground",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 20,
+        "min" : 4
+      },
+      "storageKey" : "hardwareTemperatureForegroundRefreshSeconds",
+      "title" : "温度前台频率（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 硬件指标",
+      "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "description" : "面板、菜单栏和 Dock 两次重绘之间的最小间隔；只限制渲染节奏，不改变采集频率。",
+      "id" : "hardware.refresh.ui",
+      "performanceImpact" : {
+        "activation" : "periodic",
+        "resources" : [
+          "uiRendering"
+        ]
+      },
+      "provider" : "core",
+      "range" : {
+        "max" : 5,
+        "min" : 1
+      },
+      "storageKey" : "hardwareUIRefreshIntervalSeconds",
+      "title" : "界面刷新间隔（秒）",
+      "type" : "integer",
+      "uiPath" : "设置 › 数据采集 › 界面",
       "unit" : "s"
     },
     {
@@ -2050,7 +2713,7 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "详情页底部高占用应用列表多久刷新一次；内存列表受自身 6 秒下限限制。",
+      "description" : "详情页底部高占用应用列表的偏好值；GPU 最少 1 秒、CPU/网络最少 2 秒、内存最少 6 秒。",
       "id" : "hardware.topApps.refreshSeconds",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -2060,13 +2723,13 @@
       },
       "provider" : "core",
       "range" : {
-        "max" : 30,
+        "max" : 20,
         "min" : 1
       },
       "storageKey" : "hardwareTopAppsRefreshSeconds",
       "title" : "高占用应用刷新频率（秒）",
       "type" : "integer",
-      "uiPath" : "设置 › 监控 › 高占用应用刷新频率",
+      "uiPath" : "设置 › 数据采集 › 应用列表",
       "unit" : "s"
     },
     {

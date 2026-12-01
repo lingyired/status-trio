@@ -191,7 +191,7 @@ final class TopAppsPanelDemandTests: XCTestCase {
         XCTAssertEqual(service.minimumIntervalSeconds, 9)
 
         // Changing the dedicated setting while the page is open updates it live.
-        fixture.settings.hardwareTopAppsRefreshSeconds = 30
-        XCTAssertEqual(service.minimumIntervalSeconds, 30)
+        fixture.settings.hardwareTopAppsRefreshSeconds = 20
+        XCTAssertEqual(service.minimumIntervalSeconds, 20)
     }
 }

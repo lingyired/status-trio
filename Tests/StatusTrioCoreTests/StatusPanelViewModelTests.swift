@@ -1030,6 +1030,58 @@ struct DetailEntryToggleDismissTests {
         #expect(panel.route == .hardwareDetail(.memory))
     }
 
+    @Test func instanceBatteryDeepLinkDoesNotToggleBackToSummaryOnReopen() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.battery, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showBatteryPage(fromMenuBarInstance: true)
+        #expect(panel.route == .battery)
+        panel.showBatteryPage(fromMenuBarInstance: true)
+        #expect(panel.route == .battery)
+    }
+
+    @Test func instanceDetailDeepLinkDoesNotToggleBackToSummaryOnReopen() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.memory))
+        // Reopening the same instance while the retained route is still memory
+        // must not take the summary card's close-on-second-click path.
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.memory))
+    }
+
+    @Test func instanceDetailOnlyModeHidesSummaryAndForcesInline() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory)
+        panel.setDetailPresentation(.alongside)
+        #expect(panel.isSummaryVisible)
+
+        panel.setInstanceDetailOnly(true)
+        #expect(panel.detailPresentation == .inline)
+        #expect(!panel.isSummaryVisible)
+        #expect(panel.route == .hardwareDetail(.memory))
+    }
+
+    @Test func menuBarInstanceDeepLinkOpensHardwareDetailWhenSectionIsHidden() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: false)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+    }
+
     @Test func clickingOpenBatteryEntryAgainClosesDetailToSummary() {
         let fixture = PanelStoreFixture()
         let panel = fixture.makePanel()

@@ -3,8 +3,12 @@ import Foundation
 /// Stable identifier for a hardware metric, independent of any SMC key.
 enum HardwareMetricID: Hashable, Sendable {
     case cpuUsage
+    /// Estimated CPU performance-core frequency in GHz.
+    case cpuFrequency
     case gpuUsage
     case memoryUsage
+    case memoryUsedBytes
+    case memoryFreeBytes
     case memoryPressure
     case cpuTemperature
     case gpuTemperature
@@ -18,6 +22,12 @@ enum HardwareMetricID: Hashable, Sendable {
     case diskRead
     /// Aggregate write throughput across physical storage devices (bytes/second).
     case diskWrite
+    /// Aggregate read + write throughput across physical storage devices.
+    case diskTotal
+    case diskUsedBytes
+    case diskFreeBytes
+    case diskExternalTotalBytes
+    case diskExternalFreeBytes
     /// Output volume percentage. Read from the audio snapshot, never sampled by
     /// the hardware service; the identity keeps `HardwareMonitorMetric.metricID`
     /// total without inventing a hardware family.
@@ -95,6 +105,9 @@ struct HardwareMetricSample: Equatable, Sendable {
     var availability: HardwareMetricAvailability
     var sensorLabel: String?
     var metadata: HardwareMetricMetadata
+    /// How long this sample stays live. The sampler sets this from the
+    /// collector's cadence; non-hardware samples keep the 8 s default.
+    var freshnessWindow: TimeInterval = HardwareMetricSample.freshnessInterval
 
     init(value: Double? = nil,
          unit: HardwareMetricUnit,
@@ -119,8 +132,9 @@ struct HardwareMetricSample: Equatable, Sendable {
     static let freshRange = (-5.0)...TimeInterval(8)
 
     func isFresh(at now: Date) -> Bool {
-        availability == .measured &&
-            Self.freshRange.contains(now.timeIntervalSince(sampledAt))
+        let window = max(Self.freshnessInterval, freshnessWindow)
+        return availability == .measured &&
+            (-5.0...window).contains(now.timeIntervalSince(sampledAt))
     }
 
     /// How long a non-fresh reading stays available as a cached last value.
@@ -142,7 +156,8 @@ struct HardwareMetricSample: Equatable, Sendable {
             return copy
         }
         guard availability == .measured else { return self }
-        guard !Self.freshRange.contains(age) else { return self }
+        let window = max(Self.freshnessInterval, freshnessWindow)
+        guard !((-5.0...window).contains(age)) else { return self }
         var copy = self
         copy.availability = .stale
         if age > Self.cacheLifetime || age < -Self.cacheLifetime {
@@ -198,6 +213,9 @@ struct HardwareMetricsSnapshot: Equatable, Sendable {
     var memoryPressure: MemoryPressureReading?
     var networkDetail: NetworkDetailReading?
     var diskDetail: DiskDetailReading?
+    /// Mounted local volumes, loaded when a menu-bar instance needs the
+    /// selected external total/free values.
+    var diskVolumes: [DiskVolumeReading]?
 
     static let empty = Self()
 
@@ -340,10 +358,13 @@ struct HardwareMetricsSnapshot: Equatable, Sendable {
     static func unit(for id: HardwareMetricID) -> HardwareMetricUnit {
         switch id {
         case .cpuUsage, .gpuUsage, .memoryUsage: .percent
-        case .memoryPressure: .none
+        case .cpuFrequency, .memoryUsedBytes, .memoryFreeBytes,
+             .diskUsedBytes, .diskFreeBytes,
+             .diskExternalTotalBytes, .diskExternalFreeBytes,
+             .memoryPressure: .none
         case .cpuTemperature, .gpuTemperature, .batteryTemperature: .celsius
         case .fanRPM: .rpm
-        case .networkDownload, .networkUpload, .diskRead, .diskWrite: .bytesPerSecond
+        case .networkDownload, .networkUpload, .diskRead, .diskWrite, .diskTotal: .bytesPerSecond
         case .volume, .wifiSignal, .batteryLevel: .percent
         }
     }
@@ -362,11 +383,13 @@ enum HardwareMetricFamily: Hashable, Sendable, CaseIterable {
         var result: Set<HardwareMetricFamily> = []
         for id in ids {
             switch id {
-            case .cpuUsage, .gpuUsage, .memoryUsage, .memoryPressure: result.insert(.usage)
+            case .cpuUsage, .cpuFrequency, .gpuUsage, .memoryUsage,
+                 .memoryUsedBytes, .memoryFreeBytes, .memoryPressure: result.insert(.usage)
             case .cpuTemperature, .gpuTemperature, .batteryTemperature: result.insert(.temperature)
             case .fanRPM: result.insert(.fan)
             case .networkDownload, .networkUpload: result.insert(.network)
-            case .diskRead, .diskWrite: result.insert(.disk)
+            case .diskRead, .diskWrite, .diskTotal, .diskUsedBytes, .diskFreeBytes,
+                 .diskExternalTotalBytes, .diskExternalFreeBytes: result.insert(.disk)
             case .volume, .wifiSignal, .batteryLevel: break
             }
         }

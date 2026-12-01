@@ -55,6 +55,44 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// User-defined menu-bar instances (menu-bar only; never affects the Dock).
+    static let menuBarInstancesDefaultsKey = "menuBarInstances.v1"
+    @Published var menuBarInstances: MenuBarInstancesConfiguration = .empty {
+        didSet {
+            if let data = try? JSONEncoder().encode(menuBarInstances) {
+                defaults.set(data, forKey: Self.menuBarInstancesDefaultsKey)
+            }
+        }
+    }
+
+    func updateMenuBarInstance(_ instance: MenuBarInstance) {
+        var config = menuBarInstances
+        if let index = config.instances.firstIndex(where: { $0.id == instance.id }) {
+            config.instances[index] = instance
+        } else {
+            config.instances.append(instance)
+        }
+        menuBarInstances = config.validated().config
+    }
+
+    func deleteMenuBarInstance(id: UUID) {
+        guard !menuBarInstances.instances.contains(where: { $0.id == id && $0.isBuiltInPreset }) else {
+            return
+        }
+        var config = menuBarInstances
+        config.instances.removeAll { $0.id == id }
+        menuBarInstances = config.validated().config
+    }
+
+    func moveMenuBarInstance(from source: Int, to destination: Int) {
+        var config = menuBarInstances
+        guard config.instances.indices.contains(source) else { return }
+        let item = config.instances.remove(at: source)
+        let index = min(max(0, destination), config.instances.count)
+        config.instances.insert(item, at: index)
+        menuBarInstances = config.validated().config
+    }
+
     static let hasCompletedIconGuideOnboardingDefaultsKey = "hasCompletedIconGuideOnboarding.v1"
     static let hasSeenIconGuideDefaultsKey = "hasSeenIconGuide"
     static let sharesAnonymousAnalyticsDefaultsKey = "sharesAnonymousAnalytics"
@@ -221,6 +259,12 @@ final class SettingsStore: ObservableObject {
     static let hardwareDownloadCapMbpsDefaultsKey = "hardwareDownloadCapMbps"
     static let hardwareUploadCapMbpsDefaultsKey = "hardwareUploadCapMbps"
     static let hardwareBackgroundHistoryEnabledDefaultsKey = "hardwareBackgroundHistoryEnabled"
+    /// Clamps slider input instead of rejecting values that are not on an
+    /// old discrete option list.
+    static func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+
     static let hardwarePanelRefreshSecondsDefaultsKey = "hardwarePanelRefreshSeconds"
     static let hardwareCPUUsageRefreshSecondsDefaultsKey = "hardwareCPUUsageRefreshSeconds"
     static let hardwareGPUUsageRefreshSecondsDefaultsKey = "hardwareGPUUsageRefreshSeconds"
@@ -228,6 +272,27 @@ final class SettingsStore: ObservableObject {
     static let hardwareNetworkRefreshSecondsDefaultsKey = "hardwareNetworkRefreshSeconds"
     static let hardwareTemperatureRefreshSecondsDefaultsKey = "hardwareTemperatureRefreshSeconds"
     static let hardwareDiskRefreshSecondsDefaultsKey = "hardwareDiskRefreshSeconds"
+    static let hardwareCPUFrequencyRefreshSecondsDefaultsKey = "hardwareCPUFrequencyRefreshSeconds"
+    static let hardwareDiskCapacityRefreshSecondsDefaultsKey = "hardwareDiskCapacityRefreshSeconds"
+    static let hardwareCPUUsageForegroundRefreshSecondsDefaultsKey = "hardwareCPUUsageForegroundRefreshSeconds"
+    static let hardwareCPUUsageBackgroundRefreshSecondsDefaultsKey = "hardwareCPUUsageBackgroundRefreshSeconds"
+    static let hardwareCPUFrequencyForegroundRefreshSecondsDefaultsKey = "hardwareCPUFrequencyForegroundRefreshSeconds"
+    static let hardwareCPUFrequencyBackgroundRefreshSecondsDefaultsKey = "hardwareCPUFrequencyBackgroundRefreshSeconds"
+    static let hardwareGPUUsageForegroundRefreshSecondsDefaultsKey = "hardwareGPUUsageForegroundRefreshSeconds"
+    static let hardwareGPUUsageBackgroundRefreshSecondsDefaultsKey = "hardwareGPUUsageBackgroundRefreshSeconds"
+    static let hardwareMemoryForegroundRefreshSecondsDefaultsKey = "hardwareMemoryForegroundRefreshSeconds"
+    static let hardwareMemoryBackgroundRefreshSecondsDefaultsKey = "hardwareMemoryBackgroundRefreshSeconds"
+    static let hardwareNetworkForegroundRefreshSecondsDefaultsKey = "hardwareNetworkForegroundRefreshSeconds"
+    static let hardwareNetworkBackgroundRefreshSecondsDefaultsKey = "hardwareNetworkBackgroundRefreshSeconds"
+    static let hardwareDiskForegroundRefreshSecondsDefaultsKey = "hardwareDiskForegroundRefreshSeconds"
+    static let hardwareDiskBackgroundRefreshSecondsDefaultsKey = "hardwareDiskBackgroundRefreshSeconds"
+    static let hardwareDiskCapacityForegroundRefreshSecondsDefaultsKey = "hardwareDiskCapacityForegroundRefreshSeconds"
+    static let hardwareDiskCapacityBackgroundRefreshSecondsDefaultsKey = "hardwareDiskCapacityBackgroundRefreshSeconds"
+    static let hardwareTemperatureForegroundRefreshSecondsDefaultsKey = "hardwareTemperatureForegroundRefreshSeconds"
+    static let hardwareTemperatureBackgroundRefreshSecondsDefaultsKey = "hardwareTemperatureBackgroundRefreshSeconds"
+    static let hardwareFanRefreshSecondsDefaultsKey = "hardwareFanRefreshSeconds"
+    static let hardwareFanForegroundRefreshSecondsDefaultsKey = "hardwareFanForegroundRefreshSeconds"
+    static let hardwareFanBackgroundRefreshSecondsDefaultsKey = "hardwareFanBackgroundRefreshSeconds"
     static let hardwareTopAppsRefreshSecondsDefaultsKey = "hardwareTopAppsRefreshSeconds"
     static let hardwareHistoryWindowMinutesDefaultsKey = "hardwareHistoryWindowMinutes"
     static let showsHardwareTopAppsDefaultsKey = "showsHardwareTopApps"
@@ -259,6 +324,11 @@ final class SettingsStore: ObservableObject {
     /// independent of the per-group panel card cadence. 1–30 s, default 4 s.
     static let hardwareTopAppsRefreshOptions: [Int] = Array(1...30)
     static let defaultHardwareTopAppsRefreshSeconds: Int = 4
+    /// Minimum spacing between hardware UI redraws in whole seconds. Only the
+    /// presentation layers are throttled; collection keeps its own cadence.
+    static let hardwareUIRefreshIntervalRange: ClosedRange<Int> = 1...5
+    static let defaultHardwareUIRefreshIntervalSeconds: Int = 1
+    static let hardwareUIRefreshIntervalSecondsDefaultsKey = "hardwareUIRefreshIntervalSeconds"
     /// Detail-chart history window in whole minutes. Bounded to 1–5 minutes so
     /// the in-memory buffer stays small; three minutes matches the previous
     /// fixed default.
@@ -1408,98 +1478,453 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// Per-group panel/background refresh cadence in whole seconds; each is one
-    /// of its group's shipped options (its metric floor … 8 s). A slower value
-    /// only slows the panel-side consumer; icons keep their own fast cadence.
-    @Published var hardwareCPUUsageRefreshSeconds: Int = HardwareRefreshGroup.cpuUsage.defaultSeconds {
+    /// Per-collector hardware cadence in whole seconds. Each hardware
+
+    /// collector has a foreground and background target; the sampler picks
+
+    /// one at a time (or the faster of the two while both are demanded).
+
+    @Published var hardwareCPUUsageForegroundRefreshSeconds: Int = CollectionCollector.cpuUsage.foregroundDefaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.cpuUsage.options.contains(hardwareCPUUsageRefreshSeconds) else {
-                hardwareCPUUsageRefreshSeconds = HardwareRefreshGroup.cpuUsage.defaultSeconds
+            let clamped = Self.clamped(hardwareCPUUsageForegroundRefreshSeconds, to: CollectionCollector.cpuUsage.foregroundRange)
+            if clamped != hardwareCPUUsageForegroundRefreshSeconds {
+                hardwareCPUUsageForegroundRefreshSeconds = clamped
                 return
             }
-            defaults.set(hardwareCPUUsageRefreshSeconds, forKey: Self.hardwareCPUUsageRefreshSecondsDefaultsKey)
+            defaults.set(hardwareCPUUsageForegroundRefreshSeconds, forKey: Self.hardwareCPUUsageForegroundRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareGPUUsageRefreshSeconds: Int = HardwareRefreshGroup.gpuUsage.defaultSeconds {
+    @Published var hardwareCPUUsageBackgroundRefreshSeconds: Int = CollectionCollector.cpuUsage.backgroundDefaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.gpuUsage.options.contains(hardwareGPUUsageRefreshSeconds) else {
-                hardwareGPUUsageRefreshSeconds = HardwareRefreshGroup.gpuUsage.defaultSeconds
+            let clamped = Self.clamped(hardwareCPUUsageBackgroundRefreshSeconds, to: CollectionCollector.cpuUsage.backgroundRange)
+            if clamped != hardwareCPUUsageBackgroundRefreshSeconds {
+                hardwareCPUUsageBackgroundRefreshSeconds = clamped
                 return
             }
-            defaults.set(hardwareGPUUsageRefreshSeconds, forKey: Self.hardwareGPUUsageRefreshSecondsDefaultsKey)
+            defaults.set(hardwareCPUUsageBackgroundRefreshSeconds, forKey: Self.hardwareCPUUsageBackgroundRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareMemoryRefreshSeconds: Int = HardwareRefreshGroup.memory.defaultSeconds {
+    @Published var hardwareCPUFrequencyForegroundRefreshSeconds: Int = CollectionCollector.cpuFrequency.foregroundDefaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.memory.options.contains(hardwareMemoryRefreshSeconds) else {
-                hardwareMemoryRefreshSeconds = HardwareRefreshGroup.memory.defaultSeconds
+            let clamped = Self.clamped(hardwareCPUFrequencyForegroundRefreshSeconds, to: CollectionCollector.cpuFrequency.foregroundRange)
+            if clamped != hardwareCPUFrequencyForegroundRefreshSeconds {
+                hardwareCPUFrequencyForegroundRefreshSeconds = clamped
                 return
             }
-            defaults.set(hardwareMemoryRefreshSeconds, forKey: Self.hardwareMemoryRefreshSecondsDefaultsKey)
+            defaults.set(hardwareCPUFrequencyForegroundRefreshSeconds, forKey: Self.hardwareCPUFrequencyForegroundRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareNetworkRefreshSeconds: Int = HardwareRefreshGroup.network.defaultSeconds {
+    @Published var hardwareCPUFrequencyBackgroundRefreshSeconds: Int = CollectionCollector.cpuFrequency.backgroundDefaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.network.options.contains(hardwareNetworkRefreshSeconds) else {
-                hardwareNetworkRefreshSeconds = HardwareRefreshGroup.network.defaultSeconds
+            let clamped = Self.clamped(hardwareCPUFrequencyBackgroundRefreshSeconds, to: CollectionCollector.cpuFrequency.backgroundRange)
+            if clamped != hardwareCPUFrequencyBackgroundRefreshSeconds {
+                hardwareCPUFrequencyBackgroundRefreshSeconds = clamped
                 return
             }
-            defaults.set(hardwareNetworkRefreshSeconds, forKey: Self.hardwareNetworkRefreshSecondsDefaultsKey)
+            defaults.set(hardwareCPUFrequencyBackgroundRefreshSeconds, forKey: Self.hardwareCPUFrequencyBackgroundRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareTemperatureRefreshSeconds: Int = HardwareRefreshGroup.temperature.defaultSeconds {
+    @Published var hardwareGPUUsageForegroundRefreshSeconds: Int = CollectionCollector.gpuUsage.foregroundDefaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.temperature.options.contains(hardwareTemperatureRefreshSeconds) else {
-                hardwareTemperatureRefreshSeconds = HardwareRefreshGroup.temperature.defaultSeconds
+            let clamped = Self.clamped(hardwareGPUUsageForegroundRefreshSeconds, to: CollectionCollector.gpuUsage.foregroundRange)
+            if clamped != hardwareGPUUsageForegroundRefreshSeconds {
+                hardwareGPUUsageForegroundRefreshSeconds = clamped
                 return
             }
-            defaults.set(hardwareTemperatureRefreshSeconds, forKey: Self.hardwareTemperatureRefreshSecondsDefaultsKey)
+            defaults.set(hardwareGPUUsageForegroundRefreshSeconds, forKey: Self.hardwareGPUUsageForegroundRefreshSecondsDefaultsKey)
         }
     }
 
-    @Published var hardwareDiskRefreshSeconds: Int = HardwareRefreshGroup.disk.defaultSeconds {
+    @Published var hardwareGPUUsageBackgroundRefreshSeconds: Int = CollectionCollector.gpuUsage.backgroundDefaultSeconds {
         didSet {
-            guard HardwareRefreshGroup.disk.options.contains(hardwareDiskRefreshSeconds) else {
-                hardwareDiskRefreshSeconds = HardwareRefreshGroup.disk.defaultSeconds
+            let clamped = Self.clamped(hardwareGPUUsageBackgroundRefreshSeconds, to: CollectionCollector.gpuUsage.backgroundRange)
+            if clamped != hardwareGPUUsageBackgroundRefreshSeconds {
+                hardwareGPUUsageBackgroundRefreshSeconds = clamped
                 return
             }
-            defaults.set(hardwareDiskRefreshSeconds, forKey: Self.hardwareDiskRefreshSecondsDefaultsKey)
+            defaults.set(hardwareGPUUsageBackgroundRefreshSeconds, forKey: Self.hardwareGPUUsageBackgroundRefreshSecondsDefaultsKey)
         }
     }
 
-    /// Cadence for the high-usage app list; one value drives every list and is
-    /// decoupled from the per-group panel card cadence.
+    @Published var hardwareMemoryForegroundRefreshSeconds: Int = CollectionCollector.memory.foregroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareMemoryForegroundRefreshSeconds, to: CollectionCollector.memory.foregroundRange)
+            if clamped != hardwareMemoryForegroundRefreshSeconds {
+                hardwareMemoryForegroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareMemoryForegroundRefreshSeconds, forKey: Self.hardwareMemoryForegroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareMemoryBackgroundRefreshSeconds: Int = CollectionCollector.memory.backgroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareMemoryBackgroundRefreshSeconds, to: CollectionCollector.memory.backgroundRange)
+            if clamped != hardwareMemoryBackgroundRefreshSeconds {
+                hardwareMemoryBackgroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareMemoryBackgroundRefreshSeconds, forKey: Self.hardwareMemoryBackgroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareNetworkForegroundRefreshSeconds: Int = CollectionCollector.network.foregroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareNetworkForegroundRefreshSeconds, to: CollectionCollector.network.foregroundRange)
+            if clamped != hardwareNetworkForegroundRefreshSeconds {
+                hardwareNetworkForegroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareNetworkForegroundRefreshSeconds, forKey: Self.hardwareNetworkForegroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareNetworkBackgroundRefreshSeconds: Int = CollectionCollector.network.backgroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareNetworkBackgroundRefreshSeconds, to: CollectionCollector.network.backgroundRange)
+            if clamped != hardwareNetworkBackgroundRefreshSeconds {
+                hardwareNetworkBackgroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareNetworkBackgroundRefreshSeconds, forKey: Self.hardwareNetworkBackgroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareDiskForegroundRefreshSeconds: Int = CollectionCollector.diskThroughput.foregroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareDiskForegroundRefreshSeconds, to: CollectionCollector.diskThroughput.foregroundRange)
+            if clamped != hardwareDiskForegroundRefreshSeconds {
+                hardwareDiskForegroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareDiskForegroundRefreshSeconds, forKey: Self.hardwareDiskForegroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareDiskBackgroundRefreshSeconds: Int = CollectionCollector.diskThroughput.backgroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareDiskBackgroundRefreshSeconds, to: CollectionCollector.diskThroughput.backgroundRange)
+            if clamped != hardwareDiskBackgroundRefreshSeconds {
+                hardwareDiskBackgroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareDiskBackgroundRefreshSeconds, forKey: Self.hardwareDiskBackgroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareDiskCapacityForegroundRefreshSeconds: Int = CollectionCollector.diskCapacity.foregroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareDiskCapacityForegroundRefreshSeconds, to: CollectionCollector.diskCapacity.foregroundRange)
+            if clamped != hardwareDiskCapacityForegroundRefreshSeconds {
+                hardwareDiskCapacityForegroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareDiskCapacityForegroundRefreshSeconds, forKey: Self.hardwareDiskCapacityForegroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareDiskCapacityBackgroundRefreshSeconds: Int = CollectionCollector.diskCapacity.backgroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareDiskCapacityBackgroundRefreshSeconds, to: CollectionCollector.diskCapacity.backgroundRange)
+            if clamped != hardwareDiskCapacityBackgroundRefreshSeconds {
+                hardwareDiskCapacityBackgroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareDiskCapacityBackgroundRefreshSeconds, forKey: Self.hardwareDiskCapacityBackgroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareTemperatureForegroundRefreshSeconds: Int = CollectionCollector.temperature.foregroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareTemperatureForegroundRefreshSeconds, to: CollectionCollector.temperature.foregroundRange)
+            if clamped != hardwareTemperatureForegroundRefreshSeconds {
+                hardwareTemperatureForegroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareTemperatureForegroundRefreshSeconds, forKey: Self.hardwareTemperatureForegroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareTemperatureBackgroundRefreshSeconds: Int = CollectionCollector.temperature.backgroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareTemperatureBackgroundRefreshSeconds, to: CollectionCollector.temperature.backgroundRange)
+            if clamped != hardwareTemperatureBackgroundRefreshSeconds {
+                hardwareTemperatureBackgroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareTemperatureBackgroundRefreshSeconds, forKey: Self.hardwareTemperatureBackgroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareFanForegroundRefreshSeconds: Int = CollectionCollector.fan.foregroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareFanForegroundRefreshSeconds, to: CollectionCollector.fan.foregroundRange)
+            if clamped != hardwareFanForegroundRefreshSeconds {
+                hardwareFanForegroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareFanForegroundRefreshSeconds, forKey: Self.hardwareFanForegroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    @Published var hardwareFanBackgroundRefreshSeconds: Int = CollectionCollector.fan.backgroundDefaultSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareFanBackgroundRefreshSeconds, to: CollectionCollector.fan.backgroundRange)
+            if clamped != hardwareFanBackgroundRefreshSeconds {
+                hardwareFanBackgroundRefreshSeconds = clamped
+                return
+            }
+            defaults.set(hardwareFanBackgroundRefreshSeconds, forKey: Self.hardwareFanBackgroundRefreshSecondsDefaultsKey)
+        }
+    }
+
+    // Legacy single-cadence accessors. They address the foreground value so
+    // existing callers and old tests keep compiling; background has its own
+    // explicit property.
+
+    var hardwareCPUUsageRefreshSeconds: Int {
+        get { hardwareCPUUsageForegroundRefreshSeconds }
+        set { hardwareCPUUsageForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareCPUFrequencyRefreshSeconds: Int {
+        get { hardwareCPUFrequencyForegroundRefreshSeconds }
+        set { hardwareCPUFrequencyForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareGPUUsageRefreshSeconds: Int {
+        get { hardwareGPUUsageForegroundRefreshSeconds }
+        set { hardwareGPUUsageForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareMemoryRefreshSeconds: Int {
+        get { hardwareMemoryForegroundRefreshSeconds }
+        set { hardwareMemoryForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareNetworkRefreshSeconds: Int {
+        get { hardwareNetworkForegroundRefreshSeconds }
+        set { hardwareNetworkForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareDiskRefreshSeconds: Int {
+        get { hardwareDiskForegroundRefreshSeconds }
+        set { hardwareDiskForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareDiskCapacityRefreshSeconds: Int {
+        get { hardwareDiskCapacityForegroundRefreshSeconds }
+        set { hardwareDiskCapacityForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareTemperatureRefreshSeconds: Int {
+        get { hardwareTemperatureForegroundRefreshSeconds }
+        set { hardwareTemperatureForegroundRefreshSeconds = newValue }
+    }
+
+    var hardwareFanRefreshSeconds: Int {
+        get { hardwareFanForegroundRefreshSeconds }
+        set { hardwareFanForegroundRefreshSeconds = newValue }
+    }
+    /// Cadence for the high-usage app list. This is a preference: each list
+    /// still enforces its own floor (GPU 1 s, CPU/network 2 s, memory 6 s).
     @Published var hardwareTopAppsRefreshSeconds: Int = SettingsStore.defaultHardwareTopAppsRefreshSeconds {
         didSet {
-            guard Self.hardwareTopAppsRefreshOptions.contains(hardwareTopAppsRefreshSeconds) else {
-                hardwareTopAppsRefreshSeconds = Self.defaultHardwareTopAppsRefreshSeconds
+            let clamped = Self.clamped(hardwareTopAppsRefreshSeconds,
+                                       to: CollectionCollector.topApps.cadenceRange)
+            if clamped != hardwareTopAppsRefreshSeconds {
+                hardwareTopAppsRefreshSeconds = clamped
                 return
             }
             defaults.set(hardwareTopAppsRefreshSeconds, forKey: Self.hardwareTopAppsRefreshSecondsDefaultsKey)
         }
     }
 
-    /// Convenience accessor for the current value of one group.
-    func hardwareRefreshSeconds(for group: HardwareRefreshGroup) -> Int {
-        switch group {
-        case .cpuUsage: return hardwareCPUUsageRefreshSeconds
-        case .gpuUsage: return hardwareGPUUsageRefreshSeconds
-        case .memory: return hardwareMemoryRefreshSeconds
-        case .network: return hardwareNetworkRefreshSeconds
-        case .temperature: return hardwareTemperatureRefreshSeconds
-        case .disk: return hardwareDiskRefreshSeconds
+    @Published var hardwareUIRefreshIntervalSeconds: Int = SettingsStore.defaultHardwareUIRefreshIntervalSeconds {
+        didSet {
+            let clamped = Self.clamped(hardwareUIRefreshIntervalSeconds,
+                                       to: Self.hardwareUIRefreshIntervalRange)
+            if clamped != hardwareUIRefreshIntervalSeconds {
+                hardwareUIRefreshIntervalSeconds = clamped
+                return
+            }
+            defaults.set(hardwareUIRefreshIntervalSeconds,
+                         forKey: Self.hardwareUIRefreshIntervalSecondsDefaultsKey)
         }
     }
 
-    /// Panel/background cadence for a sampled metric, or `nil` for metrics the
-    /// hardware sampler never reads.
-    func hardwarePanelCadence(for id: HardwareMetricID) -> TimeInterval? {
-        guard let group = HardwareRefreshGroup.group(for: id) else { return nil }
-        return TimeInterval(hardwareRefreshSeconds(for: group))
+    func hardwareCadenceSeconds(for collector: CollectionCollector) -> Int {
+        hardwareCadenceSeconds(for: collector, context: .foreground)
+    }
+
+    func hardwareCadenceSeconds(
+        for collector: CollectionCollector,
+        context: CollectionSamplingContext
+    ) -> Int {
+        func pair(_ foreground: Int, _ background: Int) -> Int {
+            context == .foreground ? foreground : background
+        }
+        switch collector {
+        case .cpuUsage:
+            return pair(hardwareCPUUsageForegroundRefreshSeconds,
+                        hardwareCPUUsageBackgroundRefreshSeconds)
+        case .cpuFrequency:
+            return pair(hardwareCPUFrequencyForegroundRefreshSeconds,
+                        hardwareCPUFrequencyBackgroundRefreshSeconds)
+        case .gpuUsage:
+            return pair(hardwareGPUUsageForegroundRefreshSeconds,
+                        hardwareGPUUsageBackgroundRefreshSeconds)
+        case .memory:
+            return pair(hardwareMemoryForegroundRefreshSeconds,
+                        hardwareMemoryBackgroundRefreshSeconds)
+        case .network:
+            return pair(hardwareNetworkForegroundRefreshSeconds,
+                        hardwareNetworkBackgroundRefreshSeconds)
+        case .diskThroughput:
+            return pair(hardwareDiskForegroundRefreshSeconds,
+                        hardwareDiskBackgroundRefreshSeconds)
+        case .diskCapacity:
+            return pair(hardwareDiskCapacityForegroundRefreshSeconds,
+                        hardwareDiskCapacityBackgroundRefreshSeconds)
+        case .temperature:
+            return pair(hardwareTemperatureForegroundRefreshSeconds,
+                        hardwareTemperatureBackgroundRefreshSeconds)
+        case .fan:
+            return pair(hardwareFanForegroundRefreshSeconds,
+                        hardwareFanBackgroundRefreshSeconds)
+        case .topApps: return hardwareTopAppsRefreshSeconds
+        case .appEnergy: return Int(highEnergyAppsRefreshIntervalSeconds.rounded())
+        case .systemStatus: return Int(refreshIntervalOnBatterySeconds.rounded())
+        case .batteryDetails: return CollectionCollector.batteryDetails.defaultSeconds
+        }
+    }
+
+    func setHardwareCadenceSeconds(_ seconds: Int, for collector: CollectionCollector) {
+        setHardwareCadenceSeconds(seconds, for: collector, context: .foreground)
+    }
+
+    func setHardwareCadenceSeconds(
+        _ seconds: Int,
+        for collector: CollectionCollector,
+        context: CollectionSamplingContext
+    ) {
+        func setPair(_ foreground: inout Int, _ background: inout Int) {
+            if context == .foreground {
+                foreground = seconds
+            } else {
+                background = seconds
+            }
+        }
+        switch collector {
+        case .cpuUsage:
+            setPair(&hardwareCPUUsageForegroundRefreshSeconds,
+                    &hardwareCPUUsageBackgroundRefreshSeconds)
+        case .cpuFrequency:
+            setPair(&hardwareCPUFrequencyForegroundRefreshSeconds,
+                    &hardwareCPUFrequencyBackgroundRefreshSeconds)
+        case .gpuUsage:
+            setPair(&hardwareGPUUsageForegroundRefreshSeconds,
+                    &hardwareGPUUsageBackgroundRefreshSeconds)
+        case .memory:
+            setPair(&hardwareMemoryForegroundRefreshSeconds,
+                    &hardwareMemoryBackgroundRefreshSeconds)
+        case .network:
+            setPair(&hardwareNetworkForegroundRefreshSeconds,
+                    &hardwareNetworkBackgroundRefreshSeconds)
+        case .diskThroughput:
+            setPair(&hardwareDiskForegroundRefreshSeconds,
+                    &hardwareDiskBackgroundRefreshSeconds)
+        case .diskCapacity:
+            setPair(&hardwareDiskCapacityForegroundRefreshSeconds,
+                    &hardwareDiskCapacityBackgroundRefreshSeconds)
+        case .temperature:
+            setPair(&hardwareTemperatureForegroundRefreshSeconds,
+                    &hardwareTemperatureBackgroundRefreshSeconds)
+        case .fan:
+            setPair(&hardwareFanForegroundRefreshSeconds,
+                    &hardwareFanBackgroundRefreshSeconds)
+        case .topApps: hardwareTopAppsRefreshSeconds = seconds
+        case .appEnergy: highEnergyAppsRefreshIntervalSeconds = Double(seconds)
+        case .systemStatus:
+            refreshIntervalOnBatterySeconds = Double(seconds)
+            refreshIntervalOnPowerSeconds = Double(seconds)
+        case .batteryDetails: break
+        }
+    }
+
+    /// The preset whose values match every user-editable cadence, or nil when
+    /// at least one value has been changed individually.
+    var currentSamplingPreset: CollectionPreset? {
+        CollectionPreset.allCases.first { preset in
+            let values = preset.values
+            for collector in CollectionCollector.hardwareCollectors {
+                guard let pair = values[collector],
+                      pair.foreground == hardwareCadenceSeconds(for: collector, context: .foreground),
+                      pair.background == hardwareCadenceSeconds(for: collector, context: .background)
+                else { return false }
+            }
+            guard let topApps = values[.topApps],
+                  topApps.foreground == hardwareTopAppsRefreshSeconds,
+                  let appEnergy = values[.appEnergy],
+                  appEnergy.foreground == Int(highEnergyAppsRefreshIntervalSeconds.rounded()),
+                  let system = values[.systemStatus]
+            else { return false }
+            return Int(refreshIntervalOnBatterySeconds.rounded()) == system.foreground
+                && Int(refreshIntervalOnPowerSeconds.rounded()) == system.foreground
+        }
+    }
+
+    /// Applies all values of a preset. The caller is responsible for asking the
+    /// sampler to reschedule once; `samplingCadencePublisher` coalesces the
+    /// individual property writes.
+    func applySamplingProfile(_ preset: CollectionPreset) {
+        let values = preset.values
+        for collector in CollectionCollector.hardwareCollectors {
+            if let value = values[collector] {
+                setHardwareCadenceSeconds(value.foreground, for: collector, context: .foreground)
+                setHardwareCadenceSeconds(value.background, for: collector, context: .background)
+            }
+        }
+        if let system = values[.systemStatus] {
+            refreshIntervalOnBatterySeconds = Double(system.foreground)
+            refreshIntervalOnPowerSeconds = Double(system.foreground)
+        }
+        if let topApps = values[.topApps] {
+            hardwareTopAppsRefreshSeconds = topApps.foreground
+        }
+        if let appEnergy = values[.appEnergy] {
+            highEnergyAppsRefreshIntervalSeconds = Double(appEnergy.foreground)
+        }
+    }
+
+    /// Coalesced signal for any cadence change. `AppEnvironment` debounces this
+    /// and asks the sampler to recompute once.
+    var samplingCadencePublisher: AnyPublisher<Void, Never> {
+        let merged: [AnyPublisher<Void, Never>] = [
+            $hardwareCPUUsageForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareCPUUsageBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareCPUFrequencyForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareCPUFrequencyBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareGPUUsageForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareGPUUsageBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareMemoryForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareMemoryBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareNetworkForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareNetworkBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareTemperatureForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareTemperatureBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareFanForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareFanBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareDiskForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareDiskBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareDiskCapacityForegroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            $hardwareDiskCapacityBackgroundRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+        ]
+        return Publishers.MergeMany(merged).eraseToAnyPublisher()
     }
 
     /// How many minutes of hardware history the detail trend keeps. One of the
@@ -1694,7 +2119,7 @@ final class SettingsStore: ObservableObject {
     var bluetoothAudioIconChoice: BluetoothAudioIconChoice {
         get {
             BluetoothAudioIconChoice.persisted(bluetoothAudioIconChoiceRawValue) { symbol in
-                NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil
+                SymbolFallback.isAvailable(symbol)
             }
         }
         set { bluetoothAudioIconChoiceRawValue = newValue.rawValue }
@@ -3502,6 +3927,12 @@ final class SettingsStore: ObservableObject {
             // both resolve to the battery fallback now that "no fallback" is gone.
             self.airPodsRingFallback = .battery
         }
+        if let data = defaults.data(forKey: Self.menuBarInstancesDefaultsKey),
+           let decoded = try? JSONDecoder().decode(MenuBarInstancesConfiguration.self, from: data) {
+            self.menuBarInstances = decoded.validated().config
+        } else {
+            self.menuBarInstances = .empty
+        }
         if let data = defaults.data(forKey: Self.hardwareRingConfigurationDefaultsKey),
            let decoded = try? JSONDecoder().decode(HardwareRingConfiguration.self, from: data) {
             self.hardwareRingConfiguration = decoded.normalized().migratingLegacyTopIcon()
@@ -3531,33 +3962,118 @@ final class SettingsStore: ObservableObject {
             ?? Self.defaultHardwareBackgroundHistoryEnabled
         let storedTopApps = defaults.object(forKey: Self.hardwareTopAppsRefreshSecondsDefaultsKey) as? Int
             ?? Self.defaultHardwareTopAppsRefreshSeconds
-        self.hardwareTopAppsRefreshSeconds = Self.hardwareTopAppsRefreshOptions.contains(storedTopApps)
-            ? storedTopApps : Self.defaultHardwareTopAppsRefreshSeconds
-        // Per-group cadences. A legacy single panel interval seeds each group on
-        // first run so an existing user keeps their slower choice; otherwise the
-        // group default (its metric floor) applies.
+        self.hardwareTopAppsRefreshSeconds = Self.clamped(
+            storedTopApps,
+            to: CollectionCollector.topApps.cadenceRange)
+        self.hardwareUIRefreshIntervalSeconds = Self.clamped(
+            defaults.object(forKey: Self.hardwareUIRefreshIntervalSecondsDefaultsKey) as? Int
+                ?? Self.defaultHardwareUIRefreshIntervalSeconds,
+            to: Self.hardwareUIRefreshIntervalRange)
+        // Per-collector cadences. The old single value is copied to both the
+        // foreground and background channels on first launch; no Preset-specific
+        // remapping and no silent frequency change.
         let legacyPanelSeconds = defaults.object(forKey: Self.hardwarePanelRefreshSecondsDefaultsKey) as? Int
-        func seedGroup(_ group: HardwareRefreshGroup, _ key: String) -> Int {
-            if let stored = defaults.object(forKey: key) as? Int, group.options.contains(stored) {
-                return stored
+        func seedCadencePair(
+            _ collector: CollectionCollector,
+            oldKey: String,
+            foregroundKey: String,
+            backgroundKey: String,
+            includeLegacyPanel: Bool = true
+        ) -> (Int, Int) {
+            let old = defaults.object(forKey: oldKey) as? Int
+            let base: Int
+            if let old {
+                base = old
+            } else if includeLegacyPanel,
+                      let legacyPanelSeconds,
+                      legacyPanelSeconds > collector.defaultSeconds {
+                base = legacyPanelSeconds
+            } else {
+                base = collector.defaultSeconds
             }
-            if let legacyPanelSeconds, legacyPanelSeconds > group.defaultSeconds {
-                return min(max(legacyPanelSeconds, group.defaultSeconds), 8)
+            let storedForeground = defaults.object(forKey: foregroundKey) as? Int
+            let storedBackground = defaults.object(forKey: backgroundKey) as? Int
+            let foreground = Self.clamped(
+                storedForeground ?? base,
+                to: collector.foregroundRange)
+            let background = Self.clamped(
+                storedBackground ?? base,
+                to: collector.backgroundRange)
+            if storedForeground == nil {
+                defaults.set(foreground, forKey: foregroundKey)
             }
-            return group.defaultSeconds
+            if storedBackground == nil {
+                defaults.set(background, forKey: backgroundKey)
+            }
+            return (foreground, background)
         }
-        self.hardwareCPUUsageRefreshSeconds =
-            seedGroup(.cpuUsage, Self.hardwareCPUUsageRefreshSecondsDefaultsKey)
-        self.hardwareGPUUsageRefreshSeconds =
-            seedGroup(.gpuUsage, Self.hardwareGPUUsageRefreshSecondsDefaultsKey)
-        self.hardwareMemoryRefreshSeconds =
-            seedGroup(.memory, Self.hardwareMemoryRefreshSecondsDefaultsKey)
-        self.hardwareNetworkRefreshSeconds =
-            seedGroup(.network, Self.hardwareNetworkRefreshSecondsDefaultsKey)
-        self.hardwareTemperatureRefreshSeconds =
-            seedGroup(.temperature, Self.hardwareTemperatureRefreshSecondsDefaultsKey)
-        self.hardwareDiskRefreshSeconds =
-            seedGroup(.disk, Self.hardwareDiskRefreshSecondsDefaultsKey)
+        let cPUUsageSides = seedCadencePair(
+            .cpuUsage,
+            oldKey: Self.hardwareCPUUsageRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareCPUUsageForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareCPUUsageBackgroundRefreshSecondsDefaultsKey)
+        self.hardwareCPUUsageForegroundRefreshSeconds = cPUUsageSides.0
+        self.hardwareCPUUsageBackgroundRefreshSeconds = cPUUsageSides.1
+        let cPUFrequencySides = seedCadencePair(
+            .cpuFrequency,
+            oldKey: Self.hardwareCPUFrequencyRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareCPUFrequencyForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareCPUFrequencyBackgroundRefreshSecondsDefaultsKey,
+            includeLegacyPanel: false)
+        self.hardwareCPUFrequencyForegroundRefreshSeconds = cPUFrequencySides.0
+        self.hardwareCPUFrequencyBackgroundRefreshSeconds = cPUFrequencySides.1
+        let gPUUsageSides = seedCadencePair(
+            .gpuUsage,
+            oldKey: Self.hardwareGPUUsageRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareGPUUsageForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareGPUUsageBackgroundRefreshSecondsDefaultsKey)
+        self.hardwareGPUUsageForegroundRefreshSeconds = gPUUsageSides.0
+        self.hardwareGPUUsageBackgroundRefreshSeconds = gPUUsageSides.1
+        let memorySides = seedCadencePair(
+            .memory,
+            oldKey: Self.hardwareMemoryRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareMemoryForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareMemoryBackgroundRefreshSecondsDefaultsKey)
+        self.hardwareMemoryForegroundRefreshSeconds = memorySides.0
+        self.hardwareMemoryBackgroundRefreshSeconds = memorySides.1
+        let networkSides = seedCadencePair(
+            .network,
+            oldKey: Self.hardwareNetworkRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareNetworkForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareNetworkBackgroundRefreshSecondsDefaultsKey)
+        self.hardwareNetworkForegroundRefreshSeconds = networkSides.0
+        self.hardwareNetworkBackgroundRefreshSeconds = networkSides.1
+        let temperatureSides = seedCadencePair(
+            .temperature,
+            oldKey: Self.hardwareTemperatureRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareTemperatureForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareTemperatureBackgroundRefreshSecondsDefaultsKey)
+        self.hardwareTemperatureForegroundRefreshSeconds = temperatureSides.0
+        self.hardwareTemperatureBackgroundRefreshSeconds = temperatureSides.1
+        let fanSides = seedCadencePair(
+            .fan,
+            oldKey: Self.hardwareFanRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareFanForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareFanBackgroundRefreshSecondsDefaultsKey,
+            includeLegacyPanel: false)
+        self.hardwareFanForegroundRefreshSeconds = fanSides.0
+        self.hardwareFanBackgroundRefreshSeconds = fanSides.1
+        let diskSides = seedCadencePair(
+            .diskThroughput,
+            oldKey: Self.hardwareDiskRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareDiskForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareDiskBackgroundRefreshSecondsDefaultsKey)
+        self.hardwareDiskForegroundRefreshSeconds = diskSides.0
+        self.hardwareDiskBackgroundRefreshSeconds = diskSides.1
+        let diskCapacitySides = seedCadencePair(
+            .diskCapacity,
+            oldKey: Self.hardwareDiskCapacityRefreshSecondsDefaultsKey,
+            foregroundKey: Self.hardwareDiskCapacityForegroundRefreshSecondsDefaultsKey,
+            backgroundKey: Self.hardwareDiskCapacityBackgroundRefreshSecondsDefaultsKey,
+            includeLegacyPanel: false)
+        self.hardwareDiskCapacityForegroundRefreshSeconds = diskCapacitySides.0
+        self.hardwareDiskCapacityBackgroundRefreshSeconds = diskCapacitySides.1
+
         let storedHistoryWindow = defaults.object(forKey: Self.hardwareHistoryWindowMinutesDefaultsKey) as? Int
             ?? Self.defaultHardwareHistoryWindowMinutes
         self.hardwareHistoryWindowMinutes = Self.hardwareHistoryWindowOptions.contains(storedHistoryWindow)

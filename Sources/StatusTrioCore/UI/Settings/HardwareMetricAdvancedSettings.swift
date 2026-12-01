@@ -7,47 +7,103 @@ import SwiftUI
 struct HardwareMetricAdvancedRow: View {
     @ObservedObject var store: SettingsStore
     let metric: HardwareMonitorMetric
+    /// `true` on the System Monitoring page, where the metrics collapse behind a
+    /// disclosure so the page stays scannable. The leaf pages keep the row
+    /// inline.
+    var collapsible: Bool = false
     @EnvironmentObject private var localization: Localization
+    @State private var isExpanded = false
+
+    var body: some View {
+        if collapsible {
+            VStack(spacing: 0) {
+                SettingsDisclosureRow(
+                    metric.systemImage,
+                    tint: .orange,
+                    title: label,
+                    subtitle: summary,
+                    isExpanded: $isExpanded
+                )
+                if isExpanded {
+                    SettingsDivider()
+                    expandedControls
+                }
+            }
+        } else {
+            inlineRow
+        }
+    }
 
     @ViewBuilder
-    var body: some View {
+    private var inlineRow: some View {
         if metric.isSpeedMetric {
             SettingsRow(
                 title: label,
                 subtitle: localization.string(.hardwareMonitorSpeedCapDescription),
                 leading: { SettingsIcon(symbol: metric.systemImage, tint: .orange) },
-                trailing: { HardwareCapField(value: speedCapBinding, range: SettingsStore.hardwareSpeedCapRange) }
+                trailing: {
+                    HardwareCapField(value: speedCapBinding, range: SettingsStore.hardwareSpeedCapRange)
+                }
             )
         } else {
-            let thresholdsEnabled = !store.hardwareRingConfiguration.color.monochrome
-                && store.hardwareRingConfiguration.color.thresholdColors
             SettingsRow(
                 title: label,
                 subtitle: rangeSubtitle,
                 leading: { SettingsIcon(symbol: metric.systemImage, tint: .orange) },
-                trailing: {
-                    VStack(alignment: .trailing, spacing: 6) {
-                        stepper(localization.string(.settingsHardwareRingWarning),
-                                binding(\.warningThreshold), range: stepperRange,
-                                step: metric == .fan ? 100 : 1)
-                            .disabled(!thresholdsEnabled)
-                        stepper(localization.string(.settingsHardwareRingCritical),
-                                binding(\.criticalThreshold), range: stepperRange,
-                                step: metric == .fan ? 100 : 1)
-                            .disabled(!thresholdsEnabled)
-                        if !metric.isPercentageMetric && metric != .fan {
-                            stepper("\(localization.string(.settingsHardwareRingRange)) ↓",
-                                    binding(\.displayMinimum), range: -50...150, step: 1)
-                            stepper("\(localization.string(.settingsHardwareRingRange)) ↑",
-                                    binding(\.displayMaximum), range: -50...150, step: 1)
-                        }
-                    }
-                }
+                trailing: { controlColumn }
             )
         }
     }
 
+    /// The expanded controls reuse the same bindings, ranges and disabled
+    /// conditions as the inline layout; only their container changes.
+    private var expandedControls: some View {
+        controlColumn
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.leading, SettingsMetrics.dividerInset)
+            .padding(.trailing, SettingsMetrics.rowPaddingH)
+            .padding(.vertical, 6)
+    }
+
+    @ViewBuilder
+    private var controlColumn: some View {
+        if metric.isSpeedMetric {
+            HardwareCapField(value: speedCapBinding, range: SettingsStore.hardwareSpeedCapRange)
+        } else {
+            VStack(alignment: .trailing, spacing: 6) {
+                stepper(localization.string(.settingsHardwareRingWarning),
+                        binding(\.warningThreshold), range: stepperRange,
+                        step: metric == .fan ? 100 : 1)
+                    .disabled(!thresholdsEnabled)
+                stepper(localization.string(.settingsHardwareRingCritical),
+                        binding(\.criticalThreshold), range: stepperRange,
+                        step: metric == .fan ? 100 : 1)
+                    .disabled(!thresholdsEnabled)
+                if !metric.isPercentageMetric && metric != .fan {
+                    stepper("\(localization.string(.settingsHardwareRingRange)) ↓",
+                            binding(\.displayMinimum), range: -50...150, step: 1)
+                    stepper("\(localization.string(.settingsHardwareRingRange)) ↑",
+                            binding(\.displayMaximum), range: -50...150, step: 1)
+                }
+            }
+        }
+    }
+
     private var label: String { localization.string(metric.titleKey) }
+
+    private var summary: String {
+        HardwareMetricAdvancedSummary.text(
+            metric: metric,
+            options: store.hardwareRingConfiguration.options(for: metric),
+            speedCap: metric == .downloadSpeed ? store.hardwareDownloadCapMbps : store.hardwareUploadCapMbps,
+            localization: localization
+        )
+    }
+
+    private var thresholdsEnabled: Bool {
+        !store.hardwareRingConfiguration.color.monochrome
+            && store.hardwareRingConfiguration.color.thresholdColors
+    }
 
     private var stepperRange: ClosedRange<Double> {
         switch metric {
@@ -109,6 +165,33 @@ struct HardwareMetricAdvancedRow: View {
     }
 }
 
+/// The collapsed summary line, kept as plain text so its units can be tested
+/// without rendering the row.
+@MainActor
+enum HardwareMetricAdvancedSummary {
+    /// Speed rows show their cap; the rest show the warning and critical
+    /// thresholds in the metric's own unit.
+    static func text(
+        metric: HardwareMonitorMetric,
+        options: HardwareMetricRingOptions,
+        speedCap: Double,
+        localization: Localization
+    ) -> String {
+        if metric.isSpeedMetric {
+            return "\(Int(speedCap.rounded())) Mbps"
+        }
+        let warning = Int(options.warningThreshold.rounded())
+        let critical = Int(options.criticalThreshold.rounded())
+        if metric == .fan {
+            return "\(localization.format(.hardwareMonitorRPM, "\(warning)")) · "
+                + "\(localization.format(.hardwareMonitorRPM, "\(critical)"))"
+        }
+        let unit = metric.isPercentageMetric ? "%" : "°C"
+        return "\(localization.string(.settingsHardwareRingWarning)) \(warning)\(unit) · "
+            + "\(localization.string(.settingsHardwareRingCritical)) \(critical)\(unit)"
+    }
+}
+
 /// A group of advanced metric settings with an optional "reset all" action.
 struct HardwareMetricAdvancedGroup: View {
     @ObservedObject var store: SettingsStore
@@ -121,7 +204,7 @@ struct HardwareMetricAdvancedGroup: View {
         SettingsGroup(localization.string(title)) {
             ForEach(Array(metrics.enumerated()), id: \.element) { index, metric in
                 if index > 0 { SettingsDivider() }
-                HardwareMetricAdvancedRow(store: store, metric: metric)
+                HardwareMetricAdvancedRow(store: store, metric: metric, collapsible: true)
             }
             if showsReset {
                 SettingsDivider()

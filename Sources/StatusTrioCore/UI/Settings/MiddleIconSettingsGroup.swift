@@ -239,9 +239,7 @@ private struct MiddleBluetoothIconOptions: View {
     }
 
     private var bluetoothAudioIconChoiceRow: some View {
-        let choice = store.bluetoothAudioIconChoice
-        let choiceTitle = choice.displayName(using: localization)
-        return SettingsRow(
+        SettingsRow(
             "headphones",
             tint: .blue,
             title: localization.string(.settingsBluetoothIconChoice),
@@ -280,10 +278,7 @@ private struct MiddleBluetoothIconOptions: View {
     ///
     /// The row draws the choice's own glyph, so it reads like the menu bar will.
     private var networkIconSourceRow: some View {
-        let option = selectedOption
-        let optionTitle = option.title
-            ?? localization.string(.settingsBluetoothNetworkIconSourceAudio)
-        return SettingsRow(
+        SettingsRow(
             title: localization.string(.settingsBluetoothNetworkIconSourceGroup),
             subtitle: localization.string(.settingsBluetoothNetworkIconSourceAudioDescription),
             leading: { SettingsIcon(symbol: selectedOption.symbolName, tint: .blue) }

@@ -27,6 +27,9 @@ enum SettingsMetrics {
     static let appIconPictureOptionSpacing: CGFloat = 6
     /// Every pop-up menu in Settings keeps one width, independent of its items.
     static let menuPickerWidth: CGFloat = 160
+    /// Compact width for the data-collection cadence table, where two pickers
+    /// share one card. Ordinary settings rows keep `menuPickerWidth`.
+    static let compactMenuPickerWidth: CGFloat = 96
     /// Shared card size for the horizontal picture-card pickers (the middle-icon
     /// source chooser and the ring-content chooser).
     ///
@@ -1104,6 +1107,17 @@ private struct SettingsMenuPickerSizing: ViewModifier {
 extension View {
     func settingsMenuPickerWidth() -> some View {
         frame(width: SettingsMetrics.menuPickerWidth)
+            .modifier(SettingsMenuPickerSizing())
+    }
+
+    /// A fixed-width menu picker that also fills that width on macOS 26+.
+    /// The trailing alignment keeps the control against the same edge on older
+    /// systems, where the menu button still sizes to its own title.
+    func settingsMenuPickerWidth(
+        _ width: CGFloat,
+        alignment: Alignment = .center
+    ) -> some View {
+        frame(width: width, alignment: alignment)
             .modifier(SettingsMenuPickerSizing())
     }
 }

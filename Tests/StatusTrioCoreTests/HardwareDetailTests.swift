@@ -90,7 +90,7 @@ final class HardwareDetailTests: XCTestCase {
 
     @MainActor
     func testDetailMetricIDsCoverEachPage() {
-        XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .cpu), [.cpuUsage, .cpuTemperature])
+        XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .cpu), [.cpuUsage, .cpuTemperature, .cpuFrequency])
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .gpu), [.gpuUsage, .gpuTemperature])
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .memory), [.memoryUsage])
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .network), [.networkDownload, .networkUpload])

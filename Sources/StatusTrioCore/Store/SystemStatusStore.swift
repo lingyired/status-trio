@@ -256,6 +256,7 @@ final class SystemStatusStore: ObservableObject {
     private var inputSettingEnabled = false
     private var isInputEnabled = false
     private var refreshTask: Task<Void, Never>?
+    private var lastFallbackRefreshAt: Date?
     private var fallbackTickCount = 0
     /// Consecutive fallback ticks skipped because the display was asleep. Reset
     /// by either wake notification and whenever a tick actually runs, so
@@ -1296,6 +1297,14 @@ final class SystemStatusStore: ObservableObject {
         // called after stop() it must not resurrect polling.
         guard hasStarted, !hasStopped else { return }
         startRefreshTask()
+        // A power-source switch can shorten the interval. If the last poll is
+        // already older than the new interval, read now instead of waiting a
+        // full new cycle at the old cadence.
+        let seconds = TimeInterval(interval.components.seconds)
+        if let lastFallbackRefreshAt,
+           Date().timeIntervalSince(lastFallbackRefreshAt) >= seconds {
+            fallbackRefreshTick()
+        }
     }
 
     func setPopoverVisible(_ visible: Bool) {
@@ -1430,6 +1439,7 @@ final class SystemStatusStore: ObservableObject {
     /// icon are currently drawing.
     private func fallbackRefreshTick() {
         guard !hasStopped else { return }
+        lastFallbackRefreshAt = Date()
 
         // Asleep skips this tick's work: the timer keeps ticking, the stride
         // counter does not advance, and either wake notification clears the flag
