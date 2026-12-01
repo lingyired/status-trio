@@ -10,6 +10,8 @@ struct GeneralSectionView: View {
     var chargeToFullNow: ChargeToFullNowController? = nil
     /// The Settings root supplies its stable session. Standalone panes own a local fallback.
     @StateObject private var transferSession: SettingsTransferSession
+    /// Development-only window-size reset, supplied by the Settings window.
+    var onResetWindowSize: () -> Void = {}
 
     init(
         store: SettingsStore,
@@ -17,13 +19,15 @@ struct GeneralSectionView: View {
         globalShortcutController: GlobalShortcutController? = nil,
         statusStore: SystemStatusStore? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
-        transferSession: SettingsTransferSession? = nil
+        transferSession: SettingsTransferSession? = nil,
+        onResetWindowSize: @escaping () -> Void = {}
     ) {
         self.store = store
         self.localization = localization
         self.globalShortcutController = globalShortcutController
         self.statusStore = statusStore
         self.chargeToFullNow = chargeToFullNow
+        self.onResetWindowSize = onResetWindowSize
         _transferSession = StateObject(wrappedValue: transferSession ?? SettingsTransferSession(
             store: store, localization: localization
         ))
@@ -36,6 +40,9 @@ struct GeneralSectionView: View {
     var body: some View {
         SettingsPage {
             systemGroup
+            if AppMetadata.isDevelopmentBuild {
+                windowResetGroup
+            }
             quickActionsGroup
             SettingsTransferView(
                 session: transferSession,
@@ -123,6 +130,22 @@ struct GeneralSectionView: View {
                 }
             }
 
+        }
+    }
+
+    /// Development-only: snap the Settings window back to its default size so
+    /// the responsive layouts can be re-checked at a known width.
+    private var windowResetGroup: some View {
+        SettingsGroup(localization.string(.menuWindow)) {
+            SettingsRow(
+                "macwindow",
+                title: localization.string(.settingsResetWindowSize)
+            ) {
+                Button(localization.string(.settingsHardwareRingReset)) {
+                    onResetWindowSize()
+                }
+                .controlSize(.small)
+            }
         }
     }
 

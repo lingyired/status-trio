@@ -147,6 +147,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsLanguage = "settings.language"
     case settingsLanguageFollowSystem = "settings.language.followSystem"
     case settingsLanguageDescription = "settings.language.description"
+    case settingsResetWindowSize = "settings.resetWindowSize"
     case settingsTransferTitle = "settings.transfer.title"
     case settingsTransferDescription = "settings.transfer.description"
     case settingsTransferExclusions = "settings.transfer.exclusions"

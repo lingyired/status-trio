@@ -16,6 +16,7 @@
 "settings.language" = "語言";
 "settings.language.followSystem" = "跟隨系統";
 "settings.language.description" = "變更會立即套用。";
+"settings.resetWindowSize" = "恢復設定視窗尺寸";
 "settings.analytics.title" = "匿名使用狀況";
 "settings.analytics.description" = "傳送隨機安裝 ID、App 和 macOS 版本、語言及圖示位置。不會傳送姓名、帳戶資訊或網路詳細資料。";
 "settings.analytics.privacyDetails" = "隱私權詳細資料";

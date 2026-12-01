@@ -16,6 +16,7 @@
 "settings.language" = "言語";
 "settings.language.followSystem" = "システム設定を使用";
 "settings.language.description" = "変更はすぐに反映されます。";
+"settings.resetWindowSize" = "設定ウィンドウのサイズを復元";
 "settings.analytics.title" = "匿名の利用状況データ";
 "settings.analytics.description" = "ランダムなインストールID、アプリとmacOSのバージョン、言語、アイコンの表示場所を送信します。名前、アカウント情報、ネットワーク情報は送信しません。";
 "settings.analytics.privacyDetails" = "プライバシーの詳細";

@@ -26,6 +26,9 @@ struct SettingsView: View {
     var consumePendingSubtopic: () -> SettingsSubtopic? = { nil }
     /// The instance to select when the menu-bar instances tab opens.
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
+    /// Development-only helper that snaps the Settings window back to its
+    /// default size so responsive layouts can be checked at a known width.
+    var onResetWindowSize: () -> Void = {}
 
     @StateObject private var navigation = SettingsNavigationModel()
     /// Kept above the category switch so leaving General does not discard undo or preview.
@@ -41,7 +44,8 @@ struct SettingsView: View {
         onShowIconGuide: @escaping () -> Void,
         consumePendingSection: @escaping () -> Section? = { nil },
         consumePendingSubtopic: @escaping () -> SettingsSubtopic? = { nil },
-        consumePendingMenuBarInstance: @escaping () -> UUID? = { nil }
+        consumePendingMenuBarInstance: @escaping () -> UUID? = { nil },
+        onResetWindowSize: @escaping () -> Void = {}
     ) {
         self.store = store
         self.statusStore = statusStore
@@ -53,6 +57,7 @@ struct SettingsView: View {
         self.consumePendingSection = consumePendingSection
         self.consumePendingSubtopic = consumePendingSubtopic
         self.consumePendingMenuBarInstance = consumePendingMenuBarInstance
+        self.onResetWindowSize = onResetWindowSize
         _transferSession = StateObject(wrappedValue: SettingsTransferSession(store: store, localization: localization))
     }
     /// The live system appearance, so the menu bar preview starts in the same
@@ -510,7 +515,8 @@ struct SettingsView: View {
                 globalShortcutController: globalShortcutController,
                 statusStore: statusStore,
                 chargeToFullNow: chargeToFullNow,
-                transferSession: transferSession
+                transferSession: transferSession,
+                onResetWindowSize: onResetWindowSize
             )
         case .menuBarInstances:
             MenuBarInstancesSectionView(

@@ -104,6 +104,17 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         show(section: nil)
     }
 
+    /// Development-only test affordance: restore the default content size and
+    /// centre the window, then let the window's frame autosave keep it.
+    private func resetWindowSize() {
+        guard let window else { return }
+        let contentSize = SettingsView.defaultContentSize(
+            for: window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
+        )
+        window.setContentSize(contentSize)
+        window.center()
+    }
+
     func show(section: SettingsView.Section?, menuBarInstanceID: UUID?) {
         show(section: section, subtopic: nil, menuBarInstanceID: menuBarInstanceID)
     }
@@ -256,7 +267,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 onShowIconGuide: showIconGuide,
                 consumePendingSection: { [weak self] in self?.takePendingSection() },
                 consumePendingSubtopic: { [weak self] in self?.takePendingSubtopic() },
-                consumePendingMenuBarInstance: { [weak self] in self?.takePendingMenuBarInstanceID() }
+                consumePendingMenuBarInstance: { [weak self] in self?.takePendingMenuBarInstanceID() },
+                onResetWindowSize: { [weak self] in self?.resetWindowSize() }
             )
             .environmentObject(chargingEffectClock)
         }

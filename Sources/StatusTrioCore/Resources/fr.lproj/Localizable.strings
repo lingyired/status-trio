@@ -16,6 +16,7 @@
 "settings.language" = "Langue";
 "settings.language.followSystem" = "Suivre le système";
 "settings.language.description" = "Les modifications s’appliquent immédiatement.";
+"settings.resetWindowSize" = "Rétablir la taille de la fenêtre des réglages";
 "settings.analytics.title" = "Analyses anonymes";
 "settings.analytics.description" = "Un identifiant d’installation aléatoire, les versions de l’app et de macOS, la langue et l’emplacement de l’icône sont envoyés. Aucun nom, compte ni détail réseau.";
 "settings.analytics.privacyDetails" = "Détails sur la confidentialité";
