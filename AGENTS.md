@@ -79,7 +79,7 @@ automatically by Codex.
 | Documentation, copy, localization, translations | `.agents/rules/release.md` only for release copy; otherwise the affected UI rule | `docs`; release-note coverage when applicable |
 | Ordinary isolated feature or unit test | Rule for its subsystem | Focused `quick` tests; add the subsystem regression filter |
 | State/store schema, migration, `@MainActor`, `Sendable`, actor isolation, concurrency, `deinit`, generic/resource plumbing | `.agents/rules/performance.md`, `.agents/rules/macos-compatibility.md` | `full` before delivery; while iterating, the focused store/behavior tests |
-| Settings pane layout, control styling, copy or previews that only read existing state (no change to mapper, renderer, scene or stored schema) | `.agents/rules/rendering.md` only if a preview calls the renderer | `quick` with the pane's focused tests (e.g. `SettingsViewTests`); `full` only if the same change also touches rendering/model below |
+| Settings page structure, layout, control styling, visual review, copy or previews that only read existing state (no change to mapper, renderer, scene or stored schema) | `.agents/rules/native-design.md`; `.agents/rules/rendering.md` only if a preview calls the renderer | `quick` with the pane's focused tests (e.g. `SettingsViewTests`); `full` only if the same change also touches rendering/model below |
 | Settings export/import allowlist (`SettingsPreferenceCatalog`), transfer document/session | `.agents/rules/rendering.md` only if a preview calls the renderer | Focused `SettingsTransfer*` and `SettingsPreferenceCatalogTests`; `quick` |
 | Icon scene, renderer, `StatusIconRenderer`, `StatusIconGeometry`, `IconPresentationMapper`, `IconSceneState`, `StatusBarController` icon path, `AppIconController`, `DockIconRenderKey`, `DockIconRenderer` | `.agents/rules/rendering.md` | `full` before delivery, plus `Issue30WiFiAlignmentTests` and Dock/Menu Bar parity tests; iterate with the focused renderer/mapper filter |
 | Bluetooth, nearby BLE, audio, battery, permission or privacy behavior | `.agents/rules/bluetooth.md` or the matching device rule | Affected focused tests; `full` for lifecycle or permission changes |
@@ -180,6 +180,26 @@ do not copy long reports for repeated runs.
 
 See `.agents/rules/rendering.md` and
 `docs/issue-30-wifi-centering-analysis.md`.
+
+## Native Design
+
+- Read `.agents/rules/native-design.md` before changing a Settings page
+  structure, layout, or control styling, and before a visual review. Load
+  `mac-design`, `layout-grid`, or `design-system` from `.agents/skills/` when
+  the task needs the upstream detail.
+- `swiftui-pro` reviews code, API use, state, and performance;
+  `macos-patterns` covers AppKit behavior and system APIs. Neither replaces the
+  visual rule.
+- Project architecture wins over upstream templates. The Settings window stays
+  on its existing AppKit controller and custom sidebar; do not migrate the root
+  to a `Settings` scene, `TabView`, or `NavigationSplitView`.
+- Reuse `SettingsGroup`, `SettingsRow`, `SettingsHintRow`, `SettingsMetrics`,
+  and `SettingsSidebarMetrics`. Do not add a second general-purpose chrome or
+  token layer. See `docs/design/STATUS-TRIO-DESIGN-SYSTEM.md`.
+- The upstream `layout-grid` template tools (`Grid.swift`, `grid-lint.sh`,
+  `check-layout.swift`, snapshot JSON, probe, overlay) are not installed here
+  and must not be claimed as available or copied in.
+- UI screenshots and input follow "Background UI Testing" above.
 
 ## System Settings Pane Routes
 
@@ -339,8 +359,12 @@ detailed release and recovery rules.
   the frontmatter `name`.
 - `skills-lock.json` records upstream sources. Update with
   `npx skills update -p -y` from the repository root, then review `git diff`.
-- `ui-ux-pro-max` is intentionally excluded from the lock and must be updated
-  by re-rendering its upstream template, not by syncing `.claude/skills/`.
+- The native design trio is `mac-design`, `layout-grid`, and `design-system`
+  from `daveebbelaar/bama`. Update only those three with a targeted install
+  (for example
+  `npx skills add daveebbelaar/bama --skill mac-design --skill layout-grid --skill design-system --copy`),
+  then review `skills-lock.json`; never install the whole repository or its
+  new-project templates.
 - `swiftui-pro` and `swift-testing-pro` are updated by hand because their
   upstream folders contain two same-named skills.
 
@@ -387,5 +411,7 @@ When adding or changing a user-visible setting:
 - [GitHub Actions release](docs/github-actions-release.md)
 - [Local-first workflow and merge protocol](docs/local-first-workflow.md)
 - [System Settings pane routes](docs/settings-pane-routes.md)
+- [Status Trio design system](docs/design/STATUS-TRIO-DESIGN-SYSTEM.md)
+- [Native design rule](.agents/rules/native-design.md)
 - [Issue #30 analysis](docs/issue-30-wifi-centering-analysis.md)
 - [Privileged Helper](docs/privileged-helper.md)
