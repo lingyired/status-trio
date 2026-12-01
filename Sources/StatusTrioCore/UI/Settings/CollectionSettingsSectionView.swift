@@ -47,14 +47,21 @@ struct CollectionSettingsSectionView: View {
 
     var body: some View {
         SettingsPage {
-            presetGroup
-            interfaceGroup
-            hardwareGroup
-            systemGroup
-            appsGroup
-            onDemandGroup
-            historyGroup
-            footnote
+            VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
+                presetGroup
+                interfaceGroup
+                hardwareGroup
+                systemGroup
+                appsGroup
+                onDemandGroup
+                historyGroup
+                footnote
+            }
+            // A single settings column reads better than a table stretched
+            // across a very wide window. The menu-bar instance page keeps its
+            // full width because it carries a master-detail split.
+            .frame(maxWidth: 860)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 
@@ -145,65 +152,101 @@ struct CollectionSettingsSectionView: View {
     }
 
     private var hardwareGroup: some View {
-        SettingsGroup(
-            localization.string(.collectionGroupHardware),
-            footnote: localization.string(.collectionDualCadenceNote)
-        ) {
-            VStack(spacing: 0) {
-                hardwareLegend
-                hardwareHeader
-                Divider()
-                    .opacity(0.5)
-            }
-            .background(Color.primary.opacity(0.035))
-            let jobs = registry.hardwareJobs
-            ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
-                let collector = job.collector
-                HardwareCadenceRowView(
-                    store: store,
-                    job: job,
-                    foregroundUsed: foregroundUsed(collector),
-                    foregroundPlaces: foregroundPlaces(collector),
-                    backgroundLabels: backgroundLabels(collector),
-                    isTemperatureOff: collector == .temperature
-                        && !store.hardwareTemperatureMonitoringEnabled
-                )
-                if index < jobs.count - 1 {
-                    SettingsDivider()
+        let jobs = registry.hardwareJobs
+        let leftCount = (jobs.count + 1) / 2
+        let leftJobs = Array(jobs.prefix(leftCount))
+        let rightJobs = Array(jobs.suffix(from: leftCount))
+
+        return VStack(alignment: .leading, spacing: 7) {
+            hardwareSectionHeader
+
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    hardwareCard(leftJobs, fractions: [0.34, 0.33, 0.33], showsUsageSummary: false)
+                    hardwareCard(rightJobs, fractions: [0.34, 0.33, 0.33], showsUsageSummary: false)
                 }
+                .frame(minWidth: 800, maxWidth: .infinity)
+
+                hardwareCard(jobs, fractions: [0.42, 0.29, 0.29], showsUsageSummary: true)
             }
+
+            Text(localization.string(.collectionDualCadenceNote))
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 2)
+                .padding(.top, 1)
         }
     }
 
-    private var hardwareLegend: some View {
+    private var hardwareSectionHeader: some View {
         HStack(spacing: 14) {
+            Text(localization.string(.collectionGroupHardware))
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            Spacer(minLength: 8)
+
             HStack(spacing: 5) {
                 CollectionUsageDot(used: true)
                     .frame(width: 8, height: 8)
                 Text(localization.string(.collectionUsageLegendUsed))
+                    .lineLimit(1)
             }
             HStack(spacing: 5) {
                 CollectionUsageDot(used: false)
                     .frame(width: 8, height: 8)
                 Text(localization.string(.collectionUsageLegendUnused))
+                    .lineLimit(1)
             }
-            Spacer(minLength: 8)
             Text(localization.format(
                 .collectionUsageSummaryFormat,
                 foregroundUsedCount,
                 backgroundUsedCount))
                 .monospacedDigit()
                 .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.9)
         }
         .font(.system(size: 10.5))
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 14)
-        .padding(.top, 9)
-        .padding(.bottom, 8)
     }
 
-    private var hardwareHeader: some View {
-        HardwareCadenceColumns {
+    private func hardwareCard(
+        _ jobs: [CollectionJobDescriptor],
+        fractions: [CGFloat],
+        showsUsageSummary: Bool
+    ) -> some View {
+        SettingsGroup {
+            VStack(spacing: 0) {
+                hardwareHeader(fractions: fractions)
+                    .background(Color.primary.opacity(0.035))
+                Divider()
+                    .opacity(0.5)
+
+                ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
+                    let collector = job.collector
+                    HardwareCadenceRowView(
+                        store: store,
+                        job: job,
+                        foregroundUsed: foregroundUsed(collector),
+                        foregroundPlaces: foregroundPlaces(collector),
+                        backgroundLabels: backgroundLabels(collector),
+                        isTemperatureOff: collector == .temperature
+                            && !store.hardwareTemperatureMonitoringEnabled,
+                        fractions: fractions,
+                        showsUsageSummary: showsUsageSummary
+                    )
+                    if index < jobs.count - 1 {
+                        SettingsDivider()
+                    }
+                }
+            }
+        }
+    }
+
+    private func hardwareHeader(fractions: [CGFloat]) -> some View {
+        HardwareCadenceColumns(fractions: fractions) {
             Text(localization.string(.collectionHardwareSourceColumn))
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.secondary)
@@ -545,16 +588,20 @@ private struct CollectionCadenceMenuPicker: View {
 }
 
 private enum HardwareCadenceLayout {
-    static let pickerWidth: CGFloat = 100
+    static let pickerWidth: CGFloat = 96
     static let dotSize: CGFloat = 8
     static let dotHitSize: CGFloat = 20
 }
 
-/// A three-column table row: a flexible source column (32%) and two wider
-/// cadence columns (34% each). Using one layout for the header and every row
+/// A three-column table row: a flexible source column (42%) and two compact
+/// cadence columns (29% each). Using one layout for the header and every row
 /// keeps the column edges aligned at any window width.
 private struct HardwareCadenceColumns: Layout {
-    private let fractions: [CGFloat] = [0.32, 0.34, 0.34]
+    private let fractions: [CGFloat]
+
+    init(fractions: [CGFloat] = [0.42, 0.29, 0.29]) {
+        self.fractions = fractions
+    }
 
     func sizeThatFits(
         proposal: ProposedViewSize,
@@ -597,6 +644,8 @@ private struct HardwareCadenceRowView: View {
     let foregroundPlaces: [String]
     let backgroundLabels: [CollectionConsumer]
     let isTemperatureOff: Bool
+    let fractions: [CGFloat]
+    var showsUsageSummary = true
 
     private var collector: CollectionCollector { job.collector }
     private var cadenceStore: CollectionCadenceStore {
@@ -608,20 +657,47 @@ private struct HardwareCadenceRowView: View {
     @State private var showBackgroundUsage = false
 
     var body: some View {
-        HardwareCadenceColumns {
+        HardwareCadenceColumns(fractions: fractions) {
             HStack(spacing: 10) {
                 SettingsIcon(symbol: job.symbolName, tint: collector.tint.color)
                     .accessibilityHidden(true)
-                Text(localization.string(job.titleKey))
-                    .font(.system(size: 13))
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(localization.string(job.titleKey))
+                        .font(.system(size: 13))
+                        .lineLimit(1)
+
+                    if showsUsageSummary {
+                        Text(usageSummary)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             cadenceCell(.foreground)
             cadenceCell(.background)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.vertical, 7)
+    }
+
+    /// At-a-glance consumer list for the row. The dots' popovers still carry
+    /// the full breakdown; this line keeps the wide source column useful.
+    private var usageSummary: String {
+        let foreground = foregroundPlaces.isEmpty
+            ? []
+            : [foregroundPlaces.joined(separator: " · ")]
+        let background = backgroundLabels.isEmpty
+            ? []
+            : [backgroundLabels
+                .map { localization.string($0.titleKey) }
+                .joined(separator: " · ")]
+        let parts = foreground + background
+        return parts.isEmpty
+            ? localization.string(.collectionUsageUnused)
+            : parts.joined(separator: " · ")
     }
 
     private func cadenceCell(_ context: CollectionSamplingContext) -> some View {
