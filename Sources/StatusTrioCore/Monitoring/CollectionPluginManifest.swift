@@ -174,49 +174,171 @@ struct ExternalProcessCollectionPlugin: CollectionPlugin {
 private struct ExternalProcessCollectionJobReader: CollectionJobReader {
     let executableURL: URL
     let jobID: CollectionJobID
+    /// Hard ceiling for one plugin read. A hung process must not pin the job's
+    /// schedule forever: it is terminated (SIGTERM, then SIGKILL) and reported
+    /// as an error instead.
+    static let readTimeout: TimeInterval = 10
+    /// Grace period for SIGTERM before escalating to SIGKILL.
+    static let terminateGrace: TimeInterval = 2
 
     func read(_ request: CollectionReadRequest) async throws -> CollectionReadResult {
-        try await Task.detached(priority: .userInitiated) {
-            let process = Process()
-            process.executableURL = executableURL
-            let stdin = Pipe()
-            let stdout = Pipe()
-            let stderr = Pipe()
-            process.standardInput = stdin
-            process.standardOutput = stdout
-            process.standardError = stderr
-
-            let payload = ExternalReadPayload(
+        let payload = try JSONEncoder().encode(
+            ExternalReadPayload(
                 jobID: request.jobID.rawValue,
-                metrics: request.metrics.map(\.rawValue).sorted())
-            let input = try JSONEncoder().encode(payload)
-            try process.run()
-            stdin.fileHandleForWriting.write(input)
-            try? stdin.fileHandleForWriting.close()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0 else {
-                let errorData = stderr.fileHandleForReading.readDataToEndOfFile()
-                throw ExternalPluginError.processFailed(
-                    String(decoding: errorData, as: UTF8.self))
+                metrics: request.metrics.map(\.rawValue).sorted()))
+
+        let process = Process()
+        process.executableURL = executableURL
+        let stdin = Pipe()
+        let stdout = Pipe()
+        let stderr = Pipe()
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        process.standardError = stderr
+
+        // Attach before launch: an instantly-exiting plugin must never lose its
+        // termination callback.
+        let termination = ExternalProcessTerminationBox()
+        process.terminationHandler = { exited in
+            termination.recordExit(status: exited.terminationStatus)
+        }
+        try process.run()
+
+        // Deliver the request and close stdin. A plugin that exits without
+        // reading reports its own failure through the exit status; a broken
+        // pipe here never surfaces as a crash.
+        if process.isRunning {
+            do {
+                try stdin.fileHandleForWriting.write(contentsOf: payload)
+                try stdin.fileHandleForWriting.close()
+            } catch {
+                // The plugin is already gone; its exit status tells the story.
             }
-            let data = stdout.fileHandleForReading.readDataToEndOfFile()
-            let response = try JSONDecoder().decode(ExternalReadResponse.self, from: data)
-            let samples = response.samples.map { sample in
-                CollectionMetricSample(
-                    metricID: CollectionMetricID(sample.metricID),
-                    sampledAt: sample.sampledAt ?? Date(),
-                    value: sample.value.map { CollectionMetricValue.number($0) },
-                    availability: sample.available
-                        ? .available
-                        : .unavailable(reason: sample.reason ?? "unavailable"),
-                    quality: sample.quality == "estimated" ? .estimated
-                        : sample.quality == "partial" ? .partial : .exact)
+        }
+
+        // Drain both pipes on dispatch threads so a chatty plugin cannot fill
+        // the 64 KB pipe buffer and deadlock against termination. Never block a
+        // cooperative-pool thread with `waitUntilExit` or a pipe read.
+        async let stdoutData = ExternalProcessCollectionJobReader.drain(
+            stdout.fileHandleForReading)
+        async let stderrData = ExternalProcessCollectionJobReader.drain(
+            stderr.fileHandleForReading)
+
+        let status = try await Self.exitStatus(of: process, box: termination)
+        let (outData, errData) = await (stdoutData, stderrData)
+        guard status == 0 else {
+            throw ExternalPluginError.processFailed(
+                String(decoding: errData, as: UTF8.self))
+        }
+        let response = try JSONDecoder().decode(ExternalReadResponse.self, from: outData)
+        let samples = response.samples.map { sample in
+            CollectionMetricSample(
+                metricID: CollectionMetricID(sample.metricID),
+                sampledAt: sample.sampledAt ?? Date(),
+                value: sample.value.map { CollectionMetricValue.number($0) },
+                availability: sample.available
+                    ? .available
+                    : .unavailable(reason: sample.reason ?? "unavailable"),
+                quality: sample.quality == "estimated" ? .estimated
+                    : sample.quality == "partial" ? .partial : .exact)
+        }
+        return CollectionReadResult(
+            jobID: request.jobID,
+            samples: samples,
+            jobError: response.error)
+    }
+
+    /// Reads a pipe to EOF on a global dispatch thread. Blocking a dispatch
+    /// worker is fine; blocking a Swift cooperative thread is not.
+    private static func drain(_ handle: FileHandle) async -> Data {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: handle.readDataToEndOfFile())
             }
-            return CollectionReadResult(
-                jobID: request.jobID,
-                samples: samples,
-                jobError: response.error)
-        }.value
+        }
+    }
+
+    private enum ExitOutcome {
+        case exited(Int32)
+        case timedOut
+    }
+
+    /// Awaits the termination callback with a timeout. On timeout the process
+    /// gets SIGTERM, then SIGKILL once the grace period lapses, so the awaited
+    /// continuation always resumes.
+    private static func exitStatus(
+        of process: Process,
+        box: ExternalProcessTerminationBox
+    ) async throws -> Int32 {
+        try await withThrowingTaskGroup(of: ExitOutcome.self) { group in
+            group.addTask {
+                .exited(await withCheckedContinuation { continuation in
+                    box.attach(continuation)
+                })
+            }
+            // `try?`: cancellation of an already-decided race must not throw out
+            // of the group's implicit drain.
+            group.addTask {
+                _ = try? await Task.sleep(
+                    nanoseconds: UInt64(readTimeout * 1_000_000_000))
+                return .timedOut
+            }
+            let outcome = try await group.next() ?? .timedOut
+            group.cancelAll()
+            switch outcome {
+            case .exited(let status):
+                return status
+            case .timedOut:
+                process.terminate()
+                let deadline = Date().addingTimeInterval(terminateGrace)
+                while process.isRunning, Date() < deadline {
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                }
+                if process.isRunning {
+                    kill(process.processIdentifier, SIGKILL)
+                }
+                throw ExternalPluginError.readTimedOut
+            }
+        }
+    }
+}
+
+/// Bridges the Process termination callback to a continuation safely on both
+/// orderings: the callback may fire before the waiter attaches (an instantly
+/// exiting plugin) or after.
+private final class ExternalProcessTerminationBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Int32, Never>?
+    private var earlyStatus: Int32?
+    private var finished = false
+
+    func recordExit(status: Int32) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !finished else { return }
+        if let continuation {
+            finished = true
+            self.continuation = nil
+            continuation.resume(returning: status)
+        } else {
+            earlyStatus = status
+        }
+    }
+
+    func attach(_ continuation: CheckedContinuation<Int32, Never>) {
+        lock.lock()
+        defer { lock.unlock() }
+        if let earlyStatus {
+            finished = true
+            self.earlyStatus = nil
+            continuation.resume(returning: earlyStatus)
+        } else if finished {
+            // A previous waiter already consumed the status; this cannot
+            // happen with a single reader, but fail loud rather than hang.
+            continuation.resume(returning: -1)
+        } else {
+            self.continuation = continuation
+        }
     }
 }
 
@@ -265,4 +387,5 @@ private struct ExternalReadResponse: Codable, Sendable {
 
 enum ExternalPluginError: Error, Equatable {
     case processFailed(String)
+    case readTimedOut
 }
