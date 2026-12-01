@@ -1,4 +1,10 @@
 import Foundation
+import OSLog
+
+private let presetLogger = Logger(
+    subsystem: "com.lingsmbp.StatusTrio",
+    category: "menubar-presets"
+)
 
 /// The nine built-in menu-bar presets. Their bodies live in the bundled JSON;
 /// this type supplies stable identity, localized names and restore semantics.
@@ -35,12 +41,13 @@ enum MenuBarPreset: String, CaseIterable, Identifiable, Sendable {
     }
 
     func makeInstance() -> MenuBarInstance {
-        let index = Self.allCases.firstIndex(of: self) ?? 0
-        guard Self.templates.indices.contains(index) else {
-            return MenuBarInstance(name: titleKey.rawValue, top: MenuBarLine())
-        }
-        var instance = Self.templates[index]
+        var instance = Self.templates[rawValue]
+            ?? MenuBarInstance(name: titleKey.rawValue, top: MenuBarLine())
         instance.id = UUID()
+        // The JSON marker only routes the template lookup. A copy made here is
+        // a plain instance; claiming built-in identity is `makeBuiltIn`'s and
+        // `restoredInstance`'s job, and user instances must never inherit it.
+        instance.presetID = nil
         // The exported source accidentally routed both GPU presets to the CPU
         // detail page; the preset itself should always match its metric.
         if self == .gpuTemperature || self == .gpu {
@@ -74,13 +81,34 @@ enum MenuBarPreset: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Templates live in the bundled JSON so the presets stay editable as data
-    /// rather than a large Swift literal.
-    private static let templates: [MenuBarInstance] = {
+    /// rather than a large Swift literal. Each entry carries its `presetID`;
+    /// lookups never depend on JSON ordering. A load or decode failure logs
+    /// loudly instead of silently seeding nine blank instances — the fallback
+    /// instance is only a last resort for a broken bundle.
+    private static let templates: [String: MenuBarInstance] = {
         guard let url = Bundle.module.url(forResource: "MenuBarInstancePresets",
-                                          withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let document = try? MenuBarInstanceTransfer.decodeAll(data)
-        else { return [] }
-        return document
+                                          withExtension: "json") else {
+            presetLogger.error("preset template resource missing from bundle")
+            return [:]
+        }
+        do {
+            let data = try Data(contentsOf: url)
+            let document = try MenuBarInstanceTransfer.decodeAll(data)
+            var table: [String: MenuBarInstance] = [:]
+            for instance in document {
+                guard let presetID = instance.presetID, table[presetID] == nil else { continue }
+                table[presetID] = instance
+            }
+            let missing = MenuBarPreset.allCases
+                .map(\.rawValue)
+                .filter { table[$0] == nil }
+            if !missing.isEmpty {
+                presetLogger.error("preset templates missing markers: \(missing, privacy: .public)")
+            }
+            return table
+        } catch {
+            presetLogger.error("preset template decode failed: \(String(describing: error), privacy: .public)")
+            return [:]
+        }
     }()
 }
