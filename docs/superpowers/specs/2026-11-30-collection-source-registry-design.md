@@ -1057,6 +1057,15 @@ Manifest 至少包含：
 
 Manifest 示例是边界说明，不是最终 wire format；Phase 4 以 descriptor 为权威，再生成/校验 manifest，避免 descriptor 与 manifest 两套定义。
 
+## 9.1 实际落地状态（2026-12-02 勘误）
+
+主线上已合并的代码超出了上文「批准范围：Phase 1A / 1B」的声明，特此记录当前事实状态，避免设计文档与代码漂移：
+
+- **已接线（生产路径）**：Phase 1A/1B 全部 + Phase 2 大部。`CollectionCadenceStore`、`CollectionSemanticAdapter`、`CoreSettingsProvider` 的通用 job ID 读写、设置页数据采集分组、preset、`CollectionJobRegistry` 内置目录均已上线。旧 cadence key 迁移保留在 `SettingsStore`。
+- **已落地但未接线（仅测试引用）**：Phase 3/4 的运行时基础——`CollectionPluginRuntime`（注册表 + 调度 tick）、`CollectionPluginHost`（manifest 加载 + 签名校验）、`ExternalProcessCollectionPlugin`（外部进程 reader）。`AppEnvironment` 没有任何调用点；这些类型当前是带测试的基金会代码，不是可用的产品功能。
+- **外部 reader 已按接线标准预先加固**：10s 超时 + SIGTERM→SIGKILL 升级、管道并发排空（不阻塞协作线程）、`anchor apple generic` 签名要求（ad-hoc 不通过）。若未来开放外部插件，还需把签名 anchor 收紧到分发 TeamID。
+- **待决策**：Phase 3/4 是否继续推进、何时接入 `AppEnvironment`、外部插件的分发与 owner。在这些决策做出前，以上未接线代码不应被视作可用能力；删除或接线都需要一次显式评审。
+
 ## 10. 测试契约
 
 必须覆盖：
