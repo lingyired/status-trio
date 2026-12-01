@@ -316,13 +316,18 @@ struct CollectionSettingsSectionView: View {
         let job = registry.job(for: .systemStatus)
         let systemCollector = job?.collector ?? .systemStatus
         let range = systemCollector.cadenceRange
+        let systemFootnote = [
+            localization.string(.collectionNoteSystem),
+            localization.string(.settingsRefreshIntervalDescription),
+        ].joined(separator: "\n")
+
         return SettingsGroup(
             localization.string(job?.titleKey ?? .collectionGroupSystem),
-            footnote: localization.string(.collectionNoteSystem)
+            footnote: systemFootnote
         ) {
             systemRow(
                 title: localization.string(.settingsRefreshIntervalOnBattery),
-                subtitle: localization.string(.settingsRefreshIntervalDescription),
+                subtitle: nil,
                 value: Binding(
                     get: { Int(store.refreshIntervalOnBatterySeconds.rounded()) },
                     set: { store.refreshIntervalOnBatterySeconds = Double($0) }
