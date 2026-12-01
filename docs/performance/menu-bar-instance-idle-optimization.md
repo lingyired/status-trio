@@ -77,3 +77,17 @@ diagnostic, not separate release claims.
 fails on a clean `c1010c65` worktree as well as on this branch. It is unrelated
 to the menu-bar/energy changes and is recorded here so the local test result is
 not mistaken for a regression.
+
+## Verification
+
+- Focused tests: `MenuBarInstancesControllerTests` (9), `HardwareMetricsServiceTests`
+  (39), `MenuBarInstanceRendererTests` (24), `ProcessAppResolverTests` and
+  `TopAppCommandReaderTests` all pass.
+- Full Swift suite: 4336 tests, 106 skipped, one pre-existing failure
+  (`SettingsVisualChoicePickerTests.testSharedCardWidthFitsMiddleRowAndDoesNotStretchTwoOptions`),
+  reproduced on a clean `c1010c65` worktree.
+- Native contract checks: all 29 scripts pass, including the macOS 13 bundle,
+  Sparkle, privileged-helper, MobileBattery and release-pipeline checks.
+- Notarized development bundle: `dist-dev/Status Trio Dev.app`,
+  `com.lingsmbp.StatusTrio.dev.perf-menu-bar-idle`, Developer ID signed,
+  notarized and stapled, codename `Menu Bar Idle`.
