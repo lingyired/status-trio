@@ -1524,6 +1524,7 @@
 "menubar.editor.importInvalidFiles" = "لم تحتوِ الملفات المحددة على نسخ قابلة للاستيراد.";
 "menubar.editor.importSummary" = "اكتمل الاستيراد";
 "menubar.editor.importSummaryDetail" = "تم استيراد %d نسخ؛ فشل %d ملف؛ تم تخطي %d بسبب الحد.";
+"menubar.editor.importUnreadableEntries" = "تم تخطي %d من الإدخالات غير القابلة للقراءة (قد تكون من إصدار أحدث من التطبيق).";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";

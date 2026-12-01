@@ -369,6 +369,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarEditorImportInvalidFiles = "menubar.editor.importInvalidFiles"
     case menuBarEditorImportSummary = "menubar.editor.importSummary"
     case menuBarEditorImportSummaryDetail = "menubar.editor.importSummaryDetail"
+    case menuBarEditorImportUnreadableEntries = "menubar.editor.importUnreadableEntries"
     case menuBarEditorImportInstance = "menubar.editor.importInstance"
     case menuBarEditorImported = "menubar.editor.imported"
     case menuBarEditorImportFailed = "menubar.editor.importFailed"

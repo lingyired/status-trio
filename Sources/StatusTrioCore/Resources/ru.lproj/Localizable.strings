@@ -1524,6 +1524,7 @@
 "menubar.editor.importInvalidFiles" = "В выбранных файлах нет экземпляров для импорта.";
 "menubar.editor.importSummary" = "Импорт завершён";
 "menubar.editor.importSummaryDetail" = "Импортировано экземпляров: %d; ошибок файлов: %d; пропущено из-за лимита: %d.";
+"menubar.editor.importUnreadableEntries" = "Пропущено нечитаемых записей: %d (возможно, они из более новой версии приложения).";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";

@@ -1524,6 +1524,7 @@
 "menubar.editor.importInvalidFiles" = "선택한 파일에 가져올 수 있는 인스턴스가 없습니다.";
 "menubar.editor.importSummary" = "가져오기 완료";
 "menubar.editor.importSummaryDetail" = "인스턴스 %d개를 가져왔고 파일 %d개가 실패했으며 %d개가 한도로 건너뛰었습니다.";
+"menubar.editor.importUnreadableEntries" = "읽을 수 없는 항목 %d개를 건너뛰었습니다(최신 앱 버전에서 온 것일 수 있음).";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";
