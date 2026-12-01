@@ -162,8 +162,8 @@ struct CollectionSettingsSectionView: View {
 
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 16) {
-                    hardwareCard(leftJobs, fractions: [0.34, 0.33, 0.33], showsUsageSummary: false)
-                    hardwareCard(rightJobs, fractions: [0.34, 0.33, 0.33], showsUsageSummary: false)
+                    hardwareCard(leftJobs, fractions: [0.30, 0.35, 0.35], showsUsageSummary: false)
+                    hardwareCard(rightJobs, fractions: [0.30, 0.35, 0.35], showsUsageSummary: false)
                 }
                 .frame(minWidth: 800, maxWidth: .infinity)
 
@@ -265,18 +265,18 @@ struct CollectionSettingsSectionView: View {
     }
 
     private func cadenceHeader(title: LocalizationKey, subtitle: LocalizationKey) -> some View {
-        VStack(alignment: .center, spacing: 2) {
+        VStack(alignment: .trailing, spacing: 2) {
             Text(localization.string(title))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
             Text(localization.string(subtitle))
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
-                .multilineTextAlignment(.center)
+                .multilineTextAlignment(.trailing)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .center)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private func badgeView(_ key: LocalizationKey, tint: Color) -> some View {
@@ -299,7 +299,7 @@ struct CollectionSettingsSectionView: View {
         unit: LocalizationKey = .settingsRefreshIntervalValue,
         step: Int = 1,
         disabled: Bool = false,
-        width: CGFloat = 120
+        width: CGFloat = 96
     ) -> some View {
         CollectionCadenceMenuPicker(
             value: value,
@@ -749,7 +749,7 @@ private struct HardwareCadenceRowView: View {
                 width: HardwareCadenceLayout.pickerWidth
             )
         }
-        .frame(maxWidth: .infinity, alignment: .center)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     @ViewBuilder
