@@ -290,6 +290,21 @@ private struct FakeHuaweiEndpointProvider: HuaweiAudioEndpointProviding {
     func endpointID(for device: BluetoothDevice) -> AudioDeviceID? { endpointID }
 }
 
+/// A transport whose read never settles, so a row can be observed while the
+/// vendor control is still in flight.
+private final class PendingHuaweiTransport: HuaweiListeningModeTransporting, @unchecked Sendable {
+    func state(address: String) async throws -> HuaweiNoiseState {
+        try await Task.sleep(for: .seconds(30))
+        throw HuaweiListeningModeError.timeout
+    }
+
+    func setMode(_ mode: HuaweiNoiseMode, address: String) async throws -> HuaweiNoiseState {
+        throw HuaweiListeningModeError.timeout
+    }
+
+    func closeAll() {}
+}
+
 private struct EmptyCoreAudioEndpoints: CoreAudioBluetoothEndpointProviding {
     func discoverEndpoints(using hal: BluetoothListeningModeHAL) -> [BluetoothListeningModeEndpoint] { [] }
 }
@@ -490,6 +505,50 @@ final class HuaweiListeningModeControllerTests: XCTestCase {
         controller.stop()
         XCTAssertTrue(transport.closed)
         XCTAssertNil(controller.control(forEndpoint: endpointID))
+    }
+
+    /// A vendor row must hold a one-line capsule placeholder while the HUAWEI
+    /// read is still in flight, so the panel does not grow a row when the
+    /// control arrives.
+    func testVendorRowHoldsOneLinePlaceholderWhileReadIsInFlight() throws {
+        let controller = BluetoothListeningModeController(
+            hal: BluetoothListeningModeHAL(backend: CoreAudioBluetoothListeningModeBackend()),
+            endpointProvider: EmptyCoreAudioEndpoints(),
+            listenerBackend: CoreAudioBluetoothListeningModeListenerBackend(),
+            huaweiTransport: PendingHuaweiTransport(),
+            huaweiEndpointProvider: FakeHuaweiEndpointProvider(endpointID: endpointID),
+            huaweiReadRetryDelays: [.milliseconds(1)],
+            failureClearDelay: .milliseconds(1)
+        )
+        defer { controller.stop() }
+        controller.refresh(devices: [device()])
+        XCTAssertTrue(controller.expectsVendorControl(forEndpoint: endpointID))
+        XCTAssertNil(controller.control(forEndpoint: endpointID))
+
+        let suiteName = "HuaweiListeningModeControllerTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        addTeardownBlock { TestUserDefaults.removeSuite(named: suiteName) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        let output = AudioOutputDevice(
+            id: endpointID, name: "HUAWEI FreeBuds 6i", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth
+        )
+        let status = VolumeStatus(
+            scalar: 0.5, isMuted: false, deviceName: "HUAWEI FreeBuds 6i",
+            currentDevice: output, outputDevices: [output], canSetVolume: true, canMute: true
+        )
+        let row = try XCTUnwrap(
+            AudioPanelMapper.volume(
+                status, controllerAvailable: true, listeningModes: controller,
+                localization: localization
+            ).rows.first
+        )
+        XCTAssertNil(row.listeningMode)
+        XCTAssertTrue(row.expectsBluetoothListeningControl)
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            VolumeDeviceRowMetrics.singleLineHeight + VolumeDeviceRowMetrics.listeningModeExtraHeight
+        )
     }
 
     private func waitUntil(

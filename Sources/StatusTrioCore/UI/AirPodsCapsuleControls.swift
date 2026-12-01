@@ -65,23 +65,40 @@ struct AirPodsOptionCapsuleGroup: View {
 struct AirPodsSpatialConversationView: View {
     @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @ObservedObject var model: AirPodsSystemControlsModel
+    /// The mapper's hardware decision. When set it wins over the runtime read,
+    /// so a group the model claims is supported never disappears after the
+    /// read settles and the row keeps its height.
+    var spatialSupported: Bool? = nil
+    var conversationSupported: Bool? = nil
     @EnvironmentObject private var localization: Localization
 
     /// A supported model keeps its group visible even when no options can be
     /// read (no active media client, or a failed HAL read). The group then shows
     /// the disabled "unavailable" placeholder instead of disappearing, matching
     /// both the native Sound menu and the original direct-control design.
-    static func showsSpatial(_ snapshot: AirPodsSystemSnapshot) -> Bool {
-        snapshot.supportsSpatial != false
+    static func showsSpatial(
+        _ snapshot: AirPodsSystemSnapshot,
+        hardwareSupported: Bool? = nil
+    ) -> Bool {
+        if let hardwareSupported { return hardwareSupported }
+        return snapshot.supportsSpatial != false
     }
 
-    static func showsConversation(_ snapshot: AirPodsSystemSnapshot) -> Bool {
-        snapshot.supportsConversation != false
+    static func showsConversation(
+        _ snapshot: AirPodsSystemSnapshot,
+        hardwareSupported: Bool? = nil
+    ) -> Bool {
+        if let hardwareSupported { return hardwareSupported }
+        return snapshot.supportsConversation != false
     }
 
-    private var showSpatial: Bool { Self.showsSpatial(model.snapshot) }
+    private var showSpatial: Bool {
+        Self.showsSpatial(model.snapshot, hardwareSupported: spatialSupported)
+    }
 
-    private var showConversation: Bool { Self.showsConversation(model.snapshot) }
+    private var showConversation: Bool {
+        Self.showsConversation(model.snapshot, hardwareSupported: conversationSupported)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

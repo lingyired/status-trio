@@ -14,7 +14,11 @@ enum VolumeDeviceRowMetrics {
     static let listeningModeExtraHeight: CGFloat = 22
 
     static func estimatedHeight(for row: PanelAudioDeviceRow) -> CGFloat {
-        row.listeningMode?.isControllable == true || row.listeningModeIsBeingDiscovered
+        // Mirror the row's own decision so the skeleton and the real row cannot
+        // disagree about the one-line listening layout (#354 follow-up).
+        let holdsListeningRow = OutputDeviceRow.disclosesExtraGroups(for: row)
+            || row.expectsBluetoothListeningControl
+        return holdsListeningRow
             ? singleLineHeight + listeningModeExtraHeight
             : singleLineHeight
     }
