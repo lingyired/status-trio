@@ -4,9 +4,7 @@ import Foundation
 @MainActor
 enum IconPresentationResourceResolver {
     static let availableBluetoothAudioIconChoices = BluetoothAudioIconChoice.availableChoices(
-        isSymbolAvailable: { symbol in
-            NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil
-        }
+        isSymbolAvailable: SymbolFallback.isAvailable
     )
 
     static func inputs(
@@ -16,9 +14,7 @@ enum IconPresentationResourceResolver {
         isHighPowerMode: Bool = false,
         runtimeOptions: IconPresentationRuntimeOptions? = nil,
         fileExists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) },
-        isSymbolAvailable: (String) -> Bool = { symbol in
-            NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil
-        }
+        isSymbolAvailable: (String) -> Bool = SymbolFallback.isAvailable
     ) -> IconPresentationInputs {
         let resolvedInputSource = inputSource?.resolvedForDrawing(fileExists: fileExists)
         guard let device = snapshot.volume.currentDevice else {

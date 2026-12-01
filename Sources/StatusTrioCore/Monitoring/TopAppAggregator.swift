@@ -12,6 +12,7 @@ enum TopAppAggregator {
         guard limit > 0 else { return [] }
 
         var accumulated: [TopAppIdentity: AccumulatedRow] = [:]
+        let applicationIndex = ProcessApplicationIndex(applications: applications)
         for sample in samples {
             guard sample.value.isFinite, sample.value >= 0 else { continue }
             let upload = max(0, sample.upload ?? 0)
@@ -21,7 +22,7 @@ enum TopAppAggregator {
                 guard sample.value > 0 else { continue }
             }
 
-            let resolution = ProcessAppResolver.resolve(sample.metadata, applications: applications)
+            let resolution = applicationIndex.resolve(sample.metadata)
             var row = accumulated[resolution.identity] ?? AccumulatedRow(
                 name: resolution.name,
                 applicationPath: resolution.applicationPath,

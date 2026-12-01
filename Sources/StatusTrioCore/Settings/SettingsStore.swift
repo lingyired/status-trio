@@ -2119,7 +2119,7 @@ final class SettingsStore: ObservableObject {
     var bluetoothAudioIconChoice: BluetoothAudioIconChoice {
         get {
             BluetoothAudioIconChoice.persisted(bluetoothAudioIconChoiceRawValue) { symbol in
-                NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil
+                SymbolFallback.isAvailable(symbol)
             }
         }
         set { bluetoothAudioIconChoiceRawValue = newValue.rawValue }
