@@ -32,7 +32,7 @@ struct MenuBarInstanceEditorView: View {
 
     private var basicsGroup: some View {
         SettingsGroup {
-            SettingsRow("tag", title: L(.menuBarEditorName)) {
+            SettingsRow("tag", tint: .blue, title: L(.menuBarEditorName)) {
                 TextField(L(.menuBarEditorUntitled), text: Binding(
                     get: {
                         MenuBarInstanceNaming.editingName(
@@ -57,7 +57,7 @@ struct MenuBarInstanceEditorView: View {
 
             SettingsDivider()
 
-            SettingsRow("rectangle.split.2x1", title: L(.menuBarEditorLayout)) {
+            SettingsRow("rectangle.split.2x1", tint: .indigo, title: L(.menuBarEditorLayout)) {
                 ViewThatFits(in: .horizontal) {
                     layoutSegmentedPicker
                     layoutMenuPicker
@@ -170,7 +170,7 @@ struct MenuBarInstanceEditorView: View {
     private var rowStyleGroup: some View {
         SettingsGroup(L(.menuBarEditorRowStyle)) {
             if model.instance.layoutMode.isDoubleLine {
-                SettingsRow("rectangle.split.2x1", title: L(.menuBarEditorApplyTo)) {
+                SettingsRow("rectangle.split.2x1", tint: .indigo, title: L(.menuBarEditorApplyTo)) {
                     Picker("", selection: Binding(
                         get: { selectedSlot },
                         set: { slot in
@@ -190,21 +190,21 @@ struct MenuBarInstanceEditorView: View {
                 SettingsDivider()
             }
 
-            SettingsToggleRow(symbol: "bold", title: L(.menuBarEditorBold), isOn: Binding(
+            SettingsToggleRow(symbol: "bold", tint: .orange, title: L(.menuBarEditorBold), isOn: Binding(
                 get: { currentLine?.isBold ?? false },
                 set: { model.setBold($0, slot: selectedSlot) }
             ))
 
             SettingsDivider()
 
-            SettingsToggleRow(symbol: "textformat.123", title: L(.menuBarEditorMonospaced), isOn: Binding(
+            SettingsToggleRow(symbol: "textformat.123", tint: .teal, title: L(.menuBarEditorMonospaced), isOn: Binding(
                 get: { currentLine?.usesMonospacedDigits ?? true },
                 set: { model.setMonospacedDigits($0, slot: selectedSlot) }
             ))
 
             SettingsDivider()
 
-            SettingsRow("textformat.size", title: L(.menuBarEditorFontSize)) {
+            SettingsRow("textformat.size", tint: .purple, title: L(.menuBarEditorFontSize)) {
                 HStack(spacing: 8) {
                     Slider(
                         value: Binding(
@@ -230,7 +230,7 @@ struct MenuBarInstanceEditorView: View {
 
             SettingsDivider()
 
-            SettingsRow("textformat", title: L(.menuBarEditorFontFamily)) {
+            SettingsRow("textformat", tint: .blue, title: L(.menuBarEditorFontFamily)) {
                 MenuBarFontFamilyPicker(
                     localization: localization,
                     family: Binding(
@@ -242,7 +242,7 @@ struct MenuBarInstanceEditorView: View {
 
             SettingsDivider()
 
-            SettingsRow("text.alignleft", title: L(.menuBarEditorAlignment)) {
+            SettingsRow("text.alignleft", tint: .cyan, title: L(.menuBarEditorAlignment)) {
                 Picker("", selection: Binding(
                     get: { currentLine?.alignment ?? .leading },
                     set: { model.setAlignment($0, slot: selectedSlot) }
@@ -275,6 +275,7 @@ struct MenuBarInstanceEditorView: View {
         SettingsGroup(L(.menuBarEditorSpacing)) {
             spacingSliderRow(
                 symbol: "rectangle.inset.filled",
+                tint: .green,
                 title: L(.menuBarEditorInnerPadding),
                 value: Binding(
                     get: { model.instance.innerPadding },
@@ -288,6 +289,7 @@ struct MenuBarInstanceEditorView: View {
 
             spacingSliderRow(
                 symbol: "arrow.left.and.right",
+                tint: .brown,
                 title: L(.menuBarEditorFixedWidth),
                 value: Binding(
                     get: { model.instance.minimumWidth ?? 0 },
@@ -299,7 +301,7 @@ struct MenuBarInstanceEditorView: View {
 
             SettingsDivider()
 
-            SettingsRow("cursorarrow.click", title: L(.menuBarEditorClick)) {
+            SettingsRow("cursorarrow.click", tint: .pink, title: L(.menuBarEditorClick)) {
                 activationMenu(current: model.instance.clickAction, allowExternal: true) {
                     model.setActivation(
                         click: $0,
@@ -314,12 +316,13 @@ struct MenuBarInstanceEditorView: View {
 
     private func spacingSliderRow(
         symbol: String,
+        tint: Color = .accentColor,
         title: String,
         value: Binding<Double>,
         range: ClosedRange<Double>,
         display: String
     ) -> some View {
-        SettingsRow(symbol, title: title) {
+        SettingsRow(symbol, tint: tint, title: title) {
             HStack(spacing: 8) {
                 // No `step:` here: the default macOS slider draws a dotted
                 // tick track when it has discrete steps. Round in the setter
