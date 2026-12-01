@@ -106,4 +106,56 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         XCTAssertFalse(controller.itemIDs.contains(a.id))
         XCTAssertTrue(controller.itemIDs.contains(b.id))
     }
+
+    func testDeletingInstancePurgesAutosaveState() {
+        let bar = FakeBar()
+        var purged: [UUID] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in },
+            purgeAutosaveState: { purged.append($0) }
+        )
+        let a = instance(.cpuUsage)
+        let b = instance(.gpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a, b]))
+        controller.sync(MenuBarInstancesConfiguration(instances: [b]))
+        XCTAssertEqual(purged, [a.id])
+    }
+
+    func testEmptiedInstanceKeepsAutosaveState() {
+        let bar = FakeBar()
+        var purged: [UUID] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in },
+            purgeAutosaveState: { purged.append($0) }
+        )
+        var a = instance(.cpuUsage)
+        a.top = nil
+        a.bottom = nil
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        // Still configured, just not displayable: the saved position must
+        // survive so refilling the lines restores the item where it was.
+        XCTAssertTrue(purged.isEmpty)
+    }
+
+    func testAutosaveCleanerRemovesMarkerKeysOnly() {
+        let suite = "menubar.autosave.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let id = UUID()
+        let marker = "statusTrio.menuBarInstance.\(id.uuidString)"
+        let otherKey = "NSStatusItem Preferred Position statusTrio.menuBarInstance.\(UUID().uuidString)"
+        defaults.set(120.0, forKey: "NSStatusItem Preferred Position \(marker)")
+        defaults.set(true, forKey: "NSStatusItem VisibleCC Item-\(marker)")
+        defaults.set(50.0, forKey: otherKey)
+        defaults.set(1, forKey: "UnrelatedKey")
+
+        MenuBarInstanceAutosaveCleaner.purge(instanceID: id, defaults: defaults)
+
+        XCTAssertNil(defaults.object(forKey: "NSStatusItem Preferred Position \(marker)"))
+        XCTAssertNil(defaults.object(forKey: "NSStatusItem VisibleCC Item-\(marker)"))
+        XCTAssertNotNil(defaults.object(forKey: otherKey))
+        XCTAssertNotNil(defaults.object(forKey: "UnrelatedKey"))
+    }
 }
