@@ -175,50 +175,36 @@ struct SettingsView: View {
         }
     }
 
-    private func subtopics(for section: Section) -> [SettingsSubtopic] {
-        section.subtopics
-    }
-
-    /// Moves the selection. Kept as a thin animated wrapper so the sidebar
-    /// buttons and the model stay decoupled.
-    private func select(_ section: Section) {
+    /// Moves the selection and opens the page's folder. Kept as a thin animated
+    /// wrapper so the sidebar buttons and the model stay decoupled.
+    private func select(_ item: SettingsSidebarItem) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
-            navigation.select(section)
+            navigation.select(item)
         }
     }
 
-    /// Reveals one leaf subtopic beneath its parent category.
-    private func selectSubtopic(_ subtopic: SettingsSubtopic) {
+    /// Expands or collapses one folder without changing the page.
+    private func toggleGroup(_ group: SettingsSidebarGroup) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
-            navigation.selectSubtopic(subtopic)
+            navigation.toggle(group)
         }
     }
 
     // MARK: - Sidebar
 
-    /// Functional status categories shown in the scrollable top group.
-    private static let scrollableSections: [Section] = [
-        .appIcon, .battery, .network, .bluetooth, .audio, .brightness, .keepAwake, .monitor, .collection, .popover,
-    ]
-
-    /// App-wide panes pinned below the divider so they stay reachable when the
-    /// window is short and the top list scrolls.
-    private static let pinnedSections: [Section] = [.general, .menuBarInstances, .about]
-
     private var sidebar: some View {
         VStack(spacing: 0) {
-            // Breathing space below traffic lights stays fixed; only the top
-            // group below it scrolls.
+            // Breathing space below the traffic lights stays fixed; only the
+            // folder list below it scrolls.
             Color.clear.frame(height: SettingsSidebarMetrics.topInset)
 
-            // The functional categories scroll on their own so a long expanded
-            // category can never clip the traffic-light header, and the current
-            // selection is kept in view.
+            // All four folders share one scroll region: no folder can be split
+            // away from the rest, and the current page is kept in view.
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: SettingsSidebarMetrics.categoryGroupSpacing) {
-                        ForEach(Self.scrollableSections) { section in
-                            categoryBlock(section)
+                        ForEach(SettingsSidebarGroup.allCases) { group in
+                            groupBlock(group)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -229,60 +215,30 @@ struct SettingsView: View {
                 // macOS 13-compatible single-parameter onChange closures.
                 .onChange(of: navigation.selectedSection) { _ in revealSelection(proxy) }
                 .onChange(of: navigation.selectedSubtopic) { _ in revealSelection(proxy) }
-                .onChange(of: navigation.expandedSection) { _ in revealSelection(proxy) }
             }
-
-            // Subtle system hairline between functional and app-wide groups.
-            Rectangle()
-                .fill(Color(nsColor: .separatorColor))
-                .frame(height: 1 / max(NSScreen.main?.backingScaleFactor ?? 2, 1))
-                .opacity(0.6)
-                .padding(.horizontal, SettingsSidebarMetrics.groupSeparatorInset)
-
-            // App-wide panes stay pinned; they never scroll out of reach.
-            VStack(alignment: .leading, spacing: SettingsSidebarMetrics.categoryGroupSpacing) {
-                ForEach(Self.pinnedSections) { section in
-                    categoryBlock(section)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
-            .padding(.vertical, SettingsSidebarMetrics.pinnedGroupVerticalPadding)
-            .padding(.bottom, 2)
         }
     }
 
-    /// A category row plus its leaves when expanded, shared by both groups so
-    /// the top and bottom lists render identically.
+    /// A folder row plus its pages when expanded. Expansion is independent per
+    /// folder, so several folders can be open at the same time.
     @ViewBuilder
-    private func categoryBlock(_ section: Section) -> some View {
+    private func groupBlock(_ group: SettingsSidebarGroup) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            categoryRow(section)
+            groupRow(group)
 
-            if navigation.expandedSection == section, section.hasSubtopics {
-                ForEach(subtopics(for: section)) { subtopic in
-                    subtopicRow(subtopic)
+            if navigation.isExpanded(group) {
+                ForEach(group.items) { item in
+                    itemRow(item)
                 }
             }
         }
     }
 
-    /// Scrolls the active row into view without ever shifting it horizontally.
+    /// Scrolls the active page row into view without ever shifting it
+    /// horizontally. The row exists because selecting a page opens its folder.
     private func revealSelection(_ proxy: ScrollViewProxy, animated: Bool = true) {
-        let target: AnyHashable?
-        if
-            navigation.selectedSection.hasSubtopics,
-            Self.scrollableSections.contains(navigation.selectedSection),
-            let subtopic = navigation.selectedSubtopic
-        {
-            target = AnyHashable(subtopic)
-        } else if Self.scrollableSections.contains(navigation.selectedSection) {
-            target = AnyHashable(navigation.selectedSection)
-        } else {
-            // The pinned app-wide group is always visible; nothing to scroll.
-            target = nil
-        }
-        guard let target else { return }
+        let target = navigation.selectedItem
+        guard navigation.isExpanded(target.group) else { return }
 
         if animated {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
@@ -301,48 +257,45 @@ struct SettingsView: View {
             : Color.accentColor.opacity(SettingsSidebarMetrics.activeSelectionOpacity)
     }
 
-    private func categoryRow(_ section: Section) -> some View {
-        let isSelected = navigation.selectedSection == section
-        let isParent = section.hasSubtopics
-        let isExpanded = navigation.expandedSection == section
-        // A simple category shows its own selection pill. An expandable parent
-        // never paints one: its selected leaf carries the highlight instead.
-        let showsSelection = isSelected && !isParent
+    private func groupRow(_ group: SettingsSidebarGroup) -> some View {
+        let isExpanded = navigation.isExpanded(group)
+        // A collapsed folder keeps showing that it still owns the open page, so
+        // folding it away never looks like the page was lost.
+        let keepsCollapsedSelection = navigation.containsSelectionButCollapsed(group)
 
         return Button {
-            select(section)
+            toggleGroup(group)
         } label: {
             HStack(alignment: .center, spacing: SettingsSidebarMetrics.iconTextSpacing) {
                 SettingsIcon(
-                    glyph: section.glyph,
-                    tint: section.tint,
+                    glyph: group.glyph,
+                    tint: group.tint,
                     size: SettingsSidebarMetrics.tileSize
                 )
 
-                Text(section.title(localization))
+                Text(group.title(localization))
                     .font(.system(
                         size: SettingsSidebarMetrics.categoryFontSize,
-                        weight: isSelected ? .medium : .regular
+                        weight: keepsCollapsedSelection ? .medium : .regular
                     ))
                     .foregroundStyle(Color.primary)
-                    .lineLimit(1)
+                    // Folder names ("Monitoring & Data", "Überwachung & Daten")
+                    // are wider than a 196 pt sidebar can show on one line; let
+                    // them wrap to two instead of truncating the domain name.
+                    .lineLimit(2)
+                    .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 8)
 
-                if section == .about {
-                    Text("v\(AppMetadata.versionShortString)")
-                        .font(.system(
-                            size: SettingsSidebarMetrics.aboutVersionFontSize,
-                            weight: .regular,
-                            design: .rounded
-                        ))
-                        .foregroundStyle(.tertiary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .fixedSize()
-                }
+                HStack(spacing: 6) {
+                    if keepsCollapsedSelection {
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 5, height: 5)
+                            .accessibilityHidden(true)
+                    }
 
-                if isParent {
                     Image(systemName: "chevron.right")
                         .font(.system(
                             size: SettingsSidebarMetrics.chevronPointSize,
@@ -355,41 +308,29 @@ struct SettingsView: View {
                 }
             }
             .padding(.horizontal, SettingsSidebarMetrics.rowHorizontalPadding)
-            .frame(height: SettingsSidebarMetrics.categoryRowHeight)
-            .background(
-                RoundedRectangle(
-                    cornerRadius: SettingsSidebarMetrics.categoryCornerRadius,
-                    style: .continuous
-                )
-                .fill(showsSelection ? selectionFill : Color.clear)
-            )
+            .frame(minHeight: SettingsSidebarMetrics.categoryRowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(showsSelection ? [.isSelected] : [])
-        // The About row shows only the short version so it cannot wrap or
-        // truncate; the full identity (version + development codename) stays
-        // available in the tooltip and in the About pane itself.
-        .help(
-            section == .about
-                ? DevelopmentBuildPresentation.aboutSidebarDetail(
-                    version: AppMetadata.versionDisplayString,
-                    codename: AppMetadata.developmentCodename
-                )
-                : section.title(localization)
+        .accessibilityValue(
+            isExpanded
+                ? localization.string(.commonExpanded)
+                : localization.string(.commonCollapsed)
         )
+        .help(group.title(localization))
         // Stable scroll target for `ScrollViewReader`.
-        .id(section)
+        .id(group)
     }
 
-    private func subtopicRow(_ subtopic: SettingsSubtopic) -> some View {
-        let isSelected = navigation.selectedSubtopic == subtopic
+    private func itemRow(_ item: SettingsSidebarItem) -> some View {
+        let isSelected = navigation.isSelected(item)
+        let isAbout = item == .page(.about)
 
         return Button {
-            selectSubtopic(subtopic)
+            select(item)
         } label: {
             HStack(spacing: 0) {
-                Text(subtopic.title(localization))
+                Text(item.title(localization))
                     .font(.system(
                         size: SettingsSidebarMetrics.subtopicFontSize,
                         weight: isSelected ? .medium : .regular
@@ -401,7 +342,20 @@ struct SettingsView: View {
                     .truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+
+                if isAbout {
+                    Text("v\(AppMetadata.versionShortString)")
+                        .font(.system(
+                            size: SettingsSidebarMetrics.aboutVersionFontSize,
+                            weight: .regular,
+                            design: .rounded
+                        ))
+                        .foregroundStyle(.tertiary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
+                }
             }
             .padding(.horizontal, SettingsSidebarMetrics.subtopicRowHorizontalPadding)
             .frame(minHeight: SettingsSidebarMetrics.subtopicRowHeight)
@@ -413,15 +367,25 @@ struct SettingsView: View {
                 .fill(isSelected ? selectionFill : Color.clear)
             )
             // Inset the whole row (background included) so the highlight never
-            // spans the full sidebar and the text nests under its parent.
+            // spans the full sidebar and the text nests under its folder.
             .padding(.leading, SettingsSidebarMetrics.subtopicIndent)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(subtopic.title(localization))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        // The About row shows only the short version so it cannot wrap or
+        // truncate; the full identity (version + development codename) stays
+        // available in the tooltip and in the About pane itself.
+        .help(
+            isAbout
+                ? DevelopmentBuildPresentation.aboutSidebarDetail(
+                    version: AppMetadata.versionDisplayString,
+                    codename: AppMetadata.developmentCodename
+                )
+                : item.title(localization)
+        )
         // Stable scroll target for `ScrollViewReader`.
-        .id(subtopic)
+        .id(item)
     }
 
     // MARK: - Menu bar preview appearance

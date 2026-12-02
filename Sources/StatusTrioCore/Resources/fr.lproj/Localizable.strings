@@ -11,8 +11,12 @@
 "menu.checkViaGitee" = "Rechercher via Gitee…";
 "menu.openMenuBarSettings" = "Ouvrir les réglages de la barre des menus";
 "settings.title" = "Réglages";
+"settings.sidebar.group.iconAndMenuBar" = "Icône et barre des menus";
+"settings.sidebar.group.systemAndDevices" = "Système et appareils";
+"settings.sidebar.group.monitoringAndData" = "Surveillance et données";
+"settings.sidebar.group.panelAndApp" = "Panneau et app";
 "settings.page.appearance" = "Apparence";
-"settings.page.general" = "Général";
+"settings.page.general" = "Réglages de l’app";
 "settings.language" = "Langue";
 "settings.language.followSystem" = "Suivre le système";
 "settings.language.description" = "Les modifications s’appliquent immédiatement.";
@@ -1491,7 +1495,7 @@
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
-"settings.tab.menuBarInstances" = "Menu Bar Instances";
+"settings.tab.menuBarInstances" = "Disposition de la barre des menus";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1613,7 +1617,7 @@
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";
 "menubar.editor.iconAsset" = "Asset name";
-"settings.tab.collection" = "Data Collection";
+"settings.tab.collection" = "Fréquence d’échantillonnage";
 "collection.page.subtitle" = "Manage how often system monitoring reads its data. The same data is shared by every surface; a hardware collector pauses when nothing uses it.";
 "collection.group.presets" = "Sampling level";
 "collection.group.hardware" = "Hardware monitoring";

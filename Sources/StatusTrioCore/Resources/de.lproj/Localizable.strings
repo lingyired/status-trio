@@ -11,8 +11,12 @@
 "menu.checkViaGitee" = "Über Gitee nach Updates suchen…";
 "menu.openMenuBarSettings" = "Menüleisten-Einstellungen öffnen";
 "settings.title" = "Einstellungen";
+"settings.sidebar.group.iconAndMenuBar" = "Icon & Menüleiste";
+"settings.sidebar.group.systemAndDevices" = "System & Geräte";
+"settings.sidebar.group.monitoringAndData" = "Überwachung & Daten";
+"settings.sidebar.group.panelAndApp" = "Panel & App";
 "settings.page.appearance" = "Erscheinungsbild";
-"settings.page.general" = "Allgemein";
+"settings.page.general" = "App-Einstellungen";
 "settings.language" = "Sprache";
 "settings.language.followSystem" = "Systemeinstellung folgen";
 "settings.language.description" = "Änderungen werden sofort übernommen.";
@@ -1491,7 +1495,7 @@
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
-"settings.tab.menuBarInstances" = "Menu Bar Instances";
+"settings.tab.menuBarInstances" = "Menüleisten-Layout";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1613,7 +1617,7 @@
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";
 "menubar.editor.iconAsset" = "Asset name";
-"settings.tab.collection" = "Data Collection";
+"settings.tab.collection" = "Erfassungsfrequenz";
 "collection.page.subtitle" = "Manage how often system monitoring reads its data. The same data is shared by every surface; a hardware collector pauses when nothing uses it.";
 "collection.group.presets" = "Sampling level";
 "collection.group.hardware" = "Hardware monitoring";

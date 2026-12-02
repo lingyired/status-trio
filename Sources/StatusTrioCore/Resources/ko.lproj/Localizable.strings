@@ -11,8 +11,12 @@
 "menu.checkViaGitee" = "Gitee로 업데이트 확인…";
 "menu.openMenuBarSettings" = "메뉴 막대 설정 열기";
 "settings.title" = "설정";
+"settings.sidebar.group.iconAndMenuBar" = "아이콘 및 메뉴 막대";
+"settings.sidebar.group.systemAndDevices" = "시스템 및 기기";
+"settings.sidebar.group.monitoringAndData" = "모니터링 및 데이터";
+"settings.sidebar.group.panelAndApp" = "패널 및 앱";
 "settings.page.appearance" = "모양";
-"settings.page.general" = "일반";
+"settings.page.general" = "앱 설정";
 "settings.language" = "언어";
 "settings.language.followSystem" = "시스템 설정 따르기";
 "settings.language.description" = "변경 사항은 즉시 적용됩니다.";
@@ -1491,7 +1495,7 @@
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
-"settings.tab.menuBarInstances" = "Menu Bar Instances";
+"settings.tab.menuBarInstances" = "메뉴 막대 레이아웃";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1613,7 +1617,7 @@
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";
 "menubar.editor.iconAsset" = "Asset name";
-"settings.tab.collection" = "Data Collection";
+"settings.tab.collection" = "샘플링 주기";
 "collection.page.subtitle" = "Manage how often system monitoring reads its data. The same data is shared by every surface; a hardware collector pauses when nothing uses it.";
 "collection.group.presets" = "Sampling level";
 "collection.group.hardware" = "Hardware monitoring";

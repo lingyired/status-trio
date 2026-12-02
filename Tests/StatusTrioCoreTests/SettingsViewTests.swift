@@ -62,20 +62,16 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testDefaultHeightFitsTheFullSidebarWithoutScrolling() {
-        // Nine scrollable categories (App Icon carries four leaves) plus the
-        // pinned General/About group; mirrors the fixed metrics in the sidebar.
-        let scrollableGroups: CGFloat = 9
-        let appIconLeaves: CGFloat = 4
+        // Four folders holding every page: one folder row each plus one page row
+        // per sidebar entry (App Icon carries four leaves). This is the worst
+        // case, with every folder expanded at the same time.
+        let folders = CGFloat(SettingsSidebarGroup.allCases.count)
+        let pages = CGFloat(SettingsSidebarGroup.allCases.flatMap(\.items).count)
         let contentHeight = SettingsSidebarMetrics.topInset
-            + scrollableGroups * SettingsSidebarMetrics.categoryRowHeight
-            + appIconLeaves * SettingsSidebarMetrics.subtopicRowHeight
-            + (scrollableGroups - 1) * SettingsSidebarMetrics.categoryGroupSpacing
+            + folders * SettingsSidebarMetrics.categoryRowHeight
+            + pages * SettingsSidebarMetrics.subtopicRowHeight
+            + (folders - 1) * SettingsSidebarMetrics.categoryGroupSpacing
             + 6 // scroll content bottom padding
-            + 1 // separator hairline
-            + 2 * SettingsSidebarMetrics.categoryRowHeight
-            + SettingsSidebarMetrics.categoryGroupSpacing
-            + 2 * SettingsSidebarMetrics.pinnedGroupVerticalPadding
-            + 2 // pinned bottom padding
         XCTAssertGreaterThanOrEqual(SettingsView.height, contentHeight)
     }
 
@@ -121,16 +117,26 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertFalse(SettingsView.previewIsDark(override: false, systemColorScheme: .dark))
     }
 
-    func testSidebarListsEveryStatusElementBeforeTheAppWidePanes() {
+    func testSidebarFoldersOpenInTheAgreedOrder() {
         XCTAssertEqual(
-            SettingsView.Section.allCases,
-            [.appIcon, .battery, .keepAwake, .network, .bluetooth, .audio, .brightness, .monitor, .collection, .popover, .general, .menuBarInstances, .about]
+            SettingsSidebarGroup.allCases,
+            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData, .panelAndApp]
         )
-        XCTAssertEqual(SettingsView.Section.allCases.first, .appIcon)
-        // The brightness hub sits directly after the audio pane.
         XCTAssertEqual(
-            SettingsView.Section.allCases.firstIndex(of: .brightness),
-            SettingsView.Section.allCases.firstIndex(of: .audio).map { $0 + 1 }
+            SettingsSidebarGroup.allCases.first?.items.first,
+            .appIcon(.appIconAppearance),
+            "the icon pages stay the first thing the window shows"
+        )
+        XCTAssertEqual(
+            SettingsSidebarGroup.panelAndApp.items.last,
+            .page(.about),
+            "About closes the folder list"
+        )
+        // Brightness still follows audio inside the device folder.
+        let deviceSections = SettingsSidebarGroup.systemAndDevices.items.map(\.section)
+        XCTAssertEqual(
+            deviceSections.firstIndex(of: .brightness),
+            deviceSections.firstIndex(of: .audio).map { $0 + 1 }
         )
     }
 
@@ -447,7 +453,25 @@ final class SettingsViewTests: XCTestCase {
         }
     }
 
-    // MARK: - Two-level navigation
+    func testSidebarGroupTitlesLocalizedForAllLanguages() {
+        let name = "StatusTrioCoreTests.SettingsViewTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        defer { defaults.removeTestSuite(named: name) }
+
+        for lang in AppLanguage.allCases {
+            let localization = Localization(defaults: defaults, preferredLanguages: [lang.rawValue])
+            for group in SettingsSidebarGroup.allCases {
+                let title = group.title(localization)
+                XCTAssertFalse(title.isEmpty, "Sidebar group \(group) title should not be empty for \(lang)")
+                XCTAssertFalse(
+                    title.hasPrefix("settings."),
+                    "Sidebar group \(group) must not fall back to its key for \(lang)"
+                )
+            }
+        }
+    }
+
+    // MARK: - Folder navigation
 
     /// Only the four complex categories expand into leaf subtopics, each in a
     /// fixed order with exactly one default. The five simple categories stay
@@ -579,9 +603,11 @@ final class SettingsViewTests: XCTestCase {
             encoding: .utf8
         )
 
-        XCTAssertTrue(view.contains("expandedSection"))
-        XCTAssertTrue(view.contains("selectSubtopic("))
-        XCTAssertTrue(view.contains("subtopicRow("))
+        XCTAssertTrue(view.contains("SettingsSidebarGroup.allCases"))
+        XCTAssertTrue(view.contains("navigation.isExpanded(group)"))
+        XCTAssertTrue(view.contains("navigation.select(item)"))
+        XCTAssertTrue(view.contains("navigation.toggle(group)"))
+        XCTAssertTrue(view.contains("itemRow("))
         XCTAssertTrue(view.contains("subtopicIfSelectionMatches"))
 
         for section in ["appIcon", "battery", "audio", "bluetooth"] {
@@ -614,12 +640,13 @@ final class SettingsViewTests: XCTestCase {
             encoding: .utf8
         )
 
-        // A category renders the coloured System-Settings-style tile.
+        // A folder renders the coloured System-Settings-style tile; its pages
+        // are text only.
         XCTAssertTrue(view.contains("SettingsIcon("))
-        XCTAssertTrue(view.contains("tint: section.tint"))
-        XCTAssertFalse(view.contains("SettingsSidebarGlyph(glyph: section.glyph)"))
+        XCTAssertTrue(view.contains("tint: group.tint"))
+        XCTAssertFalse(view.contains("SettingsSidebarGlyph(glyph: group.glyph)"))
 
-        // Expandable parents carry a state chevron that rotates while expanding.
+        // Folders carry a state chevron that rotates while expanding.
         XCTAssertTrue(view.contains("chevron.right"))
         XCTAssertTrue(view.contains("rotationEffect(.degrees(isExpanded ? 90 : 0))"))
 
@@ -629,7 +656,7 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertTrue(view.contains("activeSelectionOpacity"))
 
         // The leaf row is text only: no glyph and no image inside it.
-        let leafStart = try XCTUnwrap(view.range(of: "private func subtopicRow"))
+        let leafStart = try XCTUnwrap(view.range(of: "private func itemRow"))
         let detailStart = try XCTUnwrap(view.range(of: "// MARK: - Detail"))
         let leafBody = view[leafStart.lowerBound..<detailStart.lowerBound]
         XCTAssertFalse(leafBody.contains("SettingsSidebarGlyph"))
@@ -722,9 +749,8 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertTrue((0.16...0.18).contains(SettingsSidebarMetrics.expandAnimationDuration))
     }
 
-    /// The sidebar keeps its app-wide panes pinned below a divider, scrolls only
-    /// the functional group, and reveals the active row.
-    func testSidebarPinsAppWideGroupAndRevealsSelection() throws {
+    /// All four folders share one scroll region and the active page is revealed.
+    func testSidebarKeepsOneScrollRegionAndRevealsSelection() throws {
         let base = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -736,12 +762,17 @@ final class SettingsViewTests: XCTestCase {
             encoding: .utf8
         )
 
-        XCTAssertTrue(view.contains("scrollableSections"))
-        XCTAssertTrue(view.contains("pinnedSections"))
+        XCTAssertTrue(view.contains("SettingsSidebarGroup.allCases"))
+        XCTAssertTrue(view.contains("groupBlock("))
+        XCTAssertFalse(view.contains("scrollableSections"))
+        XCTAssertFalse(view.contains("pinnedSections"))
+        XCTAssertFalse(
+            view.contains("separatorColor"),
+            "the folder list must not be split back into a pinned lower list"
+        )
         XCTAssertTrue(view.contains("ScrollViewReader"))
         XCTAssertTrue(view.contains("revealSelection"))
         XCTAssertTrue(view.contains(".onChange(of: navigation.selectedSubtopic)"))
-        XCTAssertTrue(view.contains("separatorColor"))
     }
 
 

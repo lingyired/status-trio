@@ -11,8 +11,12 @@
 "menu.checkViaGitee" = "Check via Gitee";
 "menu.openMenuBarSettings" = "Open Menu Bar Settings";
 "settings.title" = "Settings";
+"settings.sidebar.group.iconAndMenuBar" = "Icon & Menu Bar";
+"settings.sidebar.group.systemAndDevices" = "System & Devices";
+"settings.sidebar.group.monitoringAndData" = "Monitoring & Data";
+"settings.sidebar.group.panelAndApp" = "Panel & App";
 "settings.page.appearance" = "Appearance";
-"settings.page.general" = "General";
+"settings.page.general" = "App Settings";
 "settings.language" = "Language";
 "settings.language.followSystem" = "Follow System";
 "settings.language.description" = "Changes apply immediately.";
@@ -461,8 +465,8 @@
 "inputSource.switchFailed" = "Couldn’t switch to “%@”. Select it directly or try again.";
 "inputSource.switchUnconfirmed" = "macOS accepted “%@” but still reports another input source. The front app may need focus.";
 "settings.popup.order.inputSource" = "Input Source";
-"settings.popup.order.quickActions" = "Quick actions";
-"settings.keepAwake.showInPanel" = "Show “Quick actions” in the status panel";
+"settings.popup.order.quickActions" = "Quick Actions";
+"settings.keepAwake.showInPanel" = "Show “Quick Actions” in the status panel";
 "settings.keepAwake.showButton" = "Show in status panel";
 "settings.keepAwake.showNamed" = "Show “%@” in status panel";
 "settings.keepAwake.helper" = "Enable privileged helper";
@@ -1490,7 +1494,7 @@
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
-"settings.tab.menuBarInstances" = "Menu Bar Instances";
+"settings.tab.menuBarInstances" = "Menu Bar Layout";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1612,7 +1616,7 @@
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";
 "menubar.editor.iconAsset" = "Asset name";
-"settings.tab.collection" = "Data Collection";
+"settings.tab.collection" = "Sampling Frequency";
 "collection.page.subtitle" = "Manage how often system monitoring reads its data. The same data is shared by every surface; a hardware collector pauses when nothing uses it.";
 "collection.group.presets" = "Sampling level";
 "collection.group.hardware" = "Hardware monitoring";

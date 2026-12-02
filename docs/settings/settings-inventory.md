@@ -366,7 +366,7 @@ These keys are still read for migration/data continuity but are **not** the auth
 
 ## Data collection cadence page (2026-11-29, dual cadence 2026-11-30)
 
-Settings → 数据采集 owns every cadence. The 12 collectors are declared by
+Settings → 采集频率 owns every cadence. The 12 collectors are declared by
 `CollectionCollector`; each of the eight hardware collectors stores a
 foreground/background pair:
 
