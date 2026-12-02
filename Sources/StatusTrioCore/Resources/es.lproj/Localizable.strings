@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "Desactivar con batería baja";
 "settings.keepAwake.autoOff.description" = "Desactiva el bloqueo de suspensión al cerrar la tapa al 20 % de batería o menos.";
 "settings.keepAwake.onlyLid" = "Solo afecta al bloqueo de suspensión al cerrar la tapa; «Mantener pantalla activa» sigue funcionando.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "Apagar la pantalla integrada al cerrar la tapa";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "Con la prevención de sueño con la tapa activa, la pantalla integrada se apaga al cerrar la tapa. Se omite si hay una pantalla externa conectada.";
 "quickActions.displaySleep" = "Mantener la pantalla activa";
 "quickActions.displaySleep.description" = "Evita que la pantalla entre en reposo cuando está inactiva.";
 "quickActions.lidSleep" = "Mantener activo con la tapa cerrada";

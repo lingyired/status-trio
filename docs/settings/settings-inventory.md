@@ -134,6 +134,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `allowLidSleepOnBattery` | `Bool` | `init` | `allowLidSleepOnBattery` | SettingsStore.swift:642 | `publicPreference` | ✅ |
 | `appleBatteryRefreshIntervalMinutes` | `Int` | `init` | `appleBatteryRefreshIntervalMinutes` | SettingsStore.swift:1151 | `publicPreference` | ✅ |
 | `autoDisableLidSleepOnLowBattery` | `Bool` | `init` | `autoDisableLidSleepOnLowBattery` | SettingsStore.swift:646 | `publicPreference` | ✅ |
+| `turnsOffBuiltinDisplayOnLidClose` | `Bool` | `true` | `turnsOffBuiltinDisplayOnLidClose` | SettingsStore.swift:775 | `publicPreference`（系统副作用，不进入导出/导入） | ✅ |
 | `autoEnablesLowPowerMode` | `Bool` | `init` | `autoEnablesLowPowerMode` | SettingsStore.swift:1120 | `publicPreference` | ✅ |
 | `autoLowPowerThreshold` | `Double` | `init` | `autoLowPowerThreshold` | SettingsStore.swift:862 | `publicPreference` | ✅ |
 | `batteryBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `batteryBottomIndicatorStyle` | SettingsStore.swift:1658 | `publicPreference` | ✅ |

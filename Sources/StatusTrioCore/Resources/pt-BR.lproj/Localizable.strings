@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "Desativar com bateria fraca";
 "settings.keepAwake.autoOff.description" = "Desativa o bloqueio de suspensão com a tampa fechada com 20% de bateria ou menos.";
 "settings.keepAwake.onlyLid" = "Aplica-se apenas ao bloqueio de suspensão com a tampa fechada; «Manter tela ativa» continua.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "Desligar a tela integrada ao fechar a tampa";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "Com a prevenção de repouso com a tampa fechada ativa, a tela integrada entra em repouso ao fechar a tampa. Ignorado quando há uma tela externa conectada.";
 "quickActions.displaySleep" = "Manter a tela ativa";
 "quickActions.displaySleep.description" = "Impede que a tela entre em repouso quando ociosa.";
 "quickActions.lidSleep" = "Manter ativo com a tampa fechada";

@@ -134,6 +134,13 @@ struct QuickActionsSectionView: View {
                 isOn: $store.allowLidSleepOnBattery
             )
             SettingsToggleRow(
+                symbol: "laptopcomputer",
+                tint: .blue,
+                title: localization.string(.settingsKeepAwakeTurnOffBuiltinDisplay),
+                subtitle: localization.string(.settingsKeepAwakeTurnOffBuiltinDisplayDescription),
+                isOn: $store.turnsOffBuiltinDisplayOnLidClose
+            )
+            SettingsToggleRow(
                 symbol: "battery.25",
                 tint: .orange,
                 title: localization.string(.settingsKeepAwakeAutoOff),

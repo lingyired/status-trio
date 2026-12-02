@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "バッテリー低下時にオフ";
 "settings.keepAwake.autoOff.description" = "バッテリー残量が20%以下のとき、フタを閉じてもスリープしない設定をオフにします。";
 "settings.keepAwake.onlyLid" = "フタを閉じてもスリープしない設定のみに適用されます。「画面をスリープさせない」は継続します。";
+"settings.keepAwake.turnOffBuiltinDisplay" = "フタを閉じたときに内蔵ディスプレイをオフ";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "「フタを閉じてもスリープしない」が有効なとき、フタを閉じると内蔵ディスプレイをスリープさせます。外部ディスプレイ接続時は実行しません。";
 "quickActions.displaySleep" = "画面をスリープさせない";
 "quickActions.displaySleep.description" = "アイドル時にディスプレイがスリープしないようにします。";
 "quickActions.lidSleep" = "フタを閉じてもスリープさせない";

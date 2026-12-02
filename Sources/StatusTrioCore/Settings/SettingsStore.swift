@@ -148,6 +148,7 @@ final class SettingsStore: ObservableObject {
     static let quickActionConfigurationVersion = 2
     static let allowLidSleepOnBatteryDefaultsKey = "allowLidSleepOnBattery"
     static let autoDisableLidSleepOnLowBatteryDefaultsKey = "autoDisableLidSleepOnLowBattery"
+    static let turnsOffBuiltinDisplayOnLidCloseDefaultsKey = "turnsOffBuiltinDisplayOnLidClose"
     static let showsHighEnergyAppsDefaultsKey = "showsHighEnergyApps"
     static let highEnergyAppsRefreshIntervalDefaultsKey = "highEnergyAppsRefreshIntervalSeconds"
     static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 5...60
@@ -768,6 +769,11 @@ final class SettingsStore: ObservableObject {
     /// Auto-disable the lid-sleep toggle when the battery gets low.
     @Published var autoDisableLidSleepOnLowBattery: Bool {
         didSet { defaults.set(autoDisableLidSleepOnLowBattery, forKey: Self.autoDisableLidSleepOnLowBatteryDefaultsKey) }
+    }
+    /// Turn off the built-in display when the lid closes while lid-sleep
+    /// prevention is active. External displays are left alone.
+    @Published var turnsOffBuiltinDisplayOnLidClose: Bool {
+        didSet { defaults.set(turnsOffBuiltinDisplayOnLidClose, forKey: Self.turnsOffBuiltinDisplayOnLidCloseDefaultsKey) }
     }
     @Published var highEnergyAppsRefreshIntervalSeconds: Double {
         didSet {
@@ -3489,6 +3495,9 @@ final class SettingsStore: ObservableObject {
         self.showsBatteryPowerInfoBar = defaults.object(forKey: Self.showsBatteryPowerInfoBarDefaultsKey) as? Bool ?? false
         self.allowLidSleepOnBattery = defaults.object(forKey: Self.allowLidSleepOnBatteryDefaultsKey) as? Bool ?? true
         self.autoDisableLidSleepOnLowBattery = defaults.object(forKey: Self.autoDisableLidSleepOnLowBatteryDefaultsKey) as? Bool ?? true
+        self.turnsOffBuiltinDisplayOnLidClose = defaults.object(
+            forKey: Self.turnsOffBuiltinDisplayOnLidCloseDefaultsKey
+        ) as? Bool ?? true
         self.showsHighEnergyApps = defaults.object(forKey: Self.showsHighEnergyAppsDefaultsKey) as? Bool ?? false
         self.highEnergyAppsRefreshIntervalSeconds = Self.clampedHighEnergyAppsRefreshInterval(
             defaults.object(forKey: Self.highEnergyAppsRefreshIntervalDefaultsKey) as? Double

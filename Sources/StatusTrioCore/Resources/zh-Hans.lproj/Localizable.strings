@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "低电量时自动关闭";
 "settings.keepAwake.autoOff.description" = "电量 20% 及以下时，关闭「合盖不睡眠」。";
 "settings.keepAwake.onlyLid" = "仅影响合盖不睡眠；「保持屏幕」不受影响。";
+"settings.keepAwake.turnOffBuiltinDisplay" = "合盖时关闭内建显示器";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "开启「盒盖不睡眠」时，合盖后让内置显示器休眠；连接外接显示器时不执行。";
 "quickActions.displaySleep" = "保持屏幕";
 "quickActions.displaySleep.description" = "空闲时防止显示器休眠。";
 "quickActions.lidSleep" = "合盖不睡眠";

@@ -736,6 +736,12 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = systemRestricted
             d.provider = "core"
         },
+        pref("keepAwake.turnOffBuiltinDisplayOnLidClose", "合盖时关闭内建显示器", "battery", .boolean, "盒盖不睡眠开启时，合盖后让内置显示器进入睡眠。只在没有外接显示器在线时执行；外接显示器存在或拓扑不确定时交给系统原生行为。具有真实系统影响。") { d in
+            d.uiPath = "设置 › 快捷操作 › 合盖时关闭内建显示器"
+            d.storageKey = "turnsOffBuiltinDisplayOnLidClose"
+            d.accessPolicy = systemRestricted
+            d.provider = "core"
+        },
 
         // ---- Bluetooth ----
         pref("bluetooth.deviceList.enabled", "显示蓝牙设备列表", "bluetooth", .boolean, "在面板显示蓝牙设备列表。") { d in

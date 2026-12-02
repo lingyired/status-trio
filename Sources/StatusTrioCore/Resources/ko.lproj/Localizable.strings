@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "배터리 부족 시 끄기";
 "settings.keepAwake.autoOff.description" = "배터리 20% 이하일 때 덮개를 닫아도 잠자지 않기를 끕니다.";
 "settings.keepAwake.onlyLid" = "덮개를 닫아도 잠자지 않기에만 적용되며, 화면 켜 두기는 계속 동작합니다.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "덮개를 닫으면 내장 디스플레이 끄기";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "덮개 닫힘 방지가 켜져 있을 때 덮개를 닫으면 내장 디스플레이가 잠자기 상태가 됩니다. 외장 디스플레이가 연결되어 있으면 실행하지 않습니다.";
 "quickActions.displaySleep" = "화면 켜두기";
 "quickActions.displaySleep.description" = "유휴 상태에서 디스플레이가 잠자기로 전환되지 않도록 합니다.";
 "quickActions.lidSleep" = "덮개를 닫아도 깨어 있게 유지";

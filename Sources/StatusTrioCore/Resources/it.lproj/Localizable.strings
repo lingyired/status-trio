@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "Disattiva con batteria scarica";
 "settings.keepAwake.autoOff.description" = "Disattiva il blocco della sospensione a coperchio chiuso al 20% di batteria o meno.";
 "settings.keepAwake.onlyLid" = "Riguarda solo il blocco della sospensione a coperchio chiuso; «Mantieni schermo attivo» resta attivo.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "Spegni il display integrato alla chiusura del coperchio";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "Con la prevenzione del sonno a coperchio chiuso attiva, il display integrato si spegne dopo la chiusura. Ignorato se è collegato un display esterno.";
 "quickActions.displaySleep" = "Mantieni lo schermo attivo";
 "quickActions.displaySleep.description" = "Impedisce allo schermo di andare in sospensione quando è inattivo.";
 "quickActions.lidSleep" = "Mantieni attivo con coperchio chiuso";

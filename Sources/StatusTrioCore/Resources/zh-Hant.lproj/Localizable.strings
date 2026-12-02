@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "低電量時自動關閉";
 "settings.keepAwake.autoOff.description" = "電量 20% 及以下時，關閉「闔蓋不睡眠」。";
 "settings.keepAwake.onlyLid" = "僅影響闔蓋不睡眠；「保持螢幕」不受影響。";
+"settings.keepAwake.turnOffBuiltinDisplay" = "闔蓋時關閉內建顯示器";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "開啟「闔蓋不休眠」時，闔蓋後讓內建顯示器休眠；連接外接顯示器時不執行。";
 "quickActions.displaySleep" = "保持螢幕常亮";
 "quickActions.displaySleep.description" = "閒置時防止顯示器休眠。";
 "quickActions.lidSleep" = "闔蓋時保持喚醒";
