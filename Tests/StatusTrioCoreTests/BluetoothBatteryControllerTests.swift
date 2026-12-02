@@ -424,6 +424,33 @@ struct BluetoothDeviceListPublishDiffTests {
         controller.deactivate()
     }
 
+    /// The profiler does not promise a stable order between reads. A report that
+    /// only shuffled the same devices must not move the rows.
+    @Test func aReorderedButUnchangedListKeepsTheRowsInPlace() async {
+        let keyboard = BluetoothDevice(
+            id: "AC:90:85:C2:9C:1F", name: "MX Keys", kind: .peripheral(.keyboard), isConnected: true
+        )
+        let mouse = BluetoothDevice(
+            id: "{{MAC_1v3gojtz}}", name: "HECATE G3M Pro", kind: .peripheral(.mouse), isConnected: true
+        )
+        let deviceReader = BluetoothPairedDeviceReaderStub(result: .success([keyboard, mouse]))
+        let controller = makeController(deviceReader: deviceReader)
+        controller.activate()
+        await waitUntil { controller.devices.count == 2 }
+
+        var publishes = 0
+        let token = controller.objectWillChange.sink { _ in publishes += 1 }
+        defer { token.cancel() }
+
+        deviceReader.result = .success([mouse, keyboard])
+        controller.refresh()
+        await waitUntil { deviceReader.readCount == 2 }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(publishes == 0, "A reordered report is not a change")
+        #expect(controller.devices.map(\.id) == [keyboard.id, mouse.id], "Known rows keep their place")
+        controller.deactivate()
+    }
+
     @Test func aChangedListIsStillPublished() async {
         let connected = BluetoothDevice(
             id: "AC:90:85:C2:9C:1F", name: "AirPods Pro", kind: .audio, isConnected: true

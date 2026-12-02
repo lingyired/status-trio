@@ -968,9 +968,13 @@ final class BluetoothDeviceController: ObservableObject {
                     // Publish only what changed. The safety net re-reads the
                     // same list every couple of minutes, and a reopen reads it
                     // once more: republishing an unchanged list re-renders every
-                    // row for no reason, which reads as the list flashing.
-                    if self.devices != devices {
-                        self.devices = devices
+                    // row for no reason, which reads as the list flashing. The
+                    // profiler does not promise a stable order between reads, so
+                    // known devices keep the row they already have and only new
+                    // ones are appended.
+                    let ordered = Self.orderKeepingPreviousRows(devices, previous: self.devices)
+                    if self.devices != ordered {
+                        self.devices = ordered
                     }
                     // Expire primary and accessory values even without battery
                     // demand; the next read may be delayed or never requested.
@@ -979,7 +983,7 @@ final class BluetoothDeviceController: ObservableObject {
                         self.batteryLevels = connected
                     }
                     self.deviceSnapshotGeneration = snapshotGeneration
-                    let cached = Array(devices.prefix(Self.cachedDeviceLimit))
+                    let cached = Array(ordered.prefix(Self.cachedDeviceLimit))
                     if self.cachedDevices != cached {
                         self.cachedDevices = cached
                     }
@@ -1444,6 +1448,26 @@ final class BluetoothDeviceController: ObservableObject {
                 self.readAccessoryLevelsIfNeeded(request: request, levels: connectedLevels)
             }
         }
+    }
+
+    /// Returns the fresh read in the row order already on screen. The profiler
+    /// reports the same paired devices in an arbitrary order from read to read;
+    /// taking that order as new would shuffle the rows for no change at all.
+    private static func orderKeepingPreviousRows(
+        _ next: [BluetoothDevice],
+        previous: [BluetoothDevice]
+    ) -> [BluetoothDevice] {
+        guard !previous.isEmpty else { return next }
+        let rank = Dictionary(
+            previous.enumerated().map { ($0.element.id, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return next.enumerated().sorted { lhs, rhs in
+            let left = rank[lhs.element.id] ?? Int.max
+            let right = rank[rhs.element.id] ?? Int.max
+            if left != right { return left < right }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
     }
 
     private func connectedBatteryLevels(
