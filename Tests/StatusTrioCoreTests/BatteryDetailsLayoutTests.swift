@@ -107,24 +107,23 @@ final class BatteryDetailsLayoutTests: XCTestCase {
 
     func testBatteryActionGlyphsShareTheSummaryVisualCenter() async throws {
         let probe = try await renderSummaryActionProbe()
-        let actions = probe.trailingGlyphRects(count: 3, minimumX: 200)
-        XCTAssertEqual(actions.count, 3, "leaf, chevron, and Settings glyphs must render")
-        guard actions.count == 3 else { return }
+        // Power-mode buttons moved to the Quick Actions grid (#395), so the
+        // summary row keeps only the details chevron and the Settings gear.
+        let actions = probe.trailingGlyphRects(count: 2, minimumX: 200)
+        XCTAssertEqual(actions.count, 2, "chevron and Settings glyphs must render")
+        guard actions.count == 2 else { return }
 
-        let leaf = actions[0]
-        let chevron = actions[1]
-        let settings = actions[2]
+        let chevron = actions[0]
+        let settings = actions[1]
         let contentStart: CGFloat = 14 + 24 + 10
         let contentCenter = try XCTUnwrap(
-            probe.glyphCenterY(from: contentStart, to: leaf.minX - 10),
+            probe.glyphCenterY(from: contentStart, to: chevron.minX - 10),
             "the battery title and subtitle must render"
         )
-        let leafCenter = try XCTUnwrap(probe.glyphCenterY(in: leaf))
         let chevronCenter = try XCTUnwrap(probe.glyphCenterY(in: chevron))
         let settingsCenter = try XCTUnwrap(probe.glyphCenterY(in: settings))
 
         for (name, center) in [
-            ("leaf", leafCenter),
             ("chevron", chevronCenter),
             ("settings", settingsCenter)
         ] {
@@ -165,10 +164,7 @@ final class BatteryDetailsLayoutTests: XCTestCase {
             cautionColor: .yellow,
             onOpenBatteryDetails: {},
             onOpenBatterySettings: {},
-            lowPowerMode: LowPowerModeController(initialIsLowPowerMode: lowPower),
-            showsLowPowerToggle: lowPower,
-            highPowerMode: observesHighPower ? HighPowerModeController() : nil,
-            isConnectedToPower: false
+            highPowerMode: observesHighPower ? HighPowerModeController() : nil
         )
             .padding(14)
             .frame(width: 330)
@@ -190,14 +186,11 @@ final class BatteryDetailsLayoutTests: XCTestCase {
             isLowPowerMode: true,
             isConnectedToPower: true
         )
-        let controller = LowPowerModeController(initialIsLowPowerMode: true)
         let view = BatteryStatusView(
             state: PanelPresentationMapper.battery(battery, localization: localization),
             cautionColor: .yellow,
             onOpenBatteryDetails: {},
-            onOpenBatterySettings: {},
-            lowPowerMode: controller,
-            showsLowPowerToggle: true
+            onOpenBatterySettings: {}
         )
         .padding(14)
         .frame(width: 330)

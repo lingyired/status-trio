@@ -21,9 +21,11 @@ final class LowPowerModeControlSynchronizer {
         // the helper switch and the low-power-mode control were the same state.
         Publishers.CombineLatest(
             settings.$controlsLowPowerMode,
-            settings.$showsLidSleepButton
+            settings.$quickActionIDs
         )
-        .map { $0 || $1 }
+        .map { controlsLowPowerMode, quickActionIDs in
+            controlsLowPowerMode || quickActionIDs.contains(.lidSleepOff)
+        }
         .removeDuplicates()
         .sink { [weak helper] desired in
             guard let helper, helper.isEnabled != desired else { return }

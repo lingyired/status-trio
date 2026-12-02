@@ -1,5 +1,11 @@
 # Issue #295 — 状态面板「不息屏」「盒盖不睡眠」快捷开关
 
+> **后续演进（#395）**：面板上的两条横向 split capsule 已重构为正方形快捷操作
+> 网格，并新增「保持系统唤醒」；低电量 / 高电量模式也移入该网格。Action ID、
+> 交互与配置见 [`docs/quick-actions.md`](quick-actions.md)。本文保留 #295 的原始
+> 决策与 helper 协议设计。
+
+
 ## 目标
 
 在状态面板中新增一个「快捷操作」区块，提供两个互相独立的开关：
@@ -45,7 +51,9 @@
 
 ### 设置与本地化
 
-- `quickActions` 进入 `defaultPopupSectionOrder`（放在 `battery` 之后）与 `defaultEnabledPopupSections`；沿用现有 order / 可见性设置，无新增持久设置。
+- `quickActions` 进入 `defaultPopupSectionOrder`（放在 `battery` 之后）与 `defaultEnabledPopupSections`。
+  #395 起逐个按钮的显示改为有序配置 `quickActionIDs`（见 `docs/quick-actions.md`）；
+  `showsKeepScreenButton` / `showsLidSleepButton` 只作为迁移输入保留。
 - 运行态（开关、定时、剩余时间、残留标记）**不进入**设置导出/导入（`SettingsPreferenceCatalog`）：属于设备运行态，不是可移植偏好，属于有意排除。
 - 新增本地化 key，12 种语言全部补齐（`LocalizationParityTests` 会校验 key 与占位符一致）。
 

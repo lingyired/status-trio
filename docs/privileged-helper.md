@@ -209,6 +209,13 @@ power-management write: `pmset -a disablesleep 0|1`. Ordinary `IOPMAssertion`s
 (including `PreventUserIdleSystemSleep`) cannot stop the forced sleep that
 happens when the lid closes, so it goes through the same daemon.
 
+> **Helper boundary (#395).** The "keep the system awake" quick action uses a
+> local `PreventUserIdleSystemSleep` assertion and does **not** involve the
+> helper at all: the display may still turn off, the Mac just does not enter
+> idle sleep. Only the lid-closed toggle and the Low/High Power Mode switches
+> cross the privileged boundary; nothing about the new assertion needs install
+> approval, and it disappears when the app process exits.
+
 - The protocol gained `readDisableSleep` / `setDisableSleep` and was bumped to
   `PowerHelperProtocolVersion.disableSleep = 3`. The app reads the version handshake
   before using these methods and reports an outdated daemon as "helper needs

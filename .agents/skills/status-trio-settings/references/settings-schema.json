@@ -300,7 +300,7 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "允许 App 控制系统低电量模式。具有系统影响。",
+      "description" : "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。",
       "id" : "battery.automation.controlsLowPowerMode",
       "provider" : "core",
       "storageKey" : "controlsLowPowerMode",
@@ -3662,7 +3662,7 @@
       "storageKey" : "allowLidSleepOnBattery",
       "title" : "使用电池时允许盒盖不睡眠",
       "type" : "boolean",
-      "uiPath" : "设置 › 保持唤醒 › 电池供电"
+      "uiPath" : "设置 › 快捷操作 › 电池供电"
     },
     {
       "accessPolicy" : {
@@ -3682,7 +3682,7 @@
       "storageKey" : "autoDisableLidSleepOnLowBattery",
       "title" : "低电量时自动关闭盒盖不睡眠",
       "type" : "boolean",
-      "uiPath" : "设置 › 保持唤醒 › 低电量自动关闭"
+      "uiPath" : "设置 › 快捷操作 › 低电量自动关闭"
     },
     {
       "accessPolicy" : {
@@ -3696,13 +3696,12 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "在面板显示保持屏幕常亮的控制按钮（仅显示控件）。",
+      "description" : "状态面板快捷操作网格中是否显示保持屏幕常亮（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。",
       "id" : "keepAwake.displayControl",
       "provider" : "core",
-      "storageKey" : "showsKeepScreenButton",
-      "title" : "显示“保持屏幕常亮”按钮",
+      "title" : "显示“保持屏幕常亮”快捷操作",
       "type" : "boolean",
-      "uiPath" : "设置 › 保持唤醒 › 屏幕常亮"
+      "uiPath" : "设置 › 快捷操作 › 已启用"
     },
     {
       "accessPolicy" : {
@@ -3716,13 +3715,12 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "在面板显示盒盖不睡眠的控制按钮（仅显示控件，不代表已开启）。",
+      "description" : "状态面板快捷操作网格中是否显示盒盖不睡眠（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。",
       "id" : "keepAwake.lidControl",
       "provider" : "core",
-      "storageKey" : "showsLidSleepButton",
-      "title" : "显示“盒盖不睡眠”按钮",
+      "title" : "显示“盒盖不睡眠”快捷操作",
       "type" : "boolean",
-      "uiPath" : "设置 › 保持唤醒 › 盒盖不睡眠"
+      "uiPath" : "设置 › 快捷操作 › 已启用"
     },
     {
       "accessPolicy" : {
@@ -4105,6 +4103,25 @@
       "title" : "面板模块顺序",
       "type" : "orderedList",
       "uiPath" : "设置 › 状态面板 › 模块顺序"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "状态面板快捷操作网格中显示的操作及其顺序；空列表表示整个网格隐藏。仅决定显示；低电量/高电量能否执行由 battery.automation.controlsLowPowerMode 授权与辅助程序状态决定。",
+      "id" : "quickActions.enabledIDs",
+      "storageKey" : "quickActionIDs",
+      "title" : "快捷操作列表",
+      "type" : "orderedList",
+      "uiPath" : "设置 › 快捷操作 › 已启用"
     }
   ],
   "schemaVersion" : 1

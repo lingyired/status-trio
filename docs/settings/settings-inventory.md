@@ -160,15 +160,23 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `showsChargeToFullNowButton` | `Bool` | `init` | `showsChargeToFullNowButton` | SettingsStore.swift:671 | `publicPreference` | ✅ |
 | `showsChargingBoltHeartbeat` | `Bool` | `init` | `showsChargingBoltHeartbeat` | SettingsStore.swift:724 | `publicPreference` | ✅ |
 | `showsDockChargingEffect` | `Bool` | `init` | `showsDockChargingEffect` | SettingsStore.swift:702 | `publicPreference` | ✅ |
+| `quickActionIDs` | `[QuickActionID]` | `QuickActionID.defaultOrder` | `quickActionIDs` | SettingsStore.swift | `publicPreference`（面板布局，不进入导出/导入） | ✅ |
 | `showsHighEnergyApps` | `Bool` | `init` | `showsHighEnergyApps` | SettingsStore.swift:630 | `publicPreference` | ✅ |
-| `showsKeepScreenButton` | `Bool` | `init` | `showsKeepScreenButton` | SettingsStore.swift:634 | `publicPreference` | ✅ |
-| `showsLidSleepButton` | `Bool` | `init` | `showsLidSleepButton` | SettingsStore.swift:638 | `publicPreference` | ✅ |
+| `showsKeepScreenButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsKeepSystemButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsLidSleepButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsKeepScreenButton`（旧键） | `Bool` | — | `showsKeepScreenButton` | SettingsStore.swift init | `legacyPreference`（仅作为 #395 迁移输入，不再写入） | — |
+| `showsLidSleepButton`（旧键） | `Bool` | — | `showsLidSleepButton` | SettingsStore.swift init | `legacyPreference`（仅作为 #395 迁移输入，不再写入） | — |
 | `showsMenuBarChargingEffect` | `Bool` | `init` | `showsMenuBarChargingEffect` | SettingsStore.swift:690 | `publicPreference` | ✅ |
 | `showsMobileDeviceBatteryLevels` | `Bool` | `init` | `showsMobileDeviceBatteryLevels` | SettingsStore.swift:1171 | `publicPreference` | — |
 | `showsNearbyBluetoothBatteryDevices` | `Bool` | `init` | `showsNearbyBluetoothBatteryDevices` | SettingsStore.swift:1129 | `publicPreference` | — |
 | `showsWiFiPowerControl` | `Bool` | `init` | `showsWiFiPowerControl` | SettingsStore.swift:1081 | `publicPreference` | ✅ |
 | `simulatesNoBattery` | `Bool` | `init` | `simulatesNoBattery` | SettingsStore.swift:797 | `publicPreference` | ✅ |
 | `usesBatteryStatusColors` | `Bool` | `init` | `usesBatteryStatusColors` | SettingsStore.swift:777 | `publicPreference` | ✅ |
+
+> `quickActionConfigurationVersion`（`quickActionConfigurationVersion`）记录 #395
+> 的快捷操作迁移版本，属于内部迁移状态（`internalState`），不是用户可见设置，
+> 也不进入导出/导入。
 
 ## Hardware Monitor / 硬件监控
 

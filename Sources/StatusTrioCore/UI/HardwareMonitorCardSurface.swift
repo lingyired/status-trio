@@ -13,7 +13,7 @@ import SwiftUI
 ///
 /// Glass (Liquid Glass) keeps the existing panelCardSurface path. The classic
 /// material and solid branches use the neutral wash/card below, matching the
-/// keep-awake capsule's quiet neutral surface instead of the cool silver.
+/// quick-action tiles' quiet neutral surface instead of the cool silver.
 struct HardwareMonitorCardSurface: Equatable, Sendable {
     /// The card fill.
     let background: PowerCardRGB
@@ -98,7 +98,7 @@ private struct HardwareMonitorCardSurfaceModifier: ViewModifier {
                 cornerStyle: cornerStyle
             )
         case .material:
-            // Match the keep-awake capsule's classic-material surface: a faint
+            // Match the quick-action tiles' classic-material surface: a faint
             // neutral primary wash so the frosted panel still shows through,
             // with no blue-grey silver cast.
             content

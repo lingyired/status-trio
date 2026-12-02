@@ -37,5 +37,6 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `battery.wifiPowerControl.enabled` | 显示 Wi-Fi 开关控件 | `boolean` | — | showsWiFiPowerControl |
 | `keepAwake.allowLidSleepOnBattery` | 使用电池时允许盒盖不睡眠 | `boolean` | — | allowLidSleepOnBattery |
 | `keepAwake.autoDisableOnLowBattery` | 低电量时自动关闭盒盖不睡眠 | `boolean` | — | autoDisableLidSleepOnLowBattery |
-| `keepAwake.displayControl` | 显示“保持屏幕常亮”按钮 | `boolean` | — | showsKeepScreenButton |
-| `keepAwake.lidControl` | 显示“盒盖不睡眠”按钮 | `boolean` | — | showsLidSleepButton |
+| `keepAwake.displayControl` | 显示“保持屏幕常亮”快捷操作 | `boolean` | — | — |
+| `keepAwake.lidControl` | 显示“盒盖不睡眠”快捷操作 | `boolean` | — | — |
+| `quickActions.enabledIDs` | 快捷操作列表 | `orderedList` | — | quickActionIDs |

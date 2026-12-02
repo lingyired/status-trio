@@ -130,6 +130,19 @@ final class SettingsStore: ObservableObject {
     // preferences (intentionally not part of the settings transfer document).
     static let showsKeepScreenButtonDefaultsKey = "showsKeepScreenButton"
     static let showsLidSleepButtonDefaultsKey = "showsLidSleepButton"
+    /// The ordered quick actions the status panel's grid draws (#395). This is
+    /// now the single source of truth for the three keep-awake switches: the
+    /// two legacy keys above are read once as a migration input and kept as
+    /// computed bridges for the dev-profile/semantic paths. Ordered rather than
+    /// one flag per action so the user's arrangement round-trips. Intentionally
+    /// not part of the settings transfer document (it is layout, like the panel
+    /// section order).
+    static let quickActionIDsDefaultsKey = "quickActionIDs"
+    /// Records that the one-time migration ran. A stored list is authoritative
+    /// whatever the value is; the version only documents which migration wrote
+    /// the empty/legacy shape.
+    static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
+    static let quickActionConfigurationVersion = 1
     static let allowLidSleepOnBatteryDefaultsKey = "allowLidSleepOnBattery"
     static let autoDisableLidSleepOnLowBatteryDefaultsKey = "autoDisableLidSleepOnLowBattery"
     static let showsHighEnergyAppsDefaultsKey = "showsHighEnergyApps"
@@ -713,13 +726,28 @@ final class SettingsStore: ObservableObject {
     @Published var showsHighEnergyApps: Bool {
         didSet { defaults.set(showsHighEnergyApps, forKey: Self.showsHighEnergyAppsDefaultsKey) }
     }
-    /// Whether the panel's keep-awake section shows the "keep screen awake" pill.
-    @Published var showsKeepScreenButton: Bool {
-        didSet { defaults.set(showsKeepScreenButton, forKey: Self.showsKeepScreenButtonDefaultsKey) }
+    /// The quick actions the status panel's grid draws, in the user's order
+    /// (#395). An empty list is valid and hides the whole panel section.
+    @Published private(set) var quickActionIDs: [QuickActionID] {
+        didSet {
+            defaults.set(
+                quickActionIDs.map(\.rawValue),
+                forKey: Self.quickActionIDsDefaultsKey
+            )
+        }
     }
-    /// Whether the panel's keep-awake section shows the "keep lid-sleep off" pill.
-    @Published var showsLidSleepButton: Bool {
-        didSet { defaults.set(showsLidSleepButton, forKey: Self.showsLidSleepButtonDefaultsKey) }
+    /// Legacy accessor, now derived from `quickActionIDs`: whether the panel's
+    /// quick actions include the "keep screen awake" toggle. Kept computed so
+    /// the semantic catalog, the dev profile and existing tests keep working
+    /// without a second stored copy of the same choice.
+    var showsKeepScreenButton: Bool {
+        get { quickActionIDs.contains(.keepScreenAwake) }
+        set { setQuickAction(.keepScreenAwake, enabled: newValue) }
+    }
+    /// Legacy accessor for the "keep awake with lid closed" toggle.
+    var showsLidSleepButton: Bool {
+        get { quickActionIDs.contains(.lidSleepOff) }
+        set { setQuickAction(.lidSleepOff, enabled: newValue) }
     }
     /// Allow the lid-sleep toggle while on battery (not just external power).
     @Published var allowLidSleepOnBattery: Bool {
@@ -2992,6 +3020,50 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    // MARK: - Quick actions (#395)
+
+    func isQuickActionEnabled(_ action: QuickActionID) -> Bool {
+        quickActionIDs.contains(action)
+    }
+
+    /// Adds or removes one action from the panel grid. A newly added action is
+    /// inserted at its default-order position so re-enabling it does not jump to
+    /// the end of a list the user has arranged.
+    func setQuickAction(_ action: QuickActionID, enabled: Bool) {
+        if enabled {
+            let updated = QuickActionConfiguration.inserting(action, into: quickActionIDs)
+            guard updated != quickActionIDs else { return }
+            quickActionIDs = updated
+        } else {
+            guard quickActionIDs.contains(action) else { return }
+            quickActionIDs.removeAll { $0 == action }
+        }
+    }
+
+    /// Reorders the visible actions; the migration list and the settings list
+    /// share the same offsets the SwiftUI `List` reports.
+    func moveQuickActions(fromOffsets source: IndexSet, toOffset destination: Int) {
+        guard !source.isEmpty,
+              source.allSatisfy({ quickActionIDs.indices.contains($0) }),
+              (0...quickActionIDs.count).contains(destination) else {
+            return
+        }
+        let moved = source.map { quickActionIDs[$0] }
+        let remaining = quickActionIDs.enumerated()
+            .filter { !source.contains($0.offset) }
+            .map(\.element)
+        let insertionOffset = destination - source.filter { $0 < destination }.count
+        var reordered = remaining
+        reordered.insert(contentsOf: moved, at: min(insertionOffset, reordered.count))
+        quickActionIDs = reordered
+    }
+
+    /// The actions the Settings page offers in its "add" library, grouped by
+    /// category, in default order.
+    func availableQuickActions(in category: QuickActionCategory) -> [QuickActionID] {
+        category.actions.filter { !quickActionIDs.contains($0) }
+    }
+
     func moveHardwareMonitorMetrics(fromOffsets source: IndexSet, toOffset destination: Int) {
         guard !source.isEmpty,
               source.allSatisfy({ hardwareMonitorMetricOrder.indices.contains($0) }),
@@ -3336,6 +3408,17 @@ final class SettingsStore: ObservableObject {
         let storedEnabledPopupSections = defaults.stringArray(
             forKey: Self.enabledPopupSectionsDefaultsKey
         )
+        let storedQuickActionIDs = defaults.stringArray(
+            forKey: Self.quickActionIDsDefaultsKey
+        )
+        // Only read to migrate a pre-#395 installation. The stored list, once
+        // present, is authoritative and this value is never consulted again.
+        let legacyShowsKeepScreenButton = defaults.object(
+            forKey: Self.showsKeepScreenButtonDefaultsKey
+        ) as? Bool ?? true
+        let legacyShowsLidSleepButton = defaults.object(
+            forKey: Self.showsLidSleepButtonDefaultsKey
+        ) as? Bool ?? true
         let storedHardwareMetricOrder = defaults.stringArray(
             forKey: Self.hardwareMonitorMetricOrderDefaultsKey
         )
@@ -3391,8 +3474,6 @@ final class SettingsStore: ObservableObject {
             forKey: Self.useBetterDisplayCombinedBrightnessDefaultsKey
         ) as? Bool ?? false
         self.showsBatteryPowerInfoBar = defaults.object(forKey: Self.showsBatteryPowerInfoBarDefaultsKey) as? Bool ?? false
-        self.showsKeepScreenButton = defaults.object(forKey: Self.showsKeepScreenButtonDefaultsKey) as? Bool ?? true
-        self.showsLidSleepButton = defaults.object(forKey: Self.showsLidSleepButtonDefaultsKey) as? Bool ?? true
         self.allowLidSleepOnBattery = defaults.object(forKey: Self.allowLidSleepOnBatteryDefaultsKey) as? Bool ?? true
         self.autoDisableLidSleepOnLowBattery = defaults.object(forKey: Self.autoDisableLidSleepOnLowBatteryDefaultsKey) as? Bool ?? true
         self.showsHighEnergyApps = defaults.object(forKey: Self.showsHighEnergyAppsDefaultsKey) as? Bool ?? false
@@ -3838,6 +3919,22 @@ final class SettingsStore: ObservableObject {
         self.popupSectionOrder = Self.sanitizedPopupSectionOrder(
             storedPopupSectionOrder ?? []
         )
+        let resolvedQuickActionIDs = Self.resolvedQuickActionIDs(
+            stored: storedQuickActionIDs,
+            legacyShowsKeepScreenButton: legacyShowsKeepScreenButton,
+            legacyShowsLidSleepButton: legacyShowsLidSleepButton
+        )
+        self.quickActionIDs = resolvedQuickActionIDs
+        if storedQuickActionIDs != resolvedQuickActionIDs.map(\.rawValue) {
+            defaults.set(
+                resolvedQuickActionIDs.map(\.rawValue),
+                forKey: Self.quickActionIDsDefaultsKey
+            )
+            defaults.set(
+                Self.quickActionConfigurationVersion,
+                forKey: Self.quickActionConfigurationVersionDefaultsKey
+            )
+        }
         var resolvedEnabledPopupSections = Self.sanitizedEnabledPopupSections(
             storedEnabledPopupSections
         )
@@ -4415,5 +4512,22 @@ final class SettingsStore: ObservableObject {
             return defaultEnabledPopupSections
         }
         return Set(rawValues.compactMap(PopupSection.init(rawValue:)))
+    }
+
+    /// The quick-action list to start from: a stored list is the user's own
+    /// arrangement (an empty list is a real choice), otherwise migrate the two
+    /// legacy keep-awake switches.
+    static func resolvedQuickActionIDs(
+        stored: [String]?,
+        legacyShowsKeepScreenButton: Bool,
+        legacyShowsLidSleepButton: Bool
+    ) -> [QuickActionID] {
+        guard let stored else {
+            return QuickActionConfiguration.initialList(
+                showsScreen: legacyShowsKeepScreenButton,
+                showsLid: legacyShowsLidSleepButton
+            )
+        }
+        return QuickActionConfiguration.sanitized(stored)
     }
 }
