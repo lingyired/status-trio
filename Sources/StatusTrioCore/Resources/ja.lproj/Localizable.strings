@@ -11,8 +11,12 @@
 "menu.checkViaGitee" = "Gitee 経由でアップデートを確認…";
 "menu.openMenuBarSettings" = "メニューバー設定を開く";
 "settings.title" = "設定";
+"settings.sidebar.group.iconAndMenuBar" = "アイコンとメニューバー";
+"settings.sidebar.group.systemAndDevices" = "システムとデバイス";
+"settings.sidebar.group.monitoringAndData" = "モニタリングとデータ";
+"settings.sidebar.group.panelAndApp" = "パネルとアプリ";
 "settings.page.appearance" = "外観";
-"settings.page.general" = "一般";
+"settings.page.general" = "アプリ設定";
 "settings.language" = "言語";
 "settings.language.followSystem" = "システム設定を使用";
 "settings.language.description" = "変更はすぐに反映されます。";
@@ -510,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "クラシックマテリアル";
 "settings.panel.background.style.solid" = "単色";
 "settings.panel.background.style.liquidGlassUnavailable" = "リキッドグラスには macOS 26 以降が必要です。";
+"settings.panel.levelSlider.group" = "スライダーの外観";
 "settings.panel.levelSliderColor" = "スライダーの色";
 "settings.panel.levelSliderColor.description" = "音量・出力・明るさなど";
 "settings.panel.levelSliderColor.white" = "ホワイト";
@@ -1491,7 +1496,7 @@
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
-"settings.tab.menuBarInstances" = "Menu Bar Instances";
+"settings.tab.menuBarInstances" = "メニューバーのレイアウト";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1613,7 +1618,7 @@
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";
 "menubar.editor.iconAsset" = "Asset name";
-"settings.tab.collection" = "Data Collection";
+"settings.tab.collection" = "サンプリング頻度";
 "collection.page.subtitle" = "Manage how often system monitoring reads its data. The same data is shared by every surface; a hardware collector pauses when nothing uses it.";
 "collection.group.presets" = "Sampling level";
 "collection.group.hardware" = "Hardware monitoring";

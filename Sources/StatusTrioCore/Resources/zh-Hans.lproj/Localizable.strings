@@ -11,8 +11,12 @@
 "menu.checkViaGitee" = "通过 Gitee 更新";
 "menu.openMenuBarSettings" = "打开系统菜单栏";
 "settings.title" = "设置";
+"settings.sidebar.group.iconAndMenuBar" = "图标与菜单栏";
+"settings.sidebar.group.systemAndDevices" = "系统与设备";
+"settings.sidebar.group.monitoringAndData" = "监控与数据";
+"settings.sidebar.group.panelAndApp" = "面板与应用";
 "settings.page.appearance" = "外观";
-"settings.page.general" = "通用";
+"settings.page.general" = "应用设置";
 "settings.language" = "语言";
 "settings.language.followSystem" = "跟随系统";
 "settings.language.description" = "更改后立即应用。";
@@ -510,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "经典材质";
 "settings.panel.background.style.solid" = "纯色";
 "settings.panel.background.style.liquidGlassUnavailable" = "液态玻璃需要 macOS 26 或更高版本。";
+"settings.panel.levelSlider.group" = "滑条外观";
 "settings.panel.levelSliderColor" = "滑条颜色";
 "settings.panel.levelSliderColor.description" = "音量、输出、亮度等";
 "settings.panel.levelSliderColor.white" = "白色";
@@ -1491,7 +1496,7 @@
 "menubar.metric.wifiDisconnected" = "未连接";
 "menubar.instance.disable" = "禁用此实例";
 "menubar.instance.editStyle" = "修改样式…";
-"settings.tab.menuBarInstances" = "菜单栏实例";
+"settings.tab.menuBarInstances" = "菜单栏布局";
 "menubar.editor.instances" = "实例";
 "menubar.editor.new" = "新建";
 "menubar.editor.blankInstance" = "空白实例";
@@ -1613,7 +1618,7 @@
 "menubar.editor.iconSymbol" = "SF Symbol 名称";
 "menubar.editor.iconEmoji" = "Emoji";
 "menubar.editor.iconAsset" = "资源名称";
-"settings.tab.collection" = "数据采集";
+"settings.tab.collection" = "采集频率";
 "collection.page.subtitle" = "统一管理系统监控的数据采集频率。相同数据由多个功能共享；硬件采集器没有使用方时自动暂停。";
 "collection.group.presets" = "采样档位";
 "collection.group.hardware" = "硬件监控";

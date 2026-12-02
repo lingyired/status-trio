@@ -11,8 +11,12 @@
 "menu.checkViaGitee" = "Controlla aggiornamenti via Gitee…";
 "menu.openMenuBarSettings" = "Apri impostazioni barra dei menu";
 "settings.title" = "Impostazioni";
+"settings.sidebar.group.iconAndMenuBar" = "Icona e barra dei menu";
+"settings.sidebar.group.systemAndDevices" = "Sistema e dispositivi";
+"settings.sidebar.group.monitoringAndData" = "Monitoraggio e dati";
+"settings.sidebar.group.panelAndApp" = "Pannello e app";
 "settings.page.appearance" = "Aspetto";
-"settings.page.general" = "Generali";
+"settings.page.general" = "Impostazioni dell’app";
 "settings.language" = "Lingua";
 "settings.language.followSystem" = "Segui il sistema";
 "settings.language.description" = "Le modifiche vengono applicate immediatamente.";
@@ -510,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "Materiale classico";
 "settings.panel.background.style.solid" = "Tinta unita";
 "settings.panel.background.style.liquidGlassUnavailable" = "Liquid Glass richiede macOS 26 o versione successiva.";
+"settings.panel.levelSlider.group" = "Aspetto dei cursori";
 "settings.panel.levelSliderColor" = "Colore del cursore";
 "settings.panel.levelSliderColor.description" = "Volume, uscita, luminosità, ecc.";
 "settings.panel.levelSliderColor.white" = "Bianco";
@@ -1491,7 +1496,7 @@
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
-"settings.tab.menuBarInstances" = "Menu Bar Instances";
+"settings.tab.menuBarInstances" = "Layout della barra dei menu";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1613,7 +1618,7 @@
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";
 "menubar.editor.iconAsset" = "Asset name";
-"settings.tab.collection" = "Data Collection";
+"settings.tab.collection" = "Frequenza di campionamento";
 "collection.page.subtitle" = "Manage how often system monitoring reads its data. The same data is shared by every surface; a hardware collector pauses when nothing uses it.";
 "collection.group.presets" = "Sampling level";
 "collection.group.hardware" = "Hardware monitoring";

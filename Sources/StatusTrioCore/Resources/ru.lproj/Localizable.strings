@@ -11,8 +11,12 @@
 "menu.checkViaGitee" = "Проверить обновления через Gitee…";
 "menu.openMenuBarSettings" = "Открыть настройки строки меню";
 "settings.title" = "Настройки";
+"settings.sidebar.group.iconAndMenuBar" = "Значок и строка меню";
+"settings.sidebar.group.systemAndDevices" = "Система и устройства";
+"settings.sidebar.group.monitoringAndData" = "Мониторинг и данные";
+"settings.sidebar.group.panelAndApp" = "Панель и приложение";
 "settings.page.appearance" = "Оформление";
-"settings.page.general" = "Основные";
+"settings.page.general" = "Настройки приложения";
 "settings.language" = "Язык";
 "settings.language.followSystem" = "Как в системе";
 "settings.language.description" = "Изменения применяются сразу.";
@@ -510,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "Классический материал";
 "settings.panel.background.style.solid" = "Сплошной цвет";
 "settings.panel.background.style.liquidGlassUnavailable" = "Liquid Glass требует macOS 26 или новее.";
+"settings.panel.levelSlider.group" = "Вид ползунков";
 "settings.panel.levelSliderColor" = "Цвет ползунка";
 "settings.panel.levelSliderColor.description" = "Громкость, вывод, яркость и др.";
 "settings.panel.levelSliderColor.white" = "Белый";
@@ -1491,7 +1496,7 @@
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
-"settings.tab.menuBarInstances" = "Menu Bar Instances";
+"settings.tab.menuBarInstances" = "Раскладка строки меню";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1613,7 +1618,7 @@
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";
 "menubar.editor.iconAsset" = "Asset name";
-"settings.tab.collection" = "Data Collection";
+"settings.tab.collection" = "Частота сбора данных";
 "collection.page.subtitle" = "Manage how often system monitoring reads its data. The same data is shared by every surface; a hardware collector pauses when nothing uses it.";
 "collection.group.presets" = "Sampling level";
 "collection.group.hardware" = "Hardware monitoring";

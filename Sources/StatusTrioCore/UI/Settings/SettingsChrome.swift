@@ -1147,12 +1147,13 @@ enum SettingsSidebarMetrics {
 
     static let categoryRowHeight: CGFloat = 32
     static let subtopicRowHeight: CGFloat = 26
-    /// Gap between two category blocks (category plus its leaves). Kept in the
+    /// Gap between two folder blocks (folder row plus its pages). Kept in the
     /// 2–4 pt band so the list reads denser than the old 6 pt layout.
     static let categoryGroupSpacing: CGFloat = 4
     /// Vertical breathing room around the pinned app-wide group at the bottom.
     static let pinnedGroupVerticalPadding: CGFloat = 6
-    /// Leading inset of the hairline between the scrollable and pinned groups.
+    /// Leading inset of the hairline between the scrolling folders and the
+    /// pinned group.
     static let groupSeparatorInset: CGFloat = 18
 
     /// Side length of the coloured category tile in the sidebar.

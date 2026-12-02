@@ -94,6 +94,10 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuCloseWindow = "menu.closeWindow"
 
     case settingsTitle = "settings.title"
+    case settingsSidebarGroupIconAndMenuBar = "settings.sidebar.group.iconAndMenuBar"
+    case settingsSidebarGroupSystemAndDevices = "settings.sidebar.group.systemAndDevices"
+    case settingsSidebarGroupMonitoringAndData = "settings.sidebar.group.monitoringAndData"
+    case settingsSidebarGroupPanelAndApp = "settings.sidebar.group.panelAndApp"
     case settingsPageAppearance = "settings.page.appearance"
     case settingsPageGeneral = "settings.page.general"
     case settingsTabBasics = "settings.tab.basics"
@@ -585,6 +589,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsPanelBackgroundStyleClassicMaterial = "settings.panel.background.style.classicMaterial"
     case settingsPanelBackgroundStyleSolid = "settings.panel.background.style.solid"
     case settingsPanelBackgroundStyleLiquidGlassUnavailable = "settings.panel.background.style.liquidGlassUnavailable"
+    case settingsPanelLevelSliderGroup = "settings.panel.levelSlider.group"
     case settingsPanelLevelSliderColor = "settings.panel.levelSliderColor"
     case settingsPanelLevelSliderColorDescription = "settings.panel.levelSliderColor.description"
     case settingsPanelLevelSliderColorWhite = "settings.panel.levelSliderColor.white"
