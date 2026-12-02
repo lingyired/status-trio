@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 @testable import StatusTrioCore
@@ -382,6 +383,73 @@ struct BluetoothBatteryControllerTests {
     }
 }
 
+/// The safety net re-reads the paired-device list while a surface is visible,
+/// and a reopen reads it once more. Publishing a list that did not change
+/// re-renders every row for nothing, which reads as the list flashing.
+@MainActor
+struct BluetoothDeviceListPublishDiffTests {
+    private func makeController(
+        deviceReader: BluetoothPairedDeviceReaderStub
+    ) -> BluetoothDeviceController {
+        BluetoothDeviceController(
+            worker: deviceReader,
+            stateMonitor: BluetoothBatteryStateMonitorStub(),
+            batteryReader: BluetoothBatteryReaderStub(result: nil),
+            notificationCenter: NotificationCenter(),
+            workspaceNotificationCenter: NotificationCenter()
+        )
+    }
+
+    @Test func anUnchangedListIsNotPublishedAgain() async {
+        let connected = BluetoothDevice(
+            id: "AC:90:85:C2:9C:1F", name: "AirPods Pro", kind: .audio, isConnected: true
+        )
+        let deviceReader = BluetoothPairedDeviceReaderStub(result: .success([connected]))
+        let controller = makeController(deviceReader: deviceReader)
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices }
+
+        var publishes = 0
+        let token = controller.objectWillChange.sink { _ in publishes += 1 }
+        defer { token.cancel() }
+
+        controller.refresh()
+        await waitUntil { deviceReader.readCount == 2 }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(publishes == 0, "The same list must not re-render the rows")
+        controller.deactivate()
+    }
+
+    @Test func aChangedListIsStillPublished() async {
+        let connected = BluetoothDevice(
+            id: "AC:90:85:C2:9C:1F", name: "AirPods Pro", kind: .audio, isConnected: true
+        )
+        let deviceReader = BluetoothPairedDeviceReaderStub(result: .success([connected]))
+        let controller = makeController(deviceReader: deviceReader)
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices }
+
+        var publishes = 0
+        let token = controller.objectWillChange.sink { _ in publishes += 1 }
+        defer { token.cancel() }
+
+        deviceReader.result = .success([])
+        controller.refresh()
+        await waitUntil { controller.devices.isEmpty }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(publishes > 0, "A list that changed still has to reach the rows")
+        controller.deactivate()
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<1_000 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        Issue.record("Timed out waiting for the device list")
+    }
+}
+
 /// Reopening the panel used to read the battery rows empty until the profiler
 /// answered, a second or two later. The last completed read now stands in for
 /// that window — this is what keeps it from doing so forever.
@@ -457,6 +525,35 @@ struct BluetoothBatteryLevelCacheTests {
         #expect(controller.batteryLevels[key]?.right == 80)
     }
 
+    /// Closing the panel stops monitoring, and the reopened panel's claim arrives
+    /// before the controller is activated again (the activation follows the first
+    /// device read). The repaint must not sit behind that gate.
+    @Test func aClaimThatArrivesBeforeActivationStillPaintsTheCache() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { controller.batteryLevels.count == 1 }
+
+        controller.releaseBatteryLevels("summary")
+        controller.releaseTransientState()
+        #expect(controller.cachedBatteryLevels.count == 1)
+        #expect(!controller.batteryLevels.isEmpty == false)
+
+        // The claim arrives first; activation only follows the next device read.
+        controller.requestBatteryLevels("summary")
+        #expect(controller.batteryLevels.count == 1, "The claim paints before activation")
+        #expect(controller.hasCompletedBatteryRead)
+        controller.deactivate()
+    }
+
     /// The popover's content view is retained after close, so its disappear hook
     /// can be skipped and the battery claim survives the reopen with another
     /// activation keeping the controller on. The repaint must not depend on the
@@ -496,6 +593,110 @@ struct BluetoothBatteryLevelCacheTests {
         controller.releaseActivation("settings")
     }
 
+    /// CoreBluetooth reports `.unknown` while it starts, which maps to
+    /// `.initializing`. That is a transient report, not a radio that went
+    /// away: tearing the restored level down there is what blanked the first
+    /// second of every reopen.
+    @Test func anInitializingRadioReportDoesNotClearTheRestoredLevel() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let clock = BluetoothBatteryTestClock()
+        let stateMonitor = BluetoothBatteryStateMonitorStub()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            stateMonitor: stateMonitor,
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { controller.batteryLevels.count == 1 }
+
+        controller.releaseBatteryLevels("summary")
+        controller.releaseTransientState()
+        controller.activate()
+        controller.requestBatteryLevels("summary")
+        #expect(controller.batteryLevels.count == 1)
+
+        stateMonitor.onStateChange?(stateMonitor.authorization, .unknown)
+        #expect(controller.availability == .initializing)
+        #expect(controller.batteryLevels.count == 1, "An initializing radio keeps the rows and their level")
+        #expect(controller.hasCompletedBatteryRead)
+        controller.deactivate()
+    }
+
+    /// The panel draws its cached device rows and their levels in one paint: the
+    /// level a row carries is the last read until a fresh one lands.
+    @Test func theLastReadStaysDrawableWhileItsRowsStandIn() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { controller.batteryLevels.count == 1 }
+        controller.releaseBatteryLevels("summary")
+
+        // Closing the panel clears the published map but keeps the reading: the
+        // cached rows are about to stand in again, so their level has to as well.
+        #expect(controller.batteryLevels.isEmpty)
+        #expect(controller.displayableBatteryLevels[key]?.left == 85)
+
+        clock.advance(by: BluetoothDeviceController.defaultBatteryLevelCacheLifetime + 60)
+        #expect(controller.displayableBatteryLevels.isEmpty, "A level past the bound is not drawn")
+        controller.deactivate()
+    }
+
+    /// A radio known to be unreachable corroborates nothing, so the remembered
+    /// level is withdrawn from what a surface may draw.
+    @Test func anUnreachableRadioWithdrawsTheCachedLevel() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let stateMonitor = BluetoothBatteryStateMonitorStub()
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            stateMonitor: stateMonitor,
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { controller.batteryLevels.count == 1 }
+        controller.releaseBatteryLevels("summary")
+        #expect(!controller.displayableBatteryLevels.isEmpty)
+
+        stateMonitor.onStateChange?(stateMonitor.authorization, .poweredOff)
+        #expect(controller.displayableBatteryLevels.isEmpty, "A radio that went away corroborates nothing")
+        controller.deactivate()
+    }
+
+    /// A read that could not be performed is reported, not papered over with the
+    /// remembered level.
+    @Test func aFailedReadWithdrawsTheCachedLevel() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: nil)
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { controller.batteryLevelsReadFailed }
+        #expect(controller.displayableBatteryLevels.isEmpty)
+        controller.deactivate()
+    }
+
     /// Half an hour is the whole point of the bound: past it the level could be
     /// from another state of use, so the row waits for the fresh read instead.
     @Test func cacheOlderThanTheWindowIsNotPainted() async {
@@ -528,8 +729,10 @@ struct BluetoothBatteryLevelCacheTests {
     }
 
     /// A radio that went off is not a state a cached level can corroborate, so
-    /// the cache goes with the published levels.
-    @Test func radioPoweringOffDropsTheCache() async {
+    /// nothing is painted — but the level itself is kept: activation churn
+    /// resolves through these states on every reopen, and dropping the cache
+    /// there is what left the rows empty.
+    @Test func radioPoweringOffDoesNotPaintTheCache() async {
         let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
         let stateMonitor = BluetoothBatteryStateMonitorStub()
         let clock = BluetoothBatteryTestClock()
@@ -547,10 +750,10 @@ struct BluetoothBatteryLevelCacheTests {
         controller.releaseBatteryLevels("summary")
 
         stateMonitor.onStateChange?(stateMonitor.authorization, .poweredOff)
-        #expect(controller.cachedBatteryLevels.isEmpty)
+        #expect(controller.cachedBatteryLevels.count == 1)
 
         controller.requestBatteryLevels("summary")
-        #expect(controller.batteryLevels.isEmpty)
+        #expect(controller.batteryLevels.isEmpty, "A cached level is not painted for an unreachable radio")
         controller.deactivate()
     }
 

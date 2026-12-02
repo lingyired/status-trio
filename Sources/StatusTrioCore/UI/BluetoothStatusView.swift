@@ -154,7 +154,7 @@ struct BluetoothStatusView: View {
                           device.airPodsModel != nil
                             || device.name.localizedCaseInsensitiveContains("airpods")
                     else { return false }
-                    return controller.batteryLevels[
+                    return controller.displayableBatteryLevels[
                         BluetoothBatteryReader.normalizedAddress(device.id)
                     ] == nil
                 }
@@ -311,7 +311,7 @@ struct BluetoothStatusView: View {
                 } else {
                     BluetoothDeviceList(
                         devices: displayedDevices,
-                        batteryLevels: controller.batteryLevels.merging(appleProjection.batteryLevels, uniquingKeysWith: { _, apple in apple }),
+                        batteryLevels: controller.displayableBatteryLevels.merging(appleProjection.batteryLevels, uniquingKeysWith: { _, apple in apple }),
                         nearbyReadingsByID: Dictionary(controller.nearbyBatteryDevices.map { ($0.id, $0) }, uniquingKeysWith: { old, new in
                             new.lastUpdated >= old.lastUpdated ? new : old
                         }),
@@ -614,7 +614,7 @@ struct BluetoothStatusView: View {
         BluetoothSummary.presentation(
             availability: effectiveAvailability,
             devices: displayedDevices,
-            batteryLevels: controller.batteryLevels
+            batteryLevels: controller.displayableBatteryLevels
         )
     }
 

@@ -326,12 +326,15 @@ starts the fresh read behind them.
 
 The memory is bounded by half an hour (`BluetoothDeviceController
 .defaultBatteryLevelCacheLifetime`). Past it the row waits for the fresh read
-rather than present a level from another state of use as current. Anything that
-proves the levels changed drops the memory instead of letting it stand in: a
-connect/disconnect notification, a level read that failed, and Bluetooth becoming
-unavailable (powered off, unauthorized, or a failed report). The restored map is
-filtered by the connected rows before it is published, so a device that left
-while the panel was closed never gets its old level painted back.
+rather than present a level from another state of use as current. Only what
+actually contradicts the reading drops it: a connect/disconnect notification or a
+level read that failed. A radio state report does not — reopening the panel
+resolves through `.initializing` on every activation, and discarding a good level
+there was what blanked the first second of every reopen. The restore refuses to
+paint while the radio is known unreachable, so keeping the level is safe. The
+restored map is filtered by the connected rows before it is published, so a
+device that left while the panel was closed never gets its old level painted
+back.
 
 Clearing the published levels when the claim is released is what keeps the
 half-hour window from showing up anywhere except the moment after a reopen. There
