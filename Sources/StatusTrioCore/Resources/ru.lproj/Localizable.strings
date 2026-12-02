@@ -1048,14 +1048,6 @@
 "battery.action.cancelChargeToFullNow" = "Отменить полную зарядку";
 "battery.action.cancelChargeToFullNowApplying" = "Восстановление лимита зарядки…";
 "battery.action.cancelChargeToFullNowFailed" = "Не удалось восстановить лимит зарядки. Повторите попытку.";
-"battery.action.cancelChargeToFullNowLimitChangedFailed" = "Системный лимит зарядки изменился. Проверьте лимит восстановления в настройках и повторите попытку.";
-"battery.action.cancelChargeToFullNowLimitChangedConfirmation" = "Системный лимит зарядки — %1$d%%. Восстановить до %2$d%%?";
-"battery.action.cancelChargeToFullNowRestored" = "Лимит зарядки восстановлен до %d%%";
-"battery.action.cancelChargeToFullNowFallback" = "Лимит зарядки установлен на %d%%";
-"battery.action.cancelChargeToFullNowConfirm" = "Подтвердить восстановление до %d%%";
-"battery.action.cancelChargeToFullNowConfirmFallback" = "Подтвердить установку %d%%";
-"battery.action.cancelChargeToFullNowConfirmation" = "Состояние зарядки системы могло измениться. Нажмите ещё раз, чтобы продолжить.";
-"battery.action.cancelChargeToFullNowPending" = "Система ещё не подтвердила временную зарядку до 100 %. Повторите попытку через несколько секунд.";
 // AirPods system controls
 "airPods.controls" = "Управление AirPods…";
 "airPods.adaptive" = "Адаптивное аудио";
@@ -1147,7 +1139,6 @@
 "settings.battery.chargeLimit.support" = "Для совместимых Mac с чипом Apple и macOS 26.4 или новее. macOS может иногда полностью заряжать аккумулятор для точной оценки уровня заряда.";
 "settings.battery.chargeLimit.checking" = "Проверка сохранённого предела заряда…";
 "settings.battery.chargeLimit.restoreScopeHint" = "Используется только при отсутствии выбранного управляемого лимита зарядки.";
-"settings.battery.restoreLimitManagedLocked" = "«Предел заряда» управляет пределом зарядки, поэтому этот предел восстановления изменить нельзя. Выберите «Управляется системой», чтобы изменить его.";
 "settings.battery.chargeLimit.preferSystemOptimization" = "Предпочитайте встроенную в macOS оптимизацию аккумулятора. Обычно она управляет зарядкой лучше фиксированного предела; используйте этот параметр, только если действительно нужен фиксированный предел.";
 
 "settings.tab.brightness" = "Яркость";

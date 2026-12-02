@@ -682,9 +682,9 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 符号缩放"
             d.storageKey = "batterySymbolScale"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("battery.chargeToFullRestoreLimit", "充满后恢复的充电上限", "battery", .number, "立即充满电后恢复到该充电上限百分比。") { d in
-            d.uiPath = "设置 › 电池 › 充满后恢复上限"
-            d.range = SettingsNumericRange(min: 0, max: 100); d.unit = "%"
+        pref("battery.chargeToFullRestoreLimit", "取消后恢复的充电上限", "battery", .number, "取消“立即充满电”时，把系统充电上限设回这个百分比（80–95）。") { d in
+            d.uiPath = "设置 › 电池 › 取消后恢复的充电上限"
+            d.range = SettingsNumericRange(min: 80, max: 95); d.unit = "%"
             d.storageKey = "chargeToFullRestoreLimit"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.highEnergyApps.refreshIntervalSeconds", "高耗能 App 刷新间隔", "battery", .number, "高耗能 App 列表的刷新间隔。") { d in

@@ -18,11 +18,8 @@ final class ChargeToFullNowControllerTests: XCTestCase {
             .hidden,
             .unavailable,
             .failed,
-            .cancelConfirmationRequired(limit: 80),
-            .cancelPending,
             .cancelling,
-            .cancelFailed(reason: .unavailable),
-            .cancelLimitChangedConfirmation(current: 90, target: 80)
+            .cancelFailed(reason: .unavailable)
         ]
         for state in preservedStates {
             XCTAssertEqual(state.hidingPanelActionAtFullCharge(percentage: 100), state)
@@ -102,12 +99,13 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         XCTAssertEqual(controller.presentation, .available)
     }
 
-    func testPausedChargeWithoutNativeLimitStartsTheWrite() async {
+    func testPausedChargeWithoutNativeLimitStartsAndOffersCancel() async {
         let backend = StubBatteryChargeController(deviceState: .noActiveLimit)
         let store = VolatileChargeToFullNowSessionStore()
         let controller = ChargeToFullNowController(
             backend: backend,
-            sessionStore: store
+            sessionStore: store,
+            restoreLimit: { 80 }
         )
         controller.update(demand(isCharging: false))
         XCTAssertEqual(controller.presentation, .available)
@@ -117,10 +115,14 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         XCTAssertEqual(backend.writeCount, 1)
 
         backend.finishWrite(.success)
-        // No native limit to cancel back to, so there is no "cancel" row: the
-        // action hides and stays hidden until charging begins.
-        await waitUntil { controller.presentation == .hidden }
-        XCTAssertNil(store.load())
+        await waitUntil { controller.presentation == .chargingToFull }
+        XCTAssertNotNil(store.load())
+
+        backend.deviceState = .temporaryOverride
+        backend.restoreState = activeLimit(80)
+        controller.performPrimaryAction()
+        await waitUntil { controller.presentation == .available }
+        XCTAssertEqual(backend.restoreTargets, [80])
     }
 
     func testNonOverridablePauseDoesNotOfferTheAction() {
@@ -132,17 +134,17 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         XCTAssertEqual(controller.presentation, .hidden)
     }
 
-    func testOverridablePauseNeverCreatesACancelSession() async {
-        // macOS can report an intermediate 80% limit while Optimized Battery
-        // Charging pauses a 100% charge. Clicking "Charge to Full Now" must not
-        // turn that into a cancellable sub-100% limit.
+    func testOverridablePauseCreatesACancelSession() async {
+        // An overridable pause is still followed by "Cancel", which writes the
+        // user's configured limit back explicitly.
         let backend = StubBatteryChargeController(
             deviceState: .overridableActiveLimit
         )
         let store = VolatileChargeToFullNowSessionStore()
         let controller = ChargeToFullNowController(
             backend: backend,
-            sessionStore: store
+            sessionStore: store,
+            restoreLimit: { 80 }
         )
         controller.update(demand(isCharging: false))
         XCTAssertEqual(controller.presentation, .available)
@@ -150,10 +152,14 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         controller.performPrimaryAction()
         await backend.waitUntilWriteStarts()
         backend.finishWrite(.success)
-        await waitUntil { controller.presentation == .hidden }
+        await waitUntil { controller.presentation == .chargingToFull }
+        XCTAssertNotNil(store.load())
 
-        XCTAssertNil(store.load())
-        XCTAssertEqual(backend.restoreCount, 0)
+        backend.deviceState = .temporaryOverride
+        backend.restoreState = activeLimit(80)
+        controller.performPrimaryAction()
+        await waitUntil { controller.presentation == .available }
+        XCTAssertEqual(backend.restoreTargets, [80])
     }
 
     func testUnsupportedCapabilityNeverReadsOrShowsTheButton() {
@@ -290,7 +296,7 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         XCTAssertEqual(controller.presentation, .available)
     }
 
-    func testCancelPassesTheSessionOriginalLimitToTheRestoreWrite() async {
+    func testCancelWritesTheConfiguredLimitRegardlessOfTheSessionOriginalLimit() async {
         let backend = StubBatteryChargeController(deviceState: .activeLimit)
         let controller = ChargeToFullNowController(
             backend: backend,
@@ -307,72 +313,23 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         }
 
         XCTAssertEqual(backend.restoreTargets, [95])
-        XCTAssertEqual(backend.restoreExpectedLimits, [80])
     }
 
-    func testCancelWithASessionReportsAnExternalLimitChange() async {
-        let backend = StubBatteryChargeController(deviceState: .activeLimit)
-        let controller = ChargeToFullNowController(backend: backend)
-        controller.update(demand())
-        await beginCharge(controller, backend)
-        backend.deviceState = .temporaryOverride
-        backend.restoreState = activeLimit(90)
-        backend.restoreResult = ChargeToFullNowWriteResult(
-            succeeded: false,
-            errorMessage: "The charge limit changed.",
-            failure: .limitChanged
-        )
-
-        controller.performPrimaryAction()
-        await waitUntil {
-            if case .cancelFailed = controller.presentation { return true }
-            return false
-        }
-
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelFailed(reason: .limitChanged)
-        )
-        XCTAssertEqual(backend.restoreExpectedLimits, [80])
-    }
-
-    func testSystemStartedOverrideAsksBeforeReplacingADifferentLimit() async {
+    func testSystemStartedOverrideCancelWritesTheConfiguredLimit() async {
         let backend = StubBatteryChargeController(deviceState: .temporaryOverride)
         let controller = ChargeToFullNowController(
             backend: backend,
             restoreLimit: { 80 }
         )
         controller.update(demand(percentage: 85, isCharging: true))
-        backend.restoreResult = ChargeToFullNowWriteResult(
-            succeeded: false,
-            errorMessage: "The charge limit changed.",
-            failure: .limitChanged
-        )
-        backend.restoreState = activeLimit(90)
-
-        controller.performPrimaryAction()
-        await waitUntil {
-            controller.presentation
-                == .cancelLimitChangedConfirmation(current: 90, target: 80)
-        }
-        XCTAssertEqual(backend.restoreExpectedLimits, [nil])
-
-        // Live battery ticks must not replace the explicit confirmation.
-        controller.update(demand(percentage: 86, isCharging: true))
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelLimitChangedConfirmation(current: 90, target: 80)
-        )
-
-        backend.restoreResult = .success
         backend.restoreState = activeLimit(80)
+
         controller.performPrimaryAction()
         await waitUntil {
             controller.presentation == .available
         }
 
-        XCTAssertEqual(backend.restoreTargets, [80, 80])
-        XCTAssertEqual(backend.restoreExpectedLimits, [nil, 90])
+        XCTAssertEqual(backend.restoreTargets, [80])
     }
 
     func testRestoreVerificationAcceptsADisengagedLimitAfterTheWrite() {
@@ -411,7 +368,6 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         }
 
         XCTAssertEqual(backend.restoreTargets, [80])
-        XCTAssertEqual(backend.restoreExpectedLimits, [95])
     }
 
     func testConfiguredRestoreLimitSnapsToTheStandardSteps() async {
@@ -433,9 +389,8 @@ final class ChargeToFullNowControllerTests: XCTestCase {
 
 
     func testCancelRestoreReturnsStraightToTheAction() async {
-        // The restore-limit feature no longer keeps a "limit restored" holding
-        // state: after a verified restore the action follows the live state
-        // again, so the button is available immediately.
+        // After a verified restore the action follows the live state again, so
+        // the button is available immediately.
         let backend = StubBatteryChargeController(deviceState: activeLimit(95))
         let controller = ChargeToFullNowController(
             backend: backend,
@@ -811,7 +766,7 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         XCTAssertEqual(backend.restoreTargets, [80])
     }
 
-    func testCancelUsesTheSessionSnapshotWhenStateReadFails() async {
+    func testCancelWritesTheConfiguredLimitWhenStateReadFails() async {
         let backend = StubBatteryChargeController(deviceState: .activeLimit)
         let controller = ChargeToFullNowController(backend: backend)
         controller.update(demand())
@@ -824,12 +779,6 @@ final class ChargeToFullNowControllerTests: XCTestCase {
             errorMessage: "Temporary read failure."
         )
         backend.restoreState = .activeLimit
-        controller.performPrimaryAction()
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelConfirmationRequired(limit: 80)
-        )
-        XCTAssertEqual(backend.restoreCount, 0)
         controller.performPrimaryAction()
         await waitUntil {
             controller.presentation == .available
@@ -854,14 +803,11 @@ final class ChargeToFullNowControllerTests: XCTestCase {
 
         XCTAssertTrue(controller.presentation.showsButton)
         controller.performPrimaryAction()
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelConfirmationRequired(limit: 80)
-        )
-        XCTAssertEqual(backend.restoreCount, 0)
+        await waitUntil { backend.restoreCount == 1 }
+        XCTAssertEqual(backend.restoreTargets, [80])
     }
 
-    func testCancelConfirmationUsesTheConfiguredLimitDuringReadErrors() async {
+    func testCancelWritesTheConfiguredLimitDuringReadErrors() async {
         let backend = StubBatteryChargeController(deviceState: .activeLimit)
         let controller = ChargeToFullNowController(
             backend: backend,
@@ -877,14 +823,11 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         )
 
         controller.performPrimaryAction()
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelConfirmationRequired(limit: 90)
-        )
-        XCTAssertEqual(backend.restoreCount, 0)
+        await waitUntil { backend.restoreCount == 1 }
+        XCTAssertEqual(backend.restoreTargets, [90])
     }
 
-    func testCancelDuringStaleActiveReadKeepsTheSession() async {
+    func testCancelDuringStaleActiveReadStillWrites() async {
         let store = VolatileChargeToFullNowSessionStore()
         let backend = StubBatteryChargeController(deviceState: .activeLimit)
         let controller = ChargeToFullNowController(
@@ -895,17 +838,11 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         await beginCharge(controller, backend)
         controller.performPrimaryAction()
 
-        XCTAssertNotNil(store.load())
-        XCTAssertEqual(backend.restoreCount, 0)
-        XCTAssertNotEqual(controller.presentation, .available)
-        XCTAssertTrue(controller.presentation.showsButton)
-
-        backend.deviceState = .temporaryOverride
-        backend.restoreState = .activeLimit
-        controller.performPrimaryAction()
         await waitUntil {
             controller.presentation == .available
         }
+        XCTAssertEqual(backend.restoreTargets, [80])
+        XCTAssertNil(store.load())
     }
 
     func testChargeCompletionAfterReopeningKeepsTheCancelAction() async {
@@ -941,7 +878,7 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         XCTAssertTrue(controller.presentation.showsButton)
     }
 
-    func testRestartRequiresConfirmationBeforeRestoringTheConfiguredLimit() async {
+    func testRestartRestoresTheConfiguredLimitWithoutConfirmation() async {
         let store = VolatileChargeToFullNowSessionStore(
             session: ChargeToFullNowSession(
                 originalLimit: 90,
@@ -957,13 +894,6 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         controller.update(demand(percentage: 95))
         XCTAssertEqual(controller.presentation, .chargingToFull)
 
-        controller.performPrimaryAction()
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelConfirmationRequired(limit: 90)
-        )
-        XCTAssertEqual(backend.restoreCount, 0)
-
         backend.restoreState = activeLimit(90)
         controller.performPrimaryAction()
         await waitUntil {
@@ -972,7 +902,7 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         XCTAssertEqual(backend.restoreTargets, [90])
     }
 
-    func testRestartConfirmsBeforeRestoringTheConfiguredLimit() async {
+    func testRestartWithNoRecordedOriginalLimitWritesTheConfiguredLimit() async {
         let store = VolatileChargeToFullNowSessionStore(
             session: ChargeToFullNowSession(
                 originalLimit: nil,
@@ -985,13 +915,6 @@ final class ChargeToFullNowControllerTests: XCTestCase {
             sessionStore: store
         )
         controller.update(demand())
-
-        controller.performPrimaryAction()
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelConfirmationRequired(limit: 80)
-        )
-        XCTAssertEqual(backend.restoreCount, 0)
 
         backend.restoreState = .activeLimit
         controller.performPrimaryAction()
@@ -1054,7 +977,7 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         XCTAssertNil(store.load())
     }
 
-    func testExternalManualLimitOfOneHundredRequiresConfirmation() async {
+    func testCancelWritesTheLimitEvenWhenTheSystemReportsOneHundred() async {
         let backend = StubBatteryChargeController(deviceState: .activeLimit)
         let controller = ChargeToFullNowController(backend: backend)
         controller.update(demand())
@@ -1065,14 +988,14 @@ final class ChargeToFullNowControllerTests: XCTestCase {
             chargingOverrideAllowed: false
         )
         controller.update(demand())
+        XCTAssertEqual(controller.presentation, .chargingToFull)
 
+        backend.restoreState = .activeLimit
         controller.performPrimaryAction()
-
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelConfirmationRequired(limit: 80)
-        )
-        XCTAssertEqual(backend.restoreCount, 0)
+        await waitUntil {
+            controller.presentation == .available
+        }
+        XCTAssertEqual(backend.restoreTargets, [80])
     }
 
     func testImmediateActiveLimitReadDoesNotRaceTheAcceptedOverride() async {
@@ -1329,7 +1252,7 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         controller.performPrimaryAction()
         await backend.waitUntilWriteStarts()
         backend.finishWrite(.success)
-        await waitUntil { controller.presentation == .hidden } // engage grace
+        await waitUntil { controller.presentation == .chargingToFull }
 
         // Simulate the brief pre-charge window: no override/limit reported yet.
         backend.deviceState = .nonOverridablePause
@@ -1409,7 +1332,6 @@ private final class StubBatteryChargeController: BatteryChargeControlling {
     private(set) var writeCount = 0
     private(set) var restoreCount = 0
     private(set) var restoreTargets: [Int] = []
-    private(set) var restoreExpectedLimits: [Int?] = []
     private var writeContinuation: CheckedContinuation<ChargeToFullNowWriteResult, Never>?
     private var restoreContinuation: CheckedContinuation<ChargeToFullNowWriteResult, Never>?
     private var writeStartObservers: [CheckedContinuation<Void, Never>] = []
@@ -1451,13 +1373,9 @@ private final class StubBatteryChargeController: BatteryChargeControlling {
         writeContinuation = nil
     }
 
-    func restoreChargeLimit(
-        to limit: Int,
-        expectedLimit: Int?
-    ) async -> ChargeToFullNowWriteResult {
+    func restoreChargeLimit(to limit: Int) async -> ChargeToFullNowWriteResult {
         restoreCount += 1
         restoreTargets.append(limit)
-        restoreExpectedLimits.append(expectedLimit)
         if suspendsRestore {
             return await withCheckedContinuation { continuation in
                 restoreContinuation = continuation

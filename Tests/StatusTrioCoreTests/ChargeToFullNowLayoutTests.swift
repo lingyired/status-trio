@@ -28,8 +28,6 @@ final class ChargeToFullNowLayoutTests: XCTestCase {
             .chargingToFull,
             .failed,
             .unavailable,
-            .cancelConfirmationRequired(limit: 80),
-            .cancelPending,
             .cancelling,
             .cancelFailed(reason: .rejected)
         ] {
@@ -57,11 +55,8 @@ final class ChargeToFullNowLayoutTests: XCTestCase {
                 .chargingToFull,
                 .failed,
                 .unavailable,
-                .cancelConfirmationRequired(limit: 80),
-                .cancelPending,
                 .cancelling,
-                .cancelFailed(reason: .rejected),
-                .cancelLimitChangedConfirmation(current: 90, target: 80)
+                .cancelFailed(reason: .rejected)
             ] {
                 let size = try render(presentation, language: language)
                 XCTAssertEqual(

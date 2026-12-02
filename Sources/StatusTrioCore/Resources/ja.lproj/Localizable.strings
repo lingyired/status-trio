@@ -1048,14 +1048,6 @@
 "battery.action.cancelChargeToFullNow" = "フル充電をキャンセル";
 "battery.action.cancelChargeToFullNowApplying" = "充電上限を復元中…";
 "battery.action.cancelChargeToFullNowFailed" = "充電上限を復元できませんでした。もう一度お試しください。";
-"battery.action.cancelChargeToFullNowLimitChangedFailed" = "システムの充電上限が変更されました。設定の復元上限を確認して、もう一度お試しください。";
-"battery.action.cancelChargeToFullNowLimitChangedConfirmation" = "システムの充電上限は %1$d%% です。%2$d%% に戻しますか？";
-"battery.action.cancelChargeToFullNowRestored" = "充電上限を %d%% に復元しました";
-"battery.action.cancelChargeToFullNowFallback" = "充電上限を %d%% に設定しました";
-"battery.action.cancelChargeToFullNowConfirm" = "%d%% への復元を確認";
-"battery.action.cancelChargeToFullNowConfirmFallback" = "%d%% への設定を確認";
-"battery.action.cancelChargeToFullNowConfirmation" = "システムの充電状態が変更された可能性があります。もう一度クリックして続行してください。";
-"battery.action.cancelChargeToFullNowPending" = "システムが一時的なフル充電をまだ確認できていません。少し待ってから再試行してください。";
 // AirPods system controls
 "airPods.controls" = "AirPods コントロール…";
 "airPods.adaptive" = "適応型オーディオ";
@@ -1147,7 +1139,6 @@
 "settings.battery.chargeLimit.support" = "macOS 26.4 以降を搭載した対応する Apple シリコン Mac で利用できます。macOS はバッテリー残量の精度を保つため、時折フル充電する場合があります。";
 "settings.battery.chargeLimit.checking" = "保存された充電上限を確認中…";
 "settings.battery.chargeLimit.restoreScopeHint" = "管理対象の充電上限が選択されていない場合にのみ使用されます。";
-"settings.battery.restoreLimitManagedLocked" = "「充電上限」が上限を管理しているため、この復元上限は変更できません。そこで「システム管理」を選ぶと変更できます。";
 "settings.battery.chargeLimit.preferSystemOptimization" = "macOS 標準のバッテリー最適化を優先してください。通常は固定上限より適切に充電を管理します。固定上限が本当に必要な場合のみ、このオプションを使用してください。";
 
 "settings.tab.brightness" = "明るさ";

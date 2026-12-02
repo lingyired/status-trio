@@ -12,7 +12,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `battery.bluetoothPowerControl.enabled` | 显示蓝牙开关控件 | `boolean` | — | showsBluetoothPowerControl |
 | `battery.bottomIndicatorStyle` | 电池底部指示样式 | `enumeration` | — | batteryBottomIndicatorStyle |
 | `battery.chargeToFullButton.enabled` | 显示立即充满按钮 | `boolean` | — | showsChargeToFullNowButton |
-| `battery.chargeToFullRestoreLimit` | 充满后恢复的充电上限 | `number` | — | chargeToFullRestoreLimit |
+| `battery.chargeToFullRestoreLimit` | 取消后恢复的充电上限 | `number` | — | chargeToFullRestoreLimit |
 | `battery.charging.boltHeartbeat` | 充电闪电心跳动画 | `boolean` | — | showsChargingBoltHeartbeat |
 | `battery.charging.dockEffect` | Dock 充电效果 | `boolean` | — | showsDockChargingEffect |
 | `battery.charging.menuBarEffect` | 菜单栏充电效果 | `boolean` | — | showsMenuBarChargingEffect |

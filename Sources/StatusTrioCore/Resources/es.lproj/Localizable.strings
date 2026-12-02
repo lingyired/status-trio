@@ -1048,14 +1048,6 @@
 "battery.action.cancelChargeToFullNow" = "Cancelar carga completa";
 "battery.action.cancelChargeToFullNowApplying" = "Restaurando límite de carga…";
 "battery.action.cancelChargeToFullNowFailed" = "No se pudo restaurar el límite de carga. Inténtalo de nuevo.";
-"battery.action.cancelChargeToFullNowLimitChangedFailed" = "El límite de carga del sistema cambió. Revisa el límite de restauración en Ajustes e inténtalo de nuevo.";
-"battery.action.cancelChargeToFullNowLimitChangedConfirmation" = "El límite de carga del sistema es del %1$d%%. ¿Restaurarlo al %2$d%%?";
-"battery.action.cancelChargeToFullNowRestored" = "Límite de carga restaurado al %d%%";
-"battery.action.cancelChargeToFullNowFallback" = "Límite de carga establecido en %d%%";
-"battery.action.cancelChargeToFullNowConfirm" = "Confirmar restauración al %d%%";
-"battery.action.cancelChargeToFullNowConfirmFallback" = "Confirmar ajuste al %d%%";
-"battery.action.cancelChargeToFullNowConfirmation" = "El estado de carga del sistema puede haber cambiado. Haz clic de nuevo para continuar.";
-"battery.action.cancelChargeToFullNowPending" = "El sistema aún no ha confirmado la carga completa temporal. Vuelve a intentarlo en unos segundos.";
 // AirPods system controls
 "airPods.controls" = "Controles de AirPods…";
 "airPods.adaptive" = "Audio adaptativo";
@@ -1147,7 +1139,6 @@
 "settings.battery.chargeLimit.support" = "Para Mac compatibles con chip de Apple y macOS 26.4 o posterior. macOS puede cargar por completo ocasionalmente para mantener la precisión del nivel de batería.";
 "settings.battery.chargeLimit.checking" = "Comprobando el límite de carga guardado…";
 "settings.battery.chargeLimit.restoreScopeHint" = "Solo se usa cuando no hay un límite de carga gestionado seleccionado.";
-"settings.battery.restoreLimitManagedLocked" = "«Límite de carga» controla el límite de carga, así que este límite de restauración no se puede cambiar. Elige «Gestionado por el sistema» allí para editarlo.";
 "settings.battery.chargeLimit.preferSystemOptimization" = "Es preferible usar la optimización de batería integrada en macOS. Suele gestionar la carga mejor que un límite fijo; usa esta opción solo si necesitas un límite fijo.";
 
 "settings.tab.brightness" = "Brillo";

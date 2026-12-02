@@ -1048,14 +1048,6 @@
 "battery.action.cancelChargeToFullNow" = "إلغاء الشحن الكامل";
 "battery.action.cancelChargeToFullNowApplying" = "جارٍ استعادة حد الشحن…";
 "battery.action.cancelChargeToFullNowFailed" = "تعذّر استعادة حد الشحن. حاول مرة أخرى.";
-"battery.action.cancelChargeToFullNowLimitChangedFailed" = "تغيّر حد الشحن في النظام. تحقّق من حد الاستعادة في الإعدادات وحاول مرة أخرى.";
-"battery.action.cancelChargeToFullNowLimitChangedConfirmation" = "حد الشحن في النظام هو %1$d%%. هل تريد استعادته إلى %2$d%%؟";
-"battery.action.cancelChargeToFullNowRestored" = "تمت استعادة حد الشحن إلى %d%%";
-"battery.action.cancelChargeToFullNowFallback" = "تم ضبط حد الشحن على %d%%";
-"battery.action.cancelChargeToFullNowConfirm" = "تأكيد الاستعادة إلى %d%%";
-"battery.action.cancelChargeToFullNowConfirmFallback" = "تأكيد الضبط على %d%%";
-"battery.action.cancelChargeToFullNowConfirmation" = "قد تكون حالة شحن النظام قد تغيّرت. انقر مرة أخرى للمتابعة.";
-"battery.action.cancelChargeToFullNowPending" = "لم يؤكد النظام تجاوز حد الشحن المؤقت بعد. حاول مرة أخرى بعد قليل.";
 // AirPods system controls
 "airPods.controls" = "عناصر تحكم AirPods…";
 "airPods.adaptive" = "الصوت التكيفي";
@@ -1147,7 +1139,6 @@
 "settings.battery.chargeLimit.support" = "لأجهزة Mac المدعومة المزودة بشرائح Apple وتعمل بنظام macOS 26.4 أو أحدث. قد يُكمل macOS الشحن أحيانًا للحفاظ على دقة تقدير مستوى البطارية.";
 "settings.battery.chargeLimit.checking" = "جارٍ التحقق من حد الشحن المحفوظ…";
 "settings.battery.chargeLimit.restoreScopeHint" = "يُستخدم فقط عند عدم تحديد حد شحن مُدار.";
-"settings.battery.restoreLimitManagedLocked" = "«حد الشحن» يتحكم في حد الشحن، لذلك لا يمكن تغيير حد الاستعادة هذا. اختر «بإدارة النظام» هناك لتعديله.";
 "settings.battery.chargeLimit.preferSystemOptimization" = "يُفضّل استخدام تحسين البطارية المدمج في macOS. فهو عادةً يدير الشحن بشكل أفضل من الحد الثابت؛ استخدم هذا الخيار فقط عندما تحتاج إلى حد ثابت.";
 
 "settings.tab.brightness" = "السطوع";

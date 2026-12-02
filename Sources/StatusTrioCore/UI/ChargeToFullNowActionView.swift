@@ -11,7 +11,7 @@ extension ChargeToFullNowPresentation {
 
 /// The Charge to Full Now row shared by the battery summary and the battery
 /// details page. Keeping one view guarantees both surfaces use the same label,
-/// progress, cancel confirmation, and error notices.
+/// progress, cancel action and error notices.
 struct ChargeToFullNowActionView: View {
     @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
     @EnvironmentObject private var localization: Localization
@@ -80,35 +80,11 @@ struct ChargeToFullNowActionView: View {
                 // Unavailable actions are hidden entirely (see showsActionArea);
                 // no explanatory notice is rendered.
                 EmptyView()
-            case .cancelConfirmationRequired:
+            case .cancelFailed:
                 notice(
                     localization.string(
-                        .batteryActionCancelChargeToFullNowConfirmation
-                    ),
-                    color: .secondary
-                )
-            case .cancelPending:
-                notice(
-                    localization.string(.batteryActionCancelChargeToFullNowPending),
-                    color: .secondary,
-                    showsIcon: false
-                )
-            case .cancelFailed(let reason):
-                notice(
-                    localization.string(
-                        reason == .limitChanged
-                            ? .batteryActionCancelChargeToFullNowLimitChangedFailed
-                            : .batteryActionCancelChargeToFullNowFailed
+                        .batteryActionCancelChargeToFullNowFailed
                     )
-                )
-            case .cancelLimitChangedConfirmation(let current, let target):
-                notice(
-                    localization.format(
-                        .batteryActionCancelChargeToFullNowLimitChangedConfirmation,
-                        current,
-                        target
-                    ),
-                    color: .secondary
                 )
             case .hidden,
                  .available,
@@ -121,32 +97,28 @@ struct ChargeToFullNowActionView: View {
     }
 
     private var chargingLabel: String? {
-        // Charging-to-full is now a disabled status row; the label comes from
-        // actionLabel, so no separate prefix is needed.
-        nil
+        switch presentation {
+        case .chargingToFull:
+            localization.string(.batteryActionChargeToFullNowCharging)
+        case .hidden,
+             .available,
+             .applying,
+             .failed,
+             .unavailable,
+             .cancelling,
+             .cancelFailed:
+            nil
+        }
     }
 
     private var actionLabel: String {
         switch presentation {
         case .applying:
             localization.string(.batteryActionChargeToFullNowApplying)
-        case .chargingToFull:
-            // Cancel removed: show a non-interactive charging status instead.
-            localization.string(.batteryActionChargeToFullNowCharging)
+        case .chargingToFull, .cancelFailed:
+            localization.string(.batteryActionCancelChargeToFullNow)
         case .cancelling:
             localization.string(.batteryActionCancelChargeToFullNowApplying)
-        case .cancelFailed, .cancelPending:
-            localization.string(.batteryActionCancelChargeToFullNow)
-        case .cancelConfirmationRequired(let limit):
-            localization.format(
-                .batteryActionCancelChargeToFullNowConfirm,
-                limit
-            )
-        case .cancelLimitChangedConfirmation(_, let target):
-            localization.format(
-                .batteryActionCancelChargeToFullNowConfirmFallback,
-                target
-            )
         case .hidden, .available, .failed, .unavailable:
             localization.string(.batteryActionChargeToFullNow)
         }
@@ -155,9 +127,7 @@ struct ChargeToFullNowActionView: View {
     /// Mirrors the button's disabled state so the hover sheen only appears on
     /// a button the user can actually press.
     private var isActionEnabled: Bool {
-        !(presentation.isApplying
-            || presentation.isCancelling
-            || presentation == .chargingToFull)
+        !(presentation.isApplying || presentation.isCancelling)
     }
 
     private var showsBolt: Bool {
@@ -168,11 +138,8 @@ struct ChargeToFullNowActionView: View {
              .applying,
              .chargingToFull,
              .unavailable,
-             .cancelConfirmationRequired,
-             .cancelPending,
              .cancelling,
-             .cancelFailed,
-             .cancelLimitChangedConfirmation:
+             .cancelFailed:
             false
         }
     }

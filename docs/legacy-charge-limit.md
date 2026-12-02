@@ -106,7 +106,10 @@ touching PowerUI stays untouched for macOS 26.4+. Legacy limiting uses a
 **separate session type and store** so the two never write the same keys or
 disrupt each other's cancellation semantics. Note: after merging main on
 2026-11-23 the earlier PR #207 managed-native cap UI was removed, because main
-turned that restore-limit feature off and keeps the system's own limit.
+turned that restore-limit feature off and keeps the system's own limit. A
+later follow-up re-added a simplified cancel for macOS 26+: the user picks an
+80–95% target in Settings and Cancel writes it back directly. The legacy
+13–15 limiter below keeps its own helper-owned cancel path.
 
 ### Recorded sleep / quit behaviour (decided in this spec, before writes)
 

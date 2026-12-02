@@ -49,7 +49,6 @@ struct ChargeToFullNowDeviceState: Equatable, Sendable {
 
 enum ChargeToFullNowFailure: Equatable, Sendable {
     case unsupportedLimit
-    case limitChanged
     case unavailable
     case verificationFailed
     case rejected
@@ -76,22 +75,14 @@ protocol BatteryChargeControlling: AnyObject {
     var capability: ChargeToFullNowCapability { get }
     func readState() -> ChargeToFullNowDeviceState
     func chargeToFullNow() async -> ChargeToFullNowWriteResult
-    /// `expectedLimit` is the sub-100 limit recorded for the running session,
-    /// or `nil` when no session recorded one. A cancel can read an intermediate
-    /// sub-100 limit that differs from the target (for example the original
-    /// limit is still active); when it equals `expectedLimit`, one setting
-    /// write is still allowed.
-    func restoreChargeLimit(
-        to limit: Int,
-        expectedLimit: Int?
-    ) async -> ChargeToFullNowWriteResult
+    /// Cancelling writes the user's configured limit back explicitly. The
+    /// current system limit is not a precondition: the temporary override may
+    /// leave 100% or an intermediate value behind.
+    func restoreChargeLimit(to limit: Int) async -> ChargeToFullNowWriteResult
 }
 
 extension BatteryChargeControlling {
-    func restoreChargeLimit(
-        to limit: Int,
-        expectedLimit: Int?
-    ) async -> ChargeToFullNowWriteResult {
+    func restoreChargeLimit(to limit: Int) async -> ChargeToFullNowWriteResult {
         .failure
     }
 }
@@ -160,10 +151,7 @@ final class PowerUIChargeController: BatteryChargeControlling {
         )
     }
 
-    func restoreChargeLimit(
-        to limit: Int,
-        expectedLimit: Int?
-    ) async -> ChargeToFullNowWriteResult {
+    func restoreChargeLimit(to limit: Int) async -> ChargeToFullNowWriteResult {
         guard capability.isAvailable else {
             return ChargeToFullNowWriteResult(
                 succeeded: false,
@@ -171,10 +159,7 @@ final class PowerUIChargeController: BatteryChargeControlling {
                 failure: .unavailable
             )
         }
-        let result = bridge.restoreChargeLimit(
-            limit,
-            expectedLimit: expectedLimit ?? 0
-        )
+        let result = bridge.restoreChargeLimit(limit)
         return ChargeToFullNowWriteResult(
             succeeded: result.didSucceed,
             errorMessage: result.didSucceed ? nil : result.errorMessage,
@@ -188,8 +173,6 @@ final class PowerUIChargeController: BatteryChargeControlling {
         switch failure {
         case .unsupportedLimit:
             return .unsupportedLimit
-        case .limitChanged:
-            return .limitChanged
         case .unavailable:
             return .unavailable
         case .verificationFailed:

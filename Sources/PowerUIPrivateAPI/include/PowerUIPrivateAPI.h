@@ -34,7 +34,6 @@ typedef NS_ENUM(NSInteger, STPowerUIChargeAvailabilityReason) {
 typedef NS_ENUM(NSInteger, STPowerUIChargeWriteFailure) {
     STPowerUIChargeWriteFailureNone = 0,
     STPowerUIChargeWriteFailureUnsupportedLimit,
-    STPowerUIChargeWriteFailureLimitChanged,
     STPowerUIChargeWriteFailureUnavailable,
     STPowerUIChargeWriteFailureVerificationFailed,
     STPowerUIChargeWriteFailureRejected
@@ -57,19 +56,10 @@ typedef NS_ENUM(NSInteger, STPowerUIChargeWriteFailure) {
 /// reports the current charge pause is overridable (for example Optimized
 /// Battery Charging paused at ~80% with the charge limit at 100%).
 - (STPowerUIChargeWriteResult *)chargeToFullNow;
-/// Restores the charge limit to `limit` (80...99), using
-/// `setMCLLimit:error:` only when required.
-///
-/// `expectedLimit` is the sub-100 limit this app last recorded for the running
-/// charge-to-full session, or `0` when no session recorded one. A cancel can
-/// observe an intermediate sub-100 limit that differs from the target: the
-/// session's original limit may still be active, and PowerUI may report the
-/// limit it persisted for the system. A value equal to `expectedLimit` is that
-/// intermediate state and may be replaced by one bounded `setMCLLimit:`
-/// fallback. A sub-100 limit that is neither the target nor the expected limit
-/// is treated as an external change and is rejected without writing.
-- (STPowerUIChargeWriteResult *)restoreChargeLimit:(NSInteger)limit
-                                    expectedLimit:(NSInteger)expectedLimit;
+/// Restores the charge limit to `limit` (80...95), using `setMCLLimit:error:`
+/// only when the saved limit differs from the target. The current persisted
+/// limit is not a precondition: cancelling always applies the configured value.
+- (STPowerUIChargeWriteResult *)restoreChargeLimit:(NSInteger)limit;
 @end
 
 NS_ASSUME_NONNULL_END

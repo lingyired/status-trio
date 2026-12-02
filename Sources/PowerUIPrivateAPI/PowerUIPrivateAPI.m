@@ -289,11 +289,7 @@ static STPowerUIChargeState *STReadState(
 }
 
 static BOOL STIsRestorableChargeLimit(NSInteger limit) {
-    return limit >= 80 && limit < 100;
-}
-
-static BOOL STIsSub100ChargeLimit(NSInteger limit) {
-    return limit >= 80 && limit < 100;
+    return limit >= 80 && limit <= 95;
 }
 
 // A set call can leave MCL briefly disengaged or primed while the new limit
@@ -309,13 +305,13 @@ static BOOL STIsRestoredChargeLimit(
         && state.mclLimit == limit;
 }
 
-// `expectedLimit` is the sub-100 limit recorded for the running session, or 0
-// when no session recorded one. A limit that matches it is the system's own
-// restore step, not an external change.
+// Cancelling writes the user's configured limit back explicitly. The current
+// persisted limit is deliberately not a precondition: the temporary override
+// can leave 100%, the system's saved value, or another intermediate value
+// behind, and the user chose this target in Settings.
 static STPowerUIChargeWriteResult *STRestoreChargeLimit(
     id<STPowerUIChargeClient> client,
-    NSInteger limit,
-    NSInteger expectedLimit
+    NSInteger limit
 ) {
     @try {
         if (![client isMCLSupported] || !STIsRestorableChargeLimit(limit)) {
@@ -324,8 +320,6 @@ static STPowerUIChargeWriteResult *STRestoreChargeLimit(
                           failure:STPowerUIChargeWriteFailureUnsupportedLimit
                      errorMessage:@"The requested charge limit is not supported."];
         }
-
-        BOOL hasExpectedLimit = STIsSub100ChargeLimit(expectedLimit);
 
         STPowerUIChargeState *before = STReadState(client, NULL);
         BOOL supported = before.availableChargeLimits.count > 0
@@ -337,20 +331,6 @@ static STPowerUIChargeWriteResult *STRestoreChargeLimit(
                           failure:STPowerUIChargeWriteFailureUnsupportedLimit
                      errorMessage:@"The requested charge limit is not supported."];
         }
-
-        // Revalidate at the write boundary. A sub-100 limit that is neither our
-        // target nor the limit this session started from belongs to the user or
-        // another app. While no session recorded one, a temporary override
-        // (raw 3) still owns the persisted limit, so cancelling may proceed.
-        if (STIsSub100ChargeLimit(before.mclLimit)
-            && before.mclLimit != limit
-            && !(hasExpectedLimit && before.mclLimit == expectedLimit)
-            && !(!hasExpectedLimit && before.mclEnabledRawValue == 3)) {
-            return [[STPowerUIChargeWriteResult alloc]
-                initWithSucceeded:NO
-                          failure:STPowerUIChargeWriteFailureLimitChanged
-                     errorMessage:@"The charge limit changed. Open the panel and try again."];
-        }
         if (STIsRestoredChargeLimit(before, limit)) {
             return [[STPowerUIChargeWriteResult alloc]
                 initWithSucceeded:YES
@@ -358,8 +338,9 @@ static STPowerUIChargeWriteResult *STRestoreChargeLimit(
                      errorMessage:nil];
         }
 
-        // Always try the non-setting operation first, including when the
-        // original value could only be recovered from the accepted session.
+        // Always try the non-setting operation first. It ends a temporary
+        // override and restores PowerUI's saved limit; the target is applied
+        // below when that saved limit differs.
         NSError *writeError = nil;
         BOOL wrote = [client enableMCL:&writeError];
         if (!wrote || writeError != nil) {
@@ -390,26 +371,6 @@ static STPowerUIChargeWriteResult *STRestoreChargeLimit(
                 initWithSucceeded:YES
                           failure:STPowerUIChargeWriteFailureNone
                      errorMessage:nil];
-        }
-        // enableMCL: restores the system's persisted limit before our target is
-        // applied. That intermediate value is expected; any other sub-100 limit
-        // recorded for the session is an external change and stops the write.
-        if (STIsSub100ChargeLimit(after.mclLimit)
-            && after.mclLimit != limit
-            && (!hasExpectedLimit || after.mclLimit != expectedLimit)) {
-            return [[STPowerUIChargeWriteResult alloc]
-                initWithSucceeded:NO
-                          failure:STPowerUIChargeWriteFailureLimitChanged
-                     errorMessage:@"The charge limit changed. Open the panel and try again."];
-        }
-        if (after.mclEnabledRawValue != 0
-            && after.mclEnabledRawValue != 1
-            && after.mclEnabledRawValue != 2
-            && after.mclEnabledRawValue != 3) {
-            return [[STPowerUIChargeWriteResult alloc]
-                initWithSucceeded:NO
-                          failure:STPowerUIChargeWriteFailureLimitChanged
-                     errorMessage:@"The charge limit changed. Open the panel and try again."];
         }
 
         // One bounded fallback, never a retry loop. A successful API return
@@ -691,8 +652,7 @@ static STPowerUIChargeWriteResult *STRestoreChargeLimit(
              errorMessage:errorMessage ?: (wrote ? nil : @"PowerUI rejected the request.")];
 }
 
-- (STPowerUIChargeWriteResult *)restoreChargeLimit:(NSInteger)limit
-                                    expectedLimit:(NSInteger)expectedLimit {
+- (STPowerUIChargeWriteResult *)restoreChargeLimit:(NSInteger)limit {
     if (!STIsRestorableChargeLimit(limit)) {
         return [[STPowerUIChargeWriteResult alloc]
             initWithSucceeded:NO
@@ -717,7 +677,7 @@ static STPowerUIChargeWriteResult *STRestoreChargeLimit(
     }
 
     STPowerUIChargeWriteResult *result =
-        STRestoreChargeLimit(client, limit, expectedLimit);
+        STRestoreChargeLimit(client, limit);
     STReleaseIfNeeded(client);
     return result;
 }

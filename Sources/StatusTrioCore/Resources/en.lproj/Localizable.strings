@@ -1047,14 +1047,6 @@
 "battery.action.cancelChargeToFullNow" = "Cancel Charge to Full";
 "battery.action.cancelChargeToFullNowApplying" = "Restoring Charge Limit…";
 "battery.action.cancelChargeToFullNowFailed" = "Couldn’t restore the charge limit. Try again.";
-"battery.action.cancelChargeToFullNowLimitChangedFailed" = "The system charge limit changed. Check the restore limit in Settings and try again.";
-"battery.action.cancelChargeToFullNowLimitChangedConfirmation" = "The system charge limit is %1$d%%. Restore it to %2$d%%?";
-"battery.action.cancelChargeToFullNowRestored" = "Charge limit restored to %d%%";
-"battery.action.cancelChargeToFullNowFallback" = "Charge limit set to %d%%";
-"battery.action.cancelChargeToFullNowConfirm" = "Confirm Restore to %d%%";
-"battery.action.cancelChargeToFullNowConfirmFallback" = "Confirm Set to %d%%";
-"battery.action.cancelChargeToFullNowConfirmation" = "The system charge state may have changed. Click again to continue.";
-"battery.action.cancelChargeToFullNowPending" = "The system has not confirmed the temporary override yet. Try again shortly.";
 // AirPods system controls
 "airPods.controls" = "AirPods Controls…";
 "airPods.adaptive" = "Adaptive Audio";
@@ -1146,7 +1138,6 @@
 "settings.battery.chargeLimit.support" = "For supported Apple silicon Macs with macOS 26.4 or later. macOS may occasionally charge to full to maintain battery accuracy.";
 "settings.battery.chargeLimit.checking" = "Checking the saved charge limit…";
 "settings.battery.chargeLimit.restoreScopeHint" = "Only used when no managed charge limit is selected.";
-"settings.battery.restoreLimitManagedLocked" = "“Charge Limit” is controlling the charge ceiling, so this restore limit can't be changed. Choose “System Managed” there to edit it.";
 "settings.battery.chargeLimit.preferSystemOptimization" = "Prefer the battery optimization built into macOS. It usually manages charging better than a fixed cap; use this option only when you need a fixed limit.";
 
 "settings.tab.brightness" = "Brightness";

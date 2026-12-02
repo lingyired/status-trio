@@ -78,8 +78,9 @@ final class SettingsStore: ObservableObject {
     /// usable fraction of the circle instead of a hairline at 1%.
     static let batteryFullThresholdRange: ClosedRange<Double> = 50...100
     static let defaultBatteryFullThreshold: Double = Double(BatteryIconOptions.defaultFullThreshold)
-    /// The charge limit restored when the user cancels Charge to Full Now.
-    /// 100 means "no limit", so cancelling re-enables normal charging to 100%.
+    /// The charge limit the user cancels Charge to Full Now back to.
+    /// macOS does not report the pre-override limit while its temporary
+    /// override runs, so cancelling writes this explicit value back.
     static let chargeToFullRestoreLimitRange: ClosedRange<Double> = 80...95
     static let defaultChargeToFullRestoreLimit: Double = 95
     static let chargeToFullRestoreLimitDefaultsKey = "chargeToFullRestoreLimit"
@@ -929,11 +930,10 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// The charge limit restored when the user cancels Charge to Full Now.
+    /// The charge limit the user cancels Charge to Full Now back to.
     ///
     /// macOS removes the persisted limit while its own temporary override runs,
-    /// so an explicit setting is more reliable than guessing the old value.
-    /// 100 means "no limit": cancelling simply resumes normal charging to 100%.
+    /// so cancelling writes this explicit value back instead of guessing.
     @Published var chargeToFullRestoreLimit: Double {
         didSet {
             let clamped = Self.clampedChargeToFullRestoreLimit(

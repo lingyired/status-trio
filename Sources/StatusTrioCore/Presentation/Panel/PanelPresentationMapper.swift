@@ -402,10 +402,7 @@ enum PanelPresentationMapper {
                  .available,
                  .failed,
                  .unavailable,
-                 .cancelConfirmationRequired,
-                 .cancelPending,
-                 .cancelFailed,
-                 .cancelLimitChangedConfirmation:
+                 .cancelFailed:
                 break
             }
         }

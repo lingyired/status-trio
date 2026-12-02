@@ -18,11 +18,12 @@ physical unplug/replug cycle; the native UI showed the same result. The user
 manually restored the limit to `80`.
 
 The user reviewed that evidence and explicitly chose to replicate the native
-button's behavior, including its lack of automatic recovery. Status Trio stores
-the operation session and offers an explicit "Cancel Charge to Full" action.
-With System Managed selected, this action does not restore the limit
-automatically or watch the battery in the background. Neither mode adds a
-periodic charging task.
+button's behavior, including its lack of automatic recovery. Status Trio offers
+an explicit "Cancel Charge to Full" action. The cancel target is the user's
+own "取消后恢复的充电上限" setting (80–95%), not a value read back from the
+system. Clicking Cancel writes that value directly; there is no ownership,
+session, intermediate-limit or confirmation gate. Neither the action nor the
+cancel path adds a periodic charging task.
 
 Two follow-ups were requested on October 31, 2026:
 
@@ -32,17 +33,16 @@ Two follow-ups were requested on October 31, 2026:
   charged, or unplugged it hides the row.
 - The October 31 re-check showed that `powerd` empties the persisted `policies`
   array while the native override runs, so there is no reliable limit to read
-  back. Cancel therefore restores an explicit setting, "Restore Limit After
-  Cancelling" (80–95%). Its first-run default is the limit macOS currently
-  enforces, or 95% when the system has no readable limit; the settings row
-  can refill it from the system on demand. 100% ("no limit") is not a restore
-  target: a stored 100% from an older build migrates to the system limit (or
-  95%) on load.
-- A successful cancellation no longer bounces straight back to the button. The
-  row keeps a "Charge limit restored" status while the system charges toward
-  the restored limit, and the button returns once the battery reaches that
-  limit, charging stops early, or the override ends. This removes the repeated
-  charge/cancel loop when the restored limit is still above the current charge.
+  back. Cancel therefore restores an explicit setting, "取消后恢复的充电上限"
+  (80–95%). The user sets this value in Settings → Battery; the row is shown
+  when the Charge to Full Now button is enabled. A stored 100% from an older
+  build migrates to the range default on load.
+- Cancelling writes the configured value even when the system currently reports
+  a different sub-100% limit or a failed read. The earlier "limit changed"
+  confirmation and the "session original limit" checks were removed: the user
+  explicitly chose the restore target, so the action applies it directly.
+- After a successful restore the row follows the live state again (available,
+  hidden, or failed).
 
 Research started October 27, 2026; regression verification continued October 28,
 2026, Asia/Shanghai. Both authorized write experiments ran on October 28, 2026.
@@ -452,8 +452,9 @@ separately opted-in managed policy also writes at documented lifecycle events:
 3. Only if that successful call leaves a verifiable non-target state does
    `setMCLLimit:error:` apply the validated target. Do not call `enableMCL:`
    afterwards: PowerUI reapplies its saved pre-override limit on each enable
-   (observed 90% -> 80% on macOS 27.2). A newly observed sub-100 limit that is
-   neither the target nor the expected session limit stops the fallback.
+   (observed 90% -> 80% on macOS 27.2). Any value left after the enable step is
+   replaced with the configured target; the current limit is not a
+   precondition.
 4. The bridge re-reads PowerUI and reports success only when the limit is active
    at the requested value.
 
@@ -483,8 +484,8 @@ limit (`80`, `85`, `90`, `95`); record the exact OS build and Mac model.
    the baseline before clicking its home-panel Charge to Full Now button.
 2. Click Charge to Full Now manually. Reopen the panel if needed; record
    whether the stored MCL limit still equals the baseline or becomes `100`.
-3. Click Cancel Charge to Full manually. If confirmation is shown, verify the
-   displayed target before the second click.
+3. Click Cancel Charge to Full manually. It writes the configured target on the
+   first click; no confirmation is shown.
 4. Record the enabled state and stored limit after `enableMCL:`, and after
    `setMCLLimit:error:` if fallback was needed. Compare the final value with
    System Settings and the actual charging state. Do not add another
@@ -493,8 +494,8 @@ limit (`80`, `85`, `90`, `95`); record the exact OS build and Mac model.
    or primed while the stored limit already equals the target; that counts as
    restored. A single invalid read is re-read once, because a transient read
    failure must not turn a completed write into a reported failure.
-5. Test one external limit change and one application relaunch. The external
-   valid limit must survive; the relaunched session must require confirmation.
+5. Test one external limit change and one application relaunch. Both cancels
+   must write the configured target directly.
 
 | Stage | MCL enabled raw | Stored MCL limit | Battery % / charging | System Settings limit |
 | --- | --- | --- | --- | --- |

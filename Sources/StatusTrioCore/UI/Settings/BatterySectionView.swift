@@ -118,7 +118,7 @@ struct BatterySectionView: View {
     }
 
     /// "Charging" subtopic: the temporary full-charge action, its restore-limit
-    /// control, and the note when the system charge limit cannot be read.
+    /// control, and the explanatory note.
     private var chargeManagementGroup: some View {
         SettingsGroup(localization.string(.settingsBatteryGroupCharging)) {
             chargeManagementContent
@@ -151,30 +151,13 @@ struct BatterySectionView: View {
                 .padding(.horizontal, SettingsMetrics.rowPaddingH)
                 .padding(.bottom, 8)
         }
-        SettingsHintRow(
-            text: localization.string(.settingsBatteryChargeToFullNowOptimizedNote)
-        )
-        // Restore-limit feature turned off for now: the "Restore Limit After
-        // Cancelling" row and its "cannot read the charge limit" note are
-        // commented out because the system does not report a usable limit.
-        // if chargeToFullNow?.isSettingAvailable == true {
-        //     chargeToFullNowContent
-        // }
-        // systemChargeLimitUnavailableNote
-    }
 
-
-    // Commented out with the restore-limit feature (see chargeManagementContent).
-    #if false
-    @ViewBuilder
-    private var chargeToFullNowContent: some View {
-        if let chargeToFullNow, chargeToFullNow.isSettingAvailable {
+        if store.showsChargeToFullNowButton {
             SettingsDivider()
 
-            // macOS removes the persisted charge limit while the native
-            // override runs, so the cancel target is an explicit setting
-            // rather than a guess. The link fills it in from the system
-            // once; afterwards it stays a plain editable value.
+            // Cancelling writes this value back explicitly. macOS removes the
+            // persisted charge limit while its temporary override runs, so the
+            // user chooses the restore target instead of the app guessing it.
             SettingsRow(
                 "arrow.uturn.backward.circle",
                 tint: .green,
@@ -182,15 +165,6 @@ struct BatterySectionView: View {
                 subtitle: localization.string(
                     .settingsBatteryRestoreLimitDescription
                 ),
-                subtitleLink: Text(
-                    localization.string(
-                        .settingsBatteryFullThresholdUseChargeLimit
-                    )
-                )
-                .foregroundColor(Color.accentColor),
-                subtitleLinkAction: {
-                    store.applySystemChargeToFullRestoreLimit()
-                },
                 trailing: {
                     HStack(spacing: 8) {
                         Slider(
@@ -221,26 +195,11 @@ struct BatterySectionView: View {
                 }
             )
         }
-    }
 
-
-    @ViewBuilder
-    private var systemChargeLimitUnavailableNote: some View {
-        if !store.canReadSystemChargeLimit {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(.secondary)
-                Text(localization.string(
-                    .settingsBatteryFullThresholdSystemUnavailable
-                ))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, SettingsMetrics.rowPaddingH)
-            .padding(.bottom, 6)
-        }
+        SettingsHintRow(
+            text: localization.string(.settingsBatteryChargeToFullNowOptimizedNote)
+        )
     }
-    #endif
 
     /// The privileged power-mode control and the low-battery automation.
     private var powerModesGroup: some View {
