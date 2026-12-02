@@ -328,6 +328,46 @@ final class BluetoothDeviceController: ObservableObject {
     @Published private(set) var availability: BluetoothAvailability = .idle
     @Published private(set) var batteryLevels: [String: BluetoothBatteryLevel] = [:]
     @Published private(set) var batteryLevelsUpdatedAt: Date?
+    /// The last successfully read levels, kept only in memory for this process.
+    ///
+    /// Reopening the panel publishes these at once while the fresh read runs, so
+    /// the rows do not read as empty for the second or two `system_profiler`
+    /// needs. The cache is bounded by `batteryLevelCacheLifetime` (levels drift
+    /// slowly, but a level hours old would be a lie) and never written to disk:
+    /// device addresses and levels stay out of `UserDefaults`. Published levels
+    /// are still cleared when the claim is released; only this copy survives.
+    private(set) var cachedBatteryLevels: [String: BluetoothBatteryLevel] = [:]
+    private(set) var cachedBatteryLevelsReadAt: Date?
+    /// A reopened panel draws cached levels only while they are this young. The
+    /// fresh read that starts at the same moment replaces them, so the window
+    /// bounds how long a stale level can stand in — not how long it is shown.
+    /// Levels drift slowly, and half an hour keeps a level from another state of
+    /// use (case charging in a bag, say) from being presented as current one.
+    static let defaultBatteryLevelCacheLifetime: TimeInterval = 30 * 60
+    private let batteryLevelCacheLifetime: TimeInterval
+    /// Opening the panel right after a background refresh already has the level
+    /// the system would report, so a demand-driven read inside this window is
+    /// skipped. It is shorter than the safety-net poll (120 s), which is what
+    /// keeps a skipped read from delaying a level that actually changed: the
+    /// system's own notifications and the safety net still read on their own.
+    static let defaultBatteryReadThrottle: TimeInterval = 30
+    private let batteryReadThrottle: TimeInterval
+    /// When the last level read completed and which connected devices it
+    /// described. A demand inside the throttle window is skipped only while both
+    /// still match what is on screen: a device that joined or left is something
+    /// that read cannot vouch for.
+    private var lastBatteryReadCompletedAt: Date?
+    private var lastBatteryReadConnectedAddresses: Set<String> = []
+    /// Whether that read ran with the summary surface on screen. The summary is
+    /// what asks the second source for charging state, so a read taken without
+    /// it cannot stand in for one that needs it.
+    private var lastBatteryReadCoveredSummarySurface = false
+    /// Set by a system change or an explicit refresh so the next read happens
+    /// even inside the throttle window.
+    private var forcesNextBatteryRead = false
+    /// The clock the cache ages against. Injected so a test can age it without
+    /// waiting.
+    private let now: @Sendable () -> Date
     @Published private(set) var nearbyBatteryDevices: [NearbyBluetoothBatteryDevice] = []
     /// Whether the last level read failed outright.
     ///
@@ -550,6 +590,9 @@ final class BluetoothDeviceController: ObservableObject {
             try await Task.sleep(for: $0)
         },
         nearbyBatteryScanner: (any BluetoothLEBatteryScanning)? = nil,
+        batteryLevelCacheLifetime: TimeInterval = BluetoothDeviceController.defaultBatteryLevelCacheLifetime,
+        batteryReadThrottle: TimeInterval = BluetoothDeviceController.defaultBatteryReadThrottle,
+        now: @escaping @Sendable () -> Date = Date.init,
     ) {
         self.worker = worker
         self.appleBluetoothAudioDiagnosticReporter = appleBluetoothAudioDiagnosticReporter
@@ -561,6 +604,9 @@ final class BluetoothDeviceController: ObservableObject {
         self.workspaceNotificationCenter = workspaceNotificationCenter
         self.safetyNetInterval = safetyNetInterval
         self.safetyNetSleep = safetyNetSleep
+        self.batteryLevelCacheLifetime = batteryLevelCacheLifetime
+        self.batteryReadThrottle = batteryReadThrottle
+        self.now = now
         // The default bag reaches the same centers the controller was given, so
         // an injected `NotificationCenter` keeps driving the controller.
         self.systemObservers = systemObservers ?? SystemEventObserverBag(
@@ -749,6 +795,7 @@ final class BluetoothDeviceController: ObservableObject {
         stopNearbyBatteryScanner(clearResults: true)
         batteryLevelRequests.removeAll()
         backgroundBatteryLevelRequests.removeAll()
+        forcesNextBatteryRead = false
         updateBatteryLevelRequests()
         stopAccessoryBatteryEvents()
         stopPeriodicRefresh()
@@ -818,6 +865,7 @@ final class BluetoothDeviceController: ObservableObject {
     /// actually succeeds, so last-known devices are never painted as live.
     func retryDeviceReadAfterFailure() {
         guard isActive, availability == .failed else { return }
+        forcesNextBatteryRead = true
         performDeviceRefresh(isSafetyNet: false)
     }
 
@@ -881,14 +929,17 @@ final class BluetoothDeviceController: ObservableObject {
                 case .poweredOff:
                     self.availability = .poweredOff
                     self.clearBatteryLevels()
+                    self.invalidateBatteryLevelCache()
                     self.stopPeriodicRefresh()
                 case .unavailable:
                     self.availability = .unavailable
                     self.clearBatteryLevels()
+                    self.invalidateBatteryLevelCache()
                     self.stopPeriodicRefresh()
                 case .failed:
                     self.availability = .failed
                     self.clearBatteryLevels()
+                    self.invalidateBatteryLevelCache()
                     // No poll can succeed while the read is failing, so the
                     // connection-event registration goes with it: otherwise the
                     // controller would hold a live event registration with no
@@ -907,6 +958,8 @@ final class BluetoothDeviceController: ObservableObject {
     /// asks the Nearby scanner for a new bounded scan when its surface is active.
     /// The ordinary safety-net `refresh()` path never reaches CoreBluetooth.
     func refreshFromUser() {
+        // The user asked: never answer with the throttle window.
+        forcesNextBatteryRead = true
         if availability == .failed {
             // A failed read blocks the ordinary `.available`-only `refresh()`;
             // the user explicitly asking is the one signal allowed to retry it.
@@ -1149,6 +1202,9 @@ final class BluetoothDeviceController: ObservableObject {
         // surface is actually showing levels.
         updateAccessoryBatteryEvents()
         if enabled {
+            // Paint the last read at once, then read fresh: the claim exists
+            // again, so this is the one moment a cached level may stand in.
+            restoreCachedBatteryLevelsIfFresh()
             refreshBatteryLevels()
         }
     }
@@ -1238,6 +1294,7 @@ final class BluetoothDeviceController: ObservableObject {
             hasLoadedDevices = false
             clearDeviceActions()
             clearBatteryLevels()
+            invalidateBatteryLevelCache()
             stopPeriodicRefresh()
             stopNearbyBatteryScanner(clearResults: true)
         }
@@ -1251,6 +1308,8 @@ final class BluetoothDeviceController: ObservableObject {
         // generation instead of refreshing a level for a device that may have
         // just left.
         guard deviceSnapshotGeneration == connectionGeneration else { return }
+        guard !isBatteryReadThrottled else { return }
+        forcesNextBatteryRead = false
         let request = batteryRequestGate.advance()
         batteryReader.read { [weak self] levels in
             Task { @MainActor [weak self] in
@@ -1267,8 +1326,16 @@ final class BluetoothDeviceController: ObservableObject {
                 let connectedLevels = levels.map { self.connectedBatteryLevels($0) }
                 self.batteryLevelsReadFailed = levels == nil
                 self.batteryLevels = connectedLevels ?? [:]
-                self.batteryLevelsUpdatedAt = levels == nil ? nil : Date()
+                self.batteryLevelsUpdatedAt = levels == nil ? nil : self.now()
                 self.hasCompletedBatteryRead = true
+                if levels == nil {
+                    // A failed read proves the cache is not what the system
+                    // currently reports, so it must not be drawn on the next open.
+                    self.invalidateBatteryLevelCache()
+                } else {
+                    self.recordBatteryLevelCache(connectedLevels)
+                    self.recordBatteryReadCompletion()
+                }
                 // The primary source is published first and on its own. The
                 // second source is an addition to it, never a precondition for
                 // it, so a read that never answers cannot hold the list back.
@@ -1336,7 +1403,10 @@ final class BluetoothDeviceController: ObservableObject {
                 if !merged.isEmpty {
                     // The merged values were observed by the accessory read,
                     // even when the primary report failed and supplied no date.
-                    self.batteryLevelsUpdatedAt = Date()
+                    self.batteryLevelsUpdatedAt = self.now()
+                    // The merge can be the only level a row gets, and it also
+                    // carries the charging flags, so the cache has to follow it.
+                    self.recordBatteryLevelCache(merged)
                 }
                 // The report's failure is cleared exactly when the second source
                 // gave the list something to show. A failed report that still
@@ -1355,6 +1425,96 @@ final class BluetoothDeviceController: ObservableObject {
         batteryLevels = [:]
         batteryLevelsUpdatedAt = nil
         hasCompletedBatteryRead = false
+    }
+
+    /// Remembers a completed read so the next claim can paint it before the
+    /// fresh one lands. A report that carried no level for a connected device
+    /// (an empty dictionary) is not a reading worth remembering: it would only
+    /// make the next open read as "no battery" rather than "still loading".
+    private func recordBatteryLevelCache(_ levels: [String: BluetoothBatteryLevel]?) {
+        guard let levels, !levels.isEmpty else { return }
+        cachedBatteryLevels = levels
+        cachedBatteryLevelsReadAt = now()
+    }
+
+    /// Publishes the last read while its fresh replacement is in flight.
+    ///
+    /// The filter runs against the rows the panel is about to draw: right after
+    /// reopening `devices` is empty and the cached rows stand in, so levels for
+    /// devices that are no longer connected are dropped by the same rule the
+    /// fresh read will apply. `hasCompletedBatteryRead` is set so the row keeps
+    /// its two-line height instead of showing a loading placeholder under a
+    /// level that is already on screen.
+    private func restoreCachedBatteryLevelsIfFresh() {
+        // A surface that still shows a published level outranks the cache: the
+        // cache only stands in for the window in which the rows read empty.
+        guard batteryLevels.isEmpty,
+              let readAt = cachedBatteryLevelsReadAt,
+              now().timeIntervalSince(readAt) <= batteryLevelCacheLifetime,
+              !cachedBatteryLevels.isEmpty else { return }
+        // A radio that is known to be unreachable corroborates nothing; only the
+        // states the panel is still waiting on can take a cached level.
+        switch availability {
+        case .idle, .initializing, .available:
+            break
+        case .authorizationNotDetermined, .authorizationDenied, .authorizationRestricted,
+             .poweredOff, .unavailable, .failed:
+            return
+        }
+        let reference = devices.isEmpty ? cachedDevices : devices
+        let connected = Set(reference.filter(\.isConnected).map {
+            BluetoothBatteryReader.normalizedAddress($0.id)
+        })
+        let levels = cachedBatteryLevels.filter {
+            connected.contains(BluetoothBatteryReader.normalizedAddress($0.key))
+        }
+        guard !levels.isEmpty else { return }
+        // The published readers were cleared with the released claim, so the
+        // cache only becomes current again together with the claim.
+        batteryLevels = levels
+        batteryLevelsUpdatedAt = readAt
+        hasCompletedBatteryRead = true
+        batteryLevelsReadFailed = false
+    }
+
+    /// Whether a read now would only repeat a report that a read moments ago
+    /// already described. Only demand-driven reads are subject to it: every call
+    /// site that responds to a system change or an explicit refresh sets
+    /// `forcesNextBatteryRead` first.
+    private var isBatteryReadThrottled: Bool {
+        guard !forcesNextBatteryRead,
+              !batteryLevels.isEmpty,
+              let readAt = lastBatteryReadCompletedAt,
+              now().timeIntervalSince(readAt) < batteryReadThrottle else { return false }
+        // A summary surface that just appeared needs the second source's charging
+        // state, which a read taken with no summary on screen never asked for.
+        guard lastBatteryReadCoveredSummarySurface || !hasBluetoothSummarySurface else { return false }
+        return connectedAddressesForRead == lastBatteryReadConnectedAddresses
+    }
+
+    /// The connected set a read started now would describe. Right after a
+    /// reopen `devices` is still empty and the cached rows stand in, so the
+    /// comparison follows the same rule the published levels do.
+    private var connectedAddressesForRead: Set<String> {
+        let reference = devices.isEmpty ? cachedDevices : devices
+        return Set(reference.filter(\.isConnected).map {
+            BluetoothBatteryReader.normalizedAddress($0.id)
+        })
+    }
+
+    private func recordBatteryReadCompletion() {
+        lastBatteryReadCompletedAt = now()
+        lastBatteryReadConnectedAddresses = connectedAddressesForRead
+        lastBatteryReadCoveredSummarySurface = hasBluetoothSummarySurface
+    }
+
+    /// Drops the cached levels when something known to change them happened:
+    /// the radio went away, a connect/disconnect event arrived, or a read
+    /// failed. The repaint those paths trigger starts a fresh read anyway, so
+    /// nothing is lost by refusing to stand an outdated level in again.
+    private func invalidateBatteryLevelCache() {
+        cachedBatteryLevels = [:]
+        cachedBatteryLevelsReadAt = nil
     }
 
     private var currentNearbyBLEReadPermit: Set<UUID> {
@@ -1773,6 +1933,9 @@ final class BluetoothDeviceController: ObservableObject {
     /// show.
     private func receiveAccessoryBatteryEvent() {
         guard isActive, isMonitoringAccessoryBatteryNotifications else { return }
+        // The system reported a change in its own reading: the read this event
+        // schedules is the whole point, so it must not fall inside the window.
+        forcesNextBatteryRead = true
         guard !isAccessoryBatteryEventReadScheduled else { return }
         isAccessoryBatteryEventReadScheduled = true
         let request = accessoryBatteryEventGate.advance()
@@ -1939,6 +2102,10 @@ final class BluetoothDeviceController: ObservableObject {
         // restart a read against the pre-change device list.
         connectionGeneration &+= 1
         clearBatteryLevels()
+        invalidateBatteryLevelCache()
+        // The system just said the device set changed; the read that follows the
+        // debounce is not a redundant reopen, so the throttle window is not its to obey.
+        forcesNextBatteryRead = true
         guard !isConnectionEventReadScheduled else { return }
         isConnectionEventReadScheduled = true
         let request = connectionEventGate.advance()

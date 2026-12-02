@@ -174,7 +174,9 @@ struct BluetoothBatteryControllerTests {
     /// merely repeating, and never dedupes consecutive reads away.
     @Test func everyReadPublishesEvenWhenTheLevelRepeatsOrBarelyChanges() async {
         let batteryReader = BluetoothBatteryReaderStub(result: batteryLevel(30))
-        let controller = makeController(batteryReader: batteryReader)
+        // The reopen throttle is covered on its own; this test pins that each
+        // read that does happen is published.
+        let controller = makeController(batteryReader: batteryReader, batteryReadThrottle: 0)
 
         controller.requestBatteryLevels("test")
         controller.activate()
@@ -271,7 +273,9 @@ struct BluetoothBatteryControllerTests {
             batteryReader: batteryReader,
             accessoryBatteryReader: usesAccessory ? BluetoothAccessoryBatteryReaderStub() : nil,
             notificationCenter: NotificationCenter(),
-            workspaceNotificationCenter: NotificationCenter()
+            workspaceNotificationCenter: NotificationCenter(),
+            // The read/snapshot gate is this test's subject, not the reopen window.
+            batteryReadThrottle: 0
         )
         defer { controller.deactivate() }
         let levels = ["AC9085C29C1F": BluetoothBatteryLevel(
@@ -354,7 +358,8 @@ struct BluetoothBatteryControllerTests {
 
     /// Only the reader's answer differs between these cases.
     private func makeController(
-        batteryReader: BluetoothBatteryReaderStub
+        batteryReader: BluetoothBatteryReaderStub,
+        batteryReadThrottle: TimeInterval = BluetoothDeviceController.defaultBatteryReadThrottle
     ) -> BluetoothDeviceController {
         BluetoothDeviceController(
             worker: BluetoothPairedDeviceReaderStub(result: .success([
@@ -363,7 +368,8 @@ struct BluetoothBatteryControllerTests {
             stateMonitor: BluetoothBatteryStateMonitorStub(),
             batteryReader: batteryReader,
             notificationCenter: NotificationCenter(),
-            workspaceNotificationCenter: NotificationCenter()
+            workspaceNotificationCenter: NotificationCenter(),
+            batteryReadThrottle: batteryReadThrottle
         )
     }
 
@@ -373,6 +379,365 @@ struct BluetoothBatteryControllerTests {
             try? await Task.sleep(for: .milliseconds(2))
         }
         Issue.record("Timed out waiting for Bluetooth battery state")
+    }
+}
+
+/// Reopening the panel used to read the battery rows empty until the profiler
+/// answered, a second or two later. The last completed read now stands in for
+/// that window — this is what keeps it from doing so forever.
+@MainActor
+struct BluetoothBatteryLevelCacheTests {
+    private let address = "AC:90:85:C2:9C:1F"
+    private var key: String { BluetoothBatteryReader.normalizedAddress(address) }
+    private var connectedDevice: BluetoothDevice {
+        BluetoothDevice(id: address, name: "AirPods Pro", kind: .audio, isConnected: true)
+    }
+
+    private func makeController(
+        batteryReader: any BluetoothBatteryReading,
+        deviceReader: BluetoothPairedDeviceReaderStub,
+        stateMonitor: BluetoothBatteryStateMonitorStub = BluetoothBatteryStateMonitorStub(),
+        clock: BluetoothBatteryTestClock
+    ) -> BluetoothDeviceController {
+        BluetoothDeviceController(
+            worker: deviceReader,
+            stateMonitor: stateMonitor,
+            batteryReader: batteryReader,
+            notificationCenter: NotificationCenter(),
+            workspaceNotificationCenter: NotificationCenter(),
+            now: { clock.now }
+        )
+    }
+
+    private func makeLevels() -> [String: BluetoothBatteryLevel] {
+        [
+            key: BluetoothBatteryLevel(
+                deviceAddress: address, main: nil, left: 85, right: 80, caseLevel: 70
+            )
+        ]
+    }
+
+    /// The closing popover releases its claim and the controller's transient
+    /// state; the reopened one must still paint the last read at once.
+    @Test func reopenedPanelPaintsTheLastReadWhileTheFreshReadRuns() async {
+        let batteryReader = BlockingBluetoothBatteryReader()
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { batteryReader.readCount >= 1 }
+        batteryReader.finish(with: makeLevels())
+        await waitUntil { controller.batteryLevels.count == 1 }
+
+        controller.releaseBatteryLevels("summary")
+        controller.releaseTransientState()
+        #expect(controller.batteryLevels.isEmpty)
+        #expect(controller.cachedBatteryLevels.count == 1)
+
+        clock.advance(by: 5 * 60)
+        controller.activate()
+        controller.requestBatteryLevels("summary")
+        // Painted before the blocking reader has answered the fresh read.
+        #expect(controller.batteryLevels[key]?.left == 85)
+        #expect(controller.hasCompletedBatteryRead)
+        #expect(batteryReader.readCount == 2)
+        #expect(controller.batteryLevelsUpdatedAt != clock.now, "The painted date is the cached read's")
+
+        // The device read landing starts its own level read; let it own the
+        // pending completion before answering, or the answer is superseded.
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        batteryReader.finish(with: makeLevels())
+        await waitUntil { controller.batteryLevelsUpdatedAt == clock.now }
+        #expect(controller.batteryLevels[key]?.right == 80)
+    }
+
+    /// Half an hour is the whole point of the bound: past it the level could be
+    /// from another state of use, so the row waits for the fresh read instead.
+    @Test func cacheOlderThanTheWindowIsNotPainted() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { controller.batteryLevels.count == 1 }
+        controller.releaseBatteryLevels("summary")
+        controller.releaseTransientState()
+
+        clock.advance(by: BluetoothDeviceController.defaultBatteryLevelCacheLifetime + 60)
+        controller.activate()
+        controller.requestBatteryLevels("summary")
+        // The stale level is refused, so the row is empty until the fresh read.
+        #expect(controller.batteryLevels.isEmpty)
+        #expect(controller.cachedBatteryLevels.count == 1)
+        await waitUntil { controller.batteryLevels.count == 1 }
+        #expect(
+            controller.batteryLevelsUpdatedAt == clock.now,
+            "The level on screen is the fresh read, not the stale cache"
+        )
+    }
+
+    /// A radio that went off is not a state a cached level can corroborate, so
+    /// the cache goes with the published levels.
+    @Test func radioPoweringOffDropsTheCache() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let stateMonitor = BluetoothBatteryStateMonitorStub()
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            stateMonitor: stateMonitor,
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { controller.batteryLevels.count == 1 }
+        controller.releaseBatteryLevels("summary")
+
+        stateMonitor.onStateChange?(stateMonitor.authorization, .poweredOff)
+        #expect(controller.cachedBatteryLevels.isEmpty)
+
+        controller.requestBatteryLevels("summary")
+        #expect(controller.batteryLevels.isEmpty)
+        controller.deactivate()
+    }
+
+    /// A failed read proves the cache is not what the system reports now.
+    @Test func failedReadDropsTheCache() async {
+        let batteryReader = BlockingBluetoothBatteryReader()
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { batteryReader.readCount >= 1 }
+        batteryReader.finish(with: makeLevels())
+        await waitUntil { controller.batteryLevels.count == 1 }
+        controller.releaseBatteryLevels("summary")
+
+        // Past the reopen window, so the repaint comes with a fresh read that fails.
+        clock.advance(by: BluetoothDeviceController.defaultBatteryReadThrottle + 1)
+        controller.requestBatteryLevels("summary")
+        #expect(controller.batteryLevels.count == 1, "The cached level paints at once")
+        batteryReader.finish(with: nil)
+        await waitUntil { controller.batteryLevelsReadFailed }
+        controller.releaseBatteryLevels("summary")
+
+        controller.requestBatteryLevels("summary")
+        #expect(controller.batteryLevels.isEmpty)
+        controller.deactivate()
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<1_000 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        Issue.record("Timed out waiting for Bluetooth battery cache state")
+    }
+}
+
+/// A panel reopened moments after a read already shows what the system would
+/// report; these pin when that read is skipped and when it is not.
+@MainActor
+struct BluetoothBatteryReadThrottleTests {
+    private let address = "AC:90:85:C2:9C:1F"
+    private var key: String { BluetoothBatteryReader.normalizedAddress(address) }
+    private var connectedDevice: BluetoothDevice {
+        BluetoothDevice(id: address, name: "AirPods Pro", kind: .audio, isConnected: true)
+    }
+
+    private func makeController(
+        batteryReader: any BluetoothBatteryReading,
+        deviceReader: BluetoothPairedDeviceReaderStub,
+        clock: BluetoothBatteryTestClock
+    ) -> BluetoothDeviceController {
+        BluetoothDeviceController(
+            worker: deviceReader,
+            stateMonitor: BluetoothBatteryStateMonitorStub(),
+            batteryReader: batteryReader,
+            notificationCenter: NotificationCenter(),
+            workspaceNotificationCenter: NotificationCenter(),
+            now: { clock.now }
+        )
+    }
+
+    private func makeLevels() -> [String: BluetoothBatteryLevel] {
+        [
+            key: BluetoothBatteryLevel(
+                deviceAddress: address, main: nil, left: 85, right: 80, caseLevel: 70
+            )
+        ]
+    }
+
+    /// A claim is only meaningful for a device list that has loaded: the read it
+    /// starts is filtered against the rows the panel draws.
+    private func activateAndLoadDevices(
+        _ controller: BluetoothDeviceController,
+        connected: Int = 1
+    ) async {
+        controller.activate()
+        await waitUntil {
+            controller.hasLoadedDevices && controller.devices.filter(\.isConnected).count == connected
+        }
+    }
+
+    private func open(
+        _ controller: BluetoothDeviceController,
+        claim: String = "summary"
+    ) {
+        controller.holdVisibleSurface(BluetoothDeviceController.bluetoothSummarySurfaceToken)
+        controller.requestBatteryLevels(claim)
+    }
+
+    private func close(_ controller: BluetoothDeviceController, claim: String = "summary") {
+        controller.releaseBatteryLevels(claim)
+        controller.releaseVisibleSurface(BluetoothDeviceController.bluetoothSummarySurfaceToken)
+        controller.releaseTransientState()
+    }
+
+    /// Open, close, reopen five seconds later: the second open paints the level
+    /// the first read just produced instead of asking for it again.
+    @Test func aReopenRightAfterAReadDoesNotReadAgain() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        await activateAndLoadDevices(controller)
+        open(controller)
+        await waitUntil { controller.batteryLevels.count == 1 }
+        #expect(batteryReader.readCount == 1)
+
+        close(controller)
+        clock.advance(by: 5)
+        controller.activate()
+        open(controller)
+        #expect(controller.batteryLevels.count == 1, "The reopen draws the level just read")
+        #expect(batteryReader.readCount == 1, "…and does not read it again")
+
+        // Past the window, the next reopen reads on its own.
+        close(controller)
+        clock.advance(by: BluetoothDeviceController.defaultBatteryReadThrottle)
+        controller.activate()
+        open(controller)
+        await waitUntil { batteryReader.readCount == 2 }
+        controller.deactivate()
+    }
+
+    /// A device that joined since the last read is something that read cannot
+    /// vouch for, however recent it is.
+    @Test func aDeviceThatJoinedIsReadEvenInsideTheWindow() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let clock = BluetoothBatteryTestClock()
+        let deviceReader = BluetoothPairedDeviceReaderStub(result: .success([connectedDevice]))
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: deviceReader,
+            clock: clock
+        )
+
+        await activateAndLoadDevices(controller)
+        open(controller)
+        await waitUntil { controller.batteryLevels.count == 1 }
+        #expect(batteryReader.readCount == 1)
+
+        let second = BluetoothDevice(
+            id: "{{MAC_1v3gojtz}}", name: "AirPods Max", kind: .audio, isConnected: true
+        )
+        deviceReader.result = .success([connectedDevice, second])
+        controller.refresh()
+        await waitUntil { batteryReader.readCount == 2 }
+        controller.deactivate()
+    }
+
+    /// The refresh button is never answered with the window.
+    @Test func aUserRefreshIsNeverThrottled() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        await activateAndLoadDevices(controller)
+        open(controller)
+        await waitUntil { controller.batteryLevels.count == 1 }
+        #expect(batteryReader.readCount == 1)
+
+        controller.refreshFromUser()
+        await waitUntil { batteryReader.readCount == 2 }
+        controller.deactivate()
+    }
+
+    /// A background read runs with no summary surface, so it never asks the
+    /// second source for charging state; the panel that needs it still reads.
+    @Test func aBackgroundReadWithoutThePanelStillLetsThePanelRead() async {
+        let batteryReader = BluetoothBatteryReaderStub(result: makeLevels())
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        await activateAndLoadDevices(controller)
+        controller.requestBackgroundBatteryLevels("background")
+        await waitUntil { controller.batteryLevels.count == 1 }
+        #expect(batteryReader.readCount == 1)
+
+        controller.holdVisibleSurface(BluetoothDeviceController.bluetoothSummarySurfaceToken)
+        controller.requestBatteryLevels("summary")
+        await waitUntil { batteryReader.readCount == 2 }
+        #expect(controller.batteryLevels[key]?.left == 85)
+        controller.deactivate()
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<1_000 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        Issue.record("Timed out waiting for the Bluetooth battery read throttle")
+    }
+}
+
+private final class BluetoothBatteryTestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date = Date()
+
+    var now: Date {
+        lock.lock()
+        defer { lock.unlock() }
+        return date
+    }
+
+    func advance(by interval: TimeInterval) {
+        lock.lock()
+        date += interval
+        lock.unlock()
     }
 }
 

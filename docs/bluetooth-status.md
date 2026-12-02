@@ -315,6 +315,46 @@ process may register for but may not post — `notifyutil -p` reports success an
 delivers nothing, while `powerd` posts them for real. `notifyutil -1` (register and
 wait for one) does observe them, so only a real accessory event exercises this path.
 
+## A reopened panel paints the last read
+
+Reading levels means running `system_profiler`, which takes a second or two. The
+device rows already stand in their last read while that read runs; the levels do
+the same. The controller keeps the last completed level map in memory only, and
+publishing it is still bound to the claim: releasing the claim clears what the
+rows show. A reopened panel therefore paints the remembered levels at once and
+starts the fresh read behind them.
+
+The memory is bounded by half an hour (`BluetoothDeviceController
+.defaultBatteryLevelCacheLifetime`). Past it the row waits for the fresh read
+rather than present a level from another state of use as current. Anything that
+proves the levels changed drops the memory instead of letting it stand in: a
+connect/disconnect notification, a level read that failed, and Bluetooth becoming
+unavailable (powered off, unauthorized, or a failed report). The restored map is
+filtered by the connected rows before it is published, so a device that left
+while the panel was closed never gets its old level painted back.
+
+Clearing the published levels when the claim is released is what keeps the
+half-hour window from showing up anywhere except the moment after a reopen. There
+is no background refresh: while no surface claims levels, nothing reads them.
+
+### A reopen right after a read is throttled
+
+With the background accessory refresh switched on, the level can be seconds old
+when the panel opens. A demand-driven read inside a 30-second window
+(`BluetoothDeviceController.defaultBatteryReadThrottle`) is skipped then: the
+panel paints what is already published instead of asking `system_profiler` for
+the same reading again. The window is deliberately shorter than the 120-second
+safety net, so the poll still re-reads while the panel stays open, and the oldest
+a skipped read can leave the level is one throttle window plus one poll.
+
+The throttle only ever suppresses the read a surface asks for. A connect or
+disconnect notification, an accessory battery notification, and the user's
+refresh all set a force flag, so their reads happen inside the window. So does a
+read whose last result no longer describes the screen: a device that joined or
+left since the last read, or a summary surface that just appeared and therefore
+needs the second source for charging state. The throttle applies only while
+levels are on screen; an empty row is never left waiting on the window.
+
 ## Device levels in the list
 
 The panel's list renders one level per device the same way the row does, and
