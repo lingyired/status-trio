@@ -1506,11 +1506,12 @@ final class StatusPanelViewModel: ObservableObject {
             publishAudioInput(mapInput(store.liveInput))
         }
         if isVisible(.brightness) {
-            brightness = BrightnessPanelMapper.map(
+            let next = BrightnessPanelMapper.map(
                 store.popupSnapshot.brightness,
                 localization: localization,
                 hiddenDisplayIDs: settings.hiddenBrightnessDisplayIDs
             )
+            if brightness != next { brightness = next }
         }
         if isVisible(.inputSource) {
             publishInputSource(

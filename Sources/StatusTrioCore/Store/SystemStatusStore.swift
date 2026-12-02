@@ -1965,11 +1965,11 @@ final class SystemStatusStore: ObservableObject {
                 // user is currently scrolling.
                 var reconciled = value
                 reconciled.scalar = pending
-                liveInput = reconciled
+                if liveInput != reconciled { liveInput = reconciled }
                 return
             }
         }
-        liveInput = value
+        if liveInput != value { liveInput = value }
     }
 
     /// Starts and stops the wired link read.

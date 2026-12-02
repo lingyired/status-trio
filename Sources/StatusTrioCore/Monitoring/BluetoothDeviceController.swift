@@ -1106,8 +1106,8 @@ final class BluetoothDeviceController: ObservableObject {
         nearbyBatteryDevices.removeAll { hiddenIDs.contains($0.id) }
         nearbyBLEReadFailures.subtract(hiddenIDs)
         if !enabled {
-            nearbyBatteryDevices = []
-            nearbyBLEReadFailures = []
+            if !nearbyBatteryDevices.isEmpty { nearbyBatteryDevices = [] }
+            if !nearbyBLEReadFailures.isEmpty { nearbyBLEReadFailures = [] }
             nearbyBLECandidates = []
         }
         scheduleNearbyRowExpiry()
@@ -1131,8 +1131,8 @@ final class BluetoothDeviceController: ObservableObject {
             updateNearbyBatteryScanner()
         }
         if !keepingResults, nearbyBLEDiscoveryRequests.isEmpty {
-            nearbyBatteryDevices = []
-            nearbyBLEReadFailures = []
+            if !nearbyBatteryDevices.isEmpty { nearbyBatteryDevices = [] }
+            if !nearbyBLEReadFailures.isEmpty { nearbyBLEReadFailures = [] }
             nearbyBLECandidates = []
         }
     }
@@ -1184,7 +1184,7 @@ final class BluetoothDeviceController: ObservableObject {
         nearbyBLESystemSleeping = sleeping
         if sleeping {
             nearbyBatteryScanner?.stop()
-            isDiscoveringNearbyBLEDevices = false
+            if isDiscoveringNearbyBLEDevices { isDiscoveringNearbyBLEDevices = false }
         } else {
             updateNearbyBatteryScanner()
         }
@@ -1200,7 +1200,7 @@ final class BluetoothDeviceController: ObservableObject {
         nearbyBLEDisplaySleeping = sleeping
         if sleeping {
             nearbyBatteryScanner?.stop()
-            isDiscoveringNearbyBLEDevices = false
+            if isDiscoveringNearbyBLEDevices { isDiscoveringNearbyBLEDevices = false }
         } else {
             updateNearbyBatteryScanner()
         }
@@ -1695,8 +1695,8 @@ final class BluetoothDeviceController: ObservableObject {
             if nearbyBatteryScanner.isRunning || nearbyScannerCallbackIsInstalled {
                 stopNearbyBatteryScanner(clearResults: !nearbyBLEEnabled)
             } else if !nearbyBLEEnabled {
-                nearbyBatteryDevices = []
-                nearbyBLEReadFailures = []
+                if !nearbyBatteryDevices.isEmpty { nearbyBatteryDevices = [] }
+                if !nearbyBLEReadFailures.isEmpty { nearbyBLEReadFailures = [] }
                 nearbyBLECandidates = []
             }
             return
@@ -1769,11 +1769,12 @@ final class BluetoothDeviceController: ObservableObject {
         nearbyBatteryScanner.onIsScanningChanged = { [weak self] scanning in
             Task { @MainActor [weak self] in
                 guard let self, generation == self.nearbyScannerGeneration else { return }
-                self.isDiscoveringNearbyBLEDevices = scanning
+                if self.isDiscoveringNearbyBLEDevices != scanning { self.isDiscoveringNearbyBLEDevices = scanning }
             }
         }
         nearbyBatteryScanner.start()
-        isDiscoveringNearbyBLEDevices = nearbyBatteryScanner.isScanning
+        let scanning = nearbyBatteryScanner.isScanning
+        if isDiscoveringNearbyBLEDevices != scanning { isDiscoveringNearbyBLEDevices = scanning }
         if !nearbyBatteryScanner.isRunning {
             nearbyBatteryScanner.onDevicesChanged = nil
             nearbyBatteryScanner.onCandidatesChanged = nil
@@ -1805,10 +1806,10 @@ final class BluetoothDeviceController: ObservableObject {
         nearbyBLEReadTokens = [:]
         nearbyBLEInitialReadTokens = [:]
         nearbyScannerCallbackIsInstalled = false
-        isDiscoveringNearbyBLEDevices = false
+        if isDiscoveringNearbyBLEDevices { isDiscoveringNearbyBLEDevices = false }
         if clearResults {
-            nearbyBatteryDevices = []
-            nearbyBLEReadFailures = []
+            if !nearbyBatteryDevices.isEmpty { nearbyBatteryDevices = [] }
+            if !nearbyBLEReadFailures.isEmpty { nearbyBLEReadFailures = [] }
             nearbyBLECandidates = []
         } else {
             scheduleNearbyBatteryCacheExpiration()
@@ -1838,8 +1839,10 @@ final class BluetoothDeviceController: ObservableObject {
                 && now.timeIntervalSince(device.lastUpdated) <= nearbyBatteryCacheLifetime {
             devicesByID[device.id] = device
         }
-        nearbyBatteryDevices = devicesByID.values.sorted { $0.id.uuidString < $1.id.uuidString }
-        nearbyBLEReadFailures.subtract(accepted.map(\.id))
+        let ordered = devicesByID.values.sorted { $0.id.uuidString < $1.id.uuidString }
+        if nearbyBatteryDevices != ordered { nearbyBatteryDevices = ordered }
+        let remainingFailures = nearbyBLEReadFailures.subtracting(accepted.map(\.id))
+        if nearbyBLEReadFailures != remainingFailures { nearbyBLEReadFailures = remainingFailures }
         scheduleNearbyBatteryCacheExpiration()
     }
 

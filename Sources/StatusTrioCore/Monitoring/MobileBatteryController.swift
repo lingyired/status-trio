@@ -61,8 +61,8 @@ final class MobileBatteryController: ObservableObject {
         if claims.isEmpty {
             updateLifecycle()
             if !keepingResults && !isBackgroundRefreshEnabled {
-                snapshots = []
-                failures = []
+                if !snapshots.isEmpty { snapshots = [] }
+                if !failures.isEmpty { failures = [] }
             }
         }
     }
@@ -118,8 +118,8 @@ final class MobileBatteryController: ObservableObject {
             cancelActiveWork()
             expiryTask?.cancel()
             expiryTask = nil
-            snapshots = []
-            failures = []
+            if !snapshots.isEmpty { snapshots = [] }
+            if !failures.isEmpty { failures = [] }
             return
         }
         updateLifecycle()
@@ -149,9 +149,9 @@ final class MobileBatteryController: ObservableObject {
         cancelActiveWork()
         expiryTask?.cancel()
         expiryTask = nil
-        snapshots = []
-        failures = []
-        isRefreshing = false
+        if !snapshots.isEmpty { snapshots = [] }
+        if !failures.isEmpty { failures = [] }
+        if isRefreshing { isRefreshing = false }
     }
 
     private var isEnabled: Bool { isReadingEnabled && isSurfaceVisible && !claims.isEmpty && !authorizedDeviceIDs.isEmpty }
@@ -185,7 +185,7 @@ final class MobileBatteryController: ObservableObject {
         readTask?.cancel()
         readTask = nil
         activeReadDemandIDs = []
-        isRefreshing = false
+        if isRefreshing { isRefreshing = false }
         refreshTask?.cancel()
         refreshTask = nil
     }
@@ -207,7 +207,7 @@ final class MobileBatteryController: ObservableObject {
         let selectedIDs = requestedIDs ?? effectiveReadIDs
         guard !selectedIDs.isEmpty else { return }
         activeReadDemandIDs = effectiveReadIDs
-        isRefreshing = true
+        if !isRefreshing { isRefreshing = true }
         readTask = Task { [weak self, reader] in
             do {
                 let result = try await reader.read(selectedIDs: selectedIDs)
@@ -235,18 +235,20 @@ final class MobileBatteryController: ObservableObject {
         let snapshots = result.snapshots.filter { requestedIdentities.contains($0.identity) }
         readTask = nil
         activeReadDemandIDs = []
-        isRefreshing = false
-        failures = result.failures.filter { failure in
+        if isRefreshing { isRefreshing = false }
+        let acceptedFailures = result.failures.filter { failure in
             guard let deviceID = failure.deviceID else { return false }
             return acceptedReadIDs.contains { $0.matchesHelperIdentifier(deviceID) }
         }
+        if failures != acceptedFailures { failures = acceptedFailures }
 
         if !snapshots.isEmpty {
             var byIdentity = Dictionary(uniqueKeysWithValues: self.snapshots.map { ($0.identity, $0) })
             for snapshot in snapshots {
                 byIdentity[snapshot.identity] = snapshot
             }
-            self.snapshots = byIdentity.values.sorted { $0.identity < $1.identity }
+            let ordered = byIdentity.values.sorted { $0.identity < $1.identity }
+            if self.snapshots != ordered { self.snapshots = ordered }
         }
         for snapshot in snapshots {
             guard let parentID = snapshot.parentID else { continue }
@@ -345,7 +347,7 @@ final class MobileBatteryController: ObservableObject {
     private func pruneExpiredSnapshots() {
         let now = clock()
         let fresh = snapshots.filter { now < $0.observedAt.addingTimeInterval(Self.cacheLifetime) }
-        if fresh.count != snapshots.count { snapshots = fresh }
+        if fresh != snapshots { snapshots = fresh }
     }
 
 }
