@@ -699,10 +699,11 @@ final class AppEnvironment {
             highPowerModes: store.highPowerMode.$isHighPowerMode
                 .removeDuplicates()
                 .eraseToAnyPublisher(),
-            // The controller's own coalescer applies the UI refresh interval to
-            // the static icon, so subscribe to every sample here; stacking the
-            // hardware display throttle would double the interval.
-            hardwareMetrics: store.hardwareMetrics.observable.snapshotPublisher,
+            // The display throttle already holds hardware redraws to the UI
+            // refresh interval for every icon surface (menu-bar icon and Dock);
+            // the status-bar controller adds the same floor for non-hardware
+            // data.
+            hardwareMetrics: store.hardwareMetrics.observable.displayPublisher,
             resolveInputs: { [store, settings, hardwareRingTracker] snapshot in
                 var inputs = IconPresentationResourceResolver.inputs(
                     snapshot: snapshot,
