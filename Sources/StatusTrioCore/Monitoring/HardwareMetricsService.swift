@@ -214,7 +214,10 @@ final class HardwareMonitorObservable: ObservableObject {
         guard next != stored else { return }
         stored = next
         snapshotSubject.send(next)
-        publishDisplayNow(next)
+        // Staleness is a UI state, not fresh data: keep it on the same redraw
+        // cadence as every other display update so opening the panel cannot
+        // repaint the menu bar ahead of the user's refresh interval.
+        publishDisplay(next, at: now)
     }
 
     func clear() {

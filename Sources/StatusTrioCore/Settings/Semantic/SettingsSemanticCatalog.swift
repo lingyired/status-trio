@@ -450,7 +450,7 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.ui", "界面刷新间隔（秒）", "hardware", .integer, "面板、菜单栏和 Dock 两次重绘之间的最小间隔；只限制渲染节奏，不改变采集频率。") { d in
+        pref("hardware.refresh.ui", "界面刷新间隔（秒）", "hardware", .integer, "面板、菜单栏（图标与菜单栏实例）与 Dock 两次重绘之间的最小间隔；菜单栏数据也按这个间隔更新，只限制渲染节奏，不改变采集频率。") { d in
             d.uiPath = "设置 › 数据采集 › 界面"
             d.range = SettingsNumericRange(min: 1, max: 5)
             d.unit = "s"
@@ -697,6 +697,12 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
+        pref("battery.powerModeButtons.enabled", "电量模式", "battery", .boolean, "在电池摘要行显示低电量模式和高电量模式的按钮；关闭后仍可在快捷操作中使用相同动作。") { d in
+            d.uiPath = "设置 › 电池 › 电量模式"
+            d.storageKey = "showsBatteryPowerModeButtons"
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
         pref("battery.highEnergyApps.enabled", "显示高耗能 App", "battery", .boolean, "在电池模块显示高耗能 App 列表。") { d in
             d.uiPath = "设置 › 电池 › 高耗能 App"
             d.storageKey = "showsHighEnergyApps"
@@ -704,27 +710,41 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
-        pref("keepAwake.displayControl", "显示“保持屏幕常亮”按钮", "battery", .boolean, "在面板显示保持屏幕常亮的控制按钮（仅显示控件）。") { d in
-            d.uiPath = "设置 › 保持唤醒 › 屏幕常亮"
-            d.storageKey = "showsKeepScreenButton"
+        pref("keepAwake.displayControl", "显示“保持屏幕常亮”快捷操作", "battery", .boolean, "状态面板快捷操作网格中是否显示保持屏幕常亮（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。") { d in
+            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("keepAwake.lidControl", "显示“盒盖不睡眠”按钮", "battery", .boolean, "在面板显示盒盖不睡眠的控制按钮（仅显示控件，不代表已开启）。") { d in
-            d.uiPath = "设置 › 保持唤醒 › 盒盖不睡眠"
-            d.storageKey = "showsLidSleepButton"
+        pref("keepAwake.lidControl", "显示“盒盖不睡眠”快捷操作", "battery", .boolean, "状态面板快捷操作网格中是否显示盒盖不睡眠（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。") { d in
+            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
             d.accessPolicy = .profileSafe
             d.provider = "core"
+        },
+        pref("quickActions.order", "快捷操作列表顺序", "battery", .orderedList, "设置页单个快捷操作列表的完整顺序（含未勾选的操作）；拖动排序时写入。") { d in
+            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
+            d.storageKey = "quickActionOrder"
+            d.accessPolicy = describedNotWritable
+        },
+        pref("quickActions.enabledIDs", "显示的快捷操作", "battery", .orderedList, "状态面板快捷操作网格中显示的操作（快捷操作列表按顺序过滤出的勾选项）；空列表表示整个网格隐藏。仅决定显示；低电量/高电量能否执行由 battery.automation.controlsLowPowerMode 授权与辅助程序状态决定。") { d in
+            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
+            d.storageKey = "quickActionIDs"
+            d.accessPolicy = describedNotWritable
         },
         pref("keepAwake.allowLidSleepOnBattery", "使用电池时允许盒盖不睡眠", "battery", .boolean, "在电池供电时允许合盖不睡眠。具有真实系统影响。") { d in
-            d.uiPath = "设置 › 保持唤醒 › 电池供电"
+            d.uiPath = "设置 › 快捷操作 › 电池供电"
             d.storageKey = "allowLidSleepOnBattery"
             d.accessPolicy = systemRestricted
             d.provider = "core"
         },
         pref("keepAwake.autoDisableOnLowBattery", "低电量时自动关闭盒盖不睡眠", "battery", .boolean, "电量过低时自动停止盒盖不睡眠。具有真实系统影响。") { d in
-            d.uiPath = "设置 › 保持唤醒 › 低电量自动关闭"
+            d.uiPath = "设置 › 快捷操作 › 低电量自动关闭"
             d.storageKey = "autoDisableLidSleepOnLowBattery"
+            d.accessPolicy = systemRestricted
+            d.provider = "core"
+        },
+        pref("keepAwake.turnOffBuiltinDisplayOnLidClose", "合盖时关闭内建显示器", "battery", .boolean, "盒盖不睡眠开启时，合盖后让内置显示器进入睡眠。只在没有外接显示器在线时执行；外接显示器存在或拓扑不确定时交给系统原生行为。具有真实系统影响。") { d in
+            d.uiPath = "设置 › 快捷操作 › 合盖时关闭内建显示器"
+            d.storageKey = "turnsOffBuiltinDisplayOnLidClose"
             d.accessPolicy = systemRestricted
             d.provider = "core"
         },
@@ -827,7 +847,7 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 立即充满按钮"
             d.storageKey = "showsChargeToFullNowButton"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("battery.automation.controlsLowPowerMode", "允许控制低电量模式", "battery", .boolean, "允许 App 控制系统低电量模式。具有系统影响。") { d in
+        pref("battery.automation.controlsLowPowerMode", "允许控制低电量模式", "battery", .boolean, "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。") { d in
             d.uiPath = "设置 › 电池 › 低电量模式控制"
             d.storageKey = "controlsLowPowerMode"; d.accessPolicy = systemRestricted; d.provider = "core"
         },

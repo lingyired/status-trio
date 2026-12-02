@@ -192,6 +192,7 @@ enum SettingsPreferenceCatalog {
                    default: SettingsStore.defaultHighEnergyAppsRefreshIntervalSeconds,
                    range: SettingsStore.highEnergyAppsRefreshIntervalRange, step: 5),
             boolean("showsChargeToFullNowButton", \.showsChargeToFullNowButton, default: true),
+            boolean("showsBatteryPowerModeButtons", \.showsBatteryPowerModeButtons, default: true),
             number("batteryCriticalThreshold", \.batteryCriticalThreshold,
                    default: SettingsStore.defaultBatteryCriticalThreshold, range: SettingsStore.batteryCriticalThresholdRange, step: 1),
             number("autoLowPowerThreshold", \.autoLowPowerThreshold,

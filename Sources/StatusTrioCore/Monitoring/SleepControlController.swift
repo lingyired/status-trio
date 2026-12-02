@@ -169,6 +169,47 @@ final class IOPMDisplaySleepAssertion: DisplaySleepAsserting {
     }
 }
 
+/// The local "keep the system awake" assertion (#395). Distinct from the
+/// display assertion: it is `PreventUserIdleSystemSleep`, so the display may
+/// still turn off on its usual schedule while the system is kept out of idle
+/// sleep — the same semantics as `caffeinate -i`. It needs no privilege and
+/// lives only as long as this process holds it.
+protocol SystemSleepAsserting: AnyObject {
+    /// Acquires the assertion; `false` means the system refused it.
+    func acquire() -> Bool
+    func release()
+}
+
+/// The production system-sleep assertion. Like the display assertion it is
+/// released on stop/quit, so a crash cannot leave the Mac permanently awake.
+final class IOPMSystemSleepAssertion: SystemSleepAsserting {
+    private var assertionID: IOPMAssertionID = 0
+    private var isHeld = false
+
+    func acquire() -> Bool {
+        guard !isHeld else { return true }
+        var id: IOPMAssertionID = 0
+        let reason = "Status Trio is keeping the system awake." as CFString
+        let result = IOPMAssertionCreateWithName(
+            kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
+            IOPMAssertionLevel(kIOPMAssertionLevelOn),
+            reason,
+            &id
+        )
+        guard result == kIOReturnSuccess else { return false }
+        assertionID = id
+        isHeld = true
+        return true
+    }
+
+    func release() {
+        guard isHeld else { return }
+        IOPMAssertionRelease(assertionID)
+        assertionID = 0
+        isHeld = false
+    }
+}
+
 /// Records whether *this app* turned `disablesleep` on, so a later launch only
 /// clears its own residue and never a value the user set by hand. `pmset`
 /// `disablesleep` survives reboots, which makes the distinction matter.
@@ -191,13 +232,16 @@ final class UserDefaultsSleepOwnershipStore: SleepOwnershipStoring {
     }
 }
 
-/// Owns the two keep-awake toggles and their optional timers (#295).
+/// Owns the three keep-awake toggles and their optional timers (#295, #395).
 ///
-/// The display toggle is a local `IOPMAssertion`. The lid toggle goes through
-/// the privileged helper's `pmset -a disablesleep` support (protocol version 3)
-/// and is only allowed on external power. Neither adds a background poll: each
-/// timer is a single sleeping task that turns its toggle off, and power changes
-/// arrive as battery snapshots the store already produces.
+/// The display toggle is `PreventUserIdleDisplaySleep`; the system toggle is
+/// `PreventUserIdleSystemSleep`, which lets the display still turn off but keeps
+/// the Mac out of idle sleep. Both are local `IOPMAssertion`s that need no
+/// privilege. The lid toggle goes through the privileged helper's
+/// `pmset -a disablesleep` support (protocol version 3) and is only allowed on
+/// external power. None adds a background poll: each timer is a single sleeping
+/// task that turns its toggle off, and power changes arrive as battery snapshots
+/// the store already produces.
 @MainActor
 final class SleepControlController: ObservableObject {
     /// Turning the lid toggle off below this percentage keeps a battery-only Mac
@@ -211,10 +255,28 @@ final class SleepControlController: ObservableObject {
     var allowsLidSleepOnBattery = true
     var autoDisablesLidSleepOnLowBattery = true
 
+    /// Independent "turn off the built-in display when the lid closes" option.
+    /// It only takes effect while `isPreventingLidSleep` is true, and it never
+    /// touches the user's "keep the display awake" toggle.
+    var turnsOffBuiltinDisplayOnLidClose = true {
+        didSet {
+            guard oldValue != turnsOffBuiltinDisplayOnLidClose else { return }
+            clamshellDisplay.isEnabled = turnsOffBuiltinDisplayOnLidClose
+        }
+    }
+
     @Published private(set) var isPreventingDisplaySleep = false
     @Published private(set) var displayTimer: SleepTimerDuration = .unlimited
     @Published private(set) var displayExpiry: Date?
-    @Published private(set) var isPreventingLidSleep = false
+    @Published private(set) var isPreventingSystemSleep = false
+    @Published private(set) var systemTimer: SleepTimerDuration = .unlimited
+    @Published private(set) var systemExpiry: Date?
+    @Published private(set) var isPreventingLidSleep = false {
+        didSet {
+            guard oldValue != isPreventingLidSleep else { return }
+            clamshellDisplay.isLidSleepActive = isPreventingLidSleep
+        }
+    }
     @Published private(set) var lidTimer: SleepTimerDuration = .unlimited
     @Published private(set) var lidExpiry: Date?
     @Published private(set) var isApplyingLidSleep = false
@@ -242,12 +304,15 @@ final class SleepControlController: ObservableObject {
     @Published private(set) var batteryPercentage = 100
 
     private let assertion: any DisplaySleepAsserting
+    private let systemAssertion: any SystemSleepAsserting
     private let client: any DisableSleepClienting
     private let helperReadiness: any HelperReadinessProviding
     private let ownership: any SleepOwnershipStoring
+    private let clamshellDisplay: any ClamshellDisplayCoordinating
     private let now: () -> Date
 
     private var displayOffTask: Task<Void, Never>?
+    private var systemOffTask: Task<Void, Never>?
     private var lidOffTask: Task<Void, Never>?
     private var noticeTask: Task<Void, Never>?
     private var readinessCancellable: AnyCancellable?
@@ -290,18 +355,22 @@ final class SleepControlController: ObservableObject {
 
     init(
         assertion: any DisplaySleepAsserting = IOPMDisplaySleepAssertion(),
+        systemAssertion: any SystemSleepAsserting = IOPMSystemSleepAssertion(),
         client: any DisableSleepClienting = XPCPrivilegedHighPowerClient(),
         helperReadiness: any HelperReadinessProviding = SharedHelperReadiness(),
         ownership: any SleepOwnershipStoring = UserDefaultsSleepOwnershipStore(),
+        clamshellDisplay: (any ClamshellDisplayCoordinating)? = nil,
         now: @escaping () -> Date = Date.init,
         lidDisableRetryDelays: [TimeInterval] = [1, 3, 9],
         lidRecoveryRetryDelay: TimeInterval = 2,
         lidReadRetryDelays: [TimeInterval] = [0.5, 1]
     ) {
         self.assertion = assertion
+        self.systemAssertion = systemAssertion
         self.client = client
         self.helperReadiness = helperReadiness
         self.ownership = ownership
+        self.clamshellDisplay = clamshellDisplay ?? ClamshellDisplayCoordinator()
         self.now = now
         self.lidDisableRetryDelays = lidDisableRetryDelays
         self.lidRecoveryRetryDelay = lidRecoveryRetryDelay
@@ -355,6 +424,9 @@ final class SleepControlController: ObservableObject {
             self.probeHelperAndRecover()
         }
         if ownership.ownsDisableSleep, !isHelperReady { lidPendingRecovery = true }
+        clamshellDisplay.isEnabled = turnsOffBuiltinDisplayOnLidClose
+        clamshellDisplay.isLidSleepActive = isPreventingLidSleep
+        clamshellDisplay.start()
         probeHelperAndRecover()
     }
 
@@ -369,16 +441,23 @@ final class SleepControlController: ObservableObject {
         recoveryProbeCancellable?.cancel()
         recoveryProbeCancellable = nil
         displayOffTask?.cancel()
+        systemOffTask?.cancel()
         lidOffTask?.cancel()
         lidWorkerTask?.cancel()
         noticeTask?.cancel()
         displayOffTask = nil
+        systemOffTask = nil
         lidOffTask = nil
         noticeTask = nil
         if isPreventingDisplaySleep {
             assertion.release()
             isPreventingDisplaySleep = false
         }
+        if isPreventingSystemSleep {
+            systemAssertion.release()
+            isPreventingSystemSleep = false
+        }
+        clamshellDisplay.stop()
     }
 
     /// Restores the system default before the app quits. Best effort: a helper
@@ -456,6 +535,63 @@ final class SleepControlController: ObservableObject {
         displayOffTask?.cancel()
         displayOffTask = nil
         displayExpiry = nil
+    }
+
+    // MARK: - System sleep (no privilege, #395)
+
+    /// Keeps the system out of idle sleep while still letting the display turn
+    /// off on its normal schedule (`caffeinate -i` semantics). Unlike the lid
+    /// toggle this is allowed on battery and is not subject to the lid power
+    /// policy; it is a personal keep-awake choice, not a lid-closed safeguard.
+    func setSystemSleep(_ enabled: Bool) {
+        guard !isStopped, enabled != isPreventingSystemSleep else { return }
+        if enabled {
+            guard systemAssertion.acquire() else {
+                lastError = "The system-sleep assertion was refused."
+                return
+            }
+            isPreventingSystemSleep = true
+            scheduleSystemAutoOff()
+        } else {
+            systemAssertion.release()
+            isPreventingSystemSleep = false
+            cancelSystemTimer()
+        }
+    }
+
+    func setSystemTimer(_ duration: SleepTimerDuration) {
+        systemTimer = duration
+        guard isPreventingSystemSleep else { return }
+        scheduleSystemAutoOff()
+    }
+
+    private func scheduleSystemAutoOff() {
+        systemOffTask?.cancel()
+        systemOffTask = nil
+        guard let interval = systemTimer.timeInterval else {
+            systemExpiry = nil
+            return
+        }
+        systemExpiry = now().addingTimeInterval(interval)
+        systemOffTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(interval))
+            guard !Task.isCancelled, let self else { return }
+            self.systemTimerFired()
+        }
+    }
+
+    /// The end of a system-awake timer. Internal so tests exercise it without
+    /// waiting.
+    func systemTimerFired() {
+        guard isPreventingSystemSleep else { return }
+        setSystemSleep(false)
+        showNotice(.timerEnded)
+    }
+
+    private func cancelSystemTimer() {
+        systemOffTask?.cancel()
+        systemOffTask = nil
+        systemExpiry = nil
     }
 
     // MARK: - Lid sleep (helper-backed, serialized)

@@ -170,6 +170,12 @@ final class StatusBarController: NSObject {
     private let alignmentDiagnostics = StatusBarAlignmentDiagnostics()
     #endif
     private let renderCoalescer = IconRenderCoalescer()
+    /// User interactions (settings changes, input-source switches) repaint
+    /// immediately; this 20-fps coalescer keeps those frames smooth without
+    /// making the data cadence floor delay them.
+    private let preferenceRenderCoalescer = IconRenderCoalescer()
+    private var iconImmediateCancellable: AnyCancellable?
+    private var uiRefreshIntervalCancellable: AnyCancellable?
     /// The template base and button footprint, kept so a custom-raster fallback
     /// can restore the independent template presentation.
     private var staticBase: NSImage?
@@ -405,8 +411,26 @@ final class StatusBarController: NSObject {
             .sink { [weak self] isEnabled in
                 guard let self else { return }
                 isMenuBarChargingEffectEnabled = isEnabled
+                applyIconRenderCadence()
                 renderLatestScene()
             }
+
+        uiRefreshIntervalCancellable = settings.$hardwareUIRefreshIntervalSeconds
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                self?.applyIconRenderCadence()
+            }
+
+        iconImmediateCancellable = iconPresentation.immediateUpdates
+            .sink { [weak self] in
+                guard let self else { return }
+                preferenceRenderCoalescer.submit { [weak self] in
+                    guard let self else { return }
+                    renderCoalescer.recordExternalRender()
+                    renderLatestScene()
+                }
+            }
+        applyIconRenderCadence()
 
         accessibilityCancellable = Publishers.CombineLatest(
             store.$snapshot,
@@ -475,6 +499,8 @@ final class StatusBarController: NSObject {
         // Drive the lid-sleep battery policy from Settings.
         store.sleepControl.allowsLidSleepOnBattery = settings.allowLidSleepOnBattery
         store.sleepControl.autoDisablesLidSleepOnLowBattery = settings.autoDisableLidSleepOnLowBattery
+        store.sleepControl.turnsOffBuiltinDisplayOnLidClose =
+            settings.turnsOffBuiltinDisplayOnLidClose
         settings.$allowLidSleepOnBattery
             .sink { [weak self] value in
                 guard let self else { return }
@@ -487,6 +513,11 @@ final class StatusBarController: NSObject {
                 guard let self else { return }
                 self.store.sleepControl.autoDisablesLidSleepOnLowBattery = value
                 self.store.sleepControl.applyLidPowerPolicy()
+            }
+            .store(in: &lidPolicyCancellables)
+        settings.$turnsOffBuiltinDisplayOnLidClose
+            .sink { [weak self] value in
+                self?.store.sleepControl.turnsOffBuiltinDisplayOnLidClose = value
             }
             .store(in: &lidPolicyCancellables)
 
@@ -2502,7 +2533,20 @@ final class StatusBarController: NSObject {
     /// includes every phase so the 20-fps stream cannot be deduplicated as static.
     private func renderAnimationPhase(_ phase: ChargingEffectPhase?) {
         currentChargingEffectPhase = phase
+        applyIconRenderCadence()
         presentMenuBar(phase: phase)
+    }
+
+    /// Keeps the static icon on the user's UI refresh interval while the
+    /// charging effect is not presenting frames. An active animation keeps the
+    /// 20-fps floor so the effect never slows to the data cadence.
+    private func applyIconRenderCadence() {
+        let animating = isMenuBarChargingEffectEnabled && currentChargingEffectPhase != nil
+        let floor = animating
+            ? IconRenderCoalescer.defaultMinimumInterval
+            : max(IconRenderCoalescer.defaultMinimumInterval,
+                  TimeInterval(settings.hardwareUIRefreshIntervalSeconds))
+        renderCoalescer.setMinimumInterval(floor)
     }
 
     /// The status, the appearance, and the window's effective appearance all feed

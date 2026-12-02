@@ -49,4 +49,22 @@ final class HardwareUIRefreshTests: XCTestCase {
         XCTAssertEqual(displayCount, 2)
         withExtendedLifetime(display) {}
     }
+
+    func testStalenessStateWaitsForTheDisplayInterval() {
+        let observable = HardwareMonitorObservable()
+        observable.setDisplayInterval(10)
+        var delivered: [HardwareMetricsSnapshot] = []
+        let display = observable.displayPublisher.sink { delivered.append($0) }
+        let start = Date()
+        observable.update(snapshot(1, at: start), now: start)
+        XCTAssertEqual(delivered.count, 1)
+
+        // Expiring the retained frame is a UI-state change, not fresh data; it
+        // must not repaint the menu bar ahead of the configured interval. The
+        // sample is 9 s old here, past the 8 s freshness floor.
+        observable.markStale(now: start.addingTimeInterval(9))
+        XCTAssertEqual(delivered.count, 1, "staleness must not jump the throttle")
+        XCTAssertEqual(observable.snapshot.samples[.cpuUsage]?.availability, .stale)
+        withExtendedLifetime(display) {}
+    }
 }

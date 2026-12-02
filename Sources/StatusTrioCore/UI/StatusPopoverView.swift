@@ -240,8 +240,15 @@ struct StatusPopoverView: View {
     private var displayedSections: [PopupSection] {
         panel.displayedSummarySections.filter { section in
             guard section == .quickActions else { return true }
-            // Drop the whole keep-awake section when both pills are turned off.
-            return panel.settings.showsKeepScreenButton || panel.settings.showsLidSleepButton
+            // Drop the whole grid when the user turned every action off, or
+            // when the only enabled actions cannot be backed by this Mac.
+            return QuickActionTilePresentation.hasVisibleAction(
+                actions: panel.settings.quickActionIDs,
+                control: panel.store.sleepControl,
+                lowPowerMode: panel.store.lowPowerMode,
+                highPowerMode: panel.store.highPowerMode,
+                controlsLowPowerMode: panel.settings.controlsLowPowerMode
+            )
         }
     }
 
@@ -278,10 +285,9 @@ struct StatusPopoverView: View {
                 onOpenBatterySettings: openBatterySettings,
                 lowPowerMode: panel.store.lowPowerMode,
                 showsLowPowerToggle: panel.settings.controlsLowPowerMode
-                    && helper.isReady,
+                    && panel.settings.showsBatteryPowerModeButtons,
                 highPowerMode: panel.store.highPowerMode,
-                isConnectedToPower:
-                    panel.store.popupSnapshot.battery.isConnectedToPower,
+                isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower,
                 chargeToFullNow: panel.summaryChargeToFullNowPresentation,
                 onChargeToFullNow: {
                     panel.actions.requestChargeToFullNow()
@@ -290,8 +296,15 @@ struct StatusPopoverView: View {
         case .quickActions:
             QuickActionsCardView(
                 control: panel.store.sleepControl,
-                showsDisplay: panel.settings.showsKeepScreenButton,
-                showsLid: panel.settings.showsLidSleepButton
+                lowPowerMode: panel.store.lowPowerMode,
+                highPowerMode: panel.store.highPowerMode,
+                appearance: panel.store.appearance,
+                nightShift: panel.store.nightShift,
+                sessionActions: panel.store.sessionActions,
+                actions: panel.settings.quickActionIDs,
+                controlsLowPowerMode: panel.settings.controlsLowPowerMode,
+                helperIsReady: helper.isReady,
+                isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
             )
         case .network:
             WiFiPowerSummaryView(panel: panel,

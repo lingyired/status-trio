@@ -104,6 +104,13 @@ final class IconPresentationViewModel: ObservableObject {
     /// different watch or metric sample.
     @Published private(set) var demand: IconPresentationDemand
 
+    /// Emits when a user interaction (settings change, input-source switch,
+    /// Power Mode control) repaints the icon. The host uses it to keep those
+    /// redraws immediate while gating background data to the UI refresh
+    /// interval.
+    var immediateUpdates: AnyPublisher<Void, Never> { immediateSubject.eraseToAnyPublisher() }
+    private let immediateSubject = PassthroughSubject<Void, Never>()
+
     private let snapshots: AnyPublisher<StatusSnapshot, Never>
     private let preferences: AnyPublisher<IconPresentationSettings, Never>
     private let inputSources: AnyPublisher<InputSourceDescriptor?, Never>
@@ -264,6 +271,7 @@ final class IconPresentationViewModel: ObservableObject {
 
         snapshotScheduler.cancel()
         publishLatestOutput()
+        immediateSubject.send()
     }
 
     /// Input-source changes land immediately, like settings and unlike the
@@ -287,6 +295,7 @@ final class IconPresentationViewModel: ObservableObject {
 
         snapshotScheduler.cancel()
         publishLatestOutput()
+        immediateSubject.send()
     }
 
     /// A power sample is not part of the startup handshake: the icon already
@@ -306,6 +315,7 @@ final class IconPresentationViewModel: ObservableObject {
         guard synchronizedStart else { return }
         snapshotScheduler.cancel()
         publishLatestOutput()
+        immediateSubject.send()
     }
 
     /// A hardware-metric tick re-resolves the icon whenever the current scene

@@ -1,202 +1,203 @@
 import SwiftUI
 
-/// The status panel's keep-awake controls (#295): two split-capsule controls on
-/// one row, in the spirit of macOS Control Center.
+/// The status panel's Quick Actions grid (#295, #395).
 ///
-/// Each control is one capsule split into two tappable segments:
+/// Replaces the old pair of split keep-awake capsules with one adaptive grid of
+/// square, liquid-glass tiles. Every tile follows the same interaction contract:
 ///
-///     [ ● Title / status    | ⏱ 1h ]
-///       └ main: toggle + progress   └ time: neutral, opens a menu
+///   left click  → run the action (toggle, or switch the exclusive power mode)
+///   right click → the action's own context menu (duration for timed actions)
 ///
-/// Only the left main segment carries the blue remaining-time progress. The
-/// right time segment is always a neutral gray, so there is never a second blue
-/// block. The row reuses `SleepControlController` for every behaviour: the
-/// toggles, the timers, the helper gating, power policy and residual cleanup.
+/// Only actions with real extra options advertise the `…` corner mark. The grid
+/// reuses the controllers for all behaviour: `SleepControlController` owns the
+/// three keep-awake assertions/timers/cleanup, and the two power-mode controllers
+/// own the system Power Mode switch and its helper gating.
 struct QuickActionsCardView: View {
     @ObservedObject var control: SleepControlController
-    /// Whether each pill is shown at all (Settings → 保持唤醒). The lid pill is
-    /// additionally hidden while the privileged helper is not usable.
-    var showsDisplay: Bool = true
-    var showsLid: Bool = true
+    @ObservedObject var lowPowerMode: LowPowerModeController
+    @ObservedObject var highPowerMode: HighPowerModeController
+    @ObservedObject var appearance: SystemAppearanceController
+    @ObservedObject var nightShift: NightShiftController
+    @ObservedObject var sessionActions: SessionActionController
+    /// The enabled actions in the user's order (`SettingsStore.quickActionIDs`).
+    let actions: [QuickActionID]
+    /// Settings → Battery power-mode authorization and helper readiness, used
+    /// to present (not hide) an action that cannot act right now.
+    let controlsLowPowerMode: Bool
+    let helperIsReady: Bool
+    let isConnectedToPower: Bool
     @EnvironmentObject private var localization: Localization
 
-    /// Hide the lid pill entirely until the helper can actually back it, instead
-    /// of showing a permanently-grey button and a "需要特权辅助程序" line.
-    private var shouldShowLid: Bool {
-        guard showsLid else { return false }
-        switch control.lidUnavailableReason {
-        case .helperUnavailable, .helperNeedsUpdate: return false
-        default: return true
-        }
-    }
+    /// The mode the user just replaced. It keeps a stale controller value from
+    /// drawing the replaced mode as still on while the daemon catches up.
+    @State private var suppressedPowerMode: PowerModeSelection?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            keepAwakeRow
+        VStack(alignment: .leading, spacing: 8) {
+            if needsTicker {
+                TimelineView(.periodic(from: .now, by: 15)) { context in
+                    grid(now: context.date)
+                }
+            } else {
+                grid(now: Date())
+            }
             if let status = statusLine {
                 Text(status.text)
-                    .font(.system(size: 11))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(status.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .animation(.easeInOut(duration: 0.15), value: control.notice)
-    }
-
-    // MARK: - Row
-
-    /// While a finite countdown runs, a low-frequency timeline updates the
-    /// progress and remaining text. When nothing is counting down there is no
-    /// timeline at all, so an idle panel does not redraw.
-    private var keepAwakeRow: some View {
-        Group {
-            if needsTicker {
-                TimelineView(.periodic(from: .now, by: 15)) { context in
-                    pillRow(now: context.date)
-                }
-            } else {
-                pillRow(now: Date())
-            }
+        .onAppear {
+            // System appearance and Night Shift can change outside the app
+            // (schedule, Control Center); re-read when the panel opens.
+            appearance.refresh()
+            nightShift.refresh()
         }
     }
 
+    // MARK: - Grid
+
+    /// A low-frequency timeline only exists while a finite countdown runs; an
+    /// idle panel creates nothing to redraw.
     private var needsTicker: Bool {
         (control.isPreventingDisplaySleep && control.displayExpiry != nil)
+            || (control.isPreventingSystemSleep && control.systemExpiry != nil)
             || (control.isPreventingLidSleep && control.lidExpiry != nil)
     }
 
-    private func pillRow(now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if showsDisplay {
-                displayPill(now: now)
-            }
-            if shouldShowLid {
-                lidPill(now: now)
+    private func grid(now: Date) -> some View {
+        LazyVGrid(
+            columns: [
+                GridItem(
+                    .adaptive(
+                        minimum: QuickActionGridLayout.minimumTileWidth,
+                        maximum: QuickActionGridLayout.maximumTileWidth
+                    ),
+                    spacing: QuickActionGridLayout.spacing
+                )
+            ],
+            spacing: QuickActionGridLayout.spacing
+        ) {
+            ForEach(visiblePresentations(now: now), id: \.action) { presentation in
+                QuickActionTileView(
+                    presentation: presentation,
+                    tint: presentation.action.tintColor,
+                    duration: duration(for: presentation.action),
+                    appearanceMode: appearance.mode,
+                    onSelectDuration: { select($0, for: presentation.action) },
+                    onSelectAppearanceMode: { appearance.setMode($0) },
+                    onActivate: { activate(presentation.action) }
+                )
             }
         }
     }
 
-    private func displayPill(now: Date) -> some View {
-        UnifiedCountdownControl(
-            role: .displayAwake,
-            title: localization.string(.quickActionsDisplaySleep),
-            help: localization.string(.quickActionsDisplaySleepDescription),
-            subtitle: subtitle(
-                isOn: control.isPreventingDisplaySleep,
-                expiry: control.displayExpiry,
-                timer: control.displayTimer,
+    private func visiblePresentations(now: Date) -> [QuickActionTilePresentation] {
+        actions.compactMap { action in
+            QuickActionTilePresentation.make(
+                action: action,
+                control: control,
+                lowPowerMode: lowPowerMode,
+                highPowerMode: highPowerMode,
+                helperIsReady: helperIsReady,
+                controlsLowPowerMode: controlsLowPowerMode,
+                isConnectedToPower: isConnectedToPower,
+                suppressedPowerMode: suppressedPowerMode,
+                appearanceController: appearance,
+                nightShiftController: nightShift,
+                sessionActions: sessionActions,
+                localization: localization,
                 now: now
-            ),
-            progress: progress(
-                isOn: control.isPreventingDisplaySleep,
-                expiry: control.displayExpiry,
-                timer: control.displayTimer,
-                now: now
-            ),
-            isOn: control.isPreventingDisplaySleep,
-            isEnabled: true,
-            isApplying: false,
-            selectedDuration: control.displayTimer,
-            onToggle: { control.setDisplaySleep(!control.isPreventingDisplaySleep) },
-            onSelectDuration: { duration in
-                control.setDisplayTimer(duration)
-                if !control.isPreventingDisplaySleep {
-                    control.setDisplaySleep(true)
-                }
-            }
-        )
-    }
-
-    private func lidPill(now: Date) -> some View {
-        UnifiedCountdownControl(
-            role: .lidAwake,
-            title: localization.string(.quickActionsLidSleep),
-            help: localization.string(.quickActionsLidSleepDescription),
-            subtitle: lidSubtitle(now: now),
-            progress: progress(
-                isOn: control.isPreventingLidSleep,
-                expiry: control.lidExpiry,
-                timer: control.lidTimer,
-                now: now
-            ),
-            isOn: control.isPreventingLidSleep,
-            isEnabled: control.isPreventingLidSleep || control.canEnableLidSleep,
-            isApplying: control.isApplyingLidSleep,
-            selectedDuration: control.lidTimer,
-            onToggle: { control.setLidSleep(!control.isPreventingLidSleep) },
-            onSelectDuration: { duration in
-                control.setLidTimer(duration)
-                if !control.isPreventingLidSleep, control.canEnableLidSleep {
-                    control.setLidSleep(true)
-                }
-            }
-        )
-    }
-
-    // MARK: - State text / progress
-
-    private func subtitle(
-        isOn: Bool,
-        expiry: Date?,
-        timer: SleepTimerDuration,
-        now: Date
-    ) -> String {
-        guard isOn else { return localization.string(.quickActionsStatusOff) }
-        guard timer != .unlimited, let expiry else {
-            return localization.string(.quickActionsStatusUnlimited)
-        }
-        let remaining = SleepProgress.remaining(until: expiry, now: now)
-        guard remaining > 0 else { return localization.string(.quickActionsStatusOff) }
-        let minutes = SleepProgress.displayMinutes(remaining: remaining)
-        if minutes >= 60 {
-            let hours = minutes / 60
-            let rest = minutes % 60
-            return String(
-                format: localization.string(.quickActionsRemainingHoursMinutes),
-                locale: localization.resolvedLanguage.locale,
-                arguments: [Int32(hours), Int32(rest)]
             )
         }
-        return String(
-            format: localization.string(.quickActionsRemainingMinutes),
-            locale: localization.resolvedLanguage.locale,
-            arguments: [Int32(minutes)]
-        )
     }
 
-    /// The lid pill's second line: keep "已关闭" and append the reason it can't
-    /// be turned on (e.g. "接通电源后才能开启") right under it, inside the pill.
-    private func lidSubtitle(now: Date) -> String {
-        let base = subtitle(
-            isOn: control.isPreventingLidSleep,
-            expiry: control.lidExpiry,
-            timer: control.lidTimer,
-            now: now
-        )
-        if !control.isPreventingLidSleep, control.lidUnavailableReason == .requiresPower {
-            // Replace 已关闭 with the actionable reason instead of stacking a
-            // second line inside the fixed-height capsule.
-            return localization.string(.quickActionsRequiresPower)
+    // MARK: - Interaction
+
+    private func duration(for action: QuickActionID) -> SleepTimerDuration {
+        switch action {
+        case .keepScreenAwake: control.displayTimer
+        case .keepSystemAwake: control.systemTimer
+        case .lidSleepOff: control.lidTimer
+        default: .unlimited
         }
-        return base
     }
 
-    private func progress(
-        isOn: Bool,
-        expiry: Date?,
-        timer: SleepTimerDuration,
-        now: Date
-    ) -> Double {
-        guard isOn else { return 0 }
-        guard let total = timer.timeInterval, let expiry else { return 1 }
-        return SleepProgress.fraction(
-            remaining: SleepProgress.remaining(until: expiry, now: now),
-            total: total
-        )
+    /// Right-click chose a duration. It only updates the preset (and restarts a
+    /// running countdown); it never starts an action the user has not started.
+    private func select(_ duration: SleepTimerDuration, for action: QuickActionID) {
+        switch action {
+        case .keepScreenAwake: control.setDisplayTimer(duration)
+        case .keepSystemAwake: control.setSystemTimer(duration)
+        case .lidSleepOff: control.setLidTimer(duration)
+        default: break
+        }
     }
 
-    /// One line under the row when something needs saying (error > unavailable
-    /// reason > auto-off notice). Only one message is shown, so the card never
+    private func activate(_ action: QuickActionID) {
+        switch action {
+        case .keepScreenAwake:
+            control.setDisplaySleep(!control.isPreventingDisplaySleep)
+        case .keepSystemAwake:
+            control.setSystemSleep(!control.isPreventingSystemSleep)
+        case .lidSleepOff:
+            control.setLidSleep(!control.isPreventingLidSleep)
+        case .lowPowerMode:
+            toggleLowPower()
+        case .highPowerMode:
+            toggleHighPower()
+        case .appearanceMode:
+            appearance.toggle()
+        case .nightShift:
+            nightShift.toggle()
+        case .lockScreen:
+            sessionActions.lockScreen()
+        case .screenSaver:
+            sessionActions.startScreenSaver()
+        }
+    }
+
+    private func toggleLowPower() {
+        if lowPowerMode.isLowPowerMode {
+            lowPowerMode.setLowPowerMode(false)
+            return
+        }
+        // Suppress the mode being replaced, never the one being switched on.
+        suppressedPowerMode = .high
+        lowPowerMode.setLowPowerMode(true)
+        refreshPowerModeControllers()
+    }
+
+    private func toggleHighPower() {
+        if highPowerMode.isHighPowerMode {
+            highPowerMode.setHighPowerMode(false)
+            return
+        }
+        // Suppress the mode being replaced, never the one being switched on.
+        suppressedPowerMode = .low
+        highPowerMode.setHighPowerMode(true)
+        refreshPowerModeControllers()
+    }
+
+    /// The daemon clears the other mode itself; re-read both so the suppressed
+    /// tile and the other controller settle on the observed state instead of
+    /// flashing both modes on.
+    private func refreshPowerModeControllers() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            lowPowerMode.refresh()
+            highPowerMode.refresh()
+            try? await Task.sleep(for: .milliseconds(350))
+            suppressedPowerMode = nil
+        }
+    }
+
+    // MARK: - Status line
+
+    /// One compact line under the grid: a write error wins over the auto-off
+    /// notice. Per-tile subtitles carry the per-action state, so this never
     /// grows into a paragraph.
     private var statusLine: (text: String, color: Color)? {
         if let error = control.lastError {
@@ -209,34 +210,6 @@ struct QuickActionsCardView: View {
                 .red
             )
         }
-        if shouldShowLid, let external = control.lidSleepExternalState {
-            if external == .managedExternally, !control.lidExternalOwnerNames.isEmpty {
-                let names = control.lidExternalOwnerNames.joined(separator: ", ")
-                return (
-                    String(
-                        format: localization.string(.quickActionsLidSleepExternalNamed),
-                        locale: localization.resolvedLanguage.locale,
-                        arguments: [names]
-                    ),
-                    .secondary
-                )
-            }
-            var text = localization.string(external.localizationKey)
-            // Failure states carry a stable code so a user report maps to a
-            // cause; external ownership is guidance and needs no code (#383).
-            if external != .managedExternally, let code = control.lidSleepFailureCode {
-                text += String(
-                    format: localization.string(.quickActionsLidSleepFailureCode),
-                    locale: localization.resolvedLanguage.locale,
-                    arguments: [code]
-                )
-            }
-            return (text, .secondary)
-        }
-        if shouldShowLid, !control.isPreventingLidSleep,
-           let reason = control.lidUnavailableReason, reason != .requiresPower {
-            return (localization.string(reason.localizationKey), .secondary)
-        }
         if let notice = control.notice {
             return (localization.string(notice.localizationKey), .secondary)
         }
@@ -244,325 +217,199 @@ struct QuickActionsCardView: View {
     }
 }
 
-// MARK: - Split capsule
+// MARK: - Tile
 
-/// One Control Center style split capsule: a main toggle with the remaining
-/// time as a blue progress fill, and a separate neutral time button.
-private struct UnifiedCountdownControl: View {
-    let role: KeepAwakeRole
-    let title: String
-    let help: String
-    let subtitle: String
-    let progress: Double
-    let isOn: Bool
-    let isEnabled: Bool
-    let isApplying: Bool
-    let selectedDuration: SleepTimerDuration
-    let onToggle: () -> Void
+private struct QuickActionTileView: View {
+    let presentation: QuickActionTilePresentation
+    let tint: Color
+    let duration: SleepTimerDuration
+    let appearanceMode: SystemAppearanceMode
     let onSelectDuration: (SleepTimerDuration) -> Void
+    let onSelectAppearanceMode: (SystemAppearanceMode) -> Void
+    let onActivate: () -> Void
 
     @EnvironmentObject private var localization: Localization
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.panelCardSurfaceStyle) private var cardStyle
-    @State private var isHoveringTime = false
-    @State private var isHoveringCapsule = false
-
-    private static let height: CGFloat = 38
-    private static let cornerRadius: CGFloat = 13
-    private static let timeWidth: CGFloat = 68
-    private static let iconDiameter: CGFloat = 23
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovering = false
 
     var body: some View {
-        HStack(spacing: 0) {
-            mainButton
-            divider
-            timeButton
+        Button(action: onActivate) {
+            // `.plain` sizes its hit region to the label's drawn content, so a
+            // Spacer-heavy square would only react on the icon and text. Fill
+            // the proposed square and declare a rectangle shape so the whole
+            // tile is clickable and right-clickable.
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: Self.height)
-        .background { progressBackground }
-        .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+        .buttonStyle(.plain)
+        .aspectRatio(1, contentMode: .fit)
+        .background { tileBackground }
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                .stroke(Color.primary.opacity(0.10), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(Color.primary.opacity(presentation.isOn ? 0.14 : 0.08), lineWidth: 1)
         }
-        // System-like hover glow: the interactive glass lights up as the pointer
-        // enters, without needing a click (matches Control Center modules).
         .overlay {
-            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                .fill(Color.white.opacity(isHoveringCapsule ? 0.06 : 0))
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(Color.white.opacity(isHovering && presentation.isEnabled ? 0.06 : 0))
                 .allowsHitTesting(false)
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(isHoveringCapsule ? 0.22 : 0), lineWidth: 1)
-                .allowsHitTesting(false)
-        }
-        .onHover { isHoveringCapsule = $0 }
-        .opacity(isEnabled ? 1 : 0.55)
-        .help(help)
-    }
-
-    /// One neutral layer and one blue layer spanning the whole capsule. The
-    /// blue is drawn at the container width, so a full countdown also tints the
-    /// time region — it is the same continuous background, not a second block.
-    /// The full-strength role colour used to tint the native glass base.
-    private var semanticTint: Color {
-        role == .displayAwake ? srgb(0xFFBE45) : Color.blue
-    }
-
-    private var progressBackground: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                baseLayer
-                progressColor
-                    .frame(width: geometry.size.width * clampedProgress)
+        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .disabled(!presentation.isEnabled)
+        .onHover { isHovering = $0 }
+        .opacity(presentation.isEnabled ? 1 : 0.65)
+        .help(presentation.help)
+        .accessibilityLabel(Text(presentation.title))
+        .accessibilityValue(Text(presentation.accessibilityValue))
+        .accessibilityHint(Text(presentation.help))
+        .contextMenu {
+            if presentation.action.isTimed {
+                ForEach(SleepTimerDuration.allCases) { option in
+                    Button {
+                        onSelectDuration(option)
+                    } label: {
+                        if option == duration {
+                            Label(localizedDuration(option), systemImage: "checkmark")
+                        } else {
+                            Text(localizedDuration(option))
+                        }
+                    }
+                }
+            } else if presentation.action == .appearanceMode {
+                ForEach(SystemAppearanceMode.allCases) { option in
+                    Button {
+                        onSelectAppearanceMode(option)
+                    } label: {
+                        if option == appearanceMode {
+                            Label(localizedAppearanceMode(option), systemImage: "checkmark")
+                        } else {
+                            Text(localizedAppearanceMode(option))
+                        }
+                    }
+                }
             }
         }
     }
 
-    /// The capsule's resting surface for the current panel style. Solid gets an
-    /// opaque, appearance-adaptive base so it never reads as glass; glass and
-    /// material keep a faint neutral wash so the panel still shows through.
+    private var content: some View {
+        ZStack(alignment: .topTrailing) {
+            VStack(spacing: 3) {
+                Spacer(minLength: 0)
+
+                Image(systemName: presentation.action.symbolName)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(presentation.isOn ? tint : Color.secondary)
+                    .frame(height: 19)
+
+                Text(presentation.shortTitle)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(presentation.isOn ? Color.primary : Color.secondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .multilineTextAlignment(.center)
+
+                Text(presentation.subtitle)
+                    .font(.system(size: 8.5))
+                    .foregroundStyle(subtitleColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 5)
+
+            if presentation.showsMenuHint {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .padding(.trailing, 5)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var subtitleColor: Color {
+        if presentation.isApplying { return .secondary }
+        if let reason = presentation.unavailableReason, reason.blocksInteraction {
+            return presentation.isOn ? .secondary : .orange
+        }
+        return presentation.isOn ? Color.primary.opacity(0.72) : Color.secondary
+    }
+
+    /// The resting surface for the current panel background. The three branches
+    /// match the hardware cards: native glass with a tinted wash when on,
+    /// a quiet material wash, or the opaque adaptive base.
     @ViewBuilder
-    private var baseLayer: some View {
+    private var tileBackground: some View {
         switch cardStyle {
         case .glass:
             if #available(macOS 26.0, *), PanelCardSurfaceExperiment.useNative {
-                if isOn {
+                if presentation.isOn {
                     Rectangle()
                         .fill(.clear)
                         .glassEffect(
-                            .regular.tint(semanticTint.opacity(colorScheme == .dark ? 0.32 : 0.26)).interactive(),
-                            in: .rect(cornerRadius: 13)
+                            .regular.tint(tint.opacity(colorScheme == .dark ? 0.30 : 0.24)).interactive(),
+                            in: .rect(cornerRadius: 11)
                         )
                 } else {
                     Rectangle()
                         .fill(.clear)
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 13))
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 11))
                 }
             } else {
-                Color.primary.opacity(0.06)
+                ZStack {
+                    Color.primary.opacity(0.06)
+                    if presentation.isOn { tint.opacity(0.18) }
+                }
             }
         case .material:
-            Color.primary.opacity(0.08)
+            ZStack {
+                Color.primary.opacity(0.08)
+                if presentation.isOn { tint.opacity(colorScheme == .dark ? 0.20 : 0.14) }
+            }
         case .solid:
-            PanelCardSurfaceStyle.solidBase(scheme: colorScheme)
+            ZStack {
+                PanelCardSurfaceStyle.solidBase(scheme: colorScheme)
+                if presentation.isOn { tint.opacity(colorScheme == .dark ? 0.26 : 0.18) }
+            }
+        }
+    }
+
+    private func localizedAppearanceMode(_ option: SystemAppearanceMode) -> String {
+        switch option {
+        case .light: localization.string(.quickActionsAppearanceLight)
+        case .dark: localization.string(.quickActionsAppearanceDark)
+        case .automatic: localization.string(.quickActionsAppearanceAutomatic)
         }
     }
 
-    /// Progress fill by role *and* panel style: the colour names the function
-    /// (gold = keep screen, blue = keep lid-sleep off), while the opacity adapts
-    /// so a coloured block does not overpower a frosted or solid capsule.
-    private var progressColor: Color {
-        switch (role, cardStyle) {
-        case (.displayAwake, .glass):
-            return srgb(0xFFBE45).opacity(colorScheme == .dark ? 0.55 : 0.50)
-        case (.lidAwake, .glass):
-            return Color.blue.opacity(colorScheme == .dark ? 0.62 : 0.50)
-        case (.displayAwake, .material):
-            return srgb(0xFFBE45).opacity(colorScheme == .dark ? 0.55 : 0.48)
-        case (.lidAwake, .material):
-            return Color.blue.opacity(colorScheme == .dark ? 0.66 : 0.46)
-        case (.displayAwake, .solid):
-            return srgb(0xFFBE45).opacity(colorScheme == .dark ? 0.85 : 0.85)
-        case (.lidAwake, .solid):
-            return Color.blue.opacity(colorScheme == .dark ? 0.85 : 0.85)
-        }
-    }
-
-    private var iconPalette: KeepAwakeIconPalette {
-        KeepAwakeIconPalette.resolve(role: role, isOn: isOn, isDark: colorScheme == .dark)
-    }
-
-    private var mainButton: some View {
-        Button(action: onToggle) {
-            HStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(iconPalette.circle(for: cardStyle))
-                    Image(systemName: role.symbol)
-                        .font(.system(size: role.glyphSize, weight: .semibold))
-                        .foregroundStyle(iconPalette.glyph)
-                }
-                .frame(width: Self.iconDiameter, height: Self.iconDiameter)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                        .font(.system(size: 13))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.system(size: 10.5))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .overlay {
-                if isApplying {
-                    ProgressView().controlSize(.small)
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled || isApplying)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(Text(subtitle))
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
-        .accessibilityHint(Text(help))
-        .focusable(isEnabled)
-        .suppressFocusRing()
-    }
-
-    private var divider: some View {
-        Rectangle()
-            .fill(Color.primary.opacity(0.12))
-            .frame(width: 1)
-            .padding(.vertical, 10)
-            .accessibilityHidden(true)
-    }
-
-    private var timeButton: some View {
-        Menu {
-            Picker(
-                localization.string(.quickActionsTimer),
-                selection: Binding(
-                    get: { selectedDuration },
-                    set: { onSelectDuration($0) }
-                )
-            ) {
-                ForEach(SleepTimerDuration.allCases) { option in
-                    Text(localization.string(option.localizationKey)).tag(option)
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            VStack(spacing: 2) {
-                Image(systemName: "clock")
-                    .font(.system(size: 12, weight: .medium))
-                HStack(spacing: 2) {
-                    Text(selectedDuration.shortLabel)
-                        .font(.system(size: 10, weight: .semibold))
-                        .lineLimit(1)
-                    // The chevron is part of the resting label, never a hover
-                    // affordance: the time area has to read as a menu without
-                    // the pointer first having to find it.
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(maxHeight: .infinity)
-            .foregroundStyle(.primary)
-            .background(Color.primary.opacity(isHoveringTime ? 0.06 : 0))
-            .contentShape(Rectangle())
-            .onHover { isHoveringTime = $0 }
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .frame(width: Self.timeWidth)
-        .focusable(isEnabled)
-        .suppressFocusRing()
-        .disabled(!isEnabled || isApplying)
-        .help(localization.string(.quickActionsTimerChoose))
-        .accessibilityLabel(Text(localization.string(.quickActionsTimerChoose)))
-        .accessibilityValue(Text(localization.string(selectedDuration.localizationKey)))
-    }
-
-    private var clampedProgress: Double {
-        min(1, max(0, progress))
+    private func localizedDuration(_ option: SleepTimerDuration) -> String {
+        localization.string(option.localizationKey)
     }
 }
 
+// MARK: - Shared helpers
 
-private enum KeepAwakeRole {
-    case displayAwake
-    case lidAwake
-
-    var symbol: String {
+extension QuickActionID {
+    /// The tile's semantic colour. Gold = display, teal = whole system,
+    /// blue = lid, green = low power, blue = high power, indigo = appearance,
+    /// amber = Night Shift, teal = lock screen, purple = screen saver.
+    var tintColor: Color {
         switch self {
-        case .displayAwake: "lightbulb.fill"
-        case .lidAwake: "moon.zzz.fill"
-        }
-    }
-
-    /// Slightly larger glyph for the bulb so it balances the wider moon in the
-    /// same icon circle.
-    var glyphSize: CGFloat {
-        switch self {
-        case .displayAwake: 12
-        case .lidAwake: 11
-        }
-    }
-}
-
-/// The semantic icon colours, kept apart from the blue countdown progress.
-/// Warm / bright for "keep the screen lit", soft cool for "keep the Mac awake
-/// with the lid closed", neutral gray when off.
-private struct KeepAwakeIconPalette {
-    let circle: Color
-    let glyph: Color
-
-    static func resolve(role: KeepAwakeRole, isOn: Bool, isDark: Bool) -> KeepAwakeIconPalette {
-        guard isOn else {
-            return KeepAwakeIconPalette(circle: Color.primary.opacity(0.12), glyph: .secondary)
-        }
-        switch (role, isDark) {
-        // Active glyphs are deliberately dark so they stay legible on the now
-        // saturated gold/blue fill; the pale disc keeps a clear separation ring.
-        case (.displayAwake, true):
-            return KeepAwakeIconPalette(circle: srgb(0xFFF4DB), glyph: srgb(0x6B4A00))
-        case (.displayAwake, false):
-            return KeepAwakeIconPalette(circle: srgb(0xFFF0CC), glyph: srgb(0x7A5200))
-        case (.lidAwake, true):
-            return KeepAwakeIconPalette(circle: srgb(0xEFF3F5), glyph: srgb(0x0B4A80))
-        case (.lidAwake, false):
-            return KeepAwakeIconPalette(circle: srgb(0xE6F1F3), glyph: srgb(0x0E5A8A))
-        }
-    }
-
-    /// The icon disc adapted to the panel card surface: a light translucent
-    /// disc over glass, a softer one over material, an opaque but low-contrast
-    /// one over solid. The glyph colour is untouched so the function's colour
-    /// still reads on every background. This replaces the old opaque white
-    /// sticker look.
-    func circle(for style: PanelCardSurfaceStyle) -> Color {
-        switch style {
-        case .glass: return circle.opacity(0.70)
-        case .material: return circle.opacity(0.85)
-        case .solid: return circle
-        }
-    }
-}
-
-private func srgb(_ rgb: UInt32) -> Color {
-    Color(
-        red: Double((rgb >> 16) & 0xFF) / 255,
-        green: Double((rgb >> 8) & 0xFF) / 255,
-        blue: Double(rgb & 0xFF) / 255
-    )
-}
-
-private extension View {
-    /// Keeps the control keyboard-focusable without painting the blue focus
-    /// ring when it is clicked. `focusEffectDisabled` exists on macOS 14+; on
-    /// macOS 13 the ring stays as the only platform-provided affordance.
-    @ViewBuilder
-    func suppressFocusRing() -> some View {
-        if #available(macOS 14.0, *) {
-            focusEffectDisabled()
-        } else {
-            self
+        case .keepScreenAwake: Color(red: 1.0, green: 0.745, blue: 0.27)
+        case .keepSystemAwake: Color(red: 0.29, green: 0.62, blue: 0.78)
+        case .lidSleepOff: Color.blue
+        case .lowPowerMode: Color.green
+        case .highPowerMode: Color.blue
+        case .appearanceMode: .indigo
+        case .nightShift: .orange
+        case .lockScreen: .teal
+        case .screenSaver: .purple
         }
     }
 }

@@ -7,15 +7,16 @@ struct BatteryStatusView: View {
     var cautionColor: Color = .yellow
     let onOpenBatteryDetails: () -> Void
     let onOpenBatterySettings: () -> Void
-    /// The Low Power Mode write path, shown as a quick toggle beside the gear.
-    /// Nil in previews and layout tests, where the row stays read-only.
+    /// The Low Power Mode write path for the row's quick button. Nil in
+    /// previews and layout tests, where the row stays read-only.
     var lowPowerMode: LowPowerModeController?
+    /// Whether the row draws the Low/High Power quick buttons. The same
+    /// actions remain available in the Quick Actions grid either way.
     var showsLowPowerToggle: Bool = false
     /// Shows the High Power Mode state on the battery row. Nil in previews and
     /// layout tests, where the row stays on the plain read-only summary.
     var highPowerMode: HighPowerModeController?
-    /// High Power Mode only takes effect on a power adapter, so the quick button
-    /// is unavailable on battery instead of accepting a tap that cannot land.
+    /// High Power Mode only takes effect on a power adapter.
     var isConnectedToPower: Bool = true
     var chargeToFullNow: ChargeToFullNowPresentation = .hidden
     var onChargeToFullNow: () -> Void = {}
@@ -91,8 +92,9 @@ struct BatteryStatusView: View {
             }
 
             // The chevron sits immediately left of the gear so its right edge
-            // lines up with the same affordance in the rows below; the leaf would
-            // otherwise push it one slot to the left.
+            // lines up with the same affordance in the rows below. The power-mode
+            // shortcuts that used to sit ahead of it moved to the Quick Actions
+            // grid (#395), so the row now ends with these two fixed actions.
             if hasDetails {
                 Button(action: onOpenBatteryDetails) {
                     PanelActionGlyph(
@@ -155,12 +157,11 @@ private struct BatterySummaryLabel: View {
     }
 }
 
+
 /// The summary row's two mode shortcuts: High Power on the left, Low Power on
-/// the right.
-///
-/// They are mutually exclusive states of one system switch, so enabling one
-/// clears the other's highlight immediately instead of waiting for the next
-/// helper read; the delayed refresh then reconciles both controllers.
+/// the right. They are mutually exclusive states of one system switch, so
+/// enabling one clears the other's highlight immediately instead of waiting for
+/// the next helper read; the delayed refresh then reconciles both controllers.
 private struct PowerModeQuickButtons: View {
     let lowController: LowPowerModeController
     let highController: HighPowerModeController?
@@ -243,7 +244,10 @@ private struct HighPowerQuickButton: View {
         Button(action: action) {
             Image(systemName: "bolt.batteryblock.fill")
                 .foregroundStyle(isSelected ? Color.blue : Color.secondary)
-                .frame(width: PanelSummaryActionMetrics.actionSlot, height: PanelSummaryActionMetrics.hitTarget)
+                .frame(
+                    width: PanelSummaryActionMetrics.actionSlot,
+                    height: PanelSummaryActionMetrics.hitTarget
+                )
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
@@ -278,12 +282,15 @@ private struct LowPowerQuickButton: View {
         Button(action: action) {
             Image(systemName: isSelected ? "leaf.fill" : "leaf")
                 .foregroundStyle(isSelected ? Color.green : Color.secondary)
-                .frame(width: PanelSummaryActionMetrics.actionSlot, height: PanelSummaryActionMetrics.hitTarget)
+                .frame(
+                    width: PanelSummaryActionMetrics.actionSlot,
+                    height: PanelSummaryActionMetrics.hitTarget
+                )
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .foregroundStyle(isSelected ? Color.green : Color.secondary)
-        .help(localization.string(.lowPowerModeToggleDescription))
+        .help(localization.string(.lowPowerModeToggle))
         .disabled(controller.isApplying)
         .accessibilityLabel(localization.string(.lowPowerModeToggle))
         .accessibilityValue(

@@ -327,6 +327,15 @@ struct BatterySectionView: View {
                 .padding(.bottom, 6)
             }
 
+            SettingsDivider()
+            SettingsToggleRow(
+                symbol: "switch.2",
+                tint: .teal,
+                title: localization.string(.settingsBatteryPowerModeButtons),
+                subtitle: localization.string(.settingsBatteryPowerModeButtonsDescription),
+                isOn: $store.showsBatteryPowerModeButtons
+            )
+
             // #246: the automation needs the helper-backed switch, so it stays
             // visible only while the helper can run, and disabled until the
             // user has turned the Low Power Mode control on.

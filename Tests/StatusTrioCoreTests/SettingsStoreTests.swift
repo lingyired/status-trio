@@ -2278,6 +2278,19 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(persisted, 1.05)
     }
 
+    func testLidCloseDisplaySleepDefaultsOnAndPersists() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let first = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(first.turnsOffBuiltinDisplayOnLidClose)
+
+        first.turnsOffBuiltinDisplayOnLidClose = false
+
+        let second = SettingsStore(defaults: suite.defaults)
+        XCTAssertFalse(second.turnsOffBuiltinDisplayOnLidClose)
+    }
+
     private func makeSuite() -> (defaults: UserDefaults, name: String) {
         let name = "StatusTrioCoreTests.SettingsStore.\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: name) else {

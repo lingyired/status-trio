@@ -8,9 +8,12 @@ struct PopoverSectionView: View {
 
     var body: some View {
         SettingsPage {
+            // The two controls users come here for: how the panel is drawn and
+            // what it shows. Everything else is secondary and follows below.
             backgroundStyleGroup
-            scrollDirectionGroup
             popupOrderGroup
+            levelSliderGroup
+            scrollDirectionGroup
             openBehaviorGroup
         }
     }
@@ -143,9 +146,13 @@ struct PopoverSectionView: View {
                     set: { store.applyPanelBoldTextToggle($0) }
                 )
             )
-            SettingsDivider()
-            // Appearance also owns how the panel's level sliders look; the
-            // generic slider styling used to live on the General page (#359).
+        }
+    }
+
+    /// How the panel's level sliders are drawn. This is secondary to the
+    /// background and the displayed items, so it sits below them.
+    private var levelSliderGroup: some View {
+        SettingsGroup(localization.string(.settingsPanelLevelSliderGroup)) {
             SettingsRow(
                 "slider.horizontal.3",
                 tint: .teal,

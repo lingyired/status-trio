@@ -102,16 +102,29 @@ final class PowerSamplingService: ObservableObject {
 
     /// Idempotent: calling `begin` for a demand already registered does nothing.
     func begin(_ demand: Demand) {
+        let wasRunning = isRunning
+        let hadFastCadence = demands.contains { $0 != .icon }
+        let hadAuxiliaryRails = needsAuxiliaryRails
         guard demands.insert(demand).inserted else { return }
         // While suspended the loop stays stopped; the resume path restarts it
         // for the demands that have accumulated in the meantime.
         guard !isSuspended else { return }
-        if !isRunning {
+        guard wasRunning else {
             isRunning = true
             startLoop()
+            // The first demand must not wait a full cycle.
+            refresh()
+            return
         }
-        // The first demand must not wait a full cycle.
-        refresh()
+        // A surface opening on top of an already-running sampler must not force
+        // another SMC read (and the menu-bar repaint that follows it). Read now
+        // only when this demand changes what is sampled: a faster cadence than
+        // the icon-only tick, or the input/battery rails for the first time.
+        let startsFastCadence = !hadFastCadence && demands.contains { $0 != .icon }
+        let startsAuxiliaryRails = !hadAuxiliaryRails && needsAuxiliaryRails
+        if startsFastCadence || startsAuxiliaryRails {
+            refresh()
+        }
     }
 
     func end(_ demand: Demand) {

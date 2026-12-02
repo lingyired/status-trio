@@ -134,6 +134,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `allowLidSleepOnBattery` | `Bool` | `init` | `allowLidSleepOnBattery` | SettingsStore.swift:642 | `publicPreference` | ✅ |
 | `appleBatteryRefreshIntervalMinutes` | `Int` | `init` | `appleBatteryRefreshIntervalMinutes` | SettingsStore.swift:1151 | `publicPreference` | ✅ |
 | `autoDisableLidSleepOnLowBattery` | `Bool` | `init` | `autoDisableLidSleepOnLowBattery` | SettingsStore.swift:646 | `publicPreference` | ✅ |
+| `turnsOffBuiltinDisplayOnLidClose` | `Bool` | `true` | `turnsOffBuiltinDisplayOnLidClose` | SettingsStore.swift:775 | `publicPreference`（系统副作用，不进入导出/导入） | ✅ |
 | `autoEnablesLowPowerMode` | `Bool` | `init` | `autoEnablesLowPowerMode` | SettingsStore.swift:1120 | `publicPreference` | ✅ |
 | `autoLowPowerThreshold` | `Double` | `init` | `autoLowPowerThreshold` | SettingsStore.swift:862 | `publicPreference` | ✅ |
 | `batteryBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `batteryBottomIndicatorStyle` | SettingsStore.swift:1658 | `publicPreference` | ✅ |
@@ -155,20 +156,29 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `showsAppleDevicesAndBattery` | `Bool` | `init` | `showsAppleDevicesAndBattery` | SettingsStore.swift:1138 | `publicPreference` | ✅ |
 | `showsBatteryPowerFlow` | `Bool` | `init` | `showsBatteryPowerFlow` | SettingsStore.swift:622 | `publicPreference` | ✅ |
 | `showsBatteryPowerInfoBar` | `Bool` | `init` | `showsBatteryPowerInfoBar` | SettingsStore.swift:627 | `publicPreference` | ✅ |
+| `showsBatteryPowerModeButtons` | `Bool` | `init` | `showsBatteryPowerModeButtons` | SettingsStore.swift:812 | `publicPreference` | ✅ |
 | `showsBluetoothBatteryLevels` | `Bool` | `init` | `showsBluetoothBatteryLevels` | SettingsStore.swift:1070 | `publicPreference` | ✅ |
 | `showsBluetoothPowerControl` | `Bool` | `init` | `showsBluetoothPowerControl` | SettingsStore.swift:1097 | `publicPreference` | ✅ |
 | `showsChargeToFullNowButton` | `Bool` | `init` | `showsChargeToFullNowButton` | SettingsStore.swift:671 | `publicPreference` | ✅ |
 | `showsChargingBoltHeartbeat` | `Bool` | `init` | `showsChargingBoltHeartbeat` | SettingsStore.swift:724 | `publicPreference` | ✅ |
 | `showsDockChargingEffect` | `Bool` | `init` | `showsDockChargingEffect` | SettingsStore.swift:702 | `publicPreference` | ✅ |
+| `quickActionIDs` | `[QuickActionID]` | `QuickActionID.defaultOrder` | `quickActionIDs` | SettingsStore.swift | `publicPreference`（面板布局，不进入导出/导入） | ✅ |
 | `showsHighEnergyApps` | `Bool` | `init` | `showsHighEnergyApps` | SettingsStore.swift:630 | `publicPreference` | ✅ |
-| `showsKeepScreenButton` | `Bool` | `init` | `showsKeepScreenButton` | SettingsStore.swift:634 | `publicPreference` | ✅ |
-| `showsLidSleepButton` | `Bool` | `init` | `showsLidSleepButton` | SettingsStore.swift:638 | `publicPreference` | ✅ |
+| `showsKeepScreenButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsKeepSystemButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsLidSleepButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsKeepScreenButton`（旧键） | `Bool` | — | `showsKeepScreenButton` | SettingsStore.swift init | `legacyPreference`（仅作为 #395 迁移输入，不再写入） | — |
+| `showsLidSleepButton`（旧键） | `Bool` | — | `showsLidSleepButton` | SettingsStore.swift init | `legacyPreference`（仅作为 #395 迁移输入，不再写入） | — |
 | `showsMenuBarChargingEffect` | `Bool` | `init` | `showsMenuBarChargingEffect` | SettingsStore.swift:690 | `publicPreference` | ✅ |
 | `showsMobileDeviceBatteryLevels` | `Bool` | `init` | `showsMobileDeviceBatteryLevels` | SettingsStore.swift:1171 | `publicPreference` | — |
 | `showsNearbyBluetoothBatteryDevices` | `Bool` | `init` | `showsNearbyBluetoothBatteryDevices` | SettingsStore.swift:1129 | `publicPreference` | — |
 | `showsWiFiPowerControl` | `Bool` | `init` | `showsWiFiPowerControl` | SettingsStore.swift:1081 | `publicPreference` | ✅ |
 | `simulatesNoBattery` | `Bool` | `init` | `simulatesNoBattery` | SettingsStore.swift:797 | `publicPreference` | ✅ |
 | `usesBatteryStatusColors` | `Bool` | `init` | `usesBatteryStatusColors` | SettingsStore.swift:777 | `publicPreference` | ✅ |
+
+> `quickActionConfigurationVersion`（`quickActionConfigurationVersion`）记录 #395
+> 的快捷操作迁移版本，属于内部迁移状态（`internalState`），不是用户可见设置，
+> 也不进入导出/导入。
 
 ## Hardware Monitor / 硬件监控
 
@@ -356,7 +366,7 @@ These keys are still read for migration/data continuity but are **not** the auth
 
 ## Data collection cadence page (2026-11-29, dual cadence 2026-11-30)
 
-Settings → 数据采集 owns every cadence. The 12 collectors are declared by
+Settings → 采集频率 owns every cadence. The 12 collectors are declared by
 `CollectionCollector`; each of the eight hardware collectors stores a
 foreground/background pair:
 

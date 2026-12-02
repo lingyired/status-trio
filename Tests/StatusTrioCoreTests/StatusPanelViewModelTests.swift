@@ -1120,6 +1120,54 @@ struct DetailEntryToggleDismissTests {
     }
 }
 
+/// A menu-bar instance's click action is a deep link: it may open a detail page
+/// even when that module is hidden in the summary. Once open, the popover's
+/// data refreshes must not collapse it back to the main page.
+@MainActor
+struct InstanceDeepLinkRouteAvailabilityTests {
+    @Test func instanceHardwareDeepLinkSurvivesSnapshotRefreshWhenModuleHidden() {
+        let fixture = PanelStoreFixture()
+        #expect(!fixture.settings.visiblePopupSections.contains(.hardwareMonitor))
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer {
+            fixture.store.setPopoverVisible(false)
+            panel.stop()
+            fixture.store.stop()
+        }
+
+        panel.setInstanceDetailOnly(true)
+        panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+
+        // Presenting the popover publishes a fresh snapshot; that refresh
+        // re-checks the open route against the visible summary sections.
+        fixture.store.setPopoverVisible(true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+    }
+
+    @Test func instanceWiFiDeepLinkSurvivesSnapshotRefreshWhenNetworkModuleHidden() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.network, enabled: false)
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer {
+            fixture.store.setPopoverVisible(false)
+            panel.stop()
+            fixture.store.stop()
+        }
+
+        panel.setInstanceDetailOnly(true)
+        panel.showWiFiPage(showsDetailsInitially: false, fromMenuBarInstance: true)
+        #expect(panel.route == .wifi)
+
+        fixture.store.setPopoverVisible(true)
+        #expect(panel.route == .wifi)
+    }
+}
+
 @MainActor
 struct AirPodsDiscoveryTriggerTests {
     @Test(.timeLimit(.minutes(1)))

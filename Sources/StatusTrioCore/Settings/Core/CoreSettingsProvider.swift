@@ -44,6 +44,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.marker.onBattery",
         "battery.powerFlow.enabled",
         "battery.powerInfoBar.enabled",
+        "battery.powerModeButtons.enabled",
         "battery.refreshInterval.onBattery",
         "battery.refreshInterval.onPower",
         "battery.simulateNoBattery",
@@ -140,6 +141,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "keepAwake.autoDisableOnLowBattery",
         "keepAwake.displayControl",
         "keepAwake.lidControl",
+        "keepAwake.turnOffBuiltinDisplayOnLidClose",
         "network.chart.fixedScale",
         "network.prioritizeErrors",
         "network.showLocalIPAddress",
@@ -293,6 +295,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsBatteryPowerFlow)
         case "battery.powerInfoBar.enabled":
             return .bool(store.showsBatteryPowerInfoBar)
+        case "battery.powerModeButtons.enabled":
+            return .bool(store.showsBatteryPowerModeButtons)
         case "battery.highEnergyApps.enabled":
             return .bool(store.showsHighEnergyApps)
         case "keepAwake.displayControl":
@@ -303,6 +307,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.allowLidSleepOnBattery)
         case "keepAwake.autoDisableOnLowBattery":
             return .bool(store.autoDisableLidSleepOnLowBattery)
+        case "keepAwake.turnOffBuiltinDisplayOnLidClose":
+            return .bool(store.turnsOffBuiltinDisplayOnLidClose)
         case "bluetooth.deviceList.enabled":
             return .bool(store.showsBluetoothDeviceList)
         case "bluetooth.batteryLevels.enabled":
@@ -620,6 +626,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsBatteryPowerFlow = flag }
         case "battery.powerInfoBar.enabled":
             if case .bool(let flag) = value { store.showsBatteryPowerInfoBar = flag }
+        case "battery.powerModeButtons.enabled":
+            if case .bool(let flag) = value { store.showsBatteryPowerModeButtons = flag }
         case "battery.highEnergyApps.enabled":
             if case .bool(let flag) = value { store.showsHighEnergyApps = flag }
         case "keepAwake.displayControl":
@@ -630,6 +638,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.allowLidSleepOnBattery = flag }
         case "keepAwake.autoDisableOnLowBattery":
             if case .bool(let flag) = value { store.autoDisableLidSleepOnLowBattery = flag }
+        case "keepAwake.turnOffBuiltinDisplayOnLidClose":
+            if case .bool(let flag) = value { store.turnsOffBuiltinDisplayOnLidClose = flag }
         case "bluetooth.deviceList.enabled":
             if case .bool(let flag) = value { store.showsBluetoothDeviceList = flag }
         case "bluetooth.batteryLevels.enabled":
