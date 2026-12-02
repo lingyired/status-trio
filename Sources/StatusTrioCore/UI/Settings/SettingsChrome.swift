@@ -38,7 +38,12 @@ enum SettingsMetrics {
     /// to fit the longest caption ("AirPods 电量") on one line; the six-option
     /// middle row compresses each card to its share of the same content column,
     /// so the two pickers still read as one control.
-    static let visualChoiceCardWidth: CGFloat = 82
+    /// One shared card width for every visual chooser row. Sized for the
+    /// densest row (the six-option middle-icon chooser) so its cards compress
+    /// to their per-card share and still fill the 940 pt window's content
+    /// column, while two-option rows stay far below half the pane. The sizing
+    /// rule is enforced by `SettingsVisualChoicePickerTests`.
+    static let visualChoiceCardWidth: CGFloat = 106
     static let visualChoiceCardHeight: CGFloat = 42
     static let visualChoiceSpacing: CGFloat = 8
 }
