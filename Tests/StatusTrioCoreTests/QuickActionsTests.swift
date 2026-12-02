@@ -630,9 +630,9 @@ final class QuickActionPresentationTests: XCTestCase {
 
         XCTAssertEqual(size.width, 330, accuracy: 0.5, "the grid must not overflow the panel")
         // Four drawable actions (High Power is hidden without a probe + helper
-        // support) make two square rows plus the 8 pt grid spacing.
-        XCTAssertGreaterThan(size.height, 190)
-        XCTAssertLessThan(size.height, 260)
+        // support) fit in one four-column row, matching the hardware ring row.
+        XCTAssertGreaterThan(size.height, 60)
+        XCTAssertLessThan(size.height, 110)
 
         // Opt-in visual capture, mirroring the battery layout tests. Kept out of
         // ordinary runs so CI never writes files. The capture uses the classic
@@ -687,11 +687,11 @@ final class QuickActionPresentationTests: XCTestCase {
 
     func testGridUsesThreeColumnsAtThePanelWidth() {
         // 330 pt panel minus the summary's 14 pt leading/trailing padding.
-        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 302), 3)
+        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 302), 4)
         XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 190), 2)
         XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 90), 1)
         let tileWidth = QuickActionGridLayout.tileWidth(forWidth: 302)
-        XCTAssertEqual(tileWidth, (302 - 16) / 3, accuracy: 0.01)
+        XCTAssertEqual(tileWidth, (302 - 18) / 4, accuracy: 0.01)
     }
 }
 

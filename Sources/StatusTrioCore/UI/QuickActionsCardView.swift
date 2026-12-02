@@ -234,17 +234,17 @@ private struct QuickActionTileView: View {
         .buttonStyle(.plain)
         .aspectRatio(1, contentMode: .fit)
         .background { tileBackground }
-        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(Color.primary.opacity(presentation.isOn ? 0.14 : 0.08), lineWidth: 1)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(Color.white.opacity(isHovering && presentation.isEnabled ? 0.06 : 0))
                 .allowsHitTesting(false)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .disabled(!presentation.isEnabled)
         .onHover { isHovering = $0 }
         .opacity(presentation.isEnabled ? 1 : 0.65)
@@ -283,23 +283,23 @@ private struct QuickActionTileView: View {
 
     private var content: some View {
         ZStack(alignment: .topTrailing) {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 Spacer(minLength: 0)
 
                 Image(systemName: presentation.action.symbolName)
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(presentation.isOn ? tint : Color.secondary)
-                    .frame(height: 22)
+                    .frame(height: 19)
 
                 Text(presentation.shortTitle)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(presentation.isOn ? Color.primary : Color.secondary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                     .multilineTextAlignment(.center)
 
                 Text(presentation.subtitle)
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 8.5))
                     .foregroundStyle(subtitleColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -307,14 +307,14 @@ private struct QuickActionTileView: View {
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 5)
 
             if presentation.showsMenuHint {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(.system(size: 7, weight: .bold))
                     .foregroundStyle(.tertiary)
-                    .padding(6)
+                    .padding(4)
                     .accessibilityHidden(true)
             }
         }
@@ -341,12 +341,12 @@ private struct QuickActionTileView: View {
                         .fill(.clear)
                         .glassEffect(
                             .regular.tint(tint.opacity(colorScheme == .dark ? 0.30 : 0.24)).interactive(),
-                            in: .rect(cornerRadius: 13)
+                            in: .rect(cornerRadius: 11)
                         )
                 } else {
                     Rectangle()
                         .fill(.clear)
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 13))
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 11))
                 }
             } else {
                 ZStack {

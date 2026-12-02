@@ -477,10 +477,12 @@ struct QuickActionTilePresentation: Equatable {
 /// asserted without a window: three columns at the shipped width, never a fixed
 /// count that overflows a narrower panel.
 enum QuickActionGridLayout {
-    /// Below this width a square tile stops holding a two-line label.
-    static let minimumTileWidth: CGFloat = 86
+    /// Matches the hardware ring row: four equal square columns at the shipped
+    /// panel width, with the ring row's 6 pt gutter, so a quick-action tile is
+    /// the same size as a hardware-monitor ring card.
+    static let minimumTileWidth: CGFloat = 64
     static let maximumTileWidth: CGFloat = 130
-    static let spacing: CGFloat = 8
+    static let spacing: CGFloat = 6
 
     /// How many tiles fit in `width` at the shipped minimum size.
     static func columnCount(forWidth width: CGFloat) -> Int {
