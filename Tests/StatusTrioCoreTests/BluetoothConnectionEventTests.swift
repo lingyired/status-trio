@@ -54,7 +54,9 @@ final class BluetoothConnectionEventTests: XCTestCase {
         rig.events.emit()
         let received = await rig.sleeper.waitForCallCount(1, timeout: .seconds(2))
         XCTAssertTrue(received)
-        XCTAssertTrue(rig.controller.batteryLevels.isEmpty)
+        // The event re-reads; it no longer blanks the row it already drew. Only
+        // the read gate is invalidated, so a late completion cannot publish.
+        XCTAssertFalse(rig.controller.batteryLevels.isEmpty)
         let reads = rig.battery.readCount
         rig.controller.requestBatteryLevels("battery")
         XCTAssertEqual(rig.battery.readCount, reads, "old devices must not warm a new battery read")
@@ -107,9 +109,10 @@ final class BluetoothConnectionEventTests: XCTestCase {
         await waitUntil { !rig.controller.batteryLevels.isEmpty }
 
         rig.events.emit()
-        // Clearing is synchronous in the event handler; the wait only lets the
-        // MainActor task that carries the notification run.
-        await waitUntil { rig.controller.batteryLevels.isEmpty }
+        // The event handler advances the read gate on the MainActor task that
+        // carries the notification; the level it drew stays on screen.
+        await settle()
+        XCTAssertFalse(rig.controller.batteryLevels.isEmpty)
         let reads = rig.battery.readCount
         rig.controller.requestBatteryLevels("battery")
         XCTAssertEqual(rig.battery.readCount, reads, "the second event must invalidate even while a refresh is scheduled")

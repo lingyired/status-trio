@@ -36,7 +36,9 @@ struct BluetoothBatteryControllerTests {
         #expect(batteryReader.readCount == 1)
 
         controller.releaseBatteryLevels("test")
-        #expect(controller.batteryLevels.isEmpty)
+        // The assertion that mattered is that the read stops; the level it
+        // already published stays on screen and ages out on its own.
+        #expect(controller.batteryLevels.count == 1)
         #expect(batteryReader.readCount == 1)
 
         controller.deactivate()
@@ -132,7 +134,9 @@ struct BluetoothBatteryControllerTests {
 
         controller.releaseBatteryLevels("test")
 
-        #expect(controller.batteryLevels.isEmpty)
+        // The claim release stops the read; the level it published stays for the
+        // next surface that shows the row (the display ages it, not the claim).
+        #expect(controller.batteryLevels.count == 1)
         #expect(batteryReader.readCount == 1)
     }
 
@@ -505,7 +509,7 @@ struct BluetoothBatteryLevelCacheTests {
 
         controller.releaseBatteryLevels("summary")
         controller.releaseTransientState()
-        #expect(controller.batteryLevels.isEmpty)
+        #expect(controller.batteryLevels.count == 1, "The close keeps the level it just drew")
         #expect(controller.cachedBatteryLevels.count == 1)
 
         clock.advance(by: 5 * 60)
@@ -517,12 +521,11 @@ struct BluetoothBatteryLevelCacheTests {
         #expect(batteryReader.readCount == 2)
         #expect(controller.batteryLevelsUpdatedAt != clock.now, "The painted date is the cached read's")
 
-        // The device read landing starts its own level read; let it own the
-        // pending completion before answering, or the answer is superseded.
-        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        // The level is already on screen; the reopen's read only refreshes it.
+        await waitUntil { batteryReader.readCount >= 2 }
         batteryReader.finish(with: makeLevels())
-        await waitUntil { controller.batteryLevelsUpdatedAt == clock.now }
-        #expect(controller.batteryLevels[key]?.right == 80)
+        await waitUntil { controller.batteryLevels[key]?.right == 80 }
+        #expect(controller.hasCompletedBatteryRead)
     }
 
     /// Closing the panel stops monitoring, and the reopened panel's claim arrives
@@ -545,7 +548,7 @@ struct BluetoothBatteryLevelCacheTests {
         controller.releaseBatteryLevels("summary")
         controller.releaseTransientState()
         #expect(controller.cachedBatteryLevels.count == 1)
-        #expect(!controller.batteryLevels.isEmpty == false)
+        #expect(controller.batteryLevels.count == 1, "The close keeps the level it drew")
 
         // The claim arrives first; activation only follows the next device read.
         controller.requestBatteryLevels("summary")
@@ -556,9 +559,9 @@ struct BluetoothBatteryLevelCacheTests {
 
     /// The popover's content view is retained after close, so its disappear hook
     /// can be skipped and the battery claim survives the reopen with another
-    /// activation keeping the controller on. The repaint must not depend on the
-    /// claim count dropping to zero: that path never runs here.
-    @Test func aClaimThatSurvivedTheCloseStillPaintsTheCache() async {
+    /// activation keeping the controller on. A close must not take the level
+    /// off screen in the first place: that leave was the blank on every reopen.
+    @Test func aCloseKeepsTheLevelItJustDrew() async {
         let batteryReader = BlockingBluetoothBatteryReader()
         let clock = BluetoothBatteryTestClock()
         let controller = makeController(
@@ -580,14 +583,15 @@ struct BluetoothBatteryLevelCacheTests {
 
         controller.releaseVisibleSurface(BluetoothDeviceController.bluetoothSummarySurfaceToken)
         controller.releaseTransientState()
-        #expect(controller.batteryLevels.isEmpty)
-        #expect(controller.cachedBatteryLevels.count == 1, "cache kept across the close")
-        #expect(controller.cachedBatteryLevelsReadAt != nil)
+        // The level is not taken off screen by the close: it is the same
+        // in-memory reading the reopened panel would draw a moment later.
+        #expect(controller.batteryLevels[key]?.left == 85, "The close keeps the level it just drew")
+        #expect(controller.cachedBatteryLevels.count == 1)
         #expect(controller.isBatteryLevelsRequested, "The skipped disappear hook left the claim set")
 
         controller.holdVisibleSurface(BluetoothDeviceController.bluetoothSummarySurfaceToken)
         controller.requestBatteryLevels("summary")
-        #expect(controller.batteryLevels[key]?.left == 85, "The reopen paints the last read at once")
+        #expect(controller.batteryLevels[key]?.left == 85, "The reopen has nothing to wait for")
         #expect(controller.hasCompletedBatteryRead)
         controller.deactivate()
         controller.releaseActivation("settings")
@@ -643,9 +647,9 @@ struct BluetoothBatteryLevelCacheTests {
         await waitUntil { controller.batteryLevels.count == 1 }
         controller.releaseBatteryLevels("summary")
 
-        // Closing the panel clears the published map but keeps the reading: the
-        // cached rows are about to stand in again, so their level has to as well.
-        #expect(controller.batteryLevels.isEmpty)
+        // The reading stays in memory and on screen: the rows are about to be
+        // redrawn, so blanking them would make every reopen wait on a read.
+        #expect(controller.batteryLevels.isEmpty == false)
         #expect(controller.displayableBatteryLevels[key]?.left == 85)
 
         clock.advance(by: BluetoothDeviceController.defaultBatteryLevelCacheLifetime + 60)
@@ -718,14 +722,11 @@ struct BluetoothBatteryLevelCacheTests {
         clock.advance(by: BluetoothDeviceController.defaultBatteryLevelCacheLifetime + 60)
         controller.activate()
         controller.requestBatteryLevels("summary")
-        // The stale level is refused, so the row is empty until the fresh read.
-        #expect(controller.batteryLevels.isEmpty)
+        // The stale reading is not drawable; the fresh read replaces it.
+        #expect(controller.displayableBatteryLevels.isEmpty)
         #expect(controller.cachedBatteryLevels.count == 1)
-        await waitUntil { controller.batteryLevels.count == 1 }
-        #expect(
-            controller.batteryLevelsUpdatedAt == clock.now,
-            "The level on screen is the fresh read, not the stale cache"
-        )
+        await waitUntil { controller.batteryLevelsUpdatedAt == clock.now }
+        #expect(controller.displayableBatteryLevels[key]?.left == 85)
     }
 
     /// A radio that went off is not a state a cached level can corroborate, so

@@ -279,15 +279,21 @@ answer.
 
 ## Levels refresh on the system's own notifications
 
-Every monitored connection event immediately clears battery levels and advances
-the connection generation, before checking the debounce latch. A device read
-captures this generation when it starts; battery reads, including repeated warm
-claims, resume only after a device snapshot from the current generation arrives.
-An older profiler completion can settle the existing read latch but cannot
-restore battery reads. Bursts still share the existing debounced device refresh;
-no additional polling or concurrent profiler process is introduced. Because a
-connection notification carries no address, other devices can briefly lose their
-battery display while the fresh snapshot is pending.
+Every monitored connection event advances the connection generation before
+checking the debounce latch, and invalidates the battery read gate so a late
+completion from the pre-change snapshot cannot publish. It does not take the
+existing levels off screen: the levels that were drawn stay drawn while the fresh
+snapshot and report land, and a device that really left is pruned by the
+connected filter on the way through. Blanking first was what made every reopen
+wait for a read, because registering the connection notification fires one of
+these events on the way in.
+
+A device read captures the generation when it starts; battery reads, including
+repeated warm claims, resume only after a device snapshot from the current
+generation arrives. An older profiler completion can settle the existing read
+latch but cannot restore battery reads. Bursts still share the existing debounced
+device refresh; no additional polling or concurrent profiler process is
+introduced.
 
 The safety-net poll stays, and is still deliberately slow, but a level that changes
 is now re-read within a few seconds. While a surface is showing levels the
@@ -318,27 +324,31 @@ wait for one) does observe them, so only a real accessory event exercises this p
 ## A reopened panel paints the last read
 
 Reading levels means running `system_profiler`, which takes a second or two. The
-device rows already stand in their last read while that read runs; the levels do
-the same. The controller keeps the last completed level map in memory only, and
-publishing it is still bound to the claim: releasing the claim clears what the
-rows show. A reopened panel therefore paints the remembered levels at once and
-starts the fresh read behind them.
+device rows and their levels both stay in memory across a close, so a reopened
+panel draws the section it drew a moment ago and starts the fresh read behind it.
+Nothing is cleared when the claim is released or the monitoring stops: the same
+reading is what the reopened panel would draw anyway, and clearing it was the
+blank on every reopen. The claim still decides whether a read runs; it no longer
+decides whether the last reading may be shown.
 
-The memory is bounded by half an hour (`BluetoothDeviceController
-.defaultBatteryLevelCacheLifetime`). Past it the row waits for the fresh read
-rather than present a level from another state of use as current. Only what
-actually contradicts the reading drops it: a connect/disconnect notification or a
-level read that failed. A radio state report does not — reopening the panel
-resolves through `.initializing` on every activation, and discarding a good level
-there was what blanked the first second of every reopen. The restore refuses to
-paint while the radio is known unreachable, so keeping the level is safe. The
-restored map is filtered by the connected rows before it is published, so a
-device that left while the panel was closed never gets its old level painted
-back.
+What a surface may draw is bounded by half an hour
+(`BluetoothDeviceController.defaultBatteryLevelCacheLifetime`): past it
+`displayableBatteryLevels` returns nothing and the row waits for the fresh read
+rather than present a level from another state of use as current. The bound is
+applied at draw time, not by clearing the stored reading.
 
-Clearing the published levels when the claim is released is what keeps the
-half-hour window from showing up anywhere except the moment after a reopen. There
-is no background refresh: while no surface claims levels, nothing reads them.
+Only a level read that failed withdraws what is drawn: the report could not be
+read, which is a different statement from "this device has no level". A radio
+state report does not — reopening the panel resolves through `.initializing` on
+every activation. The draw refuses while the radio is known unreachable, so
+keeping the level is safe. Levels are filtered by the connected rows before they
+are drawn, so a device that left while the panel closed never shows its old
+level. Turning the level setting off is a display policy: the row is passed an
+empty map and stops claiming the read, while the reading stays in memory for the
+next time it is switched on.
+
+There is no background refresh: while no surface claims levels, nothing reads
+them.
 
 ### A reopen right after a read is throttled
 

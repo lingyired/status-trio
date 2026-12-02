@@ -368,7 +368,6 @@ final class BluetoothDeviceController: ObservableObject {
     /// draws its cached device rows with this, so a row and its level arrive in
     /// the same paint instead of the level trailing the row by a frame or a read.
     var displayableBatteryLevels: [String: BluetoothBatteryLevel] {
-        guard batteryLevels.isEmpty else { return batteryLevels }
         guard !batteryLevelsReadFailed else { return [:] }
         switch availability {
         case .idle, .initializing, .available:
@@ -376,6 +375,12 @@ final class BluetoothDeviceController: ObservableObject {
         case .authorizationNotDetermined, .authorizationDenied, .authorizationRestricted,
              .poweredOff, .unavailable, .failed:
             return [:]
+        }
+        if !batteryLevels.isEmpty {
+            // The published map outlives the claim that read it, so it is aged
+            // against the same window as the remembered one.
+            guard let observedAt = batteryLevelsUpdatedAt,
+                  now().timeIntervalSince(observedAt) <= batteryLevelCacheLifetime else { return [:] }
         }
         guard let readAt = cachedBatteryLevelsReadAt,
               now().timeIntervalSince(readAt) <= batteryLevelCacheLifetime else { return [:] }
@@ -865,11 +870,16 @@ final class BluetoothDeviceController: ObservableObject {
         }
         invalidateDeviceRead()
         stopNearbyBatteryScanner(clearResults: true)
-        clearBatteryLevels()
+        // The level stays: it is the same in-memory reading the reopened panel
+        // would draw a moment later, and blanking here is what made every
+        // reopen wait for a fresh read. `displayableBatteryLevels` ages it.
+        invalidateBatteryReadKeepingLevels()
         clearDeviceActions()
-        devices = []
-        hasLoadedDevices = false
-        batteryLevelsReadFailed = false
+        // The rows stay too. They are the same in-memory list the reopened panel
+        // would draw, and dropping them only to redraw an identical list from the
+        // cache is what made the section flash on every reopen. The next read
+        // replaces them only if it differs, and a radio that went away still
+        // clears them below (`receiveSystemState`).
         nearbyBLEDiscoveryRequests.removeAll()
         visibleNearbyBLERequests.removeAll()
         nearbyBatteryCacheExpirationTask?.cancel()
@@ -1261,8 +1271,11 @@ final class BluetoothDeviceController: ObservableObject {
             return
         }
         batteryLevelsEnabled = enabled
-        // Levels read for a released claim must not outlive it.
-        clearBatteryLevels()
+        // The last level stays on screen through a released claim. It is the same
+        // in-memory reading the panel is about to redraw, and blanking it here is
+        // what made every reopen wait for a fresh read. `displayableBatteryLevels`
+        // ages it; a device that left is pruned by the next device list.
+        invalidateBatteryReadKeepingLevels()
         // The registration follows the claim: it is only worth holding while a
         // surface is actually showing levels.
         updateAccessoryBatteryEvents()
@@ -1508,6 +1521,16 @@ final class BluetoothDeviceController: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Advances the read gate so a completion from the previous snapshot cannot
+    /// publish, without taking the level off screen. A connection change is the
+    /// system's cue to re-read, not a reason to blank the rows while it does:
+    /// the fresh device list decides which levels still apply, and a device that
+    /// really left is pruned by the connected filter on the way through.
+    private func invalidateBatteryReadKeepingLevels() {
+        _ = batteryRequestGate.advance()
+        if batteryLevelsReadFailed { batteryLevelsReadFailed = false }
     }
 
     private func clearBatteryLevels() {
@@ -2200,8 +2223,7 @@ final class BluetoothDeviceController: ObservableObject {
         // a second event in one burst must still clear, and a warm claim must not
         // restart a read against the pre-change device list.
         connectionGeneration &+= 1
-        clearBatteryLevels()
-        invalidateBatteryLevelCache()
+        invalidateBatteryReadKeepingLevels()
         // The system just said the device set changed; the read that follows the
         // debounce is not a redundant reopen, so the throttle window is not its to obey.
         forcesNextBatteryRead = true
