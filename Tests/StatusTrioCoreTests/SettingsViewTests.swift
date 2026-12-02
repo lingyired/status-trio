@@ -74,7 +74,6 @@ final class SettingsViewTests: XCTestCase {
             + 6 // scroll content bottom padding
             + 1 // divider hairline
             + 2 * SettingsSidebarMetrics.pinnedGroupVerticalPadding
-            + SettingsSidebarMetrics.categoryRowHeight
             + pinnedPages * SettingsSidebarMetrics.subtopicRowHeight
             + 2 // pinned bottom padding
         XCTAssertGreaterThanOrEqual(SettingsView.height, contentHeight)
@@ -770,6 +769,11 @@ final class SettingsViewTests: XCTestCase {
 
         XCTAssertTrue(view.contains("SettingsSidebarGroup.scrollingGroups"))
         XCTAssertTrue(view.contains("SettingsSidebarGroup.pinnedGroup"))
+        XCTAssertTrue(view.contains("ForEach(SettingsSidebarGroup.pinnedGroup.items)"))
+        XCTAssertFalse(
+            view.contains("groupBlock(SettingsSidebarGroup.pinnedGroup)"),
+            "the pinned footer must not become a collapsible folder again"
+        )
         XCTAssertTrue(view.contains("groupBlock("))
         XCTAssertFalse(view.contains("scrollableSections"))
         XCTAssertFalse(view.contains("pinnedSections"))

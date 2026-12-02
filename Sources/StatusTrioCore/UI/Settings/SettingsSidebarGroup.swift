@@ -23,8 +23,9 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
         .monitoringAndData,
     ]
 
-    /// The panel and app-wide pages stay fixed at the bottom of the sidebar, as
-    /// they did before the folder rework, so About never scrolls out of reach.
+    /// The panel and app-wide pages are a fixed footer list, not a collapsible
+    /// folder: they stay at the bottom of the sidebar exactly as they did before
+    /// the folder rework, so About never scrolls out of reach.
     static let pinnedGroup: SettingsSidebarGroup = .panelAndApp
 
     /// The pages shown under this folder, in sidebar order.

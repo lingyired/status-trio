@@ -8,7 +8,7 @@ final class SettingsNavigationModelTests: XCTestCase {
         XCTAssertEqual(model.selectedSection, .appIcon)
         XCTAssertEqual(model.selectedSubtopic, .appIconAppearance)
         XCTAssertEqual(model.selectedItem, .appIcon(.appIconAppearance))
-        XCTAssertEqual(model.expandedGroups, [.iconAndMenuBar, .panelAndApp])
+        XCTAssertEqual(model.expandedGroups, [.iconAndMenuBar])
     }
 
     // MARK: - Folder model
@@ -66,14 +66,13 @@ final class SettingsNavigationModelTests: XCTestCase {
         model.toggle(.monitoringAndData)
         XCTAssertEqual(
             model.expandedGroups,
-            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData, .panelAndApp]
+            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData]
         )
 
         model.toggle(.systemAndDevices)
         XCTAssertFalse(model.isExpanded(.systemAndDevices))
         XCTAssertTrue(model.isExpanded(.iconAndMenuBar))
         XCTAssertTrue(model.isExpanded(.monitoringAndData), "other folders stay open")
-        XCTAssertTrue(model.isExpanded(.panelAndApp), "the pinned group stays open")
     }
 
     func testCollapsingAFolderKeepsTheCurrentPage() {
@@ -99,6 +98,19 @@ final class SettingsNavigationModelTests: XCTestCase {
             SettingsSidebarGroup.pinnedGroup.items.map(\.section),
             [.popover, .general, .about]
         )
+    }
+
+    func testPinnedPagesNeverJoinTheExpandedFolderState() {
+        let model = SettingsNavigationModel()
+
+        model.toggle(.panelAndApp)
+        model.expand(.panelAndApp)
+        XCTAssertFalse(model.isExpanded(.panelAndApp), "the footer list is not a folder")
+        XCTAssertFalse(model.expandedGroups.contains(.panelAndApp))
+
+        model.select(.about)
+        XCTAssertEqual(model.selectedSection, .about)
+        XCTAssertFalse(model.expandedGroups.contains(.panelAndApp))
     }
 
     // MARK: - Selecting pages
@@ -167,7 +179,8 @@ final class SettingsNavigationModelTests: XCTestCase {
 
         model.apply(section: .about, subtopic: nil)
         XCTAssertEqual(model.selectedSection, .about)
-        XCTAssertTrue(model.isExpanded(.panelAndApp))
+        XCTAssertEqual(model.selectedItem, .page(.about), "About selects from the fixed footer")
+        XCTAssertFalse(model.isExpanded(.panelAndApp), "the footer list does not expand")
     }
 
     func testApplyFallsBackToDefaultWhenLeafBelongsToAnotherCategory() {

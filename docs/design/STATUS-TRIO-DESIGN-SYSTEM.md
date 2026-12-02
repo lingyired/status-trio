@@ -15,11 +15,10 @@ architecture and these values override the upstream templates.
 - The app is AppKit + SwiftUI. The Settings window is managed by the existing
   AppKit window controller; its content is SwiftUI.
 - The Settings navigation is a custom folder sidebar with its own chrome: three
-  scrolling folders (Icon & Menu Bar, System & Devices, Monitoring & Data) and
-  one pinned bottom folder (Panel & App: Status Panel, App Settings, About).
-  App Icon keeps its four leaf pages. Do not replace it with a `Settings` scene,
-  `TabView`, or `NavigationSplitView` unless an architecture change is
-  explicitly requested.
+  collapsible folders (Icon & Menu Bar, System & Devices, Monitoring & Data)
+  plus a fixed footer list (Status Panel, App Settings, About). App Icon keeps
+  its four leaf pages. Do not replace it with a `Settings` scene, `TabView`, or
+  `NavigationSplitView` unless an architecture change is explicitly requested.
 - The menu bar and Dock share one icon scene source; see `.agents/rules/rendering.md`.
 - Minimum deployment target is macOS 13. macOS 26 appearance APIs are isolated
   with availability checks; a newer compile SDK does not raise the floor.
@@ -86,7 +85,7 @@ From `SettingsSidebarMetrics`:
 - `categoryRowHeight` 32 minimum (one folder row; long localized folder names
   wrap to two lines), `subtopicRowHeight` 26 (one page row),
   `categoryGroupSpacing` 4 between folders, `pinnedGroupVerticalPadding` 6 and
-  `groupSeparatorInset` 18 around the pinned bottom group.
+  `groupSeparatorInset` 18 around the fixed footer list.
 - `tileSize` 22, `iconSlotWidth` 18, `iconPointSize` 16, `iconTextSpacing` 10,
   `runeFrame` 26, `runeStroke` 1.8.
 - Type: category 13, subtopic 12, About version 10, chevron 10.
@@ -95,8 +94,9 @@ From `SettingsSidebarMetrics`:
 
 Page text lines up with the folder text (not its tile): outer padding +
 indent + page row padding = folder text x. Keep that alignment when touching
-the sidebar. Folder expansion is window-only state. The panel/app folder stays
-pinned below a hairline so Settings and About never scroll away.
+the sidebar. Folder expansion is window-only state. The panel/app pages stay
+pinned below a hairline as a fixed list, so Settings and About never scroll away
+and cannot be collapsed.
 
 ## Typography
 

@@ -21,9 +21,7 @@ final class SettingsNavigationModel: ObservableObject {
     init(
         selectedSection: SettingsView.Section = .appIcon,
         selectedSubtopic: SettingsSubtopic? = .appIconAppearance,
-        // The icon folder and the pinned panel/app group open first, so the
-        // pages the window has always shown immediately are visible at launch.
-        expandedGroups: Set<SettingsSidebarGroup> = [.iconAndMenuBar, .panelAndApp]
+        expandedGroups: Set<SettingsSidebarGroup> = [.iconAndMenuBar]
     ) {
         self.selectedSection = selectedSection
         self.selectedSubtopic = selectedSubtopic
@@ -45,6 +43,8 @@ final class SettingsNavigationModel: ObservableObject {
         return .page(selectedSection)
     }
 
+    /// Only the scrolling folders can expand; the pinned app-wide pages are a
+    /// fixed footer list.
     func isExpanded(_ group: SettingsSidebarGroup) -> Bool {
         expandedGroups.contains(group)
     }
@@ -63,10 +63,11 @@ final class SettingsNavigationModel: ObservableObject {
 
     // MARK: - Folder expansion
 
-    /// Toggles one folder without touching the selection. Collapsing the folder
-    /// that holds the current page keeps the detail column as it is; only the
-    /// folder row keeps the "contains the current page" marker.
+    /// Toggles one scrolling folder without touching the selection. Collapsing
+    /// the folder that holds the current page keeps the detail column as it is.
+    /// The pinned app-wide pages are not a folder and never expand.
     func toggle(_ group: SettingsSidebarGroup) {
+        guard SettingsSidebarGroup.scrollingGroups.contains(group) else { return }
         if expandedGroups.contains(group) {
             expandedGroups.remove(group)
         } else {
@@ -74,8 +75,9 @@ final class SettingsNavigationModel: ObservableObject {
         }
     }
 
-    /// Opens one folder. Independent of every other folder's state.
+    /// Opens one scrolling folder. Independent of every other folder's state.
     func expand(_ group: SettingsSidebarGroup) {
+        guard SettingsSidebarGroup.scrollingGroups.contains(group) else { return }
         guard !expandedGroups.contains(group) else { return }
         expandedGroups.insert(group)
     }

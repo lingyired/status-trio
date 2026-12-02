@@ -226,12 +226,17 @@ struct SettingsView: View {
                 .opacity(0.6)
                 .padding(.horizontal, SettingsSidebarMetrics.groupSeparatorInset)
 
-            // The panel and app-wide pages stay pinned, so Settings and About
-            // never scroll out of reach.
-            groupBlock(SettingsSidebarGroup.pinnedGroup)
-                .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
-                .padding(.vertical, SettingsSidebarMetrics.pinnedGroupVerticalPadding)
-                .padding(.bottom, 2)
+            // The panel and app-wide pages are pinned as plain rows, exactly
+            // like the old fixed footer: they never scroll and cannot be
+            // collapsed.
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(SettingsSidebarGroup.pinnedGroup.items) { item in
+                    itemRow(item)
+                }
+            }
+            .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+            .padding(.vertical, SettingsSidebarMetrics.pinnedGroupVerticalPadding)
+            .padding(.bottom, 2)
         }
     }
 
