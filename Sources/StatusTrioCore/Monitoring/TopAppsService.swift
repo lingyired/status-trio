@@ -95,11 +95,14 @@ final class TopAppsService {
 
     /// Per-metric default cadence for the top-app list. GPU is cheap to read
     /// through IOKit and drives the high-usage ranking, so it refreshes at 1 s;
-    /// the syscall and top readers stay slower to keep the page low-power.
+    /// CPU uses `ps` at 2 s. Network launches `nettop`, whose one-shot sample
+    /// already costs about 0.2 s and 40 ms of CPU, so it runs every 5 s and
+    /// memory reads less often still.
     nonisolated static func defaultInterval(for metric: TopAppMetric) -> Double {
         switch metric {
         case .gpu: return 1
-        case .cpu, .network: return 2
+        case .cpu: return 2
+        case .network: return 5
         case .memory: return 6
         }
     }

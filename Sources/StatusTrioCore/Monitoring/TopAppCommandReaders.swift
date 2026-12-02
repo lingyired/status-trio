@@ -264,13 +264,21 @@ enum TopAppTopParser {
 }
 
 struct TopAppCPUReader: Sendable {
+    /// Identity resolution costs several syscalls per PID. Only the busiest
+    /// rows can reach the eight-row card; helpers ranked below this bound are
+    /// too small to change the displayed ranking.
+    static let defaultRowLimit = 128
+
     let executor: any TopAppCommandExecuting
     let metadataReader: any ProcessMetadataReading
+    let rowLimit: Int
 
     init(executor: any TopAppCommandExecuting = SystemTopAppCommandExecutor(),
-         metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader()) {
+         metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader(),
+         rowLimit: Int = TopAppCPUReader.defaultRowLimit) {
         self.executor = executor
         self.metadataReader = metadataReader
+        self.rowLimit = max(1, rowLimit)
     }
 
     func read() async -> Result<[ProcessUsageSample], TopAppReadError> {
@@ -286,7 +294,13 @@ struct TopAppCPUReader: Sendable {
             case .failure(let error):
                 return .failure(error)
             case .success(let rows):
-                let samples = rows.compactMap { row -> ProcessUsageSample? in
+                // `ps -r` already sorts by CPU, but sorting here keeps the
+                // bound independent of the command flag and stable if the
+                // parser is fed a different order in tests.
+                let bounded = rows
+                    .sorted { $0.cpuPercent > $1.cpuPercent }
+                    .prefix(rowLimit)
+                let samples = bounded.compactMap { row -> ProcessUsageSample? in
                     guard let metadata = metadataReader.metadata(for: row.pid, fallbackName: row.name) else {
                         return nil
                     }
@@ -299,13 +313,20 @@ struct TopAppCPUReader: Sendable {
 }
 
 struct TopAppMemoryReader: Sendable {
+    /// Same bound as the CPU reader: a top-128 RSS snapshot always contains
+    /// the resident helpers of the eight displayed applications.
+    static let defaultRowLimit = 128
+
     let executor: any TopAppCommandExecuting
     let metadataReader: any ProcessMetadataReading
+    let rowLimit: Int
 
     init(executor: any TopAppCommandExecuting = SystemTopAppCommandExecutor(),
-         metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader()) {
+         metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader(),
+         rowLimit: Int = TopAppMemoryReader.defaultRowLimit) {
         self.executor = executor
         self.metadataReader = metadataReader
+        self.rowLimit = max(1, rowLimit)
     }
 
     func read() async -> Result<[ProcessUsageSample], TopAppReadError> {
@@ -324,9 +345,12 @@ struct TopAppMemoryReader: Sendable {
             case .failure(let error):
                 return .failure(error)
             case .success(let rows):
-                let samples = rows.compactMap { row -> ProcessUsageSample? in
-                    guard row.memoryBytes > 0,
-                          let metadata = metadataReader.metadata(for: row.pid, fallbackName: row.name) else {
+                let bounded = rows
+                    .filter { $0.memoryBytes > 0 }
+                    .sorted { $0.memoryBytes > $1.memoryBytes }
+                    .prefix(rowLimit)
+                let samples = bounded.compactMap { row -> ProcessUsageSample? in
+                    guard let metadata = metadataReader.metadata(for: row.pid, fallbackName: row.name) else {
                         return nil
                     }
                     return ProcessUsageSample(metadata: metadata, value: Double(row.memoryBytes))

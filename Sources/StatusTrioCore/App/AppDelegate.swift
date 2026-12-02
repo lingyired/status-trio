@@ -55,6 +55,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         self.environment = environment
         environment.start()
         updaterManager.start(activationPolicy: environment.activationPolicy)
+        if !backgroundUITesting.isEnabled {
+            // Warm the summary panel's first SwiftUI layout while the user is
+            // not looking, so the first click is not the one paying for it.
+            environment.statusBarController.scheduleFirstOpenPrewarm()
+        }
     }
 
     /// Keeps "another copy is running" and "the lock is unusable" apart in the

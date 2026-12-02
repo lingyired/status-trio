@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The "Bottom Indicator" leaf under **App Icon**.
@@ -13,9 +14,12 @@ import SwiftUI
 /// stay in the Audio category.
 struct AppIconBottomIndicatorView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
     @EnvironmentObject private var localization: Localization
+    /// Battery presence only; unrelated store publishes must not redraw this
+    /// leaf's whole control list.
+    @State private var hasBatterySlice: Bool?
 
     var body: some View {
         SettingsGroup(localization.string(.settingsBottomIndicatorTitle)) {
@@ -69,6 +73,13 @@ struct AppIconBottomIndicatorView: View {
                 batteryColorOptions
             }
         }
+        .onReceive(statusStore.$snapshot.map { $0.battery.isPresent }.removeDuplicates()) {
+            hasBatterySlice = $0
+        }
+    }
+
+    private var hasBattery: Bool {
+        hasBatterySlice ?? statusStore.snapshot.battery.isPresent
     }
 
     /// The battery status-colour controls that the bottom battery shares with
@@ -130,7 +141,7 @@ struct AppIconBottomIndicatorView: View {
     }
 
     private var effectiveHasBattery: Bool {
-        statusStore.snapshot.battery.isPresent && !store.isNoBatterySimulationActive
+        hasBattery && !store.isNoBatterySimulationActive
     }
 
     /// Graphic cards, matching the middle-icon source chooser. Each card uses a

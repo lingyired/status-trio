@@ -1,9 +1,10 @@
+import Combine
 import SwiftUI
 
 /// Settings for how the battery indicator is drawn in the status icon.
 struct BatterySectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
     var chargeToFullNow: ChargeToFullNowController? = nil
     /// When non-`nil` the pane shows only that leaf subtopic beneath the Battery
@@ -12,6 +13,9 @@ struct BatterySectionView: View {
     var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
+    /// Only the battery value is read directly; folding its subscription in
+    /// keeps volume and Wi-Fi publishes from re-rendering the whole pane.
+    @State private var batterySlice: BatteryStatus?
 
 
     var body: some View {
@@ -28,12 +32,19 @@ struct BatterySectionView: View {
             fullBatteryContent
         }
         .onAppear { helper.refreshForApprovalSettings() }
+        .onReceive(statusStore.$snapshot.map { $0.battery }.removeDuplicates()) {
+            batterySlice = $0
+        }
+    }
+
+    private var battery: BatteryStatus {
+        batterySlice ?? statusStore.snapshot.battery
     }
 
     @ViewBuilder
     private var fullBatteryContent: some View {
         // Any notice comes first, then the panel show/hide group.
-        if !statusStore.snapshot.battery.isPresent {
+        if !battery.isPresent {
             noBatteryNoticeGroup
         }
         panelVisibilityGroup
@@ -48,13 +59,13 @@ struct BatterySectionView: View {
         powerFlowGroup
         BatteryStatusColorsGroup(
             store: store,
-            hasBattery: statusStore.snapshot.battery.isPresent && !store.isNoBatterySimulationActive
+            hasBattery: battery.isPresent && !store.isNoBatterySimulationActive
         )
         // #362: the top-marker choices mirror the App Icon page's group. Both
         // bind the same SettingsStore fields, so editing either updates both.
         BatteryTopMarkersGroup(
             store: store,
-            hasBattery: statusStore.snapshot.battery.isPresent && !store.isNoBatterySimulationActive
+            hasBattery: battery.isPresent && !store.isNoBatterySimulationActive
         )
     }
 
@@ -106,7 +117,7 @@ struct BatterySectionView: View {
         if let chargeToFullNow {
             ChargeToFullNowDiagnosticsView(
                 controller: chargeToFullNow,
-                battery: statusStore.snapshot.battery,
+                battery: battery,
                 batterySectionVisible: store.enabledPopupSections.contains(.battery)
                     && store.popupSectionOrder.contains(.battery),
                 enabled: store.showsChargeToFullNowButton
@@ -340,7 +351,7 @@ struct BatterySectionView: View {
             // visible only while the helper can run, and disabled until the
             // user has turned the Low Power Mode control on.
             if helper.isAvailable, HighPowerModeController.supportsCurrentPlatform,
-               statusStore.snapshot.battery.isPresent {
+               battery.isPresent {
                 SettingsDivider()
                 SettingsToggleRow(
                     symbol: "battery.25",

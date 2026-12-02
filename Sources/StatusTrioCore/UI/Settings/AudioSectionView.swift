@@ -1,13 +1,21 @@
+import Combine
 import SwiftUI
 
 struct AudioSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
     /// When non-`nil` the pane shows only that leaf subtopic beneath the Audio
     /// category; `nil` keeps the original full-pane layout.
     var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
+    /// The page renders device listings and control sources, never the live
+    /// scalar. These slices skip scalar-only publishes so a volume drag in the
+    /// panel or menu bar does not rebuild the Audio settings page.
+    @State private var liveVolumeSlice: VolumeStatus?
+    @State private var liveInputSlice: AudioInputStatus?
+    @State private var betterDisplayCatalogSlice: BetterDisplayCatalogUpdate?
+    @State private var snapshotOutputDevicesSlice: [AudioOutputDevice]?
 
     var body: some View {
         // The lifecycle stays on this concrete, stable container so the device
@@ -27,6 +35,81 @@ struct AudioSectionView: View {
         .onAppear {
             statusStore.refreshAll()
         }
+        .onReceive(statusStore.$liveVolume.removeDuplicates(by: Self.sameVolumePageState)) {
+            liveVolumeSlice = $0
+        }
+        .onReceive(statusStore.$liveInput.removeDuplicates(by: Self.sameInputPageState)) {
+            liveInputSlice = $0
+        }
+        .onReceive(statusStore.$betterDisplayState.removeDuplicates()) {
+            betterDisplayCatalogSlice = $0
+        }
+        .onReceive(
+            statusStore.$snapshot
+                .map { $0.volume.outputDevices }
+                .removeDuplicates(by: Self.sameDeviceListing)
+        ) {
+            snapshotOutputDevicesSlice = $0
+        }
+    }
+
+    private var volumeStatus: VolumeStatus {
+        liveVolumeSlice ?? statusStore.liveVolume
+    }
+
+    private var inputStatus: AudioInputStatus {
+        liveInputSlice ?? statusStore.liveInput
+    }
+
+    private var betterDisplayCatalog: BetterDisplayCatalogUpdate {
+        betterDisplayCatalogSlice ?? statusStore.betterDisplayState
+    }
+
+    private var snapshotOutputDevices: [AudioOutputDevice] {
+        snapshotOutputDevicesSlice ?? statusStore.snapshot.volume.outputDevices
+    }
+
+    /// Equality that ignores per-device volume changes. The Audio page draws
+    /// names, order and current markers; it never draws the scalar.
+    private static func sameVolumePageState(_ lhs: VolumeStatus, _ rhs: VolumeStatus) -> Bool {
+        lhs.controlSource == rhs.controlSource
+            && lhs.canSetVolume == rhs.canSetVolume
+            && lhs.deviceName == rhs.deviceName
+            && sameDevice(lhs.currentDevice, rhs.currentDevice)
+            && sameDeviceListing(lhs.outputDevices, rhs.outputDevices)
+    }
+
+    private static func sameInputPageState(_ lhs: AudioInputStatus, _ rhs: AudioInputStatus) -> Bool {
+        lhs.defaultDeviceID == rhs.defaultDeviceID
+            && lhs.deviceName == rhs.deviceName
+            && lhs.canSetVolume == rhs.canSetVolume
+            && lhs.isDefaultInputInUse == rhs.isDefaultInputInUse
+            && lhs.devices == rhs.devices
+    }
+
+    private static func sameDevice(_ lhs: AudioOutputDevice?, _ rhs: AudioOutputDevice?) -> Bool {
+        switch (lhs, rhs) {
+        case (nil, nil): return true
+        case let (lhs?, rhs?): return sameDeviceListing(lhs, rhs)
+        default: return false
+        }
+    }
+
+    private static func sameDeviceListing(_ lhs: [AudioOutputDevice],
+                                          _ rhs: [AudioOutputDevice]) -> Bool {
+        lhs.count == rhs.count && zip(lhs, rhs).allSatisfy(sameDeviceListing)
+    }
+
+    private static func sameDeviceListing(_ lhs: AudioOutputDevice,
+                                          _ rhs: AudioOutputDevice) -> Bool {
+        lhs.id == rhs.id
+            && lhs.name == rhs.name
+            && lhs.uid == rhs.uid
+            && lhs.isCurrent == rhs.isCurrent
+            && lhs.transport == rhs.transport
+            && lhs.dataSource == rhs.dataSource
+            && lhs.iconURL == rhs.iconURL
+            && lhs.modelUID == rhs.modelUID
     }
 
     @ViewBuilder
@@ -243,7 +326,7 @@ struct AudioSectionView: View {
                 } else {
                     List {
                         ForEach(orderedInputDevices) { device in
-                            let isCurrent = device.id == statusStore.liveInput.defaultDeviceID
+                            let isCurrent = device.id == inputStatus.defaultDeviceID
                             let isHidden = AudioDeviceOrder.isHidden(
                                 uid: device.uid,
                                 in: store.hiddenInputDeviceUIDs
@@ -409,10 +492,10 @@ struct AudioSectionView: View {
         return BetterDisplayVolumeSettingsState(
             outputUID: outputUID,
             configuration: configuration,
-            devices: statusStore.betterDisplayDevices,
-            availability: statusStore.betterDisplayAvailability,
-            runtime: statusStore.betterDisplayState,
-            usesNativeVolumeControl: statusStore.liveVolume.controlSource == .native
+            devices: betterDisplayCatalog.devices,
+            availability: betterDisplayCatalog.availability,
+            runtime: betterDisplayCatalog,
+            usesNativeVolumeControl: volumeStatus.controlSource == .native
         )
     }
 
@@ -457,18 +540,18 @@ struct AudioSectionView: View {
     }
 
     private var orderedDevices: [AudioOutputDevice] {
-        store.orderedOutputDevices(statusStore.snapshot.volume.outputDevices)
+        store.orderedOutputDevices(snapshotOutputDevices)
     }
 
     private var currentOutputDevice: AudioOutputDevice? {
-        statusStore.liveVolume.currentDevice
-            ?? statusStore.liveVolume.outputDevices.first(where: \.isCurrent)
+        volumeStatus.currentDevice
+            ?? volumeStatus.outputDevices.first(where: \.isCurrent)
     }
 
     private var orderedInputDevices: [AudioInputDevice] {
         AudioInputPresentation.ordered(
-            statusStore.liveInput.devices,
-            currentID: statusStore.liveInput.defaultDeviceID,
+            inputStatus.devices,
+            currentID: inputStatus.defaultDeviceID,
             order: store.inputDeviceListPreferences.order,
             locale: localization.resolvedLanguage.locale,
             unknownName: localization.string(.audioInputUnknownDevice)

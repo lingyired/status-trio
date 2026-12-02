@@ -48,7 +48,7 @@ private enum HardwareTopReading: Hashable, Identifiable {
 /// (temporary full charge, restore limit) stay in Battery → Charging.
 struct AppIconRingView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     /// Observed directly: `SystemStatusStore` holds the controller as a plain
     /// `let`, so the Bluetooth permission banner would otherwise not react to a
     /// grant made while this pane is open.

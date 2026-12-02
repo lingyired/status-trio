@@ -3,7 +3,7 @@ import SwiftUI
 
 struct PopoverSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @EnvironmentObject private var localization: Localization
 
     var body: some View {

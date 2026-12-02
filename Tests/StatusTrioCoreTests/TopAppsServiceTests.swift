@@ -604,7 +604,7 @@ struct TopAppsServiceTests {
     @Test func testDefaultIntervals() {
         #expect(TopAppsService.defaultInterval(for: .gpu) == 1)
         #expect(TopAppsService.defaultInterval(for: .cpu) == 2)
-        #expect(TopAppsService.defaultInterval(for: .network) == 2)
+        #expect(TopAppsService.defaultInterval(for: .network) == 5)
         #expect(TopAppsService.defaultInterval(for: .memory) == 6)
     }
 

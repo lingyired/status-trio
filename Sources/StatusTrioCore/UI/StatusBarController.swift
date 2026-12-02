@@ -3,6 +3,11 @@ import Combine
 import SwiftUI
 import os
 
+private let coldOpenLogger = Logger(
+    subsystem: "com.lingsmbp.StatusTrio",
+    category: "ColdOpen"
+)
+
 private struct UncheckedSendableNSEvent: @unchecked Sendable {
     let event: NSEvent
 }
@@ -262,6 +267,17 @@ final class StatusBarController: NSObject {
     private var popoverContentReleaseTask: Task<Void, Never>?
     private var popoverContentGeneration: UInt64 = 0
     private var isPopoverClosing = false
+    /// One-shot first-open warm-up. The panel's first SwiftUI layout costs
+    /// about 80 ms in a release build; building it while the app is idle moves
+    /// that work before the user's first click. The graph is released after the
+    /// first presentation or after the retention window, so this is not a
+    /// permanent hidden view hierarchy.
+    static let coldOpenPrewarmDelay: Duration = .seconds(8)
+    static let coldOpenPrewarmRetention: Duration = .seconds(15 * 60)
+    private var didPrewarmFirstOpenContent = false
+    private var hasPresentedPopover = false
+    private var coldOpenPrewarmTask: Task<Void, Never>?
+    private var coldOpenPrewarmExpiryTask: Task<Void, Never>?
     private var popoverWindowFocusCancellables: Set<AnyCancellable> = []
     private var applicationFocusCancellables: Set<AnyCancellable> = []
     /// Observes other app windows coming to the front so the panel closes when
@@ -1232,6 +1248,61 @@ final class StatusBarController: NSObject {
                                measurementID: measurementID)
     }
 
+    /// Schedules one first-open warm-up after launch. Production calls this
+    /// once; tests can call `prewarmFirstOpenContent()` directly.
+    func scheduleFirstOpenPrewarm() {
+        guard !didPrewarmFirstOpenContent, !hasPresentedPopover else { return }
+        coldOpenPrewarmTask?.cancel()
+        coldOpenPrewarmTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: Self.coldOpenPrewarmDelay,
+                                     tolerance: .seconds(2))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            self?.prewarmFirstOpenContent()
+        }
+    }
+
+    /// Builds and lays out the summary panel without showing it. The hosting
+    /// view is kept until the first presentation (or the retention window),
+    /// because the saved layout is what removes the cold first frame.
+    func prewarmFirstOpenContent() {
+        guard !didPrewarmFirstOpenContent,
+              !hasPresentedPopover,
+              popover.contentViewController == nil else { return }
+        didPrewarmFirstOpenContent = true
+        let startedAt = CFAbsoluteTimeGetCurrent()
+        installPopoverContentIfNeeded()
+        // This is the same layout pass the first `show` would run; doing it
+        // now populates the AttributeGraph and typography caches.
+        popover.contentViewController?.view.layoutSubtreeIfNeeded()
+        popover.contentView?.layoutSubtreeIfNeeded()
+        let elapsedMilliseconds = String(
+            format: "%.1f",
+            (CFAbsoluteTimeGetCurrent() - startedAt) * 1000
+        )
+        coldOpenLogger.debug("Prewarmed the summary panel in \(elapsedMilliseconds, privacy: .public) ms")
+        schedulePrewarmExpiry()
+    }
+
+    private func schedulePrewarmExpiry() {
+        coldOpenPrewarmExpiryTask?.cancel()
+        coldOpenPrewarmExpiryTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: Self.coldOpenPrewarmRetention,
+                                     tolerance: .seconds(60))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self, !self.hasPresentedPopover else { return }
+            // Never opened in the retention window: give the hidden SwiftUI
+            // graph back instead of keeping it alive for the whole session.
+            self.releasePopoverContentIfPresent()
+        }
+    }
+
     func togglePopover() {
         // Issue #224 follow-up 2: if this same click's mouse-down already closed
         // the panel (the outside-click monitor, or a focus-loss close while the
@@ -1492,6 +1563,11 @@ final class StatusBarController: NSObject {
         presentedFromDock: Bool = false,
         instanceDetailOnly: Bool = false
     ) {
+        hasPresentedPopover = true
+        coldOpenPrewarmTask?.cancel()
+        coldOpenPrewarmTask = nil
+        coldOpenPrewarmExpiryTask?.cancel()
+        coldOpenPrewarmExpiryTask = nil
         popoverPresentedByHover = presentedByHover
         isDockPresented = presentedFromDock
         cancelPopoverContentRelease()

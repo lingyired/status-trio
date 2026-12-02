@@ -263,7 +263,7 @@ final class AppleDeviceDiscoveryController: ObservableObject {
         refreshTask = Task { [weak self] in
             do {
                 guard let interval = self?.refreshInterval else { return }
-                try await Task.sleep(for: interval)
+                try await Task.sleep(for: interval, tolerance: interval / 10)
             }
             catch { return }
             guard !Task.isCancelled else { return }
