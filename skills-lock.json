@@ -71,6 +71,14 @@
       "computedHash": "112d19cf0a023ff5c8595d54b32db4bc65b69abdf78ae5ab7e2b3f97c09d18a3",
       "commit": "a60365ae85bfc3d1f2f8b260b080d77bfb2f3ec0"
     },
+    "performance": {
+      "source": "daveebbelaar/bama",
+      "commit": "22dc792ea040a35270c219c669f626594267aa1f",
+      "sourceType": "github",
+      "skillPath": "skills/code/performance/SKILL.md",
+      "computedHash": "9a20a257d562e1f6bcd0840ee26bad7298a08bb796fec7f39c026fd8c20adef2",
+      "installMode": "copy"
+    },
     "receiving-code-review": {
       "source": "obra/superpowers",
       "sourceType": "github",

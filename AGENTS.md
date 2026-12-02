@@ -367,6 +367,11 @@ detailed release and recovery rules.
   new-project templates.
 - `swiftui-pro` and `swift-testing-pro` are updated by hand because their
   upstream folders contain two same-named skills.
+- `performance` (from `daveebbelaar/bama`) is the measurement and profiling
+  reference: release-build numbers, Instruments/sample, main-thread blocking,
+  timers and energy. It does not relax `.agents/rules/performance.md` or the
+  macOS 13 deployment target; its macOS 26/Swift 6.2 templates are reference
+  only.
 
 ## Development Test Profile
 
