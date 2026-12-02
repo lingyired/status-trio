@@ -74,7 +74,7 @@ final class SettingsViewTests: XCTestCase {
             + 6 // scroll content bottom padding
             + 1 // divider hairline
             + 2 * SettingsSidebarMetrics.pinnedGroupVerticalPadding
-            + pinnedPages * SettingsSidebarMetrics.subtopicRowHeight
+            + pinnedPages * SettingsSidebarMetrics.categoryRowHeight
             + 2 // pinned bottom padding
         XCTAssertGreaterThanOrEqual(SettingsView.height, contentHeight)
     }
@@ -770,6 +770,10 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertTrue(view.contains("SettingsSidebarGroup.scrollingGroups"))
         XCTAssertTrue(view.contains("SettingsSidebarGroup.pinnedGroup"))
         XCTAssertTrue(view.contains("ForEach(SettingsSidebarGroup.pinnedGroup.items)"))
+        XCTAssertTrue(
+            view.contains("pinnedRow("),
+            "the fixed footer keeps the old coloured-tile rows"
+        )
         XCTAssertFalse(
             view.contains("groupBlock(SettingsSidebarGroup.pinnedGroup)"),
             "the pinned footer must not become a collapsible folder again"

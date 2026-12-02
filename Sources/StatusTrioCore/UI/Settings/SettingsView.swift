@@ -231,7 +231,7 @@ struct SettingsView: View {
             // collapsed.
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(SettingsSidebarGroup.pinnedGroup.items) { item in
-                    itemRow(item)
+                    pinnedRow(item)
                 }
             }
             .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
@@ -333,6 +333,73 @@ struct SettingsView: View {
         .help(group.title(localization))
         // Stable scroll target for `ScrollViewReader`.
         .id(group)
+    }
+
+    /// A fixed footer page: the old app-wide row with its coloured tile, but
+    /// without a disclosure chevron because the footer cannot expand.
+    private func pinnedRow(_ item: SettingsSidebarItem) -> some View {
+        let section = item.section
+        let isSelected = navigation.isSelected(item)
+        let isAbout = item == .page(.about)
+
+        return Button {
+            select(item)
+        } label: {
+            HStack(alignment: .center, spacing: SettingsSidebarMetrics.iconTextSpacing) {
+                SettingsIcon(
+                    glyph: section.glyph,
+                    tint: section.tint,
+                    size: SettingsSidebarMetrics.tileSize
+                )
+
+                Text(item.title(localization))
+                    .font(.system(
+                        size: SettingsSidebarMetrics.categoryFontSize,
+                        weight: isSelected ? .medium : .regular
+                    ))
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+
+                Spacer(minLength: 8)
+
+                if isAbout {
+                    Text("v\(AppMetadata.versionShortString)")
+                        .font(.system(
+                            size: SettingsSidebarMetrics.aboutVersionFontSize,
+                            weight: .regular,
+                            design: .rounded
+                        ))
+                        .foregroundStyle(.tertiary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            .padding(.horizontal, SettingsSidebarMetrics.rowHorizontalPadding)
+            .frame(height: SettingsSidebarMetrics.categoryRowHeight)
+            .background(
+                RoundedRectangle(
+                    cornerRadius: SettingsSidebarMetrics.categoryCornerRadius,
+                    style: .continuous
+                )
+                .fill(isSelected ? selectionFill : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        // The About row shows only the short version so it cannot wrap or
+        // truncate; the full identity stays in the tooltip and the About pane.
+        .help(
+            isAbout
+                ? DevelopmentBuildPresentation.aboutSidebarDetail(
+                    version: AppMetadata.versionDisplayString,
+                    codename: AppMetadata.developmentCodename
+                )
+                : item.title(localization)
+        )
+        // Stable scroll target for `ScrollViewReader`.
+        .id(item)
     }
 
     private func itemRow(_ item: SettingsSidebarItem) -> some View {

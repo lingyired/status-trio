@@ -95,8 +95,8 @@ From `SettingsSidebarMetrics`:
 Page text lines up with the folder text (not its tile): outer padding +
 indent + page row padding = folder text x. Keep that alignment when touching
 the sidebar. Folder expansion is window-only state. The panel/app pages stay
-pinned below a hairline as a fixed list, so Settings and About never scroll away
-and cannot be collapsed.
+pinned below a hairline as a fixed list of coloured-tile rows, so Settings and
+About never scroll away and cannot be collapsed.
 
 ## Typography
 
