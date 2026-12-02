@@ -170,22 +170,12 @@ enum QuickActionConfiguration {
         }
     }
 
-    /// Insert a newly enabled action at its default-order position among the
-    /// already enabled actions, so re-enabling does not silently push a tile to
-    /// the end after the user has arranged the grid.
-    static func inserting(_ action: QuickActionID, into enabled: [QuickActionID]) -> [QuickActionID] {
-        guard !enabled.contains(action) else { return enabled }
-        guard let defaultIndex = QuickActionID.defaultOrder.firstIndex(of: action) else {
-            return enabled + [action]
-        }
-        var result = enabled
-        let insertion = result.firstIndex { existing in
-            guard let existingIndex = QuickActionID.defaultOrder.firstIndex(of: existing) else {
-                return true
-            }
-            return existingIndex > defaultIndex
-        } ?? result.endIndex
-        result.insert(action, at: insertion)
-        return result
+    /// The Settings page's single ordered list: the stored order first, then
+    /// any action the stored list has never seen (a newer build's action)
+    /// appended in default order. Unknown values and duplicates are dropped.
+    static func normalizedOrder(_ rawValues: [String]?) -> [QuickActionID] {
+        var order = rawValues.map { sanitized($0) } ?? []
+        order += QuickActionID.defaultOrder.filter { !order.contains($0) }
+        return order
     }
 }

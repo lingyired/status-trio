@@ -18,21 +18,14 @@ enum KeepAwakeHelperStatus {
 /// Settings → 快捷操作 (#395).
 ///
 /// The page is the single management surface for the status panel's grid: the
-/// panel section master switch, the enabled actions in their order, and the
-/// remaining library grouped by category. The actual behaviour still belongs to
-/// `SleepControlController` and the two power-mode controllers, so this page
-/// never writes system state — only the user's arrangement.
+/// panel section master switch and one checkable, reorderable list of every
+/// action. The actual behaviour still belongs to `SleepControlController` and
+/// the two power-mode controllers, so this page only writes the user's
+/// arrangement.
 struct QuickActionsSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var sleepControl: SleepControlController
-    @ObservedObject var lowPowerMode: LowPowerModeController
-    @ObservedObject var highPowerMode: HighPowerModeController
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
     @EnvironmentObject private var localization: Localization
-
-    /// All categories start expanded; a category only appears while it has
-    /// something left to add.
-    @State private var collapsedCategories: Set<QuickActionCategory> = []
 
     private var sectionEnabled: Bool {
         store.enabledPopupSections.contains(.quickActions)
@@ -41,8 +34,7 @@ struct QuickActionsSectionView: View {
     var body: some View {
         SettingsPage {
             panelGroup
-            enabledGroup
-            libraryGroup
+            actionsGroup
             lidOptionsGroup
         }
         .onAppear { helper.refreshForApprovalSettings() }
@@ -65,33 +57,32 @@ struct QuickActionsSectionView: View {
         }
     }
 
-    // MARK: - Enabled actions
+    // MARK: - The single action list
 
-    private var enabledGroup: some View {
+    /// One list of every quick action: the checkbox decides whether the panel
+    /// shows it, dragging rearranges the list. There is no separate "library"
+    /// and no second list to keep in sync.
+    private var actionsGroup: some View {
         SettingsGroup(
-            localization.string(.settingsQuickActionsEnabled),
-            footnote: localization.string(.settingsQuickActionsEnabledHint)
+            localization.string(.settingsQuickActionsList),
+            footnote: localization.string(.settingsQuickActionsListHint)
         ) {
-            if store.quickActionIDs.isEmpty {
-                SettingsHintRow(text: localization.string(.settingsQuickActionsEmpty))
-            } else {
-                SettingsCustomRow {
-                    List {
-                        ForEach(store.quickActionIDs) { action in
-                            enabledRow(action)
-                        }
-                        .onMove { source, destination in
-                            store.moveQuickActions(fromOffsets: source, toOffset: destination)
-                        }
+            SettingsCustomRow {
+                List {
+                    ForEach(store.quickActionOrder) { action in
+                        actionRow(action)
                     }
-                    .listStyle(.inset)
-                    .frame(height: enabledListHeight)
+                    .onMove { source, destination in
+                        store.moveQuickActions(fromOffsets: source, toOffset: destination)
+                    }
                 }
+                .listStyle(.inset)
+                .frame(height: actionListHeight)
             }
         }
     }
 
-    private func enabledRow(_ action: QuickActionID) -> some View {
+    private func actionRow(_ action: QuickActionID) -> some View {
         HStack(alignment: .center, spacing: 8) {
             Toggle(
                 "",
@@ -125,120 +116,8 @@ struct QuickActionsSectionView: View {
         .padding(.vertical, 3)
     }
 
-    private var enabledListHeight: CGFloat {
-        min(max(CGFloat(store.quickActionIDs.count) * 32 + 12, 48), 200)
-    }
-
-    // MARK: - Library
-
-    private var libraryGroup: some View {
-        SettingsGroup(
-            localization.string(.settingsQuickActionsLibrary),
-            footnote: localization.string(.settingsQuickActionsLibraryHint)
-        ) {
-            let categories = QuickActionCategory.allCases
-            if categories.allSatisfy({ libraryActions(in: $0).isEmpty }) {
-                SettingsHintRow(text: localization.string(.settingsQuickActionsLibraryEmpty))
-            } else {
-                ForEach(Array(categories.enumerated()), id: \.element) { index, category in
-                    if index > 0 { SettingsDivider() }
-                    categorySection(category)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func categorySection(_ category: QuickActionCategory) -> some View {
-        let actions = libraryActions(in: category)
-        Button {
-            toggleCategory(category)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: category.symbolName)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 18, height: 18, alignment: .center)
-                Text(localization.string(category.titleKey))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                if actions.isEmpty {
-                    Text(localization.string(.settingsQuickActionsLibraryEmpty))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
-                } else {
-                    Image(systemName: isCollapsed(category) ? "chevron.right" : "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .contentShape(Rectangle())
-            .padding(.horizontal, SettingsMetrics.rowPaddingH)
-            .padding(.vertical, 8)
-        }
-        .buttonStyle(.plain)
-        .disabled(actions.isEmpty)
-        .accessibilityLabel(localization.string(category.titleKey))
-        .accessibilityHint(localization.string(.settingsQuickActionsLibraryHint))
-
-        if !isCollapsed(category) {
-            ForEach(actions) { action in
-                libraryRow(action)
-            }
-        }
-    }
-
-    private func libraryRow(_ action: QuickActionID) -> some View {
-        let unavailableReason = libraryUnavailableReason(action)
-        return SettingsToggleRow(
-            symbol: action.symbolName,
-            tint: action.tintColor,
-            title: localization.string(action.titleKey),
-            subtitle: unavailableReason.map { localization.string($0) }
-                ?? localization.string(action.descriptionKey),
-            isOn: Binding(
-                get: { store.isQuickActionEnabled(action) },
-                set: { store.setQuickAction(action, enabled: $0) }
-            )
-        )
-        .disabled(unavailableReason != nil)
-    }
-
-    private func libraryActions(in category: QuickActionCategory) -> [QuickActionID] {
-        category.actions.filter { !store.isQuickActionEnabled($0) }
-    }
-
-    /// Capability explanations for actions that cannot work on this Mac or in
-    /// this permission state. `nil` means the action can be added.
-    private func libraryUnavailableReason(_ action: QuickActionID) -> LocalizationKey? {
-        switch action {
-        case .lowPowerMode:
-            guard !store.controlsLowPowerMode else { return nil }
-            return .settingsQuickActionsRequiresPowerControl
-        case .highPowerMode:
-            guard highPowerMode.isSupported || highPowerMode.needsHelperUpdate else {
-                return .quickActionsTileUnsupported
-            }
-            guard store.controlsLowPowerMode else {
-                return .settingsQuickActionsRequiresPowerControl
-            }
-            return nil
-        case .keepScreenAwake, .keepSystemAwake, .lidSleepOff:
-            return nil
-        }
-    }
-
-    private func isCollapsed(_ category: QuickActionCategory) -> Bool {
-        collapsedCategories.contains(category)
-    }
-
-    private func toggleCategory(_ category: QuickActionCategory) {
-        if collapsedCategories.contains(category) {
-            collapsedCategories.remove(category)
-        } else {
-            collapsedCategories.insert(category)
-        }
+    private var actionListHeight: CGFloat {
+        min(max(CGFloat(store.quickActionOrder.count) * 32 + 12, 48), 280)
     }
 
     // MARK: - Lid-sleep options and helper

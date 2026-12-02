@@ -1702,10 +1702,5 @@
 "quickActions.tile.helpTimed" = "左クリックで切り替え · 右クリックで時間を選択";
 "quickActions.tile.helpPowerMode" = "左クリックで電源モードを切り替えます。";
 "settings.quickActions.caption" = "ステータスパネルのクイック操作グリッドの表示を切り替えます。";
-"settings.quickActions.enabled" = "有効";
-"settings.quickActions.enabledHint" = "ドラッグで並べ替え。チェックを外すとパネルから削除されます。";
-"settings.quickActions.empty" = "クイック操作は表示されていません。下のライブラリから追加してください。";
-"settings.quickActions.library" = "ライブラリ";
-"settings.quickActions.libraryHint" = "チェックを入れるとパネルのグリッドに追加されます。";
-"settings.quickActions.libraryEmpty" = "追加できる項目はありません";
-"settings.quickActions.requiresPowerControl" = "先に「バッテリー」設定で電源モード制御を有効にしてください。";
+"settings.quickActions.list" = "クイック操作一覧";
+"settings.quickActions.listHint" = "チェックした項目がステータスパネルに表示されます。ドラッグで並べ替えできます。";

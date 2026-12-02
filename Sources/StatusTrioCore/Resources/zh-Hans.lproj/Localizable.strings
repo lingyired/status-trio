@@ -1702,10 +1702,5 @@
 "quickActions.tile.helpTimed" = "左键切换 · 右键选择时长";
 "quickActions.tile.helpPowerMode" = "左键切换电源模式。";
 "settings.quickActions.caption" = "控制状态面板中的快捷操作网格是否显示。";
-"settings.quickActions.enabled" = "已启用";
-"settings.quickActions.enabledHint" = "拖动可调整顺序；取消勾选会把该操作从面板移除。";
-"settings.quickActions.empty" = "当前没有显示任何快捷操作。可从下方操作库添加。";
-"settings.quickActions.library" = "操作库";
-"settings.quickActions.libraryHint" = "勾选即可添加到面板网格。";
-"settings.quickActions.libraryEmpty" = "没有更多可添加";
-"settings.quickActions.requiresPowerControl" = "需先在电池设置中开启电源模式控制。";
+"settings.quickActions.list" = "快捷操作列表";
+"settings.quickActions.listHint" = "勾选的操作会显示在状态面板；拖动可调整顺序。";

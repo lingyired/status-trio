@@ -130,19 +130,22 @@ final class SettingsStore: ObservableObject {
     // preferences (intentionally not part of the settings transfer document).
     static let showsKeepScreenButtonDefaultsKey = "showsKeepScreenButton"
     static let showsLidSleepButtonDefaultsKey = "showsLidSleepButton"
-    /// The ordered quick actions the status panel's grid draws (#395). This is
-    /// now the single source of truth for the three keep-awake switches: the
-    /// two legacy keys above are read once as a migration input and kept as
-    /// computed bridges for the dev-profile/semantic paths. Ordered rather than
-    /// one flag per action so the user's arrangement round-trips. Intentionally
-    /// not part of the settings transfer document (it is layout, like the panel
-    /// section order).
+    /// The single ordered list of every quick action, shown and hidden alike
+    /// (#395). Settings draws this one list: a checkbox decides whether the
+    /// action is in the status panel, dragging rearranges the list. Keeping the
+    /// hidden actions in the same order is what lets unchecking and rechecking
+    /// restore an action where the user left it. Intentionally not part of the
+    /// settings transfer document (it is layout, like the panel section order).
+    static let quickActionOrderDefaultsKey = "quickActionOrder"
+    /// The enabled subset of `quickActionOrder`, in list order. This is what the
+    /// status panel draws. The two legacy keep-awake switches above are read
+    /// once as a migration input and kept as computed bridges for the
+    /// dev-profile/semantic paths.
     static let quickActionIDsDefaultsKey = "quickActionIDs"
-    /// Records that the one-time migration ran. A stored list is authoritative
-    /// whatever the value is; the version only documents which migration wrote
-    /// the empty/legacy shape.
+    /// Records which quick-action migration ran. Version 2 introduces the full
+    /// ordered list; a stored list is authoritative whatever the value is.
     static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
-    static let quickActionConfigurationVersion = 1
+    static let quickActionConfigurationVersion = 2
     static let allowLidSleepOnBatteryDefaultsKey = "allowLidSleepOnBattery"
     static let autoDisableLidSleepOnLowBatteryDefaultsKey = "autoDisableLidSleepOnLowBattery"
     static let showsHighEnergyAppsDefaultsKey = "showsHighEnergyApps"
@@ -726,8 +729,17 @@ final class SettingsStore: ObservableObject {
     @Published var showsHighEnergyApps: Bool {
         didSet { defaults.set(showsHighEnergyApps, forKey: Self.showsHighEnergyAppsDefaultsKey) }
     }
-    /// The quick actions the status panel's grid draws, in the user's order
-    /// (#395). An empty list is valid and hides the whole panel section.
+    /// Every quick action in the Settings list order, enabled or not (#395).
+    @Published private(set) var quickActionOrder: [QuickActionID] {
+        didSet {
+            defaults.set(
+                quickActionOrder.map(\.rawValue),
+                forKey: Self.quickActionOrderDefaultsKey
+            )
+        }
+    }
+    /// The enabled subset of `quickActionOrder`, in the same order: what the
+    /// status panel's grid draws. An empty list hides the whole panel section.
     @Published private(set) var quickActionIDs: [QuickActionID] {
         didSet {
             defaults.set(
@@ -3026,42 +3038,40 @@ final class SettingsStore: ObservableObject {
         quickActionIDs.contains(action)
     }
 
-    /// Adds or removes one action from the panel grid. A newly added action is
-    /// inserted at its default-order position so re-enabling it does not jump to
-    /// the end of a list the user has arranged.
+    /// Checks or unchecks one action in the single Settings list. Unchecking
+    /// only removes it from the panel (and keeps its place in the list order),
+    /// so rechecking later restores it where the user left it.
     func setQuickAction(_ action: QuickActionID, enabled: Bool) {
         if enabled {
-            let updated = QuickActionConfiguration.inserting(action, into: quickActionIDs)
-            guard updated != quickActionIDs else { return }
-            quickActionIDs = updated
+            guard quickActionOrder.contains(action),
+                  !quickActionIDs.contains(action) else { return }
+            let membership = Set(quickActionIDs + [action])
+            quickActionIDs = quickActionOrder.filter { membership.contains($0) }
         } else {
             guard quickActionIDs.contains(action) else { return }
             quickActionIDs.removeAll { $0 == action }
         }
     }
 
-    /// Reorders the visible actions; the migration list and the settings list
-    /// share the same offsets the SwiftUI `List` reports.
+    /// Reorders the whole list (enabled and hidden actions together), then
+    /// keeps the panel's enabled subset in the same order. The source and
+    /// destination are the offsets the SwiftUI `List` reports.
     func moveQuickActions(fromOffsets source: IndexSet, toOffset destination: Int) {
         guard !source.isEmpty,
-              source.allSatisfy({ quickActionIDs.indices.contains($0) }),
-              (0...quickActionIDs.count).contains(destination) else {
+              source.allSatisfy({ quickActionOrder.indices.contains($0) }),
+              (0...quickActionOrder.count).contains(destination) else {
             return
         }
-        let moved = source.map { quickActionIDs[$0] }
-        let remaining = quickActionIDs.enumerated()
+        let enabled = Set(quickActionIDs)
+        let moved = source.map { quickActionOrder[$0] }
+        let remaining = quickActionOrder.enumerated()
             .filter { !source.contains($0.offset) }
             .map(\.element)
         let insertionOffset = destination - source.filter { $0 < destination }.count
         var reordered = remaining
         reordered.insert(contentsOf: moved, at: min(insertionOffset, reordered.count))
-        quickActionIDs = reordered
-    }
-
-    /// The actions the Settings page offers in its "add" library, grouped by
-    /// category, in default order.
-    func availableQuickActions(in category: QuickActionCategory) -> [QuickActionID] {
-        category.actions.filter { !quickActionIDs.contains($0) }
+        quickActionOrder = reordered
+        quickActionIDs = reordered.filter { enabled.contains($0) }
     }
 
     func moveHardwareMonitorMetrics(fromOffsets source: IndexSet, toOffset destination: Int) {
@@ -3407,6 +3417,9 @@ final class SettingsStore: ObservableObject {
         )
         let storedEnabledPopupSections = defaults.stringArray(
             forKey: Self.enabledPopupSectionsDefaultsKey
+        )
+        let storedQuickActionOrder = defaults.stringArray(
+            forKey: Self.quickActionOrderDefaultsKey
         )
         let storedQuickActionIDs = defaults.stringArray(
             forKey: Self.quickActionIDsDefaultsKey
@@ -3919,17 +3932,27 @@ final class SettingsStore: ObservableObject {
         self.popupSectionOrder = Self.sanitizedPopupSectionOrder(
             storedPopupSectionOrder ?? []
         )
-        let resolvedQuickActionIDs = Self.resolvedQuickActionIDs(
-            stored: storedQuickActionIDs,
+        let resolvedQuickActions = Self.resolvedQuickActionConfiguration(
+            storedOrder: storedQuickActionOrder,
+            storedEnabled: storedQuickActionIDs,
             legacyShowsKeepScreenButton: legacyShowsKeepScreenButton,
             legacyShowsLidSleepButton: legacyShowsLidSleepButton
         )
-        self.quickActionIDs = resolvedQuickActionIDs
-        if storedQuickActionIDs != resolvedQuickActionIDs.map(\.rawValue) {
+        self.quickActionOrder = resolvedQuickActions.order
+        self.quickActionIDs = resolvedQuickActions.enabled
+        if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
-                resolvedQuickActionIDs.map(\.rawValue),
+                resolvedQuickActions.order.map(\.rawValue),
+                forKey: Self.quickActionOrderDefaultsKey
+            )
+        }
+        if storedQuickActionIDs != resolvedQuickActions.enabled.map(\.rawValue) {
+            defaults.set(
+                resolvedQuickActions.enabled.map(\.rawValue),
                 forKey: Self.quickActionIDsDefaultsKey
             )
+        }
+        if storedQuickActionOrder == nil || storedQuickActionIDs == nil {
             defaults.set(
                 Self.quickActionConfigurationVersion,
                 forKey: Self.quickActionConfigurationVersionDefaultsKey
@@ -4514,20 +4537,36 @@ final class SettingsStore: ObservableObject {
         return Set(rawValues.compactMap(PopupSection.init(rawValue:)))
     }
 
-    /// The quick-action list to start from: a stored list is the user's own
-    /// arrangement (an empty list is a real choice), otherwise migrate the two
-    /// legacy keep-awake switches.
-    static func resolvedQuickActionIDs(
-        stored: [String]?,
+    /// Resolves the single ordered list and its enabled subset.
+    ///
+    /// - A stored order is the user's own arrangement; missing catalog actions
+    ///   from a newer build are appended, and the enabled subset is the stored
+    ///   enabled list filtered into that order.
+    /// - Without a stored order, migrate: version 1 stored only the enabled
+    ///   list (already derived from the two legacy keep-awake switches), so it
+    ///   becomes the head of the order and the remaining catalog follows.
+    static func resolvedQuickActionConfiguration(
+        storedOrder: [String]?,
+        storedEnabled: [String]?,
         legacyShowsKeepScreenButton: Bool,
         legacyShowsLidSleepButton: Bool
-    ) -> [QuickActionID] {
-        guard let stored else {
-            return QuickActionConfiguration.initialList(
+    ) -> (order: [QuickActionID], enabled: [QuickActionID]) {
+        if let storedOrder {
+            let order = QuickActionConfiguration.normalizedOrder(storedOrder)
+            let enabled = Set(QuickActionConfiguration.sanitized(storedEnabled ?? []))
+            return (order, order.filter { enabled.contains($0) })
+        }
+        let enabled: [QuickActionID]
+        if let storedEnabled {
+            enabled = QuickActionConfiguration.sanitized(storedEnabled)
+        } else {
+            enabled = QuickActionConfiguration.initialList(
                 showsScreen: legacyShowsKeepScreenButton,
                 showsLid: legacyShowsLidSleepButton
             )
         }
-        return QuickActionConfiguration.sanitized(stored)
+        let order = enabled
+            + QuickActionID.defaultOrder.filter { !enabled.contains($0) }
+        return (order, order.filter { enabled.contains($0) })
     }
 }

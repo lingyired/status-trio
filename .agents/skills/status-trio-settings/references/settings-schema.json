@@ -3701,7 +3701,7 @@
       "provider" : "core",
       "title" : "显示“保持屏幕常亮”快捷操作",
       "type" : "boolean",
-      "uiPath" : "设置 › 快捷操作 › 已启用"
+      "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
     },
     {
       "accessPolicy" : {
@@ -3720,7 +3720,7 @@
       "provider" : "core",
       "title" : "显示“盒盖不睡眠”快捷操作",
       "type" : "boolean",
-      "uiPath" : "设置 › 快捷操作 › 已启用"
+      "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
     },
     {
       "accessPolicy" : {
@@ -4116,12 +4116,31 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "状态面板快捷操作网格中显示的操作及其顺序；空列表表示整个网格隐藏。仅决定显示；低电量/高电量能否执行由 battery.automation.controlsLowPowerMode 授权与辅助程序状态决定。",
+      "description" : "状态面板快捷操作网格中显示的操作（快捷操作列表按顺序过滤出的勾选项）；空列表表示整个网格隐藏。仅决定显示；低电量/高电量能否执行由 battery.automation.controlsLowPowerMode 授权与辅助程序状态决定。",
       "id" : "quickActions.enabledIDs",
       "storageKey" : "quickActionIDs",
-      "title" : "快捷操作列表",
+      "title" : "显示的快捷操作",
       "type" : "orderedList",
-      "uiPath" : "设置 › 快捷操作 › 已启用"
+      "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "设置页单个快捷操作列表的完整顺序（含未勾选的操作）；拖动排序时写入。",
+      "id" : "quickActions.order",
+      "storageKey" : "quickActionOrder",
+      "title" : "快捷操作列表顺序",
+      "type" : "orderedList",
+      "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
     }
   ],
   "schemaVersion" : 1

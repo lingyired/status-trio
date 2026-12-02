@@ -472,12 +472,7 @@ struct SettingsView: View {
                 subtopic: subtopicIfSelectionMatches(.battery)
             )
         case .keepAwake:
-            QuickActionsSectionView(
-                store: store,
-                sleepControl: statusStore.sleepControl,
-                lowPowerMode: statusStore.lowPowerMode,
-                highPowerMode: statusStore.highPowerMode
-            )
+            QuickActionsSectionView(store: store)
         case .network:
             NetworkSectionView(
                 store: store,

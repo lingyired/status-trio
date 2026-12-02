@@ -1702,10 +1702,5 @@
 "quickActions.tile.helpTimed" = "Clic izquierdo alterna · Clic derecho elige la duración";
 "quickActions.tile.helpPowerMode" = "Un clic izquierdo cambia el modo de energía.";
 "settings.quickActions.caption" = "Muestra u oculta la cuadrícula de acciones rápidas del panel de estado.";
-"settings.quickActions.enabled" = "Activadas";
-"settings.quickActions.enabledHint" = "Arrastra para reordenar. Desmarca para quitar la acción del panel.";
-"settings.quickActions.empty" = "No se muestra ninguna acción rápida. Añade alguna desde la biblioteca de abajo.";
-"settings.quickActions.library" = "Biblioteca";
-"settings.quickActions.libraryHint" = "Marca una acción para añadirla a la cuadrícula del panel.";
-"settings.quickActions.libraryEmpty" = "No queda nada que añadir";
-"settings.quickActions.requiresPowerControl" = "Activa primero el control del modo de energía en los ajustes de Batería.";
+"settings.quickActions.list" = "Lista de acciones rápidas";
+"settings.quickActions.listHint" = "Marca una acción para mostrarla en el panel de estado. Arrastra para reordenar.";

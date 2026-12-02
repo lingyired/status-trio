@@ -1702,10 +1702,5 @@
 "quickActions.tile.helpTimed" = "Clic sinistro attiva/disattiva · Clic destro sceglie la durata";
 "quickActions.tile.helpPowerMode" = "Un clic sinistro cambia la modalità energia.";
 "settings.quickActions.caption" = "Mostra o nasconde la griglia delle azioni rapide nel pannello di stato.";
-"settings.quickActions.enabled" = "Attive";
-"settings.quickActions.enabledHint" = "Trascina per riordinare. Deseleziona per rimuovere l’azione dal pannello.";
-"settings.quickActions.empty" = "Nessuna azione rapida è mostrata. Aggiungine dalla libreria qui sotto.";
-"settings.quickActions.library" = "Libreria";
-"settings.quickActions.libraryHint" = "Seleziona un’azione per aggiungerla alla griglia del pannello.";
-"settings.quickActions.libraryEmpty" = "Niente altro da aggiungere";
-"settings.quickActions.requiresPowerControl" = "Attiva prima il controllo della modalità energia nelle impostazioni Batteria.";
+"settings.quickActions.list" = "Elenco azioni rapide";
+"settings.quickActions.listHint" = "Seleziona un’azione per mostrarla nel pannello di stato. Trascina per riordinare.";

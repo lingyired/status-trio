@@ -1702,10 +1702,5 @@
 "quickActions.tile.helpTimed" = "Linksklick schaltet um · Rechtsklick wählt die Dauer";
 "quickActions.tile.helpPowerMode" = "Linksklick wechselt den Energiemodus.";
 "settings.quickActions.caption" = "Blendet das Schnellaktionsraster im Statuspanel ein oder aus.";
-"settings.quickActions.enabled" = "Aktiviert";
-"settings.quickActions.enabledHint" = "Zum Sortieren ziehen. Häkchen entfernen nimmt die Aktion aus dem Panel.";
-"settings.quickActions.empty" = "Es werden keine Schnellaktionen angezeigt. Fügen Sie unten welche aus der Bibliothek hinzu.";
-"settings.quickActions.library" = "Bibliothek";
-"settings.quickActions.libraryHint" = "Häkchen setzen, um die Aktion zum Panel-Raster hinzuzufügen.";
-"settings.quickActions.libraryEmpty" = "Nichts mehr hinzuzufügen";
-"settings.quickActions.requiresPowerControl" = "Aktivieren Sie zuerst die Energiemodus-Steuerung in den Batterieeinstellungen.";
+"settings.quickActions.list" = "Liste der Schnellaktionen";
+"settings.quickActions.listHint" = "Häkchen setzen, um die Aktion im Statusfenster anzuzeigen. Zum Sortieren ziehen.";

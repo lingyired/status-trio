@@ -1701,10 +1701,5 @@
 "quickActions.tile.helpTimed" = "Left-click toggles · Right-click chooses duration";
 "quickActions.tile.helpPowerMode" = "Left-click switches the power mode.";
 "settings.quickActions.caption" = "Show or hide the quick-action grid in the status panel.";
-"settings.quickActions.enabled" = "Enabled";
-"settings.quickActions.enabledHint" = "Drag to reorder. Untick an action to remove it from the panel.";
-"settings.quickActions.empty" = "No quick actions are shown. Add some from the library below.";
-"settings.quickActions.library" = "Library";
-"settings.quickActions.libraryHint" = "Tick an action to add it to the panel grid.";
-"settings.quickActions.libraryEmpty" = "Nothing left to add";
-"settings.quickActions.requiresPowerControl" = "Enable power-mode control in Battery settings first.";
+"settings.quickActions.list" = "Quick action list";
+"settings.quickActions.listHint" = "Tick an action to show it in the status panel. Drag to reorder.";

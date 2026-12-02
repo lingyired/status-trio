@@ -705,17 +705,22 @@ enum SettingsSemanticCatalog {
             d.provider = "core"
         },
         pref("keepAwake.displayControl", "显示“保持屏幕常亮”快捷操作", "battery", .boolean, "状态面板快捷操作网格中是否显示保持屏幕常亮（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。") { d in
-            d.uiPath = "设置 › 快捷操作 › 已启用"
+            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
         pref("keepAwake.lidControl", "显示“盒盖不睡眠”快捷操作", "battery", .boolean, "状态面板快捷操作网格中是否显示盒盖不睡眠（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。") { d in
-            d.uiPath = "设置 › 快捷操作 › 已启用"
+            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("quickActions.enabledIDs", "快捷操作列表", "battery", .orderedList, "状态面板快捷操作网格中显示的操作及其顺序；空列表表示整个网格隐藏。仅决定显示；低电量/高电量能否执行由 battery.automation.controlsLowPowerMode 授权与辅助程序状态决定。") { d in
-            d.uiPath = "设置 › 快捷操作 › 已启用"
+        pref("quickActions.order", "快捷操作列表顺序", "battery", .orderedList, "设置页单个快捷操作列表的完整顺序（含未勾选的操作）；拖动排序时写入。") { d in
+            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
+            d.storageKey = "quickActionOrder"
+            d.accessPolicy = describedNotWritable
+        },
+        pref("quickActions.enabledIDs", "显示的快捷操作", "battery", .orderedList, "状态面板快捷操作网格中显示的操作（快捷操作列表按顺序过滤出的勾选项）；空列表表示整个网格隐藏。仅决定显示；低电量/高电量能否执行由 battery.automation.controlsLowPowerMode 授权与辅助程序状态决定。") { d in
+            d.uiPath = "设置 › 快捷操作 › 快捷操作列表"
             d.storageKey = "quickActionIDs"
             d.accessPolicy = describedNotWritable
         },

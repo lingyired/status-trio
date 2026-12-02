@@ -1702,10 +1702,5 @@
 "quickActions.tile.helpTimed" = "左鍵切換 · 右鍵選擇時長";
 "quickActions.tile.helpPowerMode" = "左鍵切換電源模式。";
 "settings.quickActions.caption" = "控制狀態面板中的快捷操作格狀區域是否顯示。";
-"settings.quickActions.enabled" = "已啟用";
-"settings.quickActions.enabledHint" = "拖曳可調整順序；取消勾選會將該操作從面板移除。";
-"settings.quickActions.empty" = "目前沒有顯示任何快捷操作。可從下方操作庫加入。";
-"settings.quickActions.library" = "操作庫";
-"settings.quickActions.libraryHint" = "勾選即可加入面板格狀區域。";
-"settings.quickActions.libraryEmpty" = "沒有更多可加入";
-"settings.quickActions.requiresPowerControl" = "需先在電池設定中開啟電源模式控制。";
+"settings.quickActions.list" = "快捷操作清單";
+"settings.quickActions.listHint" = "勾選的操作會顯示在狀態面板；拖曳可調整順序。";

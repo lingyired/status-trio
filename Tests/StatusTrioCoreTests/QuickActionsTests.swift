@@ -101,8 +101,13 @@ final class QuickActionsConfigurationTests: XCTestCase {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
         XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultOrder)
+        XCTAssertEqual(store.quickActionOrder, QuickActionID.defaultOrder)
         XCTAssertEqual(
             suite.defaults.stringArray(forKey: SettingsStore.quickActionIDsDefaultsKey),
+            QuickActionID.defaultOrder.map(\.rawValue)
+        )
+        XCTAssertEqual(
+            suite.defaults.stringArray(forKey: SettingsStore.quickActionOrderDefaultsKey),
             QuickActionID.defaultOrder.map(\.rawValue)
         )
         XCTAssertEqual(
@@ -141,9 +146,29 @@ final class QuickActionsConfigurationTests: XCTestCase {
         let store = SettingsStore(defaults: suite.defaults)
 
         XCTAssertEqual(store.quickActionIDs, [.highPowerMode, .lowPowerMode])
+        XCTAssertEqual(store.quickActionOrder.prefix(2), [.highPowerMode, .lowPowerMode])
+        XCTAssertEqual(Set(store.quickActionOrder), Set(QuickActionID.defaultOrder))
         XCTAssertEqual(
             suite.defaults.stringArray(forKey: SettingsStore.quickActionIDsDefaultsKey),
             ["highPowerMode", "lowPowerMode"]
+        )
+        XCTAssertEqual(
+            suite.defaults.stringArray(forKey: SettingsStore.quickActionOrderDefaultsKey),
+            store.quickActionOrder.map(\.rawValue)
+        )
+    }
+
+    func testVersionOneEnabledListMigratesIntoTheSingleOrder() {
+        let suite = makeSuite()
+        suite.defaults.set(["highPowerMode", "keepScreenAwake"], forKey: SettingsStore.quickActionIDsDefaultsKey)
+        let store = SettingsStore(defaults: suite.defaults)
+
+        XCTAssertEqual(store.quickActionIDs, [.highPowerMode, .keepScreenAwake])
+        XCTAssertEqual(store.quickActionOrder.prefix(2), [.highPowerMode, .keepScreenAwake])
+        XCTAssertEqual(Set(store.quickActionOrder), Set(QuickActionID.defaultOrder))
+        XCTAssertEqual(
+            suite.defaults.integer(forKey: SettingsStore.quickActionConfigurationVersionDefaultsKey),
+            SettingsStore.quickActionConfigurationVersion
         )
     }
 
@@ -174,36 +199,56 @@ final class QuickActionsConfigurationTests: XCTestCase {
         )
     }
 
-    func testAddingAnActionInsertsItAtItsDefaultOrderPosition() {
+    func testUncheckingKeepsItsPlaceAndRecheckingRestoresIt() {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
+
         store.setQuickAction(.keepSystemAwake, enabled: false)
         XCTAssertEqual(
             store.quickActionIDs,
             [.keepScreenAwake, .lidSleepOff, .lowPowerMode, .highPowerMode]
         )
+        // The single list keeps every action in place, checked or not.
+        XCTAssertEqual(store.quickActionOrder, QuickActionID.defaultOrder)
 
         store.setQuickAction(.keepSystemAwake, enabled: true)
         XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultOrder)
-
-        store.setQuickAction(.lowPowerMode, enabled: false)
-        store.setQuickAction(.lowPowerMode, enabled: true)
-        XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultOrder)
+        XCTAssertEqual(store.quickActionOrder, QuickActionID.defaultOrder)
     }
 
-    func testReorderingPersistsAcrossStoreInstances() {
+    func testReorderingMovesTheWholeListAndKeepsTheEnabledSubsetInOrder() {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
         store.moveQuickActions(fromOffsets: IndexSet(integer: 0), toOffset: 3)
+        XCTAssertEqual(
+            store.quickActionOrder,
+            [
+                .keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode,
+                .highPowerMode
+            ]
+        )
         XCTAssertEqual(
             store.quickActionIDs,
             [.keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode, .highPowerMode]
         )
 
         let reloaded = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(reloaded.quickActionOrder, store.quickActionOrder)
         XCTAssertEqual(reloaded.quickActionIDs, store.quickActionIDs)
-        XCTAssertEqual(reloaded.availableQuickActions(in: .keepAwake), [])
-        XCTAssertEqual(reloaded.availableQuickActions(in: .powerMode), [])
+    }
+
+    func testReorderingWithUncheckedActionsKeepsThemInTheList() {
+        let suite = makeSuite()
+        let store = SettingsStore(defaults: suite.defaults)
+        store.setQuickAction(.keepSystemAwake, enabled: false)
+        store.setQuickAction(.lidSleepOff, enabled: false)
+
+        store.moveQuickActions(fromOffsets: IndexSet(integer: 0), toOffset: 2)
+        XCTAssertEqual(
+            Array(store.quickActionOrder.prefix(3)),
+            [.keepSystemAwake, .keepScreenAwake, .lidSleepOff]
+        )
+        XCTAssertEqual(store.quickActionIDs, [.keepScreenAwake, .lowPowerMode, .highPowerMode])
     }
 
     func testHidingThePanelSectionKeepsTheActionList() {
@@ -658,30 +703,12 @@ final class QuickActionsSettingsLayoutTests: XCTestCase {
         let defaults = makeSuite()
         let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
         let store = SettingsStore(defaults: defaults)
-        let control = SleepControlController(
-            assertion: QuickActionsDisplayAssertion(),
-            systemAssertion: QuickActionsSystemAssertion(),
-            client: QuickActionsDisableSleepClient(),
-            helperReadiness: QuickActionsHelperReadiness(isReady: true),
-            ownership: QuickActionsOwnership()
-        )
-        return QuickActionsSectionView(
-            store: store,
-            sleepControl: control,
-            lowPowerMode: LowPowerModeController(
-                client: QuickActionsLowPowerClient(),
-                initialIsLowPowerMode: false
-            ),
-            highPowerMode: HighPowerModeController(
-                client: QuickActionsHighPowerClient(),
-                platformSupported: true
-            )
-        )
-        .environmentObject(localization)
-        .environment(\.colorScheme, .light)
+        return QuickActionsSectionView(store: store)
+            .environmentObject(localization)
+            .environment(\.colorScheme, .light)
     }
 
-    func testPageRendersEnabledListAndLibraryAtTheSettingsWidth() throws {
+    func testPageRendersTheSingleActionListAtTheSettingsWidth() throws {
         let hosting = NSHostingView(rootView: AnyView(
             makePage()
                 .frame(width: 700, height: 900)

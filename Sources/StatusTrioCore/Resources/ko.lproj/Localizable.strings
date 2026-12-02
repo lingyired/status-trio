@@ -1702,10 +1702,5 @@
 "quickActions.tile.helpTimed" = "왼쪽 클릭으로 전환 · 오른쪽 클릭으로 시간 선택";
 "quickActions.tile.helpPowerMode" = "왼쪽 클릭으로 전원 모드를 전환합니다.";
 "settings.quickActions.caption" = "상태 패널의 빠른 작업 그리드 표시 여부를 전환합니다.";
-"settings.quickActions.enabled" = "활성화됨";
-"settings.quickActions.enabledHint" = "드래그하여 순서를 바꿉니다. 선택을 해제하면 패널에서 제거됩니다.";
-"settings.quickActions.empty" = "표시 중인 빠른 작업이 없습니다. 아래 라이브러리에서 추가하세요.";
-"settings.quickActions.library" = "라이브러리";
-"settings.quickActions.libraryHint" = "선택하면 패널 그리드에 추가됩니다.";
-"settings.quickActions.libraryEmpty" = "추가할 항목이 없습니다";
-"settings.quickActions.requiresPowerControl" = "먼저 배터리 설정에서 전원 모드 제어를 켜세요.";
+"settings.quickActions.list" = "빠른 작업 목록";
+"settings.quickActions.listHint" = "선택한 작업이 상태 패널에 표시됩니다. 드래그하여 순서를 바꿀 수 있습니다.";

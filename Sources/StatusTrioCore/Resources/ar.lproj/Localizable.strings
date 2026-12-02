@@ -1702,10 +1702,5 @@
 "quickActions.tile.helpTimed" = "النقر الأيسر يبدّل · النقر الأيمن يختار المدة";
 "quickActions.tile.helpPowerMode" = "النقر الأيسر يبدّل وضع الطاقة.";
 "settings.quickActions.caption" = "إظهار أو إخفاء شبكة الإجراءات السريعة في لوحة الحالة.";
-"settings.quickActions.enabled" = "المفعّلة";
-"settings.quickActions.enabledHint" = "اسحب لإعادة الترتيب. أزل علامة الاختيار لإزالة الإجراء من اللوحة.";
-"settings.quickActions.empty" = "لا تظهر أي إجراءات سريعة. أضف بعضها من المكتبة أدناه.";
-"settings.quickActions.library" = "المكتبة";
-"settings.quickActions.libraryHint" = "حدّد إجراءً لإضافته إلى شبكة اللوحة.";
-"settings.quickActions.libraryEmpty" = "لا يوجد المزيد للإضافة";
-"settings.quickActions.requiresPowerControl" = "فعّل أولاً التحكم في وضع الطاقة من إعدادات البطارية.";
+"settings.quickActions.list" = "قائمة الإجراءات السريعة";
+"settings.quickActions.listHint" = "حدّد إجراءً لإظهاره في لوحة الحالة. اسحب لإعادة الترتيب.";

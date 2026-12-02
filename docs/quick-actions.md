@@ -41,16 +41,20 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionIDs` 中参�
 
 | 存储键 | 含义 |
 |---|---|
-| `quickActionIDs` | 已启用 Action 的有序列表（空列表 = 整个网格隐藏） |
-| `quickActionConfigurationVersion` | 一次性迁移版本标记 |
+| `quickActionOrder` | 设置页单张列表的完整顺序（含未勾选的 Action） |
+| `quickActionIDs` | 其中已勾选（显示在面板）的 Action，按列表顺序排列；空 = 网格隐藏 |
+| `quickActionConfigurationVersion` | 迁移版本标记（当前为 2） |
 | `showsKeepScreenButton` / `showsLidSleepButton` | 旧版本的两个显示开关，仅作为迁移输入保留 |
 
-迁移规则（`SettingsStore.resolvedQuickActionIDs`）：
+迁移规则（`SettingsStore.resolvedQuickActionConfiguration`）：
 
-1. `quickActionIDs` 已存在 → 以它为准；丢弃未知 / 重复 ID，保留顺序。
-2. 不存在 → 从默认列表开始，按旧的 `showsKeepScreenButton` /
-   `showsLidSleepButton` 是否为 `false` 去掉对应 Action，然后写回。
-3. 迁移幂等：第二次启动不会再次合并旧值；旧键保留但不再参与。
+1. `quickActionOrder` 已存在 → 以它为准；丢弃未知 / 重复 ID，新版本新增的
+   Action 追加到末尾；已勾选项按该顺序过滤 `quickActionIDs`。
+2. 只有 v1 的 `quickActionIDs`（已启用列表）→ 把它作为顺序开头，其余目录
+   Action 追加在后，勾选状态保持原样。
+3. 两者都不存在 → 从默认列表开始，按旧的 `showsKeepScreenButton` /
+   `showsLidSleepButton` 是否为 `false` 去掉对应 Action，再写入完整顺序。
+4. 迁移幂等：第二次启动不会再次合并旧值；旧键保留但不再参与。
 
 `showsKeepScreenButton` / `showsLidSleepButton` 现在是 `quickActionIDs`
 的计算桥接（get/set），继续服务语义目录与开发 Profile，不再单独持久化。
@@ -65,9 +69,11 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionIDs` 中参�
 `.keepAwake` 不变）。页面包含：
 
 - 面板总开关（`PopupSection.quickActions` 整体显示）。
-- **已启用**：可拖动排序、逐项取消；顺序即面板网格顺序。
-- **操作库**：按「保持唤醒 / 电源模式」分类，可展开 / 收起；当前 Mac 或
-  当前授权下不可用的 Action 会禁用并说明原因。
+- **快捷操作列表**：所有 Action 在同一张列表里。勾选 = 显示在状态面板，
+  取消勾选 = 从面板移除但保留列表位置；拖动调整整张列表的顺序，面板网格按
+  勾选项过滤后跟随该顺序。不再有单独的「操作库」或第二张列表。
+- **系统快捷指令设置**：外观 / Night Shift / 专注模式所需快捷指令的名称与
+  配置状态。
 - 合盖不睡眠的电池选项与特权辅助程序状态沿用原设置页。
 
 ## 5. 保持系统唤醒（#395）
