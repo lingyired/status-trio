@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "الإيقاف عند انخفاض البطارية";
 "settings.keepAwake.autoOff.description" = "يوقف منع السكون عند إغلاق الغطاء عند 20% من البطارية أو أقل.";
 "settings.keepAwake.onlyLid" = "ينطبق فقط على منع السكون عند إغلاق الغطاء؛ يبقى «إبقاء الشاشة مستيقظة» يعمل.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "إيقاف الشاشة المدمجة عند إغلاق الغطاء";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "عند تفعيل منع السكون عند إغلاق الغطاء، تدخل الشاشة المدمجة في وضع السكون بعد الإغلاق. يتم التخطي عند توصيل شاشة خارجية.";
 "quickActions.displaySleep" = "إبقاء الشاشة مستيقظة";
 "quickActions.displaySleep.description" = "منع الشاشة من الدخول في وضع النوم أثناء الخمول.";
 "quickActions.lidSleep" = "إبقاء الاستيقاظ مع إغلاق الغطاء";

@@ -472,6 +472,8 @@
 "settings.keepAwake.autoOff" = "Turn Off at Low Battery";
 "settings.keepAwake.autoOff.description" = "Turns off lid sleep prevention at 20% battery or below.";
 "settings.keepAwake.onlyLid" = "Applies only to lid sleep prevention; Keep Screen Awake keeps running.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "Turn Off Built-in Display When Lid Closes";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "When lid sleep prevention is on, the built-in display sleeps after the lid closes. Skipped while an external display is online.";
 "quickActions.displaySleep" = "Keep Screen Awake";
 "quickActions.displaySleep.description" = "Prevent the display from sleeping while idle.";
 "quickActions.lidSleep" = "Keep Awake With Lid Closed";

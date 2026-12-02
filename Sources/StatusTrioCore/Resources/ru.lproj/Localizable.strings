@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "Отключать при низком заряде";
 "settings.keepAwake.autoOff.description" = "Отключает защиту от сна при закрытой крышке при заряде 20 % и ниже.";
 "settings.keepAwake.onlyLid" = "Касается только защиты от сна при закрытой крышке; «Не гасить экран» продолжает работать.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "Выключать встроенный дисплей при закрытии крышки";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "Когда включено предотвращение сна при закрытой крышке, встроенный дисплей переходит в сон после закрытия. Пропускается при подключённом внешнем дисплее.";
 "quickActions.displaySleep" = "Не давать экрану засыпать";
 "quickActions.displaySleep.description" = "Не позволяет дисплею переходить в спящий режим при простое.";
 "quickActions.lidSleep" = "Не давать засыпать при закрытой крышке";

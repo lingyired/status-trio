@@ -39,5 +39,6 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `keepAwake.autoDisableOnLowBattery` | 低电量时自动关闭盒盖不睡眠 | `boolean` | — | autoDisableLidSleepOnLowBattery |
 | `keepAwake.displayControl` | 显示“保持屏幕常亮”快捷操作 | `boolean` | — | — |
 | `keepAwake.lidControl` | 显示“盒盖不睡眠”快捷操作 | `boolean` | — | — |
+| `keepAwake.turnOffBuiltinDisplayOnLidClose` | 合盖时关闭内建显示器 | `boolean` | — | turnsOffBuiltinDisplayOnLidClose |
 | `quickActions.enabledIDs` | 显示的快捷操作 | `orderedList` | — | quickActionIDs |
 | `quickActions.order` | 快捷操作列表顺序 | `orderedList` | — | quickActionOrder |

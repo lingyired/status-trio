@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "Bei niedrigem Akkustand ausschalten";
 "settings.keepAwake.autoOff.description" = "Schaltet den Lid-Schlafschutz bei 20 % Akkustand oder weniger aus.";
 "settings.keepAwake.onlyLid" = "Gilt nur für den Lid-Schlafschutz; „Bildschirm wach halten“ bleibt aktiv.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "Integriertes Display beim Schließen ausschalten";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "Wenn der Deckel-Schlafschutz aktiv ist, schläft das integrierte Display nach dem Schließen. Bei angeschlossenem externen Display wird nichts ausgeführt.";
 "quickActions.displaySleep" = "Bildschirm wach halten";
 "quickActions.displaySleep.description" = "Verhindert, dass das Display bei Inaktivität in den Ruhezustand geht.";
 "quickActions.lidSleep" = "Mit geschlossenem Deckel wach halten";

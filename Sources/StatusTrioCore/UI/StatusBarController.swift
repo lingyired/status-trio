@@ -475,6 +475,8 @@ final class StatusBarController: NSObject {
         // Drive the lid-sleep battery policy from Settings.
         store.sleepControl.allowsLidSleepOnBattery = settings.allowLidSleepOnBattery
         store.sleepControl.autoDisablesLidSleepOnLowBattery = settings.autoDisableLidSleepOnLowBattery
+        store.sleepControl.turnsOffBuiltinDisplayOnLidClose =
+            settings.turnsOffBuiltinDisplayOnLidClose
         settings.$allowLidSleepOnBattery
             .sink { [weak self] value in
                 guard let self else { return }
@@ -487,6 +489,11 @@ final class StatusBarController: NSObject {
                 guard let self else { return }
                 self.store.sleepControl.autoDisablesLidSleepOnLowBattery = value
                 self.store.sleepControl.applyLidPowerPolicy()
+            }
+            .store(in: &lidPolicyCancellables)
+        settings.$turnsOffBuiltinDisplayOnLidClose
+            .sink { [weak self] value in
+                self?.store.sleepControl.turnsOffBuiltinDisplayOnLidClose = value
             }
             .store(in: &lidPolicyCancellables)
 

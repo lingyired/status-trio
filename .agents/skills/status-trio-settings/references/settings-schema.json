@@ -3725,6 +3725,26 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : true,
+        "systemSideEffect" : true,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "盒盖不睡眠开启时，合盖后让内置显示器进入睡眠。只在没有外接显示器在线时执行；外接显示器存在或拓扑不确定时交给系统原生行为。具有真实系统影响。",
+      "id" : "keepAwake.turnOffBuiltinDisplayOnLidClose",
+      "provider" : "core",
+      "storageKey" : "turnsOffBuiltinDisplayOnLidClose",
+      "title" : "合盖时关闭内建显示器",
+      "type" : "boolean",
+      "uiPath" : "设置 › 快捷操作 › 合盖时关闭内建显示器"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : true,
         "externalRead" : true,
         "externalWrite" : false,

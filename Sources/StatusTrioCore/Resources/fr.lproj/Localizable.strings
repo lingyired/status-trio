@@ -473,6 +473,8 @@
 "settings.keepAwake.autoOff" = "Désactiver si batterie faible";
 "settings.keepAwake.autoOff.description" = "Désactive le maintien éveillé capot fermé à 20 % de batterie ou moins.";
 "settings.keepAwake.onlyLid" = "Concerne uniquement le maintien éveillé capot fermé ; « Garder l’écran allumé » reste actif.";
+"settings.keepAwake.turnOffBuiltinDisplay" = "Éteindre l’écran intégré à la fermeture du capot";
+"settings.keepAwake.turnOffBuiltinDisplay.description" = "Lorsque la prévention de veille capot fermé est active, l’écran intégré s’éteint après la fermeture. Ignoré si un écran externe est connecté.";
 "quickActions.displaySleep" = "Garder l’écran allumé";
 "quickActions.displaySleep.description" = "Empêche l’écran de se mettre en veille en cas d’inactivité.";
 "quickActions.lidSleep" = "Rester éveillé avec le capot fermé";

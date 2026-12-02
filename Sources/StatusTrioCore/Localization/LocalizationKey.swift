@@ -489,6 +489,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsKeepAwakeAutoOff = "settings.keepAwake.autoOff"
     case settingsKeepAwakeAutoOffDescription = "settings.keepAwake.autoOff.description"
     case settingsKeepAwakeOnlyLid = "settings.keepAwake.onlyLid"
+    case settingsKeepAwakeTurnOffBuiltinDisplay = "settings.keepAwake.turnOffBuiltinDisplay"
+    case settingsKeepAwakeTurnOffBuiltinDisplayDescription = "settings.keepAwake.turnOffBuiltinDisplay.description"
 
     // Quick actions: keep-awake toggles (issue #295).
     case quickActionsDisplaySleep = "quickActions.displaySleep"
