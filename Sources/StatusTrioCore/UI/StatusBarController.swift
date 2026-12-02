@@ -135,10 +135,11 @@ final class StatusBarController: NSObject {
     /// Whether the current instance panel came from hover and a click should pin
     /// it before the next click closes it.
     var isInstancePanelPresentedByHover: Bool { popoverPresentedByHover }
-    /// Tells the menu-bar instance runtime when the pointer enters or leaves a
-    /// shown instance panel, so hover-opened panels survive being read and
-    /// close only when the pointer truly leaves the hover area.
-    var instancePanelHoverDidChange: ((Bool) -> Void)?
+    /// Frames and routes of the custom menu-bar instances that hover may open,
+    /// resolved live by the instance runtime. Hover for both the classic item and
+    /// instances runs through one global mouse-moved monitor; `NSTrackingArea`
+    /// never fires on status-bar buttons.
+    var menuBarInstanceHoverProvider: (() -> [MenuBarInstanceHoverTarget])?
     /// The reveal animation the current presentation actually uses, so the
     /// attached detail can fade for exactly as long as the summary.
     private var activeRevealStyle: AnchoredStatusPanel.RevealStyle = .fade
@@ -151,8 +152,9 @@ final class StatusBarController: NSObject {
     private var hoverMouseLocalMonitor: Any?
     private var hoverMouseGlobalMonitor: Any?
     /// Debounces enter/exit so duplicate tracking/monitor signals do not restart
-    /// the dwell timer on every mouse move.
-    private var isPointerInStatusItemRegion = false
+    /// the dwell timer on every mouse move. The kind identifies which target
+    /// (classic item or one instance) the pointer currently hovers.
+    private var pointerHoverTargetKind: MenuBarHoverTargetKind?
     /// Boundary tracking for the whole hover group (icon, panels and bridge).
     private var hoverGroupTracker = PopoverHoverGroupTracker()
     private let openSettings: () -> Void
@@ -675,6 +677,7 @@ final class StatusBarController: NSObject {
             guard let self else { return false }
             let policy = PopoverDismissalPolicy(
                 statusItemFrame: self.statusItemButtonScreenFrame(),
+                instanceFrames: (self.menuBarInstanceHoverProvider?() ?? []).map(\.frame),
                 panelFrames: self.panelWindowFrames
             )
             return !policy.shouldDismissOnFocusLoss(
@@ -725,7 +728,7 @@ final class StatusBarController: NSObject {
     private func removeStatusItemHoverTracking() {
         statusItemHoverTracking?.invalidate()
         statusItemHoverTracking = nil
-        isPointerInStatusItemRegion = false
+        pointerHoverTargetKind = nil
     }
 
     private func installHoverMouseMonitors() {
@@ -756,17 +759,19 @@ final class StatusBarController: NSObject {
             NSEvent.removeMonitor(hoverMouseGlobalMonitor)
             self.hoverMouseGlobalMonitor = nil
         }
-        isPointerInStatusItemRegion = false
+        pointerHoverTargetKind = nil
     }
 
     private func refreshStatusItemHoverState() {
         guard isHoverPresentationEnabled else { return }
         let point = NSEvent.mouseLocation
         let regions = statusItemHoverRegions()
-        let presentation = PopoverHoverPresentation(statusItemFrames: regions,
-                                                   panelFrames: panelWindowFrames)
-        // Group state comes first so entering the icon from outside cancels any
-        // stale hide before the icon path schedules the show.
+        let instanceTargets = menuBarInstanceHoverProvider?() ?? []
+        let presentation = PopoverHoverPresentation(
+            statusItemFrames: regions + instanceTargets.map(\.frame),
+            panelFrames: panelWindowFrames)
+        // Group state comes first so entering any hover target from outside
+        // cancels a stale hide before the target path schedules a show.
         switch hoverGroupTracker.update(inside: presentation.isWithinHoverArea(point)) {
         case .cancelPending:
             cancelHoverTransition()
@@ -777,19 +782,82 @@ final class StatusBarController: NSObject {
         case .none:
             break
         }
-        let insideItem = regions.contains {
-            PopoverHoverPresentation.containsInclusive($0, point)
-        }
-        setPointerInsideStatusItemRegion(insideItem)
+        let kind = MenuBarHoverTargetResolver.kind(
+            at: point,
+            mainRects: regions,
+            instanceTargets: instanceTargets)
+        setPointerHoverTarget(kind)
     }
 
-    private func setPointerInsideStatusItemRegion(_ inside: Bool) {
-        guard inside != isPointerInStatusItemRegion else { return }
-        isPointerInStatusItemRegion = inside
-        if inside {
-            statusItemHoverDidEnter()
+    private func setPointerHoverTarget(_ kind: MenuBarHoverTargetKind?) {
+        guard kind != pointerHoverTargetKind else { return }
+        pointerHoverTargetKind = kind
+        if let kind {
+            statusItemHoverDidEnter(kind)
         } else {
             statusItemHoverDidExit()
+        }
+    }
+
+    /// Hover entered the classic item or a custom instance's button. A pinned
+    /// (click-owned) panel is never hijacked; a hover panel moves to the new
+    /// owner instead of closing and reopening.
+    private func statusItemHoverDidEnter(_ kind: MenuBarHoverTargetKind) {
+        guard isHoverPresentationEnabled else { return }
+        cancelHoverTransition()
+        if popover.isShown, popoverPresentedByHover {
+            if kind == currentPanelOwner { return }
+            presentHoverTarget(kind)
+            return
+        }
+        guard !popover.isShown else { return }
+        scheduleHoverTransition(.show)
+    }
+
+    private func statusItemHoverDidExit() {
+        guard isHoverPresentationEnabled else { return }
+        guard popover.isShown else {
+            // No panel is up: an in-flight dwell must not present one after
+            // the pointer has left (`performHoverShow` re-resolves anyway).
+            cancelHoverTransition()
+            return
+        }
+        // A panel pinned by a click is the normal presentation now; leaving
+        // the icon must not close it.
+        guard popoverPresentedByHover else { return }
+        scheduleHoverTransition(.hide)
+    }
+
+    /// Which hover target currently owns the visible hover panel.
+    private var currentPanelOwner: MenuBarHoverTargetKind {
+        if let presentedInstanceID { return .instance(presentedInstanceID) }
+        return .mainItem
+    }
+
+    /// Presents (or switches to) the panel owned by a hover target. The show
+    /// path re-resolves at fire time, so a dwell that crosses onto another
+    /// instance opens that instance's panel, not the one first entered.
+    private func presentHoverTarget(_ kind: MenuBarHoverTargetKind) {
+        switch kind {
+        case .mainItem:
+            guard let button = statusItem.button else { return }
+            presentPopover(
+                relativeTo: button.bounds,
+                of: button,
+                preferredEdge: .minY,
+                activatesApplication: false,
+                revealStyle: .hoverDrop,
+                presentedByHover: true
+            )
+        case .instance(let id):
+            guard let target = (menuBarInstanceHoverProvider?() ?? [])
+                .first(where: { $0.instanceID == id }) else { return }
+            presentInstancePanel(
+                instanceID: id,
+                routeRaw: target.routeRaw,
+                anchorButton: target.button,
+                presentedByHover: true
+            )
         }
     }
 
@@ -843,32 +911,10 @@ final class StatusBarController: NSObject {
         panelHoverTrackings.removeAll()
     }
 
-    private func statusItemHoverDidEnter() {
-        guard isHoverPresentationEnabled else { return }
-        cancelHoverTransition()
-        guard !popover.isShown else { return }
-        scheduleHoverTransition(.show)
-    }
-
-    private func statusItemHoverDidExit() {
-        guard isHoverPresentationEnabled else { return }
-        guard popover.isShown else {
-            cancelHoverTransition()
-            return
-        }
-        // A panel pinned by a click is the normal presentation now; leaving the
-        // icon must not close it.
-        guard popoverPresentedByHover else { return }
-        scheduleHoverTransition(.hide)
-    }
-
     private func panelHoverDidEnter() {
         guard isHoverPresentationEnabled else { return }
         cancelHoverTransition()
         _ = hoverGroupTracker.update(inside: true)
-        if presentedInstanceID != nil {
-            instancePanelHoverDidChange?(true)
-        }
     }
 
     private func panelHoverDidExit() {
@@ -878,9 +924,6 @@ final class StatusBarController: NSObject {
         // Re-resolve against the full group: leaving the panel into the 8 pt
         // bridge is not leaving the hover area.
         refreshStatusItemHoverState()
-        if presentedInstanceID != nil {
-            instancePanelHoverDidChange?(false)
-        }
     }
 
     private func scheduleHoverTransition(_ transition: PopoverHoverIntent.Transition) {
@@ -921,11 +964,26 @@ final class StatusBarController: NSObject {
 
     private func performHoverShow() {
         guard isHoverPresentationEnabled,
-              !popover.isShown,
-              isStatusItemVisible else { return }
+              !popover.isShown else { return }
+        // The classic item may be hidden while custom instances still run, so
+        // no top-level visibility guard here: the target/region checks below
+        // decide whether there is anything to present from.
         let point = NSEvent.mouseLocation
         // The pointer may have moved during the dwell; only present from a live
-        // hover over an item (the real one or a mirrored clone).
+        // hover over a target (an instance button, the real item or a mirrored
+        // clone).
+        let instanceTargets = menuBarInstanceHoverProvider?() ?? []
+        if let target = instanceTargets.first(where: {
+            PopoverHoverPresentation.containsInclusive($0.frame, point)
+        }) {
+            presentInstancePanel(
+                instanceID: target.instanceID,
+                routeRaw: target.routeRaw,
+                anchorButton: target.button,
+                presentedByHover: true
+            )
+            return
+        }
         guard let region = statusItemHoverRegions().first(where: {
             PopoverHoverPresentation.containsInclusive($0, point)
         }) else { return }
@@ -1745,6 +1803,7 @@ final class StatusBarController: NSObject {
                 guard let self else { return }
                 let policy = PopoverDismissalPolicy(
                     statusItemFrame: self.statusItemButtonScreenFrame(),
+                    instanceFrames: (self.menuBarInstanceHoverProvider?() ?? []).map(\.frame),
                     panelFrames: self.panelWindowFrames
                 )
                 // A click on the status item is the item's own toggle, not an

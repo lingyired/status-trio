@@ -43,17 +43,10 @@ final class MenuBarInstancesRuntime: NSObject {
     private var isDisplayAsleep = false
     private var lastAsleepRenderAt: Date?
     private static let asleepRenderInterval: TimeInterval = 60
-    private var trackedButtons = Set<ObjectIdentifier>()
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
     private var templatePresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
     private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
-    /// Hover decisions (open/close/pin, stale-work suppression) run through
-    /// the tested `MenuBarHoverPanelStateMachine`; this is the single delayed
-    /// work item its scheduled decisions may carry. Every new machine event
-    /// supersedes the pending one, mirroring the machine's generation guard.
-    private var hoverMachine = MenuBarHoverPanelStateMachine()
-    private var hoverPending: DispatchWorkItem?
 
     init(
         store: SystemStatusStore,
@@ -95,11 +88,12 @@ final class MenuBarInstancesRuntime: NSObject {
                 )
             }
         )
-        // The shared panel reports pointer enter/exit so a hover-opened
-        // instance panel survives while the pointer reads it, and closes once
-        // the pointer leaves the whole hover area.
-        statusBarController.instancePanelHoverDidChange = { [weak self] inside in
-            self?.handleInstancePanelHover(inside)
+        // Hover for instances shares the controller's global mouse-moved
+        // monitor: `NSTrackingArea` never delivers enter/exit on status-bar
+        // buttons, so the controller resolves pointer frames against the
+        // targets resolved here.
+        statusBarController.menuBarInstanceHoverProvider = { [weak self] in
+            self?.instanceHoverTargets() ?? []
         }
         MenuBarInstancePresetSeeder.ensureBuiltIns(
             store: settings,
@@ -175,9 +169,6 @@ final class MenuBarInstancesRuntime: NSObject {
         // Buttons of removed instances are not reused (ids are UUIDs); drop
         // them so long editing sessions cannot accumulate stale references.
         buttonByInstance = buttonByInstance.filter { currentIDs.contains($0.key) }
-        trackedButtons = trackedButtons.filter { oid in
-            buttonByInstance.values.contains { ObjectIdentifier($0) == oid }
-        }
         appearanceObservations = appearanceObservations.filter { currentIDs.contains($0.key) }
         for id in templatePresenters.keys where !currentIDs.contains(id) {
             templatePresenters[id]?.clear()
@@ -194,7 +185,6 @@ final class MenuBarInstancesRuntime: NSObject {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
             buttonByInstance[id] = button
-            installHoverTracking(button: button, id: id)
             appearanceObservations[id]?.invalidate()
             appearanceObservations[id] = button.observe(\.effectiveAppearance, options: [.new]) {
                 [weak self] _, _ in
@@ -304,129 +294,40 @@ final class MenuBarInstancesRuntime: NSObject {
 
     // MARK: - Clicks
 
-    private func installHoverTracking(button: NSStatusBarButton, id: UUID) {
-        let oid = ObjectIdentifier(button)
-        guard !trackedButtons.contains(oid) else { return }
-        trackedButtons.insert(oid)
-        let area = NSTrackingArea(
-            rect: .zero,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self,
-            userInfo: ["id": id.uuidString]
-        )
-        button.addTrackingArea(area)
-    }
+    // MARK: - Hover
 
-    /// Hover-opens the configured panel (never external actions). Hover-opened
-    /// panels are mutually exclusive: hovering another instance while one is
-    /// open switches the panel instead of leaving nothing open.
-    @objc func mouseEntered(with event: NSEvent) {
-        guard settings.showsPanelOnHover, let id = instanceID(from: event) else { return }
-        guard let instance = configuration.instances.first(where: { $0.id == id }),
-              case .showPanel(let raw) = MenuBarInstanceActivationResolver.resolve(instance.clickAction, forHover: true),
-              let button = buttonByInstance[id] else { return }
-        hoverPending?.cancel()
-        guard case .scheduleOpen(let openID, let generation) = hoverMachine.handle(.hoverEnter(id)) else { return }
-        let work = DispatchWorkItem { [weak self] in
-            self?.presentHoverPanel(
-                instanceID: openID,
+    /// Hover targets resolved live for the shared global mouse-moved monitor.
+    /// No hover-setting gate here: the consumers decide. The hover machinery
+    /// only runs while the setting is on, and the outside-click policy needs
+    /// the frames regardless so instance clicks are toggles, not dismissals.
+    private func instanceHoverTargets() -> [MenuBarInstanceHoverTarget] {
+        var targets: [MenuBarInstanceHoverTarget] = []
+        for instance in configuration.instances
+        where instance.isEnabled && instance.hasVisibleContent {
+            guard case .showPanel(let raw) = MenuBarInstanceActivationResolver.resolve(
+                instance.clickAction, forHover: true),
+                let button = buttonByInstance[instance.id],
+                let window = button.window else { continue }
+            let frame = window.convertToScreen(
+                button.convert(button.bounds, to: nil))
+            guard frame.width > 1, frame.height > 1 else { continue }
+            targets.append(MenuBarInstanceHoverTarget(
+                instanceID: instance.id,
                 routeRaw: raw,
-                button: button,
-                generation: generation
-            )
+                frame: frame,
+                button: button
+            ))
         }
-        hoverPending = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        return targets
     }
 
-    /// Leaving an instance button only closes the panel it hover-opened, and
-    /// only after the grace delay; entering the panel itself cancels the close
-    /// through `handleInstancePanelHover`.
-    @objc func mouseExited(with event: NSEvent) {
-        guard let id = instanceID(from: event) else { return }
-        scheduleHoverClose(for: id)
-    }
-
-    /// Applies a scheduled hover open. A click-owned (pinned) panel is never
-    /// hijacked; a hover-opened panel from another source switches content.
-    private func presentHoverPanel(
-        instanceID: UUID,
-        routeRaw: String,
-        button: NSStatusBarButton,
-        generation: Int
-    ) {
-        if statusBarController.isStatusPanelShown,
-           !statusBarController.isInstancePanelPresentedByHover {
-            // A clicked panel owns the screen until it is closed; abandon this
-            // hover attempt entirely.
-            hoverPending?.cancel()
-            hoverMachine.handle(.closeAll)
-            return
-        }
-        guard case .present = hoverMachine.fire(
-            generation: generation,
-            .scheduleOpen(instanceID, generation: generation)
-        ) else { return }
-        if statusBarController.isStatusPanelShown,
-           statusBarController.presentedInstanceID != instanceID {
-            statusBarController.dismissInstancePanel()
-        }
-        guard !(statusBarController.isStatusPanelShown
-            && statusBarController.presentedInstanceID == instanceID) else { return }
-        statusBarController.presentInstancePanel(
-            instanceID: instanceID,
-            routeRaw: routeRaw,
-            anchorButton: button,
-            presentedByHover: true
-        )
-    }
-
-    /// Schedules the dismiss of the hover-opened panel owned by `id`, unless a
-    /// newer hover event supersedes it first. Non-owners only cancel pending
-    /// work through the machine's generation bump.
-    private func scheduleHoverClose(for id: UUID) {
-        hoverPending?.cancel()
-        guard case .scheduleClose(let closeID, let generation) = hoverMachine.handle(.hoverExit(id)) else { return }
-        guard hoverMachine.hoverCloseEligible(closeID) else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self,
-                  case .close = self.hoverMachine.fire(
-                      generation: generation,
-                      .scheduleClose(closeID, generation: generation)
-                  ) else { return }
-            self.statusBarController.dismissInstancePanel()
-        }
-        hoverPending = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
-    }
-
-    /// Pointer entered/left the panel of a hover-opened instance panel. Entering
-    /// cancels the pending close so the panel can be read; leaving schedules a
-    /// new close with the same grace delay.
-    private func handleInstancePanelHover(_ inside: Bool) {
-        guard inside else {
-            guard let source = hoverMachine.state.sourceInstanceID else { return }
-            scheduleHoverClose(for: source)
-            return
-        }
-        hoverPending?.cancel()
-    }
-
-    private func instanceID(from event: NSEvent) -> UUID? {
-        guard let raw = event.trackingArea?.userInfo?["id"] as? String else { return nil }
-        return UUID(uuidString: raw)
-    }
 
     func stop() {
         cancelableRemoveAll()
     }
 
     private func cancelableRemoveAll() {
-        hoverPending?.cancel()
-        hoverPending = nil
-        hoverMachine.handle(.closeAll)
-        statusBarController.instancePanelHoverDidChange = nil
-        trackedButtons.removeAll()
+        statusBarController.menuBarInstanceHoverProvider = nil
         buttonByInstance.removeAll()
         appearanceObservations.values.forEach { $0.invalidate() }
         appearanceObservations.removeAll()
@@ -455,17 +356,12 @@ final class MenuBarInstancesRuntime: NSObject {
         case .showPanel(let raw):
             if statusBarController.isStatusPanelShown,
                statusBarController.presentedInstanceID == id {
-                // Keep the machine's pin/close state aligned with the real
-                // presentation so later hover exits cannot close a pinned
-                // panel or resurrect a closed one.
-                _ = hoverMachine.handle(.click(id))
                 if statusBarController.isInstancePanelPresentedByHover {
                     statusBarController.pinInstancePanelFromHover()
                 } else {
                     statusBarController.dismissInstancePanel()
                 }
             } else {
-                hoverMachine.handle(.closeAll)
                 statusBarController.presentInstancePanel(
                     instanceID: id,
                     routeRaw: raw,

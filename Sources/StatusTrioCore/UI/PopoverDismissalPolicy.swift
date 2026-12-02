@@ -19,12 +19,21 @@ struct PopoverDismissalPolicy: Equatable {
     /// toggle to protect, so every click is treated as an outside click.
     let statusItemFrame: NSRect?
 
+    /// Frames of custom instance buttons. A click on any of them is that
+    /// instance's own toggle (open/pin/close), never an outside click — without
+    /// this the outside-click monitor would close an instance's panel on
+    /// mouse-down and suppress the pin path entirely.
+    var instanceFrames: [NSRect] = []
+
     /// Frames of every panel the presentation currently shows. A click inside
     /// any of them belongs to the panel group, never to an outside app.
     var panelFrames: [NSRect] = []
 
     func shouldDismiss(at point: NSPoint) -> Bool {
         if panelFrames.contains(where: { Self.containsInclusive($0, point) }) {
+            return false
+        }
+        if instanceFrames.contains(where: { Self.containsInclusive($0, point) }) {
             return false
         }
         guard let statusItemFrame else { return true }
@@ -68,8 +77,13 @@ struct PopoverDismissalPolicy: Equatable {
         at point: NSPoint,
         isMouseButtonDown: Bool
     ) -> Bool {
-        if isMouseButtonDown, let statusItemFrame,
+        if isMouseButtonDown,
+           let statusItemFrame,
            Self.containsInclusive(statusItemFrame, point) {
+            return false
+        }
+        if isMouseButtonDown,
+           instanceFrames.contains(where: { Self.containsInclusive($0, point) }) {
             return false
         }
         return true
