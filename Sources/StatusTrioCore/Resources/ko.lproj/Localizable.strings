@@ -1704,3 +1704,15 @@
 "settings.quickActions.caption" = "상태 패널의 빠른 작업 그리드 표시 여부를 전환합니다.";
 "settings.quickActions.list" = "빠른 작업 목록";
 "settings.quickActions.listHint" = "선택한 작업이 상태 패널에 표시됩니다. 드래그하여 순서를 바꿀 수 있습니다.";
+"quickActions.category.system" = "시스템";
+"quickActions.action.appearanceMode" = "화면 모드";
+"quickActions.action.appearanceMode.short" = "화면 모드";
+"quickActions.action.appearanceMode.description" = "시스템의 라이트/다크 화면 모드를 전환합니다. 오른쪽 클릭으로 자동을 선택하세요.";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.nightShift.short" = "Night Shift";
+"quickActions.action.nightShift.description" = "블루 라이트를 줄입니다. 시스템 Night Shift 스위치를 제어합니다.";
+"quickActions.appearance.light" = "라이트";
+"quickActions.appearance.dark" = "다크";
+"quickActions.appearance.automatic" = "자동";
+"quickActions.tile.helpAppearance" = "왼쪽 클릭으로 라이트/다크 전환 · 오른쪽 클릭으로 자동 선택";
+"quickActions.tile.helpNightShift" = "왼쪽 클릭으로 Night Shift를 전환합니다.";

@@ -14,6 +14,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     case lidSleepOff
     case lowPowerMode
     case highPowerMode
+    case appearanceMode
+    case nightShift
 
     var id: Self { self }
 
@@ -23,6 +25,14 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         .keepScreenAwake, .keepSystemAwake, .lidSleepOff, .lowPowerMode, .highPowerMode
     ]
 
+    /// Optional system controls. They are visible in the Settings list but
+    /// unchecked by default, so an existing panel does not grow new tiles until
+    /// the user asks for them.
+    static let optionalOrder: [QuickActionID] = [.appearanceMode, .nightShift]
+
+    /// Every registered action in list order: defaults first, then optionals.
+    static let catalogOrder: [QuickActionID] = defaultOrder + optionalOrder
+
     /// The full name, used by Settings, tooltips and accessibility labels.
     var titleKey: LocalizationKey {
         switch self {
@@ -31,6 +41,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lidSleepOff: .quickActionsActionLidSleepOff
         case .lowPowerMode: .quickActionsActionLowPowerMode
         case .highPowerMode: .quickActionsActionHighPowerMode
+        case .appearanceMode: .quickActionsActionAppearanceMode
+        case .nightShift: .quickActionsActionNightShift
         }
     }
 
@@ -42,6 +54,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lidSleepOff: .quickActionsActionLidSleepOffShort
         case .lowPowerMode: .quickActionsActionLowPowerModeShort
         case .highPowerMode: .quickActionsActionHighPowerModeShort
+        case .appearanceMode: .quickActionsActionAppearanceModeShort
+        case .nightShift: .quickActionsActionNightShiftShort
         }
     }
 
@@ -52,6 +66,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lidSleepOff: .quickActionsLidSleepDescription
         case .lowPowerMode: .quickActionsActionLowPowerModeDescription
         case .highPowerMode: .quickActionsActionHighPowerModeDescription
+        case .appearanceMode: .quickActionsActionAppearanceModeDescription
+        case .nightShift: .quickActionsActionNightShiftDescription
         }
     }
 
@@ -63,6 +79,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lidSleepOff: "moon.zzz.fill"
         case .lowPowerMode: "leaf.fill"
         case .highPowerMode: "bolt.batteryblock.fill"
+        case .appearanceMode: "circle.lefthalf.filled"
+        case .nightShift: "moon.stars.fill"
         }
     }
 
@@ -70,6 +88,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .keepScreenAwake, .keepSystemAwake, .lidSleepOff: .keepAwake
         case .lowPowerMode, .highPowerMode: .powerMode
+        case .appearanceMode, .nightShift: .system
         }
     }
 
@@ -77,6 +96,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .keepScreenAwake, .keepSystemAwake, .lidSleepOff: .timedToggle
         case .lowPowerMode, .highPowerMode: .exclusivePowerMode
+        case .appearanceMode: .appearanceToggle
+        case .nightShift: .instantToggle
         }
     }
 
@@ -100,6 +121,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
 enum QuickActionCategory: String, CaseIterable, Identifiable, Sendable {
     case keepAwake
     case powerMode
+    case system
 
     var id: Self { self }
 
@@ -107,6 +129,7 @@ enum QuickActionCategory: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .keepAwake: .quickActionsCategoryKeepAwake
         case .powerMode: .quickActionsCategoryPowerMode
+        case .system: .quickActionsCategorySystem
         }
     }
 
@@ -114,11 +137,12 @@ enum QuickActionCategory: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .keepAwake: "moon.zzz.fill"
         case .powerMode: SymbolFallback.name("battery.100percent", "battery.100")
+        case .system: "switch.2"
         }
     }
 
     var actions: [QuickActionID] {
-        QuickActionID.defaultOrder.filter { $0.category == self }
+        QuickActionID.catalogOrder.filter { $0.category == self }
     }
 }
 
@@ -129,12 +153,17 @@ enum QuickActionInteraction: Equatable, Sendable {
     /// One selection of the system's mutually exclusive Power Mode switch.
     /// Left click selects, clicking the selected mode returns to Automatic.
     case exclusivePowerMode
+    /// System light/dark appearance. Left click toggles, right click chooses
+    /// Light / Dark / Automatic.
+    case appearanceToggle
+    /// A plain system switch with no extra options (Night Shift).
+    case instantToggle
 
     /// Whether the tile offers a context menu beyond its primary click.
     var hasContextMenu: Bool {
         switch self {
-        case .timedToggle: true
-        case .exclusivePowerMode: false
+        case .timedToggle, .appearanceToggle: true
+        case .exclusivePowerMode, .instantToggle: false
         }
     }
 }
@@ -175,7 +204,7 @@ enum QuickActionConfiguration {
     /// appended in default order. Unknown values and duplicates are dropped.
     static func normalizedOrder(_ rawValues: [String]?) -> [QuickActionID] {
         var order = rawValues.map { sanitized($0) } ?? []
-        order += QuickActionID.defaultOrder.filter { !order.contains($0) }
+        order += QuickActionID.catalogOrder.filter { !order.contains($0) }
         return order
     }
 }

@@ -46,8 +46,9 @@ struct QuickActionTilePresentation: Equatable {
     let help: String
     let accessibilityValue: String
 
-    /// Timed actions are the only ones with a context menu (their duration).
-    var showsMenuHint: Bool { action.isTimed }
+    /// Actions with a secondary choice show the menu hint: timed actions open
+    /// their duration menu, the appearance action opens Light/Dark/Automatic.
+    var showsMenuHint: Bool { action.interaction.hasContextMenu }
 
     /// Whether the tile can be drawn at all. Capability gating belongs here so
     /// the panel can drop a section whose every action is unavailable instead
@@ -67,6 +68,11 @@ struct QuickActionTilePresentation: Equatable {
             return controlsLowPowerMode
         case .highPowerMode:
             return highPowerMode.isSupported || highPowerMode.needsHelperUpdate
+        case .appearanceMode, .nightShift:
+            // Offered actions always render; when the private entry points are
+            // missing the tile explains that the Mac cannot act instead of
+            // silently disappearing from a user-arranged grid.
+            return true
         }
     }
 
@@ -99,6 +105,8 @@ struct QuickActionTilePresentation: Equatable {
         controlsLowPowerMode: Bool,
         isConnectedToPower: Bool,
         suppressedPowerMode: PowerModeSelection?,
+        appearanceController: SystemAppearanceController,
+        nightShiftController: NightShiftController,
         localization: Localization,
         now: Date
     ) -> QuickActionTilePresentation? {
@@ -204,6 +212,25 @@ struct QuickActionTilePresentation: Equatable {
                 isEnabled: isEnabled,
                 reason: reason,
                 failed: highPowerMode.lastError != nil && !highPowerMode.isApplying,
+                localization: localization
+            )
+        case .appearanceMode:
+            return appearance(
+                action: action,
+                isDark: appearanceController.isDark,
+                isAutomatic: appearanceController.isAutomatic,
+                isAvailable: appearanceController.isAvailable,
+                isApplying: appearanceController.isApplying,
+                failed: appearanceController.lastError != nil,
+                localization: localization
+            )
+        case .nightShift:
+            return systemToggle(
+                action: action,
+                isOn: nightShiftController.isEnabled,
+                isSupported: nightShiftController.isSupported,
+                isApplying: nightShiftController.isApplying,
+                failed: nightShiftController.lastError != nil,
                 localization: localization
             )
         }
@@ -353,18 +380,95 @@ struct QuickActionTilePresentation: Equatable {
         )
     }
 
+    private static func appearance(
+        action: QuickActionID,
+        isDark: Bool,
+        isAutomatic: Bool,
+        isAvailable: Bool,
+        isApplying: Bool,
+        failed: Bool,
+        localization: Localization
+    ) -> QuickActionTilePresentation {
+        let subtitle: String
+        if isApplying {
+            subtitle = localization.string(.quickActionsTileApplying)
+        } else if !isAvailable {
+            subtitle = localization.string(.quickActionsTileUnsupported)
+        } else if failed {
+            subtitle = localization.string(.quickActionsTileError)
+        } else if isAutomatic {
+            subtitle = localization.string(.quickActionsAppearanceAutomatic)
+        } else if isDark {
+            subtitle = localization.string(.quickActionsAppearanceDark)
+        } else {
+            subtitle = localization.string(.quickActionsAppearanceLight)
+        }
+        let title = localization.string(action.titleKey)
+        return QuickActionTilePresentation(
+            action: action,
+            title: title,
+            shortTitle: localization.string(action.shortTitleKey),
+            subtitle: subtitle,
+            isOn: isDark,
+            isEnabled: isAvailable && !isApplying,
+            isApplying: isApplying,
+            unavailableReason: isAvailable ? nil : .unsupported,
+            help: helpText(action: action, title: title, localization: localization),
+            accessibilityValue: subtitle
+        )
+    }
+
+    private static func systemToggle(
+        action: QuickActionID,
+        isOn: Bool,
+        isSupported: Bool,
+        isApplying: Bool,
+        failed: Bool,
+        localization: Localization
+    ) -> QuickActionTilePresentation {
+        let subtitle: String
+        if isApplying {
+            subtitle = localization.string(.quickActionsTileApplying)
+        } else if !isSupported {
+            subtitle = localization.string(.quickActionsTileUnsupported)
+        } else if failed {
+            subtitle = localization.string(.quickActionsTileError)
+        } else if isOn {
+            subtitle = localization.string(.quickActionsTileOn)
+        } else {
+            subtitle = localization.string(.quickActionsStatusOff)
+        }
+        let title = localization.string(action.titleKey)
+        return QuickActionTilePresentation(
+            action: action,
+            title: title,
+            shortTitle: localization.string(action.shortTitleKey),
+            subtitle: subtitle,
+            isOn: isOn,
+            isEnabled: isSupported && !isApplying,
+            isApplying: isApplying,
+            unavailableReason: isSupported ? nil : .unsupported,
+            help: helpText(action: action, title: title, localization: localization),
+            accessibilityValue: subtitle
+        )
+    }
+
     private static func helpText(
         action: QuickActionID,
         title: String,
         localization: Localization
     ) -> String {
-        let hint = localization.string(
-            action.isTimed ? .quickActionsTileHelpTimed : .quickActionsTileHelpPowerMode
-        )
+        let hintKey: LocalizationKey
+        switch action.interaction {
+        case .timedToggle: hintKey = .quickActionsTileHelpTimed
+        case .exclusivePowerMode: hintKey = .quickActionsTileHelpPowerMode
+        case .appearanceToggle: hintKey = .quickActionsTileHelpAppearance
+        case .instantToggle: hintKey = .quickActionsTileHelpNightShift
+        }
         return [
             title,
             localization.string(action.descriptionKey),
-            hint
+            localization.string(hintKey)
         ].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }

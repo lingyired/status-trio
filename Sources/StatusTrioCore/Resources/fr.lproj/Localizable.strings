@@ -1704,3 +1704,15 @@
 "settings.quickActions.caption" = "Affiche ou masque la grille d’actions rapides du panneau d’état.";
 "settings.quickActions.list" = "Liste des actions rapides";
 "settings.quickActions.listHint" = "Cochez une action pour l’afficher dans le panneau d’état. Faites glisser pour réordonner.";
+"quickActions.category.system" = "Système";
+"quickActions.action.appearanceMode" = "Apparence";
+"quickActions.action.appearanceMode.short" = "Apparence";
+"quickActions.action.appearanceMode.description" = "Bascule le système entre clair et sombre. Clic droit pour choisir Automatique.";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.nightShift.short" = "Night Shift";
+"quickActions.action.nightShift.description" = "Réduit la lumière bleue. Contrôle l’interrupteur Night Shift du système.";
+"quickActions.appearance.light" = "Clair";
+"quickActions.appearance.dark" = "Sombre";
+"quickActions.appearance.automatic" = "Automatique";
+"quickActions.tile.helpAppearance" = "Clic gauche bascule clair/sombre · Clic droit choisit Automatique";
+"quickActions.tile.helpNightShift" = "Clic gauche active/désactive Night Shift.";

@@ -16,6 +16,8 @@ struct QuickActionsCardView: View {
     @ObservedObject var control: SleepControlController
     @ObservedObject var lowPowerMode: LowPowerModeController
     @ObservedObject var highPowerMode: HighPowerModeController
+    @ObservedObject var appearance: SystemAppearanceController
+    @ObservedObject var nightShift: NightShiftController
     /// The enabled actions in the user's order (`SettingsStore.quickActionIDs`).
     let actions: [QuickActionID]
     /// Settings → Battery power-mode authorization and helper readiness, used
@@ -46,6 +48,12 @@ struct QuickActionsCardView: View {
             }
         }
         .animation(.easeInOut(duration: 0.15), value: control.notice)
+        .onAppear {
+            // System appearance and Night Shift can change outside the app
+            // (schedule, Control Center); re-read when the panel opens.
+            appearance.refresh()
+            nightShift.refresh()
+        }
     }
 
     // MARK: - Grid
@@ -76,7 +84,9 @@ struct QuickActionsCardView: View {
                     presentation: presentation,
                     tint: presentation.action.tintColor,
                     duration: duration(for: presentation.action),
+                    appearanceMode: appearance.mode,
                     onSelectDuration: { select($0, for: presentation.action) },
+                    onSelectAppearanceMode: { appearance.setMode($0) },
                     onActivate: { activate(presentation.action) }
                 )
             }
@@ -94,6 +104,8 @@ struct QuickActionsCardView: View {
                 controlsLowPowerMode: controlsLowPowerMode,
                 isConnectedToPower: isConnectedToPower,
                 suppressedPowerMode: suppressedPowerMode,
+                appearanceController: appearance,
+                nightShiftController: nightShift,
                 localization: localization,
                 now: now
             )
@@ -134,6 +146,10 @@ struct QuickActionsCardView: View {
             toggleLowPower()
         case .highPowerMode:
             toggleHighPower()
+        case .appearanceMode:
+            appearance.toggle()
+        case .nightShift:
+            nightShift.toggle()
         }
     }
 
@@ -201,7 +217,9 @@ private struct QuickActionTileView: View {
     let presentation: QuickActionTilePresentation
     let tint: Color
     let duration: SleepTimerDuration
+    let appearanceMode: SystemAppearanceMode
     let onSelectDuration: (SleepTimerDuration) -> Void
+    let onSelectAppearanceMode: (SystemAppearanceMode) -> Void
     let onActivate: () -> Void
 
     @EnvironmentObject private var localization: Localization
@@ -244,6 +262,18 @@ private struct QuickActionTileView: View {
                             Label(localizedDuration(option), systemImage: "checkmark")
                         } else {
                             Text(localizedDuration(option))
+                        }
+                    }
+                }
+            } else if presentation.action == .appearanceMode {
+                ForEach(SystemAppearanceMode.allCases) { option in
+                    Button {
+                        onSelectAppearanceMode(option)
+                    } label: {
+                        if option == appearanceMode {
+                            Label(localizedAppearanceMode(option), systemImage: "checkmark")
+                        } else {
+                            Text(localizedAppearanceMode(option))
                         }
                     }
                 }
@@ -337,6 +367,14 @@ private struct QuickActionTileView: View {
         }
     }
 
+    private func localizedAppearanceMode(_ option: SystemAppearanceMode) -> String {
+        switch option {
+        case .light: localization.string(.quickActionsAppearanceLight)
+        case .dark: localization.string(.quickActionsAppearanceDark)
+        case .automatic: localization.string(.quickActionsAppearanceAutomatic)
+        }
+    }
+
     private func localizedDuration(_ option: SleepTimerDuration) -> String {
         localization.string(option.localizationKey)
     }
@@ -346,7 +384,8 @@ private struct QuickActionTileView: View {
 
 extension QuickActionID {
     /// The tile's semantic colour. Gold = display, teal = whole system,
-    /// blue = lid, green = low power, blue = high power.
+    /// blue = lid, green = low power, blue = high power, indigo = appearance,
+    /// amber = Night Shift.
     var tintColor: Color {
         switch self {
         case .keepScreenAwake: Color(red: 1.0, green: 0.745, blue: 0.27)
@@ -354,6 +393,8 @@ extension QuickActionID {
         case .lidSleepOff: Color.blue
         case .lowPowerMode: Color.green
         case .highPowerMode: Color.blue
+        case .appearanceMode: .indigo
+        case .nightShift: .orange
         }
     }
 }

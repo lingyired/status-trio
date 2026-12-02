@@ -63,12 +63,12 @@ private final class QuickActionsOwnership: SleepOwnershipStoring {
     var ownsDisableSleep = false
 }
 
-private final class QuickActionsLowPowerClient: LowPowerModeClienting, @unchecked Sendable {
+final class QuickActionsLowPowerClient: LowPowerModeClienting, @unchecked Sendable {
     func readLowPowerMode() async throws -> Bool { false }
     func setLowPowerMode(_ enabled: Bool) async throws -> Bool { enabled }
 }
 
-private final class QuickActionsHighPowerClient: HighPowerModeClienting, @unchecked Sendable {
+final class QuickActionsHighPowerClient: HighPowerModeClienting, @unchecked Sendable {
     var version = 3
     var supported = true
     var highPowerMode = false
@@ -97,18 +97,18 @@ final class QuickActionsConfigurationTests: XCTestCase {
         return (defaults, name)
     }
 
-    func testFreshInstallShowsAllFiveInDefaultOrder() {
+    func testFreshInstallEnablesTheFiveDefaultsButListsTheWholeCatalog() {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
         XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultOrder)
-        XCTAssertEqual(store.quickActionOrder, QuickActionID.defaultOrder)
+        XCTAssertEqual(store.quickActionOrder, QuickActionID.catalogOrder)
         XCTAssertEqual(
             suite.defaults.stringArray(forKey: SettingsStore.quickActionIDsDefaultsKey),
             QuickActionID.defaultOrder.map(\.rawValue)
         )
         XCTAssertEqual(
             suite.defaults.stringArray(forKey: SettingsStore.quickActionOrderDefaultsKey),
-            QuickActionID.defaultOrder.map(\.rawValue)
+            QuickActionID.catalogOrder.map(\.rawValue)
         )
         XCTAssertEqual(
             suite.defaults.integer(forKey: SettingsStore.quickActionConfigurationVersionDefaultsKey),
@@ -147,7 +147,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
 
         XCTAssertEqual(store.quickActionIDs, [.highPowerMode, .lowPowerMode])
         XCTAssertEqual(store.quickActionOrder.prefix(2), [.highPowerMode, .lowPowerMode])
-        XCTAssertEqual(Set(store.quickActionOrder), Set(QuickActionID.defaultOrder))
+        XCTAssertEqual(Set(store.quickActionOrder), Set(QuickActionID.catalogOrder))
         XCTAssertEqual(
             suite.defaults.stringArray(forKey: SettingsStore.quickActionIDsDefaultsKey),
             ["highPowerMode", "lowPowerMode"]
@@ -165,7 +165,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
 
         XCTAssertEqual(store.quickActionIDs, [.highPowerMode, .keepScreenAwake])
         XCTAssertEqual(store.quickActionOrder.prefix(2), [.highPowerMode, .keepScreenAwake])
-        XCTAssertEqual(Set(store.quickActionOrder), Set(QuickActionID.defaultOrder))
+        XCTAssertEqual(Set(store.quickActionOrder), Set(QuickActionID.catalogOrder))
         XCTAssertEqual(
             suite.defaults.integer(forKey: SettingsStore.quickActionConfigurationVersionDefaultsKey),
             SettingsStore.quickActionConfigurationVersion
@@ -209,11 +209,11 @@ final class QuickActionsConfigurationTests: XCTestCase {
             [.keepScreenAwake, .lidSleepOff, .lowPowerMode, .highPowerMode]
         )
         // The single list keeps every action in place, checked or not.
-        XCTAssertEqual(store.quickActionOrder, QuickActionID.defaultOrder)
+        XCTAssertEqual(store.quickActionOrder, QuickActionID.catalogOrder)
 
         store.setQuickAction(.keepSystemAwake, enabled: true)
         XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultOrder)
-        XCTAssertEqual(store.quickActionOrder, QuickActionID.defaultOrder)
+        XCTAssertEqual(store.quickActionOrder, QuickActionID.catalogOrder)
     }
 
     func testReorderingMovesTheWholeListAndKeepsTheEnabledSubsetInOrder() {
@@ -224,7 +224,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
             store.quickActionOrder,
             [
                 .keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode,
-                .highPowerMode
+                .highPowerMode, .appearanceMode, .nightShift
             ]
         )
         XCTAssertEqual(
@@ -440,6 +440,12 @@ final class QuickActionPresentationTests: XCTestCase {
             controlsLowPowerMode: controlsLowPowerMode,
             isConnectedToPower: connected,
             suppressedPowerMode: suppressed,
+            appearanceController: SystemAppearanceController(
+                access: QuickActionsAppearanceAccess()
+            ),
+            nightShiftController: NightShiftController(
+                client: QuickActionsNightShiftClient()
+            ),
             localization: localization,
             now: now
         )
@@ -604,6 +610,8 @@ final class QuickActionPresentationTests: XCTestCase {
                 client: QuickActionsHighPowerClient(),
                 platformSupported: true
             ),
+            appearance: SystemAppearanceController(access: QuickActionsAppearanceAccess()),
+            nightShift: NightShiftController(client: QuickActionsNightShiftClient()),
             actions: QuickActionID.defaultOrder,
             controlsLowPowerMode: true,
             helperIsReady: true,
@@ -645,6 +653,8 @@ final class QuickActionPresentationTests: XCTestCase {
                         client: QuickActionsHighPowerClient(),
                         platformSupported: true
                     ),
+                    appearance: SystemAppearanceController(access: QuickActionsAppearanceAccess()),
+                    nightShift: NightShiftController(client: QuickActionsNightShiftClient()),
                     actions: QuickActionID.defaultOrder,
                     controlsLowPowerMode: true,
                     helperIsReady: true,
@@ -727,5 +737,41 @@ final class QuickActionsSettingsLayoutTests: XCTestCase {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             try png.write(to: url.appendingPathComponent("quick-actions-settings.png"))
         }
+    }
+}
+
+/// In-memory appearance bridge so presentation tests never touch SkyLight.
+final class QuickActionsAppearanceAccess: SystemAppearanceAccessing {
+    var isAvailable = true
+    var snapshot = SystemAppearanceSnapshot(isDark: false, isAutomatic: false)
+
+    func read() -> SystemAppearanceSnapshot? { snapshot }
+
+    func setDark(_ dark: Bool) -> Bool {
+        guard isAvailable else { return false }
+        snapshot = SystemAppearanceSnapshot(isDark: dark, isAutomatic: false)
+        return true
+    }
+
+    func setAutomatic(_ automatic: Bool) -> Bool {
+        guard isAvailable else { return false }
+        snapshot = SystemAppearanceSnapshot(isDark: snapshot.isDark, isAutomatic: automatic)
+        return true
+    }
+}
+
+/// In-memory Night Shift client for presentation and controller tests.
+@MainActor
+final class QuickActionsNightShiftClient: NightShiftClienting {
+    var isSupported = true
+    var enabled = false
+    var failWrites = false
+
+    func readEnabled() -> Bool? { enabled }
+
+    func setEnabled(_ enabled: Bool) -> Bool {
+        guard !failWrites else { return false }
+        self.enabled = enabled
+        return true
     }
 }

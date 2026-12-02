@@ -17,10 +17,16 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 | `lidSleepOff` | 合盖不睡眠 | 定时开关 | `SleepControlController.isPreventingLidSleep` | privileged helper：`pmset -a disablesleep` | 特权辅助程序 |
 | `lowPowerMode` | 低电量模式 | 互斥模式开关 | `LowPowerModeController.isLowPowerMode` | privileged helper：系统 Low Power Mode | 特权辅助程序 + `controlsLowPowerMode` 授权 |
 | `highPowerMode` | 高电量模式 | 互斥模式开关 | `HighPowerModeController.isHighPowerMode` | privileged helper：系统 High Power Mode | 特权辅助程序 + 机型支持 + 接通电源 |
+| `appearanceMode` | 外观模式 | 外观切换（右键三选一） | `SystemAppearanceController.isDark / isAutomatic` | SkyLight `SLSSetAppearanceThemeLegacy` / `SLSSetAppearanceThemeSwitchesAutomatically` | 无 |
+| `nightShift` | 夜览 | 即时开关 | `NightShiftController.isEnabled` | CoreBrightness `CBBlueLightClient` 的 `setEnabled:` | 无 |
 
 低电量 / 高电量是同一个系统开关的两个互斥状态，但 UI 上保持两个独立按钮：
 点击一个会立即压制另一个的高亮，等 helper 回读后两者收敛到同一状态；再次点击
 已经选中的模式回到 Automatic。不提供第三个「自动」按钮。
+
+`appearanceMode` 与 `nightShift` 是可选 Action：全新安装只勾选默认的 5 个，
+这两个在设置列表里默认不勾选；已存在的用户升级后它们会被追加到列表末尾并保持
+未勾选，不会自己出现在面板上。
 
 ## 2. 面板交互
 
@@ -28,6 +34,7 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
   再次点击当前已开启的定时类按钮会关闭它。
 - 右键（或触控板辅助点按）：原生 Context Menu。定时类只提供时长选择，
   **只更新预设**（若正在运行则按新时长重新计时），不会因为选时长而意外启动。
+  外观类提供 `浅色 / 深色 / 自动`（当前项打勾）；夜览没有菜单。
   模式类没有时长菜单，也不显示 `…`。
 - 右上角 `…` 只在确实有右键菜单的按钮上出现；Tooltip 写明左键 / 右键行为。
 - 状态副标题：未开启显示 `已关闭` 或 `默认 30m`；运行中显示剩余时间；
@@ -85,10 +92,48 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
   需要管理员授权且会持久化；前者只是本进程持有的 IOKit assertion，程序退出
   即失效，不需要 helper。
 
-## 6. 验证
+## 6. 无快捷指令的系统动作
+
+外观和夜览都不依赖「快捷指令」App，也不需要辅助功能 / 自动化授权。
+
+### 6.1 外观（SkyLight）
+
+- `SkyLight.framework` 的 `SLSGetAppearanceThemeLegacy()` /
+  `SLSSetAppearanceThemeLegacy(_:)` 读写当前主题，
+  `SLSGet/SetAppearanceThemeSwitchesAutomatically(_:)` 读写「自动」策略；
+  `SystemAppearanceController` 通过 `dlopen` + `dlsym` 在运行时解析，四个符号
+  缺一即视为不可用并显示「此 Mac 不支持」，不会崩溃。
+- 系统版本门限：仅 `majorVersion >= 13` 才尝试加载；符号都是 10.14 起就存在的
+  私有入口，运行时解析让未来版本移除或改名时安全降级。
+- 写入后统一回读；回读与目标不一致时保留系统实际状态并报错，不伪造开关。
+  选择浅色 / 深色会先关闭「自动」再设置主题；选择「自动」只改策略。
+- 未使用 AppleScript / System Events，因此不会弹「自动化」权限请求。
+
+### 6.2 夜览（CoreBrightness）
+
+- `CBBlueLightClient` 来自 `CoreBrightness.framework`。调用前先用 Objective-C
+  运行时校验：方法参数个数、返回类型必须是 `BOOL`（`B` 或 `c`）、`setEnabled:`
+  的参数必须是 `BOOL`；`supported` 存在时必须返回 true。
+- `getBlueLightStatus:` 的结构体布局不硬编码：`NightShiftStatusBufferLayout`
+  从方法类型编码（当前 macOS 为 `^{?=BBBi{?={?=ii}{?=ii}}QB}`）解析前两个
+  `BOOL` 字段的大小 / 对齐，`enabled` 取第二个 `BOOL`（当前偏移 1，整个结构
+  40 字节 / 8 字节对齐）。布局不符或结构体过大直接拒绝，避免越界读。
+- 同样要求 macOS 13+；框架、类、方法签名或布局任一不满足时 `isSupported=false`，
+  tile 显示不支持，写入不执行。
+- 写入后回读确认；失败时保留最后一次观测值并记录错误。
+
+### 6.3 未纳入 Focus
+
+专注模式没有公开的写入 API（`INFocusStatusCenter` 只读），非快捷指令方案只能
+走私有通知中心或 UI 自动化，因此本期不注册 Focus Action；设置页也不会出现它。
+
+## 7. 验证
 
 - `Tests/StatusTrioCoreTests/QuickActionsTests.swift`：迁移 / 顺序 / 持久化、
   系统唤醒 assertion 生命周期、tile 状态与可用性、网格列数。
+- `Tests/StatusTrioCoreTests/SystemAppearanceNightShiftTests.swift`：外观 /
+  夜览 controller 的注入 fake、写入回读、失败保留状态、CoreBrightness 布局解析
+  （真实编码 + 非法编码）、tile 副标题，以及只读的运行时探针（符号缺失时 skip）。
 - `bash scripts/test.sh 'QuickActions'`、`bash scripts/test.sh 'SleepControl'`。
 - 交付前 `bash scripts/verify-local.sh full`（涉及状态、并发、面板与 helper 边界）。
 - 真机人工验收（后台模式记为 **NOT RUN**）：保持系统唤醒时屏幕能按系统设置

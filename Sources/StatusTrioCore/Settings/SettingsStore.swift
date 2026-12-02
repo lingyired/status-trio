@@ -4566,7 +4566,7 @@ final class SettingsStore: ObservableObject {
             )
         }
         let order = enabled
-            + QuickActionID.defaultOrder.filter { !enabled.contains($0) }
+            + QuickActionID.catalogOrder.filter { !enabled.contains($0) }
         return (order, order.filter { enabled.contains($0) })
     }
 }

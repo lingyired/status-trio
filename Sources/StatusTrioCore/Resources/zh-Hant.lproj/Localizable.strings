@@ -1704,3 +1704,15 @@
 "settings.quickActions.caption" = "控制狀態面板中的快捷操作格狀區域是否顯示。";
 "settings.quickActions.list" = "快捷操作清單";
 "settings.quickActions.listHint" = "勾選的操作會顯示在狀態面板；拖曳可調整順序。";
+"quickActions.category.system" = "系統";
+"quickActions.action.appearanceMode" = "外觀模式";
+"quickActions.action.appearanceMode.short" = "外觀";
+"quickActions.action.appearanceMode.description" = "切換系統淺色/深色外觀；右鍵選擇自動。";
+"quickActions.action.nightShift" = "夜覽";
+"quickActions.action.nightShift.short" = "夜覽";
+"quickActions.action.nightShift.description" = "降低藍光，控制系統「夜覽」開關。";
+"quickActions.appearance.light" = "淺色";
+"quickActions.appearance.dark" = "深色";
+"quickActions.appearance.automatic" = "自動";
+"quickActions.tile.helpAppearance" = "左鍵切換淺色/深色 · 右鍵選擇自動";
+"quickActions.tile.helpNightShift" = "左鍵開關夜覽。";

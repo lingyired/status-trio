@@ -1704,3 +1704,15 @@
 "settings.quickActions.caption" = "Mostra ou oculta a grade de ações rápidas no painel de status.";
 "settings.quickActions.list" = "Lista de ações rápidas";
 "settings.quickActions.listHint" = "Marque uma ação para exibi-la no painel de status. Arraste para reordenar.";
+"quickActions.category.system" = "Sistema";
+"quickActions.action.appearanceMode" = "Aparência";
+"quickActions.action.appearanceMode.short" = "Aparência";
+"quickActions.action.appearanceMode.description" = "Alterna o sistema entre claro e escuro. Clique com o botão direito para escolher Automático.";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.nightShift.short" = "Night Shift";
+"quickActions.action.nightShift.description" = "Reduz a luz azul. Controla o interruptor Night Shift do sistema.";
+"quickActions.appearance.light" = "Claro";
+"quickActions.appearance.dark" = "Escuro";
+"quickActions.appearance.automatic" = "Automático";
+"quickActions.tile.helpAppearance" = "Clique esquerdo alterna claro/escuro · Clique direito escolhe Automático";
+"quickActions.tile.helpNightShift" = "Clique esquerdo liga/desliga o Night Shift.";

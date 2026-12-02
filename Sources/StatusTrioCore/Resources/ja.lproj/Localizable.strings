@@ -1704,3 +1704,15 @@
 "settings.quickActions.caption" = "ステータスパネルのクイック操作グリッドの表示を切り替えます。";
 "settings.quickActions.list" = "クイック操作一覧";
 "settings.quickActions.listHint" = "チェックした項目がステータスパネルに表示されます。ドラッグで並べ替えできます。";
+"quickActions.category.system" = "システム";
+"quickActions.action.appearanceMode" = "外観モード";
+"quickActions.action.appearanceMode.short" = "外観";
+"quickActions.action.appearanceMode.description" = "システムのライト/ダーク外観を切り替えます。右クリックで自動を選択。";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.nightShift.short" = "Night Shift";
+"quickActions.action.nightShift.description" = "ブルーライトを抑えます。システムの Night Shift スイッチを操作します。";
+"quickActions.appearance.light" = "ライト";
+"quickActions.appearance.dark" = "ダーク";
+"quickActions.appearance.automatic" = "自動";
+"quickActions.tile.helpAppearance" = "左クリックでライト/ダーク切替 · 右クリックで自動を選択";
+"quickActions.tile.helpNightShift" = "左クリックで Night Shift を切替。";

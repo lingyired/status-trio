@@ -1703,3 +1703,15 @@
 "settings.quickActions.caption" = "Show or hide the quick-action grid in the status panel.";
 "settings.quickActions.list" = "Quick action list";
 "settings.quickActions.listHint" = "Tick an action to show it in the status panel. Drag to reorder.";
+"quickActions.category.system" = "System";
+"quickActions.action.appearanceMode" = "Appearance";
+"quickActions.action.appearanceMode.short" = "Appearance";
+"quickActions.action.appearanceMode.description" = "Switch the system between Light and Dark. Right-click to choose Automatic.";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.nightShift.short" = "Night Shift";
+"quickActions.action.nightShift.description" = "Reduce blue light. Controls the system Night Shift switch.";
+"quickActions.appearance.light" = "Light";
+"quickActions.appearance.dark" = "Dark";
+"quickActions.appearance.automatic" = "Automatic";
+"quickActions.tile.helpAppearance" = "Left-click toggles Light/Dark · Right-click chooses Automatic";
+"quickActions.tile.helpNightShift" = "Left-click toggles Night Shift.";
