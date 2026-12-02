@@ -50,6 +50,13 @@ final class MenuBarInstancesController {
     private var items: [UUID: MenuBarStatusItemHandle] = [:]
     private var lastVisible: [UUID: Bool] = [:]
     private var enabled: [UUID: Bool] = [:]
+    /// Last image object handed to each status item. AppKit may copy the image
+    /// when assigning it, so reading `button.image` back cannot prove the
+    /// content is unchanged. Holding the object also prevents an address reuse
+    /// from looking like the same image. Repeated renders of a cached footprint
+    /// skip the status-item image write and the menu-bar replicant redraw it
+    /// triggers.
+    private var lastImages: [UUID: NSImage] = [:]
     private var tracker = MenuBarInstanceVisibilityTracker()
 
     init(
@@ -77,6 +84,7 @@ final class MenuBarInstancesController {
             items[id] = nil
             lastVisible[id] = nil
             enabled[id] = nil
+            lastImages[id] = nil
             if !existing.contains(id) {
                 purged.append(id)
             }
@@ -106,8 +114,9 @@ final class MenuBarInstancesController {
         if abs(handle.length - renderState.width) > 0.5 {
             handle.length = renderState.width
         }
-        if let image = renderState.image {
+        if let image = renderState.image, lastImages[id] !== image {
             handle.image = image
+            lastImages[id] = image
         }
     }
 
@@ -137,6 +146,7 @@ final class MenuBarInstancesController {
         items.removeAll()
         lastVisible.removeAll()
         enabled.removeAll()
+        lastImages.removeAll()
     }
 
     private func setVisible(_ handle: MenuBarStatusItemHandle, _ visible: Bool, id: UUID) {

@@ -10,7 +10,12 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         var isVisible = true
         var autosaveName: String?
         var hasRemovalBehavior = false
-        var image: NSImage?
+        var image: NSImage? {
+            didSet {
+                if image !== oldValue { imageAssignmentCount += 1 }
+            }
+        }
+        private(set) var imageAssignmentCount = 0
         var button: NSStatusBarButton? { nil }
         var onVisibilityChange: ((Bool) -> Void)?
     }
@@ -66,6 +71,21 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         controller.sync(MenuBarInstancesConfiguration(instances: [a]))
         controller.update(id: a.id, renderState: MenuBarRenderState(image: nil, width: 57))
         XCTAssertEqual(controller.item(for: a.id)?.length, 57)
+    }
+
+    func testRepeatedStableFootprintDoesNotReassignStatusItemImage() throws {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        let footprint = NSImage(size: NSSize(width: 57, height: 24))
+        controller.update(id: a.id, renderState: MenuBarRenderState(image: footprint, width: 57))
+        let handle = try XCTUnwrap(controller.item(for: a.id) as? FakeHandle)
+        XCTAssertEqual(handle.imageAssignmentCount, 1)
+
+        // Content updates keep the same footprint object; reassigning it would
+        // make AppKit redraw its menu-bar replicant snapshot for no visual gain.
+        controller.update(id: a.id, renderState: MenuBarRenderState(image: footprint, width: 57))
+        XCTAssertEqual(handle.imageAssignmentCount, 1)
     }
 
     func testDisableOnlyHidesNotRemoves() {

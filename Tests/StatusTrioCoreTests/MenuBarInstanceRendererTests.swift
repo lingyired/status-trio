@@ -95,6 +95,45 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         return false
     }
 
+    private func inkBrightness(_ image: NSImage?) -> CGFloat? {
+        guard let image,
+              let tiff = image.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff) else { return nil }
+        var total: CGFloat = 0
+        var count = 0
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                guard let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                      color.alphaComponent > 0.01 else { continue }
+                total += (color.redComponent + color.greenComponent + color.blueComponent) / 3
+                count += 1
+            }
+        }
+        return count > 0 ? total / CGFloat(count) : nil
+    }
+
+    func testDefaultInkResolvesForDarkAndLightAppearances() throws {
+        for (name, expectLightInk) in [
+            (NSAppearance.Name.aqua, false),
+            (NSAppearance.Name.darkAqua, true),
+        ] {
+            let appearance = try XCTUnwrap(NSAppearance(named: name))
+            let layers = MenuBarInstanceRenderer.renderLayers(
+                input(top: MenuBarLine(segments: [.text("CPU")])),
+                appearance: appearance,
+                scale: 2
+            )
+            let brightness = try XCTUnwrap(inkBrightness(layers.system))
+            if expectLightInk {
+                XCTAssertGreaterThan(brightness, 0.5,
+                                     "dark menu bar ink must stay visible when drawn into a layer")
+            } else {
+                XCTAssertLessThan(brightness, 0.5,
+                                  "light menu bar ink must stay visible when drawn into a layer")
+            }
+        }
+    }
+
     func testDefaultInkBecomesTemplateLayer() {
         let layers = MenuBarInstanceRenderer.renderLayers(
             input(top: MenuBarLine(segments: [.text("CPU")])),

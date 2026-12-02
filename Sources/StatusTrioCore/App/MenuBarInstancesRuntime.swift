@@ -37,6 +37,16 @@ final class MenuBarInstancesRuntime: NSObject {
         var scale: CGFloat
     }
     private var renderScheduled = false
+    /// The status button keeps a stable transparent footprint; all visible ink
+    /// lives in subviews. Reassigning `NSStatusItem.image` on every tick makes
+    /// AppKit redraw its menu-bar replicant snapshot, which costs far more than
+    /// drawing the two small text layers. Cached per size so an unchanged
+    /// width never touches the status item image again.
+    private struct FootprintKey: Hashable {
+        var width: CGFloat
+        var height: CGFloat
+    }
+    private var footprintCache: [FootprintKey: NSImage] = [:]
     /// Rendering a menu-bar item while every display is asleep only creates
     /// AppKit snapshots nobody can see. Skip those renders but keep a bounded
     /// safety refresh in case a display-wake notification is missed.
@@ -47,6 +57,11 @@ final class MenuBarInstancesRuntime: NSObject {
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
     private var templatePresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
     private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
+    /// System ink for text-only instances is written to a CALayer instead of an
+    /// NSImageView. A layer content update does not make AppKit rebuild the
+    /// status item's menu-bar replicant snapshot, which is the dominant idle
+    /// cost when several instances refresh every couple of seconds.
+    private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
 
     init(
         store: SystemStatusStore,
@@ -178,12 +193,23 @@ final class MenuBarInstancesRuntime: NSObject {
             overlayPresenters[id]?.clear()
         }
         overlayPresenters = overlayPresenters.filter { currentIDs.contains($0.key) }
+        for id in systemLayerPresenters.keys where !currentIDs.contains(id) {
+            systemLayerPresenters[id]?.clear()
+        }
+        systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
         for id in items.itemIDs {
             guard let button = items.item(for: id)?.button else { continue }
             button.target = self
             button.action = #selector(handleClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
+            if let instance = config.instances.first(where: { $0.id == id }) {
+                // The button image is only a clear footprint now; keep a stable
+                // spoken name for the status item.
+                button.setAccessibilityLabel(
+                    MenuBarInstanceNaming.displayName(for: instance, localization: localization)
+                )
+            }
             buttonByInstance[id] = button
             appearanceObservations[id]?.invalidate()
             appearanceObservations[id] = button.observe(\.effectiveAppearance, options: [.new]) {
@@ -278,10 +304,10 @@ final class MenuBarInstancesRuntime: NSObject {
                 measurement: measurement
             )
             let footprint: NSImage?
-            if layers.system != nil, layers.custom != nil {
-                footprint = Self.transparentImage(size: layers.size)
+            if layers.system != nil || layers.custom != nil {
+                footprint = footprintImage(size: layers.size)
             } else {
-                footprint = layers.system ?? layers.custom
+                footprint = nil
             }
             items.update(
                 id: instance.id,
@@ -324,6 +350,9 @@ final class MenuBarInstancesRuntime: NSObject {
 
     func stop() {
         cancelableRemoveAll()
+        footprintCache.removeAll(keepingCapacity: false)
+        for presenter in systemLayerPresenters.values { presenter.clear() }
+        systemLayerPresenters.removeAll()
     }
 
     private func cancelableRemoveAll() {
@@ -465,28 +494,66 @@ final class MenuBarInstancesRuntime: NSObject {
         id: UUID
     ) {
         guard let button else { return }
-        if let system = layers.system, let custom = layers.custom {
-            let template = templatePresenters[id] ?? StatusBarTemplateImagePresenter()
-            templatePresenters[id] = template
-            let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
-            overlayPresenters[id] = overlay
-            template.display(system, in: button, contentSize: system.size)
-            if let cgImage = custom.cgImage(
+        if let system = layers.system, layers.custom == nil {
+            // Text-only instances: write the already-coloured system ink to a
+            // layer. Updating an NSImageView (or the status item image) makes
+            // AppKit rebuild its replicant snapshot every tick; a layer content
+            // update does not.
+            templatePresenters[id]?.clear()
+            overlayPresenters[id]?.clear()
+            if let cgImage = system.cgImage(
                 forProposedRect: nil,
                 context: nil,
                 hints: nil
             ) {
+                let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
+                systemLayerPresenters[id] = presenter
+                _ = presenter.display(
+                    cgImage,
+                    in: button,
+                    contentSize: system.size,
+                    backingScale: 2
+                )
+            }
+        } else {
+            systemLayerPresenters[id]?.clear()
+            if let system = layers.system {
+                let template = templatePresenters[id] ?? StatusBarTemplateImagePresenter()
+                templatePresenters[id] = template
+                template.display(system, in: button, contentSize: system.size)
+            } else {
+                templatePresenters[id]?.clear()
+            }
+            if let custom = layers.custom,
+               let cgImage = custom.cgImage(
+                   forProposedRect: nil,
+                   context: nil,
+                   hints: nil
+               ) {
+                let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
+                overlayPresenters[id] = overlay
                 _ = overlay.display(
                     cgImage,
                     in: button,
                     contentSize: custom.size,
                     backingScale: 2
                 )
+            } else {
+                overlayPresenters[id]?.clear()
             }
-        } else {
-            templatePresenters[id]?.clear()
-            overlayPresenters[id]?.clear()
         }
+    }
+
+    /// A clear image that only reserves the status item's footprint. The actual
+    /// ink is drawn by the template image view and the overlay layer, so this
+    /// image never needs to change when a reading does.
+    private func footprintImage(size: NSSize) -> NSImage {
+        let key = FootprintKey(width: size.width, height: size.height)
+        if let cached = footprintCache[key] { return cached }
+        if footprintCache.count >= 32 { footprintCache.removeAll(keepingCapacity: true) }
+        let image = Self.transparentImage(size: size)
+        footprintCache[key] = image
+        return image
     }
 
     private static func transparentImage(size: NSSize) -> NSImage {
