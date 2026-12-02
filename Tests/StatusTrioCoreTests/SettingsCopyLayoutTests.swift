@@ -146,7 +146,7 @@ final class SettingsCopyLayoutTests: XCTestCase {
             ("monitor", AnyView(HardwareMonitorSectionView(store: store))),
             ("panel", AnyView(PopoverSectionView(store: store, statusStore: statusStore))),
             ("general", AnyView(GeneralSectionView(store: store, localization: localization))),
-            ("keepAwake", AnyView(KeepAwakeSectionView(store: store))),
+            ("keepAwake", AnyView(QuickActionsSectionView(store: store))),
             ("brightness", AnyView(BrightnessSectionView(store: store, statusStore: statusStore))),
         ]
 

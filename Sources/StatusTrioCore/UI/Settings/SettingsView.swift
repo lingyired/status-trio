@@ -94,7 +94,7 @@ struct SettingsView: View {
             switch self {
             case .appIcon: return .symbol("macwindow.on.rectangle")
             case .battery: return .symbol(SymbolFallback.name("battery.100percent", "battery.100"))
-            case .keepAwake: return .symbol("moon.zzz.fill")
+            case .keepAwake: return .symbol("square.grid.2x2.fill")
             case .network: return .symbol("wifi")
             case .bluetooth: return .bluetoothRune
             case .audio:   return .symbol("speaker.wave.3.fill")
@@ -472,7 +472,7 @@ struct SettingsView: View {
                 subtopic: subtopicIfSelectionMatches(.battery)
             )
         case .keepAwake:
-            KeepAwakeSectionView(store: store)
+            QuickActionsSectionView(store: store)
         case .network:
             NetworkSectionView(
                 store: store,

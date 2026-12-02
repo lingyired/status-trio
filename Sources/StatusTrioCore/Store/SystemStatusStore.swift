@@ -196,6 +196,14 @@ final class SystemStatusStore: ObservableObject {
     /// Keep-awake quick actions (#295): display assertion plus the helper-backed
     /// lid-close toggle. Dormant until the user turns one on.
     let sleepControl: SleepControlController
+    /// System light/dark appearance quick action. Reads/writes through the
+    /// runtime-resolved SkyLight entry points; inert when they are missing.
+    let appearance: SystemAppearanceController
+    /// Night Shift quick action. Reads/writes through a validated
+    /// CoreBrightness client; inert when the ABI does not match.
+    let nightShift: NightShiftController
+    /// One-shot session commands (Lock Screen, Screen Saver).
+    let sessionActions: SessionActionController
     /// The low-battery → Low Power Mode automation (#246).
     private let lowPowerAutoEnable = LowPowerAutoEnableController()
     private var autoLowPowerVerificationTask: Task<Void, Never>?
@@ -388,6 +396,9 @@ final class SystemStatusStore: ObservableObject {
         lowPowerMode: LowPowerModeController = LowPowerModeController(),
         highPowerMode: HighPowerModeController = HighPowerModeController(),
         sleepControl: SleepControlController = SleepControlController(),
+        appearance: SystemAppearanceController = SystemAppearanceController(),
+        nightShift: NightShiftController = NightShiftController(),
+        sessionActions: SessionActionController = SessionActionController(),
         helperReadiness: (any HelperReadinessProviding)? = nil,
         powerModeNotifications: any PowerModeNotificationMonitoring = PowerModeNotificationMonitor(),
         vpnConnectionController: any VPNConnectionControlling = SystemVPNConnectionController(),
@@ -427,6 +438,9 @@ final class SystemStatusStore: ObservableObject {
         self.lowPowerMode = lowPowerMode
         self.highPowerMode = highPowerMode
         self.sleepControl = sleepControl
+        self.appearance = appearance
+        self.nightShift = nightShift
+        self.sessionActions = sessionActions
         self.helperReadiness = helperReadiness ?? SharedHelperReadiness()
         self.powerModeNotifications = powerModeNotifications
         self.snapshot = initialSnapshot

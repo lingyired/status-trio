@@ -300,7 +300,7 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "允许 App 控制系统低电量模式。具有系统影响。",
+      "description" : "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。",
       "id" : "battery.automation.controlsLowPowerMode",
       "provider" : "core",
       "storageKey" : "controlsLowPowerMode",
@@ -769,6 +769,26 @@
       "title" : "功率信息条",
       "type" : "boolean",
       "uiPath" : "设置 › 电池 › 功率信息条"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "在电池摘要行显示低电量模式和高电量模式的按钮；关闭后仍可在快捷操作中使用相同动作。",
+      "id" : "battery.powerModeButtons.enabled",
+      "provider" : "core",
+      "storageKey" : "showsBatteryPowerModeButtons",
+      "title" : "电量模式",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 电量模式"
     },
     {
       "accessPolicy" : {
@@ -3700,7 +3720,7 @@
       "storageKey" : "allowLidSleepOnBattery",
       "title" : "使用电池时允许盒盖不睡眠",
       "type" : "boolean",
-      "uiPath" : "设置 › 保持唤醒 › 电池供电"
+      "uiPath" : "设置 › 快捷操作 › 电池供电"
     },
     {
       "accessPolicy" : {
@@ -3720,7 +3740,7 @@
       "storageKey" : "autoDisableLidSleepOnLowBattery",
       "title" : "低电量时自动关闭盒盖不睡眠",
       "type" : "boolean",
-      "uiPath" : "设置 › 保持唤醒 › 低电量自动关闭"
+      "uiPath" : "设置 › 快捷操作 › 低电量自动关闭"
     },
     {
       "accessPolicy" : {
@@ -3734,13 +3754,12 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "在面板显示保持屏幕常亮的控制按钮（仅显示控件）。",
+      "description" : "状态面板快捷操作网格中是否显示保持屏幕常亮（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。",
       "id" : "keepAwake.displayControl",
       "provider" : "core",
-      "storageKey" : "showsKeepScreenButton",
-      "title" : "显示“保持屏幕常亮”按钮",
+      "title" : "显示“保持屏幕常亮”快捷操作",
       "type" : "boolean",
-      "uiPath" : "设置 › 保持唤醒 › 屏幕常亮"
+      "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
     },
     {
       "accessPolicy" : {
@@ -3754,13 +3773,32 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "在面板显示盒盖不睡眠的控制按钮（仅显示控件，不代表已开启）。",
+      "description" : "状态面板快捷操作网格中是否显示盒盖不睡眠（仅显示控件，不代表已开启；实际值由 quickActions.enabledIDs 持有）。",
       "id" : "keepAwake.lidControl",
       "provider" : "core",
-      "storageKey" : "showsLidSleepButton",
-      "title" : "显示“盒盖不睡眠”按钮",
+      "title" : "显示“盒盖不睡眠”快捷操作",
       "type" : "boolean",
-      "uiPath" : "设置 › 保持唤醒 › 盒盖不睡眠"
+      "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : true,
+        "systemSideEffect" : true,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "盒盖不睡眠开启时，合盖后让内置显示器进入睡眠。只在没有外接显示器在线时执行；外接显示器存在或拓扑不确定时交给系统原生行为。具有真实系统影响。",
+      "id" : "keepAwake.turnOffBuiltinDisplayOnLidClose",
+      "provider" : "core",
+      "storageKey" : "turnsOffBuiltinDisplayOnLidClose",
+      "title" : "合盖时关闭内建显示器",
+      "type" : "boolean",
+      "uiPath" : "设置 › 快捷操作 › 合盖时关闭内建显示器"
     },
     {
       "accessPolicy" : {
@@ -4143,6 +4181,44 @@
       "title" : "面板模块顺序",
       "type" : "orderedList",
       "uiPath" : "设置 › 状态面板 › 模块顺序"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "状态面板快捷操作网格中显示的操作（快捷操作列表按顺序过滤出的勾选项）；空列表表示整个网格隐藏。仅决定显示；低电量/高电量能否执行由 battery.automation.controlsLowPowerMode 授权与辅助程序状态决定。",
+      "id" : "quickActions.enabledIDs",
+      "storageKey" : "quickActionIDs",
+      "title" : "显示的快捷操作",
+      "type" : "orderedList",
+      "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "设置页单个快捷操作列表的完整顺序（含未勾选的操作）；拖动排序时写入。",
+      "id" : "quickActions.order",
+      "storageKey" : "quickActionOrder",
+      "title" : "快捷操作列表顺序",
+      "type" : "orderedList",
+      "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
     }
   ],
   "schemaVersion" : 1

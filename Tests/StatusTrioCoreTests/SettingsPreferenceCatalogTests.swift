@@ -34,6 +34,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",
                 "showsPanelDetailsAlongside", "showsPanelOnHover",
                 "highEnergyAppsRefreshIntervalSeconds", "showsChargeToFullNowButton",
+                "showsBatteryPowerModeButtons",
                 "showsMenuBarChargingEffect", "showsDockChargingEffect", "showsChargingBoltHeartbeat",
                 "iconSlotBindings", "bottomIndicatorMetric", "wifiBottomIndicatorStyle",
                 "batteryBottomIndicatorStyle", "metricBottomIndicatorStyle",
