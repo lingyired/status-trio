@@ -312,6 +312,7 @@ final class CoreBluetoothStateMonitor: NSObject, @preconcurrency CBCentralManage
 }
 
 
+
 @MainActor
 final class BluetoothDeviceController: ObservableObject {
     @Published private(set) var devices: [BluetoothDevice] = []
@@ -398,6 +399,12 @@ final class BluetoothDeviceController: ObservableObject {
     /// described. A demand inside the throttle window is skipped only while both
     /// still match what is on screen: a device that joined or left is something
     /// that read cannot vouch for.
+    /// Identifies the accessory merge in flight so its answer, its deadline, and
+    /// a newer read cannot publish each other's maps.
+    private var accessoryMergeID: UInt64 = 0
+    /// How long a level read waits for the second source before publishing what
+    /// the report carries on its own.
+    private let accessoryMergeDeadline: Duration
     private var lastBatteryReadCompletedAt: Date?
     private var lastBatteryReadConnectedAddresses: Set<String> = []
     /// Whether that read ran with the summary surface on screen. The summary is
@@ -634,6 +641,7 @@ final class BluetoothDeviceController: ObservableObject {
         nearbyBatteryScanner: (any BluetoothLEBatteryScanning)? = nil,
         batteryLevelCacheLifetime: TimeInterval = BluetoothDeviceController.defaultBatteryLevelCacheLifetime,
         batteryReadThrottle: TimeInterval = BluetoothDeviceController.defaultBatteryReadThrottle,
+        accessoryMergeDeadline: Duration = .milliseconds(250),
         now: @escaping @Sendable () -> Date = Date.init,
     ) {
         self.worker = worker
@@ -648,6 +656,7 @@ final class BluetoothDeviceController: ObservableObject {
         self.safetyNetSleep = safetyNetSleep
         self.batteryLevelCacheLifetime = batteryLevelCacheLifetime
         self.batteryReadThrottle = batteryReadThrottle
+        self.accessoryMergeDeadline = accessoryMergeDeadline
         self.now = now
         // The default bag reaches the same centers the controller was given, so
         // an injected `NotificationCenter` keeps driving the controller.
@@ -1414,28 +1423,32 @@ final class BluetoothDeviceController: ObservableObject {
                 // state from a report that carries no level for any device: the
                 // panel reports it once instead of staying silent.
                 let connectedLevels = levels.map { self.connectedBatteryLevels($0) }
-                let failed = levels == nil
-                if self.batteryLevelsReadFailed != failed {
-                    self.batteryLevelsReadFailed = failed
-                }
-                let published = connectedLevels ?? [:]
-                if self.batteryLevels != published {
-                    self.batteryLevels = published
-                }
-                self.batteryLevelsUpdatedAt = failed ? nil : self.now()
-                self.hasCompletedBatteryRead = true
-                if levels == nil {
-                    // A failed read proves the cache is not what the system
-                    // currently reports, so it must not be drawn on the next open.
-                    self.invalidateBatteryLevelCache()
+                // Publish once. The report lands in two parts for the devices
+                // it cannot describe — the primary levels, then the accessory
+                // power source's — and publishing the first part alone took a
+                // level off a row for a few frames before the second part put it
+                // back. The second source is asked first instead, with a short
+                // deadline so a source that never answers cannot hold the list
+                // back.
+                let needsAccessory = self.accessoryBatteryReader != nil
+                    && BluetoothBatteryLevelFallback.isNeeded(
+                        levels: connectedLevels,
+                        devices: self.devices,
+                        needsChargingState: self.hasBluetoothSummarySurface
+                    )
+                if needsAccessory {
+                    self.startAccessoryMerge(
+                        request: request,
+                        primary: connectedLevels,
+                        readFailed: levels == nil
+                    )
                 } else {
-                    self.recordBatteryLevelCache(connectedLevels)
-                    self.recordBatteryReadCompletion()
+                    self.publishBatteryRead(
+                        connectedLevels,
+                        readFailed: levels == nil,
+                        observedAt: self.now()
+                    )
                 }
-                // The primary source is published first and on its own. The
-                // second source is an addition to it, never a precondition for
-                // it, so a read that never answers cannot hold the list back.
-                self.readAccessoryLevelsIfNeeded(request: request, levels: connectedLevels)
             }
         }
     }
@@ -1477,63 +1490,86 @@ final class BluetoothDeviceController: ObservableObject {
     /// report cannot describe, and cannot change or remove one it can. The gate
     /// is the same request token, so a merge that lands after a newer read
     /// superseded this one is dropped rather than published over it.
-    private func readAccessoryLevelsIfNeeded(
-        request: UInt64,
-        levels: [String: BluetoothBatteryLevel]?
+    /// Publishes one level map: the failure line, the map, its observation time,
+    /// and the copy the next open starts from.
+    private func publishBatteryRead(
+        _ levels: [String: BluetoothBatteryLevel]?,
+        readFailed: Bool,
+        observedAt: Date
     ) {
-        guard let accessoryBatteryReader else { return }
-        // The summary rows are the only surface that draws the charging bolt, so
-        // they are the only thing that makes the accessory state worth reading
-        // for a device whose level the primary report already carries. A menu-bar
-        // icon that only needs levels must not start this second read.
-        guard BluetoothBatteryLevelFallback.isNeeded(
-            levels: levels,
-            devices: devices,
-            needsChargingState: hasBluetoothSummarySurface
-        ) else {
+        if batteryLevelsReadFailed != readFailed {
+            batteryLevelsReadFailed = readFailed
+        }
+        let next = levels ?? [:]
+        if batteryLevels != next { batteryLevels = next }
+        batteryLevelsUpdatedAt = readFailed ? nil : observedAt
+        hasCompletedBatteryRead = true
+        if readFailed {
+            // A failed read proves the cache is not what the system currently
+            // reports, so it must not be drawn on the next open.
+            invalidateBatteryLevelCache()
+        } else {
+            recordBatteryLevelCache(next)
+            recordBatteryReadCompletion()
+        }
+    }
+
+    /// Asks the accessory power source to fill in the levels the report omits,
+    /// and publishes the report and that answer together.
+    ///
+    /// The second source normally answers in tens of milliseconds; a source that
+    /// never answers must not hold the list back, so a short deadline publishes
+    /// the report on its own.
+    private func startAccessoryMerge(
+        request: UInt64,
+        primary: [String: BluetoothBatteryLevel]?,
+        readFailed: Bool
+    ) {
+        guard let accessoryBatteryReader else {
+            publishBatteryRead(primary, readFailed: readFailed, observedAt: now())
             return
         }
+        accessoryMergeID &+= 1
+        let mergeID = accessoryMergeID
+        let observedAt = now()
         accessoryBatteryReader.read { [weak self] accessories in
             Task { @MainActor [weak self] in
                 guard let self,
+                      self.accessoryMergeID == mergeID,
                       self.isActive,
                       self.batteryLevelsEnabled,
                       self.availability == .available,
                       self.batteryRequestGate.accepts(request) else {
                     return
                 }
-                // A source that could not be read adds no failure of its own:
-                // the primary read's verdict stands, and a second line saying the
-                // same thing would only repeat it.
-                guard let accessories else { return }
+                self.accessoryMergeID &+= 1
+                // A source that could not be read adds no failure of its own: the
+                // primary read's verdict stands.
+                guard let accessories else {
+                    self.publishBatteryRead(primary, readFailed: readFailed, observedAt: observedAt)
+                    return
+                }
                 // Resolve against the *current* device list, not the one captured
                 // when the read started. A device can disconnect while `pmset`
-                // runs; its snapshot then still says "connected", and merging
-                // against it would hand a level to a device that already left.
+                // runs; merging against that snapshot would hand a level to a
+                // device that already left.
                 let merged = BluetoothBatteryLevelFallback.merged(
-                    levels: self.batteryLevels,
+                    levels: primary ?? [:],
                     accessories: accessories,
                     devices: self.devices
                 )
-                if self.batteryLevels != merged {
-                    self.batteryLevels = merged
-                }
-                if !merged.isEmpty {
-                    // The merged values were observed by the accessory read,
-                    // even when the primary report failed and supplied no date.
-                    self.batteryLevelsUpdatedAt = self.now()
-                    // The merge can be the only level a row gets, and it also
-                    // carries the charging flags, so the cache has to follow it.
-                    self.recordBatteryLevelCache(merged)
-                }
-                // The report's failure is cleared exactly when the second source
-                // gave the list something to show. A failed report that still
-                // leaves every row silent keeps its line, so the panel never goes
-                // quiet about a read that failed outright.
-                if !merged.isEmpty {
-                    self.batteryLevelsReadFailed = false
-                }
+                let failed = readFailed && merged.isEmpty
+                self.publishBatteryRead(merged, readFailed: failed, observedAt: self.now())
             }
+        }
+        let deadline = accessoryMergeDeadline
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: deadline)
+            guard let self,
+                  self.accessoryMergeID == mergeID,
+                  self.batteryRequestGate.accepts(request) else { return }
+            self.accessoryMergeID &+= 1
+            self.publishBatteryRead(primary, readFailed: readFailed, observedAt: observedAt)
         }
     }
 
@@ -1544,11 +1580,13 @@ final class BluetoothDeviceController: ObservableObject {
     /// really left is pruned by the connected filter on the way through.
     private func invalidateBatteryReadKeepingLevels() {
         _ = batteryRequestGate.advance()
+        accessoryMergeID &+= 1
         if batteryLevelsReadFailed { batteryLevelsReadFailed = false }
     }
 
     private func clearBatteryLevels() {
         _ = batteryRequestGate.advance()
+        accessoryMergeID &+= 1
         if batteryLevelsReadFailed { batteryLevelsReadFailed = false }
         batteryLevels = [:]
         batteryLevelsUpdatedAt = nil

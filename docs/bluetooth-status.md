@@ -277,6 +277,21 @@ report keeps its line under the list unless the second source actually supplied 
 level, so a report that failed outright is never quietly replaced by a partial
 answer.
 
+### The report and the second source are published together
+
+A level read used to publish the report first and let the second source add what
+it carried a few milliseconds later. For a device the report cannot describe — the
+mouse whose reading only the accessory source has — that briefly took the level
+off a row and put it back: at panel-open speed it read as a flash, and the
+battery-first row ranking moved the row with it. The read now asks the second
+source first and publishes one map when it answers.
+
+The wait is bounded (`BluetoothDeviceController`'s 250 ms accessory-merge
+deadline): a second source that never answers publishes the report on its own, so
+a stuck accessory read still cannot hold the list back. A read that is superseded
+by a newer one drops its pending merge, and a failed report still publishes its
+failure line.
+
 ## Levels refresh on the system's own notifications
 
 Every monitored connection event advances the connection generation before
