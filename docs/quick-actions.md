@@ -7,7 +7,7 @@
 
 ## 1. Action 注册表
 
-Action ID 是稳定标识，持久化在 `SettingsStore.quickActionIDs` 中参与迁移，
+Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `quickActionIDs` 中参与迁移，
 因此重命名需要迁移。
 
 | Action ID | 名称 | 交互 | 状态来源 | 执行方式 | 权限 |
@@ -72,8 +72,6 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionIDs` 中参�
 - **快捷操作列表**：所有 Action 在同一张列表里。勾选 = 显示在状态面板，
   取消勾选 = 从面板移除但保留列表位置；拖动调整整张列表的顺序，面板网格按
   勾选项过滤后跟随该顺序。不再有单独的「操作库」或第二张列表。
-- **系统快捷指令设置**：外观 / Night Shift / 专注模式所需快捷指令的名称与
-  配置状态。
 - 合盖不睡眠的电池选项与特权辅助程序状态沿用原设置页。
 
 ## 5. 保持系统唤醒（#395）
