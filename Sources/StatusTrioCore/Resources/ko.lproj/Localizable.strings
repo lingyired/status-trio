@@ -1318,10 +1318,10 @@
 "hardware.monitor.settings.showSummaryRow.description" = "링 아래에 다운로드, 업로드, 팬, 디스크 I/O를 표시합니다.";
 "hardware.monitor.settings.group.speedUnit" = "속도 단위";
 "hardware.monitor.settings.speedUnit" = "속도 단위";
-"hardware.monitor.settings.speedUnit.description" = "표준은 12.5 MB/s, 간결은 12.5M, /s 포함 간결은 12.5M/s로 표시합니다. 패널 요약과 메뉴 막대에 적용되며 아이콘 링은 간결하게 유지됩니다.";
-"hardware.monitor.speedUnit.standard" = "표준(12.5 MB/s)";
-"hardware.monitor.speedUnit.compact" = "간결(12.5M)";
-"hardware.monitor.speedUnit.compactPerSecond" = "/s 포함 간결(12.5M/s)";
+"hardware.monitor.settings.speedUnit.description" = "표준은 12.5 MB/s, 간결은 12.5M/s, 최소는 12.5M로 표시합니다. 패널 요약과 메뉴 막대에 적용되며 아이콘 링은 최소로 유지됩니다.";
+"hardware.monitor.speedUnit.standard" = "표준";
+"hardware.monitor.speedUnit.compact" = "간결";
+"hardware.monitor.speedUnit.minimal" = "최소";
 "hardware.monitor.fan.average" = "팬 평균";
 "hardware.monitor.fan.average.help" = "현재 보고되는 팬 속도의 평균입니다. 오래되었거나 읽을 수 없는 팬은 제외되며, 팬이 없는 Mac은 팬 없음으로 표시합니다.";
 "hardware.monitor.disk" = "디스크 I/O";

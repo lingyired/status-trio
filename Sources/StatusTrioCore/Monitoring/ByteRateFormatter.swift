@@ -78,12 +78,12 @@ enum ByteRateFormatter {
     }
 
     /// Tight glyph for the menu-bar top gap: "456K" / "12.5M" / "1.3G" / "2.0T".
-    static func compact(bytesPerSecond: Double) -> String? {
-        text(bytesPerSecond: bytesPerSecond, style: .compact)
+    static func minimal(bytesPerSecond: Double) -> String? {
+        text(bytesPerSecond: bytesPerSecond, style: .minimal)
     }
 
     /// Builds the value/unit pair and spells the unit for the chosen style.
-    /// Compact styles are suffixes so "12.5M" reads as one token.
+    /// Compact styles are suffixes so "12.5M/s" and "12.5M" read as one token.
     private static func display(valueText: String, baseUnit: String,
                                 style: SpeedUnitStyle) -> ByteRateDisplay {
         let prefix = String(baseUnit.prefix(1))
@@ -92,10 +92,10 @@ enum ByteRateFormatter {
             return ByteRateDisplay(valueText: valueText, unitText: baseUnit + "/s",
                                    unitIsSuffix: false)
         case .compact:
-            return ByteRateDisplay(valueText: valueText, unitText: prefix,
-                                   unitIsSuffix: true)
-        case .compactPerSecond:
             return ByteRateDisplay(valueText: valueText, unitText: prefix + "/s",
+                                   unitIsSuffix: true)
+        case .minimal:
+            return ByteRateDisplay(valueText: valueText, unitText: prefix,
                                    unitIsSuffix: true)
         }
     }

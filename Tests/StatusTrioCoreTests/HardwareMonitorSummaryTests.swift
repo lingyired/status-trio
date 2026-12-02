@@ -129,13 +129,13 @@ final class HardwareMonitorSummaryTests: XCTestCase {
         snapshot.samples[.networkDownload] = rate(12_500_000)
         let compact = item(.download, snapshot, style: .compact)
         XCTAssertEqual(compact.valueText, "12.5")
-        XCTAssertEqual(compact.unitText, "M")
+        XCTAssertEqual(compact.unitText, "M/s")
         XCTAssertEqual(compact.accessibilityValue, "12.5 MB/s")
 
-        let perSecond = item(.download, snapshot, style: .compactPerSecond)
-        XCTAssertEqual(perSecond.valueText, "12.5")
-        XCTAssertEqual(perSecond.unitText, "M/s")
-        XCTAssertEqual(perSecond.accessibilityValue, "12.5 MB/s")
+        let minimal = item(.download, snapshot, style: .minimal)
+        XCTAssertEqual(minimal.valueText, "12.5")
+        XCTAssertEqual(minimal.unitText, "M")
+        XCTAssertEqual(minimal.accessibilityValue, "12.5 MB/s")
     }
 
     func testDiskUnitStyleFollowsTheSameChoice() {
@@ -143,9 +143,9 @@ final class HardwareMonitorSummaryTests: XCTestCase {
         snapshot.samples[.diskRead] = rate(2_000_000)
         snapshot.samples[.diskWrite] = rate(500_000)
         let compact = diskItem(snapshot, style: .compact)
-        XCTAssertEqual(compact.unitText, "M")
-        let perSecond = diskItem(snapshot, style: .compactPerSecond)
-        XCTAssertEqual(perSecond.unitText, "M/s")
+        XCTAssertEqual(compact.unitText, "M/s")
+        let minimal = diskItem(snapshot, style: .minimal)
+        XCTAssertEqual(minimal.unitText, "M")
     }
 
     // MARK: - Disk total

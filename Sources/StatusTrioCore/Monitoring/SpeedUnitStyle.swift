@@ -2,14 +2,14 @@ import Foundation
 
 /// How byte rates (network throughput and disk I/O) spell their unit.
 ///
-/// `standard` keeps the full "12.5 MB/s" form. `compact` drops the per-second
-/// suffix down to a single letter ("12.5M"), and `compactPerSecond` keeps the
-/// slash ("12.5M/s") so the reading still says "per second". The icon-ring gap
-/// stays on `compact` regardless because its space is fixed.
+/// `standard` keeps the full "12.5 MB/s" form. `compact` shortens the unit to a
+/// single letter but keeps the per-second slash ("12.5M/s"), and `minimal`
+/// drops the slash entirely ("12.5M"). The icon-ring gap stays on `minimal`
+/// regardless because its space is fixed.
 enum SpeedUnitStyle: String, CaseIterable, Identifiable, Codable, Sendable {
     case standard
     case compact
-    case compactPerSecond
+    case minimal
 
     var id: Self { self }
 
@@ -17,7 +17,7 @@ enum SpeedUnitStyle: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .standard: .hardwareMonitorSpeedUnitStandard
         case .compact: .hardwareMonitorSpeedUnitCompact
-        case .compactPerSecond: .hardwareMonitorSpeedUnitCompactPerSecond
+        case .minimal: .hardwareMonitorSpeedUnitMinimal
         }
     }
 }

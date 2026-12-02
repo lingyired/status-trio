@@ -1319,10 +1319,10 @@
 "hardware.monitor.settings.showSummaryRow.description" = "Показывать загрузку, отдачу, вентилятор и диск I/O под кольцами.";
 "hardware.monitor.settings.group.speedUnit" = "Единицы скорости";
 "hardware.monitor.settings.speedUnit" = "Единица скорости";
-"hardware.monitor.settings.speedUnit.description" = "Стандартно: 12,5 MB/s, компактно: 12,5M, компактно с /s: 12,5M/s. Применяется к сводке панели и строке меню; кольцо значка остаётся компактным.";
-"hardware.monitor.speedUnit.standard" = "Стандартно (12,5 MB/s)";
-"hardware.monitor.speedUnit.compact" = "Компактно (12,5M)";
-"hardware.monitor.speedUnit.compactPerSecond" = "Компактно с /s (12,5M/s)";
+"hardware.monitor.settings.speedUnit.description" = "Стандартно: 12,5 MB/s, компактно: 12,5M/s, минимально: 12,5M. Применяется к сводке панели и строке меню; кольцо значка остаётся минимальным.";
+"hardware.monitor.speedUnit.standard" = "Стандартно";
+"hardware.monitor.speedUnit.compact" = "Компактно";
+"hardware.monitor.speedUnit.minimal" = "Минимально";
 "hardware.monitor.fan.average" = "Ср. вентилятор";
 "hardware.monitor.fan.average.help" = "Средняя скорость вентиляторов, о которой сообщает Mac. Устаревшие или нечитаемые вентиляторы исключаются; на Mac без вентилятора отображается метка Без вентилятора.";
 "hardware.monitor.disk" = "Диск I/O";

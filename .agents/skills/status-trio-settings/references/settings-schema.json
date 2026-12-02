@@ -2576,23 +2576,23 @@
       },
       "category" : "hardware",
       "defaultValue" : "standard",
-      "description" : "网络与磁盘速度在状态面板和菜单栏中的单位写法（标准 / 紧凑 / 紧凑带每秒）。",
+      "description" : "网络与磁盘速度在状态面板和菜单栏中的单位写法（标准 12.5 MB/s / 紧凑 12.5M/s / 极简 12.5M）。",
       "id" : "hardware.speedUnitStyle",
       "options" : [
         {
           "id" : "standard",
-          "title" : "标准（12.5 MB/s）",
+          "title" : "标准",
           "value" : "standard"
         },
         {
           "id" : "compact",
-          "title" : "紧凑（12.5M）",
+          "title" : "紧凑",
           "value" : "compact"
         },
         {
-          "id" : "compactPerSecond",
-          "title" : "紧凑带每秒（12.5M/s）",
-          "value" : "compactPerSecond"
+          "id" : "minimal",
+          "title" : "极简",
+          "value" : "minimal"
         }
       ],
       "provider" : "core",

@@ -176,9 +176,9 @@ final class HardwareMonitorSettingsTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: name) }
         let store = SettingsStore(defaults: defaults)
         XCTAssertEqual(store.hardwareSpeedUnitStyle, .standard)
-        store.hardwareSpeedUnitStyle = .compactPerSecond
+        store.hardwareSpeedUnitStyle = .minimal
         let reopened = SettingsStore(defaults: defaults)
-        XCTAssertEqual(reopened.hardwareSpeedUnitStyle, .compactPerSecond)
+        XCTAssertEqual(reopened.hardwareSpeedUnitStyle, .minimal)
 
         defaults.set("future-style", forKey: SettingsStore.hardwareSpeedUnitStyleDefaultsKey)
         let fallback = SettingsStore(defaults: defaults)

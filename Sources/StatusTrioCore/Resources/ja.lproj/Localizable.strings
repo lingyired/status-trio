@@ -1319,10 +1319,10 @@
 "hardware.monitor.settings.showSummaryRow.description" = "リングの下にダウンロード・アップロード・ファン・ディスク I/O を表示します。";
 "hardware.monitor.settings.group.speedUnit" = "速度の単位";
 "hardware.monitor.settings.speedUnit" = "速度の単位";
-"hardware.monitor.settings.speedUnit.description" = "標準は 12.5 MB/s、コンパクトは 12.5M、/s 付きコンパクトは 12.5M/s と表示します。パネルの概要とメニューバーに適用され、アイコンのリングはコンパクトのままです。";
-"hardware.monitor.speedUnit.standard" = "標準（12.5 MB/s）";
-"hardware.monitor.speedUnit.compact" = "コンパクト（12.5M）";
-"hardware.monitor.speedUnit.compactPerSecond" = "/s 付きコンパクト（12.5M/s）";
+"hardware.monitor.settings.speedUnit.description" = "標準は 12.5 MB/s、コンパクトは 12.5M/s、ミニマルは 12.5M と表示します。パネルの概要とメニューバーに適用され、アイコンのリングはミニマルのままです。";
+"hardware.monitor.speedUnit.standard" = "標準";
+"hardware.monitor.speedUnit.compact" = "コンパクト";
+"hardware.monitor.speedUnit.minimal" = "ミニマル";
 "hardware.monitor.fan.average" = "ファン平均";
 "hardware.monitor.fan.average.help" = "現在報告されているファン回転数の平均です。古い、または読み取れないファンは除外されます。ファンのない Mac ではファンなしと表示します。";
 "hardware.monitor.disk" = "ディスク I/O";

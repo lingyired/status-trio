@@ -139,7 +139,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareMonitorSettingsSpeedUnitDescription = "hardware.monitor.settings.speedUnit.description"
     case hardwareMonitorSpeedUnitStandard = "hardware.monitor.speedUnit.standard"
     case hardwareMonitorSpeedUnitCompact = "hardware.monitor.speedUnit.compact"
-    case hardwareMonitorSpeedUnitCompactPerSecond = "hardware.monitor.speedUnit.compactPerSecond"
+    case hardwareMonitorSpeedUnitMinimal = "hardware.monitor.speedUnit.minimal"
     case hardwareMonitorDiskTotal = "hardware.monitor.disk.total"
     case hardwareMonitorFanSampleCount = "hardware.monitor.fan.sampleCount"
     case settingsTabPanel = "settings.tab.panel"
