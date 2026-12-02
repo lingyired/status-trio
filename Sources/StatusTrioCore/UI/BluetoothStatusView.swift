@@ -312,6 +312,7 @@ struct BluetoothStatusView: View {
                     BluetoothDeviceList(
                         devices: displayedDevices,
                         batteryLevels: rowBatteryLevels,
+                        orderingBatteryLevels: controller.orderingBatteryLevels,
                         nearbyReadingsByID: Dictionary(controller.nearbyBatteryDevices.map { ($0.id, $0) }, uniquingKeysWith: { old, new in
                             new.lastUpdated >= old.lastUpdated ? new : old
                         }),

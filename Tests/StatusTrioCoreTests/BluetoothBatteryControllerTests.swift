@@ -387,6 +387,56 @@ struct BluetoothBatteryControllerTests {
     }
 }
 
+/// Rows rank devices with a battery reading first. On a first open the report
+/// lands after the rows are on screen, so that ranking must be decided when the
+/// panel opens — recomputing it from the arriving map is what moved a row.
+@MainActor
+struct BluetoothRowOrderSnapshotTests {
+    private let mouse = "AC:90:85:C2:9C:1F"
+    private let keyboard = "{{MAC_1v3gojtz}}"
+
+    @Test func aReadingThatLandsWhileThePanelIsOpenDoesNotReRankTheRows() async {
+        let keyboardLevel = BluetoothBatteryLevel(
+            deviceAddress: keyboard, main: 100, left: nil, right: nil, caseLevel: nil
+        )
+        let controller = BluetoothDeviceController(
+            worker: BluetoothPairedDeviceReaderStub(result: .success([
+                BluetoothDevice(id: mouse, name: "Mouse", kind: .peripheral(.mouse), isConnected: true),
+                BluetoothDevice(id: keyboard, name: "Keyboard", kind: .peripheral(.keyboard), isConnected: true)
+            ])),
+            stateMonitor: BluetoothBatteryStateMonitorStub(),
+            batteryReader: BluetoothBatteryReaderStub(result: [
+                BluetoothBatteryReader.normalizedAddress(keyboard): keyboardLevel
+            ]),
+            notificationCenter: NotificationCenter(),
+            workspaceNotificationCenter: NotificationCenter()
+        )
+
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices }
+        // The panel opens before any reading exists: the order is fixed empty.
+        controller.holdVisibleSurface(BluetoothDeviceController.popoverSurfaceToken)
+        #expect(controller.orderingBatteryLevels.isEmpty)
+
+        controller.requestBatteryLevels("summary")
+        await waitUntil { controller.batteryLevels.count == 1 }
+
+        #expect(
+            controller.orderingBatteryLevels.isEmpty,
+            "A reading that lands while the panel is open must not re-rank its rows"
+        )
+        controller.deactivate()
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<1_000 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        Issue.record("Timed out waiting for the row order snapshot")
+    }
+}
+
 /// The safety net re-reads the paired-device list while a surface is visible,
 /// and a reopen reads it once more. Publishing a list that did not change
 /// re-renders every row for nothing, which reads as the list flashing.
