@@ -791,6 +791,32 @@ final class SettingsViewTests: XCTestCase {
     }
 
 
+    /// The panel pane leads with the two primary controls — background style
+    /// and displayed items — and keeps the secondary scroll/open options below.
+    func testPanelPaneLeadsWithBackgroundStyleAndDisplayedItems() throws {
+        let base = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/StatusTrioCore/UI/Settings")
+
+        let source = try String(
+            contentsOf: base.appendingPathComponent("PopoverSectionView.swift"),
+            encoding: .utf8
+        )
+        let bodyStart = try XCTUnwrap(source.range(of: "var body: some View"))
+        let body = source[bodyStart.lowerBound...]
+
+        let background = try XCTUnwrap(body.range(of: "backgroundStyleGroup"))
+        let items = try XCTUnwrap(body.range(of: "popupOrderGroup"))
+        let scroll = try XCTUnwrap(body.range(of: "scrollDirectionGroup"))
+        let behavior = try XCTUnwrap(body.range(of: "openBehaviorGroup"))
+
+        XCTAssertLessThan(background.lowerBound, items.lowerBound)
+        XCTAssertLessThan(items.lowerBound, scroll.lowerBound)
+        XCTAssertLessThan(scroll.lowerBound, behavior.lowerBound)
+    }
+
     /// The Bluetooth settings-demand token is owned by the category container,
     /// never by the content builder. Bluetooth is a single pane now, so there
     /// is no leaf switch — but the pane body must still not start or stop the

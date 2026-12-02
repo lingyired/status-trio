@@ -8,9 +8,11 @@ struct PopoverSectionView: View {
 
     var body: some View {
         SettingsPage {
+            // The two controls users come here for: how the panel is drawn and
+            // what it shows. Everything else is secondary and follows below.
             backgroundStyleGroup
-            scrollDirectionGroup
             popupOrderGroup
+            scrollDirectionGroup
             openBehaviorGroup
         }
     }
