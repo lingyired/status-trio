@@ -8,7 +8,11 @@ final class SettingsNavigationModelTests: XCTestCase {
         XCTAssertEqual(model.selectedSection, .appIcon)
         XCTAssertEqual(model.selectedSubtopic, .appIconAppearance)
         XCTAssertEqual(model.selectedItem, .appIcon(.appIconAppearance))
-        XCTAssertEqual(model.expandedGroups, [.iconAndMenuBar])
+        XCTAssertEqual(
+            model.expandedGroups,
+            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData],
+            "every folder starts open"
+        )
     }
 
     // MARK: - Folder model
@@ -61,18 +65,18 @@ final class SettingsNavigationModelTests: XCTestCase {
     // MARK: - Folder expansion
 
     func testFoldersExpandAndCollapseIndependently() {
-        let model = SettingsNavigationModel()
+        let model = SettingsNavigationModel(expandedGroups: [])
+
         model.toggle(.systemAndDevices)
         model.toggle(.monitoringAndData)
-        XCTAssertEqual(
-            model.expandedGroups,
-            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData]
-        )
+        XCTAssertEqual(model.expandedGroups, [.systemAndDevices, .monitoringAndData])
 
         model.toggle(.systemAndDevices)
         XCTAssertFalse(model.isExpanded(.systemAndDevices))
-        XCTAssertTrue(model.isExpanded(.iconAndMenuBar))
         XCTAssertTrue(model.isExpanded(.monitoringAndData), "other folders stay open")
+
+        model.toggle(.systemAndDevices)
+        XCTAssertTrue(model.isExpanded(.systemAndDevices), "each folder toggles on its own")
     }
 
     func testCollapsingAFolderKeepsTheCurrentPage() {
@@ -159,7 +163,7 @@ final class SettingsNavigationModelTests: XCTestCase {
     }
 
     func testApplyOpensTheRequestedLeafAndFolder() {
-        let model = SettingsNavigationModel()
+        let model = SettingsNavigationModel(expandedGroups: [])
         model.apply(section: .appIcon, subtopic: .appIconRing)
         XCTAssertEqual(model.selectedSection, .appIcon)
         XCTAssertEqual(model.selectedSubtopic, .appIconRing)
@@ -167,7 +171,7 @@ final class SettingsNavigationModelTests: XCTestCase {
     }
 
     func testApplyOpensDeepLinkTargetsFolder() {
-        let model = SettingsNavigationModel()
+        let model = SettingsNavigationModel(expandedGroups: [])
 
         model.apply(section: .menuBarInstances, subtopic: nil)
         XCTAssertEqual(model.selectedSection, .menuBarInstances)

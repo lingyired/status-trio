@@ -21,7 +21,9 @@ final class SettingsNavigationModel: ObservableObject {
     init(
         selectedSection: SettingsView.Section = .appIcon,
         selectedSubtopic: SettingsSubtopic? = .appIconAppearance,
-        expandedGroups: Set<SettingsSidebarGroup> = [.iconAndMenuBar]
+        // Every folder opens by default, so the whole navigation is visible on
+        // the first launch and the user collapses what they do not need.
+        expandedGroups: Set<SettingsSidebarGroup> = Set(SettingsSidebarGroup.scrollingGroups)
     ) {
         self.selectedSection = selectedSection
         self.selectedSubtopic = selectedSubtopic
