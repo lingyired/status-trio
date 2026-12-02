@@ -44,6 +44,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.marker.onBattery",
         "battery.powerFlow.enabled",
         "battery.powerInfoBar.enabled",
+        "battery.powerModeButtons.enabled",
         "battery.refreshInterval.onBattery",
         "battery.refreshInterval.onPower",
         "battery.simulateNoBattery",
@@ -293,6 +294,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsBatteryPowerFlow)
         case "battery.powerInfoBar.enabled":
             return .bool(store.showsBatteryPowerInfoBar)
+        case "battery.powerModeButtons.enabled":
+            return .bool(store.showsBatteryPowerModeButtons)
         case "battery.highEnergyApps.enabled":
             return .bool(store.showsHighEnergyApps)
         case "keepAwake.displayControl":
@@ -620,6 +623,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsBatteryPowerFlow = flag }
         case "battery.powerInfoBar.enabled":
             if case .bool(let flag) = value { store.showsBatteryPowerInfoBar = flag }
+        case "battery.powerModeButtons.enabled":
+            if case .bool(let flag) = value { store.showsBatteryPowerModeButtons = flag }
         case "battery.highEnergyApps.enabled":
             if case .bool(let flag) = value { store.showsHighEnergyApps = flag }
         case "keepAwake.displayControl":

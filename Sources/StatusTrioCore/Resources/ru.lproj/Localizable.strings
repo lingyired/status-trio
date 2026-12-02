@@ -1726,3 +1726,5 @@
 "quickActions.action.screenSaver.description" = "Запускает системный хранитель экрана.";
 "quickActions.tile.helpMomentary" = "Левый клик выполняет сразу.";
 "quickActions.tile.momentary" = "Нажмите для выполнения";
+"settings.battery.powerModeButtons" = "Показывать кнопки режима питания в строке батареи";
+"settings.battery.powerModeButtons.description" = "Показывает ярлыки низкого/высокого энергопотребления рядом с батареей; скрытые остаются в быстрых действиях.";

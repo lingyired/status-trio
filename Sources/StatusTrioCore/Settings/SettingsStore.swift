@@ -154,6 +154,7 @@ final class SettingsStore: ObservableObject {
     static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 5...60
     static let defaultHighEnergyAppsRefreshIntervalSeconds: Double = 10
     static let showsChargeToFullNowButtonDefaultsKey = "showsChargeToFullNowButton"
+    static let showsBatteryPowerModeButtonsDefaultsKey = "showsBatteryPowerModeButtons"
     static let showsChargingIndicatorDefaultsKey = "showsChargingIndicator"
     /// Legacy single-surface preference retained only for migration.
     static let showsChargingEffectDefaultsKey = "showsChargingEffect"
@@ -802,6 +803,17 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 showsChargeToFullNowButton,
                 forKey: Self.showsChargeToFullNowButtonDefaultsKey
+            )
+        }
+    }
+
+    /// Whether the battery summary row draws the Low/High Power Mode quick
+    /// buttons. The same actions remain in Quick Actions when this is off.
+    @Published var showsBatteryPowerModeButtons: Bool {
+        didSet {
+            defaults.set(
+                showsBatteryPowerModeButtons,
+                forKey: Self.showsBatteryPowerModeButtonsDefaultsKey
             )
         }
     }
@@ -3505,6 +3517,9 @@ final class SettingsStore: ObservableObject {
         )
         self.showsChargeToFullNowButton = defaults.object(
             forKey: Self.showsChargeToFullNowButtonDefaultsKey
+        ) as? Bool ?? true
+        self.showsBatteryPowerModeButtons = defaults.object(
+            forKey: Self.showsBatteryPowerModeButtonsDefaultsKey
         ) as? Bool ?? true
         let legacyShowsCharging = defaults.object(forKey: Self.showsChargingIndicatorDefaultsKey) as? Bool ?? true
         let legacyChargingEffect = defaults.object(

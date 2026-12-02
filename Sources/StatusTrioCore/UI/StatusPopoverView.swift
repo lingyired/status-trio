@@ -283,7 +283,11 @@ struct StatusPopoverView: View {
                 cautionColor: .yellow,
                 onOpenBatteryDetails: { panel.showBatteryPage() },
                 onOpenBatterySettings: openBatterySettings,
+                lowPowerMode: panel.store.lowPowerMode,
+                showsLowPowerToggle: panel.settings.controlsLowPowerMode
+                    && panel.settings.showsBatteryPowerModeButtons,
                 highPowerMode: panel.store.highPowerMode,
+                isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower,
                 chargeToFullNow: panel.summaryChargeToFullNowPresentation,
                 onChargeToFullNow: {
                     panel.actions.requestChargeToFullNow()

@@ -1320,6 +1320,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsBatteryBreakdownDescription = "settings.battery.breakdown.description"
     case settingsBatteryPowerFlowDiagram = "settings.battery.powerFlowDiagram"
     case settingsBatteryPowerFlowDiagramDescription = "settings.battery.powerFlowDiagramDescription"
+    case settingsBatteryPowerModeButtons = "settings.battery.powerModeButtons"
+    case settingsBatteryPowerModeButtonsDescription = "settings.battery.powerModeButtons.description"
     case settingsBatteryPowerInfoBar = "settings.battery.powerInfoBar"
     case settingsBatteryPowerInfoBarDescription = "settings.battery.powerInfoBarDescription"
     case batteryHighEnergyApps = "battery.energy.apps"

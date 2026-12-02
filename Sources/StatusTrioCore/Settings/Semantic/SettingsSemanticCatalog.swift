@@ -697,6 +697,12 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
+        pref("battery.powerModeButtons.enabled", "在电池行显示电量模式按钮", "battery", .boolean, "在电池摘要行显示低电量/高电量快捷按钮；关闭后仍可在快捷操作中使用相同动作。") { d in
+            d.uiPath = "设置 › 电池 › 电量模式"
+            d.storageKey = "showsBatteryPowerModeButtons"
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
         pref("battery.highEnergyApps.enabled", "显示高耗能 App", "battery", .boolean, "在电池模块显示高耗能 App 列表。") { d in
             d.uiPath = "设置 › 电池 › 高耗能 App"
             d.storageKey = "showsHighEnergyApps"

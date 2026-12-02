@@ -7,10 +7,17 @@ struct BatteryStatusView: View {
     var cautionColor: Color = .yellow
     let onOpenBatteryDetails: () -> Void
     let onOpenBatterySettings: () -> Void
+    /// The Low Power Mode write path for the row's quick button. Nil in
+    /// previews and layout tests, where the row stays read-only.
+    var lowPowerMode: LowPowerModeController?
+    /// Whether the row draws the Low/High Power quick buttons. The same
+    /// actions remain available in the Quick Actions grid either way.
+    var showsLowPowerToggle: Bool = false
     /// Shows the High Power Mode state on the battery row. Nil in previews and
-    /// layout tests, where the row stays on the plain read-only summary. The
-    /// mode *buttons* live in the Quick Actions grid, not on this row.
+    /// layout tests, where the row stays on the plain read-only summary.
     var highPowerMode: HighPowerModeController?
+    /// High Power Mode only takes effect on a power adapter.
+    var isConnectedToPower: Bool = true
     var chargeToFullNow: ChargeToFullNowPresentation = .hidden
     var onChargeToFullNow: () -> Void = {}
 
@@ -71,6 +78,18 @@ struct BatteryStatusView: View {
             .disabled(!hasDetails)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(state.accessibilityValue)
+
+            if showsLowPowerToggle, let lowPowerMode {
+                PowerModeQuickButtons(
+                    lowController: lowPowerMode,
+                    highController: highPowerMode,
+                    showsHighPower: highPowerMode.map {
+                        $0.isSupported || $0.needsHelperUpdate
+                    } ?? false,
+                    isConnectedToPower: isConnectedToPower,
+                    localization: localization
+                )
+            }
 
             // The chevron sits immediately left of the gear so its right edge
             // lines up with the same affordance in the rows below. The power-mode
@@ -135,5 +154,149 @@ private struct BatterySummaryLabel: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+
+/// The summary row's two mode shortcuts: High Power on the left, Low Power on
+/// the right. They are mutually exclusive states of one system switch, so
+/// enabling one clears the other's highlight immediately instead of waiting for
+/// the next helper read; the delayed refresh then reconciles both controllers.
+private struct PowerModeQuickButtons: View {
+    let lowController: LowPowerModeController
+    let highController: HighPowerModeController?
+    let showsHighPower: Bool
+    let isConnectedToPower: Bool
+    let localization: Localization
+
+    /// The mode the user just replaced. It keeps the stale controller value
+    /// from drawing the replaced mode as still on while the daemon catches up.
+    @State private var suppressed: PowerModeSelection?
+
+    var body: some View {
+        HStack(spacing: PanelSummaryActionMetrics.actionSpacing) {
+            if showsHighPower, let highController {
+                HighPowerQuickButton(
+                    controller: highController,
+                    suppressed: suppressed,
+                    isEnabled: isConnectedToPower,
+                    localization: localization,
+                    action: { toggleHigh(highController) }
+                )
+            }
+            LowPowerQuickButton(
+                controller: lowController,
+                suppressed: suppressed,
+                localization: localization,
+                action: { toggleLow() }
+            )
+        }
+    }
+
+    private func toggleHigh(_ controller: HighPowerModeController) {
+        if controller.isHighPowerMode {
+            controller.setHighPowerMode(false)
+            return
+        }
+        suppressed = .low
+        controller.setHighPowerMode(true)
+        refreshAfterWrite()
+    }
+
+    private func toggleLow() {
+        if lowController.isLowPowerMode {
+            lowController.setLowPowerMode(false)
+            return
+        }
+        suppressed = .high
+        lowController.setLowPowerMode(true)
+        refreshAfterWrite()
+    }
+
+    private func refreshAfterWrite() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            lowController.refresh()
+            highController?.refresh()
+            try? await Task.sleep(for: .milliseconds(300))
+            suppressed = nil
+        }
+    }
+}
+
+private struct HighPowerQuickButton: View {
+    @ObservedObject var controller: HighPowerModeController
+    /// The mode the container just replaced; it keeps the stale read from
+    /// drawing the replaced mode as still on.
+    let suppressed: PowerModeSelection?
+    let isEnabled: Bool
+    let localization: Localization
+    let action: () -> Void
+
+    /// Derived here, not passed in: this view observes the controller, so a
+    /// write redraws it immediately. A value computed by the parent would stay
+    /// stale until the parent itself re-rendered (the popover reopening).
+    private var isSelected: Bool {
+        controller.isHighPowerMode && suppressed != .high
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "bolt.batteryblock.fill")
+                .foregroundStyle(isSelected ? Color.blue : Color.secondary)
+                .frame(
+                    width: PanelSummaryActionMetrics.actionSlot,
+                    height: PanelSummaryActionMetrics.hitTarget
+                )
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .foregroundStyle(isSelected ? Color.blue : Color.secondary)
+        .help(
+            localization.string(
+                isEnabled ? .highPowerModeToggle : .powerModeHighRequiresPower
+            )
+        )
+        .disabled(controller.isApplying || controller.needsHelperUpdate || !isEnabled)
+        .accessibilityLabel(localization.string(.highPowerModeToggle))
+        .accessibilityValue(
+            localization.string(isSelected ? .batteryDetailsOn : .batteryDetailsOff)
+        )
+        .frame(height: PanelSummaryActionMetrics.hitTarget)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct LowPowerQuickButton: View {
+    @ObservedObject var controller: LowPowerModeController
+    let suppressed: PowerModeSelection?
+    let localization: Localization
+    let action: () -> Void
+
+    /// Derived here for the same reason as the High Power button.
+    private var isSelected: Bool {
+        controller.isLowPowerMode && suppressed != .low
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isSelected ? "leaf.fill" : "leaf")
+                .foregroundStyle(isSelected ? Color.green : Color.secondary)
+                .frame(
+                    width: PanelSummaryActionMetrics.actionSlot,
+                    height: PanelSummaryActionMetrics.hitTarget
+                )
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .foregroundStyle(isSelected ? Color.green : Color.secondary)
+        .help(localization.string(.lowPowerModeToggle))
+        .disabled(controller.isApplying)
+        .accessibilityLabel(localization.string(.lowPowerModeToggle))
+        .accessibilityValue(
+            localization.string(isSelected ? .batteryDetailsOn : .batteryDetailsOff)
+        )
+        .frame(height: PanelSummaryActionMetrics.hitTarget)
+        .contentShape(Rectangle())
     }
 }

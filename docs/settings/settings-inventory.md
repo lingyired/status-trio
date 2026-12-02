@@ -156,6 +156,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `showsAppleDevicesAndBattery` | `Bool` | `init` | `showsAppleDevicesAndBattery` | SettingsStore.swift:1138 | `publicPreference` | ✅ |
 | `showsBatteryPowerFlow` | `Bool` | `init` | `showsBatteryPowerFlow` | SettingsStore.swift:622 | `publicPreference` | ✅ |
 | `showsBatteryPowerInfoBar` | `Bool` | `init` | `showsBatteryPowerInfoBar` | SettingsStore.swift:627 | `publicPreference` | ✅ |
+| `showsBatteryPowerModeButtons` | `Bool` | `init` | `showsBatteryPowerModeButtons` | SettingsStore.swift:812 | `publicPreference` | ✅ |
 | `showsBluetoothBatteryLevels` | `Bool` | `init` | `showsBluetoothBatteryLevels` | SettingsStore.swift:1070 | `publicPreference` | ✅ |
 | `showsBluetoothPowerControl` | `Bool` | `init` | `showsBluetoothPowerControl` | SettingsStore.swift:1097 | `publicPreference` | ✅ |
 | `showsChargeToFullNowButton` | `Bool` | `init` | `showsChargeToFullNowButton` | SettingsStore.swift:671 | `publicPreference` | ✅ |

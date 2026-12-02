@@ -782,6 +782,26 @@
         "uiAccessible" : true
       },
       "category" : "battery",
+      "description" : "在电池摘要行显示低电量/高电量快捷按钮；关闭后仍可在快捷操作中使用相同动作。",
+      "id" : "battery.powerModeButtons.enabled",
+      "provider" : "core",
+      "storageKey" : "showsBatteryPowerModeButtons",
+      "title" : "在电池行显示电量模式按钮",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 电量模式"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
       "description" : "电池供电时状态刷新间隔（秒）。",
       "id" : "battery.refreshInterval.onBattery",
       "provider" : "core",

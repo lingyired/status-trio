@@ -1725,3 +1725,5 @@
 "quickActions.action.screenSaver.description" = "Start the system screen saver.";
 "quickActions.tile.helpMomentary" = "Left-click runs immediately.";
 "quickActions.tile.momentary" = "Click to run";
+"settings.battery.powerModeButtons" = "Show power mode buttons on the battery row";
+"settings.battery.powerModeButtons.description" = "Show Low and High Power shortcuts beside the battery; the same actions stay available in Quick Actions when hidden.";

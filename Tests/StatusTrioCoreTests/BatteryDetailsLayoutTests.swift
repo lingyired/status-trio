@@ -105,6 +105,29 @@ final class BatteryDetailsLayoutTests: XCTestCase {
         XCTAssertEqual(applying.height, available.height, accuracy: 0.5)
     }
 
+    func testBatteryActionGlyphsStayAlignedWithThePowerButtonsShowing() async throws {
+        let probe = try await renderSummaryActionProbe(withPowerButtons: true)
+        if let directory = ProcessInfo.processInfo.environment["STATUS_TRIO_BATTERY_SNAPSHOTS"] {
+            let url = URL(fileURLWithPath: directory, isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            let data = try XCTUnwrap(probe.bitmap.representation(using: .png, properties: [:]))
+            try data.write(to: url.appendingPathComponent("battery-row-power-buttons.png"))
+        }
+        let actions = probe.trailingGlyphRects(count: 2, minimumX: 150)
+        XCTAssertEqual(actions.count, 2, "chevron and Settings glyphs must render beside the mode buttons")
+        guard actions.count == 2 else { return }
+
+        let chevron = actions[0]
+        let settings = actions[1]
+        let contentStart: CGFloat = 14 + 24 + 10
+        let contentCenter = try XCTUnwrap(
+            probe.glyphCenterY(from: contentStart, to: chevron.minX - 10),
+            "the battery title and subtitle must render"
+        )
+        XCTAssertEqual(try XCTUnwrap(probe.glyphCenterY(in: chevron)), contentCenter, accuracy: 0.25)
+        XCTAssertEqual(try XCTUnwrap(probe.glyphCenterY(in: settings)), contentCenter, accuracy: 0.25)
+    }
+
     func testBatteryActionGlyphsShareTheSummaryVisualCenter() async throws {
         let probe = try await renderSummaryActionProbe()
         // Power-mode buttons moved to the Quick Actions grid (#395), so the
@@ -174,7 +197,7 @@ final class BatteryDetailsLayoutTests: XCTestCase {
         return try await capture(view, named: "battery-\(language.rawValue)-row-\(isPresent ? "present" : "absent")-\(minutes ?? 0)-\(observesHighPower)")
     }
 
-    private func renderSummaryActionProbe() async throws -> SummaryActionAlignmentProbe {
+    private func renderSummaryActionProbe(withPowerButtons: Bool = false) async throws -> SummaryActionAlignmentProbe {
         let suite = "StatusTrioCoreTests.BatteryActionAlignment.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removeTestSuite(named: suite) }
@@ -186,11 +209,27 @@ final class BatteryDetailsLayoutTests: XCTestCase {
             isLowPowerMode: true,
             isConnectedToPower: true
         )
+        let low = LowPowerModeController(
+            client: QuickActionsLowPowerClient(),
+            initialIsLowPowerMode: true
+        )
+        let high = HighPowerModeController(
+            client: QuickActionsHighPowerClient(),
+            platformSupported: true
+        )
+        if withPowerButtons {
+            high.setEnabled(true)
+            try await Task.sleep(for: .milliseconds(150))
+        }
         let view = BatteryStatusView(
             state: PanelPresentationMapper.battery(battery, localization: localization),
             cautionColor: .yellow,
             onOpenBatteryDetails: {},
-            onOpenBatterySettings: {}
+            onOpenBatterySettings: {},
+            lowPowerMode: withPowerButtons ? low : nil,
+            showsLowPowerToggle: withPowerButtons,
+            highPowerMode: withPowerButtons ? high : nil,
+            isConnectedToPower: true
         )
         .padding(14)
         .frame(width: 330)
