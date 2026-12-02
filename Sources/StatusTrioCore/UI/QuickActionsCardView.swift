@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// The status panel's Quick Actions grid (#295, #395).
@@ -25,7 +24,6 @@ struct QuickActionsCardView: View {
     let helperIsReady: Bool
     let isConnectedToPower: Bool
     @EnvironmentObject private var localization: Localization
-    @StateObject private var shortcutRunner = QuickActionShortcutRunner()
 
     /// The mode the user just replaced. It keeps a stale controller value from
     /// drawing the replaced mode as still on while the daemon catches up.
@@ -48,21 +46,6 @@ struct QuickActionsCardView: View {
             }
         }
         .animation(.easeInOut(duration: 0.15), value: control.notice)
-        .onAppear {
-            if actions.contains(where: { $0.interaction == .shortcutCommand }) {
-                shortcutRunner.refreshAvailability()
-            }
-        }
-        .onChange(of: actions) { updatedActions in
-            if updatedActions.contains(where: { $0.interaction == .shortcutCommand }) {
-                shortcutRunner.refreshAvailability()
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if actions.contains(where: { $0.interaction == .shortcutCommand }) {
-                shortcutRunner.refreshAvailability()
-            }
-        }
     }
 
     // MARK: - Grid
@@ -94,8 +77,7 @@ struct QuickActionsCardView: View {
                     tint: presentation.action.tintColor,
                     duration: duration(for: presentation.action),
                     onSelectDuration: { select($0, for: presentation.action) },
-                    onActivate: { activate(presentation.action) },
-                    onOpenShortcuts: { shortcutRunner.openShortcuts() }
+                    onActivate: { activate(presentation.action) }
                 )
             }
         }
@@ -113,8 +95,7 @@ struct QuickActionsCardView: View {
                 isConnectedToPower: isConnectedToPower,
                 suppressedPowerMode: suppressedPowerMode,
                 localization: localization,
-                now: now,
-                shortcutStatus: shortcutRunner.status(for: action)
+                now: now
             )
         }
     }
@@ -153,8 +134,6 @@ struct QuickActionsCardView: View {
             toggleLowPower()
         case .highPowerMode:
             toggleHighPower()
-        case .appearanceMode, .nightShift, .focusMode:
-            shortcutRunner.run(action)
         }
     }
 
@@ -209,9 +188,6 @@ struct QuickActionsCardView: View {
                 .red
             )
         }
-        if shortcutRunner.lastError != nil {
-            return (localization.string(.quickActionsShortcutFailed), .red)
-        }
         if let notice = control.notice {
             return (localization.string(notice.localizationKey), .secondary)
         }
@@ -227,7 +203,6 @@ private struct QuickActionTileView: View {
     let duration: SleepTimerDuration
     let onSelectDuration: (SleepTimerDuration) -> Void
     let onActivate: () -> Void
-    let onOpenShortcuts: () -> Void
 
     @EnvironmentObject private var localization: Localization
     @Environment(\.panelCardSurfaceStyle) private var cardStyle
@@ -271,12 +246,6 @@ private struct QuickActionTileView: View {
                             Text(localizedDuration(option))
                         }
                     }
-                }
-            } else if presentation.action.interaction == .shortcutCommand {
-                Button {
-                    onOpenShortcuts()
-                } label: {
-                    Label(localization.string(.quickActionsOpenShortcuts), systemImage: "arrow.up.forward.app")
                 }
             }
         }
@@ -385,9 +354,6 @@ extension QuickActionID {
         case .lidSleepOff: Color.blue
         case .lowPowerMode: Color.green
         case .highPowerMode: Color.blue
-        case .appearanceMode: Color.purple
-        case .nightShift: Color.orange
-        case .focusMode: Color.indigo
         }
     }
 }

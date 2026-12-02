@@ -14,29 +14,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     case lidSleepOff
     case lowPowerMode
     case highPowerMode
-    case appearanceMode
-    case nightShift
-    case focusMode
 
     var id: Self { self }
-
-    /// System settings without third-party public write APIs are dispatched
-    /// through user-created macOS Shortcuts.
-    static let shortcutActions: [QuickActionID] = [
-        .appearanceMode, .nightShift, .focusMode
-    ]
-
-    /// Catalog includes optional actions without enabling them by default.
-    static let catalogOrder: [QuickActionID] = defaultOrder + shortcutActions
-
-    var shortcutName: String? {
-        switch self {
-        case .appearanceMode: "Status Trio Appearance"
-        case .nightShift: "Status Trio Night Shift"
-        case .focusMode: "Status Trio Focus"
-        default: nil
-        }
-    }
 
     /// The order a fresh install starts with: the three timed keep-awake
     /// switches first, then the two mutually exclusive system power modes.
@@ -52,9 +31,6 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lidSleepOff: .quickActionsActionLidSleepOff
         case .lowPowerMode: .quickActionsActionLowPowerMode
         case .highPowerMode: .quickActionsActionHighPowerMode
-        case .appearanceMode: .quickActionsActionAppearanceMode
-        case .nightShift: .quickActionsActionNightShift
-        case .focusMode: .quickActionsActionFocusMode
         }
     }
 
@@ -66,9 +42,6 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lidSleepOff: .quickActionsActionLidSleepOffShort
         case .lowPowerMode: .quickActionsActionLowPowerModeShort
         case .highPowerMode: .quickActionsActionHighPowerModeShort
-        case .appearanceMode: .quickActionsActionAppearanceMode
-        case .nightShift: .quickActionsActionNightShift
-        case .focusMode: .quickActionsActionFocusMode
         }
     }
 
@@ -79,7 +52,6 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lidSleepOff: .quickActionsLidSleepDescription
         case .lowPowerMode: .quickActionsActionLowPowerModeDescription
         case .highPowerMode: .quickActionsActionHighPowerModeDescription
-        case .appearanceMode, .nightShift, .focusMode: .quickActionsShortcutDescription
         }
     }
 
@@ -91,9 +63,6 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lidSleepOff: "moon.zzz.fill"
         case .lowPowerMode: "leaf.fill"
         case .highPowerMode: "bolt.batteryblock.fill"
-        case .appearanceMode: "circle.lefthalf.filled"
-        case .nightShift: "sun.horizon.fill"
-        case .focusMode: "moon.stars.fill"
         }
     }
 
@@ -101,7 +70,6 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .keepScreenAwake, .keepSystemAwake, .lidSleepOff: .keepAwake
         case .lowPowerMode, .highPowerMode: .powerMode
-        case .appearanceMode, .nightShift, .focusMode: .system
         }
     }
 
@@ -109,7 +77,6 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .keepScreenAwake, .keepSystemAwake, .lidSleepOff: .timedToggle
         case .lowPowerMode, .highPowerMode: .exclusivePowerMode
-        case .appearanceMode, .nightShift, .focusMode: .shortcutCommand
         }
     }
 
@@ -133,7 +100,6 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
 enum QuickActionCategory: String, CaseIterable, Identifiable, Sendable {
     case keepAwake
     case powerMode
-    case system
 
     var id: Self { self }
 
@@ -141,7 +107,6 @@ enum QuickActionCategory: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .keepAwake: .quickActionsCategoryKeepAwake
         case .powerMode: .quickActionsCategoryPowerMode
-        case .system: .quickActionsCategorySystem
         }
     }
 
@@ -149,12 +114,11 @@ enum QuickActionCategory: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .keepAwake: "moon.zzz.fill"
         case .powerMode: SymbolFallback.name("battery.100percent", "battery.100")
-        case .system: "switch.2"
         }
     }
 
     var actions: [QuickActionID] {
-        QuickActionID.catalogOrder.filter { $0.category == self }
+        QuickActionID.defaultOrder.filter { $0.category == self }
     }
 }
 
@@ -165,13 +129,11 @@ enum QuickActionInteraction: Equatable, Sendable {
     /// One selection of the system's mutually exclusive Power Mode switch.
     /// Left click selects, clicking the selected mode returns to Automatic.
     case exclusivePowerMode
-    /// Runs a user-created macOS Shortcut; it may provide its own chooser UI.
-    case shortcutCommand
 
     /// Whether the tile offers a context menu beyond its primary click.
     var hasContextMenu: Bool {
         switch self {
-        case .timedToggle, .shortcutCommand: true
+        case .timedToggle: true
         case .exclusivePowerMode: false
         }
     }
@@ -213,12 +175,12 @@ enum QuickActionConfiguration {
     /// the end after the user has arranged the grid.
     static func inserting(_ action: QuickActionID, into enabled: [QuickActionID]) -> [QuickActionID] {
         guard !enabled.contains(action) else { return enabled }
-        guard let defaultIndex = QuickActionID.catalogOrder.firstIndex(of: action) else {
+        guard let defaultIndex = QuickActionID.defaultOrder.firstIndex(of: action) else {
             return enabled + [action]
         }
         var result = enabled
         let insertion = result.firstIndex { existing in
-            guard let existingIndex = QuickActionID.catalogOrder.firstIndex(of: existing) else {
+            guard let existingIndex = QuickActionID.defaultOrder.firstIndex(of: existing) else {
                 return true
             }
             return existingIndex > defaultIndex

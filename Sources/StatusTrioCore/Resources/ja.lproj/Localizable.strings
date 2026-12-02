@@ -1709,20 +1709,3 @@
 "settings.quickActions.libraryHint" = "チェックを入れるとパネルのグリッドに追加されます。";
 "settings.quickActions.libraryEmpty" = "追加できる項目はありません";
 "settings.quickActions.requiresPowerControl" = "先に「バッテリー」設定で電源モード制御を有効にしてください。";
-
-/* Quick Actions: macOS Shortcuts-backed system controls. */
-"quickActions.action.appearanceMode" = "外観モード";
-"quickActions.action.nightShift" = "Night Shift";
-"quickActions.action.focusMode" = "集中モード";
-"quickActions.shortcut.description" = "対応する macOS ショートカットを実行します。設定に表示される正確な名前で「ショートカット」App に作成してください。";
-"quickActions.category.system" = "システム";
-"quickActions.shortcut.missing" = "ショートカットを作成";
-"quickActions.shortcut.tapToRun" = "クリックして実行";
-"quickActions.shortcut.running" = "実行中…";
-"quickActions.shortcut.executed" = "実行済み";
-"quickActions.shortcut.failed" = "実行に失敗";
-"quickActions.tile.helpShortcut" = "左クリックで実行 · 右クリックでショートカットを開く";
-"quickActions.openShortcuts" = "ショートカットを開く";
-"settings.quickActions.systemShortcuts.title" = "システムショートカットの設定";
-"settings.quickActions.systemShortcuts.description" = "macOS の「ショートカット」App で、次の名前のショートカットを 3 つ作成してください。Status Trio Appearance（Set Appearance）、Status Trio Night Shift（Set Night Shift）、Status Trio Focus（Set Focus）。最後に「テキスト」アクションを追加すると、実行結果をボタンに表示できます。表示されるのは直近の結果で、システム状態の継続的な同期ではありません。";
-"quickActions.shortcut.needsNewerOS" = "macOS 13.3 以降が必要です";

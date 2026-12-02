@@ -1709,20 +1709,3 @@
 "settings.quickActions.libraryHint" = "حدّد إجراءً لإضافته إلى شبكة اللوحة.";
 "settings.quickActions.libraryEmpty" = "لا يوجد المزيد للإضافة";
 "settings.quickActions.requiresPowerControl" = "فعّل أولاً التحكم في وضع الطاقة من إعدادات البطارية.";
-
-/* Quick Actions: macOS Shortcuts-backed system controls. */
-"quickActions.action.appearanceMode" = "المظهر";
-"quickActions.action.nightShift" = "Night Shift";
-"quickActions.action.focusMode" = "التركيز";
-"quickActions.shortcut.description" = "يشغّل اختصار macOS المرتبط. أنشئه في تطبيق الاختصارات بالاسم المطابق تمامًا للاسم الظاهر في الإعدادات.";
-"quickActions.category.system" = "النظام";
-"quickActions.shortcut.missing" = "أنشئ اختصارًا";
-"quickActions.shortcut.tapToRun" = "اضغط للتشغيل";
-"quickActions.shortcut.running" = "جارٍ التشغيل…";
-"quickActions.shortcut.executed" = "تم التشغيل";
-"quickActions.shortcut.failed" = "فشل التشغيل";
-"quickActions.tile.helpShortcut" = "النقر الأيسر للتشغيل · النقر الأيمن لفتح الاختصارات";
-"quickActions.openShortcuts" = "فتح الاختصارات";
-"settings.quickActions.systemShortcuts.title" = "إعداد اختصارات النظام";
-"settings.quickActions.systemShortcuts.description" = "أنشئ ثلاثة اختصارات في تطبيق الاختصارات في macOS بهذه الأسماء المطابقة تمامًا: Status Trio Appearance (Set Appearance)، وStatus Trio Night Shift (Set Night Shift)، وStatus Trio Focus (Set Focus). يمكنك إضافة إجراء نص أخير لإرجاع نتيجة؛ يعرض Status Trio آخر نتيجة فقط ولا يزامن حالة النظام باستمرار.";
-"quickActions.shortcut.needsNewerOS" = "يتطلب macOS 13.3 أو أحدث";

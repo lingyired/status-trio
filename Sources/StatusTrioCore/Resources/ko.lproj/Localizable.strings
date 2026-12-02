@@ -1709,20 +1709,3 @@
 "settings.quickActions.libraryHint" = "선택하면 패널 그리드에 추가됩니다.";
 "settings.quickActions.libraryEmpty" = "추가할 항목이 없습니다";
 "settings.quickActions.requiresPowerControl" = "먼저 배터리 설정에서 전원 모드 제어를 켜세요.";
-
-/* Quick Actions: macOS Shortcuts-backed system controls. */
-"quickActions.action.appearanceMode" = "화면 모드";
-"quickActions.action.nightShift" = "Night Shift";
-"quickActions.action.focusMode" = "집중 모드";
-"quickActions.shortcut.description" = "해당 macOS 단축어를 실행합니다. 설정에 표시된 정확한 이름으로 단축어 앱에서 만들어 주세요.";
-"quickActions.category.system" = "시스템";
-"quickActions.shortcut.missing" = "단축어 만들기";
-"quickActions.shortcut.tapToRun" = "눌러서 실행";
-"quickActions.shortcut.running" = "실행 중…";
-"quickActions.shortcut.executed" = "실행됨";
-"quickActions.shortcut.failed" = "실행 실패";
-"quickActions.tile.helpShortcut" = "왼쪽 클릭: 실행 · 오른쪽 클릭: 단축어 열기";
-"quickActions.openShortcuts" = "단축어 열기";
-"settings.quickActions.systemShortcuts.title" = "시스템 단축어 설정";
-"settings.quickActions.systemShortcuts.description" = "macOS 단축어 앱에서 아래 이름으로 단축어 3개를 만들어 주세요. Status Trio Appearance(Set Appearance), Status Trio Night Shift(Set Night Shift), Status Trio Focus(Set Focus). 마지막에 텍스트 동작을 추가하면 실행 결과를 버튼에 표시할 수 있습니다. 표시되는 값은 마지막 실행 결과이며 시스템 상태를 계속 동기화하지는 않습니다.";
-"quickActions.shortcut.needsNewerOS" = "macOS 13.3 이상 필요";
