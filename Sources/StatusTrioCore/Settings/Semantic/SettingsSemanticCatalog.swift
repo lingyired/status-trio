@@ -450,7 +450,7 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.ui", "界面刷新间隔（秒）", "hardware", .integer, "面板、菜单栏和 Dock 两次重绘之间的最小间隔；只限制渲染节奏，不改变采集频率。") { d in
+        pref("hardware.refresh.ui", "界面刷新间隔（秒）", "hardware", .integer, "面板、菜单栏（图标与菜单栏实例）与 Dock 两次重绘之间的最小间隔；菜单栏数据也按这个间隔更新，只限制渲染节奏，不改变采集频率。") { d in
             d.uiPath = "设置 › 数据采集 › 界面"
             d.range = SettingsNumericRange(min: 1, max: 5)
             d.unit = "s"

@@ -1651,7 +1651,7 @@
 "collection.preset.noChange" = "档位没有改变任何值。";
 "collection.group.interface" = "界面";
 "collection.row.uiRefresh" = "界面刷新间隔";
-"collection.note.uiRefresh" = "只限制面板、菜单栏和 Dock 的重绘频率，不改变采集频率。";
+"collection.note.uiRefresh" = "只限制面板、菜单栏（图标与菜单栏实例）和 Dock 的重绘频率；菜单栏数据也按这个间隔更新，不改变采集频率。";
 "collection.slider.rangeFormat" = "范围 %d–%d 秒";
 "collection.note.targetCadence" = "这里的秒数是采集器有使用方时的目标间隔；没有使用方时采集器暂停，不按这个频率轮询。";
 "collection.note.idleFormat" = "当前未采集；有使用方时按 %d 秒/次采集";

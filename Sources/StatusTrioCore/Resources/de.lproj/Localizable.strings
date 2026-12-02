@@ -1651,7 +1651,7 @@
 "collection.preset.noChange" = "This preset did not change any value.";
 "collection.group.interface" = "Interface";
 "collection.row.uiRefresh" = "UI refresh interval";
-"collection.note.uiRefresh" = "Only limits panel, menu-bar and Dock redraws; collection cadence is unchanged.";
+"collection.note.uiRefresh" = "Only limits panel, menu bar (icon and menu-bar instances) and Dock redraws; menu-bar data updates follow the same interval. Collection cadence is unchanged.";
 "collection.slider.rangeFormat" = "Range %d–%d s";
 "collection.note.targetCadence" = "The seconds below are target intervals while a collector has a consumer. Without one the collector pauses and does not poll at this rate.";
 "collection.note.idleFormat" = "Not sampling now; when used, reads every %d s.";

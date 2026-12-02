@@ -1651,7 +1651,7 @@
 "collection.preset.noChange" = "檔位沒有改變任何值。";
 "collection.group.interface" = "介面";
 "collection.row.uiRefresh" = "介面重新整理間隔";
-"collection.note.uiRefresh" = "只限制面板、選單列和 Dock 的重繪頻率，不改變採集頻率。";
+"collection.note.uiRefresh" = "只限制面板、選單列（圖示與選單列實例）和 Dock 的重繪頻率；選單列資料也按這個間隔更新，不改變採集頻率。";
 "collection.slider.rangeFormat" = "範圍 %d–%d 秒";
 "collection.note.targetCadence" = "這裡的秒數是採集器有使用方時的目標間隔；沒有使用方時採集器暫停，不按這個頻率輪詢。";
 "collection.note.idleFormat" = "目前未採集；有使用方時按 %d 秒/次採集";

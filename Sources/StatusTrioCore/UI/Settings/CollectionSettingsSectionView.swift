@@ -48,10 +48,13 @@ struct CollectionSettingsSectionView: View {
     var body: some View {
         SettingsPage {
             VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
+                // The UI refresh interval caps every visible surface, so it sits
+                // first: switching it changes what the frequency rows below can
+                // actually show.
+                interfaceGroup
                 presetGroup
                 hardwareGroup
                 systemGroup
-                interfaceGroup
                 appsGroup
                 onDemandGroup
                 historyGroup

@@ -2475,7 +2475,7 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "面板、菜单栏和 Dock 两次重绘之间的最小间隔；只限制渲染节奏，不改变采集频率。",
+      "description" : "面板、菜单栏（图标与菜单栏实例）与 Dock 两次重绘之间的最小间隔；菜单栏数据也按这个间隔更新，只限制渲染节奏，不改变采集频率。",
       "id" : "hardware.refresh.ui",
       "performanceImpact" : {
         "activation" : "periodic",
