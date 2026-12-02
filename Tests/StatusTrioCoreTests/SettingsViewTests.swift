@@ -62,16 +62,21 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testDefaultHeightFitsTheFullSidebarWithoutScrolling() {
-        // Four folders holding every page: one folder row each plus one page row
-        // per sidebar entry (App Icon carries four leaves). This is the worst
-        // case, with every folder expanded at the same time.
-        let folders = CGFloat(SettingsSidebarGroup.allCases.count)
-        let pages = CGFloat(SettingsSidebarGroup.allCases.flatMap(\.items).count)
+        // Worst case: every folder expanded. The panel/app group is pinned below
+        // the scrolling folders, with its own divider and padding.
+        let scrollingFolders = CGFloat(SettingsSidebarGroup.scrollingGroups.count)
+        let scrollingPages = CGFloat(SettingsSidebarGroup.scrollingGroups.flatMap(\.items).count)
+        let pinnedPages = CGFloat(SettingsSidebarGroup.pinnedGroup.items.count)
         let contentHeight = SettingsSidebarMetrics.topInset
-            + folders * SettingsSidebarMetrics.categoryRowHeight
-            + pages * SettingsSidebarMetrics.subtopicRowHeight
-            + (folders - 1) * SettingsSidebarMetrics.categoryGroupSpacing
+            + scrollingFolders * SettingsSidebarMetrics.categoryRowHeight
+            + scrollingPages * SettingsSidebarMetrics.subtopicRowHeight
+            + (scrollingFolders - 1) * SettingsSidebarMetrics.categoryGroupSpacing
             + 6 // scroll content bottom padding
+            + 1 // divider hairline
+            + 2 * SettingsSidebarMetrics.pinnedGroupVerticalPadding
+            + SettingsSidebarMetrics.categoryRowHeight
+            + pinnedPages * SettingsSidebarMetrics.subtopicRowHeight
+            + 2 // pinned bottom padding
         XCTAssertGreaterThanOrEqual(SettingsView.height, contentHeight)
     }
 
@@ -603,7 +608,7 @@ final class SettingsViewTests: XCTestCase {
             encoding: .utf8
         )
 
-        XCTAssertTrue(view.contains("SettingsSidebarGroup.allCases"))
+        XCTAssertTrue(view.contains("SettingsSidebarGroup.scrollingGroups"))
         XCTAssertTrue(view.contains("navigation.isExpanded(group)"))
         XCTAssertTrue(view.contains("navigation.select(item)"))
         XCTAssertTrue(view.contains("navigation.toggle(group)"))
@@ -749,8 +754,9 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertTrue((0.16...0.18).contains(SettingsSidebarMetrics.expandAnimationDuration))
     }
 
-    /// All four folders share one scroll region and the active page is revealed.
-    func testSidebarKeepsOneScrollRegionAndRevealsSelection() throws {
+    /// The functional folders scroll above a divider while the panel/app group
+    /// stays pinned at the bottom, and the active page is revealed.
+    func testSidebarScrollsFoldersAndPinsTheAppWideGroup() throws {
         let base = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -762,13 +768,14 @@ final class SettingsViewTests: XCTestCase {
             encoding: .utf8
         )
 
-        XCTAssertTrue(view.contains("SettingsSidebarGroup.allCases"))
+        XCTAssertTrue(view.contains("SettingsSidebarGroup.scrollingGroups"))
+        XCTAssertTrue(view.contains("SettingsSidebarGroup.pinnedGroup"))
         XCTAssertTrue(view.contains("groupBlock("))
         XCTAssertFalse(view.contains("scrollableSections"))
         XCTAssertFalse(view.contains("pinnedSections"))
-        XCTAssertFalse(
+        XCTAssertTrue(
             view.contains("separatorColor"),
-            "the folder list must not be split back into a pinned lower list"
+            "the pinned group keeps its hairline above it"
         )
         XCTAssertTrue(view.contains("ScrollViewReader"))
         XCTAssertTrue(view.contains("revealSelection"))

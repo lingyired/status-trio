@@ -21,7 +21,9 @@ final class SettingsNavigationModel: ObservableObject {
     init(
         selectedSection: SettingsView.Section = .appIcon,
         selectedSubtopic: SettingsSubtopic? = .appIconAppearance,
-        expandedGroups: Set<SettingsSidebarGroup> = [.iconAndMenuBar]
+        // The icon folder and the pinned panel/app group open first, so the
+        // pages the window has always shown immediately are visible at launch.
+        expandedGroups: Set<SettingsSidebarGroup> = [.iconAndMenuBar, .panelAndApp]
     ) {
         self.selectedSection = selectedSection
         self.selectedSubtopic = selectedSubtopic
@@ -49,12 +51,6 @@ final class SettingsNavigationModel: ObservableObject {
 
     func isSelected(_ item: SettingsSidebarItem) -> Bool {
         item == selectedItem
-    }
-
-    /// True when the folder is collapsed but still contains the current page, so
-    /// the row can keep showing where the detail column came from.
-    func containsSelectionButCollapsed(_ group: SettingsSidebarGroup) -> Bool {
-        selectedItem.group == group && !isExpanded(group)
     }
 
     func defaultSubtopic(for section: SettingsView.Section) -> SettingsSubtopic? {

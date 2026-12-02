@@ -195,15 +195,16 @@ struct SettingsView: View {
     private var sidebar: some View {
         VStack(spacing: 0) {
             // Breathing space below the traffic lights stays fixed; only the
-            // folder list below it scrolls.
+            // functional folder list below it scrolls.
             Color.clear.frame(height: SettingsSidebarMetrics.topInset)
 
-            // All four folders share one scroll region: no folder can be split
-            // away from the rest, and the current page is kept in view.
+            // The status/device/monitoring folders scroll so a long expanded
+            // folder can never clip the traffic-light header, and the current
+            // page is kept in view.
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: SettingsSidebarMetrics.categoryGroupSpacing) {
-                        ForEach(SettingsSidebarGroup.allCases) { group in
+                        ForEach(SettingsSidebarGroup.scrollingGroups) { group in
                             groupBlock(group)
                         }
                     }
@@ -216,6 +217,21 @@ struct SettingsView: View {
                 .onChange(of: navigation.selectedSection) { _ in revealSelection(proxy) }
                 .onChange(of: navigation.selectedSubtopic) { _ in revealSelection(proxy) }
             }
+
+            // Subtle system hairline between the scrolling folders and the
+            // pinned app-wide group.
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(height: 1 / max(NSScreen.main?.backingScaleFactor ?? 2, 1))
+                .opacity(0.6)
+                .padding(.horizontal, SettingsSidebarMetrics.groupSeparatorInset)
+
+            // The panel and app-wide pages stay pinned, so Settings and About
+            // never scroll out of reach.
+            groupBlock(SettingsSidebarGroup.pinnedGroup)
+                .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+                .padding(.vertical, SettingsSidebarMetrics.pinnedGroupVerticalPadding)
+                .padding(.bottom, 2)
         }
     }
 
@@ -235,10 +251,14 @@ struct SettingsView: View {
     }
 
     /// Scrolls the active page row into view without ever shifting it
-    /// horizontally. The row exists because selecting a page opens its folder.
+    /// horizontally. The row exists because selecting a page opens its folder;
+    /// the pinned group is always visible, so it never scrolls.
     private func revealSelection(_ proxy: ScrollViewProxy, animated: Bool = true) {
         let target = navigation.selectedItem
-        guard navigation.isExpanded(target.group) else { return }
+        guard
+            SettingsSidebarGroup.scrollingGroups.contains(target.group),
+            navigation.isExpanded(target.group)
+        else { return }
 
         if animated {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
@@ -259,9 +279,6 @@ struct SettingsView: View {
 
     private func groupRow(_ group: SettingsSidebarGroup) -> some View {
         let isExpanded = navigation.isExpanded(group)
-        // A collapsed folder keeps showing that it still owns the open page, so
-        // folding it away never looks like the page was lost.
-        let keepsCollapsedSelection = navigation.containsSelectionButCollapsed(group)
 
         return Button {
             toggleGroup(group)
@@ -276,7 +293,7 @@ struct SettingsView: View {
                 Text(group.title(localization))
                     .font(.system(
                         size: SettingsSidebarMetrics.categoryFontSize,
-                        weight: keepsCollapsedSelection ? .medium : .regular
+                        weight: .regular
                     ))
                     .foregroundStyle(Color.primary)
                     // Folder names ("Monitoring & Data", "Überwachung & Daten")
@@ -288,24 +305,15 @@ struct SettingsView: View {
 
                 Spacer(minLength: 8)
 
-                HStack(spacing: 6) {
-                    if keepsCollapsedSelection {
-                        Circle()
-                            .fill(Color.accentColor)
-                            .frame(width: 5, height: 5)
-                            .accessibilityHidden(true)
-                    }
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(
-                            size: SettingsSidebarMetrics.chevronPointSize,
-                            weight: .semibold
-                        ))
-                        .foregroundStyle(.secondary)
-                        // Rotate in lockstep with the expand animation rather
-                        // than swapping glyphs, so the arrow never jumps.
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                }
+                Image(systemName: "chevron.right")
+                    .font(.system(
+                        size: SettingsSidebarMetrics.chevronPointSize,
+                        weight: .semibold
+                    ))
+                    .foregroundStyle(.secondary)
+                    // Rotate in lockstep with the expand animation rather
+                    // than swapping glyphs, so the arrow never jumps.
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
             }
             .padding(.horizontal, SettingsSidebarMetrics.rowHorizontalPadding)
             .frame(minHeight: SettingsSidebarMetrics.categoryRowHeight)

@@ -16,6 +16,17 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Folders that scroll above the pinned app-wide group, in sidebar order.
+    static let scrollingGroups: [SettingsSidebarGroup] = [
+        .iconAndMenuBar,
+        .systemAndDevices,
+        .monitoringAndData,
+    ]
+
+    /// The panel and app-wide pages stay fixed at the bottom of the sidebar, as
+    /// they did before the folder rework, so About never scrolls out of reach.
+    static let pinnedGroup: SettingsSidebarGroup = .panelAndApp
+
     /// The pages shown under this folder, in sidebar order.
     var items: [SettingsSidebarItem] {
         switch self {

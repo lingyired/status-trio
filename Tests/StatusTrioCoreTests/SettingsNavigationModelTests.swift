@@ -8,7 +8,7 @@ final class SettingsNavigationModelTests: XCTestCase {
         XCTAssertEqual(model.selectedSection, .appIcon)
         XCTAssertEqual(model.selectedSubtopic, .appIconAppearance)
         XCTAssertEqual(model.selectedItem, .appIcon(.appIconAppearance))
-        XCTAssertEqual(model.expandedGroups, [.iconAndMenuBar])
+        XCTAssertEqual(model.expandedGroups, [.iconAndMenuBar, .panelAndApp])
     }
 
     // MARK: - Folder model
@@ -64,12 +64,16 @@ final class SettingsNavigationModelTests: XCTestCase {
         let model = SettingsNavigationModel()
         model.toggle(.systemAndDevices)
         model.toggle(.monitoringAndData)
-        XCTAssertEqual(model.expandedGroups, [.iconAndMenuBar, .systemAndDevices, .monitoringAndData])
+        XCTAssertEqual(
+            model.expandedGroups,
+            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData, .panelAndApp]
+        )
 
         model.toggle(.systemAndDevices)
         XCTAssertFalse(model.isExpanded(.systemAndDevices))
         XCTAssertTrue(model.isExpanded(.iconAndMenuBar))
         XCTAssertTrue(model.isExpanded(.monitoringAndData), "other folders stay open")
+        XCTAssertTrue(model.isExpanded(.panelAndApp), "the pinned group stays open")
     }
 
     func testCollapsingAFolderKeepsTheCurrentPage() {
@@ -81,11 +85,20 @@ final class SettingsNavigationModelTests: XCTestCase {
         XCTAssertEqual(model.selectedSection, .battery)
         XCTAssertNil(model.selectedSubtopic)
         XCTAssertFalse(model.isExpanded(.systemAndDevices))
-        XCTAssertTrue(
-            model.containsSelectionButCollapsed(.systemAndDevices),
-            "the collapsed folder row must keep showing that it owns the page"
+        XCTAssertEqual(model.selectedItem, .page(.battery))
+    }
+
+    func testPinnedGroupHoldsThePanelAndAppPages() {
+        XCTAssertEqual(
+            SettingsSidebarGroup.scrollingGroups + [SettingsSidebarGroup.pinnedGroup],
+            SettingsSidebarGroup.allCases,
+            "every folder is either scrollable or pinned, never both"
         )
-        XCTAssertFalse(model.containsSelectionButCollapsed(.iconAndMenuBar))
+        XCTAssertEqual(SettingsSidebarGroup.pinnedGroup, .panelAndApp)
+        XCTAssertEqual(
+            SettingsSidebarGroup.pinnedGroup.items.map(\.section),
+            [.popover, .general, .about]
+        )
     }
 
     // MARK: - Selecting pages
