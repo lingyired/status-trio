@@ -53,6 +53,13 @@ final class MenuBarInstancesRuntime: NSObject {
     private var isDisplayAsleep = false
     private var lastAsleepRenderAt: Date?
     private static let asleepRenderInterval: TimeInterval = 60
+    /// Floor for data-driven menu-bar redraws. The user's "界面刷新间隔" already
+    /// throttles hardware values; this extends the same promise to every source
+    /// (status snapshot, power samples, settings) so a panel open cannot repaint
+    /// the whole bar ahead of that cadence. One trailing render keeps the last
+    /// value visible even when a burst is deferred.
+    private var lastRenderAt: Date?
+    private var trailingRenderTask: Task<Void, Never>?
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
     private var templatePresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
@@ -123,7 +130,9 @@ final class MenuBarInstancesRuntime: NSObject {
             .sink { [weak self] config in self?.apply(config) }
             .store(in: &cancellables)
 
-        store.hardwareMetrics.observable.displayPublisher
+        // Read every sample and gate the redraw here instead of on the hardware
+        // display throttle: stacking both would double the configured interval.
+        store.hardwareMetrics.observable.snapshotPublisher
             .sink { [weak self] hardware in
                 self?.diskCapacityCache.record(hardware)
                 self?.latestHardware = hardware
@@ -257,7 +266,8 @@ final class MenuBarInstancesRuntime: NSObject {
     // MARK: - Rendering
 
     /// Coalesce bursts from the hardware, status and power publishers into one
-    /// render pass per run loop.
+    /// render pass per run loop, then hold every pass to the user's UI refresh
+    /// interval. A trailing pass makes sure the newest sample is never dropped.
     private func scheduleRender() {
         if isDisplayAsleep {
             let now = Date()
@@ -268,6 +278,12 @@ final class MenuBarInstancesRuntime: NSObject {
             lastAsleepRenderAt = now
         }
         guard !renderScheduled else { return }
+        let interval = TimeInterval(settings.hardwareUIRefreshIntervalSeconds)
+        let elapsed = lastRenderAt.map { Date().timeIntervalSince($0) } ?? .greatestFiniteMagnitude
+        guard elapsed >= interval else {
+            scheduleTrailingRender(after: interval - elapsed)
+            return
+        }
         renderScheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -276,8 +292,25 @@ final class MenuBarInstancesRuntime: NSObject {
         }
     }
 
+    /// Keeps the latest data visible even when a burst lands inside the floor.
+    /// Re-entering `scheduleRender` re-checks the asleep cap and the interval.
+    private func scheduleTrailingRender(after delay: TimeInterval) {
+        guard trailingRenderTask == nil else { return }
+        trailingRenderTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(max(0, delay)))
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.trailingRenderTask = nil
+            self.scheduleRender()
+        }
+    }
+
     private func renderAll() {
         guard items != nil else { return }
+        lastRenderAt = Date()
         for instance in configuration.instances where instance.hasVisibleContent && instance.isEnabled {
             guard let item = items.item(for: instance.id) else { continue }
             // The menu bar's own appearance can differ from the app's (a
@@ -357,6 +390,8 @@ final class MenuBarInstancesRuntime: NSObject {
 
 
     func stop() {
+        trailingRenderTask?.cancel()
+        trailingRenderTask = nil
         cancelableRemoveAll()
         footprintCache.removeAll(keepingCapacity: false)
         for presenter in systemLayerPresenters.values { presenter.clear() }

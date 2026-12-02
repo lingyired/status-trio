@@ -699,7 +699,10 @@ final class AppEnvironment {
             highPowerModes: store.highPowerMode.$isHighPowerMode
                 .removeDuplicates()
                 .eraseToAnyPublisher(),
-            hardwareMetrics: store.hardwareMetrics.observable.displayPublisher,
+            // The controller's own coalescer applies the UI refresh interval to
+            // the static icon, so subscribe to every sample here; stacking the
+            // hardware display throttle would double the interval.
+            hardwareMetrics: store.hardwareMetrics.observable.snapshotPublisher,
             resolveInputs: { [store, settings, hardwareRingTracker] snapshot in
                 var inputs = IconPresentationResourceResolver.inputs(
                     snapshot: snapshot,
