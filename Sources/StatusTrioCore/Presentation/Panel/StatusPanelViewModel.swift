@@ -1689,20 +1689,26 @@ final class StatusPanelViewModel: ObservableObject {
 
     private func isRouteAvailable(_ route: StatusPanelRoute) -> Bool {
         let sections = settings.visiblePopupSections
+        // A menu-bar instance's click action is a deliberate deep link: the
+        // page it opened must survive the popover's data refreshes even when
+        // the matching summary module is hidden. `show*Page(fromMenuBarInstance:)`
+        // already accepts that entry; this keeps the open route consistent with
+        // it. Data availability (battery present, wired connected) still applies.
+        let instanceDeepLink = isInstanceDetailOnly && self.route == route
         switch route {
         case .summary:
             return true
         case .battery:
-            return sections.contains(.battery) && canOpenBatteryPage
+            return (instanceDeepLink || sections.contains(.battery)) && canOpenBatteryPage
         case .wifi:
-            return sections.contains(.network)
+            return instanceDeepLink || sections.contains(.network)
         case .ethernet:
-            return sections.contains(.network)
+            return (instanceDeepLink || sections.contains(.network))
                 && store.popupSnapshot.connection == .ethernet
         case .inputSource:
-            return sections.contains(.inputSource)
+            return instanceDeepLink || sections.contains(.inputSource)
         case .hardwareDetail:
-            return sections.contains(.hardwareMonitor)
+            return instanceDeepLink || sections.contains(.hardwareMonitor)
         }
     }
 
