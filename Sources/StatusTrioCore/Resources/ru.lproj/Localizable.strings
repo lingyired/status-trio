@@ -514,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "Классический материал";
 "settings.panel.background.style.solid" = "Сплошной цвет";
 "settings.panel.background.style.liquidGlassUnavailable" = "Liquid Glass требует macOS 26 или новее.";
+"settings.panel.levelSlider.group" = "Вид ползунков";
 "settings.panel.levelSliderColor" = "Цвет ползунка";
 "settings.panel.levelSliderColor.description" = "Громкость, вывод, яркость и др.";
 "settings.panel.levelSliderColor.white" = "Белый";

@@ -809,11 +809,13 @@ final class SettingsViewTests: XCTestCase {
 
         let background = try XCTUnwrap(body.range(of: "backgroundStyleGroup"))
         let items = try XCTUnwrap(body.range(of: "popupOrderGroup"))
+        let sliders = try XCTUnwrap(body.range(of: "levelSliderGroup"))
         let scroll = try XCTUnwrap(body.range(of: "scrollDirectionGroup"))
         let behavior = try XCTUnwrap(body.range(of: "openBehaviorGroup"))
 
         XCTAssertLessThan(background.lowerBound, items.lowerBound)
-        XCTAssertLessThan(items.lowerBound, scroll.lowerBound)
+        XCTAssertLessThan(items.lowerBound, sliders.lowerBound)
+        XCTAssertLessThan(sliders.lowerBound, scroll.lowerBound)
         XCTAssertLessThan(scroll.lowerBound, behavior.lowerBound)
     }
 

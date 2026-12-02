@@ -513,6 +513,7 @@
 "settings.panel.background.style.classicMaterial" = "Classic Material";
 "settings.panel.background.style.solid" = "Solid Color";
 "settings.panel.background.style.liquidGlassUnavailable" = "Liquid Glass requires macOS 26 or later.";
+"settings.panel.levelSlider.group" = "Slider Appearance";
 "settings.panel.levelSliderColor" = "Slider Color";
 "settings.panel.levelSliderColor.description" = "Volume, output, brightness and more";
 "settings.panel.levelSliderColor.white" = "White";

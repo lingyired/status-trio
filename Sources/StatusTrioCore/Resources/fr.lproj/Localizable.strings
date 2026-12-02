@@ -514,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "Matériau classique";
 "settings.panel.background.style.solid" = "Couleur unie";
 "settings.panel.background.style.liquidGlassUnavailable" = "Liquid Glass nécessite macOS 26 ou ultérieur.";
+"settings.panel.levelSlider.group" = "Apparence des curseurs";
 "settings.panel.levelSliderColor" = "Couleur du curseur";
 "settings.panel.levelSliderColor.description" = "Volume, sortie, luminosité, etc.";
 "settings.panel.levelSliderColor.white" = "Blanc";

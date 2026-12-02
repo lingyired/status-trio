@@ -514,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "클래식 소재";
 "settings.panel.background.style.solid" = "단색";
 "settings.panel.background.style.liquidGlassUnavailable" = "리퀴드 글래스는 macOS 26 이상이 필요합니다.";
+"settings.panel.levelSlider.group" = "슬라이더 모양";
 "settings.panel.levelSliderColor" = "슬라이더 색상";
 "settings.panel.levelSliderColor.description" = "볼륨, 출력, 밝기 등";
 "settings.panel.levelSliderColor.white" = "흰색";

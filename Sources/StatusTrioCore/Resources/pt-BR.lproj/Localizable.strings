@@ -514,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "Material clássico";
 "settings.panel.background.style.solid" = "Cor sólida";
 "settings.panel.background.style.liquidGlassUnavailable" = "Liquid Glass requer macOS 26 ou posterior.";
+"settings.panel.levelSlider.group" = "Aparência dos controles";
 "settings.panel.levelSliderColor" = "Cor do controle";
 "settings.panel.levelSliderColor.description" = "Volume, saída, brilho, etc.";
 "settings.panel.levelSliderColor.white" = "Branco";

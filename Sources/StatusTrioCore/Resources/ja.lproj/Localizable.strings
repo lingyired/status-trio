@@ -514,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "クラシックマテリアル";
 "settings.panel.background.style.solid" = "単色";
 "settings.panel.background.style.liquidGlassUnavailable" = "リキッドグラスには macOS 26 以降が必要です。";
+"settings.panel.levelSlider.group" = "スライダーの外観";
 "settings.panel.levelSliderColor" = "スライダーの色";
 "settings.panel.levelSliderColor.description" = "音量・出力・明るさなど";
 "settings.panel.levelSliderColor.white" = "ホワイト";

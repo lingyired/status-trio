@@ -589,6 +589,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsPanelBackgroundStyleClassicMaterial = "settings.panel.background.style.classicMaterial"
     case settingsPanelBackgroundStyleSolid = "settings.panel.background.style.solid"
     case settingsPanelBackgroundStyleLiquidGlassUnavailable = "settings.panel.background.style.liquidGlassUnavailable"
+    case settingsPanelLevelSliderGroup = "settings.panel.levelSlider.group"
     case settingsPanelLevelSliderColor = "settings.panel.levelSliderColor"
     case settingsPanelLevelSliderColorDescription = "settings.panel.levelSliderColor.description"
     case settingsPanelLevelSliderColorWhite = "settings.panel.levelSliderColor.white"

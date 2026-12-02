@@ -514,6 +514,7 @@
 "settings.panel.background.style.classicMaterial" = "Klassisches Material";
 "settings.panel.background.style.solid" = "Einfarbig";
 "settings.panel.background.style.liquidGlassUnavailable" = "Liquid Glass erfordert macOS 26 oder neuer.";
+"settings.panel.levelSlider.group" = "Reglerdarstellung";
 "settings.panel.levelSliderColor" = "Reglerfarbe";
 "settings.panel.levelSliderColor.description" = "Lautstärke, Ausgabe, Helligkeit u. a.";
 "settings.panel.levelSliderColor.white" = "Weiß";
