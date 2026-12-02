@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "Avvia il salvaschermo di sistema.";
 "quickActions.tile.helpMomentary" = "Il clic sinistro esegue subito.";
 "quickActions.tile.momentary" = "Clic per eseguire";
-"settings.battery.powerModeButtons" = "Mostra i pulsanti modalità energia nella riga batteria";
-"settings.battery.powerModeButtons.description" = "Mostra le scorciatoie Basso/Alto consumo accanto alla batteria; se nascoste restano nelle Azioni rapide.";
+"settings.battery.powerModeButtons" = "Modalità energia";
+"settings.battery.powerModeButtons.description" = "Mostra i pulsanti Modalità risparmio energia e Modalità prestazioni elevate accanto alla batteria; se nascosti restano nelle Azioni rapide.";

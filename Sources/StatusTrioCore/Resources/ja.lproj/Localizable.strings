@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "システムのスクリーンセーバーを起動します。";
 "quickActions.tile.helpMomentary" = "左クリックですぐに実行します。";
 "quickActions.tile.momentary" = "クリックで実行";
-"settings.battery.powerModeButtons" = "バッテリー行に電源モードボタンを表示";
-"settings.battery.powerModeButtons.description" = "バッテリーの横に低電力/高電力のショートカットを表示します。非表示でもクイック操作から同じ動作を使えます。";
+"settings.battery.powerModeButtons" = "電源モード";
+"settings.battery.powerModeButtons.description" = "バッテリー行に低電力モードと高電力モードのボタンを表示します。非表示でもクイック操作から同じ動作を使えます。";

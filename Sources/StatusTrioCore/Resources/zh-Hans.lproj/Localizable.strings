@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "启动系统屏幕保护程序。";
 "quickActions.tile.helpMomentary" = "左键立即执行。";
 "quickActions.tile.momentary" = "点按执行";
-"settings.battery.powerModeButtons" = "在电池行显示电量模式按钮";
-"settings.battery.powerModeButtons.description" = "在电池摘要行显示低电量/高电量快捷按钮；关闭后仍可在快捷操作里使用相同动作。";
+"settings.battery.powerModeButtons" = "电量模式";
+"settings.battery.powerModeButtons.description" = "在电池行显示低电量模式和高电量模式的按钮；关闭后仍可在快捷操作里使用相同动作。";

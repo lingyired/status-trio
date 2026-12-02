@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "Startet den System-Bildschirmschoner.";
 "quickActions.tile.helpMomentary" = "Linksklick führt sofort aus.";
 "quickActions.tile.momentary" = "Klicken zum Ausführen";
-"settings.battery.powerModeButtons" = "Energiemodus-Tasten in der Batteriezeile anzeigen";
-"settings.battery.powerModeButtons.description" = "Zeigt Schnellzugriffe für Niedrigen/Hohen Energiemodus neben der Batterie; bei Ausblendung bleiben sie in den Schnellaktionen.";
+"settings.battery.powerModeButtons" = "Energiemodi";
+"settings.battery.powerModeButtons.description" = "Zeigt Tasten für den Niedrigen und Hohen Energiemodus neben der Batterie; bei Ausblendung bleiben sie in den Schnellaktionen.";

@@ -23,7 +23,7 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 | `screenSaver` | 屏幕保护 | 一次性命令 | `SessionActionController.isScreenSaverAvailable` | 打开系统 `ScreenSaverEngine.app` | 无 |
 
 低电量 / 高电量同时出现在两处：电池摘要行（可在 设置 › 电池 › 电量模式 关闭
-「在电池行显示电量模式按钮」，关闭后快捷操作里仍可用）和快捷操作网格。它们是同一个系统开关的两个互斥状态，但 UI 上保持两个独立按钮：
+「电量模式」，关闭后快捷操作里仍可用）和快捷操作网格。它们是同一个系统开关的两个互斥状态，但 UI 上保持两个独立按钮：
 点击一个会立即压制另一个的高亮，等 helper 回读后两者收敛到同一状态；再次点击
 已经选中的模式回到 Automatic。不提供第三个「自动」按钮。
 

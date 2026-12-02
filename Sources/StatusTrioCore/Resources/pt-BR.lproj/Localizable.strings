@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "Inicia o protetor de tela do sistema.";
 "quickActions.tile.helpMomentary" = "Clique esquerdo executa na hora.";
 "quickActions.tile.momentary" = "Clique para executar";
-"settings.battery.powerModeButtons" = "Mostrar botões de modo de energia na linha da bateria";
-"settings.battery.powerModeButtons.description" = "Mostra os atalhos de Baixo/Alto consumo ao lado da bateria; se ocultados, continuam nas Ações rápidas.";
+"settings.battery.powerModeButtons" = "Modos de energia";
+"settings.battery.powerModeButtons.description" = "Mostra os botões Modo de baixo consumo e Modo de alto desempenho ao lado da bateria; se ocultados, continuam nas Ações rápidas.";

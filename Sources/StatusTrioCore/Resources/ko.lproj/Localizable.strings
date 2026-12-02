@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "시스템 화면 보호기를 시작합니다.";
 "quickActions.tile.helpMomentary" = "왼쪽 클릭으로 즉시 실행합니다.";
 "quickActions.tile.momentary" = "클릭하여 실행";
-"settings.battery.powerModeButtons" = "배터리 행에 전원 모드 버튼 표시";
-"settings.battery.powerModeButtons.description" = "배터리 옆에 저전력/고전력 바로가기를 표시합니다. 숨겨도 빠른 작업에서 같은 동작을 사용할 수 있습니다.";
+"settings.battery.powerModeButtons" = "전원 모드";
+"settings.battery.powerModeButtons.description" = "배터리 행에 저전력 모드와 고전력 모드 버튼을 표시합니다. 숨겨도 빠른 작업에서 같은 동작을 사용할 수 있습니다.";

@@ -697,7 +697,7 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
-        pref("battery.powerModeButtons.enabled", "在电池行显示电量模式按钮", "battery", .boolean, "在电池摘要行显示低电量/高电量快捷按钮；关闭后仍可在快捷操作中使用相同动作。") { d in
+        pref("battery.powerModeButtons.enabled", "电量模式", "battery", .boolean, "在电池摘要行显示低电量模式和高电量模式的按钮；关闭后仍可在快捷操作中使用相同动作。") { d in
             d.uiPath = "设置 › 电池 › 电量模式"
             d.storageKey = "showsBatteryPowerModeButtons"
             d.accessPolicy = .profileSafe

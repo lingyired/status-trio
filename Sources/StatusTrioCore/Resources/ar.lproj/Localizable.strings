@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "يشغّل شاشة التوقف في النظام.";
 "quickActions.tile.helpMomentary" = "النقر الأيسر ينفّذ فورًا.";
 "quickActions.tile.momentary" = "انقر للتنفيذ";
-"settings.battery.powerModeButtons" = "إظهار أزرار وضع الطاقة في صف البطارية";
-"settings.battery.powerModeButtons.description" = "إظهار اختصارات الطاقة المنخفضة/العالية بجانب البطارية؛ عند إخفائها تبقى في الإجراءات السريعة.";
+"settings.battery.powerModeButtons" = "أوضاع الطاقة";
+"settings.battery.powerModeButtons.description" = "إظهار زرّي وضع الطاقة المنخفضة ووضع الطاقة العالية بجانب البطارية؛ عند إخفائهما يبقيان في الإجراءات السريعة.";

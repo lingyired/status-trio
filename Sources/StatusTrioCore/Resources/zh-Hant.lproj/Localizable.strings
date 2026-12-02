@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "啟動系統螢幕保護程式。";
 "quickActions.tile.helpMomentary" = "左鍵立即執行。";
 "quickActions.tile.momentary" = "點按執行";
-"settings.battery.powerModeButtons" = "在電池列顯示電量模式按鈕";
-"settings.battery.powerModeButtons.description" = "在電池摘要列顯示低電量/高電量快捷按鈕；關閉後仍可在快捷操作裡使用相同動作。";
+"settings.battery.powerModeButtons" = "電量模式";
+"settings.battery.powerModeButtons.description" = "在電池列顯示低電量模式和高電量模式的按鈕；關閉後仍可在快捷操作裡使用相同動作。";

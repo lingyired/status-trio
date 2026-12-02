@@ -277,15 +277,6 @@ struct BatterySectionView: View {
             )
             .disabled(!helper.isAvailable)
 
-            SettingsDivider()
-            SettingsToggleRow(
-                symbol: "switch.2",
-                tint: .teal,
-                title: localization.string(.settingsBatteryPowerModeButtons),
-                subtitle: localization.string(.settingsBatteryPowerModeButtonsDescription),
-                isOn: $store.showsBatteryPowerModeButtons
-            )
-
             // Native approval and verified helper access can differ. Keep the
             // pane accessible; only warn when approval is pending and access
             // is unverified.
@@ -335,6 +326,15 @@ struct BatterySectionView: View {
                 .padding(.horizontal, SettingsMetrics.rowPaddingH)
                 .padding(.bottom, 6)
             }
+
+            SettingsDivider()
+            SettingsToggleRow(
+                symbol: "switch.2",
+                tint: .teal,
+                title: localization.string(.settingsBatteryPowerModeButtons),
+                subtitle: localization.string(.settingsBatteryPowerModeButtonsDescription),
+                isOn: $store.showsBatteryPowerModeButtons
+            )
 
             // #246: the automation needs the helper-backed switch, so it stays
             // visible only while the helper can run, and disabled until the

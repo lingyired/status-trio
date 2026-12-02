@@ -1726,5 +1726,5 @@
 "quickActions.action.screenSaver.description" = "Inicia el salvapantallas del sistema.";
 "quickActions.tile.helpMomentary" = "El clic izquierdo ejecuta de inmediato.";
 "quickActions.tile.momentary" = "Clic para ejecutar";
-"settings.battery.powerModeButtons" = "Mostrar botones de modo de energía en la fila de batería";
-"settings.battery.powerModeButtons.description" = "Muestra los accesos de Bajo/Alto consumo junto a la batería; al ocultarlos siguen en Acciones rápidas.";
+"settings.battery.powerModeButtons" = "Modos de energía";
+"settings.battery.powerModeButtons.description" = "Muestra los botones Modo de bajo consumo y Modo de alto consumo junto a la batería; al ocultarlos siguen en Acciones rápidas.";
