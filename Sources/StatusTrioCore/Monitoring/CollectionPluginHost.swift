@@ -6,6 +6,14 @@ protocol CollectionPluginPackageVerifying: Sendable {
 }
 
 struct SystemCollectionPluginPackageVerifier: CollectionPluginPackageVerifying {
+    /// A valid-but-unsigned check is not a boundary: `SecStaticCodeCheckValidity`
+    /// with no requirement accepts any intact signature, including ad-hoc.
+    /// Plugins must chain to an Apple-issued signing identity (Developer ID
+    /// included) before they may run. When external plugin distribution
+    /// becomes real, tighten this further by anchoring the distribution
+    /// TeamID instead of any Apple-rooted identity.
+    static let requirement = "anchor apple generic"
+
     func verify(_ executableURL: URL) throws {
         var staticCode: SecStaticCode?
         let createStatus = SecStaticCodeCreateWithPath(
@@ -15,7 +23,15 @@ struct SystemCollectionPluginPackageVerifier: CollectionPluginPackageVerifying {
         guard createStatus == errSecSuccess, let staticCode else {
             throw CollectionPluginHostError.invalidSignature
         }
-        let status = SecStaticCodeCheckValidity(staticCode, [], nil)
+        var requirement: SecRequirement?
+        let requirementStatus = SecRequirementCreateWithString(
+            Self.requirement as CFString,
+            [],
+            &requirement)
+        guard requirementStatus == errSecSuccess, let requirement else {
+            throw CollectionPluginHostError.invalidSignature
+        }
+        let status = SecStaticCodeCheckValidity(staticCode, [], requirement)
         guard status == errSecSuccess else {
             throw CollectionPluginHostError.invalidSignature
         }

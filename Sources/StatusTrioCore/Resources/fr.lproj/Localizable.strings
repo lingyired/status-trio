@@ -1524,6 +1524,7 @@
 "menubar.editor.importInvalidFiles" = "Les fichiers sélectionnés ne contiennent aucune instance importable.";
 "menubar.editor.importSummary" = "Importation terminée";
 "menubar.editor.importSummaryDetail" = "%d instances importées ; %d fichiers en échec ; %d ignorées à cause de la limite.";
+"menubar.editor.importUnreadableEntries" = "%d entrées illisibles ont été ignorées (elles peuvent provenir d'une version plus récente de l'app).";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";

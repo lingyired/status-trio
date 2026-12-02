@@ -1,5 +1,20 @@
 import AppKit
 
+/// Removes AppKit's persisted status-item state for a deleted instance. The
+/// autosave entries are keyed by the item's autosave name in undocumented
+/// spellings ("NSStatusItem Preferred Position <name>", visible-item variants),
+/// so purge every defaults key containing the name instead of guessing the
+/// exact format; deleting an instance must not leave stale entries behind
+/// forever, and its UUID name is never reused.
+enum MenuBarInstanceAutosaveCleaner {
+    static func purge(instanceID: UUID, defaults: UserDefaults) {
+        let marker = "statusTrio.menuBarInstance.\(instanceID.uuidString)"
+        for (key, _) in defaults.dictionaryRepresentation() where key.contains(marker) {
+            defaults.removeObject(forKey: key)
+        }
+    }
+}
+
 /// Abstraction over a single status item so the controller can be unit-tested
 /// without a live menu bar.
 @MainActor
@@ -31,14 +46,27 @@ struct MenuBarRenderState {
 final class MenuBarInstancesController {
     private let statusBar: MenuBarStatusBarProviding
     private let onUserRemoved: (UUID) -> Void
+    private let purgeAutosaveState: (UUID) -> Void
     private var items: [UUID: MenuBarStatusItemHandle] = [:]
     private var lastVisible: [UUID: Bool] = [:]
     private var enabled: [UUID: Bool] = [:]
+    /// Last image object handed to each status item. AppKit may copy the image
+    /// when assigning it, so reading `button.image` back cannot prove the
+    /// content is unchanged. Holding the object also prevents an address reuse
+    /// from looking like the same image. Repeated renders of a cached footprint
+    /// skip the status-item image write and the menu-bar replicant redraw it
+    /// triggers.
+    private var lastImages: [UUID: NSImage] = [:]
     private var tracker = MenuBarInstanceVisibilityTracker()
 
-    init(statusBar: MenuBarStatusBarProviding, onUserRemoved: @escaping (UUID) -> Void) {
+    init(
+        statusBar: MenuBarStatusBarProviding,
+        onUserRemoved: @escaping (UUID) -> Void,
+        purgeAutosaveState: @escaping (UUID) -> Void = { _ in }
+    ) {
         self.statusBar = statusBar
         self.onUserRemoved = onUserRemoved
+        self.purgeAutosaveState = purgeAutosaveState
     }
 
     var itemIDs: [UUID] { Array(items.keys) }
@@ -48,11 +76,20 @@ final class MenuBarInstancesController {
     func sync(_ configuration: MenuBarInstancesConfiguration) {
         let displayable = configuration.instances.filter { $0.hasVisibleContent }
         let keep = Set(displayable.map(\.id))
+        // An instance that merely lost its content stays in the configuration;
+        // only a truly deleted id may lose its saved menu-bar position.
+        let existing = Set(configuration.instances.map(\.id))
+        var purged: [UUID] = []
         for id in items.keys where !keep.contains(id) {
             items[id] = nil
             lastVisible[id] = nil
             enabled[id] = nil
+            lastImages[id] = nil
+            if !existing.contains(id) {
+                purged.append(id)
+            }
         }
+        purged.forEach(purgeAutosaveState)
         for instance in displayable {
             let handle: MenuBarStatusItemHandle
             if let existing = items[instance.id] {
@@ -77,8 +114,9 @@ final class MenuBarInstancesController {
         if abs(handle.length - renderState.width) > 0.5 {
             handle.length = renderState.width
         }
-        if let image = renderState.image {
+        if let image = renderState.image, lastImages[id] !== image {
             handle.image = image
+            lastImages[id] = image
         }
     }
 
@@ -97,16 +135,18 @@ final class MenuBarInstancesController {
         }
     }
 
+    /// Stops showing every item without purging autosave state: the instances
+    /// still exist and must keep their saved positions across restarts.
     func removeAll() {
-        for (id, handle) in items {
+        for (_, handle) in items {
             tracker.setSelfInitiated(true)
             handle.isVisible = false
             tracker.setSelfInitiated(false)
-            _ = id
         }
         items.removeAll()
         lastVisible.removeAll()
         enabled.removeAll()
+        lastImages.removeAll()
     }
 
     private func setVisible(_ handle: MenuBarStatusItemHandle, _ visible: Bool, id: UUID) {

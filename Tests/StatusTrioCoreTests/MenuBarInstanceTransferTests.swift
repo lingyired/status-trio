@@ -101,4 +101,38 @@ final class MenuBarInstanceTransferTests: XCTestCase {
     func testRejectsMalformedData() {
         XCTAssertThrowsError(try MenuBarInstanceTransfer.decode(Data("not json".utf8)))
     }
+
+    func testLenientBatchSkipsUnreadableInstances() throws {
+        let good = MenuBarInstance(name: "CPU", top: MenuBarLine(elements: [MenuBarElement(content: .metric(.cpuUsage))]))
+        let badJSON = """
+        {"name":"Broken","layoutMode":"tripleLine"}
+        """
+        let goodData = String(decoding: try JSONEncoder().encode(good), as: UTF8.self)
+        let raw = """
+        {"format":"\(MenuBarInstancesDocument.formatIdentifier)","version":1,
+        "instances":[\(goodData),\(badJSON)]}
+        """
+        let result = try MenuBarInstanceTransfer.decodeAllLenient(Data(raw.utf8))
+        XCTAssertEqual(result.instances.count, 1)
+        XCTAssertEqual(result.instances.first?.name, "CPU")
+        XCTAssertEqual(result.skipped, 1)
+    }
+
+    func testLenientBatchKeepsStrictSingleInstanceForm() throws {
+        let original = makeInstance()
+        let data = try MenuBarInstanceTransfer.encode(original)
+        let result = try MenuBarInstanceTransfer.decodeAllLenient(data)
+        XCTAssertEqual(result.instances.count, 1)
+        XCTAssertEqual(result.skipped, 0)
+        XCTAssertEqual(result.instances.first?.name, original.name)
+    }
+
+    func testLenientBareArraySkipsUnreadableInstances() throws {
+        let good = MenuBarInstance(name: "CPU")
+        let goodData = String(decoding: try JSONEncoder().encode(good), as: UTF8.self)
+        let raw = "[\(goodData),{\"name\":\"Broken\",\"layoutMode\":\"tripleLine\"}]"
+        let result = try MenuBarInstanceTransfer.decodeAllLenient(Data(raw.utf8))
+        XCTAssertEqual(result.instances.map(\.name), ["CPU"])
+        XCTAssertEqual(result.skipped, 1)
+    }
 }

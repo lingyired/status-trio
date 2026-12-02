@@ -390,10 +390,13 @@ struct MenuBarInstancesSectionView: View {
 
         var decoded: [MenuBarInstance] = []
         var failures = 0
+        var unreadable = 0
         for url in panel.urls {
             do {
                 let data = try Data(contentsOf: url)
-                decoded.append(contentsOf: try MenuBarInstanceTransfer.decodeAll(data))
+                let result = try MenuBarInstanceTransfer.decodeAllLenient(data)
+                decoded.append(contentsOf: result.instances)
+                unreadable += result.skipped
             } catch {
                 failures += 1
             }
@@ -425,15 +428,22 @@ struct MenuBarInstancesSectionView: View {
         }
         if let lastImportedID { selectedID = lastImportedID }
 
-        if failures > 0 || skipped > 0 {
+        if failures > 0 || skipped > 0 || unreadable > 0 {
             let alert = NSAlert()
             alert.messageText = L(.menuBarEditorImportSummary)
-            alert.informativeText = String(
+            var detail = String(
                 format: L(.menuBarEditorImportSummaryDetail),
                 accepted.count,
                 failures,
                 skipped
             )
+            if unreadable > 0 {
+                detail += "\n" + String(
+                    format: L(.menuBarEditorImportUnreadableEntries),
+                    unreadable
+                )
+            }
+            alert.informativeText = detail
             alert.alertStyle = .informational
             alert.runModal()
         }

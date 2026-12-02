@@ -10,7 +10,12 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         var isVisible = true
         var autosaveName: String?
         var hasRemovalBehavior = false
-        var image: NSImage?
+        var image: NSImage? {
+            didSet {
+                if image !== oldValue { imageAssignmentCount += 1 }
+            }
+        }
+        private(set) var imageAssignmentCount = 0
         var button: NSStatusBarButton? { nil }
         var onVisibilityChange: ((Bool) -> Void)?
     }
@@ -68,6 +73,21 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         XCTAssertEqual(controller.item(for: a.id)?.length, 57)
     }
 
+    func testRepeatedStableFootprintDoesNotReassignStatusItemImage() throws {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        let footprint = NSImage(size: NSSize(width: 57, height: 24))
+        controller.update(id: a.id, renderState: MenuBarRenderState(image: footprint, width: 57))
+        let handle = try XCTUnwrap(controller.item(for: a.id) as? FakeHandle)
+        XCTAssertEqual(handle.imageAssignmentCount, 1)
+
+        // Content updates keep the same footprint object; reassigning it would
+        // make AppKit redraw its menu-bar replicant snapshot for no visual gain.
+        controller.update(id: a.id, renderState: MenuBarRenderState(image: footprint, width: 57))
+        XCTAssertEqual(handle.imageAssignmentCount, 1)
+    }
+
     func testDisableOnlyHidesNotRemoves() {
         let (controller, _) = makeController()
         let a = instance(.cpuUsage, enabled: true)
@@ -105,5 +125,57 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         controller.sync(MenuBarInstancesConfiguration(instances: [b]))
         XCTAssertFalse(controller.itemIDs.contains(a.id))
         XCTAssertTrue(controller.itemIDs.contains(b.id))
+    }
+
+    func testDeletingInstancePurgesAutosaveState() {
+        let bar = FakeBar()
+        var purged: [UUID] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in },
+            purgeAutosaveState: { purged.append($0) }
+        )
+        let a = instance(.cpuUsage)
+        let b = instance(.gpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a, b]))
+        controller.sync(MenuBarInstancesConfiguration(instances: [b]))
+        XCTAssertEqual(purged, [a.id])
+    }
+
+    func testEmptiedInstanceKeepsAutosaveState() {
+        let bar = FakeBar()
+        var purged: [UUID] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in },
+            purgeAutosaveState: { purged.append($0) }
+        )
+        var a = instance(.cpuUsage)
+        a.top = nil
+        a.bottom = nil
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        // Still configured, just not displayable: the saved position must
+        // survive so refilling the lines restores the item where it was.
+        XCTAssertTrue(purged.isEmpty)
+    }
+
+    func testAutosaveCleanerRemovesMarkerKeysOnly() {
+        let suite = "menubar.autosave.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let id = UUID()
+        let marker = "statusTrio.menuBarInstance.\(id.uuidString)"
+        let otherKey = "NSStatusItem Preferred Position statusTrio.menuBarInstance.\(UUID().uuidString)"
+        defaults.set(120.0, forKey: "NSStatusItem Preferred Position \(marker)")
+        defaults.set(true, forKey: "NSStatusItem VisibleCC Item-\(marker)")
+        defaults.set(50.0, forKey: otherKey)
+        defaults.set(1, forKey: "UnrelatedKey")
+
+        MenuBarInstanceAutosaveCleaner.purge(instanceID: id, defaults: defaults)
+
+        XCTAssertNil(defaults.object(forKey: "NSStatusItem Preferred Position \(marker)"))
+        XCTAssertNil(defaults.object(forKey: "NSStatusItem VisibleCC Item-\(marker)"))
+        XCTAssertNotNil(defaults.object(forKey: otherKey))
+        XCTAssertNotNil(defaults.object(forKey: "UnrelatedKey"))
     }
 }

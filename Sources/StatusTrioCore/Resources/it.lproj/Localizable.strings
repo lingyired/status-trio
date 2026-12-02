@@ -1524,6 +1524,7 @@
 "menubar.editor.importInvalidFiles" = "I file selezionati non contengono istanze importabili.";
 "menubar.editor.importSummary" = "Importazione completata";
 "menubar.editor.importSummaryDetail" = "%d istanze importate; %d file non riusciti; %d saltate per il limite.";
+"menubar.editor.importUnreadableEntries" = "%d voci illeggibili sono state ignorate (potrebbero provenire da una versione più recente dell'app).";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";

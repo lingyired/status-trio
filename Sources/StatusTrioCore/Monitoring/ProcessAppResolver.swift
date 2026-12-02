@@ -95,10 +95,37 @@ enum ProcessAppResolver {
             .resolve(metadata, parentMetadata: parentMetadata)
     }
 
-    /// Standardizes a path without resolving symlinks, so two launch paths that
-    /// name the same bundle still compare equal.
+    /// Standardizes a path lexically without resolving symlinks, so two launch
+    /// paths that name the same bundle still compare equal.
+    ///
+    /// `URL(fileURLWithPath:).standardizedFileURL` asks the file system whether
+    /// each path is a directory (an `lstat` per process) and was a measurable
+    /// part of the background energy scan. Process and bundle paths are already
+    /// absolute, so collapsing `.`/`..`, duplicate separators and a trailing
+    /// slash is equivalent for this lookup and much cheaper.
     static func canonicalPath(_ path: String) -> String {
-        URL(fileURLWithPath: path).standardizedFileURL.path
+        guard !path.isEmpty else { return path }
+        let isAbsolute = path.hasPrefix("/")
+        if isAbsolute,
+           !path.contains("//"),
+           !path.contains("/./"),
+           !path.contains("/../"),
+           !path.hasSuffix("/."),
+           !path.hasSuffix("/..") {
+            return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+        }
+        var components: [Substring] = []
+        components.reserveCapacity(8)
+        for component in path.split(separator: "/", omittingEmptySubsequences: true) {
+            if component == "." { continue }
+            if component == ".." {
+                if !components.isEmpty { components.removeLast() }
+                continue
+            }
+            components.append(component)
+        }
+        let joined = components.joined(separator: "/")
+        return isAbsolute ? "/" + joined : joined
     }
 
     /// The outermost `.app` bundle containing an executable path. Nested

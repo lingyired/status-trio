@@ -53,6 +53,7 @@
       "layoutMode" : "doubleLine",
       "minimumWidth" : 56,
       "name" : "网络",
+      "presetID" : "network",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {
@@ -148,6 +149,7 @@
       "layoutMode" : "doubleLineLargeBottom",
       "minimumWidth" : 54,
       "name" : "CPU 占用+温度",
+      "presetID" : "cpuTemperature",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {
@@ -228,6 +230,7 @@
       "layoutMode" : "doubleLineLargeBottom",
       "minimumWidth" : 54,
       "name" : "GPU 占用+温度 ",
+      "presetID" : "gpuTemperature",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {
@@ -294,6 +297,7 @@
       "layoutMode" : "doubleLineLargeBottom",
       "minimumWidth" : 28,
       "name" : "内存 ",
+      "presetID" : "memory",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {
@@ -359,6 +363,7 @@
       "layoutMode" : "doubleLineLargeBottom",
       "minimumWidth" : 26,
       "name" : "硬盘速度",
+      "presetID" : "disk",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {
@@ -424,6 +429,7 @@
       "layoutMode" : "doubleLineLargeBottom",
       "minimumWidth" : 45,
       "name" : "功耗",
+      "presetID" : "power",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {
@@ -475,7 +481,7 @@
       },
       "clickAction" : {
         "panel" : {
-          "_0" : "fanblades"
+          "_0" : "fan"
         }
       },
       "hoverAction" : {
@@ -489,6 +495,7 @@
       "layoutMode" : "doubleLineLargeBottom",
       "minimumWidth" : 54,
       "name" : "风扇转速",
+      "presetID" : "fan",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {
@@ -561,6 +568,7 @@
       "layoutMode" : "doubleLineLargeBottom",
       "minimumWidth" : 26,
       "name" : "CPU 占用",
+      "presetID" : "cpu",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {
@@ -627,6 +635,7 @@
       "layoutMode" : "doubleLineLargeBottom",
       "minimumWidth" : 26,
       "name" : "GPU 占用",
+      "presetID" : "gpu",
       "outerMargin" : 4,
       "rightClick" : {
         "sameAsMainIcon" : {

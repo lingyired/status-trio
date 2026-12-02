@@ -156,4 +156,21 @@ final class CollectionPluginManifestTests: XCTestCase {
             budgets: nil)
         XCTAssertThrowsError(try CollectionPluginManifestValidator.validate(duplicate))
     }
+
+    func testSystemVerifierRejectsUnsignedExecutable() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("plugin-verifier-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let executable = dir.appendingPathComponent("reader")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: executable)
+
+        // `anchor apple generic` must reject ad-hoc/unsigned code; only an
+        // Apple-rooted signing identity may pass.
+        XCTAssertThrowsError(
+            try SystemCollectionPluginPackageVerifier().verify(executable)
+        ) { error in
+            XCTAssertEqual(error as? CollectionPluginHostError, .invalidSignature)
+        }
+    }
 }

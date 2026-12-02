@@ -37,19 +37,31 @@ final class MenuBarInstancesRuntime: NSObject {
         var scale: CGFloat
     }
     private var renderScheduled = false
+    /// The status button keeps a stable transparent footprint; all visible ink
+    /// lives in subviews. Reassigning `NSStatusItem.image` on every tick makes
+    /// AppKit redraw its menu-bar replicant snapshot, which costs far more than
+    /// drawing the two small text layers. Cached per size so an unchanged
+    /// width never touches the status item image again.
+    private struct FootprintKey: Hashable {
+        var width: CGFloat
+        var height: CGFloat
+    }
+    private var footprintCache: [FootprintKey: NSImage] = [:]
     /// Rendering a menu-bar item while every display is asleep only creates
     /// AppKit snapshots nobody can see. Skip those renders but keep a bounded
     /// safety refresh in case a display-wake notification is missed.
     private var isDisplayAsleep = false
     private var lastAsleepRenderAt: Date?
     private static let asleepRenderInterval: TimeInterval = 60
-    private var trackedButtons = Set<ObjectIdentifier>()
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
     private var templatePresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
     private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
-    private var hoverWorkItems: [UUID: DispatchWorkItem] = [:]
-    private var hoverOpenID: UUID?
+    /// System ink for text-only instances is written to a CALayer instead of an
+    /// NSImageView. A layer content update does not make AppKit rebuild the
+    /// status item's menu-bar replicant snapshot, which is the dominant idle
+    /// cost when several instances refresh every couple of seconds.
+    private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
 
     init(
         store: SystemStatusStore,
@@ -79,9 +91,25 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     func start() {
-        items = MenuBarInstancesController(statusBar: SystemStatusBar(), onUserRemoved: { [weak self] id in
-            self?.userRemoved(id)
-        })
+        items = MenuBarInstancesController(
+            statusBar: SystemStatusBar(),
+            onUserRemoved: { [weak self] id in
+                self?.userRemoved(id)
+            },
+            purgeAutosaveState: { id in
+                MenuBarInstanceAutosaveCleaner.purge(
+                    instanceID: id,
+                    defaults: UserDefaults.standard
+                )
+            }
+        )
+        // Hover for instances shares the controller's global mouse-moved
+        // monitor: `NSTrackingArea` never delivers enter/exit on status-bar
+        // buttons, so the controller resolves pointer frames against the
+        // targets resolved here.
+        statusBarController.menuBarInstanceHoverProvider = { [weak self] in
+            self?.instanceHoverTargets() ?? []
+        }
         MenuBarInstancePresetSeeder.ensureBuiltIns(
             store: settings,
             localization: localization
@@ -153,6 +181,9 @@ final class MenuBarInstancesRuntime: NSObject {
         items.sync(config)
         renderedFingerprints.removeAll()
         let currentIDs = Set(items.itemIDs)
+        // Buttons of removed instances are not reused (ids are UUIDs); drop
+        // them so long editing sessions cannot accumulate stale references.
+        buttonByInstance = buttonByInstance.filter { currentIDs.contains($0.key) }
         appearanceObservations = appearanceObservations.filter { currentIDs.contains($0.key) }
         for id in templatePresenters.keys where !currentIDs.contains(id) {
             templatePresenters[id]?.clear()
@@ -162,14 +193,24 @@ final class MenuBarInstancesRuntime: NSObject {
             overlayPresenters[id]?.clear()
         }
         overlayPresenters = overlayPresenters.filter { currentIDs.contains($0.key) }
+        for id in systemLayerPresenters.keys where !currentIDs.contains(id) {
+            systemLayerPresenters[id]?.clear()
+        }
+        systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
         for id in items.itemIDs {
             guard let button = items.item(for: id)?.button else { continue }
             button.target = self
             button.action = #selector(handleClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
+            if let instance = config.instances.first(where: { $0.id == id }) {
+                // The button image is only a clear footprint now; keep a stable
+                // spoken name for the status item.
+                button.setAccessibilityLabel(
+                    MenuBarInstanceNaming.displayName(for: instance, localization: localization)
+                )
+            }
             buttonByInstance[id] = button
-            installHoverTracking(button: button, id: id)
             appearanceObservations[id]?.invalidate()
             appearanceObservations[id] = button.observe(\.effectiveAppearance, options: [.new]) {
                 [weak self] _, _ in
@@ -263,10 +304,10 @@ final class MenuBarInstancesRuntime: NSObject {
                 measurement: measurement
             )
             let footprint: NSImage?
-            if layers.system != nil, layers.custom != nil {
-                footprint = Self.transparentImage(size: layers.size)
+            if layers.system != nil || layers.custom != nil {
+                footprint = footprintImage(size: layers.size)
             } else {
-                footprint = layers.system ?? layers.custom
+                footprint = nil
             }
             items.update(
                 id: instance.id,
@@ -279,73 +320,52 @@ final class MenuBarInstancesRuntime: NSObject {
 
     // MARK: - Clicks
 
-    private func installHoverTracking(button: NSStatusBarButton, id: UUID) {
-        let oid = ObjectIdentifier(button)
-        guard !trackedButtons.contains(oid) else { return }
-        trackedButtons.insert(oid)
-        let area = NSTrackingArea(
-            rect: .zero,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self,
-            userInfo: ["id": id.uuidString]
-        )
-        button.addTrackingArea(area)
-    }
+    // MARK: - Hover
 
-    /// Hover-opens the configured panel (never external actions). The panel stays
-    /// open until the user clicks elsewhere; exiting the item does not auto-close,
-    /// so the pointer can travel into the panel.
-    @objc func mouseEntered(with event: NSEvent) {
-        guard settings.showsPanelOnHover, let id = instanceID(from: event) else { return }
-        hoverWorkItems[id]?.cancel()
-        guard let instance = configuration.instances.first(where: { $0.id == id }),
-              case .showPanel(let raw) = MenuBarInstanceActivationResolver.resolve(instance.clickAction, forHover: true),
-              let button = buttonByInstance[id] else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.statusBarController.isStatusPanelShown else { return }
-            self.statusBarController.presentInstancePanel(
-                instanceID: id,
+    /// Hover targets resolved live for the shared global mouse-moved monitor.
+    /// No hover-setting gate here: the consumers decide. The hover machinery
+    /// only runs while the setting is on, and the outside-click policy needs
+    /// the frames regardless so instance clicks are toggles, not dismissals.
+    private func instanceHoverTargets() -> [MenuBarInstanceHoverTarget] {
+        var targets: [MenuBarInstanceHoverTarget] = []
+        for instance in configuration.instances
+        where instance.isEnabled && instance.hasVisibleContent {
+            guard case .showPanel(let raw) = MenuBarInstanceActivationResolver.resolve(
+                instance.clickAction, forHover: true),
+                let button = buttonByInstance[instance.id],
+                let window = button.window else { continue }
+            let frame = window.convertToScreen(
+                button.convert(button.bounds, to: nil))
+            guard frame.width > 1, frame.height > 1 else { continue }
+            targets.append(MenuBarInstanceHoverTarget(
+                instanceID: instance.id,
                 routeRaw: raw,
-                anchorButton: button,
-                presentedByHover: true
-            )
-            self.hoverOpenID = id
+                frame: frame,
+                button: button
+            ))
         }
-        hoverWorkItems[id] = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        return targets
     }
 
-    @objc func mouseExited(with event: NSEvent) {
-        guard let id = instanceID(from: event) else { return }
-        hoverWorkItems[id]?.cancel()
-        hoverWorkItems[id] = nil
-        guard hoverOpenID == id else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.hoverOpenID == id else { return }
-            self.statusBarController.dismissInstancePanel()
-            self.hoverOpenID = nil
-        }
-        hoverWorkItems[id] = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
-    }
-
-    private func instanceID(from event: NSEvent) -> UUID? {
-        guard let raw = event.trackingArea?.userInfo?["id"] as? String else { return nil }
-        return UUID(uuidString: raw)
-    }
 
     func stop() {
         cancelableRemoveAll()
+        footprintCache.removeAll(keepingCapacity: false)
+        for presenter in systemLayerPresenters.values { presenter.clear() }
+        systemLayerPresenters.removeAll()
     }
 
     private func cancelableRemoveAll() {
-        hoverWorkItems.values.forEach { $0.cancel() }
-        hoverWorkItems.removeAll()
-        trackedButtons.removeAll()
+        statusBarController.menuBarInstanceHoverProvider = nil
         buttonByInstance.removeAll()
+        appearanceObservations.values.forEach { $0.invalidate() }
+        appearanceObservations.removeAll()
         cancellables.removeAll()
         items?.removeAll()
         store.hardwareMetrics.end(.menuBarCenter)
+        // Mirror `updateDemand`: a stopped runtime must not keep power sampling
+        // alive after its last instance showed a power metric.
+        store.powerSampling.end(.menuBarInstance)
     }
 
     @objc private func handleClick(_ sender: NSStatusBarButton) {
@@ -474,28 +494,66 @@ final class MenuBarInstancesRuntime: NSObject {
         id: UUID
     ) {
         guard let button else { return }
-        if let system = layers.system, let custom = layers.custom {
-            let template = templatePresenters[id] ?? StatusBarTemplateImagePresenter()
-            templatePresenters[id] = template
-            let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
-            overlayPresenters[id] = overlay
-            template.display(system, in: button, contentSize: system.size)
-            if let cgImage = custom.cgImage(
+        if let system = layers.system, layers.custom == nil {
+            // Text-only instances: write the already-coloured system ink to a
+            // layer. Updating an NSImageView (or the status item image) makes
+            // AppKit rebuild its replicant snapshot every tick; a layer content
+            // update does not.
+            templatePresenters[id]?.clear()
+            overlayPresenters[id]?.clear()
+            if let cgImage = system.cgImage(
                 forProposedRect: nil,
                 context: nil,
                 hints: nil
             ) {
+                let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
+                systemLayerPresenters[id] = presenter
+                _ = presenter.display(
+                    cgImage,
+                    in: button,
+                    contentSize: system.size,
+                    backingScale: 2
+                )
+            }
+        } else {
+            systemLayerPresenters[id]?.clear()
+            if let system = layers.system {
+                let template = templatePresenters[id] ?? StatusBarTemplateImagePresenter()
+                templatePresenters[id] = template
+                template.display(system, in: button, contentSize: system.size)
+            } else {
+                templatePresenters[id]?.clear()
+            }
+            if let custom = layers.custom,
+               let cgImage = custom.cgImage(
+                   forProposedRect: nil,
+                   context: nil,
+                   hints: nil
+               ) {
+                let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
+                overlayPresenters[id] = overlay
                 _ = overlay.display(
                     cgImage,
                     in: button,
                     contentSize: custom.size,
                     backingScale: 2
                 )
+            } else {
+                overlayPresenters[id]?.clear()
             }
-        } else {
-            templatePresenters[id]?.clear()
-            overlayPresenters[id]?.clear()
         }
+    }
+
+    /// A clear image that only reserves the status item's footprint. The actual
+    /// ink is drawn by the template image view and the overlay layer, so this
+    /// image never needs to change when a reading does.
+    private func footprintImage(size: NSSize) -> NSImage {
+        let key = FootprintKey(width: size.width, height: size.height)
+        if let cached = footprintCache[key] { return cached }
+        if footprintCache.count >= 32 { footprintCache.removeAll(keepingCapacity: true) }
+        let image = Self.transparentImage(size: size)
+        footprintCache[key] = image
+        return image
     }
 
     private static func transparentImage(size: NSSize) -> NSImage {
