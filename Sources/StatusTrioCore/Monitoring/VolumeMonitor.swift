@@ -543,16 +543,35 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
     private var onDeviceListChange: (@MainActor @Sendable () -> Void)?
     private var isStarted = false
     private var isStopped = false
+    /// Notifications can arrive in bursts (a default-device switch emits several).
+    /// One scheduled pass keeps a burst to a single maintenance round.
+    private var reconciliationScheduled = false
+    /// Set when any CoreAudio listener registration fails during `reconcile()`.
+    /// Listener maintenance no longer runs on every volume refresh, so a failed
+    /// registration needs its own bounded retry.
+    private var listenerRegistrationFailed = false
+    nonisolated(unsafe) private var registrationRetryTask: Task<Void, Never>?
+    private var registrationRetryAttempt = 0
+    private static let maxRegistrationRetryAttempts = 3
+    private let registrationRetryDelay: Duration
+    private let registrationRetrySleep: @Sendable (Duration) async throws -> Void
 
     init(
         client: any CoreAudioClient = CoreAudioSystemClient(),
-        callbackQueue: DispatchQueue? = .main
+        callbackQueue: DispatchQueue? = .main,
+        registrationRetryDelay: Duration = .seconds(1),
+        registrationRetrySleep: @escaping @Sendable (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        }
     ) {
         self.client = client
         self.callbackQueue = callbackQueue
+        self.registrationRetryDelay = registrationRetryDelay
+        self.registrationRetrySleep = registrationRetrySleep
     }
 
     deinit {
+        registrationRetryTask?.cancel()
         if let defaultDeviceRegistration {
             Self.unregister(defaultDeviceRegistration, client: client)
         }
@@ -575,12 +594,14 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
         self.onVolumeChange = onVolumeChange
         self.onDeviceListChange = onDeviceListChange
         deviceNeedsReconciliation = true
+        registrationRetryAttempt = 0
         reconcile()
     }
 
     func reconcile() {
         guard isStarted, !isStopped else { return }
 
+        listenerRegistrationFailed = false
         reconcileDefaultDeviceListener()
         reconcileDeviceListListener()
 
@@ -591,8 +612,19 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
             deviceNeedsReconciliation = false
         }
 
-        guard let currentDeviceID else { return }
-        reconcileDeviceListeners(for: currentDeviceID)
+        if let currentDeviceID {
+            reconcileDeviceListeners(for: currentDeviceID)
+        }
+
+        if listenerRegistrationFailed {
+            scheduleRegistrationRetryIfNeeded()
+        } else {
+            registrationRetryAttempt = 0
+            // A notification may have repaired the registration while a retry
+            // was sleeping; stop the redundant pass.
+            registrationRetryTask?.cancel()
+            registrationRetryTask = nil
+        }
     }
 
     func recover() {
@@ -601,12 +633,16 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
         removeAllListeners()
         registeredDeviceID = nil
         deviceNeedsReconciliation = true
+        registrationRetryAttempt = 0
         reconcile()
     }
 
     func stop() {
         guard !isStopped else { return }
         isStopped = true
+        registrationRetryTask?.cancel()
+        registrationRetryTask = nil
+        reconciliationScheduled = false
         removeAllListeners()
         registeredDeviceID = nil
         deviceNeedsReconciliation = true
@@ -632,6 +668,9 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
             address: address,
             block: block
         )
+        if defaultDeviceRegistration == nil {
+            listenerRegistrationFailed = true
+        }
     }
 
     private func reconcileDeviceListListener() {
@@ -647,6 +686,7 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
         deviceListRegistration = addSystemListener(address: address, block: block)
         guard deviceListRegistration != nil else {
             deviceListRegistrationFailed = true
+            listenerRegistrationFailed = true
             return
         }
         if deviceListRegistrationFailed {
@@ -737,14 +777,19 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
             objectID: objectID,
             address: address,
             block: block
-        ) else { return }
+        ) else {
+            listenerRegistrationFailed = true
+            return
+        }
         deviceRegistrations.append(registration)
     }
 
     private func defaultDeviceDidChange() {
         guard isStarted, !isStopped else { return }
         deviceNeedsReconciliation = true
-        reconcile()
+        // Reconcile before the refresh callback so the listener set is current,
+        // but only once for the burst of notifications a device switch emits.
+        scheduleReconcileAfterNotification()
         onDefaultDeviceChange?()
     }
 
@@ -755,7 +800,52 @@ final class CoreAudioVolumeEventMonitor: VolumeEventMonitoring {
 
     private func deviceListDidChange() {
         guard isStarted, !isStopped else { return }
+        deviceNeedsReconciliation = true
+        scheduleReconcileAfterNotification()
         onDeviceListChange?()
+    }
+
+    /// Reconciles once for a notification burst. The first notification of a
+    /// burst does the HAL work synchronously so the listener set is current
+    /// before the refresh callback reads state; the rest of the burst is
+    /// ignored until the next main-actor turn.
+    private func scheduleReconcileAfterNotification() {
+        guard isStarted, !isStopped, !reconciliationScheduled else { return }
+        reconciliationScheduled = true
+        reconcile()
+        Task { @MainActor [weak self] in
+            self?.reconciliationScheduled = false
+        }
+    }
+
+    /// A failed listener registration is retried a bounded number of times
+    /// instead of on every volume refresh, so a transient HAL failure still
+    /// heals without putting HAL work back on the refresh path.
+    private func scheduleRegistrationRetryIfNeeded() {
+        guard
+            listenerRegistrationFailed,
+            registrationRetryTask == nil,
+            registrationRetryAttempt < Self.maxRegistrationRetryAttempts,
+            isStarted,
+            !isStopped
+        else {
+            return
+        }
+        registrationRetryAttempt += 1
+        let delay = registrationRetryDelay
+        let sleep = registrationRetrySleep
+        registrationRetryTask = Task { @MainActor [weak self] in
+            do {
+                try await sleep(delay)
+            } catch {
+                self?.registrationRetryTask = nil
+                return
+            }
+            guard let self else { return }
+            self.registrationRetryTask = nil
+            guard !Task.isCancelled, self.isStarted, !self.isStopped else { return }
+            self.reconcile()
+        }
     }
 
     private func addSystemListener(
@@ -1277,7 +1367,6 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
             return
         }
 
-        eventMonitor.reconcile()
         readInFlight = true
         readToken &+= 1
         let token = readToken

@@ -13,7 +13,10 @@ final class VolumeMonitorAsyncTests: XCTestCase {
         monitor.setDetailsVisible(true)
         for _ in 0..<100 { monitor.refresh() }
         XCTAssertEqual(reader.requests, [false])
-        XCTAssertEqual(events.reconcileCount, 1, "The first read reconciles listener registration")
+        XCTAssertEqual(
+            events.reconcileCount, 1,
+            "Only start() reconciles listener registration; ordinary refreshes must not"
+        )
 
         // The visibility change invalidated the in-flight read. This test pins the
         // coalescing and the enumeration upgrade; the stale-reading discard itself
@@ -21,8 +24,8 @@ final class VolumeMonitorAsyncTests: XCTestCase {
         reader.complete(reading(scalar: 0.2))
         XCTAssertEqual(reader.requests, [false, true])
         XCTAssertEqual(
-            events.reconcileCount, 2,
-            "The coalesced follow-up must still reconcile listeners, not only the first read"
+            events.reconcileCount, 1,
+            "A coalesced volume refresh must not re-run listener reconciliation"
         )
         reader.complete(reading(scalar: 0.7, devices: [device]))
         monitor.stop()
@@ -405,6 +408,8 @@ private final class AsyncVolumeEvents: VolumeEventMonitoring {
     ) {
         defaultDeviceChanged = onDefaultDeviceChange
         volumeChanged = onVolumeChange
+        // The production monitor registers its listeners in start().
+        reconcile()
     }
 
     func reconcile() { reconcileCount += 1 }
