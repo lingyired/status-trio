@@ -229,7 +229,13 @@ private struct QuickActionTileView: View {
 
     var body: some View {
         Button(action: onActivate) {
+            // `.plain` sizes its hit region to the label's drawn content, so a
+            // Spacer-heavy square would only react on the icon and text. Fill
+            // the proposed square and declare a rectangle shape so the whole
+            // tile is clickable and right-clickable.
             content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .aspectRatio(1, contentMode: .fit)
