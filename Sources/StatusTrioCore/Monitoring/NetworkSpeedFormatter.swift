@@ -6,14 +6,17 @@ import Foundation
 /// shape expected by existing call sites.
 enum NetworkSpeedFormatter {
     /// "12.3 MB/s" style; "—" for an undisplayable (non-finite) value.
-    static func display(bytesPerSecond: Double) -> String {
+    static func display(bytesPerSecond: Double,
+                        style: SpeedUnitStyle = .standard) -> String {
         guard bytesPerSecond.isFinite else { return "—" }
-        return ByteRateFormatter.text(bytesPerSecond: Swift.max(0, bytesPerSecond)) ?? "—"
+        return ByteRateFormatter.text(bytesPerSecond: Swift.max(0, bytesPerSecond),
+                                      style: style) ?? "—"
     }
 
     /// Compact glyph for the tight ring top gap: "12.5M" / "456K". Returns an
     /// em dash for an undisplayable value so the non-optional ring-top call site
-    /// stays simple.
+    /// stays simple. The gap is fixed-width, so this ignores the user's unit
+    /// style and always stays compact.
     static func compact(bytesPerSecond: Double) -> String {
         guard bytesPerSecond.isFinite else { return "—" }
         return ByteRateFormatter.compact(bytesPerSecond: Swift.max(0, bytesPerSecond)) ?? "—"

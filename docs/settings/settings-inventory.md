@@ -17,10 +17,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Metric | Count |
 |---|---|
-| `@Published` properties (settings surface) | 152 |
-| UI-bound / user-visible properties | 128 |
-| Persisted properties (UserDefaults or codec) | 144 |
-| `*DefaultsKey` storage keys | 169 |
+| `@Published` properties (settings surface) | 153 |
+| UI-bound / user-visible properties | 129 |
+| Persisted properties (UserDefaults or codec) | 145 |
+| `*DefaultsKey` storage keys | 170 |
 | Legacy-only storage keys (migration) | 25 |
 | Computed / derived properties | 50 |
 
@@ -203,6 +203,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `hardwareTopAppsRefreshSeconds` | `Int` | `SettingsStore.defaultHardwareTopAppsRefreshSeconds` | `hardwareTopAppsRefreshSeconds` | SettingsStore.swift:1476 | `publicPreference` | ✅ |
 | `hardwareSSDIncludeExternalInPercent` | `Bool` | `false` | `hardwareSSDIncludeExternalInPercentV1` | SettingsStore.swift:1480 | `publicPreference` | ✅ |
 | `metricBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `metricBottomIndicatorStyle` | SettingsStore.swift:1642 | `publicPreference` | ✅ |
+| `hardwareSpeedUnitStyle` | `SpeedUnitStyle` | `.standard` | `hardwareSpeedUnitStyleV1` | SettingsStore.swift | `publicPreference` | ✅ |
 | `refreshIntervalSeconds` | `Double` | `init` | `statusRefreshIntervalSeconds` | SettingsStore.swift:1687 | `publicPreference` | — |
 | `showsHardwareSummaryRow` | `Bool` | `true` | `showsHardwareSummaryRow` | SettingsStore.swift:1415 | `publicPreference` | ✅ |
 | `showsHardwareTopApps` | `Bool` | `true` | `showsHardwareTopApps` | SettingsStore.swift:1422 | `publicPreference` | ✅ |

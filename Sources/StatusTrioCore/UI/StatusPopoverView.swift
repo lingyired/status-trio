@@ -387,7 +387,8 @@ struct StatusPopoverView: View {
                                        gpuRingCenterContent: panel.gpuRingCenterContent,
                                        hardwareTemperatureMonitoringEnabled: panel.hardwareTemperatureMonitoringEnabled,
                                        hardwareRingSplitGapProgress: panel.hardwareRingSplitGapProgress,
-                                       summaryMetrics: panel.enabledHardwareSummaryMetrics)
+                                       summaryMetrics: panel.enabledHardwareSummaryMetrics,
+                                       speedUnitStyle: panel.hardwareSpeedUnitStyle)
         }
     }
 

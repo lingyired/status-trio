@@ -36,6 +36,30 @@ final class ByteRateFormatterTests: XCTestCase {
         XCTAssertEqual(display(2_000_000_000_000), "2.0 TB/s")
     }
 
+    func testCompactStyleUsesASingleLetterSuffix() {
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 0, style: .compact), "0K")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 456_000, style: .compact), "456K")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 12_500_000, style: .compact), "12.5M")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 1_300_000_000, style: .compact), "1.3G")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 2_000_000_000_000, style: .compact), "2.0T")
+    }
+
+    func testCompactPerSecondStyleKeepsTheSlash() {
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 456_000, style: .compactPerSecond), "456K/s")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 12_500_000, style: .compactPerSecond), "12.5M/s")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 2_000_000_000_000, style: .compactPerSecond), "2.0T/s")
+    }
+
+    func testCompactStylesNeverRetypeTheUnitAsAWord() {
+        // The single letter is a suffix: no space between number and unit.
+        XCTAssertEqual(ByteRateFormatter.format(bytesPerSecond: 12_500_000, style: .compact)?.combined, "12.5M")
+        XCTAssertEqual(ByteRateFormatter.format(bytesPerSecond: 12_500_000, style: .compactPerSecond)?.combined, "12.5M/s")
+    }
+
+    func testSpokenTextStaysStandardWhateverTheStyle() {
+        XCTAssertEqual(ByteRateFormatter.spokenText(bytesPerSecond: 12_500_000), "12.5 MB/s")
+    }
+
     func testUndisplayableValuesReturnNil() {
         XCTAssertNil(ByteRateFormatter.format(bytesPerSecond: -1))
         XCTAssertNil(ByteRateFormatter.format(bytesPerSecond: .nan))

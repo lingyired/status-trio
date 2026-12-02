@@ -31,6 +31,8 @@ struct HardwareMonitorSummaryView: View {
     var hardwareRingSplitGapProgress: Bool = false
     /// Bottom info-bar metrics the user kept enabled.
     var summaryMetrics: Set<HardwareSummaryMetric> = Set(HardwareSummaryMetric.allCases)
+    /// Unit style for the download/upload and disk rates in the info bar.
+    var speedUnitStyle: SpeedUnitStyle = .standard
 
     @EnvironmentObject private var localization: Localization
 
@@ -59,7 +61,8 @@ struct HardwareMonitorSummaryView: View {
 
     private var visibleItems: [HardwareSummaryMetricPresentation] {
         HardwareMonitorSummaryPresentation.items(
-            snapshot: model.panelSummarySnapshot, localization: localization
+            snapshot: model.panelSummarySnapshot, localization: localization,
+            speedUnitStyle: speedUnitStyle
         ).filter { summaryMetrics.contains($0.metric) }
     }
 

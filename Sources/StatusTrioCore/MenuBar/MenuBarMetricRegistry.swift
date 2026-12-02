@@ -153,7 +153,8 @@ enum MenuBarMetricRegistry {
         }
     }
 
-    static func format(_ value: Double, for metric: MenuBarMetricID) -> String {
+    static func format(_ value: Double, for metric: MenuBarMetricID,
+                       style: SpeedUnitStyle = .standard) -> String {
         switch metric {
         case .cpuUsage, .gpuUsage, .memoryUsage, .memoryPressurePercent,
              .batteryLevel, .outputVolume, .screenBrightness:
@@ -178,7 +179,7 @@ enum MenuBarMetricRegistry {
             return String(format: "%+.1f W", value)
         case .diskReadSpeed, .diskWriteSpeed, .diskTotalSpeed,
              .networkDownload, .networkUpload:
-            return NetworkSpeedFormatter.display(bytesPerSecond: value)
+            return NetworkSpeedFormatter.display(bytesPerSecond: value, style: style)
         case .wifiConnectionStatus:
             return ""
         }

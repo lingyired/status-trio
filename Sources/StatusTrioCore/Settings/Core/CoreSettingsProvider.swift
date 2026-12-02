@@ -105,6 +105,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "hardware.rings.enabled",
         "hardware.ssd.externalVolumePaths",
         "hardware.ssd.includeExternalInPercent",
+        "hardware.speedUnitStyle",
         "hardware.summary.enabled",
         "hardware.summaryMetrics",
         "hardware.temperature.enabled",
@@ -350,6 +351,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .array(store.localIconPluginDirectories.map { .string($0) })
         case "hardware.ssd.externalVolumePaths":
             return .array(store.hardwareSSDExternalVolumePaths.sorted().map { .string($0) })
+        case "hardware.speedUnitStyle":
+            return .string(store.hardwareSpeedUnitStyle.rawValue)
         case "hardware.summaryMetrics":
             return .array(store.enabledHardwareSummaryMetrics.map(\.rawValue).sorted().map { .string($0) })
         case "panel.modules.hardwareMonitor":
@@ -675,6 +678,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             store.localIconPluginDirectories = Self.strings(value)
         case "hardware.ssd.externalVolumePaths":
             store.hardwareSSDExternalVolumePaths = Set(Self.strings(value))
+        case "hardware.speedUnitStyle":
+            if case .string(let raw) = value, let parsed = SpeedUnitStyle(rawValue: raw) {
+                store.hardwareSpeedUnitStyle = parsed
+            }
         case "hardware.summaryMetrics":
             store.setEnabledHardwareSummaryMetrics(Set(Self.strings(value).compactMap { HardwareSummaryMetric(rawValue: $0) }))
         case "panel.modules.hardwareMonitor":

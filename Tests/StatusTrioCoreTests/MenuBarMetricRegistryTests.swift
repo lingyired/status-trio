@@ -30,6 +30,11 @@ final class MenuBarMetricRegistryTests: XCTestCase {
         XCTAssertEqual(MenuBarMetricRegistry.format(784 * 1_000_000_000, for: .diskCombinedFree), "784.0 GB")
         XCTAssertEqual(MenuBarMetricRegistry.format(2.0, for: .batteryPower), "+2.0 W")
         XCTAssertEqual(MenuBarMetricRegistry.format(-8.25, for: .batteryPower), "-8.2 W")
+        let compactSpeed = MenuBarMetricRegistry.format(1_200_000, for: .networkDownload,
+                                                        style: .compact)
+        XCTAssertEqual(compactSpeed, "1.2M")
+        XCTAssertEqual(MenuBarMetricRegistry.format(1_200_000, for: .networkUpload,
+                                                    style: .compactPerSecond), "1.2M/s")
         let speed = MenuBarMetricRegistry.format(1_200_000, for: .networkDownload)
         XCTAssertTrue(speed.contains("B"), "speed \(speed)")
     }

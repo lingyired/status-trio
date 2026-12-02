@@ -342,6 +342,8 @@ enum SettingsPreferenceCatalog {
             number("hardwareUploadCapMbps", \.hardwareUploadCapMbps,
                    default: SettingsStore.defaultHardwareUploadCapMbps,
                    range: SettingsStore.hardwareSpeedCapRange, step: 1),
+            enumeration("hardwareSpeedUnitStyle", \.hardwareSpeedUnitStyle,
+                        default: .standard, allowed: SpeedUnitStyle.allCases),
             boolean("showsHardwareRings", \.showsHardwareRings, default: true),
             boolean("showsHardwareSummaryRow", \.showsHardwareSummaryRow, default: true),
             boolean("showsHardwareTopApps", \.showsHardwareTopApps, default: true),

@@ -1317,6 +1317,12 @@
 "hardware.monitor.settings.group.bottomBar" = "Untere Leiste";
 "hardware.monitor.settings.item.diskCapacity" = "Speicherplatz";
 "hardware.monitor.settings.showSummaryRow.description" = "Zeigt Download, Upload, Lüfter und Festplatten-E/A unter den Ringen.";
+"hardware.monitor.settings.group.speedUnit" = "Geschwindigkeitseinheiten";
+"hardware.monitor.settings.speedUnit" = "Einheit der Rate";
+"hardware.monitor.settings.speedUnit.description" = "Standard zeigt 12,5 MB/s, Kompakt zeigt 12,5M und Kompakt mit /s zeigt 12,5M/s. Gilt für Panel-Übersicht und Menüleiste; der Symbolring bleibt kompakt.";
+"hardware.monitor.speedUnit.standard" = "Standard (12,5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "Kompakt (12,5M)";
+"hardware.monitor.speedUnit.compactPerSecond" = "Kompakt mit /s (12,5M/s)";
 "hardware.monitor.fan.average" = "Ø Lüfter";
 "hardware.monitor.fan.average.help" = "Durchschnitt der aktuell gemeldeten Lüfterdrehzahlen. Veraltete oder nicht lesbare Lüfter werden ausgeschlossen; ein lüfterloser Mac zeigt die Bezeichnung Lüfterlos.";
 "hardware.monitor.disk" = "Festplatten-E/A";

@@ -206,6 +206,8 @@ final class StatusPanelViewModel: ObservableObject {
     /// items collapse so the rest divide the width evenly.
     @Published private(set) var enabledHardwareRingSlots: Set<HardwareRingSlot>
     @Published private(set) var enabledHardwareSummaryMetrics: Set<HardwareSummaryMetric>
+    /// Unit style for network/disk rates in the summary row and the menu bar.
+    @Published private(set) var hardwareSpeedUnitStyle: SpeedUnitStyle
     /// Whether the RAM ring reads as consumed/remaining/pressure; SSD stays used/remaining.
     @Published private(set) var memoryRingDisplayMode: MemoryRingDisplayMode
     @Published private(set) var ssdRingDisplayMode: RingValueDisplayMode
@@ -302,6 +304,7 @@ final class StatusPanelViewModel: ObservableObject {
         showsHardwareTopApps = settings.showsHardwareTopApps
         enabledHardwareRingSlots = settings.enabledHardwareRingSlots
         enabledHardwareSummaryMetrics = settings.enabledHardwareSummaryMetrics
+        hardwareSpeedUnitStyle = settings.hardwareSpeedUnitStyle
         memoryRingDisplayMode = settings.memoryRingDisplayMode
         ssdRingDisplayMode = settings.ssdRingDisplayMode
         cpuRingCenterContent = settings.cpuRingCenterContent
@@ -558,6 +561,14 @@ final class StatusPanelViewModel: ObservableObject {
                 guard let self, self.enabledHardwareSummaryMetrics != metrics else { return }
                 self.enabledHardwareSummaryMetrics = metrics
                 self.scheduleHardwareDemandRecompute()
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareSpeedUnitStyle
+            .removeDuplicates()
+            .sink { [weak self] style in
+                guard let self, self.hardwareSpeedUnitStyle != style else { return }
+                self.hardwareSpeedUnitStyle = style
             }
             .store(in: &cancellables)
 

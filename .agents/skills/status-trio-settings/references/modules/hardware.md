@@ -40,6 +40,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `hardware.ring.memoryDisplayMode` | 内存环显示模式 | `enumeration` | — | memoryRingDisplayModeV1 |
 | `hardware.ring.ssdDisplayMode` | SSD 环显示模式 | `enumeration` | — | ssdRingDisplayModeV1 |
 | `hardware.rings.enabled` | 显示硬件圆环 | `boolean` | true | showsHardwareRings |
+| `hardware.speedUnitStyle` | 速率单位显示 | `enumeration` | `standard` | hardwareSpeedUnitStyleV1 |
 | `hardware.ssd.externalVolumePaths` | 外置磁盘卷路径 | `set` | — | hardwareSSDExternalVolumePathsV1 |
 | `hardware.ssd.includeExternalInPercent` | 外置磁盘计入百分比 | `boolean` | — | hardwareSSDIncludeExternalInPercentV1 |
 | `hardware.summary.enabled` | 显示硬件摘要行 | `boolean` | true | showsHardwareSummaryRow |

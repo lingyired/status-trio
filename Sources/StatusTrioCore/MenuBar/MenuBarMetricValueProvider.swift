@@ -26,8 +26,16 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
     var systemPower: () -> SystemPowerSample? = { nil }
     var inputPower: () -> SystemPowerSample? = { nil }
     var batteryPower: () -> BatteryPowerSample? = { nil }
+    /// Unit style for network/disk byte rates, read at the moment of formatting
+    /// so a settings change shows up on the next render without rebuilding the
+    /// provider.
+    var speedUnitStyle: () -> SpeedUnitStyle = { .standard }
 
     static let dash = "--"
+
+    private func format(_ value: Double, for metric: MenuBarMetricID) -> String {
+        MenuBarMetricRegistry.format(value, for: metric, style: speedUnitStyle())
+    }
 
     func readings(
         for metrics: Set<MenuBarMetricID>,
@@ -59,7 +67,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             }
             let value = Double(percent)
             return MenuBarMetricReading(
-                text: MenuBarMetricRegistry.format(value, for: metric),
+                text: format(value, for: metric),
                 value: value,
                 availability: pressure.isFresh(at: Date()) ? .measured : .stale
             )
@@ -69,7 +77,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             }
             let level = Double(status.battery.percentage)
             return MenuBarMetricReading(
-                text: MenuBarMetricRegistry.format(level, for: metric),
+                text: format(level, for: metric),
                 value: level,
                 availability: .measured
             )
@@ -79,7 +87,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             }
             let level = min(100, max(0, scalar * 100))
             return MenuBarMetricReading(
-                text: MenuBarMetricRegistry.format(level, for: metric),
+                text: format(level, for: metric),
                 value: level,
                 availability: .measured
             )
@@ -91,7 +99,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             }
             let level = min(100, max(0, scalar * 100))
             return MenuBarMetricReading(
-                text: MenuBarMetricRegistry.format(level, for: metric),
+                text: format(level, for: metric),
                 value: level,
                 availability: .measured
             )
@@ -101,7 +109,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             if metric == .batteryPower {
                 let sample = batteryPower()
                 value = sample?.watts
-                text = value.map { MenuBarMetricRegistry.format($0, for: metric) }
+                text = value.map { format($0, for: metric) }
                 guard let sample, sample.isFresh(at: Date()) else {
                     return MenuBarMetricReading(text: Self.dash, value: nil,
                                                 availability: .temporarilyUnavailable)
@@ -109,7 +117,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             } else {
                 let sample = metric == .systemPower ? systemPower() : inputPower()
                 value = sample?.watts
-                text = value.map { MenuBarMetricRegistry.format($0, for: metric) }
+                text = value.map { format($0, for: metric) }
                 guard let sample, sample.isFresh(at: Date()) else {
                     return MenuBarMetricReading(text: Self.dash, value: nil,
                                                 availability: .temporarilyUnavailable)
@@ -134,7 +142,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             }
             let value = Double(bytes)
             return MenuBarMetricReading(
-                text: MenuBarMetricRegistry.format(value, for: metric),
+                text: format(value, for: metric),
                 value: value,
                 availability: .measured
             )
@@ -145,7 +153,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             }
             let value = Self.percent(used: internalCapacity.used,
                                      total: internalCapacity.used + internalCapacity.free)
-            return Self.derivedReading(value, for: metric)
+            return Self.derivedReading(value, for: metric, style: speedUnitStyle())
         case .diskExternalUsagePercent:
             guard !externalVolumePaths().isEmpty,
                   let external = selectedExternalDiskCapacity(in: hardware) else {
@@ -154,7 +162,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             }
             let value = Self.percent(used: external.total - external.free,
                                      total: external.total)
-            return Self.derivedReading(value, for: metric)
+            return Self.derivedReading(value, for: metric, style: speedUnitStyle())
         case .diskCombinedUsagePercent, .diskCombinedFree:
             guard let internalCapacity = internalDiskCapacity(in: hardware) else {
                 return MenuBarMetricReading(text: Self.dash, value: nil,
@@ -173,14 +181,15 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             if metric == .diskCombinedFree {
                 let value = internalCapacity.free + externalFree
                 return MenuBarMetricReading(
-                    text: MenuBarMetricRegistry.format(value, for: metric),
+                    text: format(value, for: metric),
                     value: value,
                     availability: .measured
                 )
             }
             let used = internalCapacity.used + (externalTotal - externalFree)
             let total = internalCapacity.used + internalCapacity.free + externalTotal
-            return Self.derivedReading(Self.percent(used: used, total: total), for: metric)
+            return Self.derivedReading(Self.percent(used: used, total: total), for: metric,
+                                       style: speedUnitStyle())
         default:
             guard let hardwareID = MenuBarMetricRegistry.hardwareMetricID(for: metric) else {
                 return MenuBarMetricReading(text: Self.dash, value: nil, availability: .collecting)
@@ -191,7 +200,7 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
                 return MenuBarMetricReading(text: Self.dash, value: nil, availability: availability)
             }
             return MenuBarMetricReading(
-                text: MenuBarMetricRegistry.format(value, for: metric),
+                text: format(value, for: metric),
                 value: value,
                 availability: .measured
             )
@@ -245,14 +254,15 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
 
     private static func derivedReading(
         _ value: Double?,
-        for metric: MenuBarMetricID
+        for metric: MenuBarMetricID,
+        style: SpeedUnitStyle
     ) -> MenuBarMetricReading {
         guard let value else {
             return MenuBarMetricReading(text: dash, value: nil,
                                         availability: .temporarilyUnavailable)
         }
         return MenuBarMetricReading(
-            text: MenuBarMetricRegistry.format(value, for: metric),
+            text: MenuBarMetricRegistry.format(value, for: metric, style: style),
             value: value,
             availability: .measured
         )

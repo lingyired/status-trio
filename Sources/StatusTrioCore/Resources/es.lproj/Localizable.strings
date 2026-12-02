@@ -1317,6 +1317,12 @@
 "hardware.monitor.settings.group.bottomBar" = "Barra inferior";
 "hardware.monitor.settings.item.diskCapacity" = "Capacidad del disco";
 "hardware.monitor.settings.showSummaryRow.description" = "Muestra descarga, subida, ventilador y E/S de disco bajo los anillos.";
+"hardware.monitor.settings.group.speedUnit" = "Unidades de velocidad";
+"hardware.monitor.settings.speedUnit" = "Unidad de velocidad";
+"hardware.monitor.settings.speedUnit.description" = "Estándar muestra 12,5 MB/s, Compacto muestra 12,5M y Compacto con /s muestra 12,5M/s. Se aplica al resumen del panel y a la barra de menús; el anillo del icono sigue siendo compacto.";
+"hardware.monitor.speedUnit.standard" = "Estándar (12,5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "Compacto (12,5M)";
+"hardware.monitor.speedUnit.compactPerSecond" = "Compacto con /s (12,5M/s)";
 "hardware.monitor.fan.average" = "Ventilador medio";
 "hardware.monitor.fan.average.help" = "Velocidad media de los ventiladores que el Mac informa ahora. Se excluyen los obsoletos o ilegibles; un Mac sin ventilador muestra la etiqueta Sin ventilador.";
 "hardware.monitor.disk" = "E/S de disco";

@@ -85,7 +85,8 @@ final class MenuBarInstancesRuntime: NSObject {
             cachedDiskCapacity: { diskCapacityCache.isFresh ? diskCapacityCache.cache : nil },
             systemPower: { store.powerSampling.systemPower },
             inputPower: { store.powerSampling.inputPower },
-            batteryPower: { store.powerSampling.batteryPower }
+            batteryPower: { store.powerSampling.batteryPower },
+            speedUnitStyle: { settings.hardwareSpeedUnitStyle }
         )
         super.init()
     }
@@ -171,6 +172,13 @@ final class MenuBarInstancesRuntime: NSObject {
                 self.updateDemand(self.configuration)
                 self.scheduleRender()
             }
+            .store(in: &cancellables)
+
+        // The unit style is read at format time, so a change only needs a
+        // re-render; the instance configuration is untouched.
+        settings.$hardwareSpeedUnitStyle
+            .dropFirst()
+            .sink { [weak self] _ in self?.scheduleRender() }
             .store(in: &cancellables)
     }
 

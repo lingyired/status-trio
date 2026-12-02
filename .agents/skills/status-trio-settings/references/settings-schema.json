@@ -2565,6 +2565,44 @@
     },
     {
       "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "defaultValue" : "standard",
+      "description" : "网络与磁盘速度在状态面板和菜单栏中的单位写法（标准 / 紧凑 / 紧凑带每秒）。",
+      "id" : "hardware.speedUnitStyle",
+      "options" : [
+        {
+          "id" : "standard",
+          "title" : "标准（12.5 MB/s）",
+          "value" : "standard"
+        },
+        {
+          "id" : "compact",
+          "title" : "紧凑（12.5M）",
+          "value" : "compact"
+        },
+        {
+          "id" : "compactPerSecond",
+          "title" : "紧凑带每秒（12.5M/s）",
+          "value" : "compactPerSecond"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "hardwareSpeedUnitStyleV1",
+      "title" : "速率单位显示",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 监控 › 速率单位"
+    },
+    {
+      "accessPolicy" : {
         "containsSensitiveInfo" : true,
         "developmentProfile" : false,
         "externalRead" : false,

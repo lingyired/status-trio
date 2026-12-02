@@ -16,6 +16,7 @@ struct HardwareMonitorSectionView: View {
             ringGroup
             if store.showsHardwareRings { externalDiskGroup }
             bottomBarGroup
+            speedUnitGroup
             colorGroup
             advancedThresholdGroup
         }
@@ -325,6 +326,21 @@ struct HardwareMonitorSectionView: View {
             }
             .labelsHidden()
             .settingsMenuPickerWidth()
+        }
+    }
+
+    /// How network and disk rates spell their unit. Applies to the summary row
+    /// and to menu-bar instances; the fixed icon-ring gap stays compact.
+    private var speedUnitGroup: some View {
+        SettingsGroup(localization.string(.hardwareMonitorSettingsGroupSpeedUnit)) {
+            ringValueRow(title: localization.string(.hardwareMonitorSettingsSpeedUnit),
+                         symbol: "speedometer", tint: .indigo,
+                         selection: Binding(get: { store.hardwareSpeedUnitStyle },
+                                            set: { store.hardwareSpeedUnitStyle = $0 }),
+                         label: { localization.string($0.titleKey) })
+            SettingsHintRow(
+                text: localization.string(.hardwareMonitorSettingsSpeedUnitDescription)
+            )
         }
     }
 

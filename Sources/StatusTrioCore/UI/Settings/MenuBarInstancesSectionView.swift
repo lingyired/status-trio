@@ -550,7 +550,8 @@ struct MenuBarInstancesSectionView: View {
             externalVolumePaths: { store.hardwareSSDExternalVolumePaths },
             systemPower: { statusStore.powerSampling.systemPower },
             inputPower: { statusStore.powerSampling.inputPower },
-            batteryPower: { statusStore.powerSampling.batteryPower }
+            batteryPower: { statusStore.powerSampling.batteryPower },
+            speedUnitStyle: { store.hardwareSpeedUnitStyle }
         )
         model = MenuBarInstanceEditorModel(
             instance: instance,

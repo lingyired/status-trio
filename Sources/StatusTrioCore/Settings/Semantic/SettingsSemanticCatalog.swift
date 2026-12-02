@@ -1071,6 +1071,18 @@ enum SettingsSemanticCatalog {
             d.options = [opt("dots", "点阵"), opt("arc", "弧线")]
             d.storageKey = "metricBottomIndicatorStyle"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("hardware.speedUnitStyle", "速率单位显示", "hardware", .enumeration, "网络与磁盘速度在状态面板和菜单栏中的单位写法（标准 / 紧凑 / 紧凑带每秒）。") { d in
+            d.uiPath = "设置 › 监控 › 速率单位"
+            d.options = [
+                opt("standard", "标准（12.5 MB/s）"),
+                opt("compact", "紧凑（12.5M）"),
+                opt("compactPerSecond", "紧凑带每秒（12.5M/s）"),
+            ]
+            d.defaultValue = s("standard")
+            d.storageKey = "hardwareSpeedUnitStyleV1"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
         pref("network.wifiBottomIndicatorStyle", "Wi-Fi 底部样式", "network", .enumeration, "底部 Wi-Fi 指示使用点阵或弧线。") { d in
             d.uiPath = "设置 › 网络 › 底部样式"
             d.options = [opt("dots", "点阵"), opt("arc", "弧线")]

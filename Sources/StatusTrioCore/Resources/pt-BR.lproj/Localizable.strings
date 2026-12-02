@@ -1317,6 +1317,12 @@
 "hardware.monitor.settings.group.bottomBar" = "Barra inferior";
 "hardware.monitor.settings.item.diskCapacity" = "Capacidade do disco";
 "hardware.monitor.settings.showSummaryRow.description" = "Mostra download, upload, ventoinha e E/S de disco sob os anéis.";
+"hardware.monitor.settings.group.speedUnit" = "Unidades de velocidade";
+"hardware.monitor.settings.speedUnit" = "Unidade da velocidade";
+"hardware.monitor.settings.speedUnit.description" = "Padrão mostra 12,5 MB/s, Compacto mostra 12,5M e Compacto com /s mostra 12,5M/s. Aplica-se ao resumo do painel e à barra de menus; o anel do ícone permanece compacto.";
+"hardware.monitor.speedUnit.standard" = "Padrão (12,5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "Compacto (12,5M)";
+"hardware.monitor.speedUnit.compactPerSecond" = "Compacto com /s (12,5M/s)";
 "hardware.monitor.fan.average" = "Ventoinha média";
 "hardware.monitor.fan.average.help" = "Velocidade média das ventoinhas reportadas no momento. Ventoinhas obsoletas ou ilegíveis são excluídas; um Mac sem ventoinha mostra o rótulo Sem ventoinha.";
 "hardware.monitor.disk" = "E/S de disco";

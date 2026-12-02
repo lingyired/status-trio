@@ -258,6 +258,7 @@ final class SettingsStore: ObservableObject {
     static let hardwareDiskRingColorDefaultsKey = "hardwareDiskRingColorV1"
     static let hardwareDownloadCapMbpsDefaultsKey = "hardwareDownloadCapMbps"
     static let hardwareUploadCapMbpsDefaultsKey = "hardwareUploadCapMbps"
+    static let hardwareSpeedUnitStyleDefaultsKey = "hardwareSpeedUnitStyleV1"
     static let hardwareBackgroundHistoryEnabledDefaultsKey = "hardwareBackgroundHistoryEnabled"
     /// Clamps slider input instead of rejecting values that are not on an
     /// old discrete option list.
@@ -1466,6 +1467,16 @@ final class SettingsStore: ObservableObject {
             let clamped = Self.clampedHardwareSpeedCap(hardwareUploadCapMbps, fallback: Self.defaultHardwareUploadCapMbps)
             guard clamped == hardwareUploadCapMbps else { hardwareUploadCapMbps = clamped; return }
             defaults.set(clamped, forKey: Self.hardwareUploadCapMbpsDefaultsKey)
+        }
+    }
+
+    /// How byte rates spell their unit on the panel summary row and the menu
+    /// bar: "12.5 MB/s", "12.5M", or "12.5M/s". The icon-ring gap stays compact.
+    @Published var hardwareSpeedUnitStyle: SpeedUnitStyle = .standard {
+        didSet {
+            guard hardwareSpeedUnitStyle != oldValue else { return }
+            defaults.set(hardwareSpeedUnitStyle.rawValue,
+                         forKey: Self.hardwareSpeedUnitStyleDefaultsKey)
         }
     }
 
@@ -4091,6 +4102,8 @@ final class SettingsStore: ObservableObject {
             rawValue: defaults.string(forKey: Self.memoryRingDisplayModeDefaultsKey) ?? "") ?? .used
         self.ssdRingDisplayMode = RingValueDisplayMode(
             rawValue: defaults.string(forKey: Self.ssdRingDisplayModeDefaultsKey) ?? "") ?? .used
+        self.hardwareSpeedUnitStyle = SpeedUnitStyle(
+            rawValue: defaults.string(forKey: Self.hardwareSpeedUnitStyleDefaultsKey) ?? "") ?? .standard
         self.hardwareRingSplitGapProgress =
             defaults.object(forKey: Self.hardwareRingSplitGapProgressDefaultsKey) as? Bool ?? false
         self.hardwareSSDIncludeExternalInPercent =
