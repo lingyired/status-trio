@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "자동";
 "quickActions.tile.helpAppearance" = "왼쪽 클릭으로 라이트/다크 전환 · 오른쪽 클릭으로 자동 선택";
 "quickActions.tile.helpNightShift" = "왼쪽 클릭으로 Night Shift를 전환합니다.";
+"quickActions.action.lockScreen" = "화면 잠금";
+"quickActions.action.lockScreen.short" = "잠금";
+"quickActions.action.lockScreen.description" = "화면을 즉시 잠급니다. 해제하려면 암호가 필요합니다.";
+"quickActions.action.screenSaver" = "화면 보호기";
+"quickActions.action.screenSaver.short" = "화면 보호기";
+"quickActions.action.screenSaver.description" = "시스템 화면 보호기를 시작합니다.";
+"quickActions.tile.helpMomentary" = "왼쪽 클릭으로 즉시 실행합니다.";
+"quickActions.tile.momentary" = "클릭하여 실행";

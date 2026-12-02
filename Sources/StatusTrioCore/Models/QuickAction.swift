@@ -16,6 +16,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     case highPowerMode
     case appearanceMode
     case nightShift
+    case lockScreen
+    case screenSaver
 
     var id: Self { self }
 
@@ -28,7 +30,9 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     /// Optional system controls. They are visible in the Settings list but
     /// unchecked by default, so an existing panel does not grow new tiles until
     /// the user asks for them.
-    static let optionalOrder: [QuickActionID] = [.appearanceMode, .nightShift]
+    static let optionalOrder: [QuickActionID] = [
+        .appearanceMode, .nightShift, .lockScreen, .screenSaver
+    ]
 
     /// Every registered action in list order: defaults first, then optionals.
     static let catalogOrder: [QuickActionID] = defaultOrder + optionalOrder
@@ -43,6 +47,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .highPowerMode: .quickActionsActionHighPowerMode
         case .appearanceMode: .quickActionsActionAppearanceMode
         case .nightShift: .quickActionsActionNightShift
+        case .lockScreen: .quickActionsActionLockScreen
+        case .screenSaver: .quickActionsActionScreenSaver
         }
     }
 
@@ -56,6 +62,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .highPowerMode: .quickActionsActionHighPowerModeShort
         case .appearanceMode: .quickActionsActionAppearanceModeShort
         case .nightShift: .quickActionsActionNightShiftShort
+        case .lockScreen: .quickActionsActionLockScreenShort
+        case .screenSaver: .quickActionsActionScreenSaverShort
         }
     }
 
@@ -68,6 +76,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .highPowerMode: .quickActionsActionHighPowerModeDescription
         case .appearanceMode: .quickActionsActionAppearanceModeDescription
         case .nightShift: .quickActionsActionNightShiftDescription
+        case .lockScreen: .quickActionsActionLockScreenDescription
+        case .screenSaver: .quickActionsActionScreenSaverDescription
         }
     }
 
@@ -81,6 +91,8 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .highPowerMode: "bolt.batteryblock.fill"
         case .appearanceMode: "circle.lefthalf.filled"
         case .nightShift: "moon.stars.fill"
+        case .lockScreen: "lock.fill"
+        case .screenSaver: "sparkles"
         }
     }
 
@@ -88,7 +100,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .keepScreenAwake, .keepSystemAwake, .lidSleepOff: .keepAwake
         case .lowPowerMode, .highPowerMode: .powerMode
-        case .appearanceMode, .nightShift: .system
+        case .appearanceMode, .nightShift, .lockScreen, .screenSaver: .system
         }
     }
 
@@ -98,6 +110,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lowPowerMode, .highPowerMode: .exclusivePowerMode
         case .appearanceMode: .appearanceToggle
         case .nightShift: .instantToggle
+        case .lockScreen, .screenSaver: .momentaryCommand
         }
     }
 
@@ -158,12 +171,15 @@ enum QuickActionInteraction: Equatable, Sendable {
     case appearanceToggle
     /// A plain system switch with no extra options (Night Shift).
     case instantToggle
+    /// A one-shot command with no persisted on/off state (lock screen, start
+    /// screen saver).
+    case momentaryCommand
 
     /// Whether the tile offers a context menu beyond its primary click.
     var hasContextMenu: Bool {
         switch self {
         case .timedToggle, .appearanceToggle: true
-        case .exclusivePowerMode, .instantToggle: false
+        case .exclusivePowerMode, .instantToggle, .momentaryCommand: false
         }
     }
 }

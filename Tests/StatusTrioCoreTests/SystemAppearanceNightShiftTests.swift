@@ -266,6 +266,10 @@ final class SystemAppearanceNightShiftTests: XCTestCase {
             suppressedPowerMode: nil,
             appearanceController: appearance,
             nightShiftController: nightShift,
+            sessionActions: SessionActionController(
+                locker: QuickActionsScreenLocker(),
+                launcher: QuickActionsScreenSaverLauncher()
+            ),
             localization: localization,
             now: Date()
         )

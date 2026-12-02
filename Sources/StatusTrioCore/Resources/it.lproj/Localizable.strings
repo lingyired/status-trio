@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "Automatico";
 "quickActions.tile.helpAppearance" = "Clic sinistro alterna chiaro/scuro · Clic destro sceglie Automatico";
 "quickActions.tile.helpNightShift" = "Clic sinistro attiva/disattiva Night Shift.";
+"quickActions.action.lockScreen" = "Blocca schermo";
+"quickActions.action.lockScreen.short" = "Blocca";
+"quickActions.action.lockScreen.description" = "Blocca subito lo schermo. Per tornare serve la password.";
+"quickActions.action.screenSaver" = "Salvaschermo";
+"quickActions.action.screenSaver.short" = "Salvaschermo";
+"quickActions.action.screenSaver.description" = "Avvia il salvaschermo di sistema.";
+"quickActions.tile.helpMomentary" = "Il clic sinistro esegue subito.";
+"quickActions.tile.momentary" = "Clic per eseguire";

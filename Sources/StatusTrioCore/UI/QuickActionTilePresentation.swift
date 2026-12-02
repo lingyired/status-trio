@@ -68,7 +68,7 @@ struct QuickActionTilePresentation: Equatable {
             return controlsLowPowerMode
         case .highPowerMode:
             return highPowerMode.isSupported || highPowerMode.needsHelperUpdate
-        case .appearanceMode, .nightShift:
+        case .appearanceMode, .nightShift, .lockScreen, .screenSaver:
             // Offered actions always render; when the private entry points are
             // missing the tile explains that the Mac cannot act instead of
             // silently disappearing from a user-arranged grid.
@@ -107,6 +107,7 @@ struct QuickActionTilePresentation: Equatable {
         suppressedPowerMode: PowerModeSelection?,
         appearanceController: SystemAppearanceController,
         nightShiftController: NightShiftController,
+        sessionActions: SessionActionController,
         localization: Localization,
         now: Date
     ) -> QuickActionTilePresentation? {
@@ -231,6 +232,22 @@ struct QuickActionTilePresentation: Equatable {
                 isSupported: nightShiftController.isSupported,
                 isApplying: nightShiftController.isApplying,
                 failed: nightShiftController.lastError != nil,
+                localization: localization
+            )
+        case .lockScreen:
+            return momentary(
+                action: action,
+                isAvailable: sessionActions.isLockAvailable,
+                isRunning: sessionActions.isRunning,
+                failed: sessionActions.lastError != nil,
+                localization: localization
+            )
+        case .screenSaver:
+            return momentary(
+                action: action,
+                isAvailable: sessionActions.isScreenSaverAvailable,
+                isRunning: sessionActions.isRunning,
+                failed: sessionActions.lastError != nil,
                 localization: localization
             )
         }
@@ -453,6 +470,38 @@ struct QuickActionTilePresentation: Equatable {
         )
     }
 
+    private static func momentary(
+        action: QuickActionID,
+        isAvailable: Bool,
+        isRunning: Bool,
+        failed: Bool,
+        localization: Localization
+    ) -> QuickActionTilePresentation {
+        let subtitle: String
+        if isRunning {
+            subtitle = localization.string(.quickActionsTileApplying)
+        } else if !isAvailable {
+            subtitle = localization.string(.quickActionsTileUnsupported)
+        } else if failed {
+            subtitle = localization.string(.quickActionsTileError)
+        } else {
+            subtitle = localization.string(.quickActionsTileMomentary)
+        }
+        let title = localization.string(action.titleKey)
+        return QuickActionTilePresentation(
+            action: action,
+            title: title,
+            shortTitle: localization.string(action.shortTitleKey),
+            subtitle: subtitle,
+            isOn: false,
+            isEnabled: isAvailable && !isRunning,
+            isApplying: isRunning,
+            unavailableReason: isAvailable ? nil : .unsupported,
+            help: helpText(action: action, title: title, localization: localization),
+            accessibilityValue: subtitle
+        )
+    }
+
     private static func helpText(
         action: QuickActionID,
         title: String,
@@ -464,6 +513,7 @@ struct QuickActionTilePresentation: Equatable {
         case .exclusivePowerMode: hintKey = .quickActionsTileHelpPowerMode
         case .appearanceToggle: hintKey = .quickActionsTileHelpAppearance
         case .instantToggle: hintKey = .quickActionsTileHelpNightShift
+        case .momentaryCommand: hintKey = .quickActionsTileHelpMomentary
         }
         return [
             title,

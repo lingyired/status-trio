@@ -18,6 +18,7 @@ struct QuickActionsCardView: View {
     @ObservedObject var highPowerMode: HighPowerModeController
     @ObservedObject var appearance: SystemAppearanceController
     @ObservedObject var nightShift: NightShiftController
+    @ObservedObject var sessionActions: SessionActionController
     /// The enabled actions in the user's order (`SettingsStore.quickActionIDs`).
     let actions: [QuickActionID]
     /// Settings → Battery power-mode authorization and helper readiness, used
@@ -106,6 +107,7 @@ struct QuickActionsCardView: View {
                 suppressedPowerMode: suppressedPowerMode,
                 appearanceController: appearance,
                 nightShiftController: nightShift,
+                sessionActions: sessionActions,
                 localization: localization,
                 now: now
             )
@@ -150,6 +152,10 @@ struct QuickActionsCardView: View {
             appearance.toggle()
         case .nightShift:
             nightShift.toggle()
+        case .lockScreen:
+            sessionActions.lockScreen()
+        case .screenSaver:
+            sessionActions.startScreenSaver()
         }
     }
 
@@ -392,7 +398,7 @@ private struct QuickActionTileView: View {
 extension QuickActionID {
     /// The tile's semantic colour. Gold = display, teal = whole system,
     /// blue = lid, green = low power, blue = high power, indigo = appearance,
-    /// amber = Night Shift.
+    /// amber = Night Shift, teal = lock screen, purple = screen saver.
     var tintColor: Color {
         switch self {
         case .keepScreenAwake: Color(red: 1.0, green: 0.745, blue: 0.27)
@@ -402,6 +408,8 @@ extension QuickActionID {
         case .highPowerMode: Color.blue
         case .appearanceMode: .indigo
         case .nightShift: .orange
+        case .lockScreen: .teal
+        case .screenSaver: .purple
         }
     }
 }

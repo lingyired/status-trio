@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "自動";
 "quickActions.tile.helpAppearance" = "左鍵切換淺色/深色 · 右鍵選擇自動";
 "quickActions.tile.helpNightShift" = "左鍵開關夜覽。";
+"quickActions.action.lockScreen" = "鎖定螢幕";
+"quickActions.action.lockScreen.short" = "鎖屏";
+"quickActions.action.lockScreen.description" = "立即鎖定螢幕，需要密碼才能返回。";
+"quickActions.action.screenSaver" = "螢幕保護程式";
+"quickActions.action.screenSaver.short" = "螢保";
+"quickActions.action.screenSaver.description" = "啟動系統螢幕保護程式。";
+"quickActions.tile.helpMomentary" = "左鍵立即執行。";
+"quickActions.tile.momentary" = "點按執行";

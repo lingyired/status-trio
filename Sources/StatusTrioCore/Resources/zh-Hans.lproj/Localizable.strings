@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "自动";
 "quickActions.tile.helpAppearance" = "左键切换浅色/深色 · 右键选择自动";
 "quickActions.tile.helpNightShift" = "左键开关夜览。";
+"quickActions.action.lockScreen" = "锁屏";
+"quickActions.action.lockScreen.short" = "锁屏";
+"quickActions.action.lockScreen.description" = "立即锁定屏幕，需要密码才能返回。";
+"quickActions.action.screenSaver" = "屏幕保护";
+"quickActions.action.screenSaver.short" = "屏保";
+"quickActions.action.screenSaver.description" = "启动系统屏幕保护程序。";
+"quickActions.tile.helpMomentary" = "左键立即执行。";
+"quickActions.tile.momentary" = "点按执行";

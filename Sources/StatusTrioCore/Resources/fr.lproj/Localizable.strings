@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "Automatique";
 "quickActions.tile.helpAppearance" = "Clic gauche bascule clair/sombre · Clic droit choisit Automatique";
 "quickActions.tile.helpNightShift" = "Clic gauche active/désactive Night Shift.";
+"quickActions.action.lockScreen" = "Verrouiller l’écran";
+"quickActions.action.lockScreen.short" = "Verrouiller";
+"quickActions.action.lockScreen.description" = "Verrouille l’écran immédiatement. Le mot de passe est requis pour revenir.";
+"quickActions.action.screenSaver" = "Économiseur d’écran";
+"quickActions.action.screenSaver.short" = "Économiseur";
+"quickActions.action.screenSaver.description" = "Lance l’économiseur d’écran du système.";
+"quickActions.tile.helpMomentary" = "Clic gauche exécute immédiatement.";
+"quickActions.tile.momentary" = "Cliquer pour exécuter";

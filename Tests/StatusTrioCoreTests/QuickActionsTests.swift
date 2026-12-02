@@ -224,7 +224,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
             store.quickActionOrder,
             [
                 .keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode,
-                .highPowerMode, .appearanceMode, .nightShift
+                .highPowerMode, .appearanceMode, .nightShift, .lockScreen, .screenSaver
             ]
         )
         XCTAssertEqual(
@@ -446,6 +446,10 @@ final class QuickActionPresentationTests: XCTestCase {
             nightShiftController: NightShiftController(
                 client: QuickActionsNightShiftClient()
             ),
+            sessionActions: SessionActionController(
+                locker: QuickActionsScreenLocker(),
+                launcher: QuickActionsScreenSaverLauncher()
+            ),
             localization: localization,
             now: now
         )
@@ -612,6 +616,10 @@ final class QuickActionPresentationTests: XCTestCase {
             ),
             appearance: SystemAppearanceController(access: QuickActionsAppearanceAccess()),
             nightShift: NightShiftController(client: QuickActionsNightShiftClient()),
+            sessionActions: SessionActionController(
+                locker: QuickActionsScreenLocker(),
+                launcher: QuickActionsScreenSaverLauncher()
+            ),
             actions: QuickActionID.defaultOrder,
             controlsLowPowerMode: true,
             helperIsReady: true,
@@ -655,6 +663,10 @@ final class QuickActionPresentationTests: XCTestCase {
                     ),
                     appearance: SystemAppearanceController(access: QuickActionsAppearanceAccess()),
                     nightShift: NightShiftController(client: QuickActionsNightShiftClient()),
+                    sessionActions: SessionActionController(
+                        locker: QuickActionsScreenLocker(),
+                        launcher: QuickActionsScreenSaverLauncher()
+                    ),
                     actions: QuickActionID.defaultOrder,
                     controlsLowPowerMode: true,
                     helperIsReady: true,
@@ -773,5 +785,29 @@ final class QuickActionsNightShiftClient: NightShiftClienting {
         guard !failWrites else { return false }
         self.enabled = enabled
         return true
+    }
+}
+
+
+/// Test doubles for the one-shot session commands.
+final class QuickActionsScreenLocker: ScreenLocking {
+    var isAvailable = true
+    private(set) var lockCount = 0
+
+    func lock() -> Bool {
+        lockCount += 1
+        return true
+    }
+}
+
+@MainActor
+final class QuickActionsScreenSaverLauncher: ScreenSaverLaunching {
+    var isAvailable = true
+    var succeeds = true
+    private(set) var startCount = 0
+
+    func start() async -> Bool {
+        startCount += 1
+        return succeeds
     }
 }

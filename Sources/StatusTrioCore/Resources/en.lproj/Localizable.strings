@@ -1717,3 +1717,11 @@
 "quickActions.appearance.automatic" = "Automatic";
 "quickActions.tile.helpAppearance" = "Left-click toggles Light/Dark · Right-click chooses Automatic";
 "quickActions.tile.helpNightShift" = "Left-click toggles Night Shift.";
+"quickActions.action.lockScreen" = "Lock Screen";
+"quickActions.action.lockScreen.short" = "Lock";
+"quickActions.action.lockScreen.description" = "Lock the screen immediately. Requires your password to return.";
+"quickActions.action.screenSaver" = "Screen Saver";
+"quickActions.action.screenSaver.short" = "Screen Saver";
+"quickActions.action.screenSaver.description" = "Start the system screen saver.";
+"quickActions.tile.helpMomentary" = "Left-click runs immediately.";
+"quickActions.tile.momentary" = "Click to run";

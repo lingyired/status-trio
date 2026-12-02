@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "Авто";
 "quickActions.tile.helpAppearance" = "Левый клик переключает светлое/тёмное · Правый клик выбирает «Авто»";
 "quickActions.tile.helpNightShift" = "Левый клик включает/выключает Night Shift.";
+"quickActions.action.lockScreen" = "Заблокировать экран";
+"quickActions.action.lockScreen.short" = "Блокировка";
+"quickActions.action.lockScreen.description" = "Немедленно блокирует экран. Для возврата нужен пароль.";
+"quickActions.action.screenSaver" = "Хранитель экрана";
+"quickActions.action.screenSaver.short" = "Хранитель";
+"quickActions.action.screenSaver.description" = "Запускает системный хранитель экрана.";
+"quickActions.tile.helpMomentary" = "Левый клик выполняет сразу.";
+"quickActions.tile.momentary" = "Нажмите для выполнения";

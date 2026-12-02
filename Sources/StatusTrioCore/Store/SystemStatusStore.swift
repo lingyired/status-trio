@@ -202,6 +202,8 @@ final class SystemStatusStore: ObservableObject {
     /// Night Shift quick action. Reads/writes through a validated
     /// CoreBrightness client; inert when the ABI does not match.
     let nightShift: NightShiftController
+    /// One-shot session commands (Lock Screen, Screen Saver).
+    let sessionActions: SessionActionController
     /// The low-battery → Low Power Mode automation (#246).
     private let lowPowerAutoEnable = LowPowerAutoEnableController()
     private var autoLowPowerVerificationTask: Task<Void, Never>?
@@ -396,6 +398,7 @@ final class SystemStatusStore: ObservableObject {
         sleepControl: SleepControlController = SleepControlController(),
         appearance: SystemAppearanceController = SystemAppearanceController(),
         nightShift: NightShiftController = NightShiftController(),
+        sessionActions: SessionActionController = SessionActionController(),
         helperReadiness: (any HelperReadinessProviding)? = nil,
         powerModeNotifications: any PowerModeNotificationMonitoring = PowerModeNotificationMonitor(),
         vpnConnectionController: any VPNConnectionControlling = SystemVPNConnectionController(),
@@ -437,6 +440,7 @@ final class SystemStatusStore: ObservableObject {
         self.sleepControl = sleepControl
         self.appearance = appearance
         self.nightShift = nightShift
+        self.sessionActions = sessionActions
         self.helperReadiness = helperReadiness ?? SharedHelperReadiness()
         self.powerModeNotifications = powerModeNotifications
         self.snapshot = initialSnapshot

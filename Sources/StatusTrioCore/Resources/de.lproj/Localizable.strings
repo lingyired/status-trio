@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "Automatisch";
 "quickActions.tile.helpAppearance" = "Linksklick wechselt Hell/Dunkel · Rechtsklick wählt Automatisch";
 "quickActions.tile.helpNightShift" = "Linksklick schaltet Night Shift um.";
+"quickActions.action.lockScreen" = "Bildschirm sperren";
+"quickActions.action.lockScreen.short" = "Sperren";
+"quickActions.action.lockScreen.description" = "Sperrt den Bildschirm sofort. Zum Entsperren ist das Passwort nötig.";
+"quickActions.action.screenSaver" = "Bildschirmschoner";
+"quickActions.action.screenSaver.short" = "Bildschirmschoner";
+"quickActions.action.screenSaver.description" = "Startet den System-Bildschirmschoner.";
+"quickActions.tile.helpMomentary" = "Linksklick führt sofort aus.";
+"quickActions.tile.momentary" = "Klicken zum Ausführen";

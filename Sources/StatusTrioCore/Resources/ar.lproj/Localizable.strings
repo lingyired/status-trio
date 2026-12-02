@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "تلقائي";
 "quickActions.tile.helpAppearance" = "النقر الأيسر يبدّل الفاتح/الداكن · النقر الأيمن يختار تلقائي";
 "quickActions.tile.helpNightShift" = "النقر الأيسر يشغّل/يوقف Night Shift.";
+"quickActions.action.lockScreen" = "قفل الشاشة";
+"quickActions.action.lockScreen.short" = "قفل";
+"quickActions.action.lockScreen.description" = "يقفل الشاشة فورًا. يلزم إدخال كلمة المرور للعودة.";
+"quickActions.action.screenSaver" = "شاشة التوقف";
+"quickActions.action.screenSaver.short" = "شاشة التوقف";
+"quickActions.action.screenSaver.description" = "يشغّل شاشة التوقف في النظام.";
+"quickActions.tile.helpMomentary" = "النقر الأيسر ينفّذ فورًا.";
+"quickActions.tile.momentary" = "انقر للتنفيذ";

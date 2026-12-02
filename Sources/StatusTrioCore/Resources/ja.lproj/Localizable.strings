@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "自動";
 "quickActions.tile.helpAppearance" = "左クリックでライト/ダーク切替 · 右クリックで自動を選択";
 "quickActions.tile.helpNightShift" = "左クリックで Night Shift を切替。";
+"quickActions.action.lockScreen" = "画面をロック";
+"quickActions.action.lockScreen.short" = "ロック";
+"quickActions.action.lockScreen.description" = "画面をすぐにロックします。解除にはパスワードが必要です。";
+"quickActions.action.screenSaver" = "スクリーンセーバー";
+"quickActions.action.screenSaver.short" = "スクリーンセーバー";
+"quickActions.action.screenSaver.description" = "システムのスクリーンセーバーを起動します。";
+"quickActions.tile.helpMomentary" = "左クリックですぐに実行します。";
+"quickActions.tile.momentary" = "クリックで実行";

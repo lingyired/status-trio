@@ -296,6 +296,7 @@ struct StatusPopoverView: View {
                 highPowerMode: panel.store.highPowerMode,
                 appearance: panel.store.appearance,
                 nightShift: panel.store.nightShift,
+                sessionActions: panel.store.sessionActions,
                 actions: panel.settings.quickActionIDs,
                 controlsLowPowerMode: panel.settings.controlsLowPowerMode,
                 helperIsReady: helper.isReady,

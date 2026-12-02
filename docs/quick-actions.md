@@ -19,14 +19,16 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 | `highPowerMode` | 高电量模式 | 互斥模式开关 | `HighPowerModeController.isHighPowerMode` | privileged helper：系统 High Power Mode | 特权辅助程序 + 机型支持 + 接通电源 |
 | `appearanceMode` | 外观模式 | 外观切换（右键三选一） | `SystemAppearanceController.isDark / isAutomatic` | SkyLight `SLSSetAppearanceThemeLegacy` / `SLSSetAppearanceThemeSwitchesAutomatically` | 无 |
 | `nightShift` | 夜览 | 即时开关 | `NightShiftController.isEnabled` | CoreBrightness `CBBlueLightClient` 的 `setEnabled:` | 无 |
+| `lockScreen` | 锁屏 | 一次性命令 | `SessionActionController.isLockAvailable` | 私有 `login.framework` 的 `SACLockScreenImmediate`（运行时解析） | 无 |
+| `screenSaver` | 屏幕保护 | 一次性命令 | `SessionActionController.isScreenSaverAvailable` | 打开系统 `ScreenSaverEngine.app` | 无 |
 
 低电量 / 高电量是同一个系统开关的两个互斥状态，但 UI 上保持两个独立按钮：
 点击一个会立即压制另一个的高亮，等 helper 回读后两者收敛到同一状态；再次点击
 已经选中的模式回到 Automatic。不提供第三个「自动」按钮。
 
-`appearanceMode` 与 `nightShift` 是可选 Action：全新安装只勾选默认的 5 个，
-这两个在设置列表里默认不勾选；已存在的用户升级后它们会被追加到列表末尾并保持
-未勾选，不会自己出现在面板上。
+`appearanceMode`、`nightShift`、`lockScreen`、`screenSaver` 是可选 Action：
+全新安装只勾选默认的 5 个，这些在设置列表里默认不勾选；已存在的用户升级后它们
+会被追加到列表末尾并保持未勾选，不会自己出现在面板上。
 
 ## 2. 面板交互
 
@@ -34,8 +36,10 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
   再次点击当前已开启的定时类按钮会关闭它。
 - 右键（或触控板辅助点按）：原生 Context Menu。定时类只提供时长选择，
   **只更新预设**（若正在运行则按新时长重新计时），不会因为选时长而意外启动。
-  外观类提供 `浅色 / 深色 / 自动`（当前项打勾）；夜览没有菜单。
+  外观类提供 `浅色 / 深色 / 自动`（当前项打勾）；夜览和一次性命令没有菜单。
   模式类没有时长菜单，也不显示 `…`。
+- 一次性命中类（锁屏、屏幕保护）：左键立即执行，没有开关状态，副标题显示
+  `点按执行`；失败或入口不存在时显示 `切换失败` / `此 Mac 不支持`。
 - 右上角 `…` 只在确实有右键菜单的按钮上出现；Tooltip 写明左键 / 右键行为。
 - 状态副标题：未开启显示 `已关闭` 或 `默认 30m`；运行中显示剩余时间；
   不限时显示 `不限时`；写入中显示 `正在切换…`；不可用显示具体原因
@@ -122,7 +126,17 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
   tile 显示不支持，写入不执行。
 - 写入后回读确认；失败时保留最后一次观测值并记录错误。
 
-### 6.3 未纳入 Focus
+### 6.3 锁屏与屏幕保护
+
+- 锁屏用 `login.framework` 的 `SACLockScreenImmediate`，运行时 `dlopen` /
+  `dlsym` 解析；符号缺失时 tile 显示不支持。它和系统菜单的「锁定屏幕」是同一
+  入口，要求 macOS 13+，不需要辅助程序。
+- 屏幕保护打开系统自带
+  `/System/Library/CoreServices/ScreenSaverEngine.app`；只启动屏保，是否随即
+  要求密码取决于系统「进入屏保后需要密码」设置，与锁屏语义不同。
+- 两者都是一次性命令：不持久化 on/off，不参与设置导出。
+
+### 6.4 未纳入 Focus
 
 专注模式没有公开的写入 API（`INFocusStatusCenter` 只读），非快捷指令方案只能
 走私有通知中心或 UI 自动化，因此本期不注册 Focus Action；设置页也不会出现它。

@@ -1718,3 +1718,11 @@
 "quickActions.appearance.automatic" = "Automático";
 "quickActions.tile.helpAppearance" = "Clique esquerdo alterna claro/escuro · Clique direito escolhe Automático";
 "quickActions.tile.helpNightShift" = "Clique esquerdo liga/desliga o Night Shift.";
+"quickActions.action.lockScreen" = "Bloquear tela";
+"quickActions.action.lockScreen.short" = "Bloquear";
+"quickActions.action.lockScreen.description" = "Bloqueia a tela imediatamente. É preciso a senha para voltar.";
+"quickActions.action.screenSaver" = "Protetor de tela";
+"quickActions.action.screenSaver.short" = "Protetor";
+"quickActions.action.screenSaver.description" = "Inicia o protetor de tela do sistema.";
+"quickActions.tile.helpMomentary" = "Clique esquerdo executa na hora.";
+"quickActions.tile.momentary" = "Clique para executar";
