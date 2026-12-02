@@ -107,7 +107,14 @@ macOS 没有向普通第三方 App 提供外观、Night Shift 和专注模式的
 |---|---|---|
 | `Status Trio Appearance` | Set Appearance（设定外观） | 切换浅色 / 深色；Auto 仍需到系统设置 → 外观中选择 |
 | `Status Trio Night Shift` | Set Night Shift（设定夜览） | 切换 Night Shift；需要 macOS 13.3 或更新版本 |
-| `Status Trio Focus` | Set Focus（设定专注模式） | 选择勿扰、工作、个人、睡眠或用户自定义模式 |
+| `Status Trio Focus` | Choose from Menu + Set Focus（设定专注模式） | 为勿扰、工作、个人、睡眠及自定义模式分别建立菜单项，并提供关闭选项 |
+
+
+建议的快捷指令结构：
+
+- `Status Trio Appearance`：添加一个 Set Appearance 动作并选择 Toggle。它只负责浅色 / 深色切换；macOS Shortcuts 的该动作不提供 Auto，用户需在系统设置 → 外观中选择 Auto。
+- `Status Trio Night Shift`：添加一个 Set Night Shift 动作并选择 Toggle。该动作要求 macOS 13.3 或更新版本；旧系统的按钮会显示版本要求并禁用。
+- `Status Trio Focus`：先添加 Choose from Menu，为每个用户需要的专注模式添加一个菜单项，在各分支使用 Set Focus 指定对应模式；再添加一个关闭当前专注模式的选项。专注模式列表由用户在快捷指令中配置，因此可覆盖本机自定义模式。
 
 建议每个快捷指令末尾添加一个「文本」动作，输出本次执行结果（如 `Dark`、`On`、`Work`），Status Trio 会把返回文本显示在对应按钮下方。没有输出时显示「已执行」。这只是最近一次 Shortcut 的结果，不代表 Status Trio 能持续读取系统当前状态；用户从控制中心或系统设置另行修改后，按钮不会自行推断状态。
 

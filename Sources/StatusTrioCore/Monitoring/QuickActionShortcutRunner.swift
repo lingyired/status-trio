@@ -137,10 +137,12 @@ final class QuickActionShortcutRunner: ObservableObject {
                 }
                 // Preserve the last execution output while refreshing only
                 // whether the named shortcut still exists.
-                if case .some(.executed) = statuses[action] {
+                switch statuses[action] {
+                case .some(.executed), .some(.running):
                     continue
+                default:
+                    statuses[action] = .ready
                 }
-                statuses[action] = .ready
             }
         } catch {
             for action in QuickActionID.shortcutActions {
