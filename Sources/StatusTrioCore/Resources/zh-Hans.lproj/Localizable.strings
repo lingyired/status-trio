@@ -1709,3 +1709,20 @@
 "settings.quickActions.libraryHint" = "勾选即可添加到面板网格。";
 "settings.quickActions.libraryEmpty" = "没有更多可添加";
 "settings.quickActions.requiresPowerControl" = "需先在电池设置中开启电源模式控制。";
+
+/* Quick Actions: macOS Shortcuts-backed system controls. */
+"quickActions.action.appearanceMode" = "外观模式";
+"quickActions.action.nightShift" = "夜览模式";
+"quickActions.action.focusMode" = "专注模式";
+"quickActions.shortcut.description" = "运行对应的 macOS 快捷指令。请在「快捷指令」App 中按设置页显示的名称创建。";
+"quickActions.category.system" = "系统";
+"quickActions.shortcut.missing" = "需创建快捷指令";
+"quickActions.shortcut.tapToRun" = "点击运行";
+"quickActions.shortcut.running" = "正在运行…";
+"quickActions.shortcut.executed" = "已执行";
+"quickActions.shortcut.failed" = "运行失败";
+"quickActions.tile.helpShortcut" = "左键运行 · 右键打开快捷指令";
+"quickActions.openShortcuts" = "打开快捷指令";
+"settings.quickActions.systemShortcuts.title" = "系统快捷指令设置";
+"settings.quickActions.systemShortcuts.description" = "在 macOS「快捷指令」App 中创建以下三个快捷指令，名称必须完全一致：Status Trio Appearance（添加 Set Appearance）、Status Trio Night Shift（添加 Set Night Shift）、Status Trio Focus（添加 Set Focus）。建议最后添加「文本」动作返回简短结果；Status Trio 会显示最近一次返回值，不代表持续同步系统状态。";
+"quickActions.shortcut.needsNewerOS" = "需要 macOS 13.3 或更高版本";

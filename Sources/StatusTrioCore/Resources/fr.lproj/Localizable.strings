@@ -1709,3 +1709,20 @@
 "settings.quickActions.libraryHint" = "Cochez une action pour l’ajouter à la grille du panneau.";
 "settings.quickActions.libraryEmpty" = "Rien d’autre à ajouter";
 "settings.quickActions.requiresPowerControl" = "Activez d’abord le contrôle du mode d’alimentation dans les réglages Batterie.";
+
+/* Quick Actions: macOS Shortcuts-backed system controls. */
+"quickActions.action.appearanceMode" = "Apparence";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.focusMode" = "Concentration";
+"quickActions.shortcut.description" = "Exécute le raccourci macOS associé. Créez-le dans l’app Raccourcis avec le nom exact indiqué dans les réglages.";
+"quickActions.category.system" = "Système";
+"quickActions.shortcut.missing" = "Créer le raccourci";
+"quickActions.shortcut.tapToRun" = "Cliquer pour exécuter";
+"quickActions.shortcut.running" = "Exécution…";
+"quickActions.shortcut.executed" = "Exécuté";
+"quickActions.shortcut.failed" = "Échec de l’exécution";
+"quickActions.tile.helpShortcut" = "Clic gauche : exécuter · Clic droit : ouvrir Raccourcis";
+"quickActions.openShortcuts" = "Ouvrir Raccourcis";
+"settings.quickActions.systemShortcuts.title" = "Configurer les raccourcis système";
+"settings.quickActions.systemShortcuts.description" = "Créez trois raccourcis dans l’app Raccourcis de macOS avec ces noms exacts : Status Trio Appearance (Set Appearance), Status Trio Night Shift (Set Night Shift) et Status Trio Focus (Set Focus). Ajoutez éventuellement une action Texte à la fin pour renvoyer un résultat ; Status Trio affiche ce dernier résultat, pas un état système synchronisé en continu.";
+"quickActions.shortcut.needsNewerOS" = "Nécessite macOS 13.3 ou version ultérieure";

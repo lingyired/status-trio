@@ -17,6 +17,11 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionIDs` 中参�
 | `lidSleepOff` | 合盖不睡眠 | 定时开关 | `SleepControlController.isPreventingLidSleep` | privileged helper：`pmset -a disablesleep` | 特权辅助程序 |
 | `lowPowerMode` | 低电量模式 | 互斥模式开关 | `LowPowerModeController.isLowPowerMode` | privileged helper：系统 Low Power Mode | 特权辅助程序 + `controlsLowPowerMode` 授权 |
 | `highPowerMode` | 高电量模式 | 互斥模式开关 | `HighPowerModeController.isHighPowerMode` | privileged helper：系统 High Power Mode | 特权辅助程序 + 机型支持 + 接通电源 |
+| `appearanceMode` | 外观模式 | Shortcut 命令 | Shortcut 执行结果 | `/usr/bin/shortcuts run` → `Status Trio Appearance` | 用户创建 macOS Shortcut |
+| `nightShift` | Night Shift | Shortcut 命令 | Shortcut 执行结果 | `/usr/bin/shortcuts run` → `Status Trio Night Shift` | 用户创建 macOS Shortcut |
+| `focusMode` | 专注模式 | Shortcut 命令 / 选择器 | Shortcut 执行结果 | `/usr/bin/shortcuts run` → `Status Trio Focus` | 用户创建 macOS Shortcut |
+
+外观、Night Shift 和专注模式作为独立按钮显示在「系统」分类中，执行层使用 macOS 自带 Shortcuts。每个 Action 对应一个固定名称的用户快捷指令；左键运行快捷指令，右键打开 Shortcuts App 进行配置。按钮展示快捷指令的配置与执行结果，不会把上次执行状态冒充为当前系统状态。
 
 低电量 / 高电量是同一个系统开关的两个互斥状态，但 UI 上保持两个独立按钮：
 点击一个会立即压制另一个的高亮，等 helper 回读后两者收敛到同一状态；再次点击
@@ -90,3 +95,23 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionIDs` 中参�
 - 真机人工验收（后台模式记为 **NOT RUN**）：保持系统唤醒时屏幕能按系统设置
   熄灭、系统不因空闲睡眠；电池与接电切换；合盖不睡眠的 helper 缺失 / 未授权 /
   需要更新状态；退出 App 后 assertion 与 `disablesleep` 的清理。
+
+
+## 7. 系统控制快捷指令
+
+macOS 没有向普通第三方 App 提供外观、Night Shift 和专注模式的通用公开写入 API。Status Trio 不通过私有偏好键、私有框架或辅助功能 UI 自动化修改这些系统设置，而是使用 Apple 支持的 `/usr/bin/shortcuts` 命令行接口运行用户创建的快捷指令。
+
+在 macOS「快捷指令」App 中创建以下三个快捷指令，名称需要完全一致：
+
+| 快捷指令名称 | 应添加的 Apple 动作 | 建议行为 |
+|---|---|---|
+| `Status Trio Appearance` | Set Appearance（设定外观） | 切换浅色 / 深色；Auto 仍需到系统设置 → 外观中选择 |
+| `Status Trio Night Shift` | Set Night Shift（设定夜览） | 切换 Night Shift；需要 macOS 13.3 或更新版本 |
+| `Status Trio Focus` | Set Focus（设定专注模式） | 选择勿扰、工作、个人、睡眠或用户自定义模式 |
+
+建议每个快捷指令末尾添加一个「文本」动作，输出本次执行结果（如 `Dark`、`On`、`Work`），Status Trio 会把返回文本显示在对应按钮下方。没有输出时显示「已执行」。这只是最近一次 Shortcut 的结果，不代表 Status Trio 能持续读取系统当前状态；用户从控制中心或系统设置另行修改后，按钮不会自行推断状态。
+
+- 首次点击尚未创建的快捷操作会打开 Shortcuts App。
+- 右键 / 触控板辅助点按按钮会打开 Shortcuts App；按钮右上角的省略号提示这一能力。
+- 不需要额外 Accessibility 权限或特权 Helper。
+- 官方命令行支持通过 `shortcuts list` 列出已安装快捷指令，并通过 `shortcuts run "名称"` 执行快捷指令。

@@ -1709,3 +1709,20 @@
 "settings.quickActions.libraryHint" = "Marque uma ação para adicioná-la à grade do painel.";
 "settings.quickActions.libraryEmpty" = "Nada mais para adicionar";
 "settings.quickActions.requiresPowerControl" = "Ative primeiro o controle do modo de energia nos ajustes de Bateria.";
+
+/* Quick Actions: macOS Shortcuts-backed system controls. */
+"quickActions.action.appearanceMode" = "Aparência";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.focusMode" = "Foco";
+"quickActions.shortcut.description" = "Executa o Atalho correspondente do macOS. Crie-o no app Atalhos com o nome exato exibido nos Ajustes.";
+"quickActions.category.system" = "Sistema";
+"quickActions.shortcut.missing" = "Criar Atalho";
+"quickActions.shortcut.tapToRun" = "Toque para executar";
+"quickActions.shortcut.running" = "Executando…";
+"quickActions.shortcut.executed" = "Executado";
+"quickActions.shortcut.failed" = "Falha ao executar";
+"quickActions.tile.helpShortcut" = "Clique esquerdo executa · Clique direito abre Atalhos";
+"quickActions.openShortcuts" = "Abrir Atalhos";
+"settings.quickActions.systemShortcuts.title" = "Configuração dos Atalhos do sistema";
+"settings.quickActions.systemShortcuts.description" = "Crie três Atalhos no app Atalhos do macOS com estes nomes exatos: Status Trio Appearance (Set Appearance), Status Trio Night Shift (Set Night Shift) e Status Trio Focus (Set Focus). Você pode adicionar uma ação Texto ao final para retornar um resultado; o Status Trio mostra o último resultado, não um estado do sistema sincronizado continuamente.";
+"quickActions.shortcut.needsNewerOS" = "Requer macOS 13.3 ou posterior";

@@ -1709,3 +1709,20 @@
 "settings.quickActions.libraryHint" = "Häkchen setzen, um die Aktion zum Panel-Raster hinzuzufügen.";
 "settings.quickActions.libraryEmpty" = "Nichts mehr hinzuzufügen";
 "settings.quickActions.requiresPowerControl" = "Aktivieren Sie zuerst die Energiemodus-Steuerung in den Batterieeinstellungen.";
+
+/* Quick Actions: macOS Shortcuts-backed system controls. */
+"quickActions.action.appearanceMode" = "Erscheinungsbild";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.focusMode" = "Fokus";
+"quickActions.shortcut.description" = "Führt den zugehörigen macOS-Kurzbefehl aus. Erstellen Sie ihn in der Kurzbefehle-App mit dem exakt in den Einstellungen angegebenen Namen.";
+"quickActions.category.system" = "System";
+"quickActions.shortcut.missing" = "Kurzbefehl erstellen";
+"quickActions.shortcut.tapToRun" = "Zum Ausführen klicken";
+"quickActions.shortcut.running" = "Wird ausgeführt…";
+"quickActions.shortcut.executed" = "Ausgeführt";
+"quickActions.shortcut.failed" = "Ausführung fehlgeschlagen";
+"quickActions.tile.helpShortcut" = "Linksklick führt aus · Rechtsklick öffnet Kurzbefehle";
+"quickActions.openShortcuts" = "Kurzbefehle öffnen";
+"settings.quickActions.systemShortcuts.title" = "System-Kurzbefehle einrichten";
+"settings.quickActions.systemShortcuts.description" = "Erstellen Sie in der macOS-Kurzbefehle-App drei Kurzbefehle mit genau diesen Namen: Status Trio Appearance (Set Appearance), Status Trio Night Shift (Set Night Shift) und Status Trio Focus (Set Focus). Eine abschließende Text-Aktion kann das Ergebnis zurückgeben; Status Trio zeigt dieses letzte Ergebnis an, nicht einen ständig synchronisierten Systemstatus.";
+"quickActions.shortcut.needsNewerOS" = "Erfordert macOS 13.3 oder neuer";

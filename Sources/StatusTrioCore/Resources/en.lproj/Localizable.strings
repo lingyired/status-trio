@@ -1708,3 +1708,20 @@
 "settings.quickActions.libraryHint" = "Tick an action to add it to the panel grid.";
 "settings.quickActions.libraryEmpty" = "Nothing left to add";
 "settings.quickActions.requiresPowerControl" = "Enable power-mode control in Battery settings first.";
+
+/* Quick Actions: macOS Shortcuts-backed system controls. */
+"quickActions.action.appearanceMode" = "Appearance";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.focusMode" = "Focus";
+"quickActions.shortcut.description" = "Runs the matching macOS Shortcut. Create it in the Shortcuts app using the exact name shown in Settings.";
+"quickActions.category.system" = "System";
+"quickActions.shortcut.missing" = "Create Shortcut";
+"quickActions.shortcut.tapToRun" = "Tap to run";
+"quickActions.shortcut.running" = "Running…";
+"quickActions.shortcut.executed" = "Executed";
+"quickActions.shortcut.failed" = "Run failed";
+"quickActions.tile.helpShortcut" = "Left-click runs the shortcut · Right-click opens Shortcuts";
+"quickActions.openShortcuts" = "Open Shortcuts";
+"settings.quickActions.systemShortcuts.title" = "System Shortcut setup";
+"settings.quickActions.systemShortcuts.description" = "Create three shortcuts in the macOS Shortcuts app using the exact names shown below: Status Trio Appearance (Set Appearance), Status Trio Night Shift (Set Night Shift), and Status Trio Focus (Set Focus). A final Text action can return a short result; Status Trio displays that latest result, not a continuously observed system state.";
+"quickActions.shortcut.needsNewerOS" = "Requires macOS 13.3 or later";

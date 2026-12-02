@@ -1709,3 +1709,20 @@
 "settings.quickActions.libraryHint" = "勾選即可加入面板格狀區域。";
 "settings.quickActions.libraryEmpty" = "沒有更多可加入";
 "settings.quickActions.requiresPowerControl" = "需先在電池設定中開啟電源模式控制。";
+
+/* Quick Actions: macOS Shortcuts-backed system controls. */
+"quickActions.action.appearanceMode" = "外觀模式";
+"quickActions.action.nightShift" = "夜覽模式";
+"quickActions.action.focusMode" = "專注模式";
+"quickActions.shortcut.description" = "執行對應的 macOS 捷徑。請在「捷徑」App 中依照設定頁顯示的名稱建立。";
+"quickActions.category.system" = "系統";
+"quickActions.shortcut.missing" = "需要建立捷徑";
+"quickActions.shortcut.tapToRun" = "點擊執行";
+"quickActions.shortcut.running" = "正在執行…";
+"quickActions.shortcut.executed" = "已執行";
+"quickActions.shortcut.failed" = "執行失敗";
+"quickActions.tile.helpShortcut" = "左鍵執行 · 右鍵開啟捷徑";
+"quickActions.openShortcuts" = "開啟捷徑";
+"settings.quickActions.systemShortcuts.title" = "系統捷徑設定";
+"settings.quickActions.systemShortcuts.description" = "請在 macOS「捷徑」App 中建立以下三個捷徑，名稱必須完全一致：Status Trio Appearance（加入 Set Appearance）、Status Trio Night Shift（加入 Set Night Shift）、Status Trio Focus（加入 Set Focus）。建議最後加入「文字」動作回傳簡短結果；Status Trio 會顯示最近一次回傳值，不代表持續同步系統狀態。";
+"quickActions.shortcut.needsNewerOS" = "需要 macOS 13.3 或更新版本";

@@ -1709,3 +1709,20 @@
 "settings.quickActions.libraryHint" = "Отметьте действие, чтобы добавить его в сетку панели.";
 "settings.quickActions.libraryEmpty" = "Больше нечего добавить";
 "settings.quickActions.requiresPowerControl" = "Сначала включите управление режимом питания в настройках аккумулятора.";
+
+/* Quick Actions: macOS Shortcuts-backed system controls. */
+"quickActions.action.appearanceMode" = "Оформление";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.focusMode" = "Фокусирование";
+"quickActions.shortcut.description" = "Запускает соответствующую быструю команду macOS. Создайте её в приложении «Быстрые команды» с точным именем из настроек.";
+"quickActions.category.system" = "Система";
+"quickActions.shortcut.missing" = "Создать команду";
+"quickActions.shortcut.tapToRun" = "Нажмите для запуска";
+"quickActions.shortcut.running" = "Выполняется…";
+"quickActions.shortcut.executed" = "Выполнено";
+"quickActions.shortcut.failed" = "Не удалось выполнить";
+"quickActions.tile.helpShortcut" = "Левый щелчок — запуск · Правый — открыть «Быстрые команды»";
+"quickActions.openShortcuts" = "Открыть «Быстрые команды»";
+"settings.quickActions.systemShortcuts.title" = "Настройка системных быстрых команд";
+"settings.quickActions.systemShortcuts.description" = "Создайте в приложении «Быстрые команды» macOS три команды с точными именами: Status Trio Appearance (Set Appearance), Status Trio Night Shift (Set Night Shift) и Status Trio Focus (Set Focus). В конце можно добавить действие «Текст», чтобы вернуть результат; Status Trio показывает последний результат, а не постоянно синхронизируемое состояние системы.";
+"quickActions.shortcut.needsNewerOS" = "Требуется macOS 13.3 или новее";

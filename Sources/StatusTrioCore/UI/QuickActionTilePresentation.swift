@@ -46,8 +46,8 @@ struct QuickActionTilePresentation: Equatable {
     let help: String
     let accessibilityValue: String
 
-    /// Timed actions are the only ones with a context menu (their duration).
-    var showsMenuHint: Bool { action.isTimed }
+    /// The ellipsis marks every tile with a real right-click menu.
+    var showsMenuHint: Bool { action.interaction.hasContextMenu }
 
     /// Whether the tile can be drawn at all. Capability gating belongs here so
     /// the panel can drop a section whose every action is unavailable instead
@@ -67,6 +67,8 @@ struct QuickActionTilePresentation: Equatable {
             return controlsLowPowerMode
         case .highPowerMode:
             return highPowerMode.isSupported || highPowerMode.needsHelperUpdate
+        case .appearanceMode, .nightShift, .focusMode:
+            return true
         }
     }
 
@@ -100,7 +102,8 @@ struct QuickActionTilePresentation: Equatable {
         isConnectedToPower: Bool,
         suppressedPowerMode: PowerModeSelection?,
         localization: Localization,
-        now: Date
+        now: Date,
+        shortcutStatus: QuickActionShortcutStatus = .checking
     ) -> QuickActionTilePresentation? {
         guard isVisible(
             action: action,
@@ -179,6 +182,8 @@ struct QuickActionTilePresentation: Equatable {
                 failed: lowPowerMode.lastError != nil && !lowPowerMode.isApplying,
                 localization: localization
             )
+        case .appearanceMode, .nightShift, .focusMode:
+            return shortcut(action: action, status: shortcutStatus, localization: localization)
         case .highPowerMode:
             // High Power Mode is only meaningful on a Mac that reports support;
             // a helper that needs an update still shows the tile with the
@@ -323,6 +328,51 @@ struct QuickActionTilePresentation: Equatable {
         )
     }
 
+    private static func shortcut(
+        action: QuickActionID,
+        status: QuickActionShortcutStatus,
+        localization: Localization
+    ) -> QuickActionTilePresentation {
+        let subtitle: String
+        let isApplying = status == .running
+        switch status {
+        case .checking, .ready:
+            subtitle = localization.string(.quickActionsShortcutTapToRun)
+        case .missing:
+            subtitle = localization.string(.quickActionsShortcutMissing)
+        case .running:
+            subtitle = localization.string(.quickActionsShortcutRunning)
+        case .executed(let output):
+            let value = output?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            subtitle = value.isEmpty
+                ? localization.string(.quickActionsShortcutExecuted)
+                : String(value.prefix(18))
+        case .failed:
+            subtitle = localization.string(.quickActionsShortcutFailed)
+        case .unsupported:
+            subtitle = localization.string(.quickActionsShortcutNeedsNewerOS)
+        }
+
+        let title = localization.string(action.titleKey)
+        let help = [
+            title,
+            localization.string(action.descriptionKey),
+            localization.string(.quickActionsTileHelpShortcut)
+        ].joined(separator: "\n")
+        return QuickActionTilePresentation(
+            action: action,
+            title: title,
+            shortTitle: localization.string(action.shortTitleKey),
+            subtitle: subtitle,
+            isOn: false,
+            isEnabled: !isApplying && status != .unsupported,
+            isApplying: isApplying,
+            unavailableReason: nil,
+            help: help,
+            accessibilityValue: subtitle
+        )
+    }
+
     // MARK: - Text helpers
 
     private static func remainingText(
@@ -358,9 +408,13 @@ struct QuickActionTilePresentation: Equatable {
         title: String,
         localization: Localization
     ) -> String {
-        let hint = localization.string(
-            action.isTimed ? .quickActionsTileHelpTimed : .quickActionsTileHelpPowerMode
-        )
+        let hintKey: LocalizationKey
+        switch action.interaction {
+        case .timedToggle: hintKey = .quickActionsTileHelpTimed
+        case .exclusivePowerMode: hintKey = .quickActionsTileHelpPowerMode
+        case .shortcutCommand: hintKey = .quickActionsTileHelpShortcut
+        }
+        let hint = localization.string(hintKey)
         return [
             title,
             localization.string(action.descriptionKey),

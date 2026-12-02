@@ -43,6 +43,7 @@ struct QuickActionsSectionView: View {
             panelGroup
             enabledGroup
             libraryGroup
+            systemShortcutsGroup
             lidOptionsGroup
         }
         .onAppear { helper.refreshForApprovalSettings() }
@@ -224,7 +225,13 @@ struct QuickActionsSectionView: View {
                 return .settingsQuickActionsRequiresPowerControl
             }
             return nil
-        case .keepScreenAwake, .keepSystemAwake, .lidSleepOff:
+        case .nightShift:
+            return QuickActionShortcutSupport.isSupported(
+                action,
+                osVersion: ProcessInfo.processInfo.operatingSystemVersion
+            ) ? nil : .quickActionsShortcutNeedsNewerOS
+        case .keepScreenAwake, .keepSystemAwake, .lidSleepOff,
+             .appearanceMode, .focusMode:
             return nil
         }
     }
@@ -238,6 +245,36 @@ struct QuickActionsSectionView: View {
             collapsedCategories.remove(category)
         } else {
             collapsedCategories.insert(category)
+        }
+    }
+
+    // MARK: - Shortcuts-backed system controls
+
+    private var systemShortcutsGroup: some View {
+        SettingsGroup(localization.string(.settingsQuickActionsSystemShortcutsTitle)) {
+            SettingsHintRow(
+                text: localization.string(.settingsQuickActionsSystemShortcutsDescription)
+            )
+            SettingsCustomRow {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(QuickActionID.shortcutActions) { action in
+                        HStack(spacing: 8) {
+                            Image(systemName: action.symbolName)
+                                .foregroundStyle(action.tintColor)
+                                .frame(width: 18)
+                            Text(localization.string(action.titleKey))
+                                .font(.system(size: 12))
+                            Spacer(minLength: 6)
+                            Text(action.shortcutName ?? "")
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                    }
+                }
+                .padding(.horizontal, SettingsMetrics.rowPaddingH)
+                .padding(.vertical, 8)
+            }
         }
     }
 

@@ -1709,3 +1709,20 @@
 "settings.quickActions.libraryHint" = "Seleziona un’azione per aggiungerla alla griglia del pannello.";
 "settings.quickActions.libraryEmpty" = "Niente altro da aggiungere";
 "settings.quickActions.requiresPowerControl" = "Attiva prima il controllo della modalità energia nelle impostazioni Batteria.";
+
+/* Quick Actions: macOS Shortcuts-backed system controls. */
+"quickActions.action.appearanceMode" = "Aspetto";
+"quickActions.action.nightShift" = "Night Shift";
+"quickActions.action.focusMode" = "Full immersione";
+"quickActions.shortcut.description" = "Esegue il comando rapido macOS corrispondente. Crealo nell’app Comandi Rapidi usando esattamente il nome indicato nelle Impostazioni.";
+"quickActions.category.system" = "Sistema";
+"quickActions.shortcut.missing" = "Crea comando rapido";
+"quickActions.shortcut.tapToRun" = "Tocca per eseguire";
+"quickActions.shortcut.running" = "Esecuzione…";
+"quickActions.shortcut.executed" = "Eseguito";
+"quickActions.shortcut.failed" = "Esecuzione non riuscita";
+"quickActions.tile.helpShortcut" = "Clic sinistro per eseguire · Clic destro per aprire Comandi Rapidi";
+"quickActions.openShortcuts" = "Apri Comandi Rapidi";
+"settings.quickActions.systemShortcuts.title" = "Configurazione dei comandi rapidi di sistema";
+"settings.quickActions.systemShortcuts.description" = "Crea tre comandi rapidi nell’app Comandi Rapidi di macOS con questi nomi esatti: Status Trio Appearance (Set Appearance), Status Trio Night Shift (Set Night Shift) e Status Trio Focus (Set Focus). Puoi aggiungere un’azione Testo finale per restituire un risultato; Status Trio mostra l’ultimo risultato, non uno stato di sistema sincronizzato continuamente.";
+"quickActions.shortcut.needsNewerOS" = "Richiede macOS 13.3 o versioni successive";
