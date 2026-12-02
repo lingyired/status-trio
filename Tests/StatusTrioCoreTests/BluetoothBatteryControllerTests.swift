@@ -457,6 +457,45 @@ struct BluetoothBatteryLevelCacheTests {
         #expect(controller.batteryLevels[key]?.right == 80)
     }
 
+    /// The popover's content view is retained after close, so its disappear hook
+    /// can be skipped and the battery claim survives the reopen with another
+    /// activation keeping the controller on. The repaint must not depend on the
+    /// claim count dropping to zero: that path never runs here.
+    @Test func aClaimThatSurvivedTheCloseStillPaintsTheCache() async {
+        let batteryReader = BlockingBluetoothBatteryReader()
+        let clock = BluetoothBatteryTestClock()
+        let controller = makeController(
+            batteryReader: batteryReader,
+            deviceReader: BluetoothPairedDeviceReaderStub(result: .success([connectedDevice])),
+            clock: clock
+        )
+
+        // The Bluetooth settings page keeps the controller active across the
+        // popover close, so the claim below is never released.
+        controller.requestActivation("settings")
+        controller.holdVisibleSurface(BluetoothDeviceController.bluetoothSummarySurfaceToken)
+        controller.activate()
+        await waitUntil { controller.hasLoadedDevices && controller.devices.count == 1 }
+        controller.requestBatteryLevels("summary")
+        await waitUntil { batteryReader.readCount >= 1 }
+        batteryReader.finish(with: makeLevels())
+        await waitUntil { controller.batteryLevels.count == 1 }
+
+        controller.releaseVisibleSurface(BluetoothDeviceController.bluetoothSummarySurfaceToken)
+        controller.releaseTransientState()
+        #expect(controller.batteryLevels.isEmpty)
+        #expect(controller.cachedBatteryLevels.count == 1, "cache kept across the close")
+        #expect(controller.cachedBatteryLevelsReadAt != nil)
+        #expect(controller.isBatteryLevelsRequested, "The skipped disappear hook left the claim set")
+
+        controller.holdVisibleSurface(BluetoothDeviceController.bluetoothSummarySurfaceToken)
+        controller.requestBatteryLevels("summary")
+        #expect(controller.batteryLevels[key]?.left == 85, "The reopen paints the last read at once")
+        #expect(controller.hasCompletedBatteryRead)
+        controller.deactivate()
+        controller.releaseActivation("settings")
+    }
+
     /// Half an hour is the whole point of the bound: past it the level could be
     /// from another state of use, so the row waits for the fresh read instead.
     @Test func cacheOlderThanTheWindowIsNotPainted() async {

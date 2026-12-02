@@ -1202,9 +1202,6 @@ final class BluetoothDeviceController: ObservableObject {
         // surface is actually showing levels.
         updateAccessoryBatteryEvents()
         if enabled {
-            // Paint the last read at once, then read fresh: the claim exists
-            // again, so this is the one moment a cached level may stand in.
-            restoreCachedBatteryLevelsIfFresh()
             refreshBatteryLevels()
         }
     }
@@ -1301,7 +1298,17 @@ final class BluetoothDeviceController: ObservableObject {
     }
 
     private func refreshBatteryLevels() {
-        guard isActive, batteryLevelsEnabled, availability == .available else { return }
+        guard isActive, batteryLevelsEnabled else { return }
+        // Paint the last read before waiting on this one. This is the single point
+        // every demand passes through, which is what makes the repaint independent
+        // of two things that are not true at this moment: the claim count (a claim
+        // can survive a close, because the popover's view is retained and may skip
+        // its disappear hook, so the enable flag never flips) and the radio state
+        // (a reopen resolves to `.idle` before the device read reports, while the
+        // rows are already drawn from the cached list). The restore refuses on its
+        // own when the radio is known unreachable.
+        restoreCachedBatteryLevelsIfFresh()
+        guard availability == .available else { return }
         // A battery read is only meaningful for the device list it will be merged
         // against. After a connection change the published list predates the
         // change, so a warm claim must wait for a profiler read from the current
