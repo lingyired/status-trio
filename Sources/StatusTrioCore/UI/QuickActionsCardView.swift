@@ -312,9 +312,10 @@ private struct QuickActionTileView: View {
 
             if presentation.showsMenuHint {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 7, weight: .bold))
-                    .foregroundStyle(.tertiary)
-                    .padding(4)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .padding(.trailing, 5)
                     .accessibilityHidden(true)
             }
         }
