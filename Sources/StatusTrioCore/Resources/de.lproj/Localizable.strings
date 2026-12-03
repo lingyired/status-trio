@@ -1024,6 +1024,8 @@
 "battery.energy.monitoringDescription" = "Wenn aktiviert, werden App-Aktivitäten auch bei geschlossenem Panel im Hintergrund erfasst. Die Erfassung pausiert beim Deaktivieren, bei System- oder Bildschirmruhezustand und beim Beenden von Status Trio.";
 "settings.battery.showChargeToFullNow" = "„Jetzt vollständig laden“-Taste anzeigen";
 "settings.battery.showChargeToFullNowDescription" = "Zeigt im Statusfeld eine Taste an, die das macOS-Ladelimit oder eine Pause der optimierten Batterieladung vorübergehend aufhebt und bis 100 % lädt.";
+"settings.battery.enableChargeToFullCancel" = "„Jetzt vollständig laden“ abbrechen aktivieren";
+"settings.battery.enableChargeToFullCancelDescription" = "Beim Abbrechen wird das System-Ladelimit auf den unten eingestellten Wert zurückgesetzt. Die Nutzung dieser Funktion ändert dein Akku-Ladelimit.";
 "settings.battery.chargeToFullNowOptimizedNote" = "Diese Taste entspricht der Aktion „Jetzt vollständig laden“ in der macOS-Batteriemenüleiste.";
 "settings.battery.chargeHidden.unsupportedSystem" = "Taste ausgeblendet: macOS 26.4 oder neuer erforderlich";
 "settings.battery.chargeHidden.unsupportedArchitecture" = "Taste ausgeblendet: Mac mit Apple Chip erforderlich";

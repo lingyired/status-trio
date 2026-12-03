@@ -100,6 +100,7 @@ final class SettingsStore: ObservableObject {
     static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 5...60
     static let defaultHighEnergyAppsRefreshIntervalSeconds: Double = 10
     static let showsChargeToFullNowButtonDefaultsKey = "showsChargeToFullNowButton"
+    static let enablesChargeToFullCancelDefaultsKey = "enablesChargeToFullCancel"
     static let showsLegacyChargeToFullButtonDefaultsKey = "showsLegacyChargeToFullButton"
     static let legacySleepPolicyDefaultsKey = "legacySleepPolicy"
     static let showsChargingIndicatorDefaultsKey = "showsChargingIndicator"
@@ -689,6 +690,18 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 showsChargeToFullNowButton,
                 forKey: Self.showsChargeToFullNowButtonDefaultsKey
+            )
+        }
+    }
+
+    /// Whether the panel offers "Cancel Charge to Full" and may write the
+    /// system charge limit back. Off by default: cancelling changes the user's
+    /// battery charge limit, so it is an explicit opt-in.
+    @Published var enablesChargeToFullCancel: Bool {
+        didSet {
+            defaults.set(
+                enablesChargeToFullCancel,
+                forKey: Self.enablesChargeToFullCancelDefaultsKey
             )
         }
     }
@@ -3001,6 +3014,9 @@ final class SettingsStore: ObservableObject {
         self.showsChargeToFullNowButton = defaults.object(
             forKey: Self.showsChargeToFullNowButtonDefaultsKey
         ) as? Bool ?? true
+        self.enablesChargeToFullCancel = defaults.object(
+            forKey: Self.enablesChargeToFullCancelDefaultsKey
+        ) as? Bool ?? false
         self.showsLegacyChargeToFullButton = defaults.object(
             forKey: Self.showsLegacyChargeToFullButtonDefaultsKey
         ) as? Bool ?? false

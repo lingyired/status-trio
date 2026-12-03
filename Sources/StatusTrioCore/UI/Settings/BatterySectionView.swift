@@ -154,7 +154,19 @@ struct BatterySectionView: View {
                 .padding(.bottom, 8)
         }
 
-        if store.showsChargeToFullNowButton {
+        SettingsDivider()
+
+        SettingsToggleRow(
+            symbol: "arrow.uturn.backward.circle.fill",
+            tint: .green,
+            title: localization.string(.settingsBatteryEnableChargeToFullCancel),
+            subtitle: localization.string(
+                .settingsBatteryEnableChargeToFullCancelDescription
+            ),
+            isOn: $store.enablesChargeToFullCancel
+        )
+
+        if store.enablesChargeToFullCancel {
             SettingsDivider()
 
             // Cancelling writes this value back explicitly. macOS removes the

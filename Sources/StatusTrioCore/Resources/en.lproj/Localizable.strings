@@ -1023,6 +1023,8 @@
 "battery.energy.monitoringDescription" = "When enabled, samples app activity in the background even while the panel is closed. Sampling pauses during sleep, when disabled, or when Status Trio quits.";
 "settings.battery.showChargeToFullNow" = "Show Charge to Full Now Button";
 "settings.battery.showChargeToFullNowDescription" = "Show a button in the status panel to temporarily override the macOS charge limit or an Optimized Battery Charging pause and charge to 100%.";
+"settings.battery.enableChargeToFullCancel" = "Enable Cancel Charge to Full";
+"settings.battery.enableChargeToFullCancelDescription" = "Cancelling Charge to Full sets the system charge limit back to the value below. Using this feature changes your battery charge limit.";
 "settings.battery.chargeToFullNowOptimizedNote" = "This button matches the “Charge to Full Now” action built into the macOS battery menu.";
 "settings.battery.chargeHidden.unsupportedSystem" = "Button hidden: Requires macOS 26.4 or later";
 "settings.battery.chargeHidden.unsupportedArchitecture" = "Button hidden: Requires a Mac with Apple silicon";

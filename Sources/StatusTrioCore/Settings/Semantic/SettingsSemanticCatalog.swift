@@ -637,6 +637,10 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 立即充满按钮"
             d.storageKey = "showsChargeToFullNowButton"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("battery.chargeToFullCancel.enabled", "启用取消立即充满", "battery", .boolean, "取消时把系统充电上限改回设定值。使用取消功能会修改电池充电上限。") { d in
+            d.uiPath = "设置 › 电池 › 取消立即充满"
+            d.storageKey = "enablesChargeToFullCancel"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
         pref("battery.legacyChargeLimit.panelButton", "面板显示立即充满按钮（13–15）", "battery", .boolean, "macOS 13–15 的充电上限限制组：是否在电池面板显示“立即充满电”按钮。") { d in
             d.uiPath = "设置 › 电池 › 充电上限限制 › 在面板中显示按钮"
             d.storageKey = "showsLegacyChargeToFullButton"; d.accessPolicy = .profileSafe; d.provider = "core"

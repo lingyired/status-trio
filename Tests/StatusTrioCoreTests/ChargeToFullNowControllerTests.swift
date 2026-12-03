@@ -671,7 +671,7 @@ final class ChargeToFullNowControllerTests: XCTestCase {
         controller.update(demand())
         await beginCharge(controller, backend)
 
-        // Cancel has been removed: the quick action must not cancel a charge.
+        // The quick action only starts charging; cancelling stays a panel button.
         let didAct = controller.performQuickToggle(battery: demand().battery)
         XCTAssertFalse(didAct)
         XCTAssertEqual(backend.restoreCount, 0)
@@ -699,6 +699,49 @@ final class ChargeToFullNowControllerTests: XCTestCase {
 
         XCTAssertFalse(controller.performQuickToggle(battery: demand().battery))
         XCTAssertEqual(backend.readCount, 0)
+    }
+
+    func testCancelFeatureOffShowsAStatusWithoutCancelling() async {
+        let backend = StubBatteryChargeController(deviceState: .activeLimit)
+        let controller = ChargeToFullNowController(
+            backend: backend,
+            restoreLimit: { 80 },
+            cancelEnabled: { false }
+        )
+        controller.update(demand())
+        controller.performPrimaryAction()
+        await backend.waitUntilWriteStarts()
+        backend.finishWrite(.success)
+        await waitUntil {
+            controller.presentation == .chargingToFullWithoutCancel
+        }
+
+        controller.performPrimaryAction()
+        await Task.yield()
+
+        XCTAssertEqual(backend.restoreCount, 0)
+        XCTAssertEqual(controller.presentation, .chargingToFullWithoutCancel)
+    }
+
+    func testCancelFeatureOnRestoresTheConfiguredLimit() async {
+        let backend = StubBatteryChargeController(deviceState: .activeLimit)
+        let controller = ChargeToFullNowController(
+            backend: backend,
+            restoreLimit: { 80 },
+            cancelEnabled: { true }
+        )
+        controller.update(demand())
+        await beginCharge(controller, backend)
+        XCTAssertEqual(controller.presentation, .chargingToFull)
+
+        backend.deviceState = .temporaryOverride
+        backend.restoreState = activeLimit(80)
+        controller.performPrimaryAction()
+        await waitUntil {
+            controller.presentation == .available
+        }
+
+        XCTAssertEqual(backend.restoreTargets, [80])
     }
 
     func testCancelRestoresEverySupportedConfiguredLimit() async {

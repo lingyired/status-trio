@@ -418,6 +418,26 @@
         "uiAccessible" : true
       },
       "category" : "battery",
+      "description" : "取消时把系统充电上限改回设定值。使用取消功能会修改电池充电上限。",
+      "id" : "battery.chargeToFullCancel.enabled",
+      "provider" : "core",
+      "storageKey" : "enablesChargeToFullCancel",
+      "title" : "启用取消立即充满",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 取消立即充满"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
       "description" : "取消“立即充满电”时，把系统充电上限设回这个百分比（80–95）。",
       "id" : "battery.chargeToFullRestoreLimit",
       "provider" : "core",

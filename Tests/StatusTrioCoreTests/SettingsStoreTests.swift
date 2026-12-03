@@ -711,6 +711,18 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.batteryIconOptions.fullThreshold, 80)
     }
 
+    func testChargeToFullCancelIsOptInAndPersists() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertFalse(store.enablesChargeToFullCancel)
+
+        store.enablesChargeToFullCancel = true
+
+        let reopened = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(reopened.enablesChargeToFullCancel)
+    }
+
     func testChargeToFullRestoreLimitDefaultsToTheSystemLimit() {
         let store = SettingsStore(
             defaults: makeSuite().defaults,

@@ -90,6 +90,7 @@ struct ChargeToFullNowActionView: View {
                  .available,
                  .applying,
                  .chargingToFull,
+                 .chargingToFullWithoutCancel,
                  .cancelling:
                 EmptyView()
             }
@@ -106,7 +107,8 @@ struct ChargeToFullNowActionView: View {
              .failed,
              .unavailable,
              .cancelling,
-             .cancelFailed:
+             .cancelFailed,
+             .chargingToFullWithoutCancel:
             nil
         }
     }
@@ -117,6 +119,8 @@ struct ChargeToFullNowActionView: View {
             localization.string(.batteryActionChargeToFullNowApplying)
         case .chargingToFull, .cancelFailed:
             localization.string(.batteryActionCancelChargeToFullNow)
+        case .chargingToFullWithoutCancel:
+            localization.string(.batteryActionChargeToFullNowCharging)
         case .cancelling:
             localization.string(.batteryActionCancelChargeToFullNowApplying)
         case .hidden, .available, .failed, .unavailable:
@@ -127,7 +131,9 @@ struct ChargeToFullNowActionView: View {
     /// Mirrors the button's disabled state so the hover sheen only appears on
     /// a button the user can actually press.
     private var isActionEnabled: Bool {
-        !(presentation.isApplying || presentation.isCancelling)
+        !(presentation.isApplying
+            || presentation.isCancelling
+            || presentation == .chargingToFullWithoutCancel)
     }
 
     private var showsBolt: Bool {
@@ -137,6 +143,7 @@ struct ChargeToFullNowActionView: View {
         case .hidden,
              .applying,
              .chargingToFull,
+             .chargingToFullWithoutCancel,
              .unavailable,
              .cancelling,
              .cancelFailed:

@@ -29,6 +29,9 @@ enum ChargeToFullNowPresentation: Equatable, Sendable {
     case available
     case applying
     case chargingToFull
+    /// Charging to full while the user has not enabled the cancel feature.
+    /// The row stays visible as a status, but it is not interactive.
+    case chargingToFullWithoutCancel
     case failed
     case unavailable
     case cancelling
@@ -41,6 +44,7 @@ enum ChargeToFullNowPresentation: Equatable, Sendable {
         case .available,
              .applying,
              .chargingToFull,
+             .chargingToFullWithoutCancel,
              .failed,
              .cancelling,
              .cancelFailed:
@@ -53,7 +57,7 @@ enum ChargeToFullNowPresentation: Equatable, Sendable {
     }
 
     var isChargingToFull: Bool {
-        self == .chargingToFull
+        self == .chargingToFull || self == .chargingToFullWithoutCancel
     }
 
     var isCancelling: Bool {
@@ -71,7 +75,7 @@ extension ChargeToFullNowPresentation {
     func hidingPanelActionAtFullCharge(percentage: Int) -> ChargeToFullNowPresentation {
         guard percentage >= 100 else { return self }
         switch self {
-        case .available, .chargingToFull, .applying:
+        case .available, .chargingToFull, .chargingToFullWithoutCancel, .applying:
             return .hidden
         case .hidden, .unavailable, .failed, .cancelling, .cancelFailed:
             return self
@@ -97,6 +101,10 @@ final class ChargeToFullNowController: ObservableObject {
     /// Charge to Full Now writes this value back explicitly; macOS does not
     /// report the pre-override limit while its own temporary override runs.
     private let restoreLimit: () -> Int
+    /// Whether the user enabled the separate cancel feature. Off by default:
+    /// cancelling writes the system charge limit, so the panel must not offer
+    /// it until the user opts in.
+    private let cancelEnabled: () -> Bool
     private let now: () -> Date
     private var currentDemand: ChargeToFullNowDemand?
     private var session: ChargeToFullNowSession?
@@ -113,11 +121,13 @@ final class ChargeToFullNowController: ObservableObject {
         sessionStore: any ChargeToFullNowSessionStoring =
             VolatileChargeToFullNowSessionStore(),
         restoreLimit: @escaping () -> Int = { 80 },
+        cancelEnabled: @escaping () -> Bool = { true },
         now: @escaping () -> Date = Date.init
     ) {
         self.backend = backend
         self.sessionStore = sessionStore
         self.restoreLimit = restoreLimit
+        self.cancelEnabled = cancelEnabled
         self.now = now
         session = sessionStore.load()
     }
@@ -156,7 +166,7 @@ final class ChargeToFullNowController: ObservableObject {
 
         if session != nil, state.hasActiveChargeLimit {
             if mayBeStaleActiveLimit(state) {
-                publish(.chargingToFull)
+                publishCharging()
                 return
             }
             // A later valid active limit means the override was ended or
@@ -177,7 +187,7 @@ final class ChargeToFullNowController: ObservableObject {
             if state.indicatesTemporaryOverride
                 || demand.battery.isCharging
                 || (withinEngageGrace && !hasObservedTemporaryOverride) {
-                publish(.chargingToFull)
+                publishCharging()
                 return
             }
             // The override is gone and nothing is charging: the request never
@@ -192,7 +202,7 @@ final class ChargeToFullNowController: ObservableObject {
         // already charged there is nothing left to cancel, so the row
         // disappears like it does for the native action.
         if demand.canStartChargeToFull, state.indicatesTemporaryOverride {
-            publish(.chargingToFull)
+            publishCharging()
             return
         }
 
@@ -340,7 +350,8 @@ final class ChargeToFullNowController: ObservableObject {
             requestCancelChargeToFullNow()
         case .available, .failed:
             requestChargeToFullNow()
-        case .hidden, .applying, .cancelling, .unavailable:
+        case .hidden, .applying, .cancelling, .unavailable,
+             .chargingToFullWithoutCancel:
             break
         }
     }
@@ -370,7 +381,7 @@ final class ChargeToFullNowController: ObservableObject {
             performPrimaryAction()
             return true
         case .hidden, .applying, .cancelling, .unavailable, .chargingToFull,
-             .cancelFailed:
+             .chargingToFullWithoutCancel, .cancelFailed:
             // The quick action only starts charging; cancelling stays an
             // explicit panel button so a menu shortcut cannot stop a charge.
             return false
@@ -421,7 +432,11 @@ final class ChargeToFullNowController: ObservableObject {
                 publish(.hidden)
                 return
             }
-            publish(result.succeeded ? .chargingToFull : .failed)
+            if result.succeeded {
+                publishCharging()
+            } else {
+                publish(.failed)
+            }
         }
     }
 
@@ -434,6 +449,7 @@ final class ChargeToFullNowController: ObservableObject {
     func requestCancelChargeToFullNow() {
         guard !isApplying,
               !isCancelling,
+              cancelEnabled(),
               currentDemand?.showsSurface == true,
               capability.isAvailable else {
             return
@@ -523,10 +539,14 @@ final class ChargeToFullNowController: ObservableObject {
         return (0..<15).contains(elapsed)
     }
 
+    private func publishCharging() {
+        publish(cancelEnabled() ? .chargingToFull : .chargingToFullWithoutCancel)
+    }
+
     private func publish(_ next: ChargeToFullNowPresentation) {
         // A write can finish after an unplug tick updated the demand. Its
         // completion must not resurrect a charging label on battery power.
-        let next = next == .chargingToFull
+        let next = (next == .chargingToFull || next == .chargingToFullWithoutCancel)
             && currentDemand?.battery.isConnectedToPower == false ? .hidden : next
         guard presentation != next else { return }
         presentation = next

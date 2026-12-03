@@ -30,6 +30,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.bluetoothPowerControl.enabled",
         "battery.bottomIndicatorStyle",
         "battery.chargeToFullButton.enabled",
+        "battery.chargeToFullCancel.enabled",
         "battery.chargeToFullRestoreLimit",
         "battery.charging.boltHeartbeat",
         "battery.charging.dockEffect",
@@ -302,6 +303,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsBluetoothPowerControl)
         case "battery.chargeToFullButton.enabled":
             return .bool(store.showsChargeToFullNowButton)
+        case "battery.chargeToFullCancel.enabled":
+            return .bool(store.enablesChargeToFullCancel)
         case "battery.chargeToFullRestoreLimit":
             return .number(store.chargeToFullRestoreLimit)
         case "battery.charging.boltHeartbeat":
@@ -585,6 +588,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsBluetoothPowerControl = flag }
         case "battery.chargeToFullButton.enabled":
             if case .bool(let flag) = value { store.showsChargeToFullNowButton = flag }
+        case "battery.chargeToFullCancel.enabled":
+            if case .bool(let flag) = value { store.enablesChargeToFullCancel = flag }
         case "battery.chargeToFullRestoreLimit":
             if let number = Self.number(value) { store.chargeToFullRestoreLimit = number }
         case "battery.charging.boltHeartbeat":

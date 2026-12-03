@@ -744,7 +744,8 @@ final class AppEnvironment {
             ),
             restoreLimit: {
                 Int(settings.chargeToFullRestoreLimit.rounded())
-            }
+            },
+            cancelEnabled: { settings.enablesChargeToFullCancel }
         )
         let dockChargingAnimationPresenter: any DockChargingAnimationPresenting =
             DockChargingAnimationRendererMode.usesApplicationIconFrames()

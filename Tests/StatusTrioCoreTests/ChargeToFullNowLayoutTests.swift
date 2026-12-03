@@ -26,6 +26,7 @@ final class ChargeToFullNowLayoutTests: XCTestCase {
         for presentation in [
             ChargeToFullNowPresentation.applying,
             .chargingToFull,
+            .chargingToFullWithoutCancel,
             .failed,
             .unavailable,
             .cancelling,
@@ -53,6 +54,7 @@ final class ChargeToFullNowLayoutTests: XCTestCase {
                 ChargeToFullNowPresentation.available,
                 .applying,
                 .chargingToFull,
+                .chargingToFullWithoutCancel,
                 .failed,
                 .unavailable,
                 .cancelling,

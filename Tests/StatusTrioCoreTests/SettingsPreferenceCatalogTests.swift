@@ -247,6 +247,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             "showsNearbyBluetoothBatteryDevices", "showsMobileDeviceBatteryLevels",
             "refreshIntervalSeconds", "bluetoothSymbolScale", "showsChargingEffect",
             "popupVolumeScrollDirection", "chargeToFullRestoreLimit",
+            "enablesChargeToFullCancel",
             "showsBatteryPercentage", "showsChargingIndicator", "batteryConnectedIndicator"
         ]
         let prepared = SettingsPreferenceCatalog.prepare(Dictionary(uniqueKeysWithValues: excluded.map { ($0, .bool(true)) }))

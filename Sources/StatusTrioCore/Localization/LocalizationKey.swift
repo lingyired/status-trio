@@ -1026,6 +1026,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsBatteryFullThresholdOpenSystemSettings = "settings.battery.fullThresholdOpenSystemSettings"
     case settingsBatteryShowChargeToFullNow = "settings.battery.showChargeToFullNow"
     case settingsBatteryShowChargeToFullNowDescription = "settings.battery.showChargeToFullNowDescription"
+    case settingsBatteryEnableChargeToFullCancel = "settings.battery.enableChargeToFullCancel"
+    case settingsBatteryEnableChargeToFullCancelDescription = "settings.battery.enableChargeToFullCancelDescription"
     case settingsBatteryChargeToFullNowOptimizedNote = "settings.battery.chargeToFullNowOptimizedNote"
     case settingsBatteryChargeHiddenUnsupportedSystem = "settings.battery.chargeHidden.unsupportedSystem"
     case settingsBatteryChargeHiddenUnsupportedArchitecture = "settings.battery.chargeHidden.unsupportedArchitecture"

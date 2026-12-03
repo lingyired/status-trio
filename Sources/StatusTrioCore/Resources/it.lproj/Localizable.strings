@@ -1024,6 +1024,8 @@
 "battery.energy.monitoringDescription" = "Se attivato, campiona l’attività delle app in background anche a pannello chiuso. Il campionamento si interrompe quando lo disattivi, durante la sospensione del sistema o dello schermo e all’uscita da Status Trio.";
 "settings.battery.showChargeToFullNow" = "Mostra pulsante Completa carica ora";
 "settings.battery.showChargeToFullNowDescription" = "Mostra nel pannello di stato un pulsante per ignorare temporaneamente il limite di carica di macOS o una pausa della ricarica ottimizzata della batteria e caricare fino al 100%.";
+"settings.battery.enableChargeToFullCancel" = "Attiva annullamento di «Ricarica al 100% ora»";
+"settings.battery.enableChargeToFullCancelDescription" = "Annullando, il limite di carica del sistema torna al valore sotto. Usare questa funzione modifica il limite di carica della batteria.";
 "settings.battery.chargeToFullNowOptimizedNote" = "Questo pulsante corrisponde all’azione «Completa carica ora» del menu batteria di macOS.";
 "settings.battery.chargeHidden.unsupportedSystem" = "Pulsante nascosto: Richiede macOS 26.4 o successivo";
 "settings.battery.chargeHidden.unsupportedArchitecture" = "Pulsante nascosto: Richiede un Mac con chip Apple";
