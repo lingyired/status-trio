@@ -16,7 +16,7 @@ Swift suite after every edit; run it once on the final integrated tree before
 merge. The profiles below size the *delivery* check, not each save.
 
 Pick one bounded profile with
-`bash scripts/verify-local.sh <quick|docs|full> [swift-test-filter]`:
+`bash scripts/verify-local.sh <quick|docs|full|release> [swift-test-filter]`:
 
 - `quick`: shell syntax, forbidden patterns, and focused Swift tests. This is
   the default for a small isolated code change.
@@ -25,9 +25,12 @@ Pick one bounded profile with
   localization-only changes.
 - `full`: the full Swift suite, Release build, a non-Universal local app
   bundle, its platform/SDK and Helper contracts, and the native compatibility
-  and dependency checks, plus offline release-pipeline simulations. Use this
-  for state, concurrency, rendering, Helper, build-pipeline, or other high-risk
-  changes.
+  and dependency checks. Use this for state, concurrency, rendering, Helper,
+  build-pipeline, or other high-risk changes.
+- `release`: everything in `full` plus the offline release-pipeline
+  simulations (workflow policy, publish orchestration, notarization, DMG).
+  Use this only for release workflow, appcast, signing, or notarization
+  changes; routine delivery stays on `full`.
 
 The script reports the tested SHA, branch, tracked and untracked working-tree
 changes, toolchain, commands, exit status, scope, and unverified items. A filter
@@ -86,7 +89,7 @@ automatically by Codex.
 | Wi-Fi, Ethernet, VPN, SSID/location, Settings pane route | `.agents/rules/network.md` | Focused network tests and `StatusMenuBuilderTests` for route changes |
 | Helper, XPC, LaunchDaemon, signing or privileged behavior | `.agents/rules/release-validation.md` | `full`; manual Developer ID and XPC checks remain `NOT RUN` until performed |
 | Build script, SDK/deployment metadata, `Package.swift`, `Info.plist` | `.agents/rules/macos-compatibility.md` | `full` |
-| Release workflow, appcast, versioning, signing, notarization | `.agents/rules/release.md` and `.agents/rules/release-validation.md` | `full` plus offline release simulations; no real publish |
+| Release workflow, appcast, versioning, signing, notarization | `.agents/rules/release.md` and `.agents/rules/release-validation.md` | `release` (full plus offline release simulations); no real publish |
 
 `bash scripts/test.sh [filter]` remains the single Swift test entry point. It
 always runs `scripts/check-forbidden-patterns.sh`, including when a filter is
