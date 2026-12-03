@@ -1026,6 +1026,10 @@
 "settings.battery.showChargeToFullNowDescription" = "يعرض زرًا في لوحة الحالة لتجاوز حد الشحن في macOS أو إيقاف الشحن المؤقت بسبب الشحن المُحسَّن مؤقتًا والشحن حتى 100%.";
 "settings.battery.enableChargeToFullCancel" = "تفعيل إلغاء «الشحن حتى 100% الآن»";
 "settings.battery.enableChargeToFullCancelDescription" = "عند الإلغاء، سيعود حد شحن النظام إلى القيمة أدناه. يؤدي استخدام هذه الميزة إلى تغيير حد شحن البطارية.";
+"settings.battery.enableChargeToFullCancel.confirmTitle" = "هل تريد تفعيل إلغاء «الشحن حتى 100% الآن»؟";
+"settings.battery.enableChargeToFullCancel.confirmMessage" = "بعد التفعيل، يمكنك اختيار حد الشحن المطلوب استعادته (80–95%). عند إلغاء الشحن، سيتغير حد شحن بطارية النظام إلى هذه القيمة.";
+"settings.battery.enableChargeToFullCancel.confirmAction" = "تفعيل";
+"settings.battery.enableChargeToFullCancel.confirmDecline" = "ليس الآن";
 "settings.battery.chargeToFullNowOptimizedNote" = "هذا الزر مطابق لإجراء «الشحن بشكل كامل الآن» في قائمة البطارية في macOS.";
 "settings.battery.chargeHidden.unsupportedSystem" = "الزر مخفي: يتطلب macOS 26.4 أو أحدث";
 "settings.battery.chargeHidden.unsupportedArchitecture" = "الزر مخفي: يتطلب Mac بشريحة Apple";

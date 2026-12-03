@@ -1026,6 +1026,10 @@
 "settings.battery.showChargeToFullNowDescription" = "Показывает в панели состояния кнопку, которая временно снимает ограничение зарядки macOS или паузу оптимизированной зарядки аккумулятора и заряжает до 100 %.";
 "settings.battery.enableChargeToFullCancel" = "Включить отмену «Зарядить до 100% сейчас»";
 "settings.battery.enableChargeToFullCancelDescription" = "При отмене системный предел зарядки вернётся к значению ниже. Использование этой функции изменяет предел зарядки аккумулятора.";
+"settings.battery.enableChargeToFullCancel.confirmTitle" = "Включить отмену «Зарядить до 100% сейчас»?";
+"settings.battery.enableChargeToFullCancel.confirmMessage" = "После включения вы сможете выбрать предел зарядки для восстановления (80–95%). При отмене зарядки системный предел зарядки аккумулятора изменится на это значение.";
+"settings.battery.enableChargeToFullCancel.confirmAction" = "Включить";
+"settings.battery.enableChargeToFullCancel.confirmDecline" = "Не сейчас";
 "settings.battery.chargeToFullNowOptimizedNote" = "Эта кнопка соответствует действию «Зарядить полностью сейчас» в меню аккумулятора macOS.";
 "settings.battery.chargeHidden.unsupportedSystem" = "Кнопка скрыта: Требуется macOS 26.4 или новее";
 "settings.battery.chargeHidden.unsupportedArchitecture" = "Кнопка скрыта: Требуется Mac с чипом Apple";

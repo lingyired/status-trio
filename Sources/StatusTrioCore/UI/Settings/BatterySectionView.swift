@@ -15,6 +15,7 @@ struct BatterySectionView: View {
     var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
+    @State private var showsCancelEnableConfirmation = false
 
 
     var body: some View {
@@ -117,6 +118,20 @@ struct BatterySectionView: View {
         }
     }
 
+    /// Confirming an off->on transition keeps the system-limit write explicit.
+    private var chargeCancelToggle: Binding<Bool> {
+        Binding(
+            get: { store.enablesChargeToFullCancel },
+            set: { newValue in
+                if newValue, !store.enablesChargeToFullCancel {
+                    showsCancelEnableConfirmation = true
+                } else {
+                    store.enablesChargeToFullCancel = newValue
+                }
+            }
+        )
+    }
+
     /// "Charging" subtopic: the temporary full-charge action, its restore-limit
     /// control, and the explanatory note.
     private var chargeManagementGroup: some View {
@@ -163,8 +178,34 @@ struct BatterySectionView: View {
             subtitle: localization.string(
                 .settingsBatteryEnableChargeToFullCancelDescription
             ),
-            isOn: $store.enablesChargeToFullCancel
+            isOn: chargeCancelToggle
         )
+        .alert(
+            localization.string(
+                .settingsBatteryEnableChargeToFullCancelConfirmTitle
+            ),
+            isPresented: $showsCancelEnableConfirmation
+        ) {
+            Button(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmAction
+                )
+            ) {
+                store.enablesChargeToFullCancel = true
+            }
+            Button(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmDecline
+                ),
+                role: .cancel
+            ) {}
+        } message: {
+            Text(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmMessage
+                )
+            )
+        }
 
         if store.enablesChargeToFullCancel {
             SettingsDivider()

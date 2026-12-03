@@ -1026,6 +1026,10 @@
 "settings.battery.showChargeToFullNowDescription" = "Mostra um botão no painel de status para ignorar temporariamente o limite de carga do macOS ou uma pausa do Carregamento Otimizado da Bateria e carregar até 100%.";
 "settings.battery.enableChargeToFullCancel" = "Ativar cancelamento de “Carregar até 100% agora”";
 "settings.battery.enableChargeToFullCancelDescription" = "Ao cancelar, o limite de carga do sistema volta ao valor abaixo. Usar esse recurso altera o limite de carga da bateria.";
+"settings.battery.enableChargeToFullCancel.confirmTitle" = "Ativar cancelamento de “Carregar até 100% agora”?";
+"settings.battery.enableChargeToFullCancel.confirmMessage" = "Depois de ativar, você pode escolher o limite de carga a restaurar (80–95%). Cancelar o carregamento altera o limite de carga da bateria do sistema para esse valor.";
+"settings.battery.enableChargeToFullCancel.confirmAction" = "Ativar";
+"settings.battery.enableChargeToFullCancel.confirmDecline" = "Agora não";
 "settings.battery.chargeToFullNowOptimizedNote" = "Este botão corresponde à ação “Carregar Completamente Agora” do menu de bateria do macOS.";
 "settings.battery.chargeHidden.unsupportedSystem" = "Botão oculto: Requer macOS 26.4 ou posterior";
 "settings.battery.chargeHidden.unsupportedArchitecture" = "Botão oculto: Requer um Mac com Apple Silicon";

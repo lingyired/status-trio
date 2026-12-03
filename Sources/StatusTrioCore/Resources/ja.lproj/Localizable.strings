@@ -1026,6 +1026,10 @@
 "settings.battery.showChargeToFullNowDescription" = "ステータスパネルに、macOS の充電上限または最適化されたバッテリー充電の一時停止を解除して 100% まで充電するボタンを表示します。";
 "settings.battery.enableChargeToFullCancel" = "フル充電のキャンセルを有効にする";
 "settings.battery.enableChargeToFullCancelDescription" = "キャンセルすると、システムの充電上限が下の値に戻ります。この機能を使うとバッテリーの充電上限が変更されます。";
+"settings.battery.enableChargeToFullCancel.confirmTitle" = "フル充電のキャンセルを有効にしますか？";
+"settings.battery.enableChargeToFullCancel.confirmMessage" = "有効にすると、復元する充電上限（80–95%）を自分で設定できます。フル充電をキャンセルすると、システムのバッテリー充電上限がその値に変更されます。";
+"settings.battery.enableChargeToFullCancel.confirmAction" = "有効にする";
+"settings.battery.enableChargeToFullCancel.confirmDecline" = "今はしない";
 "settings.battery.chargeToFullNowOptimizedNote" = "このボタンは、macOS のバッテリーメニューにある「今すぐフル充電」と同じ動作です。";
 "settings.battery.chargeHidden.unsupportedSystem" = "ボタン非表示：macOS 26.4 以降が必要です";
 "settings.battery.chargeHidden.unsupportedArchitecture" = "ボタン非表示：Apple シリコン搭載 Mac が必要です";

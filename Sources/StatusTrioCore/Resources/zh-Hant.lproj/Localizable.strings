@@ -1026,6 +1026,10 @@
 "settings.battery.showChargeToFullNowDescription" = "在狀態面板中顯示立即完全充電按鈕，允許暫時解除 macOS 的充電上限或最佳化充電暫停，並充至 100%。";
 "settings.battery.enableChargeToFullCancel" = "啟用取消立即充滿";
 "settings.battery.enableChargeToFullCancelDescription" = "取消「立即充滿電」時會把系統充電上限改回下方設定的值。使用取消功能會修改你的電池充電上限。";
+"settings.battery.enableChargeToFullCancel.confirmTitle" = "啟用取消立即充滿？";
+"settings.battery.enableChargeToFullCancel.confirmMessage" = "啟用後，你可以自行設定恢復的充電上限（80–95%）。取消立即充滿時，系統會把電池充電上限調整為該值；此操作會修改你的電池充電上限。";
+"settings.battery.enableChargeToFullCancel.confirmAction" = "啟用";
+"settings.battery.enableChargeToFullCancel.confirmDecline" = "暫不啟用";
 "settings.battery.chargeToFullNowOptimizedNote" = "此按鈕與 macOS 電池選單列內建的「立即充滿電」功能一致。";
 "settings.battery.chargeHidden.unsupportedSystem" = "按鈕未顯示：需要 macOS 26.4 或更新版本";
 "settings.battery.chargeHidden.unsupportedArchitecture" = "按鈕未顯示：需要 Apple 晶片 Mac";
