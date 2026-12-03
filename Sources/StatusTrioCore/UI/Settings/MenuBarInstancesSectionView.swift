@@ -31,7 +31,7 @@ struct MenuBarInstancesSectionView: View {
                 if geometry.size.width >= 620 {
                     HStack(spacing: 0) {
                         instanceColumn
-                            .frame(width: 230)
+                            .frame(width: 252)
                         Divider()
                         editorColumn
                     }
@@ -215,39 +215,17 @@ struct MenuBarInstancesSectionView: View {
     }
 
     private func instanceRow(_ instance: MenuBarInstance) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
-                    .font(.system(size: 12.5, weight: .medium))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .layoutPriority(1)
-                    .help(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
-
-                Spacer(minLength: 8)
-
-                Toggle("", isOn: Binding(
-                    get: { instance.isEnabled },
-                    set: { listModel.setEnabled($0, id: instance.id) }
-                ))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .labelsHidden()
-                .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
-            }
-
-            // The strip the instance draws, so the list can be scanned by
-            // layout instead of by name alone. The row's actions sit beside it
-            // instead of the layout caption that used to be here.
-            HStack(spacing: 6) {
-                MenuBarInstanceThumbnail(instance: instance, store: store)
-
-                Spacer(minLength: 6)
-
-                instanceActions(instance)
-            }
+        MenuBarInstanceRowContent(
+            instance: instance,
+            store: store,
+            localization: localization,
+            isEnabled: Binding(
+                get: { instance.isEnabled },
+                set: { listModel.setEnabled($0, id: instance.id) }
+            )
+        ) {
+            instanceActions(instance)
         }
-        .padding(.vertical, 3)
     }
 
     private func instanceActions(_ instance: MenuBarInstance) -> some View {

@@ -13,25 +13,37 @@ struct MenuBarInstanceThumbnail: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var image: NSImage?
 
-    static let height: CGFloat = 16
-    static let maximumWidth: CGFloat = 140
+    static let width: CGFloat = 64
+    static let height: CGFloat = 22
 
     var body: some View {
-        Group {
-            if let image {
+        ZStack {
+            // A quiet plate keeps the strip legible on the row's normal
+            // background and on the selected row's system-blue fill, without
+            // turning the thumbnail into a card of its own.
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(Color(nsColor: .textBackgroundColor).opacity(0.55))
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+
+            if let image, image.size.width > 1 {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
+                    // Scale by the longer edge so wide items stay readable and
+                    // tall two-line items are never clipped.
                     .scaledToFit()
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
             } else {
-                Color.clear
+                // An instance with no elements still owns the same footprint,
+                // so rows never jump when it gains its first element.
+                Text(verbatim: "—")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
             }
         }
-        .frame(
-            maxWidth: Self.maximumWidth,
-            maxHeight: Self.height,
-            alignment: .leading
-        )
+        .frame(width: Self.width, height: Self.height)
         .onAppear { render() }
         .onChange(of: instance) { _ in render() }
         .onChange(of: colorScheme) { _ in render() }

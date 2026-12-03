@@ -90,22 +90,46 @@ struct IconGuideSetupView: View {
         )
     }
 
+    /// The whole row toggles, not just the checkbox: a first-run guide should
+    /// be forgiving to click. The checkbox still draws the state, but hit
+    /// testing belongs to the row's button so a text or preview click cannot
+    /// fight the checkbox.
     private func setupRow(_ item: IconGuideSetupItem) -> some View {
-        Toggle(isOn: item.isOn) {
+        Button {
+            item.isOn.wrappedValue.toggle()
+        } label: {
             HStack(spacing: 6) {
-                if let symbol = item.symbol {
-                    Image(systemName: symbol)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 16, alignment: .center)
-                        .accessibilityHidden(true)
+                Toggle("", isOn: item.isOn)
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+                    .allowsHitTesting(false)
+
+                HStack(spacing: 6) {
+                    if let symbol = item.symbol {
+                        Image(systemName: symbol)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 16, alignment: .center)
+                            .accessibilityHidden(true)
+                    }
+                    Text(item.title)
+                        .font(.callout)
+                        .lineLimit(1)
                 }
-                Text(item.title)
-                    .font(.callout)
-                    .lineLimit(1)
+
+                // Menu-bar presets carry the same strip preview the Settings
+                // list shows, so the guide can be judged by appearance, not
+                // only names.
+                if let preview = item.previewInstance {
+                    Spacer(minLength: 4)
+                    MenuBarInstanceThumbnail(instance: preview, store: settings)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .toggleStyle(.checkbox)
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
     }
 
     // MARK: - Items
@@ -138,6 +162,10 @@ struct IconGuideSetupView: View {
                 id: "menuBar.\(preset.rawValue)",
                 title: localization.string(preset.titleKey),
                 symbol: nil,
+                previewInstance: IconGuideSetupActions.instance(
+                    for: preset,
+                    settings: settings
+                ) ?? preset.makeInstance(),
                 isOn: Binding(
                     get: {
                         IconGuideSetupActions.isMenuBarPresetEnabled(
@@ -227,7 +255,7 @@ enum IconGuideSetupActions {
         }
     }
 
-    private static func instance(
+    static func instance(
         for preset: MenuBarPreset,
         settings: SettingsStore
     ) -> MenuBarInstance? {
@@ -239,5 +267,8 @@ private struct IconGuideSetupItem: Identifiable {
     let id: String
     let title: String
     var symbol: String? = nil
+    /// A menu-bar preset's strip, drawn with the same renderer and sample
+    /// readings as the Settings list.
+    var previewInstance: MenuBarInstance? = nil
     let isOn: Binding<Bool>
 }
