@@ -13,49 +13,20 @@ extension ChargeToFullNowPresentation {
 /// details page. Keeping one view guarantees both surfaces use the same label,
 /// progress, cancel action and error notices.
 struct ChargeToFullNowActionView: View {
-    @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
     @EnvironmentObject private var localization: Localization
-    @Environment(\.panelCardSurfaceStyle) private var cardStyle
-    @Environment(\.colorScheme) private var scheme
     let presentation: ChargeToFullNowPresentation
     let onAction: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if presentation.showsButton {
-                Button(action: onAction) {
-                    HStack(spacing: 7) {
-                        if presentation.isApplying || presentation.isCancelling {
-                            ProgressView()
-                                .controlSize(.small)
-                                .frame(width: 14, height: 14)
-                        } else if let actionIcon {
-                            Image(systemName: actionIcon)
-                                .frame(width: 14, height: 14)
-                        }
-
-                        Text(actionLabel)
-                            .font(.caption.weight(panelMediumText ? .medium : .regular))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 10)
-                    .frame(maxWidth: .infinity, minHeight: 28)
-                    .modifier(
-                        ChargeActionSurface(
-                            cardStyle: cardStyle,
-                            scheme: scheme,
-                            isInteractive: isActionEnabled
-                        )
-                    )
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!isActionEnabled)
-                .accessibilityLabel(actionLabel)
+                ChargeActionButton(
+                    icon: actionIcon,
+                    label: actionLabel,
+                    isBusy: presentation.isApplying || presentation.isCancelling,
+                    isEnabled: isActionEnabled,
+                    action: onAction
+                )
             }
 
             switch presentation {
@@ -143,6 +114,57 @@ struct ChargeToFullNowActionView: View {
         .font(.caption2)
         .foregroundStyle(color)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One action button shared by the macOS 26+ and legacy charge-to-full rows.
+/// The underlying start/cancel logic differs; the button, icon, label weight,
+/// height and surface do not.
+struct ChargeActionButton: View {
+    @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
+    @Environment(\.panelCardSurfaceStyle) private var cardStyle
+    @Environment(\.colorScheme) private var scheme
+
+    let icon: String?
+    let label: String
+    var isBusy = false
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .frame(width: 14, height: 14)
+                } else if let icon {
+                    Image(systemName: icon)
+                        .frame(width: 14, height: 14)
+                }
+
+                Text(label)
+                    .font(.caption.weight(panelMediumText ? .medium : .regular))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 28)
+            .modifier(
+                ChargeActionSurface(
+                    cardStyle: cardStyle,
+                    scheme: scheme,
+                    isInteractive: isEnabled && !isBusy
+                )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled || isBusy)
+        .accessibilityLabel(label)
     }
 }
 

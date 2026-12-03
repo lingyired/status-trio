@@ -15,9 +15,6 @@ struct LegacyChargeLimitPanelRow: View {
     var style: Style = .full
     var showsActions = true
     @EnvironmentObject private var localization: Localization
-    @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
-    @Environment(\.panelCardSurfaceStyle) private var cardStyle
-    @Environment(\.colorScheme) private var scheme
 
     private var mapped: LegacyChargeLimitPanelState {
         LegacyChargeLimitPanelMapper.map(
@@ -46,105 +43,75 @@ struct LegacyChargeLimitPanelRow: View {
         let busy = controller.isApplying
         return Group {
             if busy {
-                // Same 28pt shell as the button so the row height never changes
-                // while a command applies.
-                actionBox(isInteractive: false) {
-                    HStack(spacing: 7) {
-                        ProgressView()
-                            .controlSize(.small)
-                            .frame(width: 14, height: 14)
-                        Text(localization.string(.settingsBatteryChargeLimitApplying))
-                            .font(.caption.weight(panelMediumText ? .medium : .regular))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(.primary)
-                }
-                .accessibilityElement(children: .combine)
-            } else if showsActions, let key = LegacyChargeLimitPanelMapper.actionTitleKey(for: action) {
-                Button {
+                ChargeActionButton(
+                    icon: nil,
+                    label: busyLabel(for: action),
+                    isBusy: true,
+                    isEnabled: false
+                ) {}
+            } else if showsActions,
+                      let key = LegacyChargeLimitPanelMapper.actionTitleKey(for: action) {
+                ChargeActionButton(
+                    icon: actionIcon(for: action),
+                    label: localization.string(key)
+                ) {
                     perform(action)
-                } label: {
-                    actionBox(isInteractive: true) {
-                        HStack(spacing: 7) {
-                            Image(systemName: action == .cancelFullCharge ? "xmark" : "bolt.fill")
-                                .frame(width: 14, height: 14)
-                            Text(localization.string(key))
-                                .font(.caption.weight(panelMediumText ? .medium : .regular))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                            Spacer(minLength: 0)
-                        }
-                        .foregroundStyle(.primary)
-                    }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(localization.string(key))
             }
         }
-    }
-
-    /// Identical shell for the action button and its in-place loading state so
-    /// the row height never changes while a command is applying (the loading
-    /// indicator stays centered inside the same 28pt box).
-    private func actionBox<Content: View>(
-        isInteractive: Bool,
-        @ViewBuilder _ content: () -> Content
-    ) -> some View {
-        content()
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 28)
-            .modifier(
-                ChargeActionSurface(
-                    cardStyle: cardStyle,
-                    scheme: scheme,
-                    isInteractive: isInteractive
-                )
-            )
     }
 
     @ViewBuilder
     private var fullRow: some View {
         let state = mapped
         if state.isVisible, let status = state.status, let target = state.targetLimit {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "battery.100")
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        Text(localization.string(.settingsBatteryChargeLimitTitle))
-                        Text("\(target)%")
-                            .monospacedDigit()
-                            .fontWeight(.semibold)
-                    }
-                    .font(.caption)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(localization.format(.settingsBatteryChargeLimitActive, target))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "battery.100")
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                            Text(localization.string(.settingsBatteryChargeLimitTitle))
+                            Text("\(target)%")
+                                .monospacedDigit()
+                                .fontWeight(.semibold)
+                        }
+                        .font(.caption)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(
+                            localization.format(
+                                .settingsBatteryChargeLimitActive,
+                                target
+                            )
+                        )
 
-                    if let message = statusMessage(status, isBusy: state.isBusy) {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if let message = statusMessage(status, isBusy: state.isBusy) {
+                            Text(message)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    .layoutPriority(1)
+
+                    Spacer(minLength: 0)
                 }
-                .layoutPriority(1)
-
-                Spacer(minLength: 0)
 
                 if state.isBusy {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel(localization.string(.settingsBatteryChargeLimitApplying))
+                    ChargeActionButton(
+                        icon: nil,
+                        label: busyLabel(for: state.action),
+                        isBusy: true,
+                        isEnabled: false
+                    ) {}
                 } else if showsActions && state.action.isEnabled {
-                    Button(actionTitle(state.action)) { perform(state.action) }
-                        .font(.caption)
-                        .controlSize(.small)
-                        .buttonStyle(.bordered)
-                        .fixedSize(horizontal: false, vertical: true)
+                    ChargeActionButton(
+                        icon: actionIcon(for: state.action),
+                        label: actionTitle(state.action)
+                    ) {
+                        perform(state.action)
+                    }
                 }
             }
             .padding(.horizontal, 10)
@@ -175,6 +142,28 @@ struct LegacyChargeLimitPanelRow: View {
             return localization.string(.settingsBatteryLegacyChargeLimitRestoreFailed)
         case .unverified:
             return localization.string(.settingsBatteryLegacyChargeLimitUnverified)
+        }
+    }
+
+    private func actionIcon(
+        for action: LegacyChargeLimitPanelState.Action
+    ) -> String? {
+        switch action {
+        case .chargeToFull: return "bolt.fill"
+        case .cancelFullCharge: return "xmark"
+        case .none: return nil
+        }
+    }
+
+    /// The shared button uses the same applying copy as the macOS 26+ row.
+    private func busyLabel(for action: LegacyChargeLimitPanelState.Action) -> String {
+        switch action {
+        case .chargeToFull:
+            return localization.string(.batteryActionChargeToFullNowApplying)
+        case .cancelFullCharge:
+            return localization.string(.batteryActionCancelChargeToFullNowApplying)
+        case .none:
+            return localization.string(.settingsBatteryChargeLimitApplying)
         }
     }
 
