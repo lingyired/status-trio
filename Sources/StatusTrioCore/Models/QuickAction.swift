@@ -21,10 +21,18 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var id: Self { self }
 
-    /// The order a fresh install starts with: the three timed keep-awake
+    /// The list order a fresh install starts with: the three timed keep-awake
     /// switches first, then the two mutually exclusive system power modes.
     static let defaultOrder: [QuickActionID] = [
         .keepScreenAwake, .keepSystemAwake, .lidSleepOff, .lowPowerMode, .highPowerMode
+    ]
+
+    /// The actions a fresh install checks. `keepSystemAwake` is deliberately
+    /// absent: it is a newer local assertion with no legacy counterpart, so it
+    /// starts unchecked like the optional system controls below and only
+    /// appears once the user asks for it.
+    static let defaultEnabledOrder: [QuickActionID] = [
+        .keepScreenAwake, .lidSleepOff, .lowPowerMode, .highPowerMode
     ]
 
     /// Optional system controls. They are visible in the Settings list but
@@ -203,10 +211,12 @@ enum QuickActionConfiguration {
     ///
     /// It honours the two legacy keep-awake visibility switches so an existing
     /// installation keeps showing exactly the controls it showed before. The
-    /// power-mode entries keep their old capability-based visibility; the
-    /// user's capability gates are applied by the panel, not by this list.
+    /// grid does not grow `keepSystemAwake` on its own: that action is opt-in,
+    /// like the appearance and session controls. The power-mode entries keep
+    /// their old capability-based visibility; the user's capability gates are
+    /// applied by the panel, not by this list.
     static func initialList(showsScreen: Bool, showsLid: Bool) -> [QuickActionID] {
-        QuickActionID.defaultOrder.filter { action in
+        QuickActionID.defaultEnabledOrder.filter { action in
             switch action {
             case .keepScreenAwake: showsScreen
             case .lidSleepOff: showsLid

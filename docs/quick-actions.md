@@ -28,8 +28,11 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 已经选中的模式回到 Automatic。不提供第三个「自动」按钮。
 
 `appearanceMode`、`nightShift`、`lockScreen`、`screenSaver` 是可选 Action：
-全新安装只勾选默认的 5 个，这些在设置列表里默认不勾选；已存在的用户升级后它们
+全新安装只勾选默认的 4 个，这些在设置列表里默认不勾选；已存在的用户升级后它们
 会被追加到列表末尾并保持未勾选，不会自己出现在面板上。
+
+`keepSystemAwake` 同样默认不勾选：它是 #395 新增的本地 assertion，没有旧版
+对应开关可继承，因此不随升级或全新安装自动出现，由用户自己勾选。
 
 ## 2. 面板交互
 
@@ -64,8 +67,10 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
    Action 追加到末尾；已勾选项按该顺序过滤 `quickActionIDs`。
 2. 只有 v1 的 `quickActionIDs`（已启用列表）→ 把它作为顺序开头，其余目录
    Action 追加在后，勾选状态保持原样。
-3. 两者都不存在 → 从默认列表开始，按旧的 `showsKeepScreenButton` /
-   `showsLidSleepButton` 是否为 `false` 去掉对应 Action，再写入完整顺序。
+3. 两者都不存在 → 从默认勾选列表（`keepScreenAwake`、`lidSleepOff`、
+   `lowPowerMode`、`highPowerMode`）开始，按旧的 `showsKeepScreenButton` /
+   `showsLidSleepButton` 是否为 `false` 去掉对应 Action；`keepSystemAwake`
+   不在默认勾选列表里，再写入完整顺序。
 4. 迁移幂等：第二次启动不会再次合并旧值；旧键保留但不再参与。
 
 `showsKeepScreenButton` / `showsLidSleepButton` 现在是 `quickActionIDs`
@@ -90,6 +95,7 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 
 - `PreventUserIdleSystemSleep` assertion：屏幕仍可按系统设置熄灭，系统不会因
   用户空闲进入睡眠。
+- 全新安装与旧版升级都默认不勾选，需要用户在「快捷操作」列表里自己打开。
 - 电池 / 外接电源均可用；不沿用合盖不睡眠的「低电量自动关闭」策略。
 - assertion 在关闭、到点、`stop()`、App 退出时释放；创建失败时不保留假开启
   状态，`lastError` 记录原因。

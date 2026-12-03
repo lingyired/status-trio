@@ -97,14 +97,15 @@ final class QuickActionsConfigurationTests: XCTestCase {
         return (defaults, name)
     }
 
-    func testFreshInstallEnablesTheFiveDefaultsButListsTheWholeCatalog() {
+    func testFreshInstallEnablesTheFourDefaultsButListsTheWholeCatalog() {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
-        XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultOrder)
+        XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultEnabledOrder)
         XCTAssertEqual(store.quickActionOrder, QuickActionID.catalogOrder)
+        XCTAssertFalse(store.isQuickActionEnabled(.keepSystemAwake))
         XCTAssertEqual(
             suite.defaults.stringArray(forKey: SettingsStore.quickActionIDsDefaultsKey),
-            QuickActionID.defaultOrder.map(\.rawValue)
+            QuickActionID.defaultEnabledOrder.map(\.rawValue)
         )
         XCTAssertEqual(
             suite.defaults.stringArray(forKey: SettingsStore.quickActionOrderDefaultsKey),
@@ -124,7 +125,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
 
         XCTAssertFalse(store.isQuickActionEnabled(.keepScreenAwake))
         XCTAssertTrue(store.isQuickActionEnabled(.lidSleepOff))
-        XCTAssertTrue(store.isQuickActionEnabled(.keepSystemAwake))
+        XCTAssertFalse(store.isQuickActionEnabled(.keepSystemAwake))
         XCTAssertTrue(store.isQuickActionEnabled(.lowPowerMode))
         XCTAssertTrue(store.isQuickActionEnabled(.highPowerMode))
         // The migrated list is persisted, so the legacy keys are not consulted
@@ -203,16 +204,16 @@ final class QuickActionsConfigurationTests: XCTestCase {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
 
-        store.setQuickAction(.keepSystemAwake, enabled: false)
+        store.setQuickAction(.keepScreenAwake, enabled: false)
         XCTAssertEqual(
             store.quickActionIDs,
-            [.keepScreenAwake, .lidSleepOff, .lowPowerMode, .highPowerMode]
+            [.lidSleepOff, .lowPowerMode, .highPowerMode]
         )
         // The single list keeps every action in place, checked or not.
         XCTAssertEqual(store.quickActionOrder, QuickActionID.catalogOrder)
 
-        store.setQuickAction(.keepSystemAwake, enabled: true)
-        XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultOrder)
+        store.setQuickAction(.keepScreenAwake, enabled: true)
+        XCTAssertEqual(store.quickActionIDs, QuickActionID.defaultEnabledOrder)
         XCTAssertEqual(store.quickActionOrder, QuickActionID.catalogOrder)
     }
 
@@ -229,7 +230,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
         )
         XCTAssertEqual(
             store.quickActionIDs,
-            [.keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode, .highPowerMode]
+            [.lidSleepOff, .keepScreenAwake, .lowPowerMode, .highPowerMode]
         )
 
         let reloaded = SettingsStore(defaults: suite.defaults)
@@ -240,7 +241,6 @@ final class QuickActionsConfigurationTests: XCTestCase {
     func testReorderingWithUncheckedActionsKeepsThemInTheList() {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
-        store.setQuickAction(.keepSystemAwake, enabled: false)
         store.setQuickAction(.lidSleepOff, enabled: false)
 
         store.moveQuickActions(fromOffsets: IndexSet(integer: 0), toOffset: 2)

@@ -4579,9 +4579,13 @@ final class SettingsStore: ObservableObject {
     /// - A stored order is the user's own arrangement; missing catalog actions
     ///   from a newer build are appended, and the enabled subset is the stored
     ///   enabled list filtered into that order.
-    /// - Without a stored order, migrate: version 1 stored only the enabled
-    ///   list (already derived from the two legacy keep-awake switches), so it
-    ///   becomes the head of the order and the remaining catalog follows.
+    /// - Without a stored order but with the v1 enabled list, that list becomes
+    ///   the head of the order so the user's earlier arrangement is kept, and
+    ///   the remaining catalog follows.
+    /// - With neither, start from the whole catalog in its default order and
+    ///   check the default enabled list (the two legacy keep-awake switches are
+    ///   applied to the checked subset only). `keepSystemAwake` stays in place
+    ///   in the list but unchecked.
     static func resolvedQuickActionConfiguration(
         storedOrder: [String]?,
         storedEnabled: [String]?,
@@ -4593,17 +4597,17 @@ final class SettingsStore: ObservableObject {
             let enabled = Set(QuickActionConfiguration.sanitized(storedEnabled ?? []))
             return (order, order.filter { enabled.contains($0) })
         }
-        let enabled: [QuickActionID]
         if let storedEnabled {
-            enabled = QuickActionConfiguration.sanitized(storedEnabled)
-        } else {
-            enabled = QuickActionConfiguration.initialList(
-                showsScreen: legacyShowsKeepScreenButton,
-                showsLid: legacyShowsLidSleepButton
-            )
+            let enabled = QuickActionConfiguration.sanitized(storedEnabled)
+            let order = enabled
+                + QuickActionID.catalogOrder.filter { !enabled.contains($0) }
+            return (order, order.filter { enabled.contains($0) })
         }
-        let order = enabled
-            + QuickActionID.catalogOrder.filter { !enabled.contains($0) }
+        let order = QuickActionID.catalogOrder
+        let enabled = QuickActionConfiguration.initialList(
+            showsScreen: legacyShowsKeepScreenButton,
+            showsLid: legacyShowsLidSleepButton
+        )
         return (order, order.filter { enabled.contains($0) })
     }
 }
