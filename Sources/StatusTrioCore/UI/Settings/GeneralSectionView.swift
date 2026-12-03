@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 struct GeneralSectionView: View {
@@ -36,6 +37,11 @@ struct GeneralSectionView: View {
     @ObservedObject private var launchAtLogin: LaunchAtLoginManager = .shared
     @ObservedObject private var updaterManager: UpdaterManager = .shared
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
+    /// Quick-action availability only. The page used to inherit these updates
+    /// from the Settings root's whole-store observation; now it subscribes to
+    /// exactly the two values the picker reads.
+    @State private var canMuteSlice: Bool?
+    @State private var wifiAvailableSlice: Bool?
 
     var body: some View {
         SettingsPage {
@@ -56,6 +62,29 @@ struct GeneralSectionView: View {
         .onAppear {
             launchAtLogin.refresh()
         }
+        .onReceive(canMutePublisher) { canMuteSlice = $0 }
+        .onReceive(wifiAvailablePublisher) { wifiAvailableSlice = $0 }
+    }
+
+    private var canMute: Bool {
+        canMuteSlice ?? statusStore?.liveVolume.canMute ?? false
+    }
+
+    private var wifiAvailable: Bool {
+        wifiAvailableSlice ?? ((statusStore?.snapshot.wifi.state ?? .unavailable) != .unavailable)
+    }
+
+    private var canMutePublisher: AnyPublisher<Bool, Never> {
+        guard let statusStore else { return Empty().eraseToAnyPublisher() }
+        return statusStore.$liveVolume.map(\.canMute).removeDuplicates().eraseToAnyPublisher()
+    }
+
+    private var wifiAvailablePublisher: AnyPublisher<Bool, Never> {
+        guard let statusStore else { return Empty().eraseToAnyPublisher() }
+        return statusStore.$snapshot
+            .map { $0.wifi.state != .unavailable }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
     }
 
     private var systemGroup: some View {
@@ -169,8 +198,8 @@ struct GeneralSectionView: View {
         MenuBarQuickActionAvailability(
             lowPowerMode: store.controlsLowPowerMode && helper.isReady,
             chargeToFullNow: chargeToFullNow?.isSettingAvailable ?? false,
-            mute: statusStore?.liveVolume.canMute ?? false,
-            wifi: (statusStore?.snapshot.wifi.state ?? .unavailable) != .unavailable
+            mute: canMute,
+            wifi: wifiAvailable
         )
     }
 

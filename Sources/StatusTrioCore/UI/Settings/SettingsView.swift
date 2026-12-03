@@ -9,7 +9,9 @@ struct SettingsView: View {
     /// not key.
     @Environment(\.controlActiveState) private var controlActiveState
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    /// A plain reference: the sections below observe the exact store slices
+    /// they render, so a status publish does not invalidate the whole window.
+    let statusStore: SystemStatusStore
     @ObservedObject var localization: Localization
     /// Drives the live centre-slot source in the previews. `nil` in tests and
     /// guides that do not carry the app's controller.

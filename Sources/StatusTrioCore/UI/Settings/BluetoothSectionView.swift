@@ -1,10 +1,11 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Settings for Bluetooth audio icon and panel behavior.
 struct BluetoothSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     /// Observed so a paired-device read that lands after the pane appeared
     /// refreshes the order list. `SystemStatusStore` holds this controller as a
     /// plain `let` and forwards nothing from it, so observing the store alone
@@ -17,6 +18,10 @@ struct BluetoothSectionView: View {
     var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     @State private var settingsDemandToken: BluetoothSettingsDemandToken?
+    /// The order list needs only the store's last successful discovery IDs and
+    /// the mobile-battery snapshots; it does not need every status publish.
+    @State private var lastSuccessfulIDsSlice: Set<AppleDeviceID>?
+    @State private var mobileBatterySnapshotsSlice: [MobileBatterySnapshot]?
 
     var body: some View {
         // A concrete, stable container (not a transparent `Group`): the
@@ -46,6 +51,20 @@ struct BluetoothSectionView: View {
             statusStore.endBluetoothSettingsDemand(settingsDemandToken)
             self.settingsDemandToken = nil
         }
+        .onReceive(statusStore.$appleDeviceLastSuccessfulIDs.removeDuplicates()) {
+            lastSuccessfulIDsSlice = $0
+        }
+        .onReceive(statusStore.mobileBattery.$snapshots.removeDuplicates()) {
+            mobileBatterySnapshotsSlice = $0
+        }
+    }
+
+    private var lastSuccessfulIDs: Set<AppleDeviceID>? {
+        lastSuccessfulIDsSlice ?? statusStore.appleDeviceLastSuccessfulIDs
+    }
+
+    private var trustedSnapshots: [MobileBatterySnapshot] {
+        mobileBatterySnapshotsSlice ?? statusStore.mobileBattery.snapshots
     }
 
     @ViewBuilder
@@ -328,8 +347,8 @@ struct BluetoothSectionView: View {
             ? AppleDeviceCatalog.currentCandidates(
                 history: store.trustedAppleDeviceMetadata,
                 discovered: appleDeviceDiscovery.candidates,
-                lastSuccessfulIDs: statusStore.appleDeviceLastSuccessfulIDs,
-                trustedSnapshots: statusStore.mobileBattery.snapshots,
+                lastSuccessfulIDs: lastSuccessfulIDs,
+                trustedSnapshots: trustedSnapshots,
                 now: Date()
             )
                 .map { candidate in

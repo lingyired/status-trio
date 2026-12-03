@@ -1,9 +1,10 @@
+import Combine
 import SwiftUI
 
 /// Settings for the app icon: which surfaces show it, and how each surface renders it.
 struct AppIconSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     var inputSourceController: InputSourceController? = nil
     @Binding var previewIsDark: Bool
     let onShowIconGuide: () -> Void
@@ -12,6 +13,13 @@ struct AppIconSectionView: View {
     var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Battery presence only. The page must not re-render for every battery
+    /// or volume publish just because its child controls take `statusStore`.
+    @State private var hasBatterySlice: Bool?
+
+    private var hasBattery: Bool {
+        hasBatterySlice ?? statusStore.snapshot.battery.isPresent
+    }
 
     var body: some View {
         SettingsPage(pinnedHeader: {
@@ -33,6 +41,9 @@ struct AppIconSectionView: View {
         // Every app-icon page keeps the live preview, but a leaf switch should
         // still start at the top of the new page.
         .id(subtopic)
+        .onReceive(statusStore.$snapshot.map { $0.battery.isPresent }.removeDuplicates()) {
+            hasBatterySlice = $0
+        }
     }
 
     @ViewBuilder
@@ -47,7 +58,7 @@ struct AppIconSectionView: View {
             store: store,
             statusStore: statusStore,
             bluetoothDevices: statusStore.bluetoothDevices,
-            hasBattery: statusStore.snapshot.battery.isPresent
+            hasBattery: hasBattery
         )
         AppIconBottomIndicatorView(
             store: store,
@@ -72,7 +83,7 @@ struct AppIconSectionView: View {
                 store: store,
                 statusStore: statusStore,
                 bluetoothDevices: statusStore.bluetoothDevices,
-                hasBattery: statusStore.snapshot.battery.isPresent,
+                hasBattery: hasBattery,
                 showsRingContentTitle: false
             )
         case .appIconMiddleIcon:

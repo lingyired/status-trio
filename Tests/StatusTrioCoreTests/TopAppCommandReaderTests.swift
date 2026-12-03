@@ -24,6 +24,20 @@ private struct StubMetadataReader: ProcessMetadataReading {
                         responsiblePID: nil)
     }
 }
+private final class CountingMetadataReader: ProcessMetadataReading, @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [Int32] = []
+
+    var pids: [Int32] { lock.withLock { recorded } }
+
+    func metadata(for pid: Int32, fallbackName: String) -> ProcessMetadata? {
+        lock.withLock { recorded.append(pid) }
+        return ProcessMetadata(identity: ProcessIdentity(pid: pid, startedAt: 42),
+                               name: fallbackName,
+                               executablePath: nil,
+                               responsiblePID: nil)
+    }
+}
 
 struct TopAppCommandReaderTests {
     @Test func testCPUParsesAllRowsAndKeeps240Point5Percent() {
@@ -138,4 +152,37 @@ struct TopAppCommandReaderTests {
         )
         #expect(outcome == .exited(Data("C".utf8)))
     }
+
+    @Test func testCPUMetadataResolutionStopsAtTheRowLimit() async {
+        let output = """
+          PID  %CPU COMM
+            1   1.0 Low
+            2  40.0 High
+            3  20.0 Mid
+            4  10.0 Small
+        """
+        let metadata = CountingMetadataReader()
+        let reader = TopAppCPUReader(executor: RecordingTopAppExecutor(output: Data(output.utf8)),
+                                     metadataReader: metadata,
+                                     rowLimit: 2)
+        _ = await reader.read()
+        #expect(metadata.pids == [2, 3])
+    }
+
+    @Test func testMemoryMetadataResolutionUsesTheLargestRows() async {
+        let output = """
+        PID   RSS COMM
+            1  1024 Low
+            2  8192 High
+            3  4096 Mid
+            4  2048 Small
+        """
+        let metadata = CountingMetadataReader()
+        let reader = TopAppMemoryReader(executor: RecordingTopAppExecutor(output: Data(output.utf8)),
+                                        metadataReader: metadata,
+                                        rowLimit: 2)
+        _ = await reader.read()
+        #expect(metadata.pids == [2, 3])
+    }
+
 }

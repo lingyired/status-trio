@@ -93,9 +93,13 @@ final class TopAppsService {
         }
     }
 
-    /// Per-metric default cadence for the top-app list. GPU is cheap to read
-    /// through IOKit and drives the high-usage ranking, so it refreshes at 1 s;
-    /// the syscall and top readers stay slower to keep the page low-power.
+    /// Per-metric minimum cadence for the top-app list. GPU is cheap to read
+    /// through IOKit and drives the high-usage ranking, so it can refresh at
+    /// 1 s; CPU uses `ps` at 2 s and network launches `nettop`, whose one-shot
+    /// sample already costs about 0.2 s and 40 ms of CPU, so both keep a 2 s
+    /// floor. The user's "高占用应用刷新频率" setting is applied as a floor on
+    /// top of these, so their default 4 s wins for CPU, GPU and network while
+    /// memory stays at its costlier 6 s.
     nonisolated static func defaultInterval(for metric: TopAppMetric) -> Double {
         switch metric {
         case .gpu: return 1

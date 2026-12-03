@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Settings → 数据采集. Hardware rows expose a foreground and a background
@@ -5,10 +6,12 @@ import SwiftUI
 /// dots report structural ownership, not whether a control is running now.
 struct CollectionSettingsSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @ObservedObject var hardware: HardwareMetricsService
     @EnvironmentObject private var localization: Localization
     @State private var presetChangeSummary: String?
+    /// Power-source presence is the only live store value this page reads.
+    @State private var isConnectedToPowerSlice: Bool?
 
     private var registry: CollectionJobRegistry { CollectionBuiltInCatalog.registry }
 
@@ -65,6 +68,9 @@ struct CollectionSettingsSectionView: View {
             // full width because it carries a master-detail split.
             .frame(maxWidth: HardwareTableLayout.maxPageWidth)
             .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .onReceive(statusStore.$snapshot.map { $0.battery.isConnectedToPower }.removeDuplicates()) {
+            isConnectedToPowerSlice = $0
         }
     }
 
@@ -352,7 +358,7 @@ struct CollectionSettingsSectionView: View {
     }
 
     private var isConnectedToPower: Bool {
-        statusStore.snapshot.battery.isConnectedToPower
+        isConnectedToPowerSlice ?? statusStore.snapshot.battery.isConnectedToPower
     }
 
     private func systemRow(title: String,

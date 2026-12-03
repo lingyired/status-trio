@@ -305,7 +305,10 @@ private struct CountdownRing: View {
     var lineWidth: CGFloat = 2.5
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
+        // The ring is an 18 pt countdown that shows whole seconds; 10 Hz is
+        // smooth enough for the arc and halves the body evaluations while a
+        // top-app card stays visible.
+        TimelineView(.animation(minimumInterval: 1.0 / 10.0)) { context in
             let remaining = max(0, nextRefreshAt.timeIntervalSince(context.date))
             let whole = max(0, Int(remaining.rounded(.up)))
             // 0 → 1 across each one-second slice; resets as `whole` drops.

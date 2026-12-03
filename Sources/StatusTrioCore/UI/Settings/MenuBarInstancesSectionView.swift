@@ -10,7 +10,9 @@ import UniformTypeIdentifiers
 /// column.
 struct MenuBarInstancesSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    /// A plain reference. The row previews observe the store themselves, so
+    /// unrelated status publishes must not rebuild the editor page.
+    let statusStore: SystemStatusStore
     let localization: Localization
     @Binding var previewIsDark: Bool
     var consumePendingMenuBarInstance: () -> UUID? = { nil }

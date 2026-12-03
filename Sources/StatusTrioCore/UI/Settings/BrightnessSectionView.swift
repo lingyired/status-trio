@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The Brightness settings tab (#241/#239).
@@ -20,8 +21,12 @@ struct BrightnessSectionView: View {
     private static let secondaryControlWidth: CGFloat = 40
 
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @EnvironmentObject private var localization: Localization
+    /// The page only reads brightness displays and the BetterDisplay catalog;
+    /// unrelated snapshot publishes must not rebuild its rows.
+    @State private var liveBrightnessSlice: BrightnessStatus?
+    @State private var betterDisplayCatalogSlice: BetterDisplayCatalogUpdate?
 
     var body: some View {
         SettingsPage {
@@ -40,6 +45,20 @@ struct BrightnessSectionView: View {
         .onDisappear {
             statusStore.setBrightnessSettingsVisible(false)
         }
+        .onReceive(statusStore.$liveBrightness.removeDuplicates()) {
+            liveBrightnessSlice = $0
+        }
+        .onReceive(statusStore.$betterDisplayState.removeDuplicates()) {
+            betterDisplayCatalogSlice = $0
+        }
+    }
+
+    private var liveBrightness: BrightnessStatus {
+        liveBrightnessSlice ?? statusStore.liveBrightness
+    }
+
+    private var betterDisplayCatalog: BetterDisplayCatalogUpdate {
+        betterDisplayCatalogSlice ?? statusStore.betterDisplayState
     }
 
     /// Quick show/hide of the whole brightness module in the status panel.
@@ -59,7 +78,7 @@ struct BrightnessSectionView: View {
     }
 
     private var displays: [DisplayBrightness] {
-        statusStore.liveBrightness.displays
+        liveBrightness.displays
     }
 
     private var displaysGroup: some View {
@@ -226,11 +245,11 @@ struct BrightnessSectionView: View {
     private func betterDisplayState(
         for display: DisplayBrightness
     ) -> BetterDisplayBrightnessSettingsState {
-        let availability = statusStore.betterDisplayAvailability
+        let availability = betterDisplayCatalog.availability
         let loaded = availability == .available || availability == .deviceUnassociated
         return BetterDisplayBrightnessSettingsState(
             configuration: store.externalBrightnessConfiguration(for: display.id),
-            devices: statusStore.betterDisplayDevices,
+            devices: betterDisplayCatalog.devices,
             hasLoadedCatalog: loaded
         )
     }
@@ -312,7 +331,7 @@ struct BrightnessSectionView: View {
     private func shouldShowBetterDisplayHint(for display: DisplayBrightness) -> Bool {
         guard store.externalBrightnessConfiguration(for: display.id).backend == .betterDisplay
         else { return false }
-        return statusStore.betterDisplayAvailability == .appAbsent
+        return betterDisplayCatalog.availability == .appAbsent
     }
 
     /// Opt-in: use BetterDisplay's combined-brightness scale (issue #344). Only
