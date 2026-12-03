@@ -87,16 +87,6 @@ struct GeneralSectionView: View {
             .eraseToAnyPublisher()
     }
 
-    /// "Follow System" reuses the shipped language option string, so the two
-    /// menus read the same in every language (#406).
-    private func appearanceLabel(_ appearance: StatusTrioAppearance) -> String {
-        switch appearance {
-        case .system: return localization.string(.settingsLanguageFollowSystem)
-        case .light: return localization.string(.settingsAppearanceLight)
-        case .dark: return localization.string(.settingsAppearanceDark)
-        }
-    }
-
     private var systemGroup: some View {
         // The pane is already "General", so the first card carries no repeated
         // section title.
@@ -125,21 +115,6 @@ struct GeneralSectionView: View {
                     .labelsHidden()
                     .settingsMenuPickerWidth()
                 }
-            )
-
-            SettingsDivider()
-
-            // Appearance (#406). Reuses the shipped "Appearance" title because
-            // there is no separate Appearance page; the subtitle spells out
-            // that icons keep following the system.
-            SettingsMenuRow(
-                symbol: "circle.lefthalf.filled",
-                tint: .purple,
-                title: localization.string(.settingsPageAppearance),
-                subtitle: localization.string(.settingsAppearanceDescription),
-                selection: $store.statusTrioAppearance,
-                options: StatusTrioAppearance.allCases,
-                label: { appearanceLabel($0) }
             )
 
             SettingsDivider()

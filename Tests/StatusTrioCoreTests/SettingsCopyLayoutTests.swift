@@ -61,6 +61,8 @@ final class SettingsCopyLayoutTests: XCTestCase {
         .settingsBottomIndicatorMetric,
         .settingsPopupScrollWheelStep,
         .settingsRefreshInterval,
+        .settingsAppearanceLight,
+        .settingsAppearanceDark,
     ]
 
     func testChangedCopyShipsInEveryLanguage() throws {

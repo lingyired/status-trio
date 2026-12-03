@@ -1425,7 +1425,7 @@
       "storageKey" : "statusTrioAppearance",
       "title" : "外观",
       "type" : "enumeration",
-      "uiPath" : "设置 › 通用 › 外观"
+      "uiPath" : "设置 › 状态面板 › 背景样式 › 外观"
     },
     {
       "accessPolicy" : {

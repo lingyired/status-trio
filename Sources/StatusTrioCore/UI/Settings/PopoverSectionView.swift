@@ -130,6 +130,20 @@ struct PopoverSectionView: View {
                 }
             )
             SettingsDivider()
+            // Issue #406: the appearance of the app's own windows. It lives
+            // beside the panel background because both decide how the panel is
+            // drawn; the subtitles say the menu bar and Dock icons are not
+            // affected, and the windows controller only touches window.appearance.
+            SettingsMenuRow(
+                symbol: "circle.lefthalf.filled",
+                tint: .purple,
+                title: localization.string(.settingsPageAppearance),
+                subtitle: localization.string(.settingsAppearanceDescription),
+                selection: $store.statusTrioAppearance,
+                options: StatusTrioAppearance.allCases,
+                label: { appearanceLabel($0) }
+            )
+            SettingsDivider()
             // A single switch drives both weight tiers: on restores the old,
             // heavier look (semibold titles/values plus medium-weight
             // captions); off keeps today's regular weight. That is why setting
@@ -146,6 +160,16 @@ struct PopoverSectionView: View {
                     set: { store.applyPanelBoldTextToggle($0) }
                 )
             )
+        }
+    }
+
+    /// "Follow System" reuses the shipped language option string, so both
+    /// menus read the same in every language (#406).
+    private func appearanceLabel(_ appearance: StatusTrioAppearance) -> String {
+        switch appearance {
+        case .system: return localization.string(.settingsLanguageFollowSystem)
+        case .light: return localization.string(.settingsAppearanceLight)
+        case .dark: return localization.string(.settingsAppearanceDark)
         }
     }
 

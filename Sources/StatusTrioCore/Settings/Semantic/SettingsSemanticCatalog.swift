@@ -136,7 +136,7 @@ enum SettingsSemanticCatalog {
             d.provider = "localization"
         },
         pref("general.appearance", "外观", "general", .enumeration, "App 自己窗口的外观（状态面板、设置、引导与弹窗）。菜单栏图标与 Dock 图标不受影响，仍跟随系统外观。") { d in
-            d.uiPath = "设置 › 通用 › 外观"
+            d.uiPath = "设置 › 状态面板 › 背景样式 › 外观"
             d.options = [
                 opt("system", "跟随系统", "与 macOS 的浅色/深色保持一致。"),
                 opt("light", "浅色", "App 窗口始终使用浅色外观。"),
