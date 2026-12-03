@@ -29,3 +29,6 @@ ISSUE30-WORK-LEDGER.md
 # Per-worktree development test profile (local, not committed). See
 # .dev-profile.example.json and .agents/skills/status-trio-settings/.
 .dev-profile.json
+
+# Harness-specific skill symlinks
+.claude/
