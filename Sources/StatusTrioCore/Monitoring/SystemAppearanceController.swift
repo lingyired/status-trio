@@ -13,6 +13,11 @@ enum SystemAppearanceMode: String, CaseIterable, Identifiable, Sendable {
     case automatic
 
     var id: Self { self }
+
+    /// Right-click menu order: the on/off switch first, then the policy. The
+    /// tile presents the action as "Dark Mode", so Dark reads as On and Light
+    /// as Off; Automatic only changes what happens over time.
+    static let menuOrder: [SystemAppearanceMode] = [.dark, .light, .automatic]
 }
 
 struct SystemAppearanceSnapshot: Equatable, Sendable {
@@ -94,13 +99,31 @@ final class SkyLightAppearanceAccess: SystemAppearanceAccessing {
         // manual choice first pins the policy to manual.
         setAutomaticFunction(false)
         setDarkFunction(dark)
-        return read() == SystemAppearanceSnapshot(isDark: dark, isAutomatic: false)
+        let applied = read() == SystemAppearanceSnapshot(isDark: dark, isAutomatic: false)
+        Self.reannounceThemeChange()
+        return applied
     }
 
     func setAutomatic(_ automatic: Bool) -> Bool {
         guard isAvailable, let setAutomaticFunction else { return false }
         setAutomaticFunction(automatic)
-        return read()?.isAutomatic == automatic
+        let applied = read()?.isAutomatic == automatic
+        Self.reannounceThemeChange()
+        return applied
+    }
+
+    /// Re-broadcasts the system's appearance-change notification after a write.
+    ///
+    /// SkyLight does post `AppleInterfaceThemeChangedNotification` itself, but a
+    /// receiving app that reads `effectiveAppearance` while the bridge is still
+    /// settling keeps painting the old theme until the *next* change. Posting
+    /// once more makes those apps re-read the settled value, which is what the
+    /// Appearance settings pane's own switch effectively does.
+    private static func reannounceThemeChange() {
+        DistributedNotificationCenter.default().post(
+            name: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil
+        )
     }
 
     private static func resolve<T>(_ handle: UnsafeMutableRawPointer, _ name: String) -> T? {
@@ -119,6 +142,8 @@ final class SystemAppearanceController: ObservableObject {
     @Published private(set) var lastError: String?
 
     private let access: any SystemAppearanceAccessing
+    /// A re-read that is still waiting for the system to settle after a write.
+    private var pendingConfirmation: DispatchWorkItem?
 
     init(access: any SystemAppearanceAccessing = SkyLightAppearanceAccess()) {
         self.access = access
@@ -154,6 +179,8 @@ final class SystemAppearanceController: ObservableObject {
             refresh()
             return
         }
+        pendingConfirmation?.cancel()
+        pendingConfirmation = nil
         isApplying = true
         lastError = nil
         let applied: Bool
@@ -164,12 +191,23 @@ final class SystemAppearanceController: ObservableObject {
             applied = access.setDark(mode == .dark)
         }
         snapshot = access.read()
-        if !applied || snapshot?.mode != mode {
-            // Never leave a fabricated switch state: re-read whichever theme the
-            // system actually settled on and surface the failure.
-            snapshot = access.read()
-            lastError = "The system appearance did not change."
+        guard !applied || snapshot?.mode != mode else {
+            isApplying = false
+            return
         }
-        isApplying = false
+        // The system can apply the write a beat after the bridge reads it back.
+        // Re-read once before reporting a failure, otherwise the tile rolls
+        // back to the old theme while the system has already moved on.
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pendingConfirmation = nil
+            self.snapshot = self.access.read()
+            if self.snapshot?.mode != mode {
+                self.lastError = "The system appearance did not change."
+            }
+            self.isApplying = false
+        }
+        pendingConfirmation = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150), execute: work)
     }
 }

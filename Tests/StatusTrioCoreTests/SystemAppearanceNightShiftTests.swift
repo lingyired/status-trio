@@ -69,6 +69,10 @@ final class SystemAppearanceNightShiftTests: XCTestCase {
         let controller = SystemAppearanceController(access: access)
 
         controller.setMode(.dark)
+        XCTAssertTrue(controller.isApplying)
+
+        // The controller re-reads once before it reports the failure.
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
 
         XCTAssertFalse(controller.isDark)
         XCTAssertEqual(controller.mode, .light)
@@ -189,13 +193,13 @@ final class SystemAppearanceNightShiftTests: XCTestCase {
         let nightShift = NightShiftController(client: QuickActionsNightShiftClient())
 
         var tile = presentation(.appearanceMode, appearance: appearance, nightShift: nightShift)
-        XCTAssertEqual(tile?.subtitle, "Light")
+        XCTAssertEqual(tile?.subtitle, "Off")
         XCTAssertEqual(tile?.action, .appearanceMode)
         XCTAssertTrue(tile?.showsMenuHint ?? false)
 
         appearance.setMode(.dark)
         tile = presentation(.appearanceMode, appearance: appearance, nightShift: nightShift)
-        XCTAssertEqual(tile?.subtitle, "Dark")
+        XCTAssertEqual(tile?.subtitle, "On")
         XCTAssertEqual(tile?.isOn, true)
 
         appearance.setMode(.automatic)

@@ -233,6 +233,16 @@ private struct QuickActionTileView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
 
+    /// The wash used for the "on" state. Most actions carry a semantic colour;
+    /// the appearance action is the exception. It describes light/dark itself,
+    /// so a coloured wash — the old indigo especially — fights the theme being
+    /// switched and muddies the glass. It gets a neutral contrast wash instead:
+    /// bright on a dark panel, dark on a light one.
+    private var effectiveTint: Color {
+        guard presentation.action == .appearanceMode else { return tint }
+        return colorScheme == .dark ? Color(white: 0.92) : Color(white: 0.12)
+    }
+
     var body: some View {
         Button(action: onActivate) {
             // `.plain` sizes its hit region to the label's drawn content, so a
@@ -278,7 +288,7 @@ private struct QuickActionTileView: View {
                     }
                 }
             } else if presentation.action == .appearanceMode {
-                ForEach(SystemAppearanceMode.allCases) { option in
+                ForEach(SystemAppearanceMode.menuOrder) { option in
                     Button {
                         onSelectAppearanceMode(option)
                     } label: {
@@ -300,7 +310,7 @@ private struct QuickActionTileView: View {
 
                 Image(systemName: presentation.action.symbolName)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(presentation.isOn ? tint : Color.secondary)
+                    .foregroundStyle(presentation.isOn ? effectiveTint : Color.secondary)
                     .frame(height: 19)
 
                 Text(presentation.shortTitle)
@@ -353,7 +363,7 @@ private struct QuickActionTileView: View {
                     Rectangle()
                         .fill(.clear)
                         .glassEffect(
-                            .regular.tint(tint.opacity(colorScheme == .dark ? 0.30 : 0.24)).interactive(),
+                            .regular.tint(effectiveTint.opacity(colorScheme == .dark ? 0.30 : 0.24)).interactive(),
                             in: .rect(cornerRadius: 11)
                         )
                 } else {
@@ -364,18 +374,18 @@ private struct QuickActionTileView: View {
             } else {
                 ZStack {
                     Color.primary.opacity(0.06)
-                    if presentation.isOn { tint.opacity(0.18) }
+                    if presentation.isOn { effectiveTint.opacity(0.18) }
                 }
             }
         case .material:
             ZStack {
                 Color.primary.opacity(0.08)
-                if presentation.isOn { tint.opacity(colorScheme == .dark ? 0.20 : 0.14) }
+                if presentation.isOn { effectiveTint.opacity(colorScheme == .dark ? 0.20 : 0.14) }
             }
         case .solid:
             ZStack {
                 PanelCardSurfaceStyle.solidBase(scheme: colorScheme)
-                if presentation.isOn { tint.opacity(colorScheme == .dark ? 0.26 : 0.18) }
+                if presentation.isOn { effectiveTint.opacity(colorScheme == .dark ? 0.26 : 0.18) }
             }
         }
     }
@@ -396,9 +406,14 @@ private struct QuickActionTileView: View {
 // MARK: - Shared helpers
 
 extension QuickActionID {
-    /// The tile's semantic colour. Gold = display, teal = whole system,
+    /// The action's semantic colour. Gold = display, teal = whole system,
     /// blue = lid, green = low power, blue = high power, indigo = appearance,
     /// amber = Night Shift, teal = lock screen, purple = screen saver.
+    ///
+    /// The panel tile draws the appearance action with a neutral contrast wash
+    /// instead (see `QuickActionTileView.effectiveTint`); its indigo is kept for
+    /// the Settings list, where the colour identifies the row rather than
+    /// describing the theme being switched.
     var tintColor: Color {
         switch self {
         case .keepScreenAwake: Color(red: 1.0, green: 0.745, blue: 0.27)
