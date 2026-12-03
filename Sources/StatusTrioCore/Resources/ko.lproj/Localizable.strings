@@ -1180,8 +1180,10 @@
 "settings.battery.legacyChargeLimit.failed" = "충전 제한을 확인하지 못했습니다. 다시 시도하세요.";
 "settings.battery.legacyChargeLimit.externalChange" = "다른 앱이 충전 설정을 변경했습니다. 다시 적용하거나 제한을 선택하세요.";
 "settings.battery.legacyChargeLimit.unverified" = "저장된 제한이 아직 하드웨어에 적용되지 않았습니다.";
-"settings.battery.legacyChargeLimit.chargeToFull" = "지금 완충";
+"settings.battery.legacyChargeLimit.chargeToFull" = "지금 완전히 충전";
+
 "settings.battery.legacyChargeLimit.cancel" = "완전 충전 취소";
+
 "settings.battery.legacyChargeLimit.reapply" = "다시 적용";
 "settings.battery.legacyChargeLimit.beta" = "macOS 13~15 전용입니다. 더 새로운 버전에서는 시스템 배터리 최적화를 사용하세요. 실험적 기능으로 실제 하드웨어 동작은 검증되지 않았습니다.";
 "settings.battery.legacyChargeLimit.temporaryNote" = "충전 상한을 일시 해제하고 24시간 후 자동 복원합니다. 다시 누르면 즉시 복원합니다.";

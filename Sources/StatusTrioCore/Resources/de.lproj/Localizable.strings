@@ -1180,8 +1180,10 @@
 "settings.battery.legacyChargeLimit.failed" = "Das Ladelimit konnte nicht bestätigt werden. Erneut versuchen.";
 "settings.battery.legacyChargeLimit.externalChange" = "Eine andere App hat die Ladeeinstellung geändert. Erneut anwenden oder ein Limit wählen.";
 "settings.battery.legacyChargeLimit.unverified" = "Das gespeicherte Limit ist auf der Hardware noch nicht aktiv.";
-"settings.battery.legacyChargeLimit.chargeToFull" = "Jetzt voll laden";
-"settings.battery.legacyChargeLimit.cancel" = "Volles Laden abbrechen";
+"settings.battery.legacyChargeLimit.chargeToFull" = "Jetzt vollständig laden";
+
+"settings.battery.legacyChargeLimit.cancel" = "Vollständiges Laden abbrechen";
+
 "settings.battery.legacyChargeLimit.reapply" = "Erneut anwenden";
 "settings.battery.legacyChargeLimit.beta" = "Nur für macOS 13–15; unter neueren Versionen die systemeigene Batterieoptimierung verwenden. Experimentell; Verhalten auf echter Hardware nicht geprüft.";
 "settings.battery.legacyChargeLimit.temporaryNote" = "Hebt das Ladelimit vorübergehend auf und stellt es nach 24 Stunden wieder her; erneut tippen stellt sofort wieder her.";

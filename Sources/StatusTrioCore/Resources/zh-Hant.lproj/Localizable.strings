@@ -1180,8 +1180,10 @@
 "settings.battery.legacyChargeLimit.failed" = "無法驗證充電上限，請重試。";
 "settings.battery.legacyChargeLimit.externalChange" = "其他 App 更改了充電設定。請重新套用或選擇上限以繼續。";
 "settings.battery.legacyChargeLimit.unverified" = "已儲存的上限尚未在硬體上生效。";
-"settings.battery.legacyChargeLimit.chargeToFull" = "立即充滿電";
-"settings.battery.legacyChargeLimit.cancel" = "取消充滿";
+"settings.battery.legacyChargeLimit.chargeToFull" = "立即完全充電";
+
+"settings.battery.legacyChargeLimit.cancel" = "取消立即完全充電";
+
 "settings.battery.legacyChargeLimit.reapply" = "重新套用";
 "settings.battery.legacyChargeLimit.beta" = "僅針對 macOS 13–15；更高版本請使用系統自帶的電池優化。實驗性功能，尚未驗證真實硬體行為。";
 "settings.battery.legacyChargeLimit.temporaryNote" = "臨時解除充電上限，24 小時後自動恢復；再次點按可立即恢復。";

@@ -1180,8 +1180,10 @@
 "settings.battery.legacyChargeLimit.failed" = "Не удалось проверить предел заряда. Повторите попытку.";
 "settings.battery.legacyChargeLimit.externalChange" = "Другое приложение изменило настройку зарядки. Примените повторно или выберите предел.";
 "settings.battery.legacyChargeLimit.unverified" = "Сохранённый предел ещё не применён к оборудованию.";
-"settings.battery.legacyChargeLimit.chargeToFull" = "Зарядить до 100% сейчас";
+"settings.battery.legacyChargeLimit.chargeToFull" = "Зарядить полностью сейчас";
+
 "settings.battery.legacyChargeLimit.cancel" = "Отменить полную зарядку";
+
 "settings.battery.legacyChargeLimit.reapply" = "Применить повторно";
 "settings.battery.legacyChargeLimit.beta" = "Только для macOS 13–15; в более новых версиях используйте системную оптимизацию аккумулятора. Экспериментально; поведение на реальном оборудовании не проверено.";
 "settings.battery.legacyChargeLimit.temporaryNote" = "Временно снимает предел и восстанавливает его через 24 часа; нажмите снова, чтобы восстановить сразу.";

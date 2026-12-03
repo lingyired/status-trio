@@ -15,6 +15,9 @@ struct LegacyChargeLimitPanelRow: View {
     var style: Style = .full
     var showsActions = true
     @EnvironmentObject private var localization: Localization
+    @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
+    @Environment(\.panelCardSurfaceStyle) private var cardStyle
+    @Environment(\.colorScheme) private var scheme
 
     private var mapped: LegacyChargeLimitPanelState {
         LegacyChargeLimitPanelMapper.map(
@@ -44,22 +47,31 @@ struct LegacyChargeLimitPanelRow: View {
         return Group {
             if busy {
                 // Same 28pt shell as the button so the row height never changes
-                // while a command applies; the spinner is centered inside it.
-                actionBox {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel(localization.string(.settingsBatteryChargeLimitApplying))
+                // while a command applies.
+                actionBox(isInteractive: false) {
+                    HStack(spacing: 7) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(width: 14, height: 14)
+                        Text(localization.string(.settingsBatteryChargeLimitApplying))
+                            .font(.caption.weight(panelMediumText ? .medium : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.primary)
                 }
+                .accessibilityElement(children: .combine)
             } else if showsActions, let key = LegacyChargeLimitPanelMapper.actionTitleKey(for: action) {
                 Button {
                     perform(action)
                 } label: {
-                    actionBox {
+                    actionBox(isInteractive: true) {
                         HStack(spacing: 7) {
                             Image(systemName: action == .cancelFullCharge ? "xmark" : "bolt.fill")
                                 .frame(width: 14, height: 14)
                             Text(localization.string(key))
-                                .font(.caption.weight(.medium))
+                                .font(.caption.weight(panelMediumText ? .medium : .regular))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                             Spacer(minLength: 0)
@@ -77,18 +89,20 @@ struct LegacyChargeLimitPanelRow: View {
     /// Identical shell for the action button and its in-place loading state so
     /// the row height never changes while a command is applying (the loading
     /// indicator stays centered inside the same 28pt box).
-    private func actionBox<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    private func actionBox<Content: View>(
+        isInteractive: Bool,
+        @ViewBuilder _ content: () -> Content
+    ) -> some View {
         content()
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 28)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.secondary.opacity(0.08))
+            .modifier(
+                ChargeActionSurface(
+                    cardStyle: cardStyle,
+                    scheme: scheme,
+                    isInteractive: isInteractive
+                )
             )
-            .overlay {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(Color.secondary.opacity(0.12))
-            }
     }
 
     @ViewBuilder

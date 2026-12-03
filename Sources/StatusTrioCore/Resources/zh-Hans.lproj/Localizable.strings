@@ -1181,7 +1181,9 @@
 "settings.battery.legacyChargeLimit.externalChange" = "其他应用更改了充电设置。请重新应用或选择上限以继续。";
 "settings.battery.legacyChargeLimit.unverified" = "已保存的上限尚未在硬件上生效。";
 "settings.battery.legacyChargeLimit.chargeToFull" = "立即充满电";
-"settings.battery.legacyChargeLimit.cancel" = "取消充满";
+
+"settings.battery.legacyChargeLimit.cancel" = "取消立即充满";
+
 "settings.battery.legacyChargeLimit.reapply" = "重新应用";
 "settings.battery.legacyChargeLimit.beta" = "仅针对 macOS 13–15；更高版本请使用系统自带的电池优化。实验性功能，尚未验证真实硬件行为。";
 "settings.battery.legacyChargeLimit.temporaryNote" = "临时解除充电上限，24 小时后自动恢复；再次点按可立即恢复。";

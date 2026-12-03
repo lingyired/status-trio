@@ -29,32 +29,17 @@ struct ChargeToFullNowActionView: View {
                             ProgressView()
                                 .controlSize(.small)
                                 .frame(width: 14, height: 14)
-                        } else if showsBolt {
-                            Image(systemName: "bolt.fill")
+                        } else if let actionIcon {
+                            Image(systemName: actionIcon)
                                 .frame(width: 14, height: 14)
                         }
 
-                        if let chargingLabel {
-                            Text(chargingLabel)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                        Text(actionLabel)
+                            .font(.caption.weight(panelMediumText ? .medium : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
 
-                            Spacer(minLength: 8)
-
-                            Text(actionLabel)
-                                .font(.caption.weight(panelMediumText ? .medium : .regular))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        } else {
-                            Text(actionLabel)
-                                .font(.caption.weight(panelMediumText ? .medium : .regular))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-
-                            Spacer(minLength: 0)
-                        }
+                        Spacer(minLength: 0)
                     }
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 10)
@@ -97,22 +82,6 @@ struct ChargeToFullNowActionView: View {
         }
     }
 
-    private var chargingLabel: String? {
-        switch presentation {
-        case .chargingToFull:
-            localization.string(.batteryActionChargeToFullNowCharging)
-        case .hidden,
-             .available,
-             .applying,
-             .failed,
-             .unavailable,
-             .cancelling,
-             .cancelFailed,
-             .chargingToFullWithoutCancel:
-            nil
-        }
-    }
-
     private var actionLabel: String {
         switch presentation {
         case .applying:
@@ -136,18 +105,19 @@ struct ChargeToFullNowActionView: View {
             || presentation == .chargingToFullWithoutCancel)
     }
 
-    private var showsBolt: Bool {
+    private var actionIcon: String? {
         switch presentation {
         case .available, .failed:
-            true
+            "bolt.fill"
+        case .chargingToFull:
+            "xmark"
         case .hidden,
              .applying,
-             .chargingToFull,
              .chargingToFullWithoutCancel,
              .unavailable,
              .cancelling,
              .cancelFailed:
-            false
+            nil
         }
     }
 
@@ -179,7 +149,7 @@ struct ChargeToFullNowActionView: View {
 /// Panel-aware surface for the Charge to Full Now action: interactive native
 /// glass on Liquid Glass, a light wash over the frosted panel, and an opaque
 /// adaptive base on solid — with a 10pt corner aligned to the cards.
-private struct ChargeActionSurface: ViewModifier {
+struct ChargeActionSurface: ViewModifier {
     let cardStyle: PanelCardSurfaceStyle
     let scheme: ColorScheme
     /// Only a button the user can actually press earns the hover sheen.

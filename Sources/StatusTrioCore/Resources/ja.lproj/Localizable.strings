@@ -1180,8 +1180,10 @@
 "settings.battery.legacyChargeLimit.failed" = "充電上限を確認できませんでした。もう一度お試しください。";
 "settings.battery.legacyChargeLimit.externalChange" = "別のアプリが充電設定を変更しました。再適用するか上限を選択してください。";
 "settings.battery.legacyChargeLimit.unverified" = "保存された上限はまだハードウェアに反映されていません。";
-"settings.battery.legacyChargeLimit.chargeToFull" = "今すぐ満充電";
+"settings.battery.legacyChargeLimit.chargeToFull" = "今すぐフル充電";
+
 "settings.battery.legacyChargeLimit.cancel" = "フル充電をキャンセル";
+
 "settings.battery.legacyChargeLimit.reapply" = "再適用";
 "settings.battery.legacyChargeLimit.beta" = "macOS 13〜15 専用です。新しいバージョンではシステムのバッテリー最適化をご利用ください。実験的機能で、実機での動作は未検証です。";
 "settings.battery.legacyChargeLimit.temporaryNote" = "充電上限を一時的に解除し、24 時間後に自動で戻します。もう一度押すとすぐ戻ります。";

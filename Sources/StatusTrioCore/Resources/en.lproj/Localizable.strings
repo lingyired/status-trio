@@ -1179,8 +1179,10 @@
 "settings.battery.legacyChargeLimit.failed" = "Could not verify the charge limit. Try again.";
 "settings.battery.legacyChargeLimit.externalChange" = "Another app changed the charge setting. Reapply or choose a limit to continue.";
 "settings.battery.legacyChargeLimit.unverified" = "The saved limit is not active on the hardware yet.";
-"settings.battery.legacyChargeLimit.chargeToFull" = "Charge to full now";
-"settings.battery.legacyChargeLimit.cancel" = "Cancel full charge";
+"settings.battery.legacyChargeLimit.chargeToFull" = "Charge to Full Now";
+
+"settings.battery.legacyChargeLimit.cancel" = "Cancel Charge to Full";
+
 "settings.battery.legacyChargeLimit.reapply" = "Reapply";
 "settings.battery.legacyChargeLimit.beta" = "Only for macOS 13–15; on newer versions use the system battery optimization. Experimental; real-hardware behaviour has not been validated.";
 "settings.battery.legacyChargeLimit.temporaryNote" = "Temporarily lifts the charge limit and restores it after 24 hours; tap again to restore at once.";

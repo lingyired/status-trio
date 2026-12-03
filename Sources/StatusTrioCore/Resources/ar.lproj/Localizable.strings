@@ -1180,8 +1180,10 @@
 "settings.battery.legacyChargeLimit.failed" = "تعذر التحقق من حد الشحن. حاول مرة أخرى.";
 "settings.battery.legacyChargeLimit.externalChange" = "قام تطبيق آخر بتغيير إعداد الشحن. أعد التطبيق أو اختر حدًا.";
 "settings.battery.legacyChargeLimit.unverified" = "الحد المحفوظ غير مطبّق على الأجهزة بعد.";
-"settings.battery.legacyChargeLimit.chargeToFull" = "الشحن الكامل الآن";
+"settings.battery.legacyChargeLimit.chargeToFull" = "الشحن بشكل كامل الآن";
+
 "settings.battery.legacyChargeLimit.cancel" = "إلغاء الشحن الكامل";
+
 "settings.battery.legacyChargeLimit.reapply" = "إعادة التطبيق";
 "settings.battery.legacyChargeLimit.beta" = "لمدة macOS 13–15 فقط؛ في الإصدارات الأحدث استخدم تحسين البطارية في النظام. ميزة تجريبية: لم يتم التحقق من سلوك الأجهزة الحقيقية.";
 "settings.battery.legacyChargeLimit.temporaryNote" = "يرفع حد الشحن مؤقتًا ويعيده بعد 24 ساعة؛ اضغط مرة أخرى للاستعادة فورًا.";
