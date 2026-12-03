@@ -18,6 +18,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let presentWindow: @MainActor (NSWindow, SettingsWindowPresentation) -> Void
     private var localizationCancellable: AnyCancellable?
     private var authorizationCancellable: AnyCancellable?
+    /// Issue #406: the shared Colors panel is app-owned, so it needs the same
+    /// appearance as the Settings window that opens it.
+    private var colorPanelAppearanceCancellable: AnyCancellable?
+    /// Issue #406: forces the user's appearance on the Settings window only.
+    private var appAppearance: AppWindowAppearance?
     private var ownsActivationPolicy = false
     private var previewVisibilityObserver: ((Bool) -> Void)?
     private var isPreviewWindowVisible = false
@@ -63,10 +68,26 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.lastBluetoothAuthorization = statusStore.bluetoothDevices.authorizationStatus
         super.init(window: nil)
 
+        appAppearance = AppWindowAppearance(settings: store) { [weak self] in
+            guard let self, let window = self.window else { return [] }
+            return [window]
+        }
+
         localizationCancellable = localization.$resolvedLanguage
             .removeDuplicates()
             .sink { [weak self] language in
                 self?.applyLocalization(language: language)
+            }
+
+        // SwiftUI `ColorPicker` opens the shared Colors panel, which is its own
+        // app-owned window. Match the app appearance when it appears (#406).
+        colorPanelAppearanceCancellable = NotificationCenter.default
+            .publisher(for: NSWindow.didBecomeKeyNotification)
+            .sink { [weak self] notification in
+                guard let self,
+                      let window = notification.object as? NSWindow,
+                      window is NSColorPanel else { return }
+                window.applyStatusTrioAppearance(self.store.statusTrioAppearance)
             }
 
         // A system Bluetooth permission prompt steals focus and can dismiss or
@@ -141,6 +162,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         dockActivationLogger.notice("Settings.show existing=\(self.window != nil)")
         let window = window ?? makeWindow()
         self.window = window
+        // A freshly created window has not seen the subscription yet.
+        appAppearance?.applyCurrent()
         statusStore.setSettingsVisible(true)
         applyLocalization()
         if !backgroundUITesting.isEnabled {

@@ -28,6 +28,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             let snapshot = SettingsPreferenceCatalog.snapshot(store)
             let expected: Set<String> = [
                 "appIconPlacement", "dockIconBackgroundPreference", "panelBackgroundStyle",
+                "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
                 "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
@@ -91,6 +92,31 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 XCTAssertEqual(SettingsPreferenceCatalog.snapshot(reloaded), snapshot)
             }
         }
+    }
+
+    func testAppearanceRoundTripsThroughTheTransferCatalog() {
+        withStore { source, _ in
+            source.statusTrioAppearance = .dark
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            XCTAssertEqual(snapshot["statusTrioAppearance"], .string("dark"))
+            withStore { target, targetDefaults in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertEqual(target.statusTrioAppearance, .dark)
+                XCTAssertEqual(
+                    SettingsStore(defaults: targetDefaults, systemChargeLimit: { nil })
+                        .statusTrioAppearance,
+                    .dark
+                )
+            }
+        }
+
+        // An unknown imported value keeps the shipped fallback instead of
+        // coercing to something else.
+        let prepared = SettingsPreferenceCatalog.prepare([
+            "statusTrioAppearance": .string("purple")
+        ])
+        XCTAssertEqual(prepared.values["statusTrioAppearance"], .string("system"))
+        XCTAssertFalse(prepared.warnings.isEmpty)
     }
 
     func testWheelStepValidatesRangeAndPersistsDefaultAndCustomValues() {

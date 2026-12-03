@@ -50,6 +50,9 @@ final class SettingsCopyLayoutTests: XCTestCase {
         .settingsNetworkPermissionNotDeterminedDescription,
         .settingsNetworkPermissionDeniedDescription,
         .settingsNetworkCenterSource,
+        .settingsAppearanceDescription,
+        .settingsAppearanceLight,
+        .settingsAppearanceDark,
     ]
 
     /// Titles rendered in a picker/menu's narrow trailing column. They must stay

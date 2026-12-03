@@ -120,6 +120,8 @@ final class StatusBarController: NSObject {
     private var powerDemandCancellable: AnyCancellable?
     private var panelBackgroundCancellable: AnyCancellable?
     private var reduceTransparencyCancellable: AnyCancellable?
+    /// Issue #406: forces the user's appearance on the two panel windows only.
+    private var appAppearance: AppWindowAppearance?
     private var lidPolicyCancellables: Set<AnyCancellable> = []
     private var hoverPreferenceCancellable: AnyCancellable?
     /// Issue #355: whether hover-to-show is active. Off unless the user opts in.
@@ -499,6 +501,14 @@ final class StatusBarController: NSObject {
                 self?.popover.applyBackgroundStyle(style)
                 self?.detailPanel.applyBackgroundStyle(style)
             }
+
+        // Issue #406: the status panel and its attached detail panel follow the
+        // user's app appearance. Only `window.appearance` changes, so the status
+        // item image keeps rendering from the real system appearance.
+        appAppearance = AppWindowAppearance(settings: settings) { [weak self] in
+            guard let self else { return [] }
+            return [self.popover, self.detailPanel]
+        }
 
         // Reduce Transparency changes neither the persisted style nor the panel's
         // own observers, so replay the background through the same effective-style

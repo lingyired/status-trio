@@ -20,6 +20,9 @@
 "settings.language" = "Language";
 "settings.language.followSystem" = "Follow System";
 "settings.language.description" = "Changes apply immediately.";
+"settings.appearance.description" = "Only changes Status Trio's own windows. Menu bar and Dock icons keep following the system appearance.";
+"settings.appearance.light" = "Light";
+"settings.appearance.dark" = "Dark";
 "settings.resetWindowSize" = "Restore Settings Window Size";
 "settings.analytics.title" = "Anonymous analytics";
 "settings.analytics.description" = "Share a random install ID, app and macOS versions, language, and icon placement. No names, account data, or network details are sent.";

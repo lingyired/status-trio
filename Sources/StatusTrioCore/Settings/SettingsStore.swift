@@ -482,6 +482,9 @@ final class SettingsStore: ObservableObject {
     static let appIconPlacementDefaultsKey = "appIconPlacement"
     static let dockIconBackgroundPreferenceDefaultsKey = "dockIconBackgroundPreference"
     static let menuBarRightClickActionDefaultsKey = "menuBarRightClickAction.v1"
+    /// Raw value of `StatusTrioAppearance` (#406). Missing or unknown values
+    /// fall back to `.system`, so upgrading never changes the shipped look.
+    static let statusTrioAppearanceDefaultsKey = "statusTrioAppearance"
 
     /// Issue #262: when on, reopening the status panel starts on the summary
     /// page instead of the last-opened detail page.
@@ -586,6 +589,20 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 dockIconBackgroundPreference.rawValue,
                 forKey: Self.dockIconBackgroundPreferenceDefaultsKey
+            )
+        }
+    }
+
+    /// Appearance of the app's own windows: status panel, Settings, onboarding
+    /// and the app's alerts (#406). `.system` keeps the historical behaviour.
+    /// The menu bar status item and the Dock icon are deliberately not affected;
+    /// they keep following the real system appearance.
+    @Published var statusTrioAppearance: StatusTrioAppearance = .system {
+        didSet {
+            guard statusTrioAppearance != oldValue else { return }
+            defaults.set(
+                statusTrioAppearance.rawValue,
+                forKey: Self.statusTrioAppearanceDefaultsKey
             )
         }
     }
@@ -3486,6 +3503,12 @@ final class SettingsStore: ObservableObject {
         )
         self.dockIconBackgroundPreference = storedDockIconBackgroundPreference
             .flatMap(DockIconBackgroundPreference.init(rawValue:))
+            ?? .system
+        let storedStatusTrioAppearance = defaults.string(
+            forKey: Self.statusTrioAppearanceDefaultsKey
+        )
+        self.statusTrioAppearance = storedStatusTrioAppearance
+            .flatMap(StatusTrioAppearance.init(rawValue:))
             ?? .system
         let storedPanelBackgroundStyle = defaults.string(
             forKey: Self.panelBackgroundStyleDefaultsKey

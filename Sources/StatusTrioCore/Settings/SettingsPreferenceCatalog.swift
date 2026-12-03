@@ -121,6 +121,7 @@ enum SettingsPreferenceCatalog {
             enumeration("appIconPlacement", \.appIconPlacement, default: .menuBar),
             enumeration("dockIconBackgroundPreference", \.dockIconBackgroundPreference, default: .system),
             enumeration("panelBackgroundStyle", \.panelBackgroundStyle, default: PanelBackgroundStyle.systemDefault),
+            enumeration("statusTrioAppearance", \.statusTrioAppearance, default: .system),
             panelLevelSliderColorPreference,
             boolean(
                 "panelLevelSliderMatchesBrightnessThickness",

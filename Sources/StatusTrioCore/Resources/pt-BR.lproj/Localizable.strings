@@ -20,6 +20,9 @@
 "settings.language" = "Idioma";
 "settings.language.followSystem" = "Seguir o sistema";
 "settings.language.description" = "As alterações são aplicadas imediatamente.";
+"settings.appearance.description" = "Altera apenas as janelas do Status Trio. Os ícones da barra de menus e do Dock continuam seguindo o sistema.";
+"settings.appearance.light" = "Claro";
+"settings.appearance.dark" = "Escuro";
 "settings.resetWindowSize" = "Restaurar o tamanho da janela de Ajustes";
 "settings.analytics.title" = "Análises anônimas";
 "settings.analytics.description" = "Envia um ID de instalação aleatório, versões do app e do macOS, idioma e posição do ícone. Não envia nomes, dados de conta nem detalhes da rede.";

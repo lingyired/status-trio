@@ -20,6 +20,9 @@
 "settings.language" = "语言";
 "settings.language.followSystem" = "跟随系统";
 "settings.language.description" = "更改后立即应用。";
+"settings.appearance.description" = "仅影响 Status Trio 自己的窗口；菜单栏与 Dock 图标仍跟随系统外观。";
+"settings.appearance.light" = "浅色";
+"settings.appearance.dark" = "深色";
 "settings.resetWindowSize" = "恢复设置窗口尺寸";
 "settings.analytics.title" = "匿名使用情况";
 "settings.analytics.description" = "发送随机安装 ID、应用和 macOS 版本、语言及图标位置。不会发送姓名、账户信息或网络详情。";

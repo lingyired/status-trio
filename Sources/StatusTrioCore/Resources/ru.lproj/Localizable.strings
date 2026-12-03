@@ -20,6 +20,9 @@
 "settings.language" = "Язык";
 "settings.language.followSystem" = "Как в системе";
 "settings.language.description" = "Изменения применяются сразу.";
+"settings.appearance.description" = "Меняет только окна Status Trio. Значки в строке меню и Dock по-прежнему следуют системному оформлению.";
+"settings.appearance.light" = "Светлое";
+"settings.appearance.dark" = "Тёмное";
 "settings.resetWindowSize" = "Восстановить размер окна настроек";
 "settings.analytics.title" = "Анонимная аналитика";
 "settings.analytics.description" = "Отправляются случайный ID установки, версии приложения и macOS, язык и расположение значка. Имена, данные учётной записи и сведения о сети не отправляются.";

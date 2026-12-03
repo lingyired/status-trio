@@ -20,6 +20,9 @@
 "settings.language" = "언어";
 "settings.language.followSystem" = "시스템 설정 따르기";
 "settings.language.description" = "변경 사항은 즉시 적용됩니다.";
+"settings.appearance.description" = "Status Trio 자체 창에만 적용됩니다. 메뉴 막대와 Dock 아이콘은 계속 시스템 외관을 따릅니다.";
+"settings.appearance.light" = "라이트";
+"settings.appearance.dark" = "다크";
 "settings.resetWindowSize" = "설정 윈도우 크기 복원";
 "settings.analytics.title" = "익명 분석";
 "settings.analytics.description" = "무작위 설치 ID, 앱 및 macOS 버전, 언어, 아이콘 위치를 전송합니다. 이름, 계정 정보, 네트워크 세부 정보는 전송하지 않습니다.";

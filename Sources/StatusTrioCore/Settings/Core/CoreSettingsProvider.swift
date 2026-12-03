@@ -67,6 +67,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "bluetooth.maxVisibleDevices",
         "brightness.betterDisplay.combined",
         "brightness.sliderMatchesBrightnessThickness",
+        "general.appearance",
         "general.iconSize",
         "general.menuBarRightClickAction",
         "hardware.history.backgroundEnabled",
@@ -180,6 +181,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.menuBarRightClickAction.rawValue)
         case "general.iconSize":
             return .number(store.iconSize)
+        case "general.appearance":
+            return .string(store.statusTrioAppearance.rawValue)
         case "panel.appearance.backgroundStyle":
             return .string(store.panelBackgroundStyle.rawValue)
         case "panel.appearance.boldText":
@@ -484,6 +487,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             }
         case "general.iconSize":
             if let number = Self.number(value) { store.iconSize = number }
+        case "general.appearance":
+            if case .string(let raw) = value, let parsed = StatusTrioAppearance(rawValue: raw) {
+                store.statusTrioAppearance = parsed
+            }
         case "panel.appearance.backgroundStyle":
             if case .string(let raw) = value, let parsed = PanelBackgroundStyle(rawValue: raw) {
                 store.panelBackgroundStyle = parsed

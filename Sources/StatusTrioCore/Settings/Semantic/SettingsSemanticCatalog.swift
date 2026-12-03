@@ -135,6 +135,19 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "localization"
         },
+        pref("general.appearance", "外观", "general", .enumeration, "App 自己窗口的外观（状态面板、设置、引导与弹窗）。菜单栏图标与 Dock 图标不受影响，仍跟随系统外观。") { d in
+            d.uiPath = "设置 › 通用 › 外观"
+            d.options = [
+                opt("system", "跟随系统", "与 macOS 的浅色/深色保持一致。"),
+                opt("light", "浅色", "App 窗口始终使用浅色外观。"),
+                opt("dark", "深色", "App 窗口始终使用深色外观。"),
+            ]
+            d.defaultValue = s("system")
+            d.storageKey = "statusTrioAppearance"
+            d.keywords = ["appearance", "dark", "light", "外观", "深色", "浅色"]
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
         pref("general.launchAtLogin", "登录时启动", "general", .boolean, "登录时自动启动 App。由系统登录项管理，具有系统副作用。") { d in
             d.uiPath = "设置 › 通用 › 登录时启动"
             d.keywords = ["launch", "login", "启动"]

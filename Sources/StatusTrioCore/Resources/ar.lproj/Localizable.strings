@@ -20,6 +20,9 @@
 "settings.language" = "اللغة";
 "settings.language.followSystem" = "اتباع النظام";
 "settings.language.description" = "تُطبَّق التغييرات فورًا.";
+"settings.appearance.description" = "يغيّر نوافذ Status Trio فقط. تظل أيقونات شريط القوائم وDock تتبع مظهر النظام.";
+"settings.appearance.light" = "فاتح";
+"settings.appearance.dark" = "داكن";
 "settings.resetWindowSize" = "استعادة حجم نافذة الإعدادات";
 "settings.analytics.title" = "التحليلات المجهولة";
 "settings.analytics.description" = "أرسل معرّف تثبيت عشوائيًا وإصدار التطبيق وmacOS واللغة وموضع الأيقونة. لا تُرسل أسماء أو بيانات حساب أو تفاصيل الشبكة.";

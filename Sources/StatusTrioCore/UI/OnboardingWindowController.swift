@@ -21,6 +21,8 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     private let backgroundUITesting: BackgroundUITestingConfiguration
     private let presentWindow: @MainActor (NSWindow, SettingsWindowPresentation) -> Void
     private var localizationCancellable: AnyCancellable?
+    /// Issue #406: forces the user's appearance on the guide window only.
+    private var appAppearance: AppWindowAppearance?
     private var ownsActivationPolicy = false
     private var previewVisibilityObserver: ((Bool) -> Void)?
     private var isPreviewWindowVisible = false
@@ -51,6 +53,13 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         self.backgroundUITesting = backgroundUITesting
         self.presentWindow = presentWindow
         super.init(window: nil)
+
+        // Issue #406: the guide window follows the user's app appearance. It is
+        // recreated on every show, so `show()` re-applies the current choice.
+        appAppearance = AppWindowAppearance(settings: settings) { [weak self] in
+            guard let self, let window = self.window else { return [] }
+            return [window]
+        }
 
         localizationCancellable = localization.$resolvedLanguage
             .removeDuplicates()
@@ -87,6 +96,8 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     func show() {
         let window = window ?? makeWindow()
         self.window = window
+        // The guide window is recreated after every close.
+        appAppearance?.applyCurrent()
         applyLocalization()
         // Let the guide lay out once so its reported content height settles
         // before the first presentation, avoiding a visible resize flash.

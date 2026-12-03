@@ -339,6 +339,7 @@ struct MenuBarInstancesSectionView: View {
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = "Status Trio Menu Bar Instances.statustrio-instances.json"
+        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let data = try MenuBarInstanceTransfer.encodeAll(listModel.instances)
@@ -354,13 +355,14 @@ struct MenuBarInstancesSectionView: View {
             alert.messageText = L(.menuBarEditorImportFailed)
             alert.informativeText = L(.menuBarEditorInstanceLimit)
             alert.alertStyle = .warning
-            alert.runModal()
+            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
             return
         }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
+        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
 
         var decoded: [MenuBarInstance] = []
@@ -381,7 +383,7 @@ struct MenuBarInstancesSectionView: View {
             alert.messageText = L(.menuBarEditorImportFailed)
             alert.informativeText = L(.menuBarEditorImportInvalidFiles)
             alert.alertStyle = .warning
-            alert.runModal()
+            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
             return
         }
 
@@ -420,7 +422,7 @@ struct MenuBarInstancesSectionView: View {
             }
             alert.informativeText = detail
             alert.alertStyle = .informational
-            alert.runModal()
+            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
         }
     }
 
@@ -451,7 +453,7 @@ struct MenuBarInstancesSectionView: View {
         alert.messageText = title
         alert.informativeText = error.localizedDescription
         alert.alertStyle = .warning
-        alert.runModal()
+        alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
     }
 
     private func addBlankInstance() {
@@ -486,6 +488,7 @@ struct MenuBarInstancesSectionView: View {
         alert.alertStyle = .warning
         alert.addButton(withTitle: L(.menuBarEditorRestorePreset))
         alert.addButton(withTitle: L(.commonCancel))
+        alert.applyingStatusTrioAppearance(store.statusTrioAppearance)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         guard let restored = listModel.restorePreset(id: instance.id, localization: localization) else {
             return
