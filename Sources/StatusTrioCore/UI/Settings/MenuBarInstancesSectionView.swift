@@ -215,8 +215,8 @@ struct MenuBarInstancesSectionView: View {
     }
 
     private func instanceRow(_ instance: MenuBarInstance) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
                 Text(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
                     .font(.system(size: 12.5, weight: .medium))
                     .multilineTextAlignment(.leading)
@@ -224,35 +224,30 @@ struct MenuBarInstancesSectionView: View {
                     .layoutPriority(1)
                     .help(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
 
-                Text(summary(for: instance))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                Spacer(minLength: 8)
+
+                Toggle("", isOn: Binding(
+                    get: { instance.isEnabled },
+                    set: { listModel.setEnabled($0, id: instance.id) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .labelsHidden()
+                .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
             }
 
-            Spacer(minLength: 8)
+            // The strip the instance draws, so the list can be scanned by
+            // layout instead of by name alone. The row's actions sit beside it
+            // instead of the layout caption that used to be here.
+            HStack(spacing: 6) {
+                MenuBarInstanceThumbnail(instance: instance, store: store)
 
-            Toggle("", isOn: Binding(
-                get: { instance.isEnabled },
-                set: { listModel.setEnabled($0, id: instance.id) }
-            ))
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .labelsHidden()
-            .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
+                Spacer(minLength: 6)
 
-            instanceActions(instance)
+                instanceActions(instance)
+            }
         }
         .padding(.vertical, 3)
-    }
-
-    private func summary(for instance: MenuBarInstance) -> String {
-        switch instance.layoutMode {
-        case .singleLine: return L(.menuBarEditorSingleLine)
-        case .doubleLine: return L(.menuBarEditorDoubleLine)
-        case .doubleLineLargeTop: return L(.menuBarEditorDoubleLineLargeTop)
-        case .doubleLineLargeBottom: return L(.menuBarEditorDoubleLineLargeBottom)
-        }
     }
 
     private func instanceActions(_ instance: MenuBarInstance) -> some View {
@@ -547,24 +542,6 @@ struct MenuBarInstancesSectionView: View {
             model = nil
             return
         }
-        let provider = MenuBarMetricValueProvider(
-            localize: { localization.string($0) },
-            externalVolumePaths: { store.hardwareSSDExternalVolumePaths },
-            systemPower: { statusStore.powerSampling.systemPower },
-            inputPower: { statusStore.powerSampling.inputPower },
-            batteryPower: { statusStore.powerSampling.batteryPower },
-            speedUnitStyle: { store.hardwareSpeedUnitStyle }
-        )
-        model = MenuBarInstanceEditorModel(
-            instance: instance,
-            store: store,
-            readingsProvider: { metrics in
-                provider.readings(
-                    for: metrics,
-                    hardware: statusStore.hardwareMetrics.observable.snapshot,
-                    status: statusStore.snapshot
-                )
-            }
-        )
+        model = MenuBarInstanceEditorModel(instance: instance, store: store)
     }
 }

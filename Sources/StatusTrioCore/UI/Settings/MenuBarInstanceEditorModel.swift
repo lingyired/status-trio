@@ -7,20 +7,10 @@ import Foundation
 final class MenuBarInstanceEditorModel: ObservableObject {
     @Published var instance: MenuBarInstance
     private let store: SettingsStore
-    private let readingsProvider: (Set<MenuBarMetricID>) -> [MenuBarMetricID: MenuBarMetricReading]
 
-    init(
-        instance: MenuBarInstance,
-        store: SettingsStore,
-        readingsProvider: @escaping (Set<MenuBarMetricID>) -> [MenuBarMetricID: MenuBarMetricReading] = { metrics in
-            Dictionary(uniqueKeysWithValues: metrics.map { metric in
-                (metric, MenuBarMetricReading(text: "42", value: 42, availability: .measured))
-            })
-        }
-    ) {
+    init(instance: MenuBarInstance, store: SettingsStore) {
         self.instance = instance
         self.store = store
-        self.readingsProvider = readingsProvider
     }
 
     func persist() {
@@ -265,8 +255,14 @@ final class MenuBarInstanceEditorModel: ObservableObject {
 
     // MARK: - Preview
 
+    /// Previews always use the sample readings: an instance that is not enabled
+    /// (or whose monitor is not running) would otherwise render "--" in every
+    /// element and tell the user nothing about the layout they are editing.
     func previewImage(dark: Bool = true) -> NSImage? {
-        let readings = readingsProvider(instance.allMetrics)
+        let readings = MenuBarPreviewReadings.readings(
+            for: instance.allMetrics,
+            style: store.hardwareSpeedUnitStyle
+        )
         let input = MenuBarRenderInput(
             instance: instance,
             readings: readings,
