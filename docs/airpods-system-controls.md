@@ -142,11 +142,26 @@ must not make a stereo stream appear enabled.
 `AirPodsSpatialControls` writes the same eight-byte command shape seen in
 AirBuddy: current client PID, head-tracking flag, enable flag, and zero padding.
 It checks the current output and client before writes and every confirmation
-read. Both `spcs` and `spss` receive the desired flags. The operation stays busy
-for six seconds because BTAudio acknowledges before the engine changes and
-coalesces transitions for five seconds. A successful HAL return without matching
+read. BTAudio has separate multichannel (`spcs`) and stereo-upmix (`spss`)
+paths, and each ignores overlapping Control Centre transitions for three to
+five seconds, so the writer selects the path that is active for the current
+content and never writes both back-to-back. If the active path is unknown it
+tries the common stereo path, then the other path after the coalescing window.
+The operation stays busy until the mode settles. Confirmation needs three
+consecutive successful reads that agree on the target; a transient
+`unavailable` read (BTAudio briefly drops `spav`/`acsc` while the engine
+reconfigures) is skipped and does not reset that streak, while a read for
+another client is a route change. A successful HAL return without matching
 readback is a failure, never a selected checkmark. No background work continues
 when the menu closes.
+
+Fixed versus Head Tracked is read from the device's live `htst` value whenever
+it is a valid 0/1; the client's saved `spcf` head-tracking byte is only a
+fallback. On 2026-12-03 Control Center showed Fixed while Status Trio, reading
+the saved byte for the current `acsc` client, showed Head Tracked and reported
+an unconfirmed write — so the saved byte does not track what Control Center
+applies. This change has unit coverage only; a live Fixed ↔ Head Tracked check
+against Control Center is NOT RUN.
 
 The production source passed Fixed → Head Tracked → Off live, with CoreAudio
 readback after each operation and without system UI or reconnecting. An earlier

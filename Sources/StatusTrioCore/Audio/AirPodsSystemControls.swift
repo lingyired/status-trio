@@ -98,8 +98,24 @@ enum AirPodsControlPacket {
 @MainActor
 final class AirPodsSystemControls: NSObject, IOBluetoothL2CAPChannelDelegate {
     enum Group { case conversation, spatial }
+
+    /// Where the route check reads its identities. Production reads the real
+    /// paired list and CoreAudio outputs; tests inject empty lists so the route
+    /// check runs without calling `IOBluetoothDevice.pairedDevices()`. That
+    /// call starts a CoreBluetooth TCC check, which aborts a test process that
+    /// has no `NSBluetoothAlwaysUsageDescription`.
+    struct IdentitySource: Sendable {
+        var pairedDevices: @Sendable () -> [IOBluetoothDevice] = {
+            IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
+        }
+        var outputDevices: @Sendable () -> [AudioOutputDevice] = {
+            CoreAudioOutputController().outputDevices()
+        }
+    }
+
     private let target: PanelAudioDeviceID
     private let name: String
+    private let identities: IdentitySource
     private var channel: IOBluetoothL2CAPChannel?
     private var openStatus: IOReturn?
     private var values: [UInt8: UInt8] = [:]
@@ -108,9 +124,10 @@ final class AirPodsSystemControls: NSObject, IOBluetoothL2CAPChannelDelegate {
     private var spatialState: AirPodsSpatialControls.State?
     private let localization = Localization()
 
-    init(target: PanelAudioDeviceID, name: String) {
+    init(target: PanelAudioDeviceID, name: String, identities: IdentitySource = IdentitySource()) {
         self.target = target
         self.name = name
+        self.identities = identities
     }
 
     func stop() {
@@ -131,13 +148,13 @@ final class AirPodsSystemControls: NSObject, IOBluetoothL2CAPChannelDelegate {
 
     private func device() throws -> IOBluetoothDevice {
         try Task.checkCancellation()
-        let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
-        let identities = paired.compactMap { device -> (address: String, name: String)? in
+        let paired = identities.pairedDevices()
+        let pairedIdentities = paired.compactMap { device -> (address: String, name: String)? in
             guard let address = device.addressString else { return nil }
             return (address, device.name ?? "")
         }
         guard AirPodsSystemControlRules.targetIsCurrent(target, name: name,
-            devices: CoreAudioOutputController().outputDevices(), paired: identities),
+            devices: identities.outputDevices(), paired: pairedIdentities),
             let uid = target.uid, let address = HuaweiAudioEndpointMatcher.bluetoothAddress(in: uid),
             let device = paired.first(where: { BluetoothBatteryReader.normalizedAddress($0.addressString ?? "") == address }),
             device.isConnected() else { throw AirPodsSystemControlError.routeChanged }
