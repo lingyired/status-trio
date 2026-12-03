@@ -10,7 +10,8 @@
   首次展示直接复用这个 hosting view；15 分钟内没有打开就释放，不是常驻隐藏视图。
   背景 UI 测试启动不预热。
 - 高耗能/CPU 详情页的身份解析只取前 128 行（CPU 按占用、内存按 RSS），每次
-  采样从“全进程”降到 128 行；网络卡片基线从 2 s 调到 5 s。
+  采样从“全进程”降到 128 行。网络卡片的节奏由用户的“高占用应用刷新频率”
+  设置决定（默认 4 s），仍保留 2 s 最小值，没有用固定 5 s 覆盖用户设置。
 - 电池详情页的 High Power Mode 读取缓存能力结果，状态缓存 5 s；Top Apps 倒计时
   环从 20 Hz 降到 10 Hz；设备发现的 60 s sleep 加 10% tolerance。
 
@@ -22,7 +23,7 @@
 |---|---|
 | 进程身份解析，1192 个进程（改动前路径） | `ps` 约 40 ms；3 个 syscall 约 10.6 ms（未含 responsible PID） |
 | 身份解析限 128 行后 | 约 1.25 ms（同机微基准） |
-| `nettop -P -L 1` 单次 | 0.17–0.21 s wall，约 40 ms CPU（2 s 基线时约占单核 2%） |
+| `nettop -P -L 1` 单次 | 0.17–0.21 s wall，约 40 ms CPU；实际节奏跟随用户设置（默认 4 s） |
 | `pmset -g cap` + `pmset -g` 一对 | 约 5 ms wall |
 | 预热本身（release，启动后 8.8 s 的 `ColdOpen` 日志） | **117.5 ms**（构建 hosting view + 首次 layout） |
 | 预热后的静置 footprint（dev profile：硬件监控模块开启） | 约 78–79 MB；无 profile 的同包约 66 MB（不是干净 A/B） |
@@ -42,7 +43,7 @@ reference 是 release p50 104.7 ms（冷启动）、26.5 ms（5 秒内重开）�
   Brightness、Bluetooth、Collection、General、Menu Bar Instances 改为按值订阅。
 - `TopAppCommandReaders`：CPU/内存 reader 增加 `rowLimit`（默认 128），先排序
   再解析身份；补了行数上限测试。
-- `TopAppsService`：network 基线 5 s；相关测试同步。
+- `TopAppsService`：network 保持 2 s 最小值，按用户设置运行；相关测试同步。
 - `HighPowerModeSystemReader`：能力永久缓存、状态 5 s TTL；线程安全，带测试重置口。
 - `TopAppsListView`：倒计时环 10 Hz。
 - `AppleDeviceDiscoveryController`：60 s 刷新 sleep 加 10% tolerance。
