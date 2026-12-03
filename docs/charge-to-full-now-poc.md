@@ -19,8 +19,8 @@ manually restored the limit to `80`.
 
 The user reviewed that evidence and explicitly chose to replicate the native
 button's behavior, including its lack of automatic recovery. Status Trio offers
-an explicit "Cancel Charge to Full" action behind its own opt-in switch in
-Settings → Battery → Charging. The switch explains that cancelling changes the
+an explicit "Cancel Charge to Full" action behind its own opt-in switch
+(off by default) in Settings → Battery → Charging. The switch explains that cancelling changes the
 battery charge limit; turning it on reveals the "取消后恢复的充电上限" slider
 (80–95%). That value, not a value read back from the system, is the cancel
 target. Clicking Cancel writes that value directly; there is no ownership,
