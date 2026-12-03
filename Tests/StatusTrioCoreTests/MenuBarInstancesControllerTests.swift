@@ -1,0 +1,181 @@
+import AppKit
+import XCTest
+@testable import StatusTrioCore
+
+@MainActor
+final class MenuBarInstancesControllerTests: XCTestCase {
+    @MainActor
+    final class FakeHandle: MenuBarStatusItemHandle {
+        var length: CGFloat = 0
+        var isVisible = true
+        var autosaveName: String?
+        var hasRemovalBehavior = false
+        var image: NSImage? {
+            didSet {
+                if image !== oldValue { imageAssignmentCount += 1 }
+            }
+        }
+        private(set) var imageAssignmentCount = 0
+        var button: NSStatusBarButton? { nil }
+        var onVisibilityChange: ((Bool) -> Void)?
+    }
+
+    @MainActor
+    final class FakeBar: MenuBarStatusBarProviding {
+        var made: [FakeHandle] = []
+        func makeItem() -> MenuBarStatusItemHandle {
+            let handle = FakeHandle()
+            made.append(handle)
+            return handle
+        }
+    }
+
+    private var removed: [UUID] = []
+
+    private func makeController() -> (MenuBarInstancesController, FakeBar) {
+        let bar = FakeBar()
+        removed = []
+        let controller = MenuBarInstancesController(statusBar: bar, onUserRemoved: { [weak self] id in
+            self?.removed.append(id)
+        })
+        return (controller, bar)
+    }
+
+    private func instance(_ metric: MenuBarMetricID, enabled: Bool = true) -> MenuBarInstance {
+        MenuBarInstance(isEnabled: enabled, top: MenuBarLine(segments: [.metric(metric)]))
+    }
+
+    func testCreateOneItemPerDisplayableInstance() {
+        let (controller, _) = makeController()
+        controller.sync(MenuBarInstancesConfiguration(instances: [instance(.cpuUsage), instance(.gpuUsage)]))
+        XCTAssertEqual(controller.itemIDs.count, 2)
+    }
+
+    func testAutosaveNamePerInstance() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        XCTAssertEqual(controller.item(for: a.id)?.autosaveName, "statusTrio.menuBarInstance.\(a.id.uuidString)")
+    }
+
+    func testRemovalBehaviorEnabled() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        XCTAssertTrue(controller.item(for: a.id)?.hasRemovalBehavior ?? false)
+    }
+
+    func testLengthMatchesRenderState() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        controller.update(id: a.id, renderState: MenuBarRenderState(image: nil, width: 57))
+        XCTAssertEqual(controller.item(for: a.id)?.length, 57)
+    }
+
+    func testRepeatedStableFootprintDoesNotReassignStatusItemImage() throws {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        let footprint = NSImage(size: NSSize(width: 57, height: 24))
+        controller.update(id: a.id, renderState: MenuBarRenderState(image: footprint, width: 57))
+        let handle = try XCTUnwrap(controller.item(for: a.id) as? FakeHandle)
+        XCTAssertEqual(handle.imageAssignmentCount, 1)
+
+        // Content updates keep the same footprint object; reassigning it would
+        // make AppKit redraw its menu-bar replicant snapshot for no visual gain.
+        controller.update(id: a.id, renderState: MenuBarRenderState(image: footprint, width: 57))
+        XCTAssertEqual(handle.imageAssignmentCount, 1)
+    }
+
+    func testDisableOnlyHidesNotRemoves() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage, enabled: true)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        var disabled = a
+        disabled.isEnabled = false
+        controller.sync(MenuBarInstancesConfiguration(instances: [disabled]))
+        XCTAssertTrue(controller.itemIDs.contains(a.id))
+        XCTAssertEqual(controller.item(for: a.id)?.isVisible, false)
+    }
+
+    func testProgrammaticVisibleDoesNotCallOnUserRemoved() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        var disabled = a
+        disabled.isEnabled = false
+        controller.sync(MenuBarInstancesConfiguration(instances: [disabled]))
+        XCTAssertTrue(removed.isEmpty)
+    }
+
+    func testExternalVisibleFalseCallsOnUserRemovedOnce() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        controller.notifyExternalVisibilityChange(id: a.id, newVisible: false)
+        XCTAssertEqual(removed, [a.id])
+    }
+
+    func testDeletingInstanceRemovesItem() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        let b = instance(.gpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a, b]))
+        controller.sync(MenuBarInstancesConfiguration(instances: [b]))
+        XCTAssertFalse(controller.itemIDs.contains(a.id))
+        XCTAssertTrue(controller.itemIDs.contains(b.id))
+    }
+
+    func testDeletingInstancePurgesAutosaveState() {
+        let bar = FakeBar()
+        var purged: [UUID] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in },
+            purgeAutosaveState: { purged.append($0) }
+        )
+        let a = instance(.cpuUsage)
+        let b = instance(.gpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a, b]))
+        controller.sync(MenuBarInstancesConfiguration(instances: [b]))
+        XCTAssertEqual(purged, [a.id])
+    }
+
+    func testEmptiedInstanceKeepsAutosaveState() {
+        let bar = FakeBar()
+        var purged: [UUID] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in },
+            purgeAutosaveState: { purged.append($0) }
+        )
+        var a = instance(.cpuUsage)
+        a.top = nil
+        a.bottom = nil
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        // Still configured, just not displayable: the saved position must
+        // survive so refilling the lines restores the item where it was.
+        XCTAssertTrue(purged.isEmpty)
+    }
+
+    func testAutosaveCleanerRemovesMarkerKeysOnly() {
+        let suite = "menubar.autosave.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let id = UUID()
+        let marker = "statusTrio.menuBarInstance.\(id.uuidString)"
+        let otherKey = "NSStatusItem Preferred Position statusTrio.menuBarInstance.\(UUID().uuidString)"
+        defaults.set(120.0, forKey: "NSStatusItem Preferred Position \(marker)")
+        defaults.set(true, forKey: "NSStatusItem VisibleCC Item-\(marker)")
+        defaults.set(50.0, forKey: otherKey)
+        defaults.set(1, forKey: "UnrelatedKey")
+
+        MenuBarInstanceAutosaveCleaner.purge(instanceID: id, defaults: defaults)
+
+        XCTAssertNil(defaults.object(forKey: "NSStatusItem Preferred Position \(marker)"))
+        XCTAssertNil(defaults.object(forKey: "NSStatusItem VisibleCC Item-\(marker)"))
+        XCTAssertNotNil(defaults.object(forKey: otherKey))
+        XCTAssertNotNil(defaults.object(forKey: "UnrelatedKey"))
+    }
+}

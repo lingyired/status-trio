@@ -32,7 +32,7 @@ enum PopupSection: String, CaseIterable, Identifiable, Sendable {
     var systemImage: String {
         switch self {
         case .battery: SymbolFallback.name("battery.100percent", "battery.100")
-        case .quickActions: "moon.zzz"
+        case .quickActions: "square.grid.2x2"
         case .network: "wifi"
         case .vpn: "lock.shield"
         case .bluetooth: "antenna.radiowaves.left.and.right"

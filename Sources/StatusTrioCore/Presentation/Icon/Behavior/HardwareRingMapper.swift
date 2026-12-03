@@ -114,27 +114,28 @@ enum HardwareRingMapper {
         batteryArcColor: IconColorRole,
         now: Date
     ) -> RingSegmentState {
-        // Memory pressure is a status, not a percentage sample: map the level to
-        // a fixed arc fraction and use the shared pressure colours (#398).
+        // The memory-pressure arc uses the percentage (100 minus the available
+        // memory level) for its progress; the shared three-level colours stay
+        // tied to the pressure level (#398's "no arc" rule is superseded).
         if metric == .memoryPressure {
-            let level = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0.level : nil } ?? .unknown
-            let progress: Double
+            let fresh = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0 : nil }
+            let level = fresh?.level ?? .unknown
             let color: IconColorRole
             switch level {
             case .normal:
-                progress = 0.5
                 color = .custom(configuration.color.memoryPressureNormalColor)
             case .warning:
-                progress = 0.75
                 color = .custom(configuration.color.memoryPressureWarningColor)
             case .critical:
-                progress = 1.0
                 color = .custom(configuration.color.memoryPressureCriticalColor)
             case .unknown:
                 return RingSegmentState(progress: 0, color: .inactive, position: position)
             }
+            guard let percent = fresh?.percent, (0...100).contains(percent) else {
+                return RingSegmentState(progress: 0, color: .inactive, position: position)
+            }
             return RingSegmentState(
-                progress: progress,
+                progress: Double(percent) / 100,
                 color: configuration.color.monochrome ? .primary : color,
                 position: position
             )
@@ -385,19 +386,18 @@ enum HardwareRingMapper {
         return .custom(base)
     }
 
-    /// Memory pressure is a status, not a number (#398). The top gap therefore
-    /// shows a level-coloured dot instead of text: it keeps the ring's gap
-    /// geometry stable, works in every language, and stays legible at menu-bar
-    /// size. `unknown`/stale uses an inactive dash so the slot never collapses.
+    /// The top gap shows the memory-pressure percentage (100 minus the
+    /// `kern.memorystatus_level` available-memory level) tinted by the shared
+    /// three-level colours. `unknown`/stale or a missing percentage uses an
+    /// inactive dash so the slot never collapses and never shows `0%`.
     private static func memoryPressureAccessory(
         configuration: HardwareRingConfiguration,
         snapshot: HardwareMetricsSnapshot,
         now: Date
     ) -> RingAccessoryState {
-        let level = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0.level : nil } ?? .unknown
-        let base = configuration.layout == .single
-            ? Self.memoryPressureDotScale : Self.memoryPressureDualDotScale
-        let scale = base * configuration.topMarkerScale
+        let reading = snapshot.memoryPressure.flatMap { $0.isFresh(at: now) ? $0 : nil }
+        let level = reading?.level ?? .unknown
+        let scale = topValueTextScale(for: .percent) * configuration.topMarkerScale
         let color: IconColorRole
         switch level {
         case .normal:
@@ -412,10 +412,10 @@ enum HardwareRingMapper {
         case .unknown:
             return .symbol(symbolState(name: "minus", color: .inactive, scale: scale))
         }
-        return .symbol(symbolState(
-            name: SymbolFallback.name("circle.fill", "circle"),
-            color: color,
-            scale: scale))
+        guard let percent = reading?.percent else {
+            return .symbol(symbolState(name: "minus", color: .inactive, scale: scale))
+        }
+        return .text(IconTextState(text: "\(percent)", color: color, scale: scale))
     }
 
     private static func topPressureColor(

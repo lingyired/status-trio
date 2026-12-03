@@ -26,6 +26,9 @@ struct HardwareDetailView: View {
     /// Opens the system Activity Monitor from the header shortcut. Injectable so
     /// tests can observe the tap without launching the app.
     var openActivityMonitor: () -> Void = { ActivityMonitorShortcut.open() }
+    /// The instance deep-link mode hides the back/title row; the page is the
+    /// only surface and is dismissed by closing the menu-bar panel.
+    var showsHeader: Bool = true
 
     @EnvironmentObject private var localization: Localization
     @StateObject private var history: HardwareDetailHistoryStore
@@ -40,7 +43,8 @@ struct HardwareDetailView: View {
          networkChartFixedScale: Bool = false,
          historyWindowSeconds: TimeInterval = HardwareDetailHistoryStore.window,
          previewHistory: [HardwareDetailHistoryPoint]? = nil,
-         openActivityMonitor: @escaping () -> Void = { ActivityMonitorShortcut.open() }) {
+         openActivityMonitor: @escaping () -> Void = { ActivityMonitorShortcut.open() },
+         showsHeader: Bool = true) {
         self.kind = kind
         _hardware = ObservedObject(wrappedValue: hardware)
         self.onBack = onBack
@@ -53,6 +57,7 @@ struct HardwareDetailView: View {
         self.historyWindowSeconds = historyWindowSeconds
         self.previewHistory = previewHistory
         self.openActivityMonitor = openActivityMonitor
+        self.showsHeader = showsHeader
         _history = StateObject(wrappedValue: HardwareDetailHistoryStore(seriesCount: kind.historySeriesCount,
                                                                         seeded: previewHistory,
                                                                         historyWindow: historyWindowSeconds))
@@ -63,10 +68,12 @@ struct HardwareDetailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            NavigationBackRow(accessibilityLabel: localization.string(.hardwareDetailBack),
-                              title: localization.string(kind.titleKey),
-                              action: onBack) {
-                activityMonitorButton
+            if showsHeader {
+                NavigationBackRow(accessibilityLabel: localization.string(.hardwareDetailBack),
+                                  title: localization.string(kind.titleKey),
+                                  action: onBack) {
+                    activityMonitorButton
+                }
             }
             content
             if let topApps, let metric = kind.topAppMetric {
@@ -74,7 +81,7 @@ struct HardwareDetailView: View {
             }
         }
         .onAppear {
-            guard previewHistory == nil else { return }
+            guard previewHistory == nil, kind.hasTrendChart else { return }
             history.start(observable: hardware,
                           timestamp: kind.sampleDate,
                           values: kind.sampleValues,
@@ -172,7 +179,7 @@ struct HardwareDetailView: View {
                 title: localization.string(.hardwareDetailSuperCores),
                 average: detail?.groupUsage?.superAverage,
                 count: topology.superCoreCount,
-                frequency: nil,
+                frequency: detail?.frequency?.superGHz,
                 tint: HardwareCPUCorePalette.superCore))
         }
         if topology.performanceCoreCount > 0 {
@@ -347,19 +354,23 @@ struct HardwareDetailView: View {
                                       value: HardwareDetailFormat.memoryBytes(detail?.swapUsedBytes))
                     divider
                     HardwareDetailRow(label: localization.string(.hardwareDetailPressure),
-                                      value: pressureText(detail?.pressure))
+                                      value: pressureText(detail?.pressure,
+                                                          percent: snapshot.memoryPressure?.percent))
                 }
             }
         }
     }
 
-    private func pressureText(_ pressure: MemoryPressureLevel?) -> String {
+    private func pressureText(_ pressure: MemoryPressureLevel?, percent: Int?) -> String {
+        let status: String
         switch pressure {
-        case .normal: return localization.string(.hardwareDetailPressureNormal)
-        case .warning: return localization.string(.hardwareDetailPressureWarning)
-        case .critical: return localization.string(.hardwareDetailPressureCritical)
+        case .normal: status = localization.string(.hardwareDetailPressureNormal)
+        case .warning: status = localization.string(.hardwareDetailPressureWarning)
+        case .critical: status = localization.string(.hardwareDetailPressureCritical)
         case .unknown, .none: return HardwareDetailFormat.dash
         }
+        guard let percent else { return status }
+        return localization.format(.hardwareDetailPressureValue, status, percent)
     }
 
     // MARK: - Network
@@ -729,6 +740,15 @@ extension HardwareDetailKind {
         }
     }
 
+    /// Disk and fan pages have cards only, no trend chart, so they neither read
+    /// nor record a history series.
+    var hasTrendChart: Bool {
+        switch self {
+        case .disk, .fan: return false
+        case .cpu, .gpu, .memory, .network: return true
+        }
+    }
+
     /// Primary metrics the summary already samples, used to prefill the chart.
     var historyMetricIDs: [HardwareMetricID] {
         switch self {
@@ -736,8 +756,7 @@ extension HardwareDetailKind {
         case .gpu: return [.gpuUsage]
         case .memory: return [.memoryUsage]
         case .network: return [.networkDownload, .networkUpload]
-        case .disk: return [.diskRead, .diskWrite]
-        case .fan: return [.cpuTemperature]
+        case .disk, .fan: return []
         }
     }
 

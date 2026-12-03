@@ -19,11 +19,19 @@ fi
 # ForbiddenPatternGuardTests is filtered out.
 bash "$SCRIPT_DIR/check-forbidden-patterns.sh"
 
+# Opt-in process-level parallelism for XCTest. Swift Testing is already
+# parallel. The default stays serial so delivery evidence is unchanged; set
+# STATUS_TRIO_TEST_PARALLEL=1 for a faster local run once the tree is warm.
+PARALLEL_ARGS=()
+if [[ "${STATUS_TRIO_TEST_PARALLEL:-0}" == "1" ]]; then
+    PARALLEL_ARGS+=(--parallel)
+fi
+
 if [[ $# -gt 0 ]]; then
     FILTER_LOG="$(mktemp "${TMPDIR:-/tmp}/StatusTrioFilteredTest.XXXXXX")"
     trap 'rm -f "$FILTER_LOG"' EXIT
     set +e
-    swift test --filter "$1" 2>&1 | tee "$FILTER_LOG"
+    swift test ${PARALLEL_ARGS[@]+"${PARALLEL_ARGS[@]}"} --filter "$1" 2>&1 | tee "$FILTER_LOG"
     TEST_STATUS="${PIPESTATUS[0]}"
     set -e
     if [[ "$TEST_STATUS" -ne 0 ]]; then
@@ -34,5 +42,5 @@ if [[ $# -gt 0 ]]; then
         exit 1
     fi
 else
-    swift test
+    swift test ${PARALLEL_ARGS[@]+"${PARALLEL_ARGS[@]}"}
 fi

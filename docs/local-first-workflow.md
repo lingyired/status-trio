@@ -9,8 +9,10 @@ work independent of GitHub Actions without weakening the formal release gate.
 2. Work in a short branch or an existing isolated worktree. A separate worktree
    is required only when concurrent writes or branch isolation demand it.
 3. Run focused tests while developing. Before delivery, run
-   `bash scripts/verify-local.sh quick <filter>`, `docs`, or `full` according
-   to the risk table in `AGENTS.md`.
+   `bash scripts/verify-local.sh quick <filter>`, `docs`, `full`, or `release`
+   according to the risk table in `AGENTS.md`. `full` covers the app bundle and
+   native contracts; the offline release-pipeline simulations live in `release`.
+   Set `STATUS_TRIO_TEST_PARALLEL=1` to run XCTest in parallel locally.
 4. Compare the branch with `origin/main`, then merge in completion order. If
    `main` moved, re-check the diff and re-run the affected scope on the final
    integrated tree.

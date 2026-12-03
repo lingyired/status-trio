@@ -82,6 +82,7 @@ struct StatusPopoverView: View {
         }
         .environment(\.panelCardSurfaceStyle, PanelCardSurfaceStyle.resolve(panel.effectivePanelBackgroundStyle))
         .environment(\.statusPanelDetailHost, host == .detail)
+        .environment(\.statusPanelInstanceDetailOnly, host == .primary && panel.isInstanceDetailOnly)
         .frame(width: 330)
         .environment(\.statusPanelBoldTextEnabled, panel.statusPanelBoldTextEnabled)
         .environment(\.statusPanelMediumTextEnabled, panel.statusPanelMediumTextEnabled)
@@ -110,6 +111,12 @@ struct StatusPopoverView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Direct instance opens have no summary behind them, so the shared header
+    /// closes the panel instead of navigating back.
+    private var detailBackAction: () -> Void {
+        panel.isInstanceDetailOnly ? dismissPanel : { panel.showSummaryPage() }
+    }
+
     @ViewBuilder
     private var pageContent: some View {
         switch panel.route {
@@ -118,7 +125,7 @@ struct StatusPopoverView: View {
             case .battery:
                 BatteryDetailsView(
                     state: panel.batteryDetails,
-                    onBack: { panel.showSummaryPage() },
+                    onBack: detailBackAction,
                     onOpenBatterySettings: openBatterySettings,
                     onOpenAppBatterySettings: openAppBatterySettings,
                     onCopyValue: { copyValue($0) },
@@ -138,7 +145,7 @@ struct StatusPopoverView: View {
             case .wifi:
                 WiFiNetworkListView(
                     state: panel.wifiDetails,
-                    onBack: { panel.showSummaryPage() },
+                    onBack: detailBackAction,
                     onRequestNameAccess: requestWiFiNameAccess,
                     onOpenWiFiSettings: openWiFiSettings,
                     onOpenLocationSettings: openLocationSettings,
@@ -158,7 +165,7 @@ struct StatusPopoverView: View {
             case .ethernet:
                 EthernetLinkView(
                     state: panel.wiredDetails,
-                    onBack: { panel.showSummaryPage() },
+                    onBack: detailBackAction,
                     onOpenNetworkSettings: openNetworkSettings,
                     onOpenSharingSettings: openSharingSettings,
                     onCopyValue: { copyValue($0) }
@@ -166,21 +173,22 @@ struct StatusPopoverView: View {
             case .inputSource:
                 InputSourceListView(
                     state: panel.inputSource,
-                    onBack: { panel.showSummaryPage() },
+                    onBack: detailBackAction,
                     onSelect: { panel.actions.selectInputSource($0) },
                     onOpenKeyboardSettings: openKeyboardSettings
                 )
             case let .hardwareDetail(kind):
                 HardwareDetailView(kind: kind,
                                    hardware: panel.hardwareMonitor,
-                                   onBack: { panel.showSummaryPage() },
+                                   onBack: detailBackAction,
                                    metricColors: panel.hardwareMonitorMetricColors,
                                    diskRingColor: panel.hardwareDiskRingColor,
                                    topApps: panel.showsHardwareTopApps ? panel.topApps : nil,
                                    downloadCapMbps: panel.settings.hardwareDownloadCapMbps,
                                    uploadCapMbps: panel.settings.hardwareUploadCapMbps,
                                    networkChartFixedScale: panel.settings.hardwareNetworkChartFixedScale,
-                                   historyWindowSeconds: panel.settings.hardwareHistoryWindowSeconds)
+                                   historyWindowSeconds: panel.settings.hardwareHistoryWindowSeconds,
+                                   showsHeader: true)
                     // Key the detail page by its kind. The detail window is a
                     // long-lived host that only swaps `kind` when the user picks
                     // another metric card in alongside mode, so without a fresh
@@ -235,8 +243,15 @@ struct StatusPopoverView: View {
     private var displayedSections: [PopupSection] {
         panel.displayedSummarySections.filter { section in
             guard section == .quickActions else { return true }
-            // Drop the whole keep-awake section when both pills are turned off.
-            return panel.settings.showsKeepScreenButton || panel.settings.showsLidSleepButton
+            // Drop the whole grid when the user turned every action off, or
+            // when the only enabled actions cannot be backed by this Mac.
+            return QuickActionTilePresentation.hasVisibleAction(
+                actions: panel.settings.quickActionIDs,
+                control: panel.store.sleepControl,
+                lowPowerMode: panel.store.lowPowerMode,
+                highPowerMode: panel.store.highPowerMode,
+                controlsLowPowerMode: panel.settings.controlsLowPowerMode
+            )
         }
     }
 
@@ -273,10 +288,9 @@ struct StatusPopoverView: View {
                 onOpenBatterySettings: openBatterySettings,
                 lowPowerMode: panel.store.lowPowerMode,
                 showsLowPowerToggle: panel.settings.controlsLowPowerMode
-                    && helper.isReady,
+                    && panel.settings.showsBatteryPowerModeButtons,
                 highPowerMode: panel.store.highPowerMode,
-                isConnectedToPower:
-                    panel.store.popupSnapshot.battery.isConnectedToPower,
+                isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower,
                 chargeToFullNow: panel.summaryChargeToFullNowPresentation,
                 onChargeToFullNow: {
                     panel.actions.requestChargeToFullNow()
@@ -287,8 +301,15 @@ struct StatusPopoverView: View {
         case .quickActions:
             QuickActionsCardView(
                 control: panel.store.sleepControl,
-                showsDisplay: panel.settings.showsKeepScreenButton,
-                showsLid: panel.settings.showsLidSleepButton
+                lowPowerMode: panel.store.lowPowerMode,
+                highPowerMode: panel.store.highPowerMode,
+                appearance: panel.store.appearance,
+                nightShift: panel.store.nightShift,
+                sessionActions: panel.store.sessionActions,
+                actions: panel.settings.quickActionIDs,
+                controlsLowPowerMode: panel.settings.controlsLowPowerMode,
+                helperIsReady: helper.isReady,
+                isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower
             )
         case .network:
             WiFiPowerSummaryView(panel: panel,
@@ -384,7 +405,8 @@ struct StatusPopoverView: View {
                                        gpuRingCenterContent: panel.gpuRingCenterContent,
                                        hardwareTemperatureMonitoringEnabled: panel.hardwareTemperatureMonitoringEnabled,
                                        hardwareRingSplitGapProgress: panel.hardwareRingSplitGapProgress,
-                                       summaryMetrics: panel.enabledHardwareSummaryMetrics)
+                                       summaryMetrics: panel.enabledHardwareSummaryMetrics,
+                                       speedUnitStyle: panel.hardwareSpeedUnitStyle)
         }
     }
 

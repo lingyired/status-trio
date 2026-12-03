@@ -31,9 +31,9 @@ enum HardwareRingTopContent: Codable, Equatable, Hashable, Sendable {
     /// A battery power-state marker that follows the battery page's per-state
     /// `BatteryTopMarker` choice (bolt / plug / percentage / hidden).
     case chargingIndicator
-    /// The system memory-pressure level (#398), drawn as a status glyph coloured
-    /// by the shared pressure colours. It is top-marker-only: pressure has no
-    /// numeric progress, so it is never offered as a ring arc or hardware metric.
+    /// The system memory pressure percentage (100 minus the available-memory
+    /// level), drawn in the top gap with the shared level colours. It is
+    /// top-marker-only: pressure is not a ring arc or hardware metric.
     case memoryPressure
     case hidden
 

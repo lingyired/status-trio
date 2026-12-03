@@ -35,6 +35,30 @@ final class AppleDeviceDiscoveryControllerTests: XCTestCase {
         await reader.finishAll()
     }
 
+    /// A periodic cycle must not empty the rows while it runs: the panel read
+    /// that as the Apple-device list flashing once a minute.
+    func testPeriodicCycleKeepsTheRowsUntilItsResultLands() async {
+        let reader = ControlledMobileBatteryReader()
+        let controller = AppleDeviceDiscoveryController(reader: reader)
+        controller.request("foreground-summary")
+        controller.setEnabled(true)
+        await waitUntil { await reader.discoveryCount == 1 }
+        await reader.completeDiscovery(0, with: [candidate(id: "phone-1", model: "iPhone18,1")])
+        await waitUntil { controller.candidates.count == 1 }
+
+        controller.refresh()
+        await waitUntil { await reader.discoveryCount == 2 }
+        XCTAssertEqual(
+            controller.candidates.count, 1,
+            "A periodic cycle keeps the last answer on screen until the new one lands"
+        )
+        await reader.completeDiscovery(1, with: [candidate(id: "phone-1", model: "iPhone18,1")])
+        await waitUntil { !controller.isDiscovering }
+        XCTAssertEqual(controller.candidates.count, 1)
+        controller.stop()
+        await reader.finishAll()
+    }
+
     func testForegroundClaimRequiresEnabledMasterAndNeverReadsBattery() async {
         let reader = ControlledMobileBatteryReader()
         let controller = AppleDeviceDiscoveryController(reader: reader)
@@ -102,7 +126,9 @@ final class AppleDeviceDiscoveryControllerTests: XCTestCase {
         controller.refresh()
 
         XCTAssertGreaterThan(controller.discoveryGeneration, firstGeneration)
-        XCTAssertTrue(controller.candidates.isEmpty)
+        // The rows stay up until the new cycle lands: emptying them here made
+        // the Apple-device list flash on every periodic cycle.
+        XCTAssertEqual(controller.candidates.count, 1)
         controller.setEnabled(false)
         controller.stop()
         await reader.finishAll()

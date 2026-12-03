@@ -466,15 +466,26 @@ final class VolumeMonitorTests: XCTestCase {
         monitor.stop()
     }
 
-    func testRefreshReconcilesBeforeReading() {
+    func testRefreshReadsWithoutReconcilingListeners() async {
         let reader = FakeVolumeReader(result: makeReading(scalar: 0.5))
         let eventMonitor = FakeVolumeEventMonitor()
         let monitor = makeMonitor(reader: reader, eventMonitor: eventMonitor)
+        var iterator = monitor.updates.makeAsyncIterator()
+        monitor.start()
+        _ = await iterator.next()
+        let reconcilesAfterStart = eventMonitor.reconcileCount
 
+        reader.result = makeReading(scalar: 0.7)
         monitor.refresh()
+        let status = await iterator.next()
 
-        XCTAssertEqual(reader.readCount, 1)
-        XCTAssertEqual(eventMonitor.reconcileCount, 1)
+        XCTAssertEqual(status?.scalar, 0.7)
+        XCTAssertEqual(reader.readCount, 2)
+        XCTAssertEqual(
+            eventMonitor.reconcileCount,
+            reconcilesAfterStart,
+            "A volume refresh must not re-run listener reconciliation"
+        )
         monitor.stop()
     }
 
@@ -927,6 +938,95 @@ final class VolumeMonitorTests: XCTestCase {
         monitor.stop()
     }
 
+    func testDeviceListChangeRebuildsDeviceListeners() async {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(
+            42,
+            scalar: 0.5,
+            isMuted: false,
+            name: "Speakers",
+            outputChannelElements: [1, 2],
+            supportedElements: [kAudioObjectPropertyElementMain, 1, 2]
+        )
+        let monitor = CoreAudioVolumeEventMonitor(client: client)
+        let changed = expectation(description: "device list callback")
+        monitor.start(
+            onDefaultDeviceChange: {},
+            onVolumeChange: {},
+            onDeviceListChange: { changed.fulfill() }
+        )
+        let initialListeners = Set(client.activeDeviceListeners(for: 42))
+        XCTAssertFalse(initialListeners.isEmpty)
+
+        client.outputChannelsByDevice[42] = [1, 2, 3]
+        client.availableProperties.insert(
+            client.propertyKey(objectID: 42, selector: kAudioDevicePropertyVolumeScalar, element: 3)
+        )
+        client.availableProperties.insert(
+            client.propertyKey(objectID: 42, selector: kAudioDevicePropertyMute, element: 3)
+        )
+        client.triggerDeviceListChange()
+        await fulfillment(of: [changed], timeout: 1)
+
+        XCTAssertTrue(
+            initialListeners.allSatisfy { client.removals.contains($0) },
+            "A topology change must rebuild the device listeners"
+        )
+        XCTAssertTrue(
+            client.activeDeviceListeners(for: 42).contains { $0.element == 3 },
+            "The listener set must follow the new channel layout"
+        )
+        monitor.stop()
+    }
+
+    func testNotificationBurstReconcilesListenersOnce() async {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(42, scalar: 0.5, isMuted: false, name: "Speakers")
+        let monitor = CoreAudioVolumeEventMonitor(client: client)
+        let defaultChanged = expectation(description: "default device callback")
+        let listChanged = expectation(description: "device list callback")
+        monitor.start(
+            onDefaultDeviceChange: { defaultChanged.fulfill() },
+            onVolumeChange: {},
+            onDeviceListChange: { listChanged.fulfill() }
+        )
+        let readsAfterStart = client.deviceClassReadCount
+
+        client.triggerDefaultOutputDeviceChange()
+        client.triggerDeviceListChange()
+        await fulfillment(of: [defaultChanged, listChanged], timeout: 1)
+
+        XCTAssertEqual(
+            client.deviceClassReadCount,
+            readsAfterStart + 1,
+            "A burst of topology notifications must reconcile listeners once"
+        )
+        monitor.stop()
+    }
+
+    func testStoppedMonitorDoesNotRetryFailedRegistration() async {
+        let client = FakeCoreAudioClient()
+        client.configureDevice(42, scalar: 0.5, isMuted: false, name: "Speakers")
+        client.failNextAdd(for: client.defaultDeviceListenerKey)
+        let monitor = CoreAudioVolumeEventMonitor(
+            client: client,
+            registrationRetryDelay: .zero,
+            registrationRetrySleep: { _ in }
+        )
+        monitor.start(onDefaultDeviceChange: {}, onVolumeChange: {})
+        monitor.stop()
+        let attemptsAfterStop = client.defaultDeviceAddAttemptCount
+
+        for _ in 0..<5 { await Task.yield() }
+
+        XCTAssertEqual(
+            client.defaultDeviceAddAttemptCount,
+            attemptsAfterStop,
+            "A stopped monitor must not keep retrying listener registration"
+        )
+        XCTAssertFalse(client.hasDefaultDeviceListener)
+    }
+
     func testEventMonitorRetriesFailedFourthChannelRegistration() {
         let client = FakeCoreAudioClient()
         client.configureDevice(
@@ -1123,8 +1223,8 @@ struct VolumeDeviceListChangeTests {
                 scope: kAudioObjectPropertyScopeGlobal,
                 element: kAudioObjectPropertyElementMain
             )
-            // start() and its first refresh each reconcile the listeners.
-            client.failNextAdd(for: key)
+            // start() is the only registration pass now; a failed device-list
+            // registration must repair itself without a refresh.
             client.failNextAdd(for: key)
         }
         let outputs = FakeAudioOutputController(
@@ -1140,7 +1240,11 @@ struct VolumeDeviceListChangeTests {
                 )),
                 outputController: outputs
             ),
-            eventMonitor: CoreAudioVolumeEventMonitor(client: client),
+            eventMonitor: CoreAudioVolumeEventMonitor(
+                client: client,
+                registrationRetryDelay: .zero,
+                registrationRetrySleep: { _ in }
+            ),
             outputController: outputs,
             refreshDebounceSleep: { _ in }
         )
@@ -1158,8 +1262,8 @@ struct VolumeDeviceListChangeTests {
         outputs.devices = removingDevice ? [speakers] : [speakers, headphones]
         if repairingRegistration {
             // A topology change during a failed registration has no callback.
-            // Reinstalling the listener must also catch up the stale snapshot.
-            monitor.refresh()
+            // The bounded retry must reinstall the listener and catch up the
+            // stale snapshot without any volume refresh.
         } else {
             client.triggerDeviceListChange()
         }
@@ -1175,6 +1279,9 @@ struct VolumeDeviceListChangeTests {
         )
         #expect(client.defaultDeviceID == 42)
         #expect(statuses.allSatisfy { $0.scalar == 0.25 && $0.currentDevice?.id == 42 })
+        if repairingRegistration {
+            #expect(client.hasDeviceListListener, "A failed listener registration must be retried")
+        }
 
         monitor.refresh()
         monitor.refresh()
@@ -1292,6 +1399,8 @@ private final class FakeVolumeEventMonitor: VolumeEventMonitoring {
         startCount += 1
         self.onDefaultDeviceChange = onDefaultDeviceChange
         self.onVolumeChange = onVolumeChange
+        // The production monitor registers its listeners in start().
+        reconcile()
     }
 
     func reconcile() {
@@ -1367,6 +1476,17 @@ private final class FakeCoreAudioClient: CoreAudioClient {
 
     var hasDefaultDeviceListener: Bool {
         defaultDeviceListener != nil
+    }
+
+    var hasDeviceListListener: Bool {
+        activeListeners.contains(
+            ListenerOperation(
+                objectID: AudioObjectID(kAudioObjectSystemObject),
+                selector: kAudioHardwarePropertyDevices,
+                scope: kAudioObjectPropertyScopeGlobal,
+                element: kAudioObjectPropertyElementMain
+            )
+        )
     }
 
     func configureDevice(

@@ -25,7 +25,7 @@ struct InterfaceByteTotals: Equatable, Sendable {
 /// spike; instead the baseline is rebuilt and one sample reads as collecting.
 final class NetworkThroughputReader: @unchecked Sendable {
     private static let minimumInterval: TimeInterval = 0.2
-    private static let maximumInterval: TimeInterval = 15
+    private static let maximumInterval: TimeInterval = 45
     private static let virtualPrefixes = [
         "utun", "ipsec", "ppp", "awdl", "llw", "gif", "stf", "bridge",
         "ap", "vnic", "tap", "tun", "lo",
@@ -39,13 +39,20 @@ final class NetworkThroughputReader: @unchecked Sendable {
     private var sessionReceived: UInt64 = 0
     private var sessionSent: UInt64 = 0
     private(set) var interfaces: [String] = []
+    /// `if_indextoname` performs a full `getifaddrs` pass internally. Interface
+    /// indexes rarely change, so resolve each index once and reuse it until the
+    /// topology changes.
+    private var interfaceNames: [UInt16: String] = [:]
 
     func read(at date: Date) -> NetworkThroughputReading? {
-        guard let current = Self.readPerInterfaceTotals() else {
+        guard let current = readPerInterfaceTotals() else {
             previous = nil
             return nil
         }
         let prior = previous
+        if let prior, Set(prior.totals.keys) != Set(current.keys) {
+            interfaceNames.removeAll()
+        }
         defer { previous = (current, date) }
         guard let prior,
               let reading = Self.rates(previous: prior.totals, previousAt: prior.at,
@@ -73,6 +80,7 @@ final class NetworkThroughputReader: @unchecked Sendable {
         sessionReceived = 0
         sessionSent = 0
         interfaces = []
+        interfaceNames.removeAll()
     }
 
     /// Detail captured from this tick's reading (or the last valid one), plus the
@@ -124,6 +132,19 @@ final class NetworkThroughputReader: @unchecked Sendable {
         )
     }
 
+    private func readPerInterfaceTotals() -> [String: InterfaceByteTotals]? {
+        var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
+        var length: size_t = 0
+        guard sysctl(&mib, u_int(mib.count), nil, &length, nil, 0) == 0, length > 0 else {
+            return nil
+        }
+        var buffer = [UInt8](repeating: 0, count: length)
+        guard sysctl(&mib, u_int(mib.count), &buffer, &length, nil, 0) == 0 else {
+            return nil
+        }
+        return Self.parsePerInterface(buffer, length: length, nameCache: &interfaceNames)
+    }
+
     static func readPerInterfaceTotals() -> [String: InterfaceByteTotals]? {
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
         var length: size_t = 0
@@ -166,6 +187,15 @@ final class NetworkThroughputReader: @unchecked Sendable {
 
     /// Parses the buffer into per-interface totals for the counted interfaces.
     static func parsePerInterface(_ bytes: [UInt8], length: Int) -> [String: InterfaceByteTotals]? {
+        var cache: [UInt16: String] = [:]
+        return parsePerInterface(bytes, length: length, nameCache: &cache)
+    }
+
+    private static func parsePerInterface(
+        _ bytes: [UInt8],
+        length: Int,
+        nameCache: inout [UInt16: String]
+    ) -> [String: InterfaceByteTotals]? {
         guard length > 0, bytes.count >= length else { return nil }
         var candidates: [String: InterfaceByteTotals] = [:]
         var sawEn = false
@@ -183,7 +213,8 @@ final class NetworkThroughputReader: @unchecked Sendable {
                     let flags = info.ifm_flags
                     let isUp = (flags & IFF_UP) != 0
                     let isLoopback = (flags & IFF_LOOPBACK) != 0
-                    if isUp, !isLoopback, let name = interfaceName(index: info.ifm_index) {
+                    if isUp, !isLoopback,
+                       let name = interfaceName(index: info.ifm_index, cache: &nameCache) {
                         let totals = InterfaceByteTotals(
                             received: info.ifm_data.ifi_ibytes,
                             sent: info.ifm_data.ifi_obytes)
@@ -206,9 +237,15 @@ final class NetworkThroughputReader: @unchecked Sendable {
         return fallback.isEmpty ? nil : fallback
     }
 
-    private static func interfaceName(index: UInt16) -> String? {
+    private static func interfaceName(
+        index: UInt16,
+        cache: inout [UInt16: String]
+    ) -> String? {
+        if let cached = cache[index] { return cached }
         var buffer = [CChar](repeating: 0, count: Int(IF_NAMESIZE) + 1)
         guard if_indextoname(UInt32(index), &buffer) != nil else { return nil }
-        return String(cString: buffer)
+        let name = String(cString: buffer)
+        cache[index] = name
+        return name
     }
 }

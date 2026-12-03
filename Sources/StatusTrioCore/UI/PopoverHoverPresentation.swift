@@ -184,3 +184,43 @@ final class PopoverHoverTracking: NSResponder {
         onExit?()
     }
 }
+
+/// One hoverable menu-bar target: either the classic status item or a custom
+/// instance's button. Hover delivery never relies on `NSTrackingArea` — status
+/// bar buttons do not deliver enter/exit tracking — so the shared global
+/// mouse-moved monitor resolves the pointer against these frames instead.
+enum MenuBarHoverTargetKind: Equatable {
+    case mainItem
+    case instance(UUID)
+}
+
+struct MenuBarInstanceHoverTarget {
+    let instanceID: UUID
+    /// The instance's resolved hover route; hover only ever opens panels.
+    let routeRaw: String
+    /// Screen-space frame of the instance's status-item button.
+    let frame: NSRect
+    /// The live button, used as the popover anchor.
+    let button: NSStatusBarButton
+}
+
+enum MenuBarHoverTargetResolver {
+    /// Pure resolution of which hover target the pointer sits over. Instance
+    /// buttons sit left of the classic item and never overlap it; if they ever
+    /// did, the instance wins because its frame is checked first.
+    static func kind(
+        at point: NSPoint,
+        mainRects: [NSRect],
+        instanceTargets: [MenuBarInstanceHoverTarget]
+    ) -> MenuBarHoverTargetKind? {
+        if let hit = instanceTargets.first(where: {
+            PopoverHoverPresentation.containsInclusive($0.frame, point)
+        }) {
+            return .instance(hit.instanceID)
+        }
+        if mainRects.contains(where: { PopoverHoverPresentation.containsInclusive($0, point) }) {
+            return .mainItem
+        }
+        return nil
+    }
+}

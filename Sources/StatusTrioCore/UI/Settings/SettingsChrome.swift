@@ -27,6 +27,9 @@ enum SettingsMetrics {
     static let appIconPictureOptionSpacing: CGFloat = 6
     /// Every pop-up menu in Settings keeps one width, independent of its items.
     static let menuPickerWidth: CGFloat = 160
+    /// Compact width for the data-collection cadence table, where two pickers
+    /// share one card. Ordinary settings rows keep `menuPickerWidth`.
+    static let compactMenuPickerWidth: CGFloat = 96
     /// Shared card size for the horizontal picture-card pickers (the middle-icon
     /// source chooser and the ring-content chooser).
     ///
@@ -35,7 +38,12 @@ enum SettingsMetrics {
     /// to fit the longest caption ("AirPods 电量") on one line; the six-option
     /// middle row compresses each card to its share of the same content column,
     /// so the two pickers still read as one control.
-    static let visualChoiceCardWidth: CGFloat = 82
+    /// One shared card width for every visual chooser row. Sized for the
+    /// densest row (the six-option middle-icon chooser) so its cards compress
+    /// to their per-card share and still fill the 940 pt window's content
+    /// column, while two-option rows stay far below half the pane. The sizing
+    /// rule is enforced by `SettingsVisualChoicePickerTests`.
+    static let visualChoiceCardWidth: CGFloat = 106
     static let visualChoiceCardHeight: CGFloat = 42
     static let visualChoiceSpacing: CGFloat = 8
 }
@@ -1106,6 +1114,17 @@ extension View {
         frame(width: SettingsMetrics.menuPickerWidth)
             .modifier(SettingsMenuPickerSizing())
     }
+
+    /// A fixed-width menu picker that also fills that width on macOS 26+.
+    /// The trailing alignment keeps the control against the same edge on older
+    /// systems, where the menu button still sizes to its own title.
+    func settingsMenuPickerWidth(
+        _ width: CGFloat,
+        alignment: Alignment = .center
+    ) -> some View {
+        frame(width: width, alignment: alignment)
+            .modifier(SettingsMenuPickerSizing())
+    }
 }
 
 // MARK: - Sidebar visual language
@@ -1128,12 +1147,13 @@ enum SettingsSidebarMetrics {
 
     static let categoryRowHeight: CGFloat = 32
     static let subtopicRowHeight: CGFloat = 26
-    /// Gap between two category blocks (category plus its leaves). Kept in the
+    /// Gap between two folder blocks (folder row plus its pages). Kept in the
     /// 2–4 pt band so the list reads denser than the old 6 pt layout.
     static let categoryGroupSpacing: CGFloat = 4
     /// Vertical breathing room around the pinned app-wide group at the bottom.
     static let pinnedGroupVerticalPadding: CGFloat = 6
-    /// Leading inset of the hairline between the scrollable and pinned groups.
+    /// Leading inset of the hairline between the scrolling folders and the
+    /// pinned group.
     static let groupSeparatorInset: CGFloat = 18
 
     /// Side length of the coloured category tile in the sidebar.

@@ -149,3 +149,6 @@ The inline Spatial Audio rows use `person.spatialaudio.stereo.fill` when availab
 with a `person.fill` (macOS 10.15) fallback. Head Tracked loads the installed
 Control Center `spatialize-stereo-head-tracked` template asset at runtime; if the
 asset is absent, it also falls back to `person.fill`. No system artwork is bundled.
+
+## Menu-bar symbol palette (2026-11-29)
+The custom menu-bar symbol palette lists `fan.fill` and `gauge.with.dots.needle.50percent` as candidates. Both postdate macOS 13; the palette asks `NSImage(systemSymbolName:)` before offering a choice, so an unsupported name is never drawn. They are recorded in `auditedPostVenturaSymbols` for that reason.

@@ -1,10 +1,10 @@
 import Combine
 import Foundation
 
-/// Owns the optional low-frequency `.background` hardware demand for the whole
-/// app lifetime. The status-panel view model stops its own subscriptions when
-/// the popover closes, so background history cannot live there without leaking
-/// a sampling loop or silently ignoring later setting changes.
+/// Owns the optional `.background` hardware demand for the whole app lifetime.
+/// It stays active while the panel is open so foreground and background
+/// consumers combine with `min(fg, bg)` instead of the panel silently replacing
+/// the background cadence.
 ///
 /// This controller never starts a second sampling loop: it only adds/removes a
 /// demand entry on the shared `HardwareMetricsService`.
@@ -31,12 +31,8 @@ final class HardwareBackgroundDemandController {
             settings.$showsHardwareSummaryRow.map { _ in () }.eraseToAnyPublisher(),
             settings.$enabledHardwareRingSlots.map { _ in () }.eraseToAnyPublisher(),
             settings.$enabledHardwareSummaryMetrics.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareCPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareGPUUsageRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareMemoryRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareNetworkRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareTemperatureRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
-            settings.$hardwareDiskRefreshSeconds.map { _ in () }.eraseToAnyPublisher(),
+            settings.$menuBarInstances.map { _ in () }.eraseToAnyPublisher(),
+            settings.samplingCadencePublisher,
             store.$isPopoverVisible.map { _ in () }.eraseToAnyPublisher()
         ]
         Publishers.MergeMany(triggers)
@@ -69,12 +65,10 @@ final class HardwareBackgroundDemandController {
 
     private func reconcile() {
         guard isStarted else { return }
+        store.hardwareMetrics.setHistoryMetricAvailability(
+            HardwareDetailEntryResolver.historyMetricIDs(settings: settings))
         let sectionOn = settings.enabledPopupSections.contains(.hardwareMonitor)
-        let panelOpen = store.isPopoverVisible
-        store.hardwareMetrics.backgroundCadenceProvider = { [settings] group in
-            TimeInterval(settings.hardwareRefreshSeconds(for: group))
-        }
-        guard sectionOn, !panelOpen, settings.hardwareBackgroundHistoryEnabled else {
+        guard sectionOn, settings.hardwareBackgroundHistoryEnabled else {
             store.hardwareMetrics.end(.background)
             return
         }

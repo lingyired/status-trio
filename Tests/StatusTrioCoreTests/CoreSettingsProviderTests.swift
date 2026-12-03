@@ -36,6 +36,19 @@ struct CoreSettingsProviderTests {
         #expect(provider.value(for: "battery.powerInfoBar.enabled") == .bool(true))
     }
 
+    @Test("Generic collection job ids read and write the cadence store")
+    func genericCollectionJobID() {
+        let (store, _) = makeStore()
+        let provider = CoreSettingsProvider(store: store)
+        let id = CollectionSemanticAdapter.preferenceID(
+            jobID: .builtin(.cpuUsage),
+            key: .foreground)
+        provider.setValue(.number(7), for: id)
+        #expect(store.hardwareCadenceSeconds(for: .cpuUsage, context: .foreground) == 7)
+        #expect(provider.value(for: id) == .number(7))
+        #expect(CoreSettingsProvider.handledPreferenceIDs.contains(id))
+    }
+
     @Test("Hardware ring layout writes the nested configuration")
     func hardwareRingLayout() {
         let (store, _) = makeStore()

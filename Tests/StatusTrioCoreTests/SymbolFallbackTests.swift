@@ -78,6 +78,13 @@ final class SymbolFallbackTests: XCTestCase {
         }
     }
 
+    func testCachedAvailabilityKeepsTheSameAnswers() {
+        XCTAssertTrue(SymbolFallback.isAvailable("wifi"))
+        XCTAssertTrue(SymbolFallback.isAvailable("wifi"))
+        XCTAssertFalse(SymbolFallback.isAvailable("status-trio.symbol.that.does.not.exist"))
+        XCTAssertFalse(SymbolFallback.isAvailable("status-trio.symbol.that.does.not.exist"))
+    }
+
     func testNoAvailableCandidateUsesLastStableFallback() {
         XCTAssertEqual(
             SymbolFallback.name(

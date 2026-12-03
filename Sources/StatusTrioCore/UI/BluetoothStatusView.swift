@@ -154,7 +154,7 @@ struct BluetoothStatusView: View {
                           device.airPodsModel != nil
                             || device.name.localizedCaseInsensitiveContains("airpods")
                     else { return false }
-                    return controller.batteryLevels[
+                    return controller.displayableBatteryLevels[
                         BluetoothBatteryReader.normalizedAddress(device.id)
                     ] == nil
                 }
@@ -311,7 +311,8 @@ struct BluetoothStatusView: View {
                 } else {
                     BluetoothDeviceList(
                         devices: displayedDevices,
-                        batteryLevels: controller.batteryLevels.merging(appleProjection.batteryLevels, uniquingKeysWith: { _, apple in apple }),
+                        batteryLevels: rowBatteryLevels,
+                        orderingBatteryLevels: controller.orderingBatteryLevels,
                         nearbyReadingsByID: Dictionary(controller.nearbyBatteryDevices.map { ($0.id, $0) }, uniquingKeysWith: { old, new in
                             new.lastUpdated >= old.lastUpdated ? new : old
                         }),
@@ -610,11 +611,22 @@ struct BluetoothStatusView: View {
         return "\(showsBatteryLevels)-\(controller.hasLoadedDevices)-\(controller.availability)-\(names)"
     }
 
+    /// The levels the rows draw. The setting is a display policy, not a data
+    /// policy: the controller keeps the last reading in memory so a reopen does
+    /// not wait on a read, and switching it off empties the rows here.
+    private var rowBatteryLevels: [String: BluetoothBatteryLevel] {
+        guard showsBatteryLevels else { return [:] }
+        return controller.displayableBatteryLevels.merging(
+            appleProjection.batteryLevels,
+            uniquingKeysWith: { _, apple in apple }
+        )
+    }
+
     private var summaryPresentation: BluetoothSummary {
         BluetoothSummary.presentation(
             availability: effectiveAvailability,
             devices: displayedDevices,
-            batteryLevels: controller.batteryLevels
+            batteryLevels: rowBatteryLevels
         )
     }
 

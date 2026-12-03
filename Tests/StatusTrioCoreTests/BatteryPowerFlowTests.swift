@@ -39,10 +39,10 @@ final class BatteryPowerFlowTests: XCTestCase {
             .appendingPathComponent("Sources/StatusTrioCore/UI/Settings/BatterySectionView.swift")
         let source = try String(contentsOf: sourceURL, encoding: .utf8)
 
-        XCTAssertTrue(source.contains("if store.showsHighEnergyApps"))
-        XCTAssertTrue(source.contains("title: localization.string(.settingsBatteryEnergyRefreshInterval)"))
-        XCTAssertTrue(source.contains(".settingsBatteryEnergyRefreshIntervalDescription"))
-        XCTAssertTrue(source.contains("in: SettingsStore.highEnergyAppsRefreshIntervalRange"))
+        XCTAssertFalse(source.contains("SettingsStore.highEnergyAppsRefreshIntervalRange"),
+                       "the interval moved to Settings → 数据采集")
+        XCTAssertTrue(source.contains(".collectionNoteAppEnergy"),
+                      "the battery page points at the new page")
     }
 
     func testConnectedCardsKeepOriginalRoundedCorners() throws {

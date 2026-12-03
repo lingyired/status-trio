@@ -18,6 +18,21 @@ final class ProcessAppResolverTests: XCTestCase {
                         responsiblePID: responsible, parentPID: parent)
     }
 
+    func testCanonicalPathNormalizesLexicallyWithoutFileSystemLookups() {
+        XCTAssertEqual(ProcessAppResolver.canonicalPath("/Applications/Browser.app"),
+                       "/Applications/Browser.app")
+        XCTAssertEqual(ProcessAppResolver.canonicalPath("/Applications/Browser.app/"),
+                       "/Applications/Browser.app")
+        XCTAssertEqual(ProcessAppResolver.canonicalPath("/Applications//Browser.app"),
+                       "/Applications/Browser.app")
+        XCTAssertEqual(ProcessAppResolver.canonicalPath("/Applications/./Browser.app"),
+                       "/Applications/Browser.app")
+        XCTAssertEqual(ProcessAppResolver.canonicalPath("/Applications/Other/../Browser.app"),
+                       "/Applications/Browser.app")
+        XCTAssertEqual(ProcessAppResolver.canonicalPath("/"), "/")
+        XCTAssertEqual(ProcessAppResolver.canonicalPath(""), "")
+    }
+
     func testResponsiblePIDWinsForHelper() {
         let helper = metadata(300, name: "Browser Helper", path: "/Applications/Browser.app/Contents/Helpers/Browser Helper", responsible: 100)
         let result = ProcessAppResolver.resolve(helper, applications: [browser, editor])

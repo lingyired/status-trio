@@ -126,6 +126,29 @@ final class PowerSamplingServiceTests: XCTestCase {
         service.end(.panel)
     }
 
+    func testMenuBarDemandReadsAuxRailsWithoutStealingTheInfoBarDemand() async {
+        let sampleDate = now
+        let input = SystemPowerSample(watts: 30.2, readAt: sampleDate)
+        let battery = BatteryPowerSample(volts: 12, amps: -0.5, updatedAt: sampleDate)
+        let service = makeService { _ in
+            PowerSamplingReading(system: SystemPowerSample(watts: 18, readAt: sampleDate),
+                                 input: input, battery: battery)
+        }
+
+        service.begin(.powerInfoBar)
+        service.begin(.menuBarInstance)
+        await waitFor { service.batteryPower != nil }
+        XCTAssertEqual(service.inputPower, input)
+
+        service.end(.menuBarInstance)
+        XCTAssertEqual(service.inputPower, input,
+                       "The info bar still owns the auxiliary rails")
+
+        service.end(.powerInfoBar)
+        XCTAssertNil(service.inputPower)
+        XCTAssertNil(service.batteryPower)
+    }
+
     func testEndingAuxiliaryDemandRejectsInFlightRailsButKeepsIconSystemPower() async {
         let initialSystem = SystemPowerSample(watts: 18, readAt: now)
         let nextSystem = SystemPowerSample(watts: 21, readAt: now)
@@ -278,6 +301,63 @@ final class PowerSamplingServiceTests: XCTestCase {
 
     private func waitForSample(_ service: PowerSamplingService) async {
         await waitFor { service.systemPower != nil }
+    }
+
+    func testPanelOpeningOnAFastRunningSamplerReusesTheLastRead() async {
+        let reads = ReadCounter()
+        let service = makeService { _ in
+            reads.increment()
+            return PowerSamplingReading(system: SystemPowerSample(watts: 18, readAt: Date()))
+        }
+        service.begin(.menuBarInstance)
+        await waitFor { reads.calls == 1 }
+
+        // A menu-bar instance already samples at the fast cadence; the panel
+        // opening must not add an SMC read (or the menu-bar repaint it causes).
+        service.begin(.panel)
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(reads.calls, 1)
+
+        service.end(.panel)
+        service.end(.menuBarInstance)
+    }
+
+    func testPanelOpeningFromTheIconOnlyCadenceReadsImmediately() async {
+        let reads = ReadCounter()
+        let service = makeService { _ in
+            reads.increment()
+            return .empty
+        }
+        service.begin(.icon)
+        await waitFor { reads.calls == 1 }
+
+        service.begin(.panel)
+        await waitFor { reads.calls == 2 }
+        XCTAssertEqual(reads.calls, 2,
+                       "Leaving the 5-second icon tick is what keeps the panel live")
+
+        service.end(.panel)
+        service.end(.icon)
+    }
+
+    func testPowerInfoBarOpeningReadsTheNewRailsOnce() async {
+        let reads = ReadCounter()
+        let service = makeService { _ in
+            reads.increment()
+            return .empty
+        }
+        service.begin(.panel)
+        await waitFor { reads.calls == 1 }
+
+        service.begin(.powerInfoBar)
+        await waitFor { reads.calls == 2 }
+        // A second begin for an already-registered demand is a no-op.
+        service.begin(.powerInfoBar)
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(reads.calls, 2)
+
+        service.end(.powerInfoBar)
+        service.end(.panel)
     }
 
     private func waitFor(_ condition: () -> Bool) async {

@@ -162,6 +162,24 @@ struct MemoryReader: Sendable {
         return (UInt64(usage.xsu_used), UInt64(usage.xsu_total))
     }
 
+    /// Activity Monitor-style pressure percentage: `kern.memorystatus_level` is
+    /// the available-memory percentage, so pressure is 100 minus that level.
+    /// Mirrors macmon / exelban-stats. `nil` means unavailable or out of range.
+    static func pressurePercent() -> Int? {
+        var level: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctlbyname("kern.memorystatus_level", &level, &size, nil, 0) == 0,
+              size == MemoryLayout<Int32>.size else { return nil }
+        return pressurePercent(fromRawLevel: level)
+    }
+
+    /// Pure conversion kept separate from the sysctl read so the range guard is
+    /// unit-testable without a host.
+    static func pressurePercent(fromRawLevel level: Int32) -> Int? {
+        guard level >= 0, level <= 100 else { return nil }
+        return 100 - Int(level)
+    }
+
     static func pressureLevel() -> MemoryPressureLevel {
         var level: Int32 = 0
         var size = MemoryLayout<Int32>.size
