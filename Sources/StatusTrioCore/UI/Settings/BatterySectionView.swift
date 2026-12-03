@@ -131,7 +131,9 @@ struct BatterySectionView: View {
             symbol: "bolt.badge.clock.fill",
             tint: .green,
             title: localization.string(.settingsBatteryShowChargeToFullNow),
-            subtitle: localization.string(.settingsBatteryShowChargeToFullNowDescription),
+            subtitle: localization.string(.settingsBatteryShowChargeToFullNowDescription)
+                + "\n"
+                + localization.string(.settingsBatteryChargeToFullNowOptimizedNote),
             isOn: $store.showsChargeToFullNowButton
         )
 
@@ -196,9 +198,6 @@ struct BatterySectionView: View {
             )
         }
 
-        SettingsHintRow(
-            text: localization.string(.settingsBatteryChargeToFullNowOptimizedNote)
-        )
     }
 
     /// The privileged power-mode control and the low-battery automation.
