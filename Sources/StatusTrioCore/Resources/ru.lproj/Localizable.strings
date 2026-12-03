@@ -713,6 +713,12 @@
 "guide.menuBarHelp.close" = "Закрыть";
 "guide.states.title" = "Сочетания состояний";
 "guide.states.description" = "Краткий обзор распространённых сочетаний состояния батареи, сети и громкости.";
+"guide.setup.title" = "Настройте под себя";
+"guide.setup.description" = "Выберите, что показывает панель состояния и какие шаблоны остаются в строке меню. Это можно изменить в настройках в любой момент.";
+"guide.setup.panel.title" = "Панель состояния";
+"guide.setup.panel.description" = "Разделы, которые появляются при нажатии на значок.";
+"guide.setup.menuBar.title" = "Строка меню";
+"guide.setup.menuBar.description" = "Шаблоны, отображаемые рядом с основным значком.";
 "guide.state.charging" = "Зарядка + Wi-Fi";
 "guide.state.lowBattery" = "Низкий заряд + Wi-Fi";
 "guide.state.ethernet" = "Заряжено + Ethernet";

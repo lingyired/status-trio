@@ -712,6 +712,12 @@
 "guide.menuBarHelp.close" = "Close";
 "guide.states.title" = "State combinations";
 "guide.states.description" = "A quick look at common battery, network, and volume combinations.";
+"guide.setup.title" = "Make it yours";
+"guide.setup.description" = "Choose what the status panel shows and which presets stay in the menu bar. You can change this any time in Settings.";
+"guide.setup.panel.title" = "Status panel";
+"guide.setup.panel.description" = "Sections shown when you click the icon.";
+"guide.setup.menuBar.title" = "Menu bar";
+"guide.setup.menuBar.description" = "Presets shown next to the main icon.";
 "guide.state.charging" = "Charging + Wi-Fi";
 "guide.state.lowBattery" = "Low battery + Wi-Fi";
 "guide.state.ethernet" = "Charged + Ethernet";
