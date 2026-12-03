@@ -58,8 +58,8 @@ struct OutputDeviceRow: View {
     /// labels (e.g. English) fit without truncation.
     private var contentLeading: CGFloat { 0 }
 
-    /// A compact Adaptive Audio strength bar appears below the listening row
-    /// whenever the Adaptive mode is the selected one.
+    /// The Adaptive segment opens as a strength slider inside the listening
+    /// track whenever the Adaptive mode is the selected one.
     private var showsAdaptiveBar: Bool {
         state.supportsAirPodsSystemControls
             && state.listeningMode?.selectedMode == .adaptive
@@ -96,7 +96,11 @@ struct OutputDeviceRow: View {
             disclosure.pixelScale = scale
             updateDisclosureTarget()
         }
-        .onChange(of: state.key) { _ in resetControls() }
+        .onChange(of: state.key) { _ in
+            resetControls()
+            ensureAdaptiveModel()
+        }
+        .onChange(of: showsAdaptiveBar) { _ in ensureAdaptiveModel() }
         .onChange(of: state.name) { _ in
             // The backend verifies the current route's name as well as its ID.
             // Refresh that meaningful dependency without discarding user intent.
@@ -135,6 +139,7 @@ struct OutputDeviceRow: View {
         }
         .onAppear {
             disclosure.pixelScale = displayScale
+            ensureAdaptiveModel()
             if wantsInlineModel, isPresented {
                 ensureControlsStarted()
             } else if expanded, isPresented {
@@ -170,13 +175,17 @@ struct OutputDeviceRow: View {
     /// otherwise the row is the whole control.
     @ViewBuilder private var airPodsControls: some View {
         if let listeningMode = state.listeningMode, listeningMode.isControllable {
-            HStack(alignment: .center, spacing: 6) {
+            // The track fills the row; the chevron lines up with the track,
+            // not with the labels underneath it.
+            HStack(alignment: .top, spacing: 6) {
+                // While Adaptive is selected its segment opens as the strength
+                // slider inside this track, wherever the old separate bar showed.
                 BluetoothListeningModeControl(
                     presentation: listeningMode,
-                    onSelect: onSelectListeningMode
+                    onSelect: onSelectListeningMode,
+                    adaptiveModel: showsAdaptiveBar ? controls : nil
                 )
                 if showsExtraToggle {
-                    Spacer(minLength: 6)
                     expandButton
                 }
             }
@@ -184,12 +193,6 @@ struct OutputDeviceRow: View {
             .padding(.top, 2)
         } else if state.listeningModeIsBeingDiscovered, showsExtraToggle {
             listeningModePlaceholder
-        }
-
-        if showsAdaptiveBar, let controls {
-            AirPodsAdaptiveBar(model: controls)
-                .padding(.leading, contentLeading)
-                .padding(.top, 2)
         }
 
         if showsExtraToggle, let controls {
@@ -227,18 +230,27 @@ struct OutputDeviceRow: View {
         }
     }
 
-    /// Skeleton for the listening-mode capsule row while discovery is in
-    /// flight. It mirrors the real row's height — the same top inset, capsule
-    /// height, and chevron — so when the control arrives the row keeps its
-    /// size instead of growing and moving the whole panel (#354).
+    /// Skeleton for the listening-mode track while discovery is in flight. It
+    /// mirrors the real control's height — the same top inset, track, label
+    /// row, and chevron — so when the control arrives the row keeps its size
+    /// instead of growing and moving the whole panel (#354).
     private var listeningModePlaceholder: some View {
-        HStack(alignment: .center, spacing: 6) {
-            ForEach(0..<3, id: \.self) { _ in
+        HStack(alignment: .top, spacing: 6) {
+            VStack(spacing: AirPodsControlMetrics.listeningLabelSpacing) {
                 Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(0.08))
-                    .frame(width: 46, height: AirPodsControlMetrics.capsuleHeight)
+                    .fill(Color.primary.opacity(0.07))
+                    .frame(height: AirPodsControlMetrics.listeningTrackHeight)
+                HStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Capsule(style: .continuous)
+                            .fill(Color.primary.opacity(0.08))
+                            .frame(width: 34, height: 8)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: AirPodsControlMetrics.listeningLabelHeight)
             }
-            Spacer(minLength: 6)
+            .frame(maxWidth: .infinity)
             expandButton
         }
         .padding(.leading, contentLeading)
@@ -251,12 +263,21 @@ struct OutputDeviceRow: View {
         Button(action: { toggle() }) {
             Image(systemName: expanded ? "chevron.up" : "chevron.down")
                 .font(.caption.weight(.semibold))
-                .frame(width: 24, height: 28)
+                .frame(width: 24, height: AirPodsControlMetrics.listeningTrackHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(localization.string(.airPodsControls))
         .accessibilityValue(expanded ? localization.string(.commonExpanded) : localization.string(.commonCollapsed))
+    }
+
+    /// The Adaptive slider in the listening track needs the row's controls
+    /// model as soon as Adaptive is selected, expanded or not. The model is
+    /// only created here, never started: it reads nothing and opens no channel
+    /// until the user moves the knob (#323).
+    private func ensureAdaptiveModel() {
+        guard showsAdaptiveBar, controls == nil else { return }
+        controls = makeControls()
     }
 
     private func ensureControlsStarted(includeAdaptive: Bool = false) {

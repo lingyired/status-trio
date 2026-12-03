@@ -131,6 +131,8 @@ final class AirPodsSystemControlsModel: ObservableObject {
         return busy
     }
     private var spatialDirty = false
+    /// Set by a failed Spatial Audio write so its end re-reads the real mode.
+    private var rereadsSpatial = false
     private var activeChange: Change?
     enum Change { case refresh, option(AirPodsSystemControls.Group), adaptive }
 
@@ -307,7 +309,6 @@ final class AirPodsSystemControlsModel: ObservableObject {
                 snapshot.spatial = options
             } catch {
                 guard !Task.isCancelled, observationGeneration == token else { return }
-                snapshot.spatial = []
                 if error as? AirPodsSystemControlError == .routeChanged {
                     snapshot = AirPodsSystemSnapshot()
                     cacheConversation([])
@@ -316,12 +317,21 @@ final class AirPodsSystemControlsModel: ObservableObject {
                     return
                 }
                 errorKey = .airPodsUnconfirmed
+                // An unconfirmed write says nothing about the mode now in
+                // effect. Re-read it (a passive CoreAudio read) as soon as the
+                // write window closes, instead of blanking the group into
+                // "unavailable" until the user refreshes by hand. A failing
+                // re-read still ends as unavailable.
+                spatialDirty = true
+                rereadsSpatial = true
             }
             guard !Task.isCancelled, observationGeneration == token else { return }
             snapshot.spatialLoaded = true
             spatialWriting = false
             spatialWriteTask = nil
-            if spatialDirty, observation != nil { spatialChanged() }
+            let reread = rereadsSpatial
+            rereadsSpatial = false
+            if spatialDirty, observation != nil || reread { spatialChanged() }
         }
     }
 
@@ -358,6 +368,7 @@ final class AirPodsSystemControlsModel: ObservableObject {
         spatialTask?.cancel()
         spatialTask = nil
         spatialDirty = false
+        rereadsSpatial = false
         activeChange = nil
         task?.cancel()
         task = nil
@@ -597,36 +608,104 @@ struct AirPodsSystemControlsView: View {
     }
 }
 
-/// A compact Adaptive Audio strength bar shown under the listening-mode row
-/// whenever the Adaptive mode is selected. It mirrors the Control Center slider
-/// without the surrounding section chrome, applies on release, and never reads
-/// the device itself — the model owns the write and the read-back.
-struct AirPodsAdaptiveBar: View {
-    @ObservedObject var model: AirPodsSystemControlsModel
-    @EnvironmentObject private var localization: Localization
-    @State private var draft: Double = 50
+/// The interaction layer of the Adaptive slider inside the listening-mode track.
+/// It draws nothing — the track and Liquid Glass knob are SwiftUI — but keeps the
+/// native slider's pointer tracking, keyboard and VoiceOver adjustment, scroll-wheel
+/// stepping and 10% tick snapping. It is continuous so the knob follows a drag
+/// live, and reports the value to write once on release; any change made without
+/// a drag (keys, scroll, VoiceOver) is reported immediately.
+struct AirPodsAdaptiveTrackSlider: NSViewRepresentable {
+    @Binding var value: Double
+    let label: String
+    let knobWidth: CGFloat
+    let onTrackingChange: (Bool) -> Void
+    let onCommit: (Int) -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
-    var body: some View {
-        HStack(spacing: 6) {
-            // The slider is always present, but nothing is read or written until
-            // the user drags it. `setAdaptive` opens the AACP channel only then,
-            // so a passive panel open or a plain expansion never touches the
-            // Bluetooth control plane (#323).
-            AirPodsAdaptiveSlider(value: $draft, label: localization.string(.airPodsAdaptive), continuous: false)
-                .frame(height: AirPodsControlMetrics.capsuleHeight)
-                .disabled(model.busy || model.spatialWriting)
-                .onAppear { if let value = model.snapshot.adaptive { draft = Double(value) } }
-                .onChange(of: model.snapshot.adaptive) { value in
-                    if let value { draft = Double(value) }
-                }
-                .onChange(of: draft) { newDraft in
-                    let target = Int(newDraft)
-                    if let current = model.snapshot.adaptive, target == current { return }
-                    model.setAdaptive(target)
-                }
+    func makeNSView(context: Context) -> NSSlider {
+        let slider = TrackingAdaptiveSlider()
+        let cell = AirPodsAdaptiveTrackCell()
+        slider.cell = cell
+        slider.minValue = 0
+        slider.maxValue = 100
+        slider.numberOfTickMarks = 11
+        slider.allowsTickMarkValuesOnly = true
+        slider.isContinuous = true
+        slider.target = context.coordinator
+        slider.action = #selector(Coordinator.changed(_:))
+        let coordinator = context.coordinator
+        slider.onTrackingChange = { [weak slider] tracking in
+            coordinator.isTracking = tracking
+            coordinator.onTrackingChange(tracking)
+            if !tracking, let slider { coordinator.onCommit(Int(slider.doubleValue.rounded())) }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(localization.string(.airPodsAdaptive))
+        return slider
+    }
+
+    func updateNSView(_ slider: NSSlider, context: Context) {
+        context.coordinator.value = $value
+        context.coordinator.onTrackingChange = onTrackingChange
+        context.coordinator.onCommit = onCommit
+        (slider.cell as? AirPodsAdaptiveTrackCell)?.knobWidth = knobWidth
+        if !context.coordinator.isTracking, slider.doubleValue != value { slider.doubleValue = value }
+        slider.isEnabled = isEnabled
+        slider.setAccessibilityLabel(label)
+        slider.setAccessibilityValueDescription("\(Int(value))%")
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(value: $value, onTrackingChange: onTrackingChange, onCommit: onCommit)
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var value: Binding<Double>
+        var onTrackingChange: (Bool) -> Void
+        var onCommit: (Int) -> Void
+        var isTracking = false
+
+        init(value: Binding<Double>, onTrackingChange: @escaping (Bool) -> Void, onCommit: @escaping (Int) -> Void) {
+            self.value = value
+            self.onTrackingChange = onTrackingChange
+            self.onCommit = onCommit
+        }
+
+        @objc func changed(_ sender: NSSlider) {
+            value.wrappedValue = sender.doubleValue
+            if !isTracking { onCommit(Int(sender.doubleValue.rounded())) }
+        }
+    }
+}
+
+/// Reports when a pointer drag starts and ends. `mouseDown` runs the control's
+/// tracking loop synchronously, so its return is the release.
+private final class TrackingAdaptiveSlider: ScrollableAdaptiveSlider {
+    var onTrackingChange: ((Bool) -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled else {
+            super.mouseDown(with: event)
+            return
+        }
+        onTrackingChange?(true)
+        super.mouseDown(with: event)
+        onTrackingChange?(false)
+    }
+}
+
+/// Draws nothing; only maps the knob for tracking so a press on the visible
+/// knob grabs it and the value matches where SwiftUI draws it.
+private final class AirPodsAdaptiveTrackCell: NSSliderCell {
+    var knobWidth: CGFloat = AirPodsControlMetrics.adaptiveKnobWidth
+
+    override func drawTickMarks() {}
+    override func drawBar(inside rect: NSRect, flipped: Bool) {}
+    override func drawKnob(_ knobRect: NSRect) {}
+
+    override func knobRect(flipped: Bool) -> NSRect {
+        guard let view = controlView else { return super.knobRect(flipped: flipped) }
+        let width = min(knobWidth, view.bounds.width)
+        return NSRect(x: (view.bounds.width - width) * CGFloat(doubleValue / 100),
+                      y: 0, width: width, height: view.bounds.height)
     }
 }
 
@@ -672,7 +751,7 @@ private struct AirPodsAdaptiveSlider: NSViewRepresentable {
 /// moves one tick mark (10%) and fires the action, so the Adaptive strength can be
 /// nudged without dragging. A disabled slider passes the event through so the
 /// panel keeps scrolling normally.
-private final class ScrollableAdaptiveSlider: NSSlider, ScrollWheelHandlingView {
+private class ScrollableAdaptiveSlider: NSSlider, ScrollWheelHandlingView {
     override func scrollWheel(with event: NSEvent) {
         guard isEnabled else {
             super.scrollWheel(with: event)

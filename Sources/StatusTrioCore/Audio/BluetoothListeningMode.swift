@@ -24,8 +24,10 @@ enum BluetoothListeningMode: UInt32, CaseIterable, Equatable, Hashable, Sendable
 
     /// The order the control lays the modes out in, left to right, independent of
     /// the `lsms` bit order. A fixed order keeps the buttons from jumping around
-    /// as the support mask changes.
-    static let displayOrder: [BluetoothListeningMode] = [.noiseCancellation, .transparency, .adaptive]
+    /// as the support mask changes. Adaptive sits between Noise Cancellation and
+    /// Transparency because its strength groove leans toward one or the other:
+    /// left toward Noise Cancellation, right toward Transparency.
+    static let displayOrder: [BluetoothListeningMode] = [.noiseCancellation, .adaptive, .transparency]
 
     /// Whether this mode uses the legacy support-mask path. Off is validated
     /// separately by the HAL writer.

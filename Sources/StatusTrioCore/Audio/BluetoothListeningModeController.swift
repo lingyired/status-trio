@@ -81,7 +81,7 @@ final class BluetoothListeningModeController: ObservableObject {
     /// deliberately fixed because the point of the preview is to render the
     /// layout without consulting the device.
     static let previewAvailableModes: [BluetoothListeningMode] = [
-        .noiseCancellation, .transparency, .adaptive
+        .noiseCancellation, .adaptive, .transparency
     ]
 
     /// The address prefix a preview-only synthetic device must carry. The UI's

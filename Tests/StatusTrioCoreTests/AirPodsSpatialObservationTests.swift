@@ -84,6 +84,37 @@ final class AirPodsSpatialObservationTests: XCTestCase {
         model.stop()
     }
 
+    /// An unconfirmed Spatial Audio write must not leave the group blank as
+    /// "unavailable" while the mode is still readable: the model re-reads the
+    /// real mode once the write window closes and keeps the failure message.
+    @MainActor
+    func testUnconfirmedSpatialWriteRereadsTheActualModeInsteadOfBlankingTheGroup() async throws {
+        let backend = SpatialListenerFixture()
+        let actual = [AirPodsSystemOption(title: "Off", selected: false),
+                      AirPodsSystemOption(title: "Fixed", selected: true),
+                      AirPodsSystemOption(title: "Head Tracked", selected: false)]
+        var reads = 0
+        let model = AirPodsSystemControlsModel(deviceID: .init(id: 42, uid: "fixture"), deviceName: "AirPods",
+            listenerBackend: backend, spatialReader: { reads += 1; return actual })
+        model.start { _, _ in .init(loaded: true, conversationLoaded: true, spatialLoaded: true) }
+        for _ in 0..<100 where model.busy || model.snapshot.spatial.isEmpty {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(model.snapshot.spatial, actual)
+        let readsBeforeWrite = reads
+
+        model.writeSpatial { throw AirPodsSystemControlError.unconfirmed }
+        for _ in 0..<100 where model.spatialWriting || reads == readsBeforeWrite {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertFalse(model.spatialWriting)
+        XCTAssertGreaterThan(reads, readsBeforeWrite, "a failed write must re-read the mode in effect")
+        XCTAssertEqual(model.snapshot.spatial, actual, "a readable mode must not be shown as unavailable")
+        XCTAssertTrue(model.snapshot.spatialLoaded)
+        XCTAssertEqual(model.errorKey, .airPodsUnconfirmed, "the unconfirmed write is still reported")
+        model.stop()
+    }
+
     /// #323: opening the panel must not ask for the Adaptive strength value,
     /// because that read is the one that opens the Bluetooth AACP L2CAP channel
     /// and can bounce audio to the built-in speakers (or wedge bluetoothd). The

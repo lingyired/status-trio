@@ -9,11 +9,12 @@ import XCTest
 /// pinning them here is what keeps the two from each growing their own copy.
 final class BluetoothListeningModeModelTests: XCTestCase {
     func testAvailableModesFollowDisplayOrderNotBitOrder() {
-        // A mask that names all three should still order them NC, Transparency,
-        // Adaptive rather than in bit significance.
+        // A mask that names all three should still order them NC, Adaptive,
+        // Transparency rather than in bit significance: Adaptive sits in the
+        // middle because its strength groove leans toward either neighbour.
         XCTAssertEqual(
             BluetoothListeningModeSupport.availableModes(from: 0b111),
-            [.noiseCancellation, .transparency, .adaptive]
+            [.noiseCancellation, .adaptive, .transparency]
         )
     }
 

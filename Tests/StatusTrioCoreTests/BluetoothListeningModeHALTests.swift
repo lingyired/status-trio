@@ -168,7 +168,7 @@ final class BluetoothListeningModeHALTests: XCTestCase {
         backend.lsms.value = 0b111
         XCTAssertEqual(
             makeHAL(backend).capability(for: device)?.availableModes,
-            [.noiseCancellation, .transparency, .adaptive]
+            [.noiseCancellation, .adaptive, .transparency]
         )
     }
 
@@ -176,7 +176,7 @@ final class BluetoothListeningModeHALTests: XCTestCase {
         let backend = FakeListeningModeBackend()
         backend.lsms.value = 0b1_0111 // a future bit at position 3 plus all three known
         let capability = makeHAL(backend).capability(for: device)
-        XCTAssertEqual(capability?.availableModes, [.noiseCancellation, .transparency, .adaptive])
+        XCTAssertEqual(capability?.availableModes, [.noiseCancellation, .adaptive, .transparency])
         XCTAssertTrue(
             BluetoothListeningModeSupport.hasUnknownBits(backend.lsms.value),
             "the unknown bit is reported, never promoted to a mode"

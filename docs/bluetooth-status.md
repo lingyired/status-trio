@@ -572,7 +572,9 @@ connected input device while it is open.
 
 A connected AirPods row whose listening mode the system exposes carries a small
 capsule switch under the battery line: one capsule per selectable mode the device
-reports it supports — noise cancellation, transparency, adaptive. `off` has no
+reports it supports, laid out left to right as noise cancellation, adaptive,
+transparency. Adaptive sits in the middle because its strength groove leans
+toward noise cancellation on the left and transparency on the right. `off` has no
 support bit and is never drawn as its own capsule: the user turns the active mode
 off by tapping the highlighted capsule again.
 The modes and the current selection come from undocumented CoreAudio HAL

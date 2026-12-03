@@ -6,11 +6,37 @@ import CoreAudio
 enum AirPodsSpatialState {
     enum Mode: CaseIterable { case off, fixed, headTracked }
 
-    static func mode(configuration: [UInt8], active: Bool) -> Mode? {
+    /// `headTracking` is the device's live `htst` value. Control Center can show
+    /// Fixed while the client's saved `spcf` head-tracking byte still says 1, so
+    /// the live value wins whenever it is a valid 0/1; the saved byte is only a
+    /// fallback when `htst` cannot be read.
+    static func mode(configuration: [UInt8], active: Bool, headTracking: UInt32? = nil) -> Mode? {
         guard configuration.count == 8, configuration[0] <= 3,
               configuration[1...3].allSatisfy({ $0 == 0 }), configuration[4] <= 1 else { return nil }
         guard active else { return .off }
-        return configuration[4] == 1 ? .headTracked : .fixed
+        let tracked = headTracking.flatMap { $0 <= 1 ? $0 == 1 : nil } ?? (configuration[4] == 1)
+        return tracked ? .headTracked : .fixed
+    }
+
+    /// Decides a write's outcome from the reads taken after the coalescing window.
+    /// A transient failed read (BTAudio briefly drops `spav`/`acsc` while the
+    /// engine reconfigures) is skipped, not reported; the latest successful read
+    /// decides. A successful read for another client is a route change.
+    static func confirm<State>(_ mode: Mode, reads: [Result<State, Error>],
+                               client: (State) -> (UInt32, String), expectedClient: (UInt32, String),
+                               modeOf: (State) -> Mode) throws -> State {
+        var latest: State?
+        for read in reads {
+            switch read {
+            case .success(let state):
+                guard client(state) == expectedClient else { throw AirPodsSystemControlError.routeChanged }
+                latest = state
+            case .failure(let error):
+                guard error as? AirPodsSystemControlError == .unavailable else { throw error }
+            }
+        }
+        guard let latest, modeOf(latest) == mode else { throw AirPodsSystemControlError.unconfirmed }
+        return latest
     }
 
     static func command(_ mode: Mode, pid: UInt32) -> [UInt8]? {
@@ -57,8 +83,10 @@ struct AirPodsSpatialControls {
                                        &qualifier, &size, $0.baseAddress!)
         } }
         let spatial = try integer(0x73706373), stereo = try integer(0x73707373)
+        let headTracking = try? integer(0x68747374) // htst: live head tracking
         guard status == noErr, size == 8, spatial <= 1, stereo <= 1,
-              let mode = AirPodsSpatialState.mode(configuration: configuration, active: spatial == 1 || stereo == 1),
+              let mode = AirPodsSpatialState.mode(configuration: configuration, active: spatial == 1 || stereo == 1,
+                                                  headTracking: headTracking),
               try integer(0x61637363) == pid else { throw AirPodsSystemControlError.unavailable }
         return State(pid: pid, bundleID: bundleID, mode: mode)
     }
@@ -92,17 +120,14 @@ struct AirPodsSpatialControls {
         // BTAudio can acknowledge before the media engine updates, and ignores
         // overlapping transitions for five seconds. Keep this operation busy
         // through that interval instead of accepting a stale instantaneous read.
-        var result: State?
+        var reads: [Result<State, Error>] = []
         for _ in 0..<24 {
             try await Task.sleep(for: .milliseconds(250))
             try validateRoute()
-            let state = try read()
-            guard state.pid == before.pid, state.bundleID == before.bundleID else {
-                throw AirPodsSystemControlError.routeChanged
-            }
-            result = state
+            reads.append(Result { try read() })
+            if case .failure(let error) = reads.last!, error is CancellationError { throw error }
         }
-        guard let result, result.mode == mode else { throw AirPodsSystemControlError.unconfirmed }
-        return result
+        return try AirPodsSpatialState.confirm(mode, reads: reads, client: { ($0.pid, $0.bundleID) },
+                                               expectedClient: (before.pid, before.bundleID), modeOf: { $0.mode })
     }
 }

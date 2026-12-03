@@ -148,6 +148,18 @@ coalesces transitions for five seconds. A successful HAL return without matching
 readback is a failure, never a selected checkmark. No background work continues
 when the menu closes.
 
+Fixed versus Head Tracked is read from the device's live `htst` value whenever
+it is a valid 0/1; the client's saved `spcf` head-tracking byte is only a
+fallback. On 2026-12-03 Control Center showed Fixed while Status Trio, reading
+the saved byte for the current `acsc` client, showed Head Tracked and reported
+an unconfirmed write — so the saved byte does not track what Control Center
+applies. During the six-second confirmation window a transient `unavailable`
+read (BTAudio briefly dropping `spav`/`acsc` while the engine reconfigures) is
+skipped rather than failing the write; the latest successful read decides, and
+a successful read for another client is still a route change. This change has
+unit coverage only; a live Fixed ↔ Head Tracked check against Control Center is
+NOT RUN.
+
 The production source passed Fixed → Head Tracked → Off live, with CoreAudio
 readback after each operation and without system UI or reconnecting. An earlier
 AVFoundation probe accepted writes but its getter kept reporting the global

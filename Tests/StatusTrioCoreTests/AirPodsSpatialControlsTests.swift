@@ -10,6 +10,51 @@ final class AirPodsSpatialControlsTests: XCTestCase {
         XCTAssertNil(AirPodsSpatialState.mode(configuration: [2,0,0,0,2,0,0,0], active: true))
         XCTAssertNil(AirPodsSpatialState.mode(configuration: [2,0], active: true))
     }
+    /// Control Center showed Fixed while the client's saved `spcf` byte still
+    /// said head tracked; the live `htst` value decides when it is valid.
+    func testLiveHeadTrackingStateOverridesTheSavedConfigurationByte() {
+        XCTAssertEqual(AirPodsSpatialState.mode(configuration: [2,0,0,0,1,0,0,0], active: true, headTracking: 0), .fixed)
+        XCTAssertEqual(AirPodsSpatialState.mode(configuration: [2,0,0,0,0,0,0,0], active: true, headTracking: 1), .headTracked)
+        XCTAssertEqual(AirPodsSpatialState.mode(configuration: [2,0,0,0,1,0,0,0], active: false, headTracking: 1), .off)
+        // An unreadable or out-of-range htst falls back to the saved byte.
+        XCTAssertEqual(AirPodsSpatialState.mode(configuration: [2,0,0,0,1,0,0,0], active: true, headTracking: nil), .headTracked)
+        XCTAssertEqual(AirPodsSpatialState.mode(configuration: [2,0,0,0,0,0,0,0], active: true, headTracking: 7), .fixed)
+    }
+
+    private typealias Read = Result<AirPodsSpatialControls.State, Error>
+    private func state(_ mode: AirPodsSpatialState.Mode, pid: UInt32 = 7) -> Read {
+        .success(.init(pid: pid, bundleID: "player", mode: mode))
+    }
+    @MainActor
+    private func confirm(_ mode: AirPodsSpatialState.Mode, _ reads: [Read]) throws -> AirPodsSpatialState.Mode {
+        try AirPodsSpatialState.confirm(mode, reads: reads, client: { ($0.pid, $0.bundleID) },
+                                        expectedClient: (7, "player"), modeOf: { $0.mode }).mode
+    }
+
+    /// A read that briefly fails while BTAudio reconfigures must not turn an
+    /// applied switch into "macOS did not confirm the change".
+    @MainActor
+    func testTransientUnavailableReadsDoNotFailAnAppliedSwitch() throws {
+        let failed: Read = .failure(AirPodsSystemControlError.unavailable)
+        XCTAssertEqual(try confirm(.fixed, [state(.headTracked), failed, state(.fixed), failed]), .fixed)
+    }
+
+    @MainActor
+    func testConfirmationUsesTheLatestReadAndReportsRealFailures() {
+        XCTAssertThrowsError(try confirm(.fixed, [state(.fixed), state(.headTracked)])) {
+            XCTAssertEqual($0 as? AirPodsSystemControlError, .unconfirmed)
+        }
+        XCTAssertThrowsError(try confirm(.fixed, [.failure(AirPodsSystemControlError.unavailable)])) {
+            XCTAssertEqual($0 as? AirPodsSystemControlError, .unconfirmed)
+        }
+        XCTAssertThrowsError(try confirm(.fixed, [state(.fixed, pid: 8)])) {
+            XCTAssertEqual($0 as? AirPodsSystemControlError, .routeChanged)
+        }
+        XCTAssertThrowsError(try confirm(.fixed, [state(.fixed), .failure(CancellationError())])) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+    }
+
     func testCommandsArePIDScopedAndNeverUseAZeroClient() {
         XCTAssertNil(AirPodsSpatialState.command(.fixed, pid: 0))
         XCTAssertEqual(AirPodsSpatialState.command(.fixed, pid: 0x1234), [0x34,0x12,0,0,0,1,0,0])
