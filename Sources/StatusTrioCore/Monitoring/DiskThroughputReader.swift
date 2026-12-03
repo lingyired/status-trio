@@ -25,7 +25,7 @@ struct DiskThroughputReading: Equatable, Sendable {
 /// sample, so a missing/invalid interval or a counter reset yields `nil`.
 final class DiskThroughputReader: @unchecked Sendable {
     private static let minimumInterval: TimeInterval = 0.2
-    private static let maximumInterval: TimeInterval = 15
+    private static let maximumInterval: TimeInterval = 45
 
     typealias TotalsProvider = () -> [UInt64: DiskByteTotals]?
 
@@ -107,7 +107,7 @@ final class DiskThroughputReader: @unchecked Sendable {
 /// mapping is refreshed only when the mounted volume set changes.
 final class DiskVolumeThroughputReader: @unchecked Sendable {
     private static let minimumInterval: TimeInterval = 0.2
-    private static let maximumInterval: TimeInterval = 15
+    private static let maximumInterval: TimeInterval = 45
 
     private var previous: (totals: [UInt64: DiskByteTotals], at: Date)?
     private var volumeToDriver: [String: UInt64] = [:]

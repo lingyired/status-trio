@@ -191,7 +191,7 @@ extension SettingsStore {
                 usesVolumeColor: values.1,
                 networkIconSymbolOverride: values.2,
                 iconChoice: BluetoothAudioIconChoice.persisted(choiceRawValue) { symbol in
-                    NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil
+                    SymbolFallback.isAvailable(symbol)
                 },
                 volumeColorRole: volumeColorRole
             )

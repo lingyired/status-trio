@@ -1,37 +1,33 @@
 import Foundation
 
-/// The single source of truth for the Settings sidebar's two-level selection.
+/// The single source of truth for the Settings sidebar's folder + page state.
 ///
-/// One category is selected at a time and, if it is an expandable category,
-/// exactly one of its leaf subtopics is selected underneath it. Keeping this in
-/// one small model (instead of several independent `@State` values) makes the
-/// parent/leaf relationship explicit and lets the routing rules be unit-tested
-/// without hosting a window.
+/// Four folders can be expanded independently, and each one selects the page
+/// route underneath it. Keeping the folder expansion, the page route and the
+/// remembered App Icon leaf in one small model (instead of several independent
+/// `@State` values) makes the routing rules unit-testable without hosting a
+/// window, and keeps collapsing a folder from ever changing the detail column.
 @MainActor
 final class SettingsNavigationModel: ObservableObject {
     @Published private(set) var selectedSection: SettingsView.Section
-    @Published private(set) var expandedSection: SettingsView.Section?
     @Published private(set) var selectedSubtopic: SettingsSubtopic?
+    /// Folder expansion is window-only UI state: it is never persisted.
+    @Published private(set) var expandedGroups: Set<SettingsSidebarGroup>
 
     /// Remembers the leaf the user last looked at per category, so re-entering a
     /// category returns to that page instead of always jumping to the default.
     private var lastSubtopicBySection: [SettingsView.Section: SettingsSubtopic]
 
-    /// The category with leaves. Only App Icon has submenus now, so its children
-    /// stay visible at all times; selecting another category must not collapse
-    /// it. Computed rather than hard-coded so it keeps working if another
-    /// expandable category is ever added back.
-    private static var alwaysExpandedSection: SettingsView.Section? {
-        SettingsView.Section.allCases.first { $0.hasSubtopics }
-    }
-
     init(
         selectedSection: SettingsView.Section = .appIcon,
-        selectedSubtopic: SettingsSubtopic? = .appIconAppearance
+        selectedSubtopic: SettingsSubtopic? = .appIconAppearance,
+        // Every folder opens by default, so the whole navigation is visible on
+        // the first launch and the user collapses what they do not need.
+        expandedGroups: Set<SettingsSidebarGroup> = Set(SettingsSidebarGroup.scrollingGroups)
     ) {
         self.selectedSection = selectedSection
         self.selectedSubtopic = selectedSubtopic
-        self.expandedSection = Self.alwaysExpandedSection
+        self.expandedGroups = expandedGroups
         var remembered: [SettingsView.Section: SettingsSubtopic] = [:]
         if let selectedSubtopic {
             remembered[selectedSection] = selectedSubtopic
@@ -39,50 +35,96 @@ final class SettingsNavigationModel: ObservableObject {
         self.lastSubtopicBySection = remembered
     }
 
-    /// The leaves shown under a category, in their fixed sidebar order.
-    func subtopics(for section: SettingsView.Section) -> [SettingsSubtopic] {
-        section.subtopics
+    // MARK: - Reading
+
+    /// The page entry that carries the sidebar highlight.
+    var selectedItem: SettingsSidebarItem {
+        if let selectedSubtopic, selectedSubtopic.section == selectedSection {
+            return .appIcon(selectedSubtopic)
+        }
+        return .page(selectedSection)
+    }
+
+    /// Only the scrolling folders can expand; the pinned app-wide pages are a
+    /// fixed footer list.
+    func isExpanded(_ group: SettingsSidebarGroup) -> Bool {
+        expandedGroups.contains(group)
+    }
+
+    func isSelected(_ item: SettingsSidebarItem) -> Bool {
+        item == selectedItem
     }
 
     func defaultSubtopic(for section: SettingsView.Section) -> SettingsSubtopic? {
         section.subtopics.first { $0.isDefault } ?? section.subtopics.first
     }
 
-    /// Selects one category. Simple categories just move the selection; the one
-    /// expandable category (App Icon) opens to its remembered or default leaf.
-    /// It never collapses, because it is now the only category with a submenu.
-    func select(_ section: SettingsView.Section) {
-        let nextSubtopic: SettingsSubtopic?
-        if section.hasSubtopics {
-            nextSubtopic = lastSubtopicBySection[section] ?? defaultSubtopic(for: section)
+    func subtopics(for section: SettingsView.Section) -> [SettingsSubtopic] {
+        section.subtopics
+    }
+
+    // MARK: - Folder expansion
+
+    /// Toggles one scrolling folder without touching the selection. Collapsing
+    /// the folder that holds the current page keeps the detail column as it is.
+    /// The pinned app-wide pages are not a folder and never expand.
+    func toggle(_ group: SettingsSidebarGroup) {
+        guard SettingsSidebarGroup.scrollingGroups.contains(group) else { return }
+        if expandedGroups.contains(group) {
+            expandedGroups.remove(group)
         } else {
-            nextSubtopic = nil
+            expandedGroups.insert(group)
         }
-        if let nextSubtopic {
-            lastSubtopicBySection[section] = nextSubtopic
+    }
+
+    /// Opens one scrolling folder. Independent of every other folder's state.
+    func expand(_ group: SettingsSidebarGroup) {
+        guard SettingsSidebarGroup.scrollingGroups.contains(group) else { return }
+        guard !expandedGroups.contains(group) else { return }
+        expandedGroups.insert(group)
+    }
+
+    // MARK: - Selection
+
+    /// Selects one page entry and opens its folder.
+    func select(_ item: SettingsSidebarItem) {
+        select(section: item.section, subtopic: item.subtopic)
+    }
+
+    /// Selects a page when the caller only knows the category. App Icon opens its
+    /// remembered or default leaf; every other category has no leaf.
+    func select(_ section: SettingsView.Section) {
+        let subtopic: SettingsSubtopic?
+        if section.hasSubtopics {
+            subtopic = lastSubtopicBySection[section] ?? defaultSubtopic(for: section)
+        } else {
+            subtopic = nil
         }
-        applySelection(section: section, subtopic: nextSubtopic)
+        select(section: section, subtopic: subtopic)
     }
 
     /// Selects a leaf inside its parent category.
     func selectSubtopic(_ subtopic: SettingsSubtopic) {
-        lastSubtopicBySection[subtopic.section] = subtopic
-        applySelection(section: subtopic.section, subtopic: subtopic)
+        select(section: subtopic.section, subtopic: subtopic)
+    }
+
+    private func select(section: SettingsView.Section, subtopic: SettingsSubtopic?) {
+        expand(SettingsSidebarGroup.group(for: section))
+        applySelection(section: section, subtopic: subtopic)
+        if let subtopic {
+            lastSubtopicBySection[section] = subtopic
+        }
     }
 
     /// Assigns only the fields that actually change, so re-clicking the current
     /// row does not publish an object change and rebuild the detail page for
-    /// nothing. The expandable section is pinned open.
+    /// nothing.
     private func applySelection(
         section: SettingsView.Section,
         subtopic: SettingsSubtopic?
     ) {
         if selectedSection != section {
             selectedSection = section
-        }
-        let pinned = Self.alwaysExpandedSection
-        if expandedSection != pinned {
-            expandedSection = pinned
         }
         if selectedSubtopic != subtopic {
             selectedSubtopic = subtopic
@@ -102,7 +144,7 @@ final class SettingsNavigationModel: ObservableObject {
 }
 
 extension SettingsView.Section {
-    /// The leaves beneath this category; empty for the five single-pane pages.
+    /// The leaves beneath this category; empty for the single-pane pages.
     var subtopics: [SettingsSubtopic] {
         SettingsSubtopic.allCases.filter { $0.section == self }
     }

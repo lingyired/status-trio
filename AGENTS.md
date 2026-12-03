@@ -16,7 +16,7 @@ Swift suite after every edit; run it once on the final integrated tree before
 merge. The profiles below size the *delivery* check, not each save.
 
 Pick one bounded profile with
-`bash scripts/verify-local.sh <quick|docs|full> [swift-test-filter]`:
+`bash scripts/verify-local.sh <quick|docs|full|release> [swift-test-filter]`:
 
 - `quick`: shell syntax, forbidden patterns, and focused Swift tests. This is
   the default for a small isolated code change.
@@ -25,9 +25,12 @@ Pick one bounded profile with
   localization-only changes.
 - `full`: the full Swift suite, Release build, a non-Universal local app
   bundle, its platform/SDK and Helper contracts, and the native compatibility
-  and dependency checks, plus offline release-pipeline simulations. Use this
-  for state, concurrency, rendering, Helper, build-pipeline, or other high-risk
-  changes.
+  and dependency checks. Use this for state, concurrency, rendering, Helper,
+  build-pipeline, or other high-risk changes.
+- `release`: everything in `full` plus the offline release-pipeline
+  simulations (workflow policy, publish orchestration, notarization, DMG).
+  Use this only for release workflow, appcast, signing, or notarization
+  changes; routine delivery stays on `full`.
 
 The script reports the tested SHA, branch, tracked and untracked working-tree
 changes, toolchain, commands, exit status, scope, and unverified items. A filter
@@ -79,14 +82,14 @@ automatically by Codex.
 | Documentation, copy, localization, translations | `.agents/rules/release.md` only for release copy; otherwise the affected UI rule | `docs`; release-note coverage when applicable |
 | Ordinary isolated feature or unit test | Rule for its subsystem | Focused `quick` tests; add the subsystem regression filter |
 | State/store schema, migration, `@MainActor`, `Sendable`, actor isolation, concurrency, `deinit`, generic/resource plumbing | `.agents/rules/performance.md`, `.agents/rules/macos-compatibility.md` | `full` before delivery; while iterating, the focused store/behavior tests |
-| Settings pane layout, control styling, copy or previews that only read existing state (no change to mapper, renderer, scene or stored schema) | `.agents/rules/rendering.md` only if a preview calls the renderer | `quick` with the pane's focused tests (e.g. `SettingsViewTests`); `full` only if the same change also touches rendering/model below |
+| Settings page structure, layout, control styling, visual review, copy or previews that only read existing state (no change to mapper, renderer, scene or stored schema) | `.agents/rules/native-design.md`; `.agents/rules/rendering.md` only if a preview calls the renderer | `quick` with the pane's focused tests (e.g. `SettingsViewTests`); `full` only if the same change also touches rendering/model below |
 | Settings export/import allowlist (`SettingsPreferenceCatalog`), transfer document/session | `.agents/rules/rendering.md` only if a preview calls the renderer | Focused `SettingsTransfer*` and `SettingsPreferenceCatalogTests`; `quick` |
 | Icon scene, renderer, `StatusIconRenderer`, `StatusIconGeometry`, `IconPresentationMapper`, `IconSceneState`, `StatusBarController` icon path, `AppIconController`, `DockIconRenderKey`, `DockIconRenderer` | `.agents/rules/rendering.md` | `full` before delivery, plus `Issue30WiFiAlignmentTests` and Dock/Menu Bar parity tests; iterate with the focused renderer/mapper filter |
 | Bluetooth, nearby BLE, audio, battery, permission or privacy behavior | `.agents/rules/bluetooth.md` or the matching device rule | Affected focused tests; `full` for lifecycle or permission changes |
 | Wi-Fi, Ethernet, VPN, SSID/location, Settings pane route | `.agents/rules/network.md` | Focused network tests and `StatusMenuBuilderTests` for route changes |
 | Helper, XPC, LaunchDaemon, signing or privileged behavior | `.agents/rules/release-validation.md` | `full`; manual Developer ID and XPC checks remain `NOT RUN` until performed |
 | Build script, SDK/deployment metadata, `Package.swift`, `Info.plist` | `.agents/rules/macos-compatibility.md` | `full` |
-| Release workflow, appcast, versioning, signing, notarization | `.agents/rules/release.md` and `.agents/rules/release-validation.md` | `full` plus offline release simulations; no real publish |
+| Release workflow, appcast, versioning, signing, notarization | `.agents/rules/release.md` and `.agents/rules/release-validation.md` | `release` (full plus offline release simulations); no real publish |
 
 `bash scripts/test.sh [filter]` remains the single Swift test entry point. It
 always runs `scripts/check-forbidden-patterns.sh`, including when a filter is
@@ -180,6 +183,26 @@ do not copy long reports for repeated runs.
 
 See `.agents/rules/rendering.md` and
 `docs/issue-30-wifi-centering-analysis.md`.
+
+## Native Design
+
+- Read `.agents/rules/native-design.md` before changing a Settings page
+  structure, layout, or control styling, and before a visual review. Load
+  `mac-design`, `layout-grid`, or `design-system` from `.agents/skills/` when
+  the task needs the upstream detail.
+- `swiftui-pro` reviews code, API use, state, and performance;
+  `macos-patterns` covers AppKit behavior and system APIs. Neither replaces the
+  visual rule.
+- Project architecture wins over upstream templates. The Settings window stays
+  on its existing AppKit controller and custom sidebar; do not migrate the root
+  to a `Settings` scene, `TabView`, or `NavigationSplitView`.
+- Reuse `SettingsGroup`, `SettingsRow`, `SettingsHintRow`, `SettingsMetrics`,
+  and `SettingsSidebarMetrics`. Do not add a second general-purpose chrome or
+  token layer. See `docs/design/STATUS-TRIO-DESIGN-SYSTEM.md`.
+- The upstream `layout-grid` template tools (`Grid.swift`, `grid-lint.sh`,
+  `check-layout.swift`, snapshot JSON, probe, overlay) are not installed here
+  and must not be claimed as available or copied in.
+- UI screenshots and input follow "Background UI Testing" above.
 
 ## System Settings Pane Routes
 
@@ -339,10 +362,19 @@ detailed release and recovery rules.
   the frontmatter `name`.
 - `skills-lock.json` records upstream sources. Update with
   `npx skills update -p -y` from the repository root, then review `git diff`.
-- `ui-ux-pro-max` is intentionally excluded from the lock and must be updated
-  by re-rendering its upstream template, not by syncing `.claude/skills/`.
+- The native design trio is `mac-design`, `layout-grid`, and `design-system`
+  from `daveebbelaar/bama`. Update only those three with a targeted install
+  (for example
+  `npx skills add daveebbelaar/bama --skill mac-design --skill layout-grid --skill design-system --copy`),
+  then review `skills-lock.json`; never install the whole repository or its
+  new-project templates.
 - `swiftui-pro` and `swift-testing-pro` are updated by hand because their
   upstream folders contain two same-named skills.
+- `performance` (from `daveebbelaar/bama`) is the measurement and profiling
+  reference: release-build numbers, Instruments/sample, main-thread blocking,
+  timers and energy. It does not relax `.agents/rules/performance.md` or the
+  macOS 13 deployment target; its macOS 26/Swift 6.2 templates are reference
+  only.
 
 ## Development Test Profile
 
@@ -387,5 +419,7 @@ When adding or changing a user-visible setting:
 - [GitHub Actions release](docs/github-actions-release.md)
 - [Local-first workflow and merge protocol](docs/local-first-workflow.md)
 - [System Settings pane routes](docs/settings-pane-routes.md)
+- [Status Trio design system](docs/design/STATUS-TRIO-DESIGN-SYSTEM.md)
+- [Native design rule](.agents/rules/native-design.md)
 - [Issue #30 analysis](docs/issue-30-wifi-centering-analysis.md)
 - [Privileged Helper](docs/privileged-helper.md)

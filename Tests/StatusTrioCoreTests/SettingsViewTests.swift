@@ -38,37 +38,43 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testSettingsViewDimensionsAndSections() {
-        XCTAssertEqual(SettingsView.Section.allCases.count, 11)
+        XCTAssertEqual(SettingsView.Section.allCases.count, 13)
         XCTAssertEqual(SettingsView.sidebarWidth, 196)
-        XCTAssertEqual(SettingsView.width, 720)
-        XCTAssertEqual(SettingsView.height, 600)
-        // #304: the window is resizable, so the minimums must sit below the
-        // default size and still leave room for the fixed sidebar.
-        XCTAssertEqual(SettingsView.minimumWidth, 640)
-        XCTAssertEqual(SettingsView.minimumHeight, 460)
-        XCTAssertLessThan(SettingsView.minimumWidth, SettingsView.width)
-        XCTAssertLessThan(SettingsView.minimumHeight, SettingsView.height)
+        XCTAssertEqual(SettingsView.width, 940)
+        XCTAssertEqual(SettingsView.height, 650)
+        // The window opens at its minimum and can only grow: a narrower detail
+        // column makes the menu-bar instance page drop to the compact picker
+        // bar, which carries no per-instance on/off switch.
+        XCTAssertEqual(SettingsView.minimumWidth, 940)
+        XCTAssertEqual(SettingsView.minimumHeight, 650)
+        XCTAssertGreaterThanOrEqual(SettingsView.width, SettingsView.minimumWidth)
+        XCTAssertGreaterThanOrEqual(SettingsView.height, SettingsView.minimumHeight)
         XCTAssertGreaterThan(
             SettingsView.minimumWidth - SettingsView.sidebarWidth,
             320,
             "The detail column needs room for its widest 180pt control plus a label."
         )
+        XCTAssertGreaterThanOrEqual(
+            SettingsView.minimumWidth - SettingsView.sidebarWidth,
+            620,
+            "Below 620pt the menu-bar instance editor hides its instance list and switches."
+        )
     }
 
     func testDefaultHeightFitsTheFullSidebarWithoutScrolling() {
-        // Nine scrollable categories (App Icon carries four leaves) plus the
-        // pinned General/About group; mirrors the fixed metrics in the sidebar.
-        let scrollableGroups: CGFloat = 9
-        let appIconLeaves: CGFloat = 4
+        // Worst case: every folder expanded. The panel/app group is pinned below
+        // the scrolling folders, with its own divider and padding.
+        let scrollingFolders = CGFloat(SettingsSidebarGroup.scrollingGroups.count)
+        let scrollingPages = CGFloat(SettingsSidebarGroup.scrollingGroups.flatMap(\.items).count)
+        let pinnedPages = CGFloat(SettingsSidebarGroup.pinnedGroup.items.count)
         let contentHeight = SettingsSidebarMetrics.topInset
-            + scrollableGroups * SettingsSidebarMetrics.categoryRowHeight
-            + appIconLeaves * SettingsSidebarMetrics.subtopicRowHeight
-            + (scrollableGroups - 1) * SettingsSidebarMetrics.categoryGroupSpacing
+            + scrollingFolders * SettingsSidebarMetrics.categoryRowHeight
+            + scrollingPages * SettingsSidebarMetrics.subtopicRowHeight
+            + (scrollingFolders - 1) * SettingsSidebarMetrics.categoryGroupSpacing
             + 6 // scroll content bottom padding
-            + 1 // separator hairline
-            + 2 * SettingsSidebarMetrics.categoryRowHeight
-            + SettingsSidebarMetrics.categoryGroupSpacing
+            + 1 // divider hairline
             + 2 * SettingsSidebarMetrics.pinnedGroupVerticalPadding
+            + pinnedPages * SettingsSidebarMetrics.categoryRowHeight
             + 2 // pinned bottom padding
         XCTAssertGreaterThanOrEqual(SettingsView.height, contentHeight)
     }
@@ -76,9 +82,33 @@ final class SettingsViewTests: XCTestCase {
     func testDefaultContentSizeShowsTheSidebarAndClampsOnShortScreens() {
         let normal = NSRect(x: 0, y: 0, width: 1440, height: 900)
         let short = NSRect(x: 0, y: 0, width: 1440, height: 500)
-        XCTAssertEqual(SettingsView.defaultContentSize(for: normal).height, 600)
+        XCTAssertEqual(SettingsView.defaultContentSize(for: normal).height, SettingsView.height)
         XCTAssertEqual(SettingsView.defaultContentSize(for: short).height, SettingsView.minimumHeight)
-        XCTAssertEqual(SettingsView.defaultContentSize(for: nil).height, 600)
+        XCTAssertEqual(SettingsView.defaultContentSize(for: nil).height, SettingsView.height)
+    }
+
+    func testEnforceMinimumContentSizeGrowsSmallWindowsAndKeepsLargeOnes() {
+        let small = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 520),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        SettingsWindowController.enforceMinimumContentSize(on: small)
+        let smallContent = small.contentRect(forFrameRect: small.frame).size
+        XCTAssertEqual(smallContent.width, SettingsView.minimumWidth, accuracy: 1)
+        XCTAssertEqual(smallContent.height, SettingsView.minimumHeight, accuracy: 1)
+
+        let largeFrame = NSRect(x: 0, y: 0, width: 1100, height: 760)
+        let large = NSWindow(
+            contentRect: largeFrame,
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        let before = large.frame
+        SettingsWindowController.enforceMinimumContentSize(on: large)
+        XCTAssertEqual(large.frame, before)
     }
 
     func testMenuBarPreviewFollowsSystemAppearanceUntilManuallyOverridden() {
@@ -91,16 +121,26 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertFalse(SettingsView.previewIsDark(override: false, systemColorScheme: .dark))
     }
 
-    func testSidebarListsEveryStatusElementBeforeTheAppWidePanes() {
+    func testSidebarFoldersOpenInTheAgreedOrder() {
         XCTAssertEqual(
-            SettingsView.Section.allCases,
-            [.appIcon, .battery, .keepAwake, .network, .bluetooth, .audio, .brightness, .monitor, .popover, .general, .about]
+            SettingsSidebarGroup.allCases,
+            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData, .panelAndApp]
         )
-        XCTAssertEqual(SettingsView.Section.allCases.first, .appIcon)
-        // The brightness hub sits directly after the audio pane.
         XCTAssertEqual(
-            SettingsView.Section.allCases.firstIndex(of: .brightness),
-            SettingsView.Section.allCases.firstIndex(of: .audio).map { $0 + 1 }
+            SettingsSidebarGroup.allCases.first?.items.first,
+            .appIcon(.appIconAppearance),
+            "the icon pages stay the first thing the window shows"
+        )
+        XCTAssertEqual(
+            SettingsSidebarGroup.panelAndApp.items.last,
+            .page(.about),
+            "About closes the folder list"
+        )
+        // Brightness still follows audio inside the device folder.
+        let deviceSections = SettingsSidebarGroup.systemAndDevices.items.map(\.section)
+        XCTAssertEqual(
+            deviceSections.firstIndex(of: .brightness),
+            deviceSections.firstIndex(of: .audio).map { $0 + 1 }
         )
     }
 
@@ -417,7 +457,25 @@ final class SettingsViewTests: XCTestCase {
         }
     }
 
-    // MARK: - Two-level navigation
+    func testSidebarGroupTitlesLocalizedForAllLanguages() {
+        let name = "StatusTrioCoreTests.SettingsViewTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        defer { defaults.removeTestSuite(named: name) }
+
+        for lang in AppLanguage.allCases {
+            let localization = Localization(defaults: defaults, preferredLanguages: [lang.rawValue])
+            for group in SettingsSidebarGroup.allCases {
+                let title = group.title(localization)
+                XCTAssertFalse(title.isEmpty, "Sidebar group \(group) title should not be empty for \(lang)")
+                XCTAssertFalse(
+                    title.hasPrefix("settings."),
+                    "Sidebar group \(group) must not fall back to its key for \(lang)"
+                )
+            }
+        }
+    }
+
+    // MARK: - Folder navigation
 
     /// Only the four complex categories expand into leaf subtopics, each in a
     /// fixed order with exactly one default. The five simple categories stay
@@ -549,9 +607,11 @@ final class SettingsViewTests: XCTestCase {
             encoding: .utf8
         )
 
-        XCTAssertTrue(view.contains("expandedSection"))
-        XCTAssertTrue(view.contains("selectSubtopic("))
-        XCTAssertTrue(view.contains("subtopicRow("))
+        XCTAssertTrue(view.contains("SettingsSidebarGroup.scrollingGroups"))
+        XCTAssertTrue(view.contains("navigation.isExpanded(group)"))
+        XCTAssertTrue(view.contains("navigation.select(item)"))
+        XCTAssertTrue(view.contains("navigation.toggle(group)"))
+        XCTAssertTrue(view.contains("itemRow("))
         XCTAssertTrue(view.contains("subtopicIfSelectionMatches"))
 
         for section in ["appIcon", "battery", "audio", "bluetooth"] {
@@ -584,12 +644,13 @@ final class SettingsViewTests: XCTestCase {
             encoding: .utf8
         )
 
-        // A category renders the coloured System-Settings-style tile.
+        // A folder renders the coloured System-Settings-style tile; its pages
+        // are text only.
         XCTAssertTrue(view.contains("SettingsIcon("))
-        XCTAssertTrue(view.contains("tint: section.tint"))
-        XCTAssertFalse(view.contains("SettingsSidebarGlyph(glyph: section.glyph)"))
+        XCTAssertTrue(view.contains("tint: group.tint"))
+        XCTAssertFalse(view.contains("SettingsSidebarGlyph(glyph: group.glyph)"))
 
-        // Expandable parents carry a state chevron that rotates while expanding.
+        // Folders carry a state chevron that rotates while expanding.
         XCTAssertTrue(view.contains("chevron.right"))
         XCTAssertTrue(view.contains("rotationEffect(.degrees(isExpanded ? 90 : 0))"))
 
@@ -599,7 +660,7 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertTrue(view.contains("activeSelectionOpacity"))
 
         // The leaf row is text only: no glyph and no image inside it.
-        let leafStart = try XCTUnwrap(view.range(of: "private func subtopicRow"))
+        let leafStart = try XCTUnwrap(view.range(of: "private func itemRow"))
         let detailStart = try XCTUnwrap(view.range(of: "// MARK: - Detail"))
         let leafBody = view[leafStart.lowerBound..<detailStart.lowerBound]
         XCTAssertFalse(leafBody.contains("SettingsSidebarGlyph"))
@@ -692,9 +753,9 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertTrue((0.16...0.18).contains(SettingsSidebarMetrics.expandAnimationDuration))
     }
 
-    /// The sidebar keeps its app-wide panes pinned below a divider, scrolls only
-    /// the functional group, and reveals the active row.
-    func testSidebarPinsAppWideGroupAndRevealsSelection() throws {
+    /// The functional folders scroll above a divider while the panel/app group
+    /// stays pinned at the bottom, and the active page is revealed.
+    func testSidebarScrollsFoldersAndPinsTheAppWideGroup() throws {
         let base = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -706,14 +767,57 @@ final class SettingsViewTests: XCTestCase {
             encoding: .utf8
         )
 
-        XCTAssertTrue(view.contains("scrollableSections"))
-        XCTAssertTrue(view.contains("pinnedSections"))
+        XCTAssertTrue(view.contains("SettingsSidebarGroup.scrollingGroups"))
+        XCTAssertTrue(view.contains("SettingsSidebarGroup.pinnedGroup"))
+        XCTAssertTrue(view.contains("ForEach(SettingsSidebarGroup.pinnedGroup.items)"))
+        XCTAssertTrue(
+            view.contains("pinnedRow("),
+            "the fixed footer keeps the old coloured-tile rows"
+        )
+        XCTAssertFalse(
+            view.contains("groupBlock(SettingsSidebarGroup.pinnedGroup)"),
+            "the pinned footer must not become a collapsible folder again"
+        )
+        XCTAssertTrue(view.contains("groupBlock("))
+        XCTAssertFalse(view.contains("scrollableSections"))
+        XCTAssertFalse(view.contains("pinnedSections"))
+        XCTAssertTrue(
+            view.contains("separatorColor"),
+            "the pinned group keeps its hairline above it"
+        )
         XCTAssertTrue(view.contains("ScrollViewReader"))
         XCTAssertTrue(view.contains("revealSelection"))
         XCTAssertTrue(view.contains(".onChange(of: navigation.selectedSubtopic)"))
-        XCTAssertTrue(view.contains("separatorColor"))
     }
 
+
+    /// The panel pane leads with the two primary controls — background style
+    /// and displayed items — and keeps the secondary scroll/open options below.
+    func testPanelPaneLeadsWithBackgroundStyleAndDisplayedItems() throws {
+        let base = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/StatusTrioCore/UI/Settings")
+
+        let source = try String(
+            contentsOf: base.appendingPathComponent("PopoverSectionView.swift"),
+            encoding: .utf8
+        )
+        let bodyStart = try XCTUnwrap(source.range(of: "var body: some View"))
+        let body = source[bodyStart.lowerBound...]
+
+        let background = try XCTUnwrap(body.range(of: "backgroundStyleGroup"))
+        let items = try XCTUnwrap(body.range(of: "popupOrderGroup"))
+        let sliders = try XCTUnwrap(body.range(of: "levelSliderGroup"))
+        let scroll = try XCTUnwrap(body.range(of: "scrollDirectionGroup"))
+        let behavior = try XCTUnwrap(body.range(of: "openBehaviorGroup"))
+
+        XCTAssertLessThan(background.lowerBound, items.lowerBound)
+        XCTAssertLessThan(items.lowerBound, sliders.lowerBound)
+        XCTAssertLessThan(sliders.lowerBound, scroll.lowerBound)
+        XCTAssertLessThan(scroll.lowerBound, behavior.lowerBound)
+    }
 
     /// The Bluetooth settings-demand token is owned by the category container,
     /// never by the content builder. Bluetooth is a single pane now, so there

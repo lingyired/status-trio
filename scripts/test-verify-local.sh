@@ -180,8 +180,13 @@ SH
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'swift %s\n' "$*" >> "${VERIFY_TRACE:?}"
+NORMALIZED=()
+for arg in "$@"; do
+    [[ "$arg" == "--parallel" ]] || NORMALIZED+=("$arg")
+done
+NORMALIZED_COMMAND="${NORMALIZED[*]}"
 if [[ "$1" == "test" ]]; then
-    if [[ "$*" == "test --filter NoMatchGuardTests" ]]; then
+    if [[ "$NORMALIZED_COMMAND" == "test --filter NoMatchGuardTests" ]]; then
         printf 'warning: No matching test cases were run\n' >&2
         exit 0
     fi
@@ -240,7 +245,7 @@ export PATH="$WORK/repo:$PATH"
 export VERIFY_TRACE="$WORK/trace"
 
 expect_failure "missing verification mode" bash "$WORK/repo/scripts/verify-local.sh"
-expect_failure "unknown verification mode" bash "$WORK/repo/scripts/verify-local.sh" "release"
+expect_failure "unknown verification mode" bash "$WORK/repo/scripts/verify-local.sh" "strict"
 expect_failure "unknown two-word verification mode" bash "$WORK/repo/scripts/verify-local.sh" "quick check"
 if [[ -e "$VERIFY_TRACE" ]]; then
     fail "argument validation ran a verification step"
@@ -248,8 +253,8 @@ fi
 
 bash "$WORK/repo/scripts/verify-local.sh" quick >"$WORK/quick.log" 2>&1 ||
     fail "quick verification failed"
-for expected in forbidden "swift test --filter"; do
-    grep -Fq "$expected" "$VERIFY_TRACE" ||
+for expected in forbidden "--filter"; do
+    grep -Fq -- "$expected" "$VERIFY_TRACE" ||
         fail "quick verification did not run $expected"
 done
 grep -Fq "0123456789abcdef0123456789abcdef01234567" "$WORK/quick.log" ||
@@ -258,6 +263,13 @@ grep -Fq "Xcode fixture" "$WORK/quick.log" ||
     fail "quick verification did not report Xcode"
 grep -Fq "quick" "$WORK/quick.log" ||
     fail "quick verification did not report its scope"
+
+: > "$VERIFY_TRACE"
+STATUS_TRIO_TEST_PARALLEL=1 \
+    bash "$WORK/repo/scripts/verify-local.sh" quick >"$WORK/quick-parallel.log" 2>&1 ||
+    fail "parallel quick verification failed"
+grep -Fq "swift test --parallel --filter" "$VERIFY_TRACE" ||
+    fail "parallel quick verification did not forward --parallel"
 if grep -Fq "deployment" "$VERIFY_TRACE"; then
     fail "quick verification ran full compatibility checks"
 fi
@@ -268,7 +280,7 @@ fi
 : > "$VERIFY_TRACE"
 bash "$WORK/repo/scripts/verify-local.sh" quick BatteryMonitorTests >"$WORK/filtered.log" 2>&1 ||
     fail "filtered quick verification failed"
-grep -Fq "swift test --filter BatteryMonitorTests" "$VERIFY_TRACE" ||
+grep -Fq -- "--filter BatteryMonitorTests" "$VERIFY_TRACE" ||
     fail "quick verification did not pass a focused filter to test.sh"
 
 : > "$VERIFY_TRACE"
@@ -312,12 +324,12 @@ fi
 : > "$VERIFY_TRACE"
 bash "$WORK/repo/scripts/verify-local.sh" docs >"$WORK/docs.log" 2>&1 ||
     fail "documentation/localization verification failed"
-for expected in forbidden "swift test --filter LocalizationTests" \
-    "swift test --filter LocalizationParityTests" \
-    "swift test --filter ChargingEffectLocalizationTests" \
-    "swift test --filter MenuBarHelpLocalizationTests" \
+for expected in forbidden "--filter LocalizationTests" \
+    "--filter LocalizationParityTests" \
+    "--filter ChargingEffectLocalizationTests" \
+    "--filter MenuBarHelpLocalizationTests" \
     "workflow-policy"; do
-    grep -Fq "$expected" "$VERIFY_TRACE" ||
+    grep -Fq -- "$expected" "$VERIFY_TRACE" ||
         fail "docs verification did not run $expected"
 done
 if grep -Fq "BatteryMonitorTests" "$VERIFY_TRACE" ||
@@ -332,14 +344,14 @@ grep -Fq "mode: docs" "$WORK/docs.log" ||
 bash "$WORK/repo/scripts/verify-local.sh" full >"$WORK/full.log" 2>&1 ||
     fail "full verification failed"
 for expected in forbidden "swift test" "swift build -c release" powerui-restore deployment deployment-regressions \
-    appcast version-sync helper-contract mobile-helper mobile-rpaths otool sparkle mobile-source-cache release-policy \
-    release-pipeline release-notarization dmg-installer clang gitee-mirror gitee-workflow self-test \
-    workflow-policy bundle-self-test bundle app-icon-contract "build-app release no-open" \
+    appcast version-sync helper-contract mobile-helper mobile-rpaths otool sparkle mobile-source-cache clang \
+    gitee-mirror gitee-workflow self-test workflow-policy bundle-self-test bundle app-icon-contract \
+    "build-app release no-open" \
     "BUNDLE_ID=com.lingsmbp.StatusTrio.dev.verify-local" \
     "APP_NAME=Status Trio (Verify Local)" "UNIVERSAL_BUILD=0" \
     "platform dist/StatusTrio.app/Contents/MacOS/StatusTrio 13.0 26" \
     "mobile-bundle dist/StatusTrio.app" "helper-bundle dist/StatusTrio.app"; do
-    grep -Fq "$expected" "$VERIFY_TRACE" ||
+    grep -Fq -- "$expected" "$VERIFY_TRACE" ||
         fail "full verification did not run $expected"
 done
 if [[ -s "$WORK/repo/.build/local-verification/status.txt" ]]; then
@@ -349,6 +361,25 @@ grep -Fq "full" "$WORK/full.log" ||
     fail "full verification did not report its scope"
 grep -Fq "non-Universal" "$WORK/full.log" ||
     fail "full verification did not disclose its non-Universal bundle boundary"
+if grep -Fq "release-pipeline" "$VERIFY_TRACE" ||
+    grep -Fq "release-policy" "$VERIFY_TRACE" ||
+    grep -Fq "release-notarization" "$VERIFY_TRACE" ||
+    grep -Fq "dmg-installer" "$VERIFY_TRACE"; then
+    fail "full verification ran offline release simulations"
+fi
+
+: > "$VERIFY_TRACE"
+bash "$WORK/repo/scripts/verify-local.sh" release >"$WORK/release.log" 2>&1 ||
+    fail "release verification failed"
+for expected in forbidden "swift test" "swift build -c release" release-policy release-pipeline \
+    release-notarization dmg-installer "platform dist/StatusTrio.app/Contents/MacOS/StatusTrio 13.0 26"; do
+    grep -Fq -- "$expected" "$VERIFY_TRACE" ||
+        fail "release verification did not run $expected"
+done
+grep -Fq "mode: release" "$WORK/release.log" ||
+    fail "release verification did not report its mode"
+grep -Fq "Release mode additionally" "$WORK/release.log" ||
+    fail "release verification did not disclose its release simulations"
 
 rm -rf "$WORK/repo/.build/local-verification"
 : > "$VERIFY_TRACE"

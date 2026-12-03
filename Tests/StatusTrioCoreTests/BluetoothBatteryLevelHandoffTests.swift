@@ -64,9 +64,10 @@ final class BluetoothBatteryLevelHandoffTests: XCTestCase {
 
     /// The setting can change while the summary stays on screen, and then the
     /// row's `onDisappear` never runs. The claim has to be dropped where the
-    /// change arrives: otherwise the read keeps running and the level the user
-    /// just switched off stays on screen until they visit another page and come
-    /// back.
+    /// change arrives: otherwise the read keeps running for a row that is no
+    /// longer showing levels. The reading itself stays in memory — the row hides
+    /// it here (the view's `rowBatteryLevels`), so switching the setting back on
+    /// does not wait for a read.
     func testTurningTheSettingOffReleasesTheSummaryClaimImmediately() async {
         let batteryReader = HandoffBatteryReader()
         let controller = BluetoothDeviceController(
@@ -97,10 +98,9 @@ final class BluetoothBatteryLevelHandoffTests: XCTestCase {
             controller.isBatteryLevelsRequested,
             "the row kept reading after the setting was switched off"
         )
-        XCTAssertTrue(
-            controller.batteryLevels.isEmpty,
-            "levels outlived the claim that asked for them"
-        )
+        // Withdrawn from the row rather than from memory: the view returns an
+        // empty map when the setting is off, and the next open is instant.
+        XCTAssertEqual(controller.batteryLevels.count, 1)
 
         // Back on: the row claims again, so the level returns without a detour
         // through the detail page.

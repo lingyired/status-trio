@@ -40,6 +40,8 @@ final class PowerSamplingService: ObservableObject {
         case powerInfoBar
         /// The battery details page is open.
         case details
+        /// A menu-bar instance shows system, input or battery power.
+        case menuBarInstance
     }
 
     typealias Reader = @Sendable (_ includeAuxiliaryRails: Bool) -> PowerSamplingReading
@@ -100,26 +102,45 @@ final class PowerSamplingService: ObservableObject {
 
     /// Idempotent: calling `begin` for a demand already registered does nothing.
     func begin(_ demand: Demand) {
+        let wasRunning = isRunning
+        let hadFastCadence = demands.contains { $0 != .icon }
+        let hadAuxiliaryRails = needsAuxiliaryRails
         guard demands.insert(demand).inserted else { return }
         // While suspended the loop stays stopped; the resume path restarts it
         // for the demands that have accumulated in the meantime.
         guard !isSuspended else { return }
-        if !isRunning {
+        guard wasRunning else {
             isRunning = true
             startLoop()
+            // The first demand must not wait a full cycle.
+            refresh()
+            return
         }
-        // The first demand must not wait a full cycle.
-        refresh()
+        // A surface opening on top of an already-running sampler must not force
+        // another SMC read (and the menu-bar repaint that follows it). Read now
+        // only when this demand changes what is sampled: a faster cadence than
+        // the icon-only tick, or the input/battery rails for the first time.
+        let startsFastCadence = !hadFastCadence && demands.contains { $0 != .icon }
+        let startsAuxiliaryRails = !hadAuxiliaryRails && needsAuxiliaryRails
+        if startsFastCadence || startsAuxiliaryRails {
+            refresh()
+        }
     }
 
     func end(_ demand: Demand) {
         guard demands.remove(demand) != nil else { return }
         if demands.isEmpty {
             stopLoop()
-        } else if demand == .powerInfoBar {
+        } else if !needsAuxiliaryRails {
             // Stop showing input/battery as soon as nothing displays them.
             clearAuxiliaryRails()
         }
+    }
+
+    /// Input/battery rails are needed by the panel's power info bar or a
+    /// menu-bar instance; either demand keeps them alive independently.
+    private var needsAuxiliaryRails: Bool {
+        demands.contains(.powerInfoBar) || demands.contains(.menuBarInstance)
     }
 
     func stopAll() {
@@ -155,7 +176,7 @@ final class PowerSamplingService: ObservableObject {
         needsRefresh = false
         let generation = generation
         let reader = reader
-        let includeAuxiliaryRails = demands.contains(.powerInfoBar)
+        let includeAuxiliaryRails = needsAuxiliaryRails
         Self.queue.async { [weak self] in
             let reading = reader(includeAuxiliaryRails)
             Task { @MainActor [weak self] in
@@ -163,7 +184,7 @@ final class PowerSamplingService: ObservableObject {
                 self.inFlight = false
                 if self.isRunning, self.generation == generation {
                     if self.systemPower != reading.system { self.systemPower = reading.system }
-                    if includeAuxiliaryRails, self.demands.contains(.powerInfoBar) {
+                    if includeAuxiliaryRails, self.needsAuxiliaryRails {
                         if self.inputPower != reading.input { self.inputPower = reading.input }
                         if self.batteryPower != reading.battery { self.batteryPower = reading.battery }
                     }

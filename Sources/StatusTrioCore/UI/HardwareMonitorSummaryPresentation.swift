@@ -63,16 +63,17 @@ enum HardwareMonitorSummaryPresentation {
 
     @MainActor
     static func items(snapshot: HardwareMetricsSnapshot,
-                      localization: Localization) -> [HardwareSummaryMetricPresentation] {
+                      localization: Localization,
+                      speedUnitStyle: SpeedUnitStyle = .standard) -> [HardwareSummaryMetricPresentation] {
         [
             networkItem(.download, sample: snapshot.networkDownload, symbol: "arrow.down",
                         label: .hardwareMonitorDownload, help: .hardwareMonitorDownloadHelp,
-                        localization: localization),
+                        localization: localization, speedUnitStyle: speedUnitStyle),
             networkItem(.upload, sample: snapshot.networkUpload, symbol: "arrow.up",
                         label: .hardwareMonitorUpload, help: .hardwareMonitorUploadHelp,
-                        localization: localization),
+                        localization: localization, speedUnitStyle: speedUnitStyle),
             fanItem(snapshot: snapshot, localization: localization),
-            diskItem(snapshot: snapshot, localization: localization),
+            diskItem(snapshot: snapshot, localization: localization, speedUnitStyle: speedUnitStyle),
         ]
     }
 
@@ -93,15 +94,19 @@ enum HardwareMonitorSummaryPresentation {
 
     private static func networkItem(_ metric: HardwareSummaryMetric, sample: HardwareMetricSample,
                                     symbol: String, label: LocalizationKey, help: LocalizationKey,
-                                    localization: Localization) -> HardwareSummaryMetricPresentation {
+                                    localization: Localization,
+                                    speedUnitStyle: SpeedUnitStyle) -> HardwareSummaryMetricPresentation {
         let value = displayValue(sample)
         var valueText = dash
         var unitText = ""
         var accessibilityValue = reasonText(sample, localization: localization)
-        if let value, let display = ByteRateFormatter.format(bytesPerSecond: value) {
+        if let value, let display = ByteRateFormatter.format(bytesPerSecond: value,
+                                                             style: speedUnitStyle) {
             valueText = display.valueText
             unitText = display.unitText
-            accessibilityValue = display.combined
+            // Screen readers always hear the full unit, whatever the visual style.
+            accessibilityValue = ByteRateFormatter.spokenText(bytesPerSecond: value) ??
+                display.combined
         }
         return HardwareSummaryMetricPresentation(
             metric: metric, valueText: valueText, unitText: unitText, symbol: symbol,
@@ -139,7 +144,8 @@ enum HardwareMonitorSummaryPresentation {
     }
 
     private static func diskItem(snapshot: HardwareMetricsSnapshot,
-                                 localization: Localization) -> HardwareSummaryMetricPresentation {
+                                 localization: Localization,
+                                 speedUnitStyle: SpeedUnitStyle) -> HardwareSummaryMetricPresentation {
         let readSample = snapshot.diskRead
         let writeSample = snapshot.diskWrite
         let read = displayValue(readSample)
@@ -156,14 +162,15 @@ enum HardwareMonitorSummaryPresentation {
         var help: String
         var isStale = false
         if sameCycle, let read, let write,
-           let total = ByteRateFormatter.format(bytesPerSecond: read + write) {
+           let total = ByteRateFormatter.format(bytesPerSecond: read + write,
+                                                style: speedUnitStyle) {
             let readText = ByteRateFormatter.text(bytesPerSecond: read) ?? dash
             let writeText = ByteRateFormatter.text(bytesPerSecond: write) ?? dash
             valueText = total.valueText
             unitText = total.unitText
             help = "\(readLabel) \(readText) · \(writeLabel) \(writeText)"
             accessibilityValue =
-                "\(readLabel) \(readText)，\(writeLabel) \(writeText)，\(totalLabel) \(total.combined)"
+                "\(readLabel) \(readText)，\(writeLabel) \(writeText)，\(totalLabel) \(ByteRateFormatter.spokenText(bytesPerSecond: read + write) ?? total.combined)"
             isStale = readSample.availability == .stale
         } else {
             let readText = read.map { ByteRateFormatter.text(bytesPerSecond: $0) ?? dash } ?? dash

@@ -170,4 +170,45 @@ final class HardwareMonitorSettingsTests: XCTestCase {
         XCTAssertEqual(store.hardwareRingConfiguration.secondaryMetric, .gpuUsage,
                        "re-enabling temperature must not restore the old temperature selection")
     }
+
+    func testSpeedUnitStyleDefaultsPersistsAndFallsBackOnUnknownValue() {
+        let (defaults, name) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.hardwareSpeedUnitStyle, .standard)
+        store.hardwareSpeedUnitStyle = .minimal
+        let reopened = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reopened.hardwareSpeedUnitStyle, .minimal)
+
+        defaults.set("future-style", forKey: SettingsStore.hardwareSpeedUnitStyleDefaultsKey)
+        let fallback = SettingsStore(defaults: defaults)
+        XCTAssertEqual(fallback.hardwareSpeedUnitStyle, .standard)
+    }
+
+    func testSpeedUnitStyleReadsThroughTheSemanticProvider() {
+        let (defaults, name) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = SettingsStore(defaults: defaults)
+        let provider = CoreSettingsProvider(store: store)
+        XCTAssertEqual(provider.value(for: "hardware.speedUnitStyle"), .string("standard"))
+        provider.setValue(.string("compact"), for: "hardware.speedUnitStyle")
+        XCTAssertEqual(store.hardwareSpeedUnitStyle, .compact)
+        provider.setValue(.string("not-a-style"), for: "hardware.speedUnitStyle")
+        XCTAssertEqual(store.hardwareSpeedUnitStyle, .compact)
+    }
+
+    func testSpeedUnitStyleRoundTripsThroughSettingsExport() {
+        let (defaults, name) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let source = SettingsStore(defaults: defaults)
+        source.hardwareSpeedUnitStyle = .compact
+        let snapshot = SettingsPreferenceCatalog.snapshot(source)
+        XCTAssertEqual(snapshot["hardwareSpeedUnitStyle"], .string("compact"))
+
+        let targetDefaults = UserDefaults(suiteName: name + ".target")!
+        defer { targetDefaults.removePersistentDomain(forName: name + ".target") }
+        let target = SettingsStore(defaults: targetDefaults)
+        SettingsPreferenceCatalog.apply(snapshot, to: target)
+        XCTAssertEqual(target.hardwareSpeedUnitStyle, .compact)
+    }
 }

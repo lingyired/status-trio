@@ -36,6 +36,30 @@ final class ByteRateFormatterTests: XCTestCase {
         XCTAssertEqual(display(2_000_000_000_000), "2.0 TB/s")
     }
 
+    func testCompactStyleKeepsTheSlash() {
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 0, style: .compact), "0K/s")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 456_000, style: .compact), "456K/s")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 12_500_000, style: .compact), "12.5M/s")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 2_000_000_000_000, style: .compact), "2.0T/s")
+    }
+
+    func testMinimalStyleDropsTheSlash() {
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 456_000, style: .minimal), "456K")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 12_500_000, style: .minimal), "12.5M")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 1_300_000_000, style: .minimal), "1.3G")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 2_000_000_000_000, style: .minimal), "2.0T")
+    }
+
+    func testCompactStylesNeverRetypeTheUnitAsAWord() {
+        // The single letter is a suffix: no space between number and unit.
+        XCTAssertEqual(ByteRateFormatter.format(bytesPerSecond: 12_500_000, style: .compact)?.combined, "12.5M/s")
+        XCTAssertEqual(ByteRateFormatter.format(bytesPerSecond: 12_500_000, style: .minimal)?.combined, "12.5M")
+    }
+
+    func testSpokenTextStaysStandardWhateverTheStyle() {
+        XCTAssertEqual(ByteRateFormatter.spokenText(bytesPerSecond: 12_500_000), "12.5 MB/s")
+    }
+
     func testUndisplayableValuesReturnNil() {
         XCTAssertNil(ByteRateFormatter.format(bytesPerSecond: -1))
         XCTAssertNil(ByteRateFormatter.format(bytesPerSecond: .nan))
@@ -44,10 +68,10 @@ final class ByteRateFormatterTests: XCTestCase {
     }
 
     func testCompactGlyphUsesSameUnitSelection() {
-        XCTAssertEqual(ByteRateFormatter.compact(bytesPerSecond: 456_000), "456K")
-        XCTAssertEqual(ByteRateFormatter.compact(bytesPerSecond: 12_500_000), "12.5M")
-        XCTAssertEqual(ByteRateFormatter.compact(bytesPerSecond: 1_300_000_000), "1.3G")
-        XCTAssertEqual(ByteRateFormatter.compact(bytesPerSecond: 2_000_000_000_000), "2.0T")
-        XCTAssertEqual(ByteRateFormatter.compact(bytesPerSecond: 0), "0K")
+        XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 456_000), "456K")
+        XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 12_500_000), "12.5M")
+        XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 1_300_000_000), "1.3G")
+        XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 2_000_000_000_000), "2.0T")
+        XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 0), "0K")
     }
 }

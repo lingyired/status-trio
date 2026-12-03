@@ -7,8 +7,8 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 MODE="${1:-}"
-if [[ "$MODE" != "quick" && "$MODE" != "docs" && "$MODE" != "full" ]]; then
-    echo "Usage: $0 <quick|docs|full> [swift-test-filter]" >&2
+if [[ "$MODE" != "quick" && "$MODE" != "docs" && "$MODE" != "full" && "$MODE" != "release" ]]; then
+    echo "Usage: $0 <quick|docs|full|release> [swift-test-filter]" >&2
     exit 2
 fi
 
@@ -53,6 +53,49 @@ run_step() {
 
     if [[ "$status" -ne 0 ]]; then
         step_failed "$label" "$status"
+    fi
+}
+
+# Run independent checks concurrently, then print their captured output in the
+# declared order so the verification log stays readable and deterministic.
+run_parallel_steps() {
+    local label="$1"
+    shift
+    local -a checks=("$@")
+    local -a pids=()
+    local -a statuses=()
+    local work i failed_label="" failed_status=0
+    work="$(mktemp -d "${TMPDIR:-/tmp}/StatusTrioParallel.XXXXXX")"
+
+    printf '\n== %s (%d checks in parallel) ==\n' "$label" "${#checks[@]}" | tee -a "$LOG_FILE"
+    for ((i = 0; i < ${#checks[@]}; i++)); do
+        printf '  - %s\n' "$(basename "${checks[$i]}")" | tee -a "$LOG_FILE"
+        ( bash "${checks[$i]}" >"$work/$i.log" 2>&1 ) &
+        pids[$i]=$!
+    done
+
+    for ((i = 0; i < ${#checks[@]}; i++)); do
+        if wait "${pids[$i]}"; then
+            statuses[$i]=0
+        else
+            statuses[$i]=$?
+        fi
+    done
+
+    for ((i = 0; i < ${#checks[@]}; i++)); do
+        printf '\n== %s: %s ==\n' "$label" "$(basename "${checks[$i]}")" | tee -a "$LOG_FILE"
+        printf '  $ bash %s\n' "${checks[$i]}" | tee -a "$LOG_FILE"
+        cat "$work/$i.log" >> "$LOG_FILE"
+        cat "$work/$i.log"
+        if [[ "${statuses[$i]}" -ne 0 && -z "$failed_label" ]]; then
+            failed_label="$(basename "${checks[$i]}")"
+            failed_status="${statuses[$i]}"
+        fi
+    done
+
+    rm -rf "$work"
+    if [[ -n "$failed_label" ]]; then
+        step_failed "Native check: $failed_label" "$failed_status"
     fi
 }
 
@@ -120,12 +163,9 @@ else
         run_step "Info.plist version sync" bash scripts/check-info-plist-version-sync.sh
     fi
 
-    NATIVE_CHECKS=(
-        "scripts/test-powerui-charge-restore.sh"
-        "scripts/test-macos13-deployment-contract-regressions.sh"
-        "scripts/test-macos13-deployment-contract.sh"
-        "scripts/test-appcast-minimum-system-version.sh"
-        "scripts/test-info-plist-version-sync.sh"
+    # Bundle-dependent checks keep the serial order: they read the app bundle,
+    # the mobile-battery build tree and the generated plists.
+    BUNDLE_CHECKS=(
         "scripts/test-macos13-bundle-contract.sh"
         "scripts/test-app-icon-contract.sh"
         "scripts/test-privileged-helper-bundle-contract.sh"
@@ -135,6 +175,19 @@ else
         "scripts/test-macos13-sparkle-contract.sh"
         "scripts/test-mobile-battery-source-cache.sh"
         "scripts/test-mobile-battery-build-cache.sh"
+    )
+    for check in "${BUNDLE_CHECKS[@]}"; do
+        run_step "Native check: $(basename "$check")" bash "$check"
+    done
+
+    # Repository-only checks use temp directories and touch no shared artifact,
+    # so they run concurrently.
+    PARALLEL_CHECKS=(
+        "scripts/test-powerui-charge-restore.sh"
+        "scripts/test-macos13-deployment-contract-regressions.sh"
+        "scripts/test-macos13-deployment-contract.sh"
+        "scripts/test-appcast-minimum-system-version.sh"
+        "scripts/test-info-plist-version-sync.sh"
         "scripts/test-ci-diagnostics.sh"
         "scripts/test-ci-workflow.sh"
         "scripts/test-gitee-sync-workflow.sh"
@@ -142,18 +195,22 @@ else
         "scripts/test-launch-computer-use.sh"
         "scripts/test-background-ui-configuration.sh"
         "scripts/test-ui-focus-coverage.sh"
-        "scripts/test-release-workflow-policy.sh"
-        "scripts/test-release-pipeline.sh"
-        "scripts/test-release-notarization.sh"
-        "scripts/test-dmg-installer.sh"
         "scripts/test-mobile-battery-clang-version.sh"
         "scripts/test-verify-local.sh"
         "scripts/test-verify-local-bundle.sh"
         "scripts/test-workflow-policy.sh"
     )
-    for check in "${NATIVE_CHECKS[@]}"; do
-        run_step "Native check: $(basename "$check")" bash "$check"
-    done
+    run_parallel_steps "Native check" "${PARALLEL_CHECKS[@]}"
+
+    if [[ "$MODE" == "release" ]]; then
+        RELEASE_SIMULATION_CHECKS=(
+            "scripts/test-release-workflow-policy.sh"
+            "scripts/test-release-pipeline.sh"
+            "scripts/test-release-notarization.sh"
+            "scripts/test-dmg-installer.sh"
+        )
+        run_parallel_steps "Release simulation" "${RELEASE_SIMULATION_CHECKS[@]}"
+    fi
 fi
 
 echo
@@ -164,6 +221,11 @@ elif [[ "$MODE" == "docs" ]]; then
     echo "This is documentation/localization evidence, not a full suite or runtime check."
 else
     echo "Full local checks include a non-Universal ad hoc app bundle and bundle contracts."
+    if [[ "$MODE" == "release" ]]; then
+        echo "Release mode additionally runs the offline release-pipeline simulations."
+    else
+        echo "Offline release-pipeline simulations are not part of full; run mode release for them."
+    fi
     echo "They do not replace signing, notarization, DMG, formal release CI, Universal packaging,"
     echo "or macOS 13/macOS 26+ runtime acceptance."
 fi

@@ -28,6 +28,24 @@ final class HardwareRingValuePresentationTests: XCTestCase {
         XCTAssertEqual(spec.progress, 0)
     }
 
+    func testMemoryPressureModeShowsPressurePercentAndLabel() {
+        let spec = HardwareRingValuePresentation.memory(
+            usedPercent: 40, totalBytes: 128 * gib, mode: .pressure,
+            pressurePercent: 7, pressureLabel: "正常")
+        XCTAssertEqual(spec.topText, "7%")
+        XCTAssertEqual(spec.centerText, "正常")
+        XCTAssertEqual(spec.progress, 0.07, accuracy: 0.0001)
+    }
+
+    func testMemoryPressureModeMissingValueIsPlaceholderNotZero() {
+        let spec = HardwareRingValuePresentation.memory(
+            usedPercent: 40, totalBytes: 128 * gib, mode: .pressure,
+            pressurePercent: nil, pressureLabel: "正常")
+        XCTAssertEqual(spec.topText, "—")
+        XCTAssertEqual(spec.centerText, "--")
+        XCTAssertEqual(spec.progress, 0)
+    }
+
     func testDiskUsedModeShowsTotalMinusFree() {
         let total: Int64 = 1_000_000_000_000
         let free: Int64 = 250_000_000_000

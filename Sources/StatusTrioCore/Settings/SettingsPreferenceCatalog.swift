@@ -75,18 +75,18 @@ enum SettingsPreferenceCatalog {
     /// fold it into the group settings instead of reporting it as unknown.
     private static let legacyPanelRefreshKey = "hardwarePanelRefreshSeconds"
 
-    private static let refreshGroupStorageKeys: [(group: HardwareRefreshGroup, key: String)] = [
+    private static let refreshGroupStorageKeys: [(collector: CollectionCollector, key: String)] = [
         (.cpuUsage, "hardwareCPUUsageRefreshSeconds"),
         (.gpuUsage, "hardwareGPUUsageRefreshSeconds"),
         (.memory, "hardwareMemoryRefreshSeconds"),
         (.network, "hardwareNetworkRefreshSeconds"),
         (.temperature, "hardwareTemperatureRefreshSeconds"),
-        (.disk, "hardwareDiskRefreshSeconds"),
+        (.diskThroughput, "hardwareDiskRefreshSeconds"),
     ]
 
     /// Seeds each group the document does not set explicitly, clamped to the
-    /// group's own floor and the shared 8 s cap — the same rule the store applies
-    /// when it seeds a legacy value on first launch. Explicit new keys win.
+    /// collector's slider range — the same rule the store applies when it seeds
+    /// a legacy value on first launch. Explicit new keys win.
     private static func migrateLegacyPanelRefresh(
         _ value: Value?, into result: inout [String: Value], existing: [String: Value]
     ) -> [String] {
@@ -98,7 +98,9 @@ enum SettingsPreferenceCatalog {
             return ["Invalid preference; using default: \(legacyPanelRefreshKey)"]
         }
         for entry in refreshGroupStorageKeys where existing[entry.key] == nil {
-            let seeded = min(max(rounded, entry.group.defaultSeconds), 8)
+            let seeded = SettingsStore.clamped(
+                max(rounded, entry.collector.defaultSeconds),
+                to: entry.collector.cadenceRange)
             result[entry.key] = .number(Double(seeded))
         }
         return []
@@ -192,6 +194,7 @@ enum SettingsPreferenceCatalog {
             boolean("showsChargeToFullNowButton", \.showsChargeToFullNowButton, default: true),
             boolean("showsLegacyChargeToFullButton", \.showsLegacyChargeToFullButton, default: false),
             enumeration("legacySleepPolicy", \.legacySleepPolicy, default: .pauseCharging),
+            boolean("showsBatteryPowerModeButtons", \.showsBatteryPowerModeButtons, default: true),
             number("batteryCriticalThreshold", \.batteryCriticalThreshold,
                    default: SettingsStore.defaultBatteryCriticalThreshold, range: SettingsStore.batteryCriticalThresholdRange, step: 1),
             number("autoLowPowerThreshold", \.autoLowPowerThreshold,
@@ -243,6 +246,7 @@ enum SettingsPreferenceCatalog {
         [
             popupOrderPreference,
             enabledSectionsPreference,
+            menuBarInstancesPreference,
             boolean("popupPanelScrollAdjustsVolume", \.popupPanelScrollAdjustsVolume,
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
@@ -257,19 +261,80 @@ enum SettingsPreferenceCatalog {
             boolean("hardwareBackgroundHistoryEnabled", \.hardwareBackgroundHistoryEnabled,
                     default: SettingsStore.defaultHardwareBackgroundHistoryEnabled),
             integer("hardwareCPUUsageRefreshSeconds", \.hardwareCPUUsageRefreshSeconds,
-                    default: HardwareRefreshGroup.cpuUsage.defaultSeconds, range: 2...8),
+                    default: CollectionCollector.cpuUsage.defaultSeconds, range: 1...20),
             integer("hardwareGPUUsageRefreshSeconds", \.hardwareGPUUsageRefreshSeconds,
-                    default: HardwareRefreshGroup.gpuUsage.defaultSeconds, range: 2...8),
+                    default: CollectionCollector.gpuUsage.defaultSeconds, range: 2...20),
             integer("hardwareMemoryRefreshSeconds", \.hardwareMemoryRefreshSeconds,
-                    default: HardwareRefreshGroup.memory.defaultSeconds, range: 2...8),
+                    default: CollectionCollector.memory.defaultSeconds, range: 2...20),
             integer("hardwareNetworkRefreshSeconds", \.hardwareNetworkRefreshSeconds,
-                    default: HardwareRefreshGroup.network.defaultSeconds, range: 1...8),
+                    default: CollectionCollector.network.defaultSeconds, range: 1...20),
             integer("hardwareTemperatureRefreshSeconds", \.hardwareTemperatureRefreshSeconds,
-                    default: HardwareRefreshGroup.temperature.defaultSeconds, range: 4...8),
+                    default: CollectionCollector.temperature.defaultSeconds, range: 4...20),
+            integer("hardwareFanForegroundRefreshSeconds", \.hardwareFanForegroundRefreshSeconds,
+                    default: CollectionCollector.fan.foregroundDefaultSeconds,
+                    range: CollectionCollector.fan.foregroundRange),
+            integer("hardwareFanBackgroundRefreshSeconds", \.hardwareFanBackgroundRefreshSeconds,
+                    default: CollectionCollector.fan.backgroundDefaultSeconds,
+                    range: CollectionCollector.fan.backgroundRange),
             integer("hardwareDiskRefreshSeconds", \.hardwareDiskRefreshSeconds,
-                    default: HardwareRefreshGroup.disk.defaultSeconds, range: 1...8),
+                    default: CollectionCollector.diskThroughput.defaultSeconds, range: 1...20),
+            integer("hardwareCPUFrequencyRefreshSeconds", \.hardwareCPUFrequencyRefreshSeconds,
+                    default: CollectionCollector.cpuFrequency.defaultSeconds, range: 2...20),
+            integer("hardwareDiskCapacityRefreshSeconds", \.hardwareDiskCapacityRefreshSeconds,
+                    default: CollectionCollector.diskCapacity.defaultSeconds, range: 10...300),
+            integer("hardwareCPUUsageForegroundRefreshSeconds", \.hardwareCPUUsageForegroundRefreshSeconds,
+                    default: CollectionCollector.cpuUsage.foregroundDefaultSeconds,
+                    range: CollectionCollector.cpuUsage.foregroundRange),
+            integer("hardwareCPUUsageBackgroundRefreshSeconds", \.hardwareCPUUsageBackgroundRefreshSeconds,
+                    default: CollectionCollector.cpuUsage.backgroundDefaultSeconds,
+                    range: CollectionCollector.cpuUsage.backgroundRange),
+            integer("hardwareCPUFrequencyForegroundRefreshSeconds", \.hardwareCPUFrequencyForegroundRefreshSeconds,
+                    default: CollectionCollector.cpuFrequency.foregroundDefaultSeconds,
+                    range: CollectionCollector.cpuFrequency.foregroundRange),
+            integer("hardwareCPUFrequencyBackgroundRefreshSeconds", \.hardwareCPUFrequencyBackgroundRefreshSeconds,
+                    default: CollectionCollector.cpuFrequency.backgroundDefaultSeconds,
+                    range: CollectionCollector.cpuFrequency.backgroundRange),
+            integer("hardwareGPUUsageForegroundRefreshSeconds", \.hardwareGPUUsageForegroundRefreshSeconds,
+                    default: CollectionCollector.gpuUsage.foregroundDefaultSeconds,
+                    range: CollectionCollector.gpuUsage.foregroundRange),
+            integer("hardwareGPUUsageBackgroundRefreshSeconds", \.hardwareGPUUsageBackgroundRefreshSeconds,
+                    default: CollectionCollector.gpuUsage.backgroundDefaultSeconds,
+                    range: CollectionCollector.gpuUsage.backgroundRange),
+            integer("hardwareMemoryForegroundRefreshSeconds", \.hardwareMemoryForegroundRefreshSeconds,
+                    default: CollectionCollector.memory.foregroundDefaultSeconds,
+                    range: CollectionCollector.memory.foregroundRange),
+            integer("hardwareMemoryBackgroundRefreshSeconds", \.hardwareMemoryBackgroundRefreshSeconds,
+                    default: CollectionCollector.memory.backgroundDefaultSeconds,
+                    range: CollectionCollector.memory.backgroundRange),
+            integer("hardwareNetworkForegroundRefreshSeconds", \.hardwareNetworkForegroundRefreshSeconds,
+                    default: CollectionCollector.network.foregroundDefaultSeconds,
+                    range: CollectionCollector.network.foregroundRange),
+            integer("hardwareNetworkBackgroundRefreshSeconds", \.hardwareNetworkBackgroundRefreshSeconds,
+                    default: CollectionCollector.network.backgroundDefaultSeconds,
+                    range: CollectionCollector.network.backgroundRange),
+            integer("hardwareDiskForegroundRefreshSeconds", \.hardwareDiskForegroundRefreshSeconds,
+                    default: CollectionCollector.diskThroughput.foregroundDefaultSeconds,
+                    range: CollectionCollector.diskThroughput.foregroundRange),
+            integer("hardwareDiskBackgroundRefreshSeconds", \.hardwareDiskBackgroundRefreshSeconds,
+                    default: CollectionCollector.diskThroughput.backgroundDefaultSeconds,
+                    range: CollectionCollector.diskThroughput.backgroundRange),
+            integer("hardwareDiskCapacityForegroundRefreshSeconds", \.hardwareDiskCapacityForegroundRefreshSeconds,
+                    default: CollectionCollector.diskCapacity.foregroundDefaultSeconds,
+                    range: CollectionCollector.diskCapacity.foregroundRange),
+            integer("hardwareDiskCapacityBackgroundRefreshSeconds", \.hardwareDiskCapacityBackgroundRefreshSeconds,
+                    default: CollectionCollector.diskCapacity.backgroundDefaultSeconds,
+                    range: CollectionCollector.diskCapacity.backgroundRange),
+            integer("hardwareTemperatureForegroundRefreshSeconds", \.hardwareTemperatureForegroundRefreshSeconds,
+                    default: CollectionCollector.temperature.foregroundDefaultSeconds,
+                    range: CollectionCollector.temperature.foregroundRange),
+            integer("hardwareTemperatureBackgroundRefreshSeconds", \.hardwareTemperatureBackgroundRefreshSeconds,
+                    default: CollectionCollector.temperature.backgroundDefaultSeconds,
+                    range: CollectionCollector.temperature.backgroundRange),
             integer("hardwareTopAppsRefreshSeconds", \.hardwareTopAppsRefreshSeconds,
-                    default: SettingsStore.defaultHardwareTopAppsRefreshSeconds, range: 1...30),
+                    default: SettingsStore.defaultHardwareTopAppsRefreshSeconds, range: 1...20),
+            integer("hardwareUIRefreshIntervalSeconds", \.hardwareUIRefreshIntervalSeconds,
+                    default: SettingsStore.defaultHardwareUIRefreshIntervalSeconds,
+                    range: SettingsStore.hardwareUIRefreshIntervalRange),
             integer("hardwareHistoryWindowMinutes", \.hardwareHistoryWindowMinutes,
                     default: SettingsStore.defaultHardwareHistoryWindowMinutes,
                     range: 1...5),
@@ -280,13 +345,15 @@ enum SettingsPreferenceCatalog {
             number("hardwareUploadCapMbps", \.hardwareUploadCapMbps,
                    default: SettingsStore.defaultHardwareUploadCapMbps,
                    range: SettingsStore.hardwareSpeedCapRange, step: 1),
+            enumeration("hardwareSpeedUnitStyle", \.hardwareSpeedUnitStyle,
+                        default: .standard, allowed: SpeedUnitStyle.allCases),
             boolean("showsHardwareRings", \.showsHardwareRings, default: true),
             boolean("showsHardwareSummaryRow", \.showsHardwareSummaryRow, default: true),
             boolean("showsHardwareTopApps", \.showsHardwareTopApps, default: true),
             enabledHardwareRingSlotsPreference,
             enabledHardwareSummaryMetricsPreference,
             enumeration("memoryRingDisplayMode", \.memoryRingDisplayMode,
-                        default: .used, allowed: RingValueDisplayMode.allCases),
+                        default: .used, allowed: MemoryRingDisplayMode.allCases),
             enumeration("ssdRingDisplayMode", \.ssdRingDisplayMode,
                         default: .used, allowed: RingValueDisplayMode.allCases),
             boolean("hardwareRingSplitGapProgress", \.hardwareRingSplitGapProgress, default: false),
@@ -573,6 +640,40 @@ enum SettingsPreferenceCatalog {
                            store.setPopupSection(section, enabled: enabled.contains(section))
                        }
                    })
+    }
+
+    private static var menuBarInstancesPreference: Preference {
+        let encoder = JSONEncoder()
+        // The value is compared and exported as text, so key order must be
+        // stable across processes; JSONEncoder does not promise that by default.
+        encoder.outputFormatting = [.sortedKeys]
+        let decoder = JSONDecoder()
+        func encode(_ config: MenuBarInstancesConfiguration) -> Value {
+            guard let data = try? encoder.encode(config), let text = String(data: data, encoding: .utf8) else {
+                return .string("")
+            }
+            return .string(text)
+        }
+        func decode(_ value: Value) -> MenuBarInstancesConfiguration? {
+            guard case .string(let text) = value,
+                  let data = text.data(using: .utf8),
+                  var config = try? decoder.decode(MenuBarInstancesConfiguration.self, from: data) else {
+                return nil
+            }
+            guard config.instances.count <= 20 else { return nil }
+            config = config.validated().config
+            return config
+        }
+        return Preference(
+            key: "menuBarInstances",
+            defaultValue: encode(.empty),
+            read: { encode($0.menuBarInstances) },
+            isValid: { decode($0) != nil },
+            write: { value, store in
+                guard let config = decode(value) else { return }
+                store.menuBarInstances = config
+            }
+        )
     }
 
     /// Per-ring visibility for the status-panel summary, exported so a transfer

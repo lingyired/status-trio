@@ -17,10 +17,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Metric | Count |
 |---|---|
-| `@Published` properties (settings surface) | 152 |
-| UI-bound / user-visible properties | 128 |
-| Persisted properties (UserDefaults or codec) | 144 |
-| `*DefaultsKey` storage keys | 169 |
+| `@Published` properties (settings surface) | 153 |
+| UI-bound / user-visible properties | 129 |
+| Persisted properties (UserDefaults or codec) | 145 |
+| `*DefaultsKey` storage keys | 170 |
 | Legacy-only storage keys (migration) | 25 |
 | Computed / derived properties | 50 |
 
@@ -134,6 +134,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `allowLidSleepOnBattery` | `Bool` | `init` | `allowLidSleepOnBattery` | SettingsStore.swift:642 | `publicPreference` | ✅ |
 | `appleBatteryRefreshIntervalMinutes` | `Int` | `init` | `appleBatteryRefreshIntervalMinutes` | SettingsStore.swift:1151 | `publicPreference` | ✅ |
 | `autoDisableLidSleepOnLowBattery` | `Bool` | `init` | `autoDisableLidSleepOnLowBattery` | SettingsStore.swift:646 | `publicPreference` | ✅ |
+| `turnsOffBuiltinDisplayOnLidClose` | `Bool` | `true` | `turnsOffBuiltinDisplayOnLidClose` | SettingsStore.swift:775 | `publicPreference`（系统副作用，不进入导出/导入） | ✅ |
 | `autoEnablesLowPowerMode` | `Bool` | `init` | `autoEnablesLowPowerMode` | SettingsStore.swift:1120 | `publicPreference` | ✅ |
 | `autoLowPowerThreshold` | `Double` | `init` | `autoLowPowerThreshold` | SettingsStore.swift:862 | `publicPreference` | ✅ |
 | `batteryBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `batteryBottomIndicatorStyle` | SettingsStore.swift:1658 | `publicPreference` | ✅ |
@@ -156,20 +157,29 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `showsAppleDevicesAndBattery` | `Bool` | `init` | `showsAppleDevicesAndBattery` | SettingsStore.swift:1138 | `publicPreference` | ✅ |
 | `showsBatteryPowerFlow` | `Bool` | `init` | `showsBatteryPowerFlow` | SettingsStore.swift:622 | `publicPreference` | ✅ |
 | `showsBatteryPowerInfoBar` | `Bool` | `init` | `showsBatteryPowerInfoBar` | SettingsStore.swift:627 | `publicPreference` | ✅ |
+| `showsBatteryPowerModeButtons` | `Bool` | `init` | `showsBatteryPowerModeButtons` | SettingsStore.swift:812 | `publicPreference` | ✅ |
 | `showsBluetoothBatteryLevels` | `Bool` | `init` | `showsBluetoothBatteryLevels` | SettingsStore.swift:1070 | `publicPreference` | ✅ |
 | `showsBluetoothPowerControl` | `Bool` | `init` | `showsBluetoothPowerControl` | SettingsStore.swift:1097 | `publicPreference` | ✅ |
 | `showsChargeToFullNowButton` | `Bool` | `init` | `showsChargeToFullNowButton` | SettingsStore.swift:671 | `publicPreference` | ✅ |
 | `showsChargingBoltHeartbeat` | `Bool` | `init` | `showsChargingBoltHeartbeat` | SettingsStore.swift:724 | `publicPreference` | ✅ |
 | `showsDockChargingEffect` | `Bool` | `init` | `showsDockChargingEffect` | SettingsStore.swift:702 | `publicPreference` | ✅ |
+| `quickActionIDs` | `[QuickActionID]` | `QuickActionID.defaultOrder` | `quickActionIDs` | SettingsStore.swift | `publicPreference`（面板布局，不进入导出/导入） | ✅ |
 | `showsHighEnergyApps` | `Bool` | `init` | `showsHighEnergyApps` | SettingsStore.swift:630 | `publicPreference` | ✅ |
-| `showsKeepScreenButton` | `Bool` | `init` | `showsKeepScreenButton` | SettingsStore.swift:634 | `publicPreference` | ✅ |
-| `showsLidSleepButton` | `Bool` | `init` | `showsLidSleepButton` | SettingsStore.swift:638 | `publicPreference` | ✅ |
+| `showsKeepScreenButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsKeepSystemButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsLidSleepButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
+| `showsKeepScreenButton`（旧键） | `Bool` | — | `showsKeepScreenButton` | SettingsStore.swift init | `legacyPreference`（仅作为 #395 迁移输入，不再写入） | — |
+| `showsLidSleepButton`（旧键） | `Bool` | — | `showsLidSleepButton` | SettingsStore.swift init | `legacyPreference`（仅作为 #395 迁移输入，不再写入） | — |
 | `showsMenuBarChargingEffect` | `Bool` | `init` | `showsMenuBarChargingEffect` | SettingsStore.swift:690 | `publicPreference` | ✅ |
 | `showsMobileDeviceBatteryLevels` | `Bool` | `init` | `showsMobileDeviceBatteryLevels` | SettingsStore.swift:1171 | `publicPreference` | — |
 | `showsNearbyBluetoothBatteryDevices` | `Bool` | `init` | `showsNearbyBluetoothBatteryDevices` | SettingsStore.swift:1129 | `publicPreference` | — |
 | `showsWiFiPowerControl` | `Bool` | `init` | `showsWiFiPowerControl` | SettingsStore.swift:1081 | `publicPreference` | ✅ |
 | `simulatesNoBattery` | `Bool` | `init` | `simulatesNoBattery` | SettingsStore.swift:797 | `publicPreference` | ✅ |
 | `usesBatteryStatusColors` | `Bool` | `init` | `usesBatteryStatusColors` | SettingsStore.swift:777 | `publicPreference` | ✅ |
+
+> `quickActionConfigurationVersion`（`quickActionConfigurationVersion`）记录 #395
+> 的快捷操作迁移版本，属于内部迁移状态（`internalState`），不是用户可见设置，
+> 也不进入导出/导入。
 
 ## Hardware Monitor / 硬件监控
 
@@ -182,15 +192,29 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `hardwareHistoryWindowMinutes` | `Int` | `SettingsStore.defaultHardwareHistoryWindowMinutes` | `hardwareHistoryWindowMinutes` | SettingsStore.swift:1395 | `publicPreference` | ✅ |
 | `hardwareMonitorMetricColors` | `[HardwareMonitorMetric: IconRGBA]` | `[:]` | `hardwareMonitorMetricColorsV1` | SettingsStore.swift:1320 | `publicPreference` | ✅ |
 | `hardwareMonitorMetricOrder` | `[HardwareMonitorMetric]` | `init` | `hardwareMonitorMetricOrder` | SettingsStore.swift:1943 | `publicPreference` | — |
-| `hardwareCPUUsageRefreshSeconds` | `Int` | `HardwareRefreshGroup.cpuUsage.defaultSeconds` | `hardwareCPUUsageRefreshSeconds` | SettingsStore.swift:1414 | `publicPreference` | ✅ |
-| `hardwareGPUUsageRefreshSeconds` | `Int` | `HardwareRefreshGroup.gpuUsage.defaultSeconds` | `hardwareGPUUsageRefreshSeconds` | SettingsStore.swift:1424 | `publicPreference` | ✅ |
-| `hardwareMemoryRefreshSeconds` | `Int` | `HardwareRefreshGroup.memory.defaultSeconds` | `hardwareMemoryRefreshSeconds` | SettingsStore.swift:1434 | `publicPreference` | ✅ |
-| `hardwareNetworkRefreshSeconds` | `Int` | `HardwareRefreshGroup.network.defaultSeconds` | `hardwareNetworkRefreshSeconds` | SettingsStore.swift:1444 | `publicPreference` | ✅ |
-| `hardwareTemperatureRefreshSeconds` | `Int` | `HardwareRefreshGroup.temperature.defaultSeconds` | `hardwareTemperatureRefreshSeconds` | SettingsStore.swift:1454 | `publicPreference` | ✅ |
-| `hardwareDiskRefreshSeconds` | `Int` | `HardwareRefreshGroup.disk.defaultSeconds` | `hardwareDiskRefreshSeconds` | SettingsStore.swift:1464 | `publicPreference` | ✅ |
+| `hardwareCPUUsageForegroundRefreshSeconds` | `Int` | `2` | `hardwareCPUUsageForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareCPUUsageBackgroundRefreshSeconds` | `Int` | `2` | `hardwareCPUUsageBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareCPUFrequencyForegroundRefreshSeconds` | `Int` | `5` | `hardwareCPUFrequencyForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareCPUFrequencyBackgroundRefreshSeconds` | `Int` | `5` | `hardwareCPUFrequencyBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareGPUUsageForegroundRefreshSeconds` | `Int` | `2` | `hardwareGPUUsageForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareGPUUsageBackgroundRefreshSeconds` | `Int` | `2` | `hardwareGPUUsageBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareMemoryForegroundRefreshSeconds` | `Int` | `2` | `hardwareMemoryForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareMemoryBackgroundRefreshSeconds` | `Int` | `2` | `hardwareMemoryBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareNetworkForegroundRefreshSeconds` | `Int` | `1` | `hardwareNetworkForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareNetworkBackgroundRefreshSeconds` | `Int` | `1` | `hardwareNetworkBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareDiskForegroundRefreshSeconds` | `Int` | `1` | `hardwareDiskForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareDiskBackgroundRefreshSeconds` | `Int` | `1` | `hardwareDiskBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareDiskCapacityForegroundRefreshSeconds` | `Int` | `15` | `hardwareDiskCapacityForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareDiskCapacityBackgroundRefreshSeconds` | `Int` | `15` | `hardwareDiskCapacityBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareTemperatureForegroundRefreshSeconds` | `Int` | `4` | `hardwareTemperatureForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareTemperatureBackgroundRefreshSeconds` | `Int` | `4` | `hardwareTemperatureBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareFanForegroundRefreshSeconds` | `Int` | `4` | `hardwareFanForegroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| `hardwareFanBackgroundRefreshSeconds` | `Int` | `4` | `hardwareFanBackgroundRefreshSeconds` | SettingsStore.swift | `publicPreference` | ✅ |
+| legacy single keys | `Int` | foreground alias | `hardware<Collector>RefreshSeconds` | SettingsStore.swift | `legacyPreference` | — |
 | `hardwareTopAppsRefreshSeconds` | `Int` | `SettingsStore.defaultHardwareTopAppsRefreshSeconds` | `hardwareTopAppsRefreshSeconds` | SettingsStore.swift:1476 | `publicPreference` | ✅ |
 | `hardwareSSDIncludeExternalInPercent` | `Bool` | `false` | `hardwareSSDIncludeExternalInPercentV1` | SettingsStore.swift:1480 | `publicPreference` | ✅ |
 | `metricBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `metricBottomIndicatorStyle` | SettingsStore.swift:1642 | `publicPreference` | ✅ |
+| `hardwareSpeedUnitStyle` | `SpeedUnitStyle` | `.standard` | `hardwareSpeedUnitStyleV1` | SettingsStore.swift | `publicPreference` | ✅ |
 | `refreshIntervalSeconds` | `Double` | `init` | `statusRefreshIntervalSeconds` | SettingsStore.swift:1687 | `publicPreference` | — |
 | `showsHardwareSummaryRow` | `Bool` | `true` | `showsHardwareSummaryRow` | SettingsStore.swift:1415 | `publicPreference` | ✅ |
 | `showsHardwareTopApps` | `Bool` | `true` | `showsHardwareTopApps` | SettingsStore.swift:1422 | `publicPreference` | ✅ |
@@ -333,4 +357,50 @@ These keys are still read for migration/data continuity but are **not** the auth
 - `Sources/StatusTrioCore/Settings/SettingsTransferDocument.swift`
 - `Sources/StatusTrioCore/Settings/SettingsTransferSession.swift`
 - `Sources/StatusTrioCore/Settings/SettingsTransferValue.swift`
+
+
+## Menu Bar Instances (2026-11-27)
+
+| Setting | Storage key | Type | Semantic id | Transfer | Notes |
+|---|---|---|---|---|---|
+| `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | `menubar.instances` | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). |
+
+## Data collection cadence page (2026-11-29, dual cadence 2026-11-30)
+
+Settings → 采集频率 owns every cadence. The 12 collectors are declared by
+`CollectionCollector`; each of the eight hardware collectors stores a
+foreground/background pair:
+
+- `hardware<Collector>ForegroundRefreshSeconds`
+- `hardware<Collector>BackgroundRefreshSeconds`
+
+The old single keys (`hardwareCPUUsageRefreshSeconds`, …) remain as
+compatibility accessors for the foreground value and are copied to both
+channels on first launch. CPU frequency and disk capacity keep their later
+standalone defaults instead of inheriting the legacy panel interval.
+
+Foreground demand comes from the visible panel/detail page; background demand
+comes from menu bar, app icon, Dock and background history. The sampler uses one
+target at a time, and `min(foreground, background)` while both demand classes
+are active. The same page also exposes the existing system-status pair
+(`refreshIntervalOnBatterySeconds` / `refreshIntervalOnPowerSeconds`), the
+top-apps preference (`hardwareTopAppsRefreshSeconds`), and the app-energy
+background interval (`highEnergyAppsRefreshIntervalSeconds`). Battery details
+stay on demand and show their fixed cadence.
+
+The preset row is derived, not stored: it matches every hardware pair plus the
+four single cadences, and falls back to “自定义” after any single edit.
+`SettingsPreferenceCatalog` exports the 16 new pair keys; the eight legacy keys
+remain for compatibility with older transfer documents. It never exports the
+derived preset name.
+
+Hardware menus use each collector's own range: CPU usage 1–20 s (default 2 s,
+manual 1 s allowed), CPU frequency/GPU/memory 2–20 s, network/disk 1–20 s,
+disk capacity 10–300 s, temperature 4–20 s. System status is 5–60 s, top apps
+1–20 s, app energy 10–60 s. The history window is a 1–5 minute menu. Values clamp to
+their range instead of snapping to an old option list.
+
+`hardwareUIRefreshIntervalSeconds` (1–5 s, default 1 s) throttles only UI
+publication: panel, menu bar and Dock redraw at most once per interval, while
+`HardwareMetricsService` keeps every sample for history and freshness.
 

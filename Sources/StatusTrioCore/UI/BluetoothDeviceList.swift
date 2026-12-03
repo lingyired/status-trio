@@ -12,6 +12,10 @@ struct BluetoothDeviceList: View {
     @Environment(\.statusPanelManagesScrolling) private var statusPanelManagesScrolling
     let devices: [BluetoothDevice]
     let batteryLevels: [String: BluetoothBatteryLevel]
+    /// The map the row order was decided with. Ranking by "has a battery reading"
+    /// against the live map would move a row the moment its level lands; the
+    /// panel passes the map it opened with so rows stay where they are.
+    var orderingBatteryLevels: [String: BluetoothBatteryLevel]?
     var nearbyReadingsByID: [UUID: NearbyBluetoothBatteryDevice] = [:]
     var mobileMetadataByDeviceID: [String: MobileBatterySnapshot] = [:]
     var nearbyRows: [NearbyBLEPanelRow] = []
@@ -64,8 +68,9 @@ struct BluetoothDeviceList: View {
     }
 
     private var displayRows: [BluetoothDisplayRow] {
+        let rankingLevels = orderingBatteryLevels ?? batteryLevels
         let orderingLevels = BluetoothDeviceListPresentation.includingRowBatteryLevels(
-            batteryLevels,
+            rankingLevels,
             nearbyRows: nearbyRows,
             appleRows: appleRows
         )

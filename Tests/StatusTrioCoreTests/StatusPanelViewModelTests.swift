@@ -1030,6 +1030,58 @@ struct DetailEntryToggleDismissTests {
         #expect(panel.route == .hardwareDetail(.memory))
     }
 
+    @Test func instanceBatteryDeepLinkDoesNotToggleBackToSummaryOnReopen() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.battery, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showBatteryPage(fromMenuBarInstance: true)
+        #expect(panel.route == .battery)
+        panel.showBatteryPage(fromMenuBarInstance: true)
+        #expect(panel.route == .battery)
+    }
+
+    @Test func instanceDetailDeepLinkDoesNotToggleBackToSummaryOnReopen() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.memory))
+        // Reopening the same instance while the retained route is still memory
+        // must not take the summary card's close-on-second-click path.
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.memory))
+    }
+
+    @Test func instanceDetailOnlyModeHidesSummaryAndForcesInline() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory)
+        panel.setDetailPresentation(.alongside)
+        #expect(panel.isSummaryVisible)
+
+        panel.setInstanceDetailOnly(true)
+        #expect(panel.detailPresentation == .inline)
+        #expect(!panel.isSummaryVisible)
+        #expect(panel.route == .hardwareDetail(.memory))
+    }
+
+    @Test func menuBarInstanceDeepLinkOpensHardwareDetailWhenSectionIsHidden() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: false)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+    }
+
     @Test func clickingOpenBatteryEntryAgainClosesDetailToSummary() {
         let fixture = PanelStoreFixture()
         let panel = fixture.makePanel()
@@ -1065,6 +1117,54 @@ struct DetailEntryToggleDismissTests {
         #expect(panel.route == .inputSource)
         panel.showInputSourcePage()
         #expect(panel.route == .summary)
+    }
+}
+
+/// A menu-bar instance's click action is a deep link: it may open a detail page
+/// even when that module is hidden in the summary. Once open, the popover's
+/// data refreshes must not collapse it back to the main page.
+@MainActor
+struct InstanceDeepLinkRouteAvailabilityTests {
+    @Test func instanceHardwareDeepLinkSurvivesSnapshotRefreshWhenModuleHidden() {
+        let fixture = PanelStoreFixture()
+        #expect(!fixture.settings.visiblePopupSections.contains(.hardwareMonitor))
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer {
+            fixture.store.setPopoverVisible(false)
+            panel.stop()
+            fixture.store.stop()
+        }
+
+        panel.setInstanceDetailOnly(true)
+        panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+
+        // Presenting the popover publishes a fresh snapshot; that refresh
+        // re-checks the open route against the visible summary sections.
+        fixture.store.setPopoverVisible(true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+    }
+
+    @Test func instanceWiFiDeepLinkSurvivesSnapshotRefreshWhenNetworkModuleHidden() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.network, enabled: false)
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer {
+            fixture.store.setPopoverVisible(false)
+            panel.stop()
+            fixture.store.stop()
+        }
+
+        panel.setInstanceDetailOnly(true)
+        panel.showWiFiPage(showsDetailsInitially: false, fromMenuBarInstance: true)
+        #expect(panel.route == .wifi)
+
+        fixture.store.setPopoverVisible(true)
+        #expect(panel.route == .wifi)
     }
 }
 

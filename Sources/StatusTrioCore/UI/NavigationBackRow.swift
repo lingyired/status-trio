@@ -6,10 +6,21 @@ private struct StatusPanelDetailHostKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct StatusPanelInstanceDetailOnlyKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     var statusPanelDetailHost: Bool {
         get { self[StatusPanelDetailHostKey.self] }
         set { self[StatusPanelDetailHostKey.self] = newValue }
+    }
+
+    /// True when the primary popover was opened directly from a menu-bar
+    /// instance and has no summary page behind the detail.
+    var statusPanelInstanceDetailOnly: Bool {
+        get { self[StatusPanelInstanceDetailOnlyKey.self] }
+        set { self[StatusPanelInstanceDetailOnlyKey.self] = newValue }
     }
 }
 
@@ -23,6 +34,7 @@ extension EnvironmentValues {
 struct NavigationBackRow<Trailing: View>: View {
     @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @Environment(\.statusPanelDetailHost) private var isDetailHost
+    @Environment(\.statusPanelInstanceDetailOnly) private var isInstanceDetailOnly
     @EnvironmentObject private var localization: Localization
     let accessibilityLabel: String
     let title: String
@@ -40,10 +52,11 @@ struct NavigationBackRow<Trailing: View>: View {
     }
 
     var body: some View {
+        let closes = isDetailHost || isInstanceDetailOnly
         HStack(alignment: .center, spacing: 8) {
             Button(action: action) {
                 HStack(alignment: .center, spacing: 8) {
-                    PanelActionGlyph(systemName: isDetailHost ? "xmark" : "chevron.backward", size: isDetailHost ? 24 : 32)
+                    PanelActionGlyph(systemName: closes ? "xmark" : "chevron.backward", size: closes ? 24 : 32)
                     Text(title)
                         .font(.headline.weight(panelBoldText ? .semibold : .regular))
                     Spacer(minLength: 0)
@@ -52,7 +65,7 @@ struct NavigationBackRow<Trailing: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isDetailHost ? localization.string(.commonCloseDetail) : accessibilityLabel)
+            .accessibilityLabel(closes ? localization.string(.commonCloseDetail) : accessibilityLabel)
 
             trailing
         }

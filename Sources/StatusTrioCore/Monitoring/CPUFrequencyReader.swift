@@ -58,14 +58,31 @@ final class CPUFrequencyReader: @unchecked Sendable {
     /// Minimum spacing between two residency samples used for one average.
     static let minimumSampleInterval: TimeInterval = 2.0
 
+    /// A raw `voltage-states` frequency at or above this value is encoded in Hz
+    /// (M1–M3); smaller values are encoded in kHz (M4 and later). Real cores run
+    /// at 0.5–6 GHz, so the two encodings never overlap this threshold.
+    static let hertzEncodingThreshold: UInt32 = 100_000_000
+
+    /// Plausible bounds for one decoded DVFS step, in MHz. The lower bound
+    /// rejects the zero terminator some accelerator tables start with, and the
+    /// upper bound rejects an implausible unit.
+    static let plausibleFrequencyMHz: ClosedRange<Int32> = 500...20_000
+
+    /// The CPU cluster tables only. `voltage-states*-sram` also describes the
+    /// GPU and other accelerators: every CPU cluster shipped so far peaks above
+    /// 2 GHz, while those peers stay below it.
+    static let minimumClusterPeakMHz: Int32 = 2_000
+
     private var channels: CFMutableDictionary?
     private var subscription: CFTypeRef?
     private var previousSample: CFDictionary?
     private var previousAt: Date?
     private var lastReading: CPUFrequencyReading?
     private var frequencyTablesLoaded = false
-    private var efficiencyFrequencies: [Int32] = []
-    private var performanceFrequencies: [Int32] = []
+    /// Distinct CPU cluster DVFS tables in MHz, ascending by peak. The M5 family
+    /// renumbered Apple's `voltage-states` tables, so this list is discovered
+    /// from the registry rather than hardcoding table 1 and table 5.
+    private var frequencyTables: [[Int32]] = []
     private var setupFailed = false
 
     /// Releases every CoreFoundation object. Idempotent; called on sleep/teardown
@@ -77,8 +94,7 @@ final class CPUFrequencyReader: @unchecked Sendable {
         previousAt = nil
         lastReading = nil
         frequencyTablesLoaded = false
-        efficiencyFrequencies = []
-        performanceFrequencies = []
+        frequencyTables = []
         setupFailed = false
     }
 
@@ -159,41 +175,168 @@ final class CPUFrequencyReader: @unchecked Sendable {
         return CFDictionaryCreateMutableCopy(kCFAllocatorDefault, size, merged)
     }
 
-    private func makeReading(from delta: CFDictionary, at date: Date) -> CPUFrequencyReading {
-        var efficiency: Double?
-        var performance: Double?
-        let superFrequency: Double? = nil
+    private struct ClusterChannel {
+        let name: String
+        let channel: CFDictionary
+        let activeStateCount: Int
+    }
+
+    enum CPUClusterRole: Equatable {
+        case efficiency
+        case performance
+        case superCluster
+    }
+
+    /// Classifies one IOReport CPU cluster channel. On M1–M4 and the base M5,
+    /// `PCPU*` is the top (performance) cluster. On the M5 Pro/Max and M6,
+    /// `MCPU*` is the performance tier and `PCPU*` is the super tier; M6 adds an
+    /// `ECPU*` efficiency tier. Multi-die chips prefix every channel with
+    /// `DIE_<n>_`, and chips with more than one cluster of a type number the
+    /// clusters, so the match is by substring, not equality.
+    static func clusterRole(forChannelName name: String, hasMidCluster: Bool) -> CPUClusterRole? {
+        let name = stripDiePrefix(name.uppercased())
+        if name.contains("ECPU") { return .efficiency }
+        if name.contains("MCPU") { return .performance }
+        if name.contains("PCPU") { return hasMidCluster ? .superCluster : .performance }
+        if name.contains("SCPU") { return .superCluster }
+        return nil
+    }
+
+    /// Strips the `DIE_<n>_` prefix that multi-die packages put on every channel.
+    private static func stripDiePrefix(_ name: String) -> String {
+        guard name.hasPrefix("DIE_") else { return name }
+        let rest = name.dropFirst(4)
+        let digits = rest.prefix { $0.isASCII && $0.isNumber }
+        guard !digits.isEmpty else { return name }
+        return String(rest.dropFirst(digits.count).drop(while: { $0 == "_" }))
+    }
+
+    /// Every CPU cluster channel in the delta: one per cluster, including the
+    /// second cluster of a core type and the per-die channels of an Ultra chip.
+    private static func clusterChannels(in delta: CFDictionary) -> [ClusterChannel] {
         let dictionary = delta as NSDictionary
-        if let list = dictionary["IOReportChannels"] as? NSArray {
-            let array = list as CFArray
-            for index in 0..<CFArrayGetCount(array) {
-                let channel = unsafeBitCast(CFArrayGetValueAtIndex(array, index), to: CFDictionary.self)
-                let group = IOReportChannelGetGroup(channel)?.takeUnretainedValue() as String? ?? ""
-                let subgroup = IOReportChannelGetSubGroup(channel)?.takeUnretainedValue() as String? ?? ""
-                guard group == "CPU Stats", subgroup.contains("Complex") else { continue }
-                let name = IOReportChannelGetChannelName(channel)?.takeUnretainedValue() as String? ?? ""
-                switch name {
-                case "ECPU":
-                    efficiency = Self.averageFrequency(channel: channel, table: efficiencyFrequencies)
-                case "PCPU":
-                    if performance == nil {
-                        performance = Self.averageFrequency(channel: channel, table: performanceFrequencies)
-                    }
-                default:
-                    continue
-                }
-            }
+        guard let list = dictionary["IOReportChannels"] as? NSArray else { return [] }
+        let array = list as CFArray
+        var seen: Set<String> = []
+        var clusters: [ClusterChannel] = []
+        for index in 0..<CFArrayGetCount(array) {
+            let channel = unsafeBitCast(CFArrayGetValueAtIndex(array, index), to: CFDictionary.self)
+            let group = IOReportChannelGetGroup(channel)?.takeUnretainedValue() as String? ?? ""
+            let subgroup = IOReportChannelGetSubGroup(channel)?.takeUnretainedValue() as String? ?? ""
+            guard group == "CPU Stats", subgroup.contains("Complex") else { continue }
+            let name = IOReportChannelGetChannelName(channel)?.takeUnretainedValue() as String? ?? ""
+            let upper = name.uppercased()
+            guard !name.isEmpty, !seen.contains(name), !upper.contains("IDLE") else { continue }
+            // Recognition only; the final PCPU role depends on whether the sample
+            // also carries MCPU channels, which is resolved after collecting all.
+            guard clusterRole(forChannelName: name, hasMidCluster: false) != nil else { continue }
+            guard let activeStateCount = activeStateCount(of: channel) else { continue }
+            seen.insert(name)
+            clusters.append(ClusterChannel(name: name,
+                                           channel: channel,
+                                           activeStateCount: activeStateCount))
         }
+        return clusters
+    }
+
+    private func makeReading(from delta: CFDictionary, at date: Date) -> CPUFrequencyReading {
+        let clusters = Self.clusterChannels(in: delta)
+        let hasMidCluster = clusters.contains {
+            Self.stripDiePrefix($0.name.uppercased()).contains("MCPU")
+        }
+        var grouped: [CPUClusterRole: [ClusterChannel]] = [:]
+        for cluster in clusters {
+            guard let role = Self.clusterRole(forChannelName: cluster.name,
+                                              hasMidCluster: hasMidCluster) else { continue }
+            grouped[role, default: []].append(cluster)
+        }
+        let efficiency = Self.averageFrequency(for: grouped[.efficiency] ?? [],
+                                               tables: frequencyTables,
+                                               preferHighestPeak: false)
+        // The super and performance tiers of an M5 Pro/Max or M6 can publish the
+        // same number of DVFS steps, so resolve the super table first and keep
+        // it away from the performance lookup; otherwise performance would take
+        // the faster super table.
+        let superTable = Self.resolvedTable(for: grouped[.superCluster] ?? [],
+                                            tables: frequencyTables,
+                                            preferHighestPeak: true)
+        let performanceTables = Self.removing(superTable, from: frequencyTables)
+        let performance = Self.averageFrequency(for: grouped[.performance] ?? [],
+                                                tables: performanceTables,
+                                                preferHighestPeak: true)
+        let superFrequency = Self.averageFrequency(for: grouped[.superCluster] ?? [],
+                                                   tables: frequencyTables,
+                                                   preferHighestPeak: true)
         return CPUFrequencyReading(efficiencyGHz: efficiency,
                                    performanceGHz: performance,
                                    superGHz: superFrequency,
                                    sampledAt: date)
     }
 
-    /// Residency-weighted average frequency (GHz) for one channel. Mirrors the
-    /// Stats SystemKit approach: skip leading IDLE/DOWN/OFF states, then require
-    /// the remaining state count to match the DVFS table exactly.
-    static func averageFrequency(channel: CFDictionary, table: [Int32]) -> Double? {
+    private static func resolvedTable(for clusters: [ClusterChannel],
+                                      tables: [[Int32]],
+                                      preferHighestPeak: Bool) -> [Int32]? {
+        for cluster in clusters {
+            if let table = table(forActiveStateCount: cluster.activeStateCount,
+                                 tables: tables,
+                                 preferHighestPeak: preferHighestPeak) {
+                return table
+            }
+        }
+        return nil
+    }
+
+    static func removing(_ table: [Int32]?, from tables: [[Int32]]) -> [[Int32]] {
+        guard let table else { return tables }
+        return tables.filter { $0 != table }
+    }
+
+    /// Residency-weighted average frequency (GHz) across the clusters of one
+    /// core type. Chips such as the M3 Pro/Max/Ultra and the M5 Max expose more
+    /// than one performance cluster (and Ultra chips one per die); Stats
+    /// averages every matching channel, and so do we.
+    private static func averageFrequency(for clusters: [ClusterChannel],
+                                         tables: [[Int32]],
+                                         preferHighestPeak: Bool) -> Double? {
+        let frequencies = clusters.compactMap { cluster -> Double? in
+            guard let table = table(forActiveStateCount: cluster.activeStateCount,
+                                    tables: tables,
+                                    preferHighestPeak: preferHighestPeak) else { return nil }
+            return averageFrequency(channel: cluster.channel, table: table)
+        }
+        guard !frequencies.isEmpty else { return nil }
+        return frequencies.reduce(0, +) / Double(frequencies.count)
+    }
+
+    /// Picks the cluster table whose step count matches the channel's active
+    /// state count. The efficiency cluster is the lowest-peaking match; a
+    /// performance or super cluster is the highest-peaking one.
+    static func table(forActiveStateCount count: Int,
+                      tables: [[Int32]],
+                      preferHighestPeak: Bool) -> [Int32]? {
+        let matches = tables.filter { $0.count == count }
+        guard !matches.isEmpty else { return nil }
+        return preferHighestPeak
+            ? matches.max { ($0.max() ?? 0) < ($1.max() ?? 0) }
+            : matches.min { ($0.max() ?? 0) < ($1.max() ?? 0) }
+    }
+
+    /// Number of DVFS states after the leading idle/power-gated states.
+    private static func activeStateCount(of channel: CFDictionary) -> Int? {
+        let count = Int(IOReportStateGetCount(channel))
+        guard count > 0 else { return nil }
+        for index in 0..<count {
+            let name = IOReportStateGetNameForIndex(channel, Int32(index))?
+                .takeUnretainedValue() as String? ?? ""
+            let upper = name.uppercased()
+            if upper != "IDLE" && upper != "DOWN" && upper != "OFF" {
+                return count - index
+            }
+        }
+        return nil
+    }
+
+    private static func averageFrequency(channel: CFDictionary, table: [Int32]) -> Double? {
         guard !table.isEmpty else { return nil }
         let count = Int(IOReportStateGetCount(channel))
         guard count > 0 else { return nil }
@@ -226,42 +369,78 @@ final class CPUFrequencyReader: @unchecked Sendable {
     private func loadFrequencyTablesIfNeeded() {
         guard !frequencyTablesLoaded else { return }
         frequencyTablesLoaded = true
-        var iterator = io_iterator_t(0)
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceNameMatching("pmgr"), &iterator) == KERN_SUCCESS else {
-            return
-        }
-        defer { IOObjectRelease(iterator) }
-        var service = io_iterator_t(0)
-        while true {
-            service = IOIteratorNext(iterator)
-            guard service != 0 else { break }
-            var unmanaged: Unmanaged<CFMutableDictionary>?
-            defer { IOObjectRelease(service) }
-            guard IORegistryEntryCreateCFProperties(service, &unmanaged, kCFAllocatorDefault, 0) == KERN_SUCCESS,
-                  let props = unmanaged?.takeRetainedValue() as? [String: Any] else { continue }
-            if efficiencyFrequencies.isEmpty, let data = props["voltage-states1-sram"] as? Data {
-                efficiencyFrequencies = Self.decodeFrequencyTable(data)
-            }
-            if performanceFrequencies.isEmpty, let data = props["voltage-states5-sram"] as? Data {
-                performanceFrequencies = Self.decodeFrequencyTable(data)
-            }
-        }
+        frequencyTables = Self.clusterTables(from: Self.voltageStateTables())
     }
 
-    /// Decodes a `voltage-states` blob. Pre-M4 entries are 8 bytes: a little
-    /// endian UInt32 frequency in Hz followed by a UInt32 voltage. A blob whose
-    /// length is not a multiple of 8 is left empty (newer layout), so frequency
-    /// shows unavailable rather than wrong numbers.
-    static func decodeFrequencyTable(_ data: Data) -> [Int32] {
-        let bytes = [UInt8](data)
-        guard !bytes.isEmpty, bytes.count % 8 == 0 else { return [] }
-        var frequencies: [Int32] = []
-        var offset = 0
-        while offset + 8 <= bytes.count {
-            let hz = bytes[offset..<(offset + 4)].withUnsafeBytes { $0.load(as: UInt32.self) }
-            frequencies.append(Int32(Double(hz) / 1_000_000))
-            offset += 8
+    /// Every `voltage-states<N>-sram` blob on the power manager. Apple
+    /// renumbered these tables on the M5 family, so they are discovered by name
+    /// instead of assuming that table 1 and table 5 are the CPU clusters.
+    /// Accelerator tables are filtered out by `clusterTables(from:)`.
+    private static func voltageStateTables() -> [[Int32]] {
+        var decoded: [[Int32]] = []
+        // M6-family chips reportedly split the power manager across a child node.
+        for serviceName in ["pmgr", "pmgr-child"] {
+            var iterator = io_iterator_t(0)
+            guard IOServiceGetMatchingServices(kIOMainPortDefault,
+                                               IOServiceNameMatching(serviceName),
+                                               &iterator) == KERN_SUCCESS else { continue }
+            defer { IOObjectRelease(iterator) }
+            var service = io_iterator_t(0)
+            while true {
+                service = IOIteratorNext(iterator)
+                guard service != 0 else { break }
+                defer { IOObjectRelease(service) }
+                var unmanaged: Unmanaged<CFMutableDictionary>?
+                guard IORegistryEntryCreateCFProperties(service, &unmanaged, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+                      let properties = unmanaged?.takeRetainedValue() as? [String: Any] else { continue }
+                for (key, value) in properties {
+                    guard key.hasPrefix("voltage-states"), key.hasSuffix("-sram"),
+                          let data = value as? Data,
+                          let table = decodeFrequencyTable(data) else { continue }
+                    decoded.append(table)
+                }
+            }
         }
-        return frequencies
+        return decoded
+    }
+
+    /// Keeps distinct CPU cluster tables, ascending by peak. Different clusters
+    /// of the same core type publish identical tables, so duplicates collapse;
+    /// the GPU shares the `voltage-states` naming but peaks well below 2 GHz.
+    static func clusterTables(from decoded: [[Int32]]) -> [[Int32]] {
+        var tables: [[Int32]] = []
+        for table in decoded {
+            guard let peak = table.max(), peak >= minimumClusterPeakMHz else { continue }
+            guard !tables.contains(table) else { continue }
+            tables.append(table)
+        }
+        return tables.sorted { ($0.max() ?? 0) < ($1.max() ?? 0) }
+    }
+
+    /// Decodes a `voltage-states` blob. Every entry is 8 bytes: a little-endian
+    /// UInt32 frequency followed by a UInt32 voltage. Apple encoded the
+    /// frequency in Hz through the M3 and in kHz from the M4 on, so the unit is
+    /// inferred per value by magnitude rather than by chip generation.
+    ///
+    /// A blob with a different layout, a zero terminator, or an implausible step
+    /// is rejected as a whole so the remaining entries cannot shift out of step
+    /// with the IOReport residency list.
+    static func decodeFrequencyTable(_ data: Data) -> [Int32]? {
+        guard !data.isEmpty, data.count % 8 == 0 else { return nil }
+        var frequencies: [Int32] = []
+        frequencies.reserveCapacity(data.count / 8)
+        var rejected = false
+        data.withUnsafeBytes { raw in
+            for offset in stride(from: 0, to: raw.count, by: 8) {
+                let encoded = UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+                let megahertz = encoded >= hertzEncodingThreshold ? encoded / 1_000_000 : encoded / 1_000
+                guard plausibleFrequencyMHz.contains(Int32(megahertz)) else {
+                    rejected = true
+                    return
+                }
+                frequencies.append(Int32(megahertz))
+            }
+        }
+        return rejected ? nil : frequencies
     }
 }

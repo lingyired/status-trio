@@ -573,10 +573,10 @@ final class HardwareRingMapperTests: XCTestCase {
 
     // MARK: - Memory pressure top marker (#398)
 
-    private func pressureSnapshot(_ level: MemoryPressureLevel?) -> HardwareMetricsSnapshot {
+    private func pressureSnapshot(_ level: MemoryPressureLevel?, percent: Int? = nil) -> HardwareMetricsSnapshot {
         var snapshot = HardwareMetricsSnapshot()
         if let level {
-            snapshot.memoryPressure = MemoryPressureReading(level: level, sampledAt: now)
+            snapshot.memoryPressure = MemoryPressureReading(level: level, percent: percent, sampledAt: now)
         }
         return snapshot
     }
@@ -601,40 +601,39 @@ final class HardwareRingMapperTests: XCTestCase {
         )
     }
 
-    func testMemoryPressureTopMarkerUsesLevelGlyphAndConfiguredColor() {
+    func testMemoryPressureTopMarkerUsesPercentTextAndConfiguredColor() {
         let normal = IconRGBA(red: 0.11, green: 0.22, blue: 0.33, alpha: 1)
         let warning = IconRGBA(red: 0.44, green: 0.55, blue: 0.66, alpha: 1)
         let critical = IconRGBA(red: 0.77, green: 0.88, blue: 0.99, alpha: 1)
-        let cases: [(MemoryPressureLevel, IconRGBA)] = [
-            (.normal, normal),
-            (.warning, warning),
-            (.critical, critical),
+        let cases: [(MemoryPressureLevel, Int, IconRGBA)] = [
+            (.normal, 7, normal),
+            (.warning, 59, warning),
+            (.critical, 93, critical),
         ]
-        for (level, color) in cases {
+        for (level, percent, color) in cases {
             let state = HardwareRingMapper.resolve(
-                snapshot: pressureSnapshot(level),
+                snapshot: pressureSnapshot(level, percent: percent),
                 configuration: pressureConfig(normal: normal, warning: warning, critical: critical),
                 now: now
             )
-            guard case let .symbol(symbol)? = state.accessory,
-                  case let .symbol(name, _, _) = symbol.source else {
-                return XCTFail("expected symbol accessory for \(level)")
+            guard case let .text(text)? = state.accessory else {
+                return XCTFail("expected text accessory for \(level)")
             }
-            XCTAssertEqual(name, "circle.fill")
-            XCTAssertEqual(symbol.color, .custom(color))
+            XCTAssertEqual(text.text, "\(percent)")
+            XCTAssertEqual(text.color, .custom(color))
         }
     }
 
-    func testMemoryPressureTopMarkerUnknownAndStaleUseInactiveDash() {
+    func testMemoryPressureTopMarkerUnknownStaleOrMissingPercentUseInactiveDash() {
         var stale = HardwareMetricsSnapshot()
-        stale.memoryPressure = MemoryPressureReading(level: .critical,
+        stale.memoryPressure = MemoryPressureReading(level: .critical, percent: 93,
                                                      sampledAt: now.addingTimeInterval(-60))
-        for snapshot in [pressureSnapshot(nil), stale] {
+        for snapshot in [pressureSnapshot(nil), pressureSnapshot(.normal, percent: nil), stale] {
             let state = HardwareRingMapper.resolve(
                 snapshot: snapshot, configuration: pressureConfig(), now: now)
             guard case let .symbol(symbol)? = state.accessory,
                   case let .symbol(name, _, _) = symbol.source else {
-                return XCTFail("expected symbol accessory")
+                return XCTFail("expected inactive dash symbol")
             }
             XCTAssertEqual(name, "minus")
             XCTAssertEqual(symbol.color, .inactive)
@@ -643,25 +642,25 @@ final class HardwareRingMapperTests: XCTestCase {
 
     func testMemoryPressureTopMarkerHonoursMonochrome() {
         let state = HardwareRingMapper.resolve(
-            snapshot: pressureSnapshot(.critical),
+            snapshot: pressureSnapshot(.critical, percent: 93),
             configuration: pressureConfig(monochrome: true),
             now: now
         )
-        guard case let .symbol(symbol)? = state.accessory else {
-            return XCTFail("expected symbol accessory")
+        guard case let .text(text)? = state.accessory else {
+            return XCTFail("expected text accessory")
         }
-        XCTAssertEqual(symbol.color, .primary)
+        XCTAssertEqual(text.color, .primary)
     }
 
-    func testMemoryPressureArcMapsLevelsToFixedProgressAndColor() {
-        let cases: [(MemoryPressureLevel, Double, IconRGBA)] = [
-            (.normal, 0.5, HardwareRingColorConfiguration.defaultMemoryPressureNormalColor),
-            (.warning, 0.75, HardwareRingColorConfiguration.warningColor),
-            (.critical, 1.0, HardwareRingColorConfiguration.criticalColor),
+    func testMemoryPressureArcUsesPercentProgressAndLevelColor() {
+        let cases: [(MemoryPressureLevel, Int, Double, IconRGBA)] = [
+            (.normal, 7, 0.07, HardwareRingColorConfiguration.defaultMemoryPressureNormalColor),
+            (.warning, 59, 0.59, HardwareRingColorConfiguration.warningColor),
+            (.critical, 100, 1.0, HardwareRingColorConfiguration.criticalColor),
         ]
-        for (level, progress, color) in cases {
+        for (level, percent, progress, color) in cases {
             let state = HardwareRingMapper.resolve(
-                snapshot: pressureSnapshot(level),
+                snapshot: pressureSnapshot(level, percent: percent),
                 configuration: HardwareRingConfiguration(layout: .single, primaryMetric: .memoryPressure),
                 now: now
             )
@@ -669,20 +668,22 @@ final class HardwareRingMapperTests: XCTestCase {
             XCTAssertEqual(state.segments[0].progress, progress, accuracy: 0.0001)
             XCTAssertEqual(state.segments[0].color, .custom(color))
         }
-        let unknown = HardwareRingMapper.resolve(
-            snapshot: pressureSnapshot(nil),
-            configuration: HardwareRingConfiguration(layout: .single, primaryMetric: .memoryPressure),
-            now: now
-        )
-        XCTAssertEqual(unknown.segments[0].progress, 0)
-        XCTAssertEqual(unknown.segments[0].color, .inactive)
+        for snapshot in [pressureSnapshot(nil), pressureSnapshot(.critical, percent: nil)] {
+            let state = HardwareRingMapper.resolve(
+                snapshot: snapshot,
+                configuration: HardwareRingConfiguration(layout: .single, primaryMetric: .memoryPressure),
+                now: now
+            )
+            XCTAssertEqual(state.segments[0].progress, 0)
+            XCTAssertEqual(state.segments[0].color, .inactive)
+        }
     }
 
     func testMemoryPressureArcHonoursMonochromeAndCustomColour() {
         var colors = HardwareRingColorConfiguration(monochrome: true)
         colors.memoryPressureWarningColor = IconRGBA(red: 0.1, green: 0.2, blue: 0.3, alpha: 1)
         let mono = HardwareRingMapper.resolve(
-            snapshot: pressureSnapshot(.warning),
+            snapshot: pressureSnapshot(.warning, percent: 59),
             configuration: HardwareRingConfiguration(layout: .single, primaryMetric: .memoryPressure,
                                                      color: colors),
             now: now
@@ -691,7 +692,7 @@ final class HardwareRingMapperTests: XCTestCase {
 
         colors.monochrome = false
         let custom = HardwareRingMapper.resolve(
-            snapshot: pressureSnapshot(.warning),
+            snapshot: pressureSnapshot(.warning, percent: 59),
             configuration: HardwareRingConfiguration(layout: .single, primaryMetric: .memoryPressure,
                                                      color: colors),
             now: now
@@ -700,23 +701,24 @@ final class HardwareRingMapperTests: XCTestCase {
                        .custom(IconRGBA(red: 0.1, green: 0.2, blue: 0.3, alpha: 1)))
     }
 
-    func testMemoryPressureTopDotUsesCompactScale() {
+    func testMemoryPressureTopMarkerUsesPercentTextScale() {
         let single = HardwareRingMapper.resolve(
-            snapshot: pressureSnapshot(.normal),
+            snapshot: pressureSnapshot(.normal, percent: 7),
             configuration: pressureConfig(), now: now)
-        guard case let .symbol(singleSymbol)? = single.accessory else {
-            return XCTFail("expected symbol accessory")
+        guard case let .text(singleText)? = single.accessory else {
+            return XCTFail("expected text accessory")
         }
-        XCTAssertEqual(singleSymbol.scale, HardwareRingMapper.memoryPressureDotScale, accuracy: 0.0001)
+        XCTAssertEqual(singleText.text, "7")
+        XCTAssertEqual(singleText.scale, HardwareRingMapper.topValueTextScale(for: .percent), accuracy: 0.0001)
 
         let dual = HardwareRingMapper.resolve(
-            snapshot: pressureSnapshot(.normal),
+            snapshot: pressureSnapshot(.normal, percent: 7),
             configuration: HardwareRingConfiguration(
                 layout: .dual, primaryMetric: .memoryUsage, secondaryMetric: .memoryPressure,
                 topContent: .memoryPressure), now: now)
-        guard case let .symbol(dualSymbol)? = dual.accessory else {
-            return XCTFail("expected symbol accessory")
+        guard case let .text(dualText)? = dual.accessory else {
+            return XCTFail("expected text accessory")
         }
-        XCTAssertEqual(dualSymbol.scale, HardwareRingMapper.memoryPressureDualDotScale, accuracy: 0.0001)
+        XCTAssertEqual(dualText.text, "7")
     }
 }

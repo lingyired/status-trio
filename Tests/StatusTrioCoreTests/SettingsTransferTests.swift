@@ -28,6 +28,20 @@ struct SettingsTransferDocumentTests {
         #expect(try SettingsTransferDocument.decode(data).preferences["iconSize"] == .number(30))
     }
 
+    @Test func preservesOpaquePluginExtensions() throws {
+        let pluginValue = SettingsTransferValue.object([
+            "version": .number(1),
+            "value": .string("kept")
+        ])
+        let document = SettingsTransferDocument(
+            appVersion: "2.0.0",
+            preferences: [:],
+            pluginExtensions: ["com.example.plugin": pluginValue]
+        )
+        let decoded = try SettingsTransferDocument.decode(try document.encoded())
+        #expect(decoded.pluginExtensions?["com.example.plugin"] == pluginValue)
+    }
+
     @Test(arguments: [0, 2, 999]) func refusesUnsupportedVersions(_ version: Int) throws {
         let data = Data("{\"schemaVersion\":\(version),\"appVersion\":\"new\",\"exportedAt\":\"2026-11-11T00:00:00Z\",\"preferences\":{}}".utf8)
         #expect(throws: SettingsTransferError.unsupportedVersion(version)) {
