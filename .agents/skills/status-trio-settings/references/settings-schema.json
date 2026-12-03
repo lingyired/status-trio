@@ -4234,6 +4234,39 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "defaultValue" : "four",
+      "description" : "状态面板快捷操作网格每行显示的方块数量。4 个是默认布局；5 个时每个方块变小、行高变矮，面板总高度随之降低。",
+      "id" : "quickActions.columns",
+      "options" : [
+        {
+          "id" : "four",
+          "title" : "4 个",
+          "value" : "four"
+        },
+        {
+          "id" : "five",
+          "title" : "5 个",
+          "value" : "five"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "quickActionColumns",
+      "title" : "每行快捷操作数量",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 快捷操作 › 面板"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : false,
         "externalRead" : true,
         "externalWrite" : false,

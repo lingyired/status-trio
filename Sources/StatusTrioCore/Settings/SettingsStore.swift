@@ -142,6 +142,10 @@ final class SettingsStore: ObservableObject {
     /// once as a migration input and kept as computed bridges for the
     /// dev-profile/semantic paths.
     static let quickActionIDsDefaultsKey = "quickActionIDs"
+    /// Raw value of `QuickActionColumns`: four (shipped) or five tiles per row.
+    /// Missing or unknown values fall back to four, so a downgrade or a
+    /// corrupted default keeps the established grid.
+    static let quickActionColumnsDefaultsKey = "quickActionColumns"
     /// Records which quick-action migration ran. Version 2 introduces the full
     /// ordered list; a stored list is authoritative whatever the value is.
     static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
@@ -765,6 +769,18 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 quickActionIDs.map(\.rawValue),
                 forKey: Self.quickActionIDsDefaultsKey
+            )
+        }
+    }
+    /// How many quick-action tiles share one row in the status panel. Four is
+    /// the shipped layout; five shrinks each square (and the row) so the panel
+    /// gets a little shorter.
+    @Published var quickActionColumns: QuickActionColumns = .four {
+        didSet {
+            guard quickActionColumns != oldValue else { return }
+            defaults.set(
+                quickActionColumns.rawValue,
+                forKey: Self.quickActionColumnsDefaultsKey
             )
         }
     }
@@ -3470,6 +3486,9 @@ final class SettingsStore: ObservableObject {
         let storedQuickActionIDs = defaults.stringArray(
             forKey: Self.quickActionIDsDefaultsKey
         )
+        let storedQuickActionColumns = defaults.string(
+            forKey: Self.quickActionColumnsDefaultsKey
+        )
         // Only read to migrate a pre-#395 installation. The stored list, once
         // present, is authoritative and this value is never consulted again.
         let legacyShowsKeepScreenButton = defaults.object(
@@ -3998,6 +4017,9 @@ final class SettingsStore: ObservableObject {
         )
         self.quickActionOrder = resolvedQuickActions.order
         self.quickActionIDs = resolvedQuickActions.enabled
+        self.quickActionColumns = storedQuickActionColumns
+            .flatMap(QuickActionColumns.init(rawValue:))
+            ?? .four
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),

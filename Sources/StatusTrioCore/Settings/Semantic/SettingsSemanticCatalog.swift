@@ -743,6 +743,14 @@ enum SettingsSemanticCatalog {
             d.storageKey = "quickActionIDs"
             d.accessPolicy = describedNotWritable
         },
+        pref("quickActions.columns", "每行快捷操作数量", "battery", .enumeration, "状态面板快捷操作网格每行显示的方块数量。4 个是默认布局；5 个时每个方块变小、行高变矮，面板总高度随之降低。") { d in
+            d.uiPath = "设置 › 快捷操作 › 面板"
+            d.options = [opt("four", "4 个"), opt("five", "5 个")]
+            d.defaultValue = s("four")
+            d.storageKey = "quickActionColumns"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
         pref("keepAwake.allowLidSleepOnBattery", "使用电池时允许盒盖不睡眠", "battery", .boolean, "在电池供电时允许合盖不睡眠。具有真实系统影响。") { d in
             d.uiPath = "设置 › 快捷操作 › 电池供电"
             d.storageKey = "allowLidSleepOnBattery"

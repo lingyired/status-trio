@@ -17,10 +17,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Metric | Count |
 |---|---|
-| `@Published` properties (settings surface) | 154 |
-| UI-bound / user-visible properties | 130 |
-| Persisted properties (UserDefaults or codec) | 146 |
-| `*DefaultsKey` storage keys | 171 |
+| `@Published` properties (settings surface) | 155 |
+| UI-bound / user-visible properties | 131 |
+| Persisted properties (UserDefaults or codec) | 147 |
+| `*DefaultsKey` storage keys | 172 |
 | Legacy-only storage keys (migration) | 25 |
 | Computed / derived properties | 50 |
 
@@ -31,7 +31,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | General / 通用 | 3 |
 | Panel / 状态面板 | 13 |
 | Icon / 图标 | 39 |
-| Battery & Keep Awake / 电池与保持唤醒 | 38 |
+| Battery & Keep Awake / 电池与保持唤醒 | 39 |
 | Hardware Monitor / 硬件监控 | 13 |
 | Network / 网络 | 7 |
 | Bluetooth & AirPods / 蓝牙与 AirPods | 18 |
@@ -164,6 +164,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `showsChargingBoltHeartbeat` | `Bool` | `init` | `showsChargingBoltHeartbeat` | SettingsStore.swift:724 | `publicPreference` | ✅ |
 | `showsDockChargingEffect` | `Bool` | `init` | `showsDockChargingEffect` | SettingsStore.swift:702 | `publicPreference` | ✅ |
 | `quickActionIDs` | `[QuickActionID]` | `QuickActionID.defaultOrder` | `quickActionIDs` | SettingsStore.swift | `publicPreference`（面板布局，不进入导出/导入） | ✅ |
+| `quickActionColumns` | `QuickActionColumns` | `init` | `quickActionColumns` | SettingsStore.swift | `publicPreference`（面板网格每行 4/5 个，进入导出/导入） | ✅ |
 | `showsHighEnergyApps` | `Bool` | `init` | `showsHighEnergyApps` | SettingsStore.swift:630 | `publicPreference` | ✅ |
 | `showsKeepScreenButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
 | `showsKeepSystemButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |

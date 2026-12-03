@@ -54,6 +54,25 @@ struct QuickActionsSectionView: View {
                     set: { store.setPopupSection(.quickActions, enabled: $0) }
                 )
             )
+
+            SettingsDivider()
+
+            SettingsRow(
+                "square.grid.3x2",
+                tint: .indigo,
+                title: localization.string(.settingsQuickActionsColumns),
+                subtitle: localization.string(.settingsQuickActionsColumnsDescription)
+            ) {
+                Picker("", selection: $store.quickActionColumns) {
+                    ForEach(QuickActionColumns.allCases) { columns in
+                        Text(localization.string(columns.titleKey)).tag(columns)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 92)
+                .accessibilityIdentifier("quickActions.columns")
+            }
         }
     }
 

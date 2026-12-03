@@ -1749,3 +1749,7 @@
 "quickActions.tile.momentary" = "Нажмите для выполнения";
 "settings.battery.powerModeButtons" = "Режимы питания";
 "settings.battery.powerModeButtons.description" = "Показывает кнопки режима низкого и высокого энергопотребления рядом с батареей; скрытые остаются в быстрых действиях.";
+"settings.quickActions.columns" = "Плиток в ряду";
+"settings.quickActions.columns.description" = "Показывать четыре или пять быстрых действий в ряду. При пяти плитки меньше, а панель ниже.";
+"settings.quickActions.columns.four" = "4";
+"settings.quickActions.columns.five" = "5";

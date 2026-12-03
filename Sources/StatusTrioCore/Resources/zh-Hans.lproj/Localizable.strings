@@ -1749,3 +1749,7 @@
 "quickActions.tile.momentary" = "点按执行";
 "settings.battery.powerModeButtons" = "电量模式";
 "settings.battery.powerModeButtons.description" = "在电池行显示低电量模式和高电量模式的按钮；关闭后仍可在快捷操作里使用相同动作。";
+"settings.quickActions.columns" = "每行数量";
+"settings.quickActions.columns.description" = "一行显示 4 个或 5 个快捷操作。5 个时方块更小，面板高度也会降低。";
+"settings.quickActions.columns.four" = "4 个";
+"settings.quickActions.columns.five" = "5 个";

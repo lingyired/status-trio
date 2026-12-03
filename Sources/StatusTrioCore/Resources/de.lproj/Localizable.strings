@@ -1749,3 +1749,7 @@
 "quickActions.tile.momentary" = "Klicken zum Ausführen";
 "settings.battery.powerModeButtons" = "Energiemodi";
 "settings.battery.powerModeButtons.description" = "Zeigt Tasten für den Niedrigen und Hohen Energiemodus neben der Batterie; bei Ausblendung bleiben sie in den Schnellaktionen.";
+"settings.quickActions.columns" = "Kacheln pro Zeile";
+"settings.quickActions.columns.description" = "Zeigt vier oder fünf Schnellaktionen pro Zeile. Bei fünf wird jede Kachel kleiner und das Panel niedriger.";
+"settings.quickActions.columns.four" = "4";
+"settings.quickActions.columns.five" = "5";

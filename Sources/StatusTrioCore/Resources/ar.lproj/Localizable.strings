@@ -1749,3 +1749,7 @@
 "quickActions.tile.momentary" = "انقر للتنفيذ";
 "settings.battery.powerModeButtons" = "أوضاع الطاقة";
 "settings.battery.powerModeButtons.description" = "إظهار زرّي وضع الطاقة المنخفضة ووضع الطاقة العالية بجانب البطارية؛ عند إخفائهما يبقيان في الإجراءات السريعة.";
+"settings.quickActions.columns" = "عدد المربعات في الصف";
+"settings.quickActions.columns.description" = "اعرض أربعة أو خمسة إجراءات سريعة في الصف. الخيار خمسة يجعل كل مربع أصغر ويقلل ارتفاع اللوحة.";
+"settings.quickActions.columns.four" = "4";
+"settings.quickActions.columns.five" = "5";

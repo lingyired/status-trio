@@ -22,6 +22,18 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
+    func testQuickActionColumnsRoundTrips() {
+        withStore { source, _ in
+            source.quickActionColumns = .five
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            XCTAssertEqual(snapshot["quickActionColumns"], .string("five"))
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertEqual(target.quickActionColumns, .five)
+            }
+        }
+    }
+
     func testSnapshotUsesAnExplicitPortableAllowlist() {
         withStore { store, defaults in
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
@@ -30,6 +42,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "appIconPlacement", "dockIconBackgroundPreference", "panelBackgroundStyle",
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
+                "quickActionColumns",
                 "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",

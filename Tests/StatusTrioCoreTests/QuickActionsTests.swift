@@ -604,11 +604,12 @@ final class QuickActionPresentationTests: XCTestCase {
         ), "an emptied grid must not leave an empty panel section")
     }
 
-    func testGridLaysOutAsSquareTilesWithinThePanelWidth() throws {
-        ensureLocalization()
-        let control = makeSleepControl()
-        let view = QuickActionsCardView(
-            control: control,
+    private func makeCard(
+        columns: QuickActionColumns,
+        surface: PanelCardSurfaceStyle = .glass
+    ) -> some View {
+        QuickActionsCardView(
+            control: makeSleepControl(),
             lowPowerMode: lowPower(isOn: false),
             highPowerMode: HighPowerModeController(
                 client: QuickActionsHighPowerClient(),
@@ -621,6 +622,7 @@ final class QuickActionPresentationTests: XCTestCase {
                 launcher: QuickActionsScreenSaverLauncher()
             ),
             actions: QuickActionID.defaultOrder,
+            columns: columns,
             controlsLowPowerMode: true,
             helperIsReady: true,
             isConnectedToPower: true
@@ -628,8 +630,13 @@ final class QuickActionPresentationTests: XCTestCase {
         .padding(.horizontal, 14)
         .frame(width: 330)
         .environmentObject(localization)
-        .environment(\.panelCardSurfaceStyle, .glass)
+        .environment(\.panelCardSurfaceStyle, surface)
         .environment(\.colorScheme, .dark)
+    }
+
+    func testGridLaysOutAsSquareTilesWithinThePanelWidth() throws {
+        ensureLocalization()
+        let view = makeCard(columns: .four)
 
         let hosting = NSHostingView(rootView: view)
         hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
@@ -655,7 +662,7 @@ final class QuickActionPresentationTests: XCTestCase {
                 (ColorScheme.dark, NSAppearance.Name.darkAqua)
             ] {
                 let styled = QuickActionsCardView(
-                    control: control,
+                    control: makeSleepControl(),
                     lowPowerMode: lowPower(isOn: true),
                     highPowerMode: HighPowerModeController(
                         client: QuickActionsHighPowerClient(),
@@ -697,13 +704,52 @@ final class QuickActionPresentationTests: XCTestCase {
         }
     }
 
-    func testGridUsesThreeColumnsAtThePanelWidth() {
+    func testGridUsesFourOrFiveColumnsAtThePanelWidth() {
         // 330 pt panel minus the summary's 14 pt leading/trailing padding.
-        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 302), 4)
-        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 190), 2)
-        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 90), 1)
-        let tileWidth = QuickActionGridLayout.tileWidth(forWidth: 302)
-        XCTAssertEqual(tileWidth, (302 - 18) / 4, accuracy: 0.01)
+        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 302, columns: .four), 4)
+        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 302, columns: .five), 5)
+        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 190, columns: .four), 2)
+        XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 90, columns: .four), 1)
+        let fourWidth = QuickActionGridLayout.tileWidth(forWidth: 302, columns: .four)
+        XCTAssertEqual(fourWidth, (302 - 18) / 4, accuracy: 0.01)
+        let fiveWidth = QuickActionGridLayout.tileWidth(forWidth: 302, columns: .five)
+        XCTAssertEqual(fiveWidth, (302 - 24) / 5, accuracy: 0.01)
+        XCTAssertLessThan(fiveWidth, fourWidth)
+    }
+
+    func testFiveColumnTileRowIsShorterThanFour() throws {
+        ensureLocalization()
+
+        func render(_ columns: QuickActionColumns, snapshotName: String) throws -> CGFloat {
+            // Offscreen glass has no window to composite against, so the opt-in
+            // capture uses the opaque material branch and a dark backing fill,
+            // the same workaround the four-column capture uses.
+            let styled = makeCard(columns: columns, surface: .material)
+                .padding(.vertical, 10)
+                .background(Color(white: 0.12))
+            let hosting = NSHostingView(rootView: styled)
+            hosting.appearance = NSAppearance(named: .darkAqua)
+            hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
+            hosting.layoutSubtreeIfNeeded()
+            hosting.layoutSubtreeIfNeeded()
+            let size = hosting.fittingSize
+
+            if let directory = ProcessInfo.processInfo.environment["STATUS_TRIO_QUICK_ACTIONS_SNAPSHOTS"] {
+                let bitmap = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+                hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+                let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                let url = URL(fileURLWithPath: directory, isDirectory: true)
+                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                try png.write(to: url.appendingPathComponent(snapshotName))
+            }
+            return size.height
+        }
+
+        let four = try render(.four, snapshotName: "quick-actions-four-columns.png")
+        let five = try render(.five, snapshotName: "quick-actions-five-columns.png")
+        XCTAssertGreaterThan(four, 0)
+        XCTAssertGreaterThan(five, 0)
+        XCTAssertLessThan(five, four, "five tile columns must make the row shorter")
     }
 }
 
@@ -728,6 +774,22 @@ final class QuickActionsSettingsLayoutTests: XCTestCase {
         return QuickActionsSectionView(store: store)
             .environmentObject(localization)
             .environment(\.colorScheme, .light)
+    }
+
+    func testQuickActionColumnsDefaultsToFourAndReloadsStoredValue() {
+        let defaults = makeSuite()
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.quickActionColumns, .four)
+
+        store.quickActionColumns = .five
+        XCTAssertEqual(SettingsStore(defaults: defaults).quickActionColumns, .five)
+
+        defaults.set("fiveish", forKey: SettingsStore.quickActionColumnsDefaultsKey)
+        XCTAssertEqual(
+            SettingsStore(defaults: defaults).quickActionColumns,
+            .four,
+            "an unknown stored value must fall back to the shipped four-column layout"
+        )
     }
 
     func testPageRendersTheSingleActionListAtTheSettingsWidth() throws {

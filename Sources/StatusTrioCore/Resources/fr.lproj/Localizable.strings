@@ -1749,3 +1749,7 @@
 "quickActions.tile.momentary" = "Cliquer pour exécuter";
 "settings.battery.powerModeButtons" = "Modes d’alimentation";
 "settings.battery.powerModeButtons.description" = "Affiche les boutons Mode économie d’énergie et Haute performance à côté de la batterie ; masqués, ils restent dans les actions rapides.";
+"settings.quickActions.columns" = "Tuiles par ligne";
+"settings.quickActions.columns.description" = "Affiche quatre ou cinq actions rapides par ligne. Avec cinq, chaque tuile est plus petite et le panneau plus court.";
+"settings.quickActions.columns.four" = "4";
+"settings.quickActions.columns.five" = "5";

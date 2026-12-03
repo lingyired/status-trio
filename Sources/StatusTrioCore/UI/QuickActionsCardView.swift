@@ -21,6 +21,9 @@ struct QuickActionsCardView: View {
     @ObservedObject var sessionActions: SessionActionController
     /// The enabled actions in the user's order (`SettingsStore.quickActionIDs`).
     let actions: [QuickActionID]
+    /// Tiles per row (`SettingsStore.quickActionColumns`). Five keeps the panel
+    /// width, adds a column, and shrinks each square so the grid is shorter.
+    var columns: QuickActionColumns = .four
     /// Settings → Battery power-mode authorization and helper readiness, used
     /// to present (not hide) an action that cannot act right now.
     let controlsLowPowerMode: Bool
@@ -72,7 +75,7 @@ struct QuickActionsCardView: View {
             columns: [
                 GridItem(
                     .adaptive(
-                        minimum: QuickActionGridLayout.minimumTileWidth,
+                        minimum: QuickActionGridLayout.minimumTileWidth(for: columns),
                         maximum: QuickActionGridLayout.maximumTileWidth
                     ),
                     spacing: QuickActionGridLayout.spacing
@@ -86,6 +89,7 @@ struct QuickActionsCardView: View {
                     tint: presentation.action.tintColor,
                     duration: duration(for: presentation.action),
                     appearanceMode: appearance.mode,
+                    isCompact: columns.usesCompactTile,
                     onSelectDuration: { select($0, for: presentation.action) },
                     onSelectAppearanceMode: { appearance.setMode($0) },
                     onActivate: { activate(presentation.action) }
@@ -224,6 +228,9 @@ private struct QuickActionTileView: View {
     let tint: Color
     let duration: SleepTimerDuration
     let appearanceMode: SystemAppearanceMode
+    /// Five columns shrink the square by about 15 pt; the compact metrics keep
+    /// the glyph, two-line title and status legible in that smaller tile.
+    let isCompact: Bool
     let onSelectDuration: (SleepTimerDuration) -> Void
     let onSelectAppearanceMode: (SystemAppearanceMode) -> Void
     let onActivate: () -> Void
@@ -243,6 +250,17 @@ private struct QuickActionTileView: View {
         return colorScheme == .dark ? Color(white: 0.92) : Color(white: 0.12)
     }
 
+    /// Compact metrics for the five-column square. The four-column tile keeps
+    /// the shipped sizes that match a hardware ring card.
+    private var tileCornerRadius: CGFloat { isCompact ? 9 : 11 }
+    private var iconSize: CGFloat { isCompact ? 13 : 16 }
+    private var iconHeight: CGFloat { isCompact ? 14 : 19 }
+    private var titleSize: CGFloat { isCompact ? 9 : 10 }
+    private var subtitleSize: CGFloat { isCompact ? 8 : 8.5 }
+    private var contentSpacing: CGFloat { isCompact ? 1 : 3 }
+    private var contentHorizontalPadding: CGFloat { isCompact ? 3 : 4 }
+    private var contentVerticalPadding: CGFloat { isCompact ? 3 : 5 }
+
     var body: some View {
         Button(action: onActivate) {
             // `.plain` sizes its hit region to the label's drawn content, so a
@@ -256,17 +274,17 @@ private struct QuickActionTileView: View {
         .buttonStyle(.plain)
         .aspectRatio(1, contentMode: .fit)
         .background { tileBackground }
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
                 .strokeBorder(Color.primary.opacity(presentation.isOn ? 0.14 : 0.08), lineWidth: 1)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
                 .fill(Color.white.opacity(isHovering && presentation.isEnabled ? 0.06 : 0))
                 .allowsHitTesting(false)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         .disabled(!presentation.isEnabled)
         .onHover { isHovering = $0 }
         .opacity(presentation.isEnabled ? 1 : 0.65)
@@ -305,23 +323,23 @@ private struct QuickActionTileView: View {
 
     private var content: some View {
         ZStack(alignment: .topTrailing) {
-            VStack(spacing: 3) {
+            VStack(spacing: contentSpacing) {
                 Spacer(minLength: 0)
 
                 Image(systemName: presentation.action.symbolName)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: iconSize, weight: .semibold))
                     .foregroundStyle(presentation.isOn ? effectiveTint : Color.secondary)
-                    .frame(height: 19)
+                    .frame(height: iconHeight)
 
                 Text(presentation.shortTitle)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: titleSize, weight: .semibold))
                     .foregroundStyle(presentation.isOn ? Color.primary : Color.secondary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                     .multilineTextAlignment(.center)
 
                 Text(presentation.subtitle)
-                    .font(.system(size: 8.5))
+                    .font(.system(size: subtitleSize))
                     .foregroundStyle(subtitleColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -329,15 +347,15 @@ private struct QuickActionTileView: View {
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 4)
-            .padding(.vertical, 5)
+            .padding(.horizontal, contentHorizontalPadding)
+            .padding(.vertical, contentVerticalPadding)
 
             if presentation.showsMenuHint {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: isCompact ? 9 : 10, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-                    .padding(.trailing, 5)
+                    .padding(.top, isCompact ? 3 : 4)
+                    .padding(.trailing, isCompact ? 4 : 5)
                     .accessibilityHidden(true)
             }
         }
@@ -364,12 +382,12 @@ private struct QuickActionTileView: View {
                         .fill(.clear)
                         .glassEffect(
                             .regular.tint(effectiveTint.opacity(colorScheme == .dark ? 0.30 : 0.24)).interactive(),
-                            in: .rect(cornerRadius: 11)
+                            in: .rect(cornerRadius: tileCornerRadius)
                         )
                 } else {
                     Rectangle()
                         .fill(.clear)
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 11))
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: tileCornerRadius))
                 }
             } else {
                 ZStack {

@@ -1749,3 +1749,7 @@
 "quickActions.tile.momentary" = "Clic para ejecutar";
 "settings.battery.powerModeButtons" = "Modos de energía";
 "settings.battery.powerModeButtons.description" = "Muestra los botones Modo de bajo consumo y Modo de alto consumo junto a la batería; al ocultarlos siguen en Acciones rápidas.";
+"settings.quickActions.columns" = "Mosaicos por fila";
+"settings.quickActions.columns.description" = "Muestra cuatro o cinco acciones rápidas por fila. Con cinco, cada mosaico es más pequeño y el panel se reduce.";
+"settings.quickActions.columns.four" = "4";
+"settings.quickActions.columns.five" = "5";
