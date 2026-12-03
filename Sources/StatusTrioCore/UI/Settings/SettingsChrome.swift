@@ -51,15 +51,20 @@ enum SettingsMetrics {
 /// A titled, rounded card group for settings rows.
 struct SettingsGroup<Content: View>: View {
     var title: String? = nil
+    /// Short interaction hint aligned to the group title's trailing edge, for
+    /// lists whose rows are reordered by dragging a handle.
+    var titleHint: String? = nil
     var footnote: String? = nil
     @ViewBuilder let content: Content
 
     init(
         _ title: String? = nil,
+        titleHint: String? = nil,
         footnote: String? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
+        self.titleHint = titleHint
         self.footnote = footnote
         self.content = content()
     }
@@ -67,10 +72,20 @@ struct SettingsGroup<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             if let title {
-                Text(title)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 2)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(title)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if let titleHint {
+                        Text(titleHint)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+                .padding(.horizontal, 2)
             }
 
             VStack(spacing: 0) {

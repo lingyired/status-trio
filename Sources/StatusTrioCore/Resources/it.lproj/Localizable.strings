@@ -459,6 +459,7 @@
 "settings.refreshInterval.value" = "%d secondi";
 "settings.popup.order" = "Elementi mostrati";
 "settings.popup.order.description" = "Scegli quali elementi appaiono nel pannello di stato e trascinali per cambiarne l’ordine.";
+"settings.reorderHint" = "Trascina la maniglia ≡ per riordinare";
 "settings.popup.order.battery" = "Batteria";
 "settings.popup.order.network" = "Rete";
 "settings.popup.order.volume" = "Volume";

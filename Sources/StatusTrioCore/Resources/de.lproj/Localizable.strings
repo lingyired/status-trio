@@ -459,6 +459,7 @@
 "settings.refreshInterval.value" = "%d Sekunden";
 "settings.popup.order" = "Angezeigte Elemente";
 "settings.popup.order.description" = "Wähle aus, welche Elemente im Statusbereich erscheinen, und ziehe sie, um die Reihenfolge zu ändern.";
+"settings.reorderHint" = "Zum Umsortieren am ≡-Griff ziehen";
 "settings.popup.order.battery" = "Batterie";
 "settings.popup.order.network" = "Netzwerk";
 "settings.popup.order.volume" = "Lautstärke";

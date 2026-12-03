@@ -219,6 +219,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarRightClickUnavailableHint = "settings.menuBarRightClickAction.unavailableHint"
     case settingsPopupOrder = "settings.popup.order"
     case settingsPopupOrderDescription = "settings.popup.order.description"
+    case settingsReorderHint = "settings.reorderHint"
     case settingsPopupOrderBattery = "settings.popup.order.battery"
     case settingsPopupOrderNetwork = "settings.popup.order.network"
     case settingsPopupOrderVolume = "settings.popup.order.volume"

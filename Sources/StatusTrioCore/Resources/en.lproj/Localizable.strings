@@ -458,6 +458,7 @@
 "settings.refreshInterval.value" = "%ds";
 "settings.popup.order" = "Displayed Items";
 "settings.popup.order.description" = "Choose which items appear in the status panel and drag to change their order.";
+"settings.reorderHint" = "Drag the ≡ handle to reorder";
 "settings.popup.order.battery" = "Battery";
 "settings.popup.order.network" = "Network";
 "settings.popup.order.volume" = "Volume";

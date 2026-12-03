@@ -459,6 +459,7 @@
 "settings.refreshInterval.value" = "%d 秒";
 "settings.popup.order" = "顯示項目";
 "settings.popup.order.description" = "選擇狀態面板顯示的項目，並拖曳調整順序。";
+"settings.reorderHint" = "拖曳 ≡ 手柄可調整順序";
 "settings.popup.order.battery" = "電池";
 "settings.popup.order.network" = "網路";
 "settings.popup.order.volume" = "音量";

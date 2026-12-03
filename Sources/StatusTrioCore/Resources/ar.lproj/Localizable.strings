@@ -459,6 +459,7 @@
 "settings.refreshInterval.value" = "%d ثوانٍ";
 "settings.popup.order" = "عناصر لوحة الحالة";
 "settings.popup.order.description" = "اختر العناصر التي تظهر في لوحة الحالة واسحب لتغيير ترتيبها.";
+"settings.reorderHint" = "اسحب المقبض ≡ لإعادة الترتيب";
 "settings.popup.order.battery" = "البطارية";
 "settings.popup.order.network" = "الشبكة";
 "settings.popup.order.volume" = "مستوى الصوت";

@@ -53,6 +53,7 @@ final class SettingsCopyLayoutTests: XCTestCase {
         .settingsAppearanceDescription,
         .settingsAppearanceLight,
         .settingsAppearanceDark,
+        .settingsReorderHint,
     ]
 
     /// Titles rendered in a picker/menu's narrow trailing column. They must stay

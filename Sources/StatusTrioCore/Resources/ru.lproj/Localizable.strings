@@ -459,6 +459,7 @@
 "settings.refreshInterval.value" = "%d секунд";
 "settings.popup.order" = "Отображаемые элементы";
 "settings.popup.order.description" = "Выберите элементы, отображаемые на панели состояния, и перетаскивайте их, чтобы изменить порядок.";
+"settings.reorderHint" = "Перетащите маркер ≡, чтобы изменить порядок";
 "settings.popup.order.battery" = "Аккумулятор";
 "settings.popup.order.network" = "Сеть";
 "settings.popup.order.volume" = "Громкость";

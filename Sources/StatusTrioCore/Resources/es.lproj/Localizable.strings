@@ -459,6 +459,7 @@
 "settings.refreshInterval.value" = "%d segundos";
 "settings.popup.order" = "Elementos mostrados";
 "settings.popup.order.description" = "Elige qué elementos aparecen en el panel de estado y arrástralos para cambiar su orden.";
+"settings.reorderHint" = "Arrastra el asa ≡ para reordenar";
 "settings.popup.order.battery" = "Batería";
 "settings.popup.order.network" = "Red";
 "settings.popup.order.volume" = "Volumen";

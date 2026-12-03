@@ -65,6 +65,7 @@ struct QuickActionsSectionView: View {
     private var actionsGroup: some View {
         SettingsGroup(
             localization.string(.settingsQuickActionsList),
+            titleHint: localization.string(.settingsReorderHint),
             footnote: localization.string(.settingsQuickActionsListHint)
         ) {
             SettingsCustomRow {

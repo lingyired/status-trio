@@ -202,6 +202,7 @@ struct PopoverSectionView: View {
     private var popupOrderGroup: some View {
         SettingsGroup(
             localization.string(.settingsPopupOrder),
+            titleHint: localization.string(.settingsReorderHint),
             footnote: localization.string(.settingsPopupOrderDescription)
         ) {
             SettingsCustomRow {

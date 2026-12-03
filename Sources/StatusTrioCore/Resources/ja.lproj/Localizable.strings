@@ -459,6 +459,7 @@
 "settings.refreshInterval.value" = "%d 秒";
 "settings.popup.order" = "表示項目";
 "settings.popup.order.description" = "ステータスパネルに表示する項目を選択し、ドラッグして順序を変更します。";
+"settings.reorderHint" = "≡ ハンドルをドラッグして並べ替え";
 "settings.popup.order.battery" = "バッテリー";
 "settings.popup.order.network" = "ネットワーク";
 "settings.popup.order.volume" = "音量";

@@ -459,6 +459,7 @@
 "settings.refreshInterval.value" = "%d secondes";
 "settings.popup.order" = "Éléments affichés";
 "settings.popup.order.description" = "Choisissez les éléments affichés dans le panneau d’état, puis faites-les glisser pour modifier leur ordre.";
+"settings.reorderHint" = "Faites glisser la poignée ≡ pour réordonner";
 "settings.popup.order.battery" = "Batterie";
 "settings.popup.order.network" = "Réseau";
 "settings.popup.order.volume" = "Volume";
