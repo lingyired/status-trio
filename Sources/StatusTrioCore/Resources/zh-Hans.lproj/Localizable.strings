@@ -713,6 +713,12 @@
 "guide.menuBarHelp.close" = "关闭";
 "guide.states.title" = "状态组合一览";
 "guide.states.description" = "快速查看常见的电池、网络和音量组合。";
+"guide.setup.title" = "按你的习惯来";
+"guide.setup.description" = "选择状态面板显示哪些内容、菜单栏保留哪些预设。之后随时可以在设置里修改。";
+"guide.setup.panel.title" = "状态面板";
+"guide.setup.panel.description" = "点击图标后显示的内容。";
+"guide.setup.menuBar.title" = "菜单栏";
+"guide.setup.menuBar.description" = "主图标旁边显示的预设项目。";
 "guide.state.charging" = "充电 + Wi-Fi";
 "guide.state.lowBattery" = "低电量 + Wi-Fi";
 "guide.state.ethernet" = "已充满 + 以太网";

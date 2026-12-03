@@ -713,6 +713,12 @@
 "guide.menuBarHelp.close" = "Chiudi";
 "guide.states.title" = "Combinazioni di stato";
 "guide.states.description" = "Una panoramica rapida delle combinazioni più comuni di batteria, rete e volume.";
+"guide.setup.title" = "Rendilo tuo";
+"guide.setup.description" = "Scegli cosa mostra il pannello di stato e quali preset restano nella barra dei menu. Puoi modificarlo in Impostazioni in qualsiasi momento.";
+"guide.setup.panel.title" = "Pannello di stato";
+"guide.setup.panel.description" = "Sezioni mostrate quando fai clic sull’icona.";
+"guide.setup.menuBar.title" = "Barra dei menu";
+"guide.setup.menuBar.description" = "Preset mostrati accanto all’icona principale.";
 "guide.state.charging" = "In carica + Wi-Fi";
 "guide.state.lowBattery" = "Batteria scarica + Wi-Fi";
 "guide.state.ethernet" = "Carica + Ethernet";

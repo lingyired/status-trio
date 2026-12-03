@@ -28,7 +28,9 @@ final class MenuBarInstancePresetSeederTests: XCTestCase {
             MenuBarPreset.allCases.map(\.rawValue)
         )
         XCTAssertTrue(store.menuBarInstances.instances.allSatisfy(\.isBuiltInPreset))
-        XCTAssertTrue(store.menuBarInstances.instances.allSatisfy(\.isEnabled))
+        // Presets seed hidden: the main icon is the only menu-bar item until
+        // the user (or the guide's setup page) turns a preset on.
+        XCTAssertTrue(store.menuBarInstances.instances.allSatisfy { !$0.isEnabled })
         XCTAssertEqual(
             store.menuBarInstances.instances.first?.name,
             localization.string(.menuBarPresetNetwork)

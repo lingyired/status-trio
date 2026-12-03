@@ -713,6 +713,12 @@
 "guide.menuBarHelp.close" = "關閉";
 "guide.states.title" = "狀態組合一覽";
 "guide.states.description" = "快速查看常見的電池、網路和音量組合。";
+"guide.setup.title" = "照你的習慣來";
+"guide.setup.description" = "選擇狀態面板顯示哪些內容、選單列保留哪些預設。之後隨時可以在設定裡修改。";
+"guide.setup.panel.title" = "狀態面板";
+"guide.setup.panel.description" = "點擊圖示後顯示的內容。";
+"guide.setup.menuBar.title" = "選單列";
+"guide.setup.menuBar.description" = "主圖示旁邊顯示的預設項目。";
 "guide.state.charging" = "充電 + Wi-Fi";
 "guide.state.lowBattery" = "低電量 + Wi-Fi";
 "guide.state.ethernet" = "已充滿 + 乙太網路";

@@ -713,6 +713,12 @@
 "guide.menuBarHelp.close" = "閉じる";
 "guide.states.title" = "状態の組み合わせ";
 "guide.states.description" = "よくあるバッテリー、ネットワーク、音量の組み合わせを確認できます。";
+"guide.setup.title" = "自分好みに設定";
+"guide.setup.description" = "ステータスパネルに表示する内容と、メニューバーに残すプリセットを選べます。あとから設定でいつでも変更できます。";
+"guide.setup.panel.title" = "ステータスパネル";
+"guide.setup.panel.description" = "アイコンをクリックしたときに表示する項目。";
+"guide.setup.menuBar.title" = "メニューバー";
+"guide.setup.menuBar.description" = "メインアイコンの隣に表示するプリセット。";
 "guide.state.charging" = "充電中 + Wi-Fi";
 "guide.state.lowBattery" = "低バッテリー + Wi-Fi";
 "guide.state.ethernet" = "満充電 + Ethernet";

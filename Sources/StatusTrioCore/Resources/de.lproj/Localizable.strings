@@ -713,6 +713,12 @@
 "guide.menuBarHelp.close" = "Schließen";
 "guide.states.title" = "Statuskombinationen";
 "guide.states.description" = "Ein schneller Überblick über häufige Kombinationen aus Batterie, Netzwerk und Lautstärke.";
+"guide.setup.title" = "Mach es zu deinem";
+"guide.setup.description" = "Lege fest, was das Statuspanel zeigt und welche Vorlagen in der Menüleiste bleiben. Du kannst das jederzeit in den Einstellungen ändern.";
+"guide.setup.panel.title" = "Statuspanel";
+"guide.setup.panel.description" = "Bereiche, die beim Klicken auf das Symbol erscheinen.";
+"guide.setup.menuBar.title" = "Menüleiste";
+"guide.setup.menuBar.description" = "Vorlagen, die neben dem Hauptsymbol erscheinen.";
 "guide.state.charging" = "Wird geladen + WLAN";
 "guide.state.lowBattery" = "Niedriger Batteriestand + WLAN";
 "guide.state.ethernet" = "Voll geladen + Ethernet";

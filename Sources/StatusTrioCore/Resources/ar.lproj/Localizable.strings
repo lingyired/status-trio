@@ -713,6 +713,12 @@
 "guide.menuBarHelp.close" = "إغلاق";
 "guide.states.title" = "تركيبات الحالة";
 "guide.states.description" = "نظرة سريعة على تركيبات شائعة للبطارية والشبكة ومستوى الصوت.";
+"guide.setup.title" = "اجعله كما تحب";
+"guide.setup.description" = "اختر ما تعرضه لوحة الحالة والإعدادات المسبقة التي تبقى في شريط القوائم. يمكنك تغيير ذلك في الإعدادات في أي وقت.";
+"guide.setup.panel.title" = "لوحة الحالة";
+"guide.setup.panel.description" = "الأقسام التي تظهر عند النقر على الأيقونة.";
+"guide.setup.menuBar.title" = "شريط القوائم";
+"guide.setup.menuBar.description" = "الإعدادات المسبقة التي تظهر بجانب الأيقونة الرئيسية.";
 "guide.state.charging" = "قيد الشحن + Wi-Fi";
 "guide.state.lowBattery" = "بطارية منخفضة + Wi-Fi";
 "guide.state.ethernet" = "مكتملة الشحن + Ethernet";

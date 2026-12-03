@@ -31,7 +31,7 @@ struct MenuBarInstancesSectionView: View {
                 if geometry.size.width >= 620 {
                     HStack(spacing: 0) {
                         instanceColumn
-                            .frame(width: 230)
+                            .frame(width: 252)
                         Divider()
                         editorColumn
                     }
@@ -215,43 +215,16 @@ struct MenuBarInstancesSectionView: View {
     }
 
     private func instanceRow(_ instance: MenuBarInstance) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
-                    .font(.system(size: 12.5, weight: .medium))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .layoutPriority(1)
-                    .help(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
-
-                Text(summary(for: instance))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
-
-            Toggle("", isOn: Binding(
+        MenuBarInstanceRowContent(
+            instance: instance,
+            store: store,
+            localization: localization,
+            isEnabled: Binding(
                 get: { instance.isEnabled },
                 set: { listModel.setEnabled($0, id: instance.id) }
-            ))
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .labelsHidden()
-            .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
-
+            )
+        ) {
             instanceActions(instance)
-        }
-        .padding(.vertical, 3)
-    }
-
-    private func summary(for instance: MenuBarInstance) -> String {
-        switch instance.layoutMode {
-        case .singleLine: return L(.menuBarEditorSingleLine)
-        case .doubleLine: return L(.menuBarEditorDoubleLine)
-        case .doubleLineLargeTop: return L(.menuBarEditorDoubleLineLargeTop)
-        case .doubleLineLargeBottom: return L(.menuBarEditorDoubleLineLargeBottom)
         }
     }
 
@@ -547,24 +520,6 @@ struct MenuBarInstancesSectionView: View {
             model = nil
             return
         }
-        let provider = MenuBarMetricValueProvider(
-            localize: { localization.string($0) },
-            externalVolumePaths: { store.hardwareSSDExternalVolumePaths },
-            systemPower: { statusStore.powerSampling.systemPower },
-            inputPower: { statusStore.powerSampling.inputPower },
-            batteryPower: { statusStore.powerSampling.batteryPower },
-            speedUnitStyle: { store.hardwareSpeedUnitStyle }
-        )
-        model = MenuBarInstanceEditorModel(
-            instance: instance,
-            store: store,
-            readingsProvider: { metrics in
-                provider.readings(
-                    for: metrics,
-                    hardware: statusStore.hardwareMetrics.observable.snapshot,
-                    status: statusStore.snapshot
-                )
-            }
-        )
+        model = MenuBarInstanceEditorModel(instance: instance, store: store)
     }
 }
