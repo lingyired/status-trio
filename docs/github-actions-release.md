@@ -20,9 +20,10 @@
 ## 日常开发与正式发布
 
 `AGENTS.md` 的 Local-First 流程优先：普通 commit、PR 和合并使用
-`bash scripts/verify-local.sh quick <filter>`、`docs` 或 `full`。本机结果不会
-创建 Tag、Release、DMG 或 appcast 变更。`full` 生成的是非 Universal 的
-本地开发 bundle；Universal 打包仍属于正式发布。
+`bash scripts/verify-local.sh quick <filter>`、`docs` 或 `full`；涉及发布流程、
+appcast、签名或公证的改动用 `release`（在 `full` 之上加离线发布管线模拟）。
+本机结果不会创建 Tag、Release、DMG 或 appcast 变更。`full` 生成的是非
+Universal 的本地开发 bundle；Universal 打包仍属于正式发布。
 
 正式发布必须满足：
 
