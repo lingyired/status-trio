@@ -165,4 +165,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func handleDockMenuSettings() {
         environment?.settingsWindowController.show()
     }
+
+    /// AppKit warns when a state-restorable app does not opt in. The app keeps
+    /// no custom secure state to decode, so the standard behavior is safe.
+    public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
+        true
+    }
 }
