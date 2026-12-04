@@ -1339,6 +1339,11 @@
 "hardware.monitor.speedUnit.standard" = "표준";
 "hardware.monitor.speedUnit.compact" = "간결";
 "hardware.monitor.speedUnit.minimal" = "최소";
+"hardware.monitor.settings.group.temperatureUnit" = "온도 단위";
+"hardware.monitor.settings.temperatureUnit" = "온도 표시";
+"hardware.monitor.settings.temperatureUnit.description" = "간결은 50°, 전체는 50°C를 아이콘 링과 메뉴 막대 텍스트에 표시합니다. 세부 정보 페이지는 항상 전체 단위를 표시합니다.";
+"hardware.monitor.settings.temperatureUnit.compact" = "간결(50°)";
+"hardware.monitor.settings.temperatureUnit.full" = "전체(50°C)";
 "hardware.monitor.fan.average" = "팬 평균";
 "hardware.monitor.fan.average.help" = "현재 보고되는 팬 속도의 평균입니다. 오래되었거나 읽을 수 없는 팬은 제외되며, 팬이 없는 Mac은 팬 없음으로 표시합니다.";
 "hardware.monitor.disk" = "디스크 I/O";

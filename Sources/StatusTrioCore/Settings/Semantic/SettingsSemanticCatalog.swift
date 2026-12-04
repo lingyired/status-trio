@@ -1124,6 +1124,17 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
+        pref("hardware.temperatureUnitStyle", "温度单位", "hardware", .enumeration, "菜单栏和 Dock 图标环、菜单栏文字中的温度写法（紧凑 50° / 完整 50°C）；详情页始终显示完整单位。") { d in
+            d.uiPath = "设置 › 监控 › 温度单位"
+            d.options = [
+                opt("compact", "紧凑 50°"),
+                opt("full", "完整 50°C"),
+            ]
+            d.defaultValue = s("compact")
+            d.storageKey = "hardwareRingConfigurationV1"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
         pref("network.wifiBottomIndicatorStyle", "Wi-Fi 底部样式", "network", .enumeration, "底部 Wi-Fi 指示使用点阵或弧线。") { d in
             d.uiPath = "设置 › 网络 › 底部样式"
             d.options = [opt("dots", "点阵"), opt("arc", "弧线")]

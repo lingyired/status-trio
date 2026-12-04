@@ -1340,6 +1340,11 @@
 "hardware.monitor.speedUnit.standard" = "標準";
 "hardware.monitor.speedUnit.compact" = "コンパクト";
 "hardware.monitor.speedUnit.minimal" = "ミニマル";
+"hardware.monitor.settings.group.temperatureUnit" = "温度の単位";
+"hardware.monitor.settings.temperatureUnit" = "温度の表示";
+"hardware.monitor.settings.temperatureUnit.description" = "コンパクトは 50°、完全は 50°C をアイコンリングとメニューバーのテキストに表示します。詳細ページは常に完全な単位を表示します。";
+"hardware.monitor.settings.temperatureUnit.compact" = "コンパクト（50°）";
+"hardware.monitor.settings.temperatureUnit.full" = "完全（50°C）";
 "hardware.monitor.fan.average" = "ファン平均";
 "hardware.monitor.fan.average.help" = "現在報告されているファン回転数の平均です。古い、または読み取れないファンは除外されます。ファンのない Mac ではファンなしと表示します。";
 "hardware.monitor.disk" = "ディスク I/O";

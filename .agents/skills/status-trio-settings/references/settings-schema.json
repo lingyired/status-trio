@@ -2799,6 +2799,39 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
+      "defaultValue" : "compact",
+      "description" : "菜单栏和 Dock 图标环、菜单栏文字中的温度写法（紧凑 50° / 完整 50°C）；详情页始终显示完整单位。",
+      "id" : "hardware.temperatureUnitStyle",
+      "options" : [
+        {
+          "id" : "compact",
+          "title" : "紧凑 50°",
+          "value" : "compact"
+        },
+        {
+          "id" : "full",
+          "title" : "完整 50°C",
+          "value" : "full"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "hardwareRingConfigurationV1",
+      "title" : "温度单位",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 监控 › 温度单位"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
       "defaultValue" : true,
       "description" : "在状态面板显示 Top Apps。",
       "id" : "hardware.topApps.enabled",

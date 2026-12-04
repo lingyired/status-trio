@@ -1340,6 +1340,11 @@
 "hardware.monitor.speedUnit.standard" = "Standard";
 "hardware.monitor.speedUnit.compact" = "Compact";
 "hardware.monitor.speedUnit.minimal" = "Minimal";
+"hardware.monitor.settings.group.temperatureUnit" = "Unité de température";
+"hardware.monitor.settings.temperatureUnit" = "Affichage de la température";
+"hardware.monitor.settings.temperatureUnit.description" = "Compact affiche 50°, Complet affiche 50°C dans l’anneau d’icône et le texte de la barre des menus. Les pages de détail affichent toujours l’unité complète.";
+"hardware.monitor.settings.temperatureUnit.compact" = "Compact (50°)";
+"hardware.monitor.settings.temperatureUnit.full" = "Complet (50°C)";
 "hardware.monitor.fan.average" = "Ventil. moyen";
 "hardware.monitor.fan.average.help" = "Vitesse moyenne des ventilateurs actuellement signalés. Les ventilateurs obsolètes ou illisibles sont exclus ; un Mac sans ventilateur affiche le libellé Sans ventilateur.";
 "hardware.monitor.disk" = "E/S disque";

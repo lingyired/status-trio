@@ -363,17 +363,53 @@ enum StatusIconRenderer {
     /// measured the same way `drawSceneAccessoryText` centres it. Feeds the
     /// ring's top-gap width so three-digit values clear the arc ends.
     private static func accessoryTextInkWidth(_ text: IconTextState) -> CGFloat {
+        let fontSize = batteryValueFontSize(scale: text.scale)
+        // A full temperature unit is drawn as one centred group ("50°C"), so the
+        // whole group's ink decides how wide the gap must open.
+        if text.text.count > 2, text.text.hasSuffix("°C") {
+            return accessoryTemperatureGroupInkWidth(
+                number: String(text.text.dropLast(2)),
+                fontSize: fontSize
+            )
+        }
         // A trailing degree glyph rides toward the gap edge by design — the
         // numeric part is what stays centred — so only measure the number.
         let measured = text.text.count > 1 && text.text.hasSuffix("°")
             ? String(text.text.dropLast())
             : text.text
+        return accessoryTextInkWidth(measured, fontSize: fontSize)
+    }
+
+    /// Ink width of a number + "°C" group laid out exactly like
+    /// `drawTemperatureUnitText` draws it.
+    private static func accessoryTemperatureGroupInkWidth(number: String, fontSize: CGFloat) -> CGFloat {
+        let unitFontSize = accessoryUnitFontSize(fontSize)
+        return accessoryTextInkWidth(number, fontSize: fontSize)
+            + accessoryNumberToUnitGap(fontSize)
+            + accessoryTextInkWidth("°", fontSize: unitFontSize)
+            + accessoryUnitGlyphGap(fontSize)
+            + accessoryTextInkWidth("C", fontSize: unitFontSize)
+    }
+
+    private static func accessoryTextInkWidth(_ text: String, fontSize: CGFloat) -> CGFloat {
         let line = sceneTextLine(
-            measured,
+            text,
             color: CGColor(gray: 1, alpha: 1),
-            fontSize: batteryValueFontSize(scale: text.scale)
+            fontSize: fontSize
         )
         return CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds]).width
+    }
+
+    private static func accessoryUnitFontSize(_ fontSize: CGFloat) -> CGFloat {
+        fontSize * 0.72
+    }
+
+    private static func accessoryNumberToUnitGap(_ fontSize: CGFloat) -> CGFloat {
+        fontSize * 0.06
+    }
+
+    private static func accessoryUnitGlyphGap(_ fontSize: CGFloat) -> CGFloat {
+        fontSize * 0.02
     }
 
     /// Top-gap arc length for a ring. Value text widens the gap to clear its own
@@ -1781,6 +1817,11 @@ extension StatusIconRenderer {
         degreeLift: CGFloat = 0,
         in context: CGContext
     ) {
+        if text.count > 2, text.hasSuffix("°C") {
+            drawTemperatureUnitText(text, color: color, fontSize: fontSize,
+                                    baseline: baseline, degreeLift: degreeLift, in: context)
+            return
+        }
         guard text.count > 1, text.hasSuffix("°") else {
             drawSceneText(text, color: color, fontSize: fontSize, baseline: baseline, in: context)
             return
@@ -1794,13 +1835,54 @@ extension StatusIconRenderer {
         context.textPosition = CGPoint(x: numberX, y: baseline.y)
         CTLineDraw(numberLine, context)
 
-        let degreeFont = fontSize * 0.72
-        let degreeLine = sceneTextLine("°", color: color, fontSize: degreeFont)
+        let degreeLine = sceneTextLine("°", color: color, fontSize: accessoryUnitFontSize(fontSize))
         let degreeInk = CTLineGetBoundsWithOptions(degreeLine, [.useGlyphPathBounds])
-        let gap = fontSize * 0.06
-        let degreeX = numberX + numberInk.maxX + gap - degreeInk.minX
+        let degreeX = numberX + numberInk.maxX + accessoryNumberToUnitGap(fontSize) - degreeInk.minX
         context.textPosition = CGPoint(x: degreeX, y: baseline.y + degreeLift)
         CTLineDraw(degreeLine, context)
+    }
+
+    /// Draws a full "50°C" temperature readout as one centred group: the number
+    /// keeps the normal text size and the small "°C" unit follows it, matching
+    /// the compact form's degree treatment. The gap width is measured by
+    /// `accessoryTemperatureGroupInkWidth`, which mirrors this layout.
+    private static func drawTemperatureUnitText(
+        _ text: String,
+        color: CGColor,
+        fontSize: CGFloat,
+        baseline: CGPoint,
+        degreeLift: CGFloat,
+        in context: CGContext
+    ) {
+        let number = String(text.dropLast(2))
+        let numberLine = sceneTextLine(number, color: color, fontSize: fontSize)
+        let numberInk = CTLineGetBoundsWithOptions(numberLine, [.useGlyphPathBounds])
+
+        let unitFontSize = accessoryUnitFontSize(fontSize)
+        let degreeLine = sceneTextLine("°", color: color, fontSize: unitFontSize)
+        let degreeInk = CTLineGetBoundsWithOptions(degreeLine, [.useGlyphPathBounds])
+        let unitLetterLine = sceneTextLine("C", color: color, fontSize: unitFontSize)
+        let unitLetterInk = CTLineGetBoundsWithOptions(unitLetterLine, [.useGlyphPathBounds])
+
+        let numberToUnitGap = accessoryNumberToUnitGap(fontSize)
+        let unitGlyphGap = accessoryUnitGlyphGap(fontSize)
+        let totalWidth = numberInk.width + numberToUnitGap
+            + degreeInk.width + unitGlyphGap + unitLetterInk.width
+        let startX = baseline.x - totalWidth / 2
+
+        context.setFillColor(color)
+        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+
+        context.textPosition = CGPoint(x: startX - numberInk.minX, y: baseline.y)
+        CTLineDraw(numberLine, context)
+
+        let degreeX = startX + numberInk.width + numberToUnitGap
+        context.textPosition = CGPoint(x: degreeX - degreeInk.minX, y: baseline.y + degreeLift)
+        CTLineDraw(degreeLine, context)
+
+        let unitLetterX = degreeX + degreeInk.width + unitGlyphGap
+        context.textPosition = CGPoint(x: unitLetterX - unitLetterInk.minX, y: baseline.y + degreeLift)
+        CTLineDraw(unitLetterLine, context)
     }
 
     private static func sceneTextLine(_ text: String, color: CGColor, fontSize: CGFloat) -> CTLine {

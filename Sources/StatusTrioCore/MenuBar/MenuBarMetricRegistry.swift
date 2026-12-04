@@ -154,7 +154,8 @@ enum MenuBarMetricRegistry {
     }
 
     static func format(_ value: Double, for metric: MenuBarMetricID,
-                       style: SpeedUnitStyle = .standard) -> String {
+                       style: SpeedUnitStyle = .standard,
+                       temperatureStyle: TemperatureUnitStyle = .compact) -> String {
         switch metric {
         case .cpuUsage, .gpuUsage, .memoryUsage, .memoryPressurePercent,
              .batteryLevel, .outputVolume, .screenBrightness:
@@ -169,7 +170,7 @@ enum MenuBarMetricRegistry {
         case .diskUsagePercent, .diskExternalUsagePercent, .diskCombinedUsagePercent:
             return String(format: "%.0f%%", min(100, max(0, value)))
         case .cpuTemperature, .gpuTemperature:
-            return String(format: "%.0f°", value)
+            return temperatureStyle.text(for: value)
         case .fanRPM:
             return String(format: "%.0f RPM", value)
         case .systemPower, .inputPower:

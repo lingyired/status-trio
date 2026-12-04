@@ -1340,6 +1340,11 @@
 "hardware.monitor.speedUnit.standard" = "Standard";
 "hardware.monitor.speedUnit.compact" = "Kompakt";
 "hardware.monitor.speedUnit.minimal" = "Minimal";
+"hardware.monitor.settings.group.temperatureUnit" = "Temperatureinheit";
+"hardware.monitor.settings.temperatureUnit" = "Temperaturanzeige";
+"hardware.monitor.settings.temperatureUnit.description" = "Kompakt zeigt 50°, Vollständig zeigt 50°C im Symbolring und im Menüleistentext. Detailseiten zeigen immer die vollständige Einheit.";
+"hardware.monitor.settings.temperatureUnit.compact" = "Kompakt (50°)";
+"hardware.monitor.settings.temperatureUnit.full" = "Vollständig (50°C)";
 "hardware.monitor.fan.average" = "Ø Lüfter";
 "hardware.monitor.fan.average.help" = "Durchschnitt der aktuell gemeldeten Lüfterdrehzahlen. Veraltete oder nicht lesbare Lüfter werden ausgeschlossen; ein lüfterloser Mac zeigt die Bezeichnung Lüfterlos.";
 "hardware.monitor.disk" = "Festplatten-E/A";

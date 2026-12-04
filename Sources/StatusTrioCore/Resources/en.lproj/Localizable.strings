@@ -1339,6 +1339,11 @@
 "hardware.monitor.speedUnit.standard" = "Standard";
 "hardware.monitor.speedUnit.compact" = "Compact";
 "hardware.monitor.speedUnit.minimal" = "Minimal";
+"hardware.monitor.settings.group.temperatureUnit" = "Temperature unit";
+"hardware.monitor.settings.temperatureUnit" = "Temperature display";
+"hardware.monitor.settings.temperatureUnit.description" = "Compact shows 50°, Full shows 50°C in the icon ring and menu-bar text. Detail pages always show the full unit.";
+"hardware.monitor.settings.temperatureUnit.compact" = "Compact (50°)";
+"hardware.monitor.settings.temperatureUnit.full" = "Full (50°C)";
 "hardware.monitor.fan.average" = "Avg fan";
 "hardware.monitor.fan.average.help" = "Average of the fan speeds the Mac is currently reporting. Stale or unreadable fans are excluded; a fanless Mac shows \"Fanless\".";
 "hardware.monitor.disk" = "Disk I/O";

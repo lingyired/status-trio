@@ -111,6 +111,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "hardware.summary.enabled",
         "hardware.summaryMetrics",
         "hardware.temperature.enabled",
+        "hardware.temperatureUnitStyle",
         "hardware.topApps.enabled",
         "hardware.topApps.refreshSeconds",
         "icon.airPods.ringUsesDualRing",
@@ -363,6 +364,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .array(store.hardwareSSDExternalVolumePaths.sorted().map { .string($0) })
         case "hardware.speedUnitStyle":
             return .string(store.hardwareSpeedUnitStyle.rawValue)
+        case "hardware.temperatureUnitStyle":
+            return .string(store.hardwareRingConfiguration.temperatureUnitStyle.rawValue)
         case "hardware.summaryMetrics":
             return .array(store.enabledHardwareSummaryMetrics.map(\.rawValue).sorted().map { .string($0) })
         case "panel.modules.hardwareMonitor":
@@ -701,6 +704,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "hardware.speedUnitStyle":
             if case .string(let raw) = value, let parsed = SpeedUnitStyle(rawValue: raw) {
                 store.hardwareSpeedUnitStyle = parsed
+            }
+        case "hardware.temperatureUnitStyle":
+            if case .string(let raw) = value, let parsed = TemperatureUnitStyle(rawValue: raw) {
+                store.hardwareRingConfiguration.temperatureUnitStyle = parsed
             }
         case "hardware.summaryMetrics":
             store.setEnabledHardwareSummaryMetrics(Set(Self.strings(value).compactMap { HardwareSummaryMetric(rawValue: $0) }))

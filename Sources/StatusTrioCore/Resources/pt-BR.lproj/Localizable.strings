@@ -1340,6 +1340,11 @@
 "hardware.monitor.speedUnit.standard" = "Padrão";
 "hardware.monitor.speedUnit.compact" = "Compacto";
 "hardware.monitor.speedUnit.minimal" = "Mínimo";
+"hardware.monitor.settings.group.temperatureUnit" = "Unidade de temperatura";
+"hardware.monitor.settings.temperatureUnit" = "Exibição da temperatura";
+"hardware.monitor.settings.temperatureUnit.description" = "Compacto mostra 50° e Completo mostra 50°C no anel do ícone e no texto da barra de menus. As páginas de detalhes sempre mostram a unidade completa.";
+"hardware.monitor.settings.temperatureUnit.compact" = "Compacto (50°)";
+"hardware.monitor.settings.temperatureUnit.full" = "Completo (50°C)";
 "hardware.monitor.fan.average" = "Ventoinha média";
 "hardware.monitor.fan.average.help" = "Velocidade média das ventoinhas reportadas no momento. Ventoinhas obsoletas ou ilegíveis são excluídas; um Mac sem ventoinha mostra o rótulo Sem ventoinha.";
 "hardware.monitor.disk" = "E/S de disco";
