@@ -27,21 +27,15 @@ struct MenuBarInstancesSectionView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            Group {
-                if geometry.size.width >= 620 {
-                    HStack(spacing: 0) {
-                        instanceColumn
-                            .frame(width: 252)
-                        Divider()
-                        editorColumn
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        compactInstanceBar
-                        Divider()
-                        editorColumn
-                    }
-                }
+            // The instance list is never hidden. When a window is narrower
+            // than the usual detail column, the list gives up width first and
+            // the editor keeps a usable minimum instead of replacing the list
+            // with a chooser.
+            HStack(spacing: 0) {
+                instanceColumn
+                    .frame(width: min(252, max(200, geometry.size.width * 0.34)))
+                Divider()
+                editorColumn
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
@@ -151,82 +145,6 @@ struct MenuBarInstancesSectionView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
         }
-        .background(Color(nsColor: .controlBackgroundColor))
-    }
-
-    /// Narrow detail columns use a compact instance chooser instead of the
-    /// master list, so the editor keeps a usable width at the window minimum.
-    private var compactInstanceBar: some View {
-        HStack(spacing: 8) {
-            if listModel.instances.isEmpty {
-                Text(L(.menuBarEditorAddOrSelect))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-            } else {
-                // The master list is what normally carries the per-instance
-                // on/off switch. Keep that control here too: a narrow window
-                // must not make it impossible to put an instance in the menu
-                // bar.
-                if let selected = listModel.instances.first(where: { $0.id == selectedID }) {
-                    Toggle("", isOn: Binding(
-                        get: { selected.isEnabled },
-                        set: { listModel.setEnabled($0, id: selected.id) }
-                    ))
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .labelsHidden()
-                    .help(L(.menuBarEditorShowInMenuBar))
-                    .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
-                }
-
-                Picker("", selection: $selectedID) {
-                    ForEach(listModel.instances) { instance in
-                        Text(MenuBarInstanceNaming.displayName(
-                            for: instance,
-                            localization: localization
-                        ))
-                        .tag(Optional(instance.id))
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 180, alignment: .leading)
-                .accessibilityLabel(L(.menuBarEditorInstances))
-            }
-
-            Button {
-                addBlankInstance()
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .buttonStyle(.borderless)
-            .disabled(!listModel.canAdd)
-            .help(L(.menuBarEditorNewBlankInstance))
-            .accessibilityLabel(L(.menuBarEditorNewBlankInstance))
-
-            Spacer(minLength: 8)
-
-            Menu {
-                Button(L(.menuBarEditorImportInstance)) {
-                    importInstances()
-                }
-                .disabled(!listModel.canAdd)
-
-                Button(L(.menuBarEditorExportAllInstances)) {
-                    exportAllInstances()
-                }
-                .disabled(listModel.instances.isEmpty)
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 13))
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .accessibilityLabel(L(.menuMore))
-            .help(L(.menuBarEditorInstances))
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
         .background(Color(nsColor: .controlBackgroundColor))
     }
 
