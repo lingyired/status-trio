@@ -1747,8 +1747,8 @@
 "quickActions.action.screenSaver.description" = "يشغّل شاشة التوقف في النظام.";
 "quickActions.tile.helpMomentary" = "النقر الأيسر ينفّذ فورًا.";
 "quickActions.tile.momentary" = "انقر للتنفيذ";
-"settings.battery.powerModeButtons" = "أوضاع الطاقة";
-"settings.battery.powerModeButtons.description" = "إظهار زرّي وضع الطاقة المنخفضة ووضع الطاقة العالية بجانب البطارية؛ عند إخفائهما يبقيان في الإجراءات السريعة.";
+"settings.battery.powerModeButtons" = "عرض أيقونتي تبديل على يمين صف البطارية";
+"settings.battery.powerModeButtons.description" = "يعرض وضع الطاقة المنخفضة ووضع الطاقة العالية كأيقونتي تبديل على يمين صف البطارية؛ عند إخفائهما يبقيان في الإجراءات السريعة.";
 "settings.quickActions.columns" = "عدد المربعات في الصف";
 "settings.quickActions.columns.description" = "اعرض أربعة أو خمسة إجراءات سريعة في الصف. الخيار خمسة يجعل كل مربع أصغر ويقلل ارتفاع اللوحة.";
 "settings.quickActions.columns.four" = "4";

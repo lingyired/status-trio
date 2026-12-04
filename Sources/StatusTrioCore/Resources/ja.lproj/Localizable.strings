@@ -1747,8 +1747,8 @@
 "quickActions.action.screenSaver.description" = "システムのスクリーンセーバーを起動します。";
 "quickActions.tile.helpMomentary" = "左クリックですぐに実行します。";
 "quickActions.tile.momentary" = "クリックで実行";
-"settings.battery.powerModeButtons" = "電源モード";
-"settings.battery.powerModeButtons.description" = "バッテリー行に低電力モードと高電力モードのボタンを表示します。非表示でもクイック操作から同じ動作を使えます。";
+"settings.battery.powerModeButtons" = "バッテリー行の右側に切り替えアイコンを 2 つ表示";
+"settings.battery.powerModeButtons.description" = "バッテリー行の右側に低電力モードと高電力モードの切り替えアイコンを 2 つ表示します。非表示でもクイック操作から同じ動作を使えます。";
 "settings.quickActions.columns" = "1 行のタイル数";
 "settings.quickActions.columns.description" = "1 行にクイック操作を 4 個または 5 個並べます。5 個にすると各タイルが小さくなり、パネルの高さも低くなります。";
 "settings.quickActions.columns.four" = "4 個";
