@@ -22,12 +22,12 @@ Cette version est dédiée à ma femme si ingénieuse. Nous allons nous marier �
 
 ### Apparence
 
-- Nouveau Réglages › Général › Apparence : suivre le système, clair ou sombre. Cela n’affecte que les fenêtres de Status Trio et s’applique immédiatement.
+- Nouveau Réglages › Panneau d’état › Apparence : suivre le système, clair ou sombre. Cela n’affecte que les fenêtres de Status Trio et s’applique immédiatement.
 
 ### Configuration et réglages
 
 - L’assistant de première configuration gagne une page pour cocher les sections du panneau d’état et les préréglages de la barre des menus.
-- La barre latérale des réglages est désormais composée de quatre groupes repliables, avec des pages réorganisées ; de nouveaux styles d’unité de vitesse (standard/compact/minimal) s’appliquent au panneau et à la barre des menus.
+- La barre latérale des réglages est désormais composée de trois groupes repliables, avec des pages réorganisées ; Panneau d’état et Réglages de l’app restent épinglés en bas ; de nouveaux styles d’unité de vitesse (standard/compact/minimal) s’appliquent au panneau et à la barre des menus.
 
 ### Fréquence du CPU
 

@@ -722,3 +722,16 @@ final class HardwareRingMapperTests: XCTestCase {
         XCTAssertEqual(dualText.text, "7")
     }
 }
+
+final class HardwareRingAccessibilityValueTests: XCTestCase {
+    func testValueCombinesTopAndCentreReadings() {
+        XCTAssertEqual(
+            HardwareRingStrip.ringAccessibilityValue(top: "47%", center: "56°C"),
+            "47%, 56°C"
+        )
+        XCTAssertEqual(
+            HardwareRingStrip.ringAccessibilityValue(top: "62%", center: ""),
+            "62%"
+        )
+    }
+}

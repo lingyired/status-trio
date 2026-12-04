@@ -576,6 +576,18 @@ final class StatusBarController: NSObject {
         return nil
     }
 
+    /// Resolve the click for the event AppKit is currently dispatching.
+    ///
+    /// Accessibility activation (VoiceOver, `AXPress` from automation) calls the
+    /// button action without an `NSApp.currentEvent`, and keyboard/programmatic
+    /// activation can be event-less too. Both mean "open the panel", so an
+    /// absent or unrecognized event falls back to a left click instead of
+    /// silently doing nothing.
+    static func resolvedClickKind(event: NSEvent?) -> ClickKind {
+        guard let event else { return .left }
+        return clickKind(eventType: event.type, modifiers: event.modifierFlags) ?? .left
+    }
+
     func setVisible(_ isVisible: Bool) {
         guard isStatusItemVisible != isVisible else { return }
         isStatusItemVisible = isVisible
@@ -655,12 +667,7 @@ final class StatusBarController: NSObject {
     }
 
     @objc private func handleClick(_ sender: NSStatusBarButton) {
-        guard
-            let event = NSApp.currentEvent,
-            let click = Self.clickKind(eventType: event.type, modifiers: event.modifierFlags)
-        else { return }
-
-        switch click {
+        switch Self.resolvedClickKind(event: NSApp.currentEvent) {
         case .left:
             togglePopover()
         case .right:

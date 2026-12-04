@@ -22,12 +22,12 @@ Diese Version ist meiner klugen Frau gewidmet. Wir heiraten bald – danke für 
 
 ### Erscheinungsbild
 
-- Neu: Einstellungen › Allgemein › Erscheinungsbild: Systemeinstellung folgen, Hell oder Dunkel. Es betrifft nur die Fenster von Status Trio und wirkt sofort.
+- Neu: Einstellungen › Statusbereich › Erscheinungsbild: Systemeinstellung folgen, Hell oder Dunkel. Es betrifft nur die Fenster von Status Trio und wirkt sofort.
 
 ### Einrichtung und Einstellungen
 
 - Die Erstkonfiguration erhält eine Seite zum Anhaken von Statuspanel-Bereichen und Menüleisten-Vorlagen.
-- Die Einstellungen-Seitenleiste besteht jetzt aus vier einklappbaren Gruppen mit neu sortierten Seiten; neue Geschwindigkeitseinheiten (Standard/Kompakt/Minimal) gelten für Panel und Menüleiste.
+- Die Einstellungen-Seitenleiste besteht jetzt aus drei einklappbaren Gruppen mit neu sortierten Seiten, während Statusbereich und App-Einstellungen unten angeheftet bleiben; neue Geschwindigkeitseinheiten (Standard/Kompakt/Minimal) gelten für Panel und Menüleiste.
 
 ### CPU-Frequenz
 
