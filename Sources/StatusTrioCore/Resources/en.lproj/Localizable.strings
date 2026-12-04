@@ -1746,8 +1746,8 @@
 "quickActions.action.screenSaver.description" = "Start the system screen saver.";
 "quickActions.tile.helpMomentary" = "Left-click runs immediately.";
 "quickActions.tile.momentary" = "Click to run";
-"settings.battery.powerModeButtons" = "Power modes";
-"settings.battery.powerModeButtons.description" = "Show Low Power Mode and High Power Mode buttons beside the battery; the same actions stay available in Quick Actions when hidden.";
+"settings.battery.powerModeButtons" = "Show two toggle icons beside the battery row";
+"settings.battery.powerModeButtons.description" = "Show Low Power Mode and High Power Mode as two toggle icons at the right of the battery row; the same actions stay available in Quick Actions when hidden.";
 "settings.quickActions.columns" = "Tiles per row";
 "settings.quickActions.columns.description" = "Show four or five quick actions per row. Five makes each tile smaller and shortens the panel.";
 "settings.quickActions.columns.four" = "4";

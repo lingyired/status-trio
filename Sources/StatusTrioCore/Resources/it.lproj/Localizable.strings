@@ -1747,8 +1747,8 @@
 "quickActions.action.screenSaver.description" = "Avvia il salvaschermo di sistema.";
 "quickActions.tile.helpMomentary" = "Il clic sinistro esegue subito.";
 "quickActions.tile.momentary" = "Clic per eseguire";
-"settings.battery.powerModeButtons" = "Modalità energia";
-"settings.battery.powerModeButtons.description" = "Mostra i pulsanti Modalità risparmio energia e Modalità prestazioni elevate accanto alla batteria; se nascosti restano nelle Azioni rapide.";
+"settings.battery.powerModeButtons" = "Mostra due icone di commutazione accanto alla riga batteria";
+"settings.battery.powerModeButtons.description" = "Mostra le modalità Risparmio energia e Prestazioni elevate come due icone di commutazione a destra della riga batteria; se nascoste restano nelle Azioni rapide.";
 "settings.quickActions.columns" = "Riquadri per riga";
 "settings.quickActions.columns.description" = "Mostra quattro o cinque azioni rapide per riga. Con cinque, ogni riquadro è più piccolo e il pannello si riduce.";
 "settings.quickActions.columns.four" = "4";

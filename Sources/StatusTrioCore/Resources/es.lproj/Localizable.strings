@@ -1747,8 +1747,8 @@
 "quickActions.action.screenSaver.description" = "Inicia el salvapantallas del sistema.";
 "quickActions.tile.helpMomentary" = "El clic izquierdo ejecuta de inmediato.";
 "quickActions.tile.momentary" = "Clic para ejecutar";
-"settings.battery.powerModeButtons" = "Modos de energía";
-"settings.battery.powerModeButtons.description" = "Muestra los botones Modo de bajo consumo y Modo de alto consumo junto a la batería; al ocultarlos siguen en Acciones rápidas.";
+"settings.battery.powerModeButtons" = "Mostrar dos iconos de alternancia junto a la fila de batería";
+"settings.battery.powerModeButtons.description" = "Muestra los modos Bajo consumo y Alto consumo como dos iconos de alternancia a la derecha de la fila de batería; al ocultarlos siguen en Acciones rápidas.";
 "settings.quickActions.columns" = "Mosaicos por fila";
 "settings.quickActions.columns.description" = "Muestra cuatro o cinco acciones rápidas por fila. Con cinco, cada mosaico es más pequeño y el panel se reduce.";
 "settings.quickActions.columns.four" = "4";

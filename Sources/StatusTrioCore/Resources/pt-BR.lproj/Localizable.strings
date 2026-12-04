@@ -1747,8 +1747,8 @@
 "quickActions.action.screenSaver.description" = "Inicia o protetor de tela do sistema.";
 "quickActions.tile.helpMomentary" = "Clique esquerdo executa na hora.";
 "quickActions.tile.momentary" = "Clique para executar";
-"settings.battery.powerModeButtons" = "Modos de energia";
-"settings.battery.powerModeButtons.description" = "Mostra os botões Modo de baixo consumo e Modo de alto desempenho ao lado da bateria; se ocultados, continuam nas Ações rápidas.";
+"settings.battery.powerModeButtons" = "Mostrar dois ícones de alternância ao lado da linha da bateria";
+"settings.battery.powerModeButtons.description" = "Mostra os modos Baixo consumo e Alto desempenho como dois ícones de alternância à direita da linha da bateria; se ocultados, continuam nas Ações rápidas.";
 "settings.quickActions.columns" = "Blocos por linha";
 "settings.quickActions.columns.description" = "Mostra quatro ou cinco ações rápidas por linha. Com cinco, cada bloco fica menor e o painel mais baixo.";
 "settings.quickActions.columns.four" = "4";

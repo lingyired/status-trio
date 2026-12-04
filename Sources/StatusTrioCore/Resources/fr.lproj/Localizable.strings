@@ -1747,8 +1747,8 @@
 "quickActions.action.screenSaver.description" = "Lance l’économiseur d’écran du système.";
 "quickActions.tile.helpMomentary" = "Clic gauche exécute immédiatement.";
 "quickActions.tile.momentary" = "Cliquer pour exécuter";
-"settings.battery.powerModeButtons" = "Modes d’alimentation";
-"settings.battery.powerModeButtons.description" = "Affiche les boutons Mode économie d’énergie et Haute performance à côté de la batterie ; masqués, ils restent dans les actions rapides.";
+"settings.battery.powerModeButtons" = "Afficher deux icônes de bascule à droite de la ligne batterie";
+"settings.battery.powerModeButtons.description" = "Affiche les modes Économie d’énergie et Haute performance sous forme de deux icônes de bascule à droite de la ligne batterie ; masqués, ils restent dans les actions rapides.";
 "settings.quickActions.columns" = "Tuiles par ligne";
 "settings.quickActions.columns.description" = "Affiche quatre ou cinq actions rapides par ligne. Avec cinq, chaque tuile est plus petite et le panneau plus court.";
 "settings.quickActions.columns.four" = "4";
