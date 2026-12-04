@@ -184,6 +184,16 @@ final class BluetoothListeningModeController: ObservableObject {
     private var oppoRefreshTasks: [String: Task<Void, Never>] = [:]
     private var oppoReadTokens: [String: DeviceOperationToken] = [:]
 
+    /// Vendor addresses (HUAWEI / Redmi / OPPO) whose discovery attempt has
+    /// finished at least once since the device connected. The volume row draws a
+    /// one-line capsule skeleton only while the first read can still produce a
+    /// control; once a read settles without one (no profile, no answer, or a
+    /// model we cannot drive), the row must stop claiming a control is coming.
+    /// Without this a headset that never answers keeps three empty capsules
+    /// forever. Cleared when the device leaves the eligible set, so a reconnect
+    /// gets one fresh placeholder.
+    private var settledVendorAddresses: Set<String> = []
+
     init(
         hal: BluetoothListeningModeHAL = BluetoothListeningModeHAL(),
         endpointProvider: any CoreAudioBluetoothEndpointProviding = CoreAudioBluetoothListeningModeEndpointProvider(),
@@ -355,6 +365,7 @@ final class BluetoothListeningModeController: ObservableObject {
             retireChangeToken(for: address)
             presentations[address] = nil
             resolvedEndpoints[address] = nil
+            settledVendorAddresses.remove(address)
         }
         huaweiAddresses = addresses
 
@@ -377,6 +388,7 @@ final class BluetoothListeningModeController: ObservableObject {
                     if self.huaweiReadTokens[address] == token {
                         self.huaweiRefreshTasks[address] = nil
                         self.huaweiReadTokens[address] = nil
+                        self.settledVendorAddresses.insert(address)
                     }
                 }
                 let delays = self.presentations[address] == nil
@@ -438,6 +450,7 @@ final class BluetoothListeningModeController: ObservableObject {
             retireChangeToken(for: address)
             presentations[address] = nil
             resolvedEndpoints[address] = nil
+            settledVendorAddresses.remove(address)
             // Drop the persistent RFCOMM session for a device that disconnected
             // or left the eligible set.
             redmiTransport.close(address: address)
@@ -465,6 +478,7 @@ final class BluetoothListeningModeController: ObservableObject {
                     if self.redmiReadTokens[address] == token {
                         self.redmiRefreshTasks[address] = nil
                         self.redmiReadTokens[address] = nil
+                        self.settledVendorAddresses.insert(address)
                     }
                 }
                 do {
@@ -512,6 +526,7 @@ final class BluetoothListeningModeController: ObservableObject {
             retireChangeToken(for: address)
             presentations[address] = nil
             resolvedEndpoints[address] = nil
+            settledVendorAddresses.remove(address)
             oppoTransport.close(address: address)
         }
         oppoAddresses = addresses
@@ -532,6 +547,7 @@ final class BluetoothListeningModeController: ObservableObject {
                     if self.oppoReadTokens[address] == token {
                         self.oppoRefreshTasks[address] = nil
                         self.oppoReadTokens[address] = nil
+                        self.settledVendorAddresses.insert(address)
                     }
                 }
                 do {
@@ -817,10 +833,14 @@ final class BluetoothListeningModeController: ObservableObject {
 
 
     /// Whether this endpoint belongs to a vendor headset (HUAWEI / Redmi / OPPO)
-    /// whose listening-mode control is still being read. The volume row holds a
-    /// one-line placeholder instead of growing a row when the read settles.
+    /// whose listening-mode control is still being read for the first time. The
+    /// volume row holds a one-line placeholder instead of growing a row when the
+    /// read settles. A read that has already settled without a control (or with
+    /// one we cannot drive) is not "still being read": the row must draw nothing
+    /// instead of holding three empty capsules forever.
     func expectsVendorControl(forEndpoint endpoint: AudioDeviceID) -> Bool {
-        guard let address = address(forEndpoint: endpoint) else { return false }
+        guard let address = address(forEndpoint: endpoint),
+              !settledVendorAddresses.contains(address) else { return false }
         return huaweiAddresses.contains(address)
             || redmiAddresses.contains(address)
             || oppoAddresses.contains(address)
@@ -946,6 +966,7 @@ final class BluetoothListeningModeController: ObservableObject {
         redmiAddresses.removeAll()
         oppoTransport.closeAll()
         oppoAddresses.removeAll()
+        settledVendorAddresses.removeAll()
     }
 
     // MARK: - External `lstm` changes
