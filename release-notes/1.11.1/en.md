@@ -22,12 +22,12 @@ This release is dedicated to my clever wife. We're getting married — thank you
 
 ### Appearance
 
-- New Settings › General › Appearance: Follow System, Light or Dark. It only affects Status Trio's own windows and applies immediately.
+- New Settings › Status Panel › Appearance: Follow System, Light or Dark. It only affects Status Trio's own windows and applies immediately.
 
 ### Setup and Settings
 
 - The first-run guide gains a page for ticking status-panel sections and menu-bar presets.
-- The settings sidebar is now four collapsible groups with pages reorganized; new speed unit styles (standard/compact/minimal) apply to both the panel and the menu bar.
+- The settings sidebar now has three collapsible groups with pages reorganized, with Status Panel and App Settings pinned at the bottom; new speed unit styles (standard/compact/minimal) apply to both the panel and the menu bar.
 
 ### CPU Frequency
 

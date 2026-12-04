@@ -22,12 +22,12 @@ Questa versione è dedicata a mia moglie, così arguta. Ci sposiamo: grazie per 
 
 ### Aspetto
 
-- Nuovo Impostazioni › Generali › Aspetto: segui il sistema, chiaro o scuro. Influisce solo sulle finestre di Status Trio e si applica subito.
+- Nuovo Impostazioni › Pannello di stato › Aspetto: segui il sistema, chiaro o scuro. Influisce solo sulle finestre di Status Trio e si applica subito.
 
 ### Guida e impostazioni
 
 - La guida iniziale aggiunge una pagina per spuntare sezioni del pannello di stato e preset della barra dei menu.
-- La barra laterale delle impostazioni ora è composta da quattro gruppi comprimibili con le pagine riorganizzate; nuovi stili di unità di velocità (standard/compatto/minimo) valgono per pannello e barra dei menu.
+- La barra laterale delle impostazioni ora è composta da tre gruppi comprimibili con le pagine riorganizzate; Pannello di stato e Impostazioni app restano fissati in basso; nuovi stili di unità di velocità (standard/compatto/minimo) valgono per pannello e barra dei menu.
 
 ### Frequenza della CPU
 

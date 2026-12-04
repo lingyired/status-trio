@@ -22,12 +22,12 @@ Esta versión está dedicada a mi esposa tan ingeniosa. Nos vamos a casar: graci
 
 ### Apariencia
 
-- Nuevo Ajustes › General › Apariencia: seguir el sistema, claro u oscuro. Solo afecta a las ventanas de Status Trio y se aplica al instante.
+- Nuevo Ajustes › Panel de estado › Apariencia: seguir el sistema, claro u oscuro. Solo afecta a las ventanas de Status Trio y se aplica al instante.
 
 ### Guía y ajustes
 
 - La guía de configuración inicial añade una página para marcar secciones del panel de estado y ajustes predefinidos de la barra de menús.
-- La barra lateral de ajustes ahora son cuatro grupos plegables con las páginas reorganizadas; nuevos estilos de unidad de velocidad (estándar/compacto/mínimo) se aplican al panel y a la barra de menús.
+- La barra lateral de ajustes ahora tiene tres grupos plegables con las páginas reorganizadas, y Panel de estado y Ajustes de la app quedan fijados abajo; nuevos estilos de unidad de velocidad (estándar/compacto/mínimo) se aplican al panel y a la barra de menús.
 
 ### Frecuencia de la CPU
 

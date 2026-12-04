@@ -22,12 +22,12 @@ Esta versão é dedicada à minha esposa tão esperta. Vamos nos casar — obrig
 
 ### Aparência
 
-- Novo Ajustes › Geral › Aparência: seguir o sistema, claro ou escuro. Afeta apenas as janelas do Status Trio e vale na hora.
+- Novo Ajustes › Painel de status › Aparência: seguir o sistema, claro ou escuro. Afeta apenas as janelas do Status Trio e vale na hora.
 
 ### Guia e ajustes
 
 - O guia de primeira configuração ganha uma página para marcar seções do painel de status e predefinições da barra de menus.
-- A barra lateral de ajustes agora tem quatro grupos recolhíveis com as páginas reorganizadas; novos estilos de unidade de velocidade (padrão/compacto/mínimo) valem para o painel e a barra de menus.
+- A barra lateral de ajustes agora tem três grupos recolhíveis com as páginas reorganizadas; Painel de status e Ajustes do app ficam fixos na parte de baixo; novos estilos de unidade de velocidade (padrão/compacto/mínimo) valem para o painel e a barra de menus.
 
 ### Frequência da CPU
 
