@@ -163,6 +163,22 @@ struct MenuBarInstancesSectionView: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
             } else {
+                // The master list is what normally carries the per-instance
+                // on/off switch. Keep that control here too: a narrow window
+                // must not make it impossible to put an instance in the menu
+                // bar.
+                if let selected = listModel.instances.first(where: { $0.id == selectedID }) {
+                    Toggle("", isOn: Binding(
+                        get: { selected.isEnabled },
+                        set: { listModel.setEnabled($0, id: selected.id) }
+                    ))
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .labelsHidden()
+                    .help(L(.menuBarEditorShowInMenuBar))
+                    .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
+                }
+
                 Picker("", selection: $selectedID) {
                     ForEach(listModel.instances) { instance in
                         Text(MenuBarInstanceNaming.displayName(
