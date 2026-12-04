@@ -121,6 +121,7 @@ enum SettingsPreferenceCatalog {
             enumeration("appIconPlacement", \.appIconPlacement, default: .menuBar),
             enumeration("dockIconBackgroundPreference", \.dockIconBackgroundPreference, default: .system),
             enumeration("panelBackgroundStyle", \.panelBackgroundStyle, default: PanelBackgroundStyle.systemDefault),
+            enumeration("statusTrioAppearance", \.statusTrioAppearance, default: .system),
             panelLevelSliderColorPreference,
             boolean(
                 "panelLevelSliderMatchesBrightnessThickness",
@@ -250,6 +251,7 @@ enum SettingsPreferenceCatalog {
             boolean("popupPanelScrollAdjustsVolume", \.popupPanelScrollAdjustsVolume,
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
+            enumeration("quickActionColumns", \.quickActionColumns, default: .four),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
             boolean("showsPanelOnHover", \.showsPanelOnHover, default: false),
             number("popupScrollWheelStepPercent", \.popupScrollWheelStepPercent,

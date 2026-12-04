@@ -298,6 +298,12 @@ enum AudioPanelMapper {
                 && control == nil
                 && !listeningModeIsBeingDiscovered
                 && !listeningModeHasExtraGroups
+            // Vendor headsets (HUAWEI / Redmi / OPPO) publish their control from
+            // an asynchronous read. Hold a one-line capsule placeholder while it
+            // is in flight instead of growing a row when it settles.
+            let expectsVendorListeningControl = control == nil
+                && !supportsSystemControls
+                && (listeningModes?.expectsVendorControl(forEndpoint: device.id) ?? false)
             return PanelAudioDeviceRow(
                 key: PanelAudioDeviceID(id: device.id, uid: device.uid),
                 name: name,
@@ -325,7 +331,9 @@ enum AudioPanelMapper {
                 // "runtime reported", so it starts supported until the read settles.
                 airPodsSpatialSupported: spatialSupported,
                 airPodsConversationSupported: conversationSupported,
-                listeningModeIsBeingDiscovered: listeningModeIsBeingDiscovered
+                listeningModeIsBeingDiscovered: listeningModeIsBeingDiscovered,
+                expectsAirPodsListeningControl: expectsListeningControl,
+                expectsBluetoothListeningControl: expectsVendorListeningControl
             )
         }
     }

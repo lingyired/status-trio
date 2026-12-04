@@ -816,6 +816,16 @@ final class BluetoothListeningModeController: ObservableObject {
     }
 
 
+    /// Whether this endpoint belongs to a vendor headset (HUAWEI / Redmi / OPPO)
+    /// whose listening-mode control is still being read. The volume row holds a
+    /// one-line placeholder instead of growing a row when the read settles.
+    func expectsVendorControl(forEndpoint endpoint: AudioDeviceID) -> Bool {
+        guard let address = address(forEndpoint: endpoint) else { return false }
+        return huaweiAddresses.contains(address)
+            || redmiAddresses.contains(address)
+            || oppoAddresses.contains(address)
+    }
+
     /// Presentation for the Bluetooth row, used only when no CoreAudio output
     /// endpoint exists. If there is an endpoint, the volume row remains the sole
     /// visible owner of the listening-mode control.

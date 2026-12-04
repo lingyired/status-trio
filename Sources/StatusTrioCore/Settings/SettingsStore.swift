@@ -143,6 +143,10 @@ final class SettingsStore: ObservableObject {
     /// once as a migration input and kept as computed bridges for the
     /// dev-profile/semantic paths.
     static let quickActionIDsDefaultsKey = "quickActionIDs"
+    /// Raw value of `QuickActionColumns`: four (shipped) or five tiles per row.
+    /// Missing or unknown values fall back to four, so a downgrade or a
+    /// corrupted default keeps the established grid.
+    static let quickActionColumnsDefaultsKey = "quickActionColumns"
     /// Records which quick-action migration ran. Version 2 introduces the full
     /// ordered list; a stored list is authoritative whatever the value is.
     static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
@@ -486,6 +490,9 @@ final class SettingsStore: ObservableObject {
     static let appIconPlacementDefaultsKey = "appIconPlacement"
     static let dockIconBackgroundPreferenceDefaultsKey = "dockIconBackgroundPreference"
     static let menuBarRightClickActionDefaultsKey = "menuBarRightClickAction.v1"
+    /// Raw value of `StatusTrioAppearance` (#406). Missing or unknown values
+    /// fall back to `.system`, so upgrading never changes the shipped look.
+    static let statusTrioAppearanceDefaultsKey = "statusTrioAppearance"
 
     /// Issue #262: when on, reopening the status panel starts on the summary
     /// page instead of the last-opened detail page.
@@ -590,6 +597,20 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 dockIconBackgroundPreference.rawValue,
                 forKey: Self.dockIconBackgroundPreferenceDefaultsKey
+            )
+        }
+    }
+
+    /// Appearance of the app's own windows: status panel, Settings, onboarding
+    /// and the app's alerts (#406). `.system` keeps the historical behaviour.
+    /// The menu bar status item and the Dock icon are deliberately not affected;
+    /// they keep following the real system appearance.
+    @Published var statusTrioAppearance: StatusTrioAppearance = .system {
+        didSet {
+            guard statusTrioAppearance != oldValue else { return }
+            defaults.set(
+                statusTrioAppearance.rawValue,
+                forKey: Self.statusTrioAppearanceDefaultsKey
             )
         }
     }
@@ -752,6 +773,18 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 quickActionIDs.map(\.rawValue),
                 forKey: Self.quickActionIDsDefaultsKey
+            )
+        }
+    }
+    /// How many quick-action tiles share one row in the status panel. Four is
+    /// the shipped layout; five shrinks each square (and the row) so the panel
+    /// gets a little shorter.
+    @Published var quickActionColumns: QuickActionColumns = .four {
+        didSet {
+            guard quickActionColumns != oldValue else { return }
+            defaults.set(
+                quickActionColumns.rawValue,
+                forKey: Self.quickActionColumnsDefaultsKey
             )
         }
     }
@@ -3489,6 +3522,9 @@ final class SettingsStore: ObservableObject {
         let storedQuickActionIDs = defaults.stringArray(
             forKey: Self.quickActionIDsDefaultsKey
         )
+        let storedQuickActionColumns = defaults.string(
+            forKey: Self.quickActionColumnsDefaultsKey
+        )
         // Only read to migrate a pre-#395 installation. The stored list, once
         // present, is authoritative and this value is never consulted again.
         let legacyShowsKeepScreenButton = defaults.object(
@@ -3522,6 +3558,12 @@ final class SettingsStore: ObservableObject {
         )
         self.dockIconBackgroundPreference = storedDockIconBackgroundPreference
             .flatMap(DockIconBackgroundPreference.init(rawValue:))
+            ?? .system
+        let storedStatusTrioAppearance = defaults.string(
+            forKey: Self.statusTrioAppearanceDefaultsKey
+        )
+        self.statusTrioAppearance = storedStatusTrioAppearance
+            .flatMap(StatusTrioAppearance.init(rawValue:))
             ?? .system
         let storedPanelBackgroundStyle = defaults.string(
             forKey: Self.panelBackgroundStyleDefaultsKey
@@ -4019,6 +4061,9 @@ final class SettingsStore: ObservableObject {
         )
         self.quickActionOrder = resolvedQuickActions.order
         self.quickActionIDs = resolvedQuickActions.enabled
+        self.quickActionColumns = storedQuickActionColumns
+            .flatMap(QuickActionColumns.init(rawValue:))
+            ?? .four
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),
@@ -4623,9 +4668,13 @@ final class SettingsStore: ObservableObject {
     /// - A stored order is the user's own arrangement; missing catalog actions
     ///   from a newer build are appended, and the enabled subset is the stored
     ///   enabled list filtered into that order.
-    /// - Without a stored order, migrate: version 1 stored only the enabled
-    ///   list (already derived from the two legacy keep-awake switches), so it
-    ///   becomes the head of the order and the remaining catalog follows.
+    /// - Without a stored order but with the v1 enabled list, that list becomes
+    ///   the head of the order so the user's earlier arrangement is kept, and
+    ///   the remaining catalog follows.
+    /// - With neither, start from the whole catalog in its default order and
+    ///   check the default enabled list (the two legacy keep-awake switches are
+    ///   applied to the checked subset only). `keepSystemAwake` stays in place
+    ///   in the list but unchecked.
     static func resolvedQuickActionConfiguration(
         storedOrder: [String]?,
         storedEnabled: [String]?,
@@ -4637,17 +4686,17 @@ final class SettingsStore: ObservableObject {
             let enabled = Set(QuickActionConfiguration.sanitized(storedEnabled ?? []))
             return (order, order.filter { enabled.contains($0) })
         }
-        let enabled: [QuickActionID]
         if let storedEnabled {
-            enabled = QuickActionConfiguration.sanitized(storedEnabled)
-        } else {
-            enabled = QuickActionConfiguration.initialList(
-                showsScreen: legacyShowsKeepScreenButton,
-                showsLid: legacyShowsLidSleepButton
-            )
+            let enabled = QuickActionConfiguration.sanitized(storedEnabled)
+            let order = enabled
+                + QuickActionID.catalogOrder.filter { !enabled.contains($0) }
+            return (order, order.filter { enabled.contains($0) })
         }
-        let order = enabled
-            + QuickActionID.catalogOrder.filter { !enabled.contains($0) }
+        let order = QuickActionID.catalogOrder
+        let enabled = QuickActionConfiguration.initialList(
+            showsScreen: legacyShowsKeepScreenButton,
+            showsLid: legacyShowsLidSleepButton
+        )
         return (order, order.filter { enabled.contains($0) })
     }
 }

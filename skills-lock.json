@@ -1,6 +1,20 @@
 {
   "version": 2,
   "skills": {
+    "app-store-audit": {
+      "source": "mjmirza/app-store-compliance",
+      "sourceType": "github",
+      "skillPath": "skills/app-store-audit/SKILL.md",
+      "computedHash": "fb43a3294aae46b21db2a3b4f5a6ccce02c92ba12079a777c92ba70a795487ef",
+      "commit": "efec0b149101e0e630a5162eedb2133e78423b46"
+    },
+    "app-store-compliance": {
+      "source": "mjmirza/app-store-compliance",
+      "sourceType": "github",
+      "skillPath": "skills/app-store-compliance/SKILL.md",
+      "computedHash": "d274b4ae7086536b09d2267d4f32c833cea6532ae618e8d49025053c955a30ea",
+      "commit": "efec0b149101e0e630a5162eedb2133e78423b46"
+    },
     "brainstorming": {
       "source": "obra/superpowers",
       "sourceType": "github",

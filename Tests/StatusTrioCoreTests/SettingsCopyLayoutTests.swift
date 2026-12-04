@@ -50,6 +50,10 @@ final class SettingsCopyLayoutTests: XCTestCase {
         .settingsNetworkPermissionNotDeterminedDescription,
         .settingsNetworkPermissionDeniedDescription,
         .settingsNetworkCenterSource,
+        .settingsAppearanceDescription,
+        .settingsAppearanceLight,
+        .settingsAppearanceDark,
+        .settingsReorderHint,
     ]
 
     /// Titles rendered in a picker/menu's narrow trailing column. They must stay
@@ -58,6 +62,8 @@ final class SettingsCopyLayoutTests: XCTestCase {
         .settingsBottomIndicatorMetric,
         .settingsPopupScrollWheelStep,
         .settingsRefreshInterval,
+        .settingsAppearanceLight,
+        .settingsAppearanceDark,
     ]
 
     func testChangedCopyShipsInEveryLanguage() throws {

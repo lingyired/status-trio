@@ -57,13 +57,18 @@ enum MenuBarPreset: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Creates a real built-in instance for the first launch.
+    ///
+    /// Presets ship hidden so a new install starts with only the main menu-bar
+    /// icon; the guide's setup page and the Menu Bar pane turn on the ones the
+    /// user wants. Existing installs never re-run this for presets they
+    /// already have, so their enabled state is untouched.
     @MainActor
     func makeBuiltIn(localization: Localization) -> MenuBarInstance {
         var instance = makeInstance()
         instance.presetID = rawValue
         instance.nameOverride = nil
         instance.name = localization.string(titleKey)
-        instance.isEnabled = true
+        instance.isEnabled = false
         return instance
     }
 

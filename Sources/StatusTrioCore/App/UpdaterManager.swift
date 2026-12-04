@@ -61,7 +61,8 @@ final class UpdaterManager: NSObject, ObservableObject, SPUUpdaterDelegate {
         do {
             try updater.start()
         } catch {
-            NSAlert(error: error).runModal()
+            NSAlert(error: error).applyingStatusTrioAppearance(.persisted())
+                .runModal()
         }
         startFullScreenMonitor()
         #endif
@@ -206,7 +207,7 @@ final class UpdaterManager: NSObject, ObservableObject, SPUUpdaterDelegate {
         alert.informativeText = localization.string(.settingsUpdatesGiteeLaggingMessage)
         alert.alertStyle = .informational
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        alert.applyingStatusTrioAppearance(.persisted()).runModal()
     }
 
     func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) {

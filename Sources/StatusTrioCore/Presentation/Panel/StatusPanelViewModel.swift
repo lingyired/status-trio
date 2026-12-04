@@ -21,6 +21,7 @@ private final class YieldingPanelPresentationUpdateScheduler: PanelPresentationU
 private struct PanelSettingsFingerprint: Equatable {
     let sections: [PopupSection]
     let quickActionIDs: [QuickActionID]
+    let quickActionColumns: QuickActionColumns
     let showsBatteryPowerInfoBar: Bool
     let batteryPowerOptions: BatteryPowerDisplayOptions
     let showsBatteryPowerFlow: Bool
@@ -45,6 +46,7 @@ private struct PanelSettingsFingerprint: Equatable {
     init(settings: SettingsStore) {
         sections = settings.visiblePopupSections
         quickActionIDs = settings.quickActionIDs
+        quickActionColumns = settings.quickActionColumns
         showsBatteryPowerInfoBar = settings.showsBatteryPowerInfoBar
         batteryPowerOptions = settings.batteryPowerDisplayOptions
         showsBatteryPowerFlow = settings.showsBatteryPowerFlow

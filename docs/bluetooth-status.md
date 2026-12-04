@@ -573,8 +573,11 @@ connected input device while it is open.
 A connected AirPods row whose listening mode the system exposes carries a small
 capsule switch under the battery line: one capsule per selectable mode the device
 reports it supports — noise cancellation, transparency, adaptive. `off` has no
-support bit and is never drawn as its own capsule: the user turns the active mode
-off by tapping the highlighted capsule again.
+support bit; it gets a capsule only while the headset itself reports Off as the
+current mode, because switching to Off is gated by the headset's own "Allow Off"
+setting rather than by `lsms`. Tapping the already-highlighted capsule is a
+no-op on this HAL path; the mode is turned off from the system's own control
+surface or when the headset exposes Off.
 The modes and the current selection come from undocumented CoreAudio HAL
 properties read off the device's own audio endpoint: `lsms` lists the modes the
 device supports, `lstm` reports (and sets) the active one. Both are Global scope on

@@ -17,7 +17,7 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 | `lidSleepOff` | 合盖不睡眠 | 定时开关 | `SleepControlController.isPreventingLidSleep` | privileged helper：`pmset -a disablesleep` | 特权辅助程序 |
 | `lowPowerMode` | 低电量模式 | 互斥模式开关 | `LowPowerModeController.isLowPowerMode` | privileged helper：系统 Low Power Mode | 特权辅助程序 + `controlsLowPowerMode` 授权 |
 | `highPowerMode` | 高电量模式 | 互斥模式开关 | `HighPowerModeController.isHighPowerMode` | privileged helper：系统 High Power Mode | 特权辅助程序 + 机型支持 + 接通电源 |
-| `appearanceMode` | 外观模式 | 外观切换（右键三选一） | `SystemAppearanceController.isDark / isAutomatic` | SkyLight `SLSSetAppearanceThemeLegacy` / `SLSSetAppearanceThemeSwitchesAutomatically` | 无 |
+| `appearanceMode` | 深色模式 | 开关（右键：开 / 关 / 自动） | `SystemAppearanceController.isDark / isAutomatic` | SkyLight `SLSSetAppearanceThemeLegacy` / `SLSSetAppearanceThemeSwitchesAutomatically` | 无 |
 | `nightShift` | 夜览 | 即时开关 | `NightShiftController.isEnabled` | CoreBrightness `CBBlueLightClient` 的 `setEnabled:` | 无 |
 | `lockScreen` | 锁屏 | 一次性命令 | `SessionActionController.isLockAvailable` | 私有 `login.framework` 的 `SACLockScreenImmediate`（运行时解析） | 无 |
 | `screenSaver` | 屏幕保护 | 一次性命令 | `SessionActionController.isScreenSaverAvailable` | 打开系统 `ScreenSaverEngine.app` | 无 |
@@ -28,8 +28,11 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 已经选中的模式回到 Automatic。不提供第三个「自动」按钮。
 
 `appearanceMode`、`nightShift`、`lockScreen`、`screenSaver` 是可选 Action：
-全新安装只勾选默认的 5 个，这些在设置列表里默认不勾选；已存在的用户升级后它们
+全新安装只勾选默认的 4 个，这些在设置列表里默认不勾选；已存在的用户升级后它们
 会被追加到列表末尾并保持未勾选，不会自己出现在面板上。
+
+`keepSystemAwake` 同样默认不勾选：它是 #395 新增的本地 assertion，没有旧版
+对应开关可继承，因此不随升级或全新安装自动出现，由用户自己勾选。
 
 ## 2. 面板交互
 
@@ -37,7 +40,7 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
   再次点击当前已开启的定时类按钮会关闭它。
 - 右键（或触控板辅助点按）：原生 Context Menu。定时类只提供时长选择，
   **只更新预设**（若正在运行则按新时长重新计时），不会因为选时长而意外启动。
-  外观类提供 `浅色 / 深色 / 自动`（当前项打勾）；夜览和一次性命令没有菜单。
+  外观类（tile 显示为「深色模式」）提供 `开 / 关 / 自动`（当前项打勾）；夜览和一次性命令没有菜单。
   模式类没有时长菜单，也不显示 `…`。
 - 一次性命中类（锁屏、屏幕保护）：左键立即执行，没有开关状态，副标题显示
   `点按执行`；失败或入口不存在时显示 `切换失败` / `此 Mac 不支持`。
@@ -64,8 +67,10 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
    Action 追加到末尾；已勾选项按该顺序过滤 `quickActionIDs`。
 2. 只有 v1 的 `quickActionIDs`（已启用列表）→ 把它作为顺序开头，其余目录
    Action 追加在后，勾选状态保持原样。
-3. 两者都不存在 → 从默认列表开始，按旧的 `showsKeepScreenButton` /
-   `showsLidSleepButton` 是否为 `false` 去掉对应 Action，再写入完整顺序。
+3. 两者都不存在 → 从默认勾选列表（`keepScreenAwake`、`lidSleepOff`、
+   `lowPowerMode`、`highPowerMode`）开始，按旧的 `showsKeepScreenButton` /
+   `showsLidSleepButton` 是否为 `false` 去掉对应 Action；`keepSystemAwake`
+   不在默认勾选列表里，再写入完整顺序。
 4. 迁移幂等：第二次启动不会再次合并旧值；旧键保留但不再参与。
 
 `showsKeepScreenButton` / `showsLidSleepButton` 现在是 `quickActionIDs`
@@ -90,6 +95,7 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 
 - `PreventUserIdleSystemSleep` assertion：屏幕仍可按系统设置熄灭，系统不会因
   用户空闲进入睡眠。
+- 全新安装与旧版升级都默认不勾选，需要用户在「快捷操作」列表里自己打开。
 - 电池 / 外接电源均可用；不沿用合盖不睡眠的「低电量自动关闭」策略。
 - assertion 在关闭、到点、`stop()`、App 退出时释放；创建失败时不保留假开启
   状态，`lastError` 记录原因。
@@ -99,9 +105,9 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 
 ## 6. 无快捷指令的系统动作
 
-外观和夜览都不依赖「快捷指令」App，也不需要辅助功能 / 自动化授权。
+深色模式和夜览都不依赖「快捷指令」App，也不需要辅助功能 / 自动化授权。
 
-### 6.1 外观（SkyLight）
+### 6.1 深色模式（SkyLight）
 
 - `SkyLight.framework` 的 `SLSGetAppearanceThemeLegacy()` /
   `SLSSetAppearanceThemeLegacy(_:)` 读写当前主题，
@@ -110,8 +116,11 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
   缺一即视为不可用并显示「此 Mac 不支持」，不会崩溃。
 - 系统版本门限：仅 `majorVersion >= 13` 才尝试加载；符号都是 10.14 起就存在的
   私有入口，运行时解析让未来版本移除或改名时安全降级。
-- 写入后统一回读；回读与目标不一致时保留系统实际状态并报错，不伪造开关。
-  选择浅色 / 深色会先关闭「自动」再设置主题；选择「自动」只改策略。
+- 写入后统一回读；回读与目标不一致时保留系统实际状态，并在 150ms 后复核一次
+  再报错，避免系统慢半拍时把状态回滚成旧的，不伪造开关。
+  选择开 / 关会先关闭「自动」再设置主题；选择「自动」只改策略。
+- 写入后补发一次 `AppleInterfaceThemeChangedNotification`：系统自己也会发，
+  但个别 app 收到通知时读到的仍是旧外观、会一直画旧的；补发一次让它重读。
 - 未使用 AppleScript / System Events，因此不会弹「自动化」权限请求。
 
 ### 6.2 夜览（CoreBrightness）

@@ -524,29 +524,42 @@ struct QuickActionTilePresentation: Equatable {
 }
 
 /// The square grid's column rules. Kept pure so the 330 pt panel width can be
-/// asserted without a window: three columns at the shipped width, never a fixed
-/// count that overflows a narrower panel.
+/// asserted without a window: four columns by default, five when the user picks
+/// the denser layout, and never a fixed count that overflows a narrower panel.
 enum QuickActionGridLayout {
     /// Matches the hardware ring row: four equal square columns at the shipped
     /// panel width, with the ring row's 6 pt gutter, so a quick-action tile is
-    /// the same size as a hardware-monitor ring card.
-    static let minimumTileWidth: CGFloat = 64
+    /// the same size as a hardware-monitor ring card. Five columns need a
+    /// smaller minimum to fit inside the same width.
+    static func minimumTileWidth(for columns: QuickActionColumns) -> CGFloat {
+        switch columns {
+        case .four: 64
+        case .five: 55
+        }
+    }
     static let maximumTileWidth: CGFloat = 130
     static let spacing: CGFloat = 6
 
-    /// How many tiles fit in `width` at the shipped minimum size.
-    static func columnCount(forWidth width: CGFloat) -> Int {
+    /// How many tiles fit in `width` at the configured minimum size.
+    static func columnCount(
+        forWidth width: CGFloat,
+        columns: QuickActionColumns = .four
+    ) -> Int {
         guard width > 0 else { return 1 }
         let usable = max(0, width)
-        let count = Int(((usable + spacing) / (minimumTileWidth + spacing)).rounded(.down))
-        return max(1, min(count, 4))
+        let minimum = minimumTileWidth(for: columns)
+        let count = Int(((usable + spacing) / (minimum + spacing)).rounded(.down))
+        return max(1, min(count, columns.count))
     }
 
     /// The grid uses adaptive columns; this is the same arithmetic SwiftUI
     /// applies, exposed for the layout test.
-    static func tileWidth(forWidth width: CGFloat) -> CGFloat {
-        let columns = columnCount(forWidth: width)
-        let totalSpacing = spacing * CGFloat(columns - 1)
-        return max(0, (width - totalSpacing) / CGFloat(columns))
+    static func tileWidth(
+        forWidth width: CGFloat,
+        columns: QuickActionColumns = .four
+    ) -> CGFloat {
+        let count = columnCount(forWidth: width, columns: columns)
+        let totalSpacing = spacing * CGFloat(count - 1)
+        return max(0, (width - totalSpacing) / CGFloat(count))
     }
 }

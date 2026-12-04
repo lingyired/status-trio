@@ -247,6 +247,7 @@ struct AudioSectionView: View {
     private var deviceOrderGroup: some View {
         SettingsGroup(
             localization.string(.settingsAudioOrderTitle),
+            titleHint: localization.string(.settingsReorderHint),
             footnote: localization.string(.settingsAudioActiveDeviceFootnote)
         ) {
             SettingsCustomRow(
@@ -300,7 +301,10 @@ struct AudioSectionView: View {
     }
 
     private var inputDeviceOrderGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioInputOrderTitle)) {
+        SettingsGroup(
+            localization.string(.settingsAudioInputOrderTitle),
+            titleHint: localization.string(.settingsReorderHint)
+        ) {
             SettingsCustomRow(
                 "mic",
                 tint: .orange,

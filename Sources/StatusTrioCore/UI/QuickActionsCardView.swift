@@ -21,6 +21,9 @@ struct QuickActionsCardView: View {
     @ObservedObject var sessionActions: SessionActionController
     /// The enabled actions in the user's order (`SettingsStore.quickActionIDs`).
     let actions: [QuickActionID]
+    /// Tiles per row (`SettingsStore.quickActionColumns`). Five keeps the panel
+    /// width, adds a column, and shrinks each square so the grid is shorter.
+    var columns: QuickActionColumns = .four
     /// Settings → Battery power-mode authorization and helper readiness, used
     /// to present (not hide) an action that cannot act right now.
     let controlsLowPowerMode: Bool
@@ -72,7 +75,7 @@ struct QuickActionsCardView: View {
             columns: [
                 GridItem(
                     .adaptive(
-                        minimum: QuickActionGridLayout.minimumTileWidth,
+                        minimum: QuickActionGridLayout.minimumTileWidth(for: columns),
                         maximum: QuickActionGridLayout.maximumTileWidth
                     ),
                     spacing: QuickActionGridLayout.spacing
@@ -86,6 +89,7 @@ struct QuickActionsCardView: View {
                     tint: presentation.action.tintColor,
                     duration: duration(for: presentation.action),
                     appearanceMode: appearance.mode,
+                    isCompact: columns.usesCompactTile,
                     onSelectDuration: { select($0, for: presentation.action) },
                     onSelectAppearanceMode: { appearance.setMode($0) },
                     onActivate: { activate(presentation.action) }
@@ -224,6 +228,9 @@ private struct QuickActionTileView: View {
     let tint: Color
     let duration: SleepTimerDuration
     let appearanceMode: SystemAppearanceMode
+    /// Five columns shrink the square by about 15 pt; the compact metrics keep
+    /// the glyph, two-line title and status legible in that smaller tile.
+    let isCompact: Bool
     let onSelectDuration: (SleepTimerDuration) -> Void
     let onSelectAppearanceMode: (SystemAppearanceMode) -> Void
     let onActivate: () -> Void
@@ -232,6 +239,27 @@ private struct QuickActionTileView: View {
     @Environment(\.panelCardSurfaceStyle) private var cardStyle
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
+
+    /// The wash used for the "on" state. Most actions carry a semantic colour;
+    /// the appearance action is the exception. It describes light/dark itself,
+    /// so a coloured wash — the old indigo especially — fights the theme being
+    /// switched and muddies the glass. It gets a neutral contrast wash instead:
+    /// bright on a dark panel, dark on a light one.
+    private var effectiveTint: Color {
+        guard presentation.action == .appearanceMode else { return tint }
+        return colorScheme == .dark ? Color(white: 0.92) : Color(white: 0.12)
+    }
+
+    /// Compact metrics for the five-column square. The four-column tile keeps
+    /// the shipped sizes that match a hardware ring card.
+    private var tileCornerRadius: CGFloat { isCompact ? 9 : 11 }
+    private var iconSize: CGFloat { isCompact ? 13 : 16 }
+    private var iconHeight: CGFloat { isCompact ? 14 : 19 }
+    private var titleSize: CGFloat { isCompact ? 9 : 10 }
+    private var subtitleSize: CGFloat { isCompact ? 8 : 8.5 }
+    private var contentSpacing: CGFloat { isCompact ? 1 : 3 }
+    private var contentHorizontalPadding: CGFloat { isCompact ? 3 : 4 }
+    private var contentVerticalPadding: CGFloat { isCompact ? 3 : 5 }
 
     var body: some View {
         Button(action: onActivate) {
@@ -246,17 +274,17 @@ private struct QuickActionTileView: View {
         .buttonStyle(.plain)
         .aspectRatio(1, contentMode: .fit)
         .background { tileBackground }
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
                 .strokeBorder(Color.primary.opacity(presentation.isOn ? 0.14 : 0.08), lineWidth: 1)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
                 .fill(Color.white.opacity(isHovering && presentation.isEnabled ? 0.06 : 0))
                 .allowsHitTesting(false)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         .disabled(!presentation.isEnabled)
         .onHover { isHovering = $0 }
         .opacity(presentation.isEnabled ? 1 : 0.65)
@@ -278,7 +306,7 @@ private struct QuickActionTileView: View {
                     }
                 }
             } else if presentation.action == .appearanceMode {
-                ForEach(SystemAppearanceMode.allCases) { option in
+                ForEach(SystemAppearanceMode.menuOrder) { option in
                     Button {
                         onSelectAppearanceMode(option)
                     } label: {
@@ -295,23 +323,23 @@ private struct QuickActionTileView: View {
 
     private var content: some View {
         ZStack(alignment: .topTrailing) {
-            VStack(spacing: 3) {
+            VStack(spacing: contentSpacing) {
                 Spacer(minLength: 0)
 
                 Image(systemName: presentation.action.symbolName)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(presentation.isOn ? tint : Color.secondary)
-                    .frame(height: 19)
+                    .font(.system(size: iconSize, weight: .semibold))
+                    .foregroundStyle(presentation.isOn ? effectiveTint : Color.secondary)
+                    .frame(height: iconHeight)
 
                 Text(presentation.shortTitle)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: titleSize, weight: .semibold))
                     .foregroundStyle(presentation.isOn ? Color.primary : Color.secondary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
                     .multilineTextAlignment(.center)
 
                 Text(presentation.subtitle)
-                    .font(.system(size: 8.5))
+                    .font(.system(size: subtitleSize))
                     .foregroundStyle(subtitleColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -319,15 +347,15 @@ private struct QuickActionTileView: View {
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 4)
-            .padding(.vertical, 5)
+            .padding(.horizontal, contentHorizontalPadding)
+            .padding(.vertical, contentVerticalPadding)
 
             if presentation.showsMenuHint {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: isCompact ? 9 : 10, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-                    .padding(.trailing, 5)
+                    .padding(.top, isCompact ? 3 : 4)
+                    .padding(.trailing, isCompact ? 4 : 5)
                     .accessibilityHidden(true)
             }
         }
@@ -353,29 +381,29 @@ private struct QuickActionTileView: View {
                     Rectangle()
                         .fill(.clear)
                         .glassEffect(
-                            .regular.tint(tint.opacity(colorScheme == .dark ? 0.30 : 0.24)).interactive(),
-                            in: .rect(cornerRadius: 11)
+                            .regular.tint(effectiveTint.opacity(colorScheme == .dark ? 0.30 : 0.24)).interactive(),
+                            in: .rect(cornerRadius: tileCornerRadius)
                         )
                 } else {
                     Rectangle()
                         .fill(.clear)
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 11))
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: tileCornerRadius))
                 }
             } else {
                 ZStack {
                     Color.primary.opacity(0.06)
-                    if presentation.isOn { tint.opacity(0.18) }
+                    if presentation.isOn { effectiveTint.opacity(0.18) }
                 }
             }
         case .material:
             ZStack {
                 Color.primary.opacity(0.08)
-                if presentation.isOn { tint.opacity(colorScheme == .dark ? 0.20 : 0.14) }
+                if presentation.isOn { effectiveTint.opacity(colorScheme == .dark ? 0.20 : 0.14) }
             }
         case .solid:
             ZStack {
                 PanelCardSurfaceStyle.solidBase(scheme: colorScheme)
-                if presentation.isOn { tint.opacity(colorScheme == .dark ? 0.26 : 0.18) }
+                if presentation.isOn { effectiveTint.opacity(colorScheme == .dark ? 0.26 : 0.18) }
             }
         }
     }
@@ -396,9 +424,14 @@ private struct QuickActionTileView: View {
 // MARK: - Shared helpers
 
 extension QuickActionID {
-    /// The tile's semantic colour. Gold = display, teal = whole system,
+    /// The action's semantic colour. Gold = display, teal = whole system,
     /// blue = lid, green = low power, blue = high power, indigo = appearance,
     /// amber = Night Shift, teal = lock screen, purple = screen saver.
+    ///
+    /// The panel tile draws the appearance action with a neutral contrast wash
+    /// instead (see `QuickActionTileView.effectiveTint`); its indigo is kept for
+    /// the Settings list, where the colour identifies the row rather than
+    /// describing the theme being switched.
     var tintColor: Color {
         switch self {
         case .keepScreenAwake: Color(red: 1.0, green: 0.745, blue: 0.27)

@@ -797,6 +797,7 @@ final class AppEnvironment {
             settings: settings,
             localization: localization,
             activationPolicy: activationPolicy,
+            statusStore: store,
             backgroundUITesting: backgroundUITesting
         )
         var settingsWindowController: SettingsWindowController?

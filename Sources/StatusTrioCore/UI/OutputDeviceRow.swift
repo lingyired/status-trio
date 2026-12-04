@@ -37,16 +37,24 @@ struct OutputDeviceRow: View {
         hasListeningMode && spatial && conversation
     }
 
-    var showsExtraToggle: Bool {
-        state.supportsAirPodsSystemControls && Self.disclosesExtraGroups(
-            // A row still being discovered is laid out as if the control were
-            // already present, so the chevron and listening row do not pop in
-            // after the panel has already sized to the fallback (#354).
-            hasListeningMode: state.listeningMode?.isControllable == true
-                || state.listeningModeIsBeingDiscovered,
-            spatial: state.airPodsSpatialSupported,
-            conversation: state.airPodsConversationSupported
+    /// Whether this row holds the one-line listening layout with the extra
+    /// groups behind the chevron. Hardware expected to publish a control keeps
+    /// that layout even before the control arrives, so discovery settling early
+    /// (AirPods 5 publishes `lstm` after the readiness retries) never drops the
+    /// row back to the taller inline groups (#354 follow-up).
+    static func disclosesExtraGroups(for row: PanelAudioDeviceRow) -> Bool {
+        guard row.supportsAirPodsSystemControls else { return false }
+        return disclosesExtraGroups(
+            hasListeningMode: row.listeningMode?.isControllable == true
+                || row.listeningModeIsBeingDiscovered
+                || row.expectsAirPodsListeningControl,
+            spatial: row.airPodsSpatialSupported,
+            conversation: row.airPodsConversationSupported
         )
+    }
+
+    var showsExtraToggle: Bool {
+        Self.disclosesExtraGroups(for: state)
     }
 
     var showsInlineExtraGroup: Bool {
@@ -86,6 +94,8 @@ struct OutputDeviceRow: View {
                 )
                 .padding(.leading, contentLeading)
                 .padding(.top, 2)
+            } else if state.expectsBluetoothListeningControl {
+                bluetoothListeningModePlaceholder
             }
         }
         .onPreferenceChange(AirPodsControlsHeightKey.self) { height in
@@ -182,18 +192,27 @@ struct OutputDeviceRow: View {
             }
             .padding(.leading, contentLeading)
             .padding(.top, 2)
-        } else if state.listeningModeIsBeingDiscovered, showsExtraToggle {
+        } else if state.listeningModeIsBeingDiscovered
+            || state.expectsAirPodsListeningControl,
+            showsExtraToggle {
             listeningModePlaceholder
         }
 
-        if showsAdaptiveBar, let controls {
+        // The Adaptive bar belongs to the expanded disclosure: collapsed rows
+        // must stay one line, so a model kept alive from an earlier expansion
+        // must not leave the bar visible on its own (#354 follow-up).
+        if expanded, showsAdaptiveBar, let controls {
             AirPodsAdaptiveBar(model: controls)
                 .padding(.leading, contentLeading)
                 .padding(.top, 2)
         }
 
         if showsExtraToggle, let controls {
-            AirPodsSpatialConversationView(model: controls)
+            AirPodsSpatialConversationView(
+                model: controls,
+                spatialSupported: state.airPodsSpatialSupported,
+                conversationSupported: state.airPodsConversationSupported
+            )
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, contentLeading)
                 .padding(.top, 4)
@@ -207,7 +226,11 @@ struct OutputDeviceRow: View {
                 .allowsHitTesting(expanded)
                 .accessibilityHidden(!expanded)
         } else if showsInlineExtraGroup, let controls {
-            AirPodsSpatialConversationView(model: controls)
+            AirPodsSpatialConversationView(
+                model: controls,
+                spatialSupported: state.airPodsSpatialSupported,
+                conversationSupported: state.airPodsConversationSupported
+            )
                 .fixedSize(horizontal: false, vertical: true)
                 // Inline controls take the listening row's place when absent.
                 .padding(.leading, contentLeading)
@@ -240,6 +263,24 @@ struct OutputDeviceRow: View {
             }
             Spacer(minLength: 6)
             expandButton
+        }
+        .padding(.leading, contentLeading)
+        .padding(.top, 2)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    /// Skeleton for a vendor listening row (HUAWEI / Redmi / OPPO) while its
+    /// asynchronous read is in flight. These rows have no extra groups, so
+    /// there is no chevron; the capsule height matches the real control so the
+    /// row does not grow when the read settles.
+    private var bluetoothListeningModePlaceholder: some View {
+        HStack(alignment: .center, spacing: 6) {
+            ForEach(0..<3, id: \.self) { _ in
+                Capsule(style: .continuous)
+                    .fill(Color.primary.opacity(0.08))
+                    .frame(width: 46, height: AirPodsControlMetrics.capsuleHeight)
+            }
         }
         .padding(.leading, contentLeading)
         .padding(.top, 2)

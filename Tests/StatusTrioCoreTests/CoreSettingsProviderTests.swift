@@ -88,6 +88,15 @@ struct CoreSettingsProviderTests {
         #expect(store.hardwareRingConfiguration.primaryMetric == .gpuUsage)
     }
 
+    @Test("Quick-action column count round-trips through the provider")
+    func quickActionColumnsRoundTrip() {
+        let (store, _) = makeStore()
+        let provider = CoreSettingsProvider(store: store)
+        provider.setValue(.string("five"), for: "quickActions.columns")
+        #expect(store.quickActionColumns == .five)
+        #expect(provider.value(for: "quickActions.columns") == .string("five"))
+    }
+
     @Test("Every core descriptor is handled by CoreSettingsProvider")
     func allCoreDescriptorsHandled() {
         let registry = SettingsSemanticCatalog.makeRegistry()

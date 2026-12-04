@@ -307,6 +307,7 @@ struct StatusPopoverView: View {
                 nightShift: panel.store.nightShift,
                 sessionActions: panel.store.sessionActions,
                 actions: panel.settings.quickActionIDs,
+                columns: panel.settings.quickActionColumns,
                 controlsLowPowerMode: panel.settings.controlsLowPowerMode,
                 helperIsReady: helper.isReady,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower

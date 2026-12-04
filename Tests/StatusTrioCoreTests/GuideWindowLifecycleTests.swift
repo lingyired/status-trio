@@ -138,7 +138,8 @@ final class GuideWindowLifecycleTests: VisibleUITestCase {
                 defaults: fixture.defaults,
                 preferredLanguages: [language.rawValue]
             )
-            for page in [IconGuidePage.anatomy, .states] {
+            var heights: [IconGuidePage: CGFloat] = [:]
+            for page in IconGuidePage.allCases {
                 let view = IconGuideOnboardingView(
                     settings: settings,
                     initialPage: page,
@@ -151,12 +152,24 @@ final class GuideWindowLifecycleTests: VisibleUITestCase {
                 hostingController.view.layoutSubtreeIfNeeded()
 
                 let preferredSize = hostingController.preferredContentSize
+                heights[page] = preferredSize.height
                 XCTAssertLessThanOrEqual(
                     preferredSize.height,
                     OnboardingWindowController.contentSize.height,
                     "\(language.rawValue) \(page)"
                 )
             }
+            // The setup page's lists scroll inside a fixed height, so it must
+            // never become the tallest page and resize the guide window.
+            let firstTwoMax = max(
+                heights[.anatomy] ?? 0,
+                heights[.states] ?? 0
+            )
+            XCTAssertLessThanOrEqual(
+                heights[.setup] ?? .infinity,
+                firstTwoMax + 0.5,
+                "\(language.rawValue): the setup page must not grow the window"
+            )
         }
     }
 

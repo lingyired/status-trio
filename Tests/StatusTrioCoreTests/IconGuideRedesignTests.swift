@@ -254,10 +254,15 @@ final class IconGuideRedesignTests: XCTestCase {
     }
 
     func testGuidePageNavigationAdvancesAndReturns() {
+        XCTAssertEqual(IconGuidePage.allCases, [.anatomy, .states, .setup])
         XCTAssertEqual(IconGuidePage.anatomy.next, .states)
+        XCTAssertEqual(IconGuidePage.states.next, .setup)
+        XCTAssertEqual(IconGuidePage.setup.next, .setup)
+        XCTAssertTrue(IconGuidePage.setup.isLast)
+        XCTAssertFalse(IconGuidePage.states.isLast)
+        XCTAssertEqual(IconGuidePage.setup.previous, .states)
         XCTAssertEqual(IconGuidePage.states.previous, .anatomy)
         XCTAssertEqual(IconGuidePage.anatomy.previous, .anatomy)
-        XCTAssertEqual(IconGuidePage.states.next, .states)
     }
 
     func testAnatomyGuideKeepsItsHighlightStatic() throws {
@@ -416,7 +421,8 @@ final class IconGuideRedesignTests: XCTestCase {
         for language in AppLanguage.allCases {
             let anatomy = preferredHeight(of: .anatomy, language: language, settings: firstRun, defaults: defaults)
             let states = preferredHeight(of: .states, language: language, settings: firstRun, defaults: defaults)
-            for height in [anatomy, states] {
+            let setup = preferredHeight(of: .setup, language: language, settings: firstRun, defaults: defaults)
+            for height in [anatomy, states, setup] {
                 XCTAssertGreaterThanOrEqual(
                     height,
                     OnboardingWindowController.minimumContentHeight,
@@ -428,6 +434,14 @@ final class IconGuideRedesignTests: XCTestCase {
                     language.rawValue
                 )
             }
+            // The setup page's two lists scroll inside a fixed height, so this
+            // page must not be the tallest one: the window keeps the height of
+            // the first two pages and switching pages never resizes it.
+            XCTAssertLessThanOrEqual(
+                setup,
+                max(anatomy, states) + 0.5,
+                "\(language.rawValue): the setup page must not grow the window"
+            )
         }
 
         // Consent already recorded: neither page renders the card, so both
@@ -466,7 +480,7 @@ final class IconGuideRedesignTests: XCTestCase {
             var bottomInsets: [CGFloat] = []
             var trailingEdges: [CGFloat] = []
 
-            for page in [IconGuidePage.anatomy, .states] {
+            for page in IconGuidePage.allCases {
                 let view = IconGuideOnboardingView(
                     settings: settings,
                     initialPage: page,

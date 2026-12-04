@@ -31,7 +31,7 @@ struct MenuBarInstancesSectionView: View {
                 if geometry.size.width >= 620 {
                     HStack(spacing: 0) {
                         instanceColumn
-                            .frame(width: 230)
+                            .frame(width: 252)
                         Divider()
                         editorColumn
                     }
@@ -215,43 +215,16 @@ struct MenuBarInstancesSectionView: View {
     }
 
     private func instanceRow(_ instance: MenuBarInstance) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
-                    .font(.system(size: 12.5, weight: .medium))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .layoutPriority(1)
-                    .help(MenuBarInstanceNaming.displayName(for: instance, localization: localization))
-
-                Text(summary(for: instance))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
-
-            Toggle("", isOn: Binding(
+        MenuBarInstanceRowContent(
+            instance: instance,
+            store: store,
+            localization: localization,
+            isEnabled: Binding(
                 get: { instance.isEnabled },
                 set: { listModel.setEnabled($0, id: instance.id) }
-            ))
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .labelsHidden()
-            .accessibilityLabel(L(.menuBarEditorShowInMenuBar))
-
+            )
+        ) {
             instanceActions(instance)
-        }
-        .padding(.vertical, 3)
-    }
-
-    private func summary(for instance: MenuBarInstance) -> String {
-        switch instance.layoutMode {
-        case .singleLine: return L(.menuBarEditorSingleLine)
-        case .doubleLine: return L(.menuBarEditorDoubleLine)
-        case .doubleLineLargeTop: return L(.menuBarEditorDoubleLineLargeTop)
-        case .doubleLineLargeBottom: return L(.menuBarEditorDoubleLineLargeBottom)
         }
     }
 
@@ -366,6 +339,7 @@ struct MenuBarInstancesSectionView: View {
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = "Status Trio Menu Bar Instances.statustrio-instances.json"
+        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let data = try MenuBarInstanceTransfer.encodeAll(listModel.instances)
@@ -381,13 +355,14 @@ struct MenuBarInstancesSectionView: View {
             alert.messageText = L(.menuBarEditorImportFailed)
             alert.informativeText = L(.menuBarEditorInstanceLimit)
             alert.alertStyle = .warning
-            alert.runModal()
+            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
             return
         }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
+        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
 
         var decoded: [MenuBarInstance] = []
@@ -408,7 +383,7 @@ struct MenuBarInstancesSectionView: View {
             alert.messageText = L(.menuBarEditorImportFailed)
             alert.informativeText = L(.menuBarEditorImportInvalidFiles)
             alert.alertStyle = .warning
-            alert.runModal()
+            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
             return
         }
 
@@ -447,7 +422,7 @@ struct MenuBarInstancesSectionView: View {
             }
             alert.informativeText = detail
             alert.alertStyle = .informational
-            alert.runModal()
+            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
         }
     }
 
@@ -478,7 +453,7 @@ struct MenuBarInstancesSectionView: View {
         alert.messageText = title
         alert.informativeText = error.localizedDescription
         alert.alertStyle = .warning
-        alert.runModal()
+        alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
     }
 
     private func addBlankInstance() {
@@ -513,6 +488,7 @@ struct MenuBarInstancesSectionView: View {
         alert.alertStyle = .warning
         alert.addButton(withTitle: L(.menuBarEditorRestorePreset))
         alert.addButton(withTitle: L(.commonCancel))
+        alert.applyingStatusTrioAppearance(store.statusTrioAppearance)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         guard let restored = listModel.restorePreset(id: instance.id, localization: localization) else {
             return
@@ -547,24 +523,6 @@ struct MenuBarInstancesSectionView: View {
             model = nil
             return
         }
-        let provider = MenuBarMetricValueProvider(
-            localize: { localization.string($0) },
-            externalVolumePaths: { store.hardwareSSDExternalVolumePaths },
-            systemPower: { statusStore.powerSampling.systemPower },
-            inputPower: { statusStore.powerSampling.inputPower },
-            batteryPower: { statusStore.powerSampling.batteryPower },
-            speedUnitStyle: { store.hardwareSpeedUnitStyle }
-        )
-        model = MenuBarInstanceEditorModel(
-            instance: instance,
-            store: store,
-            readingsProvider: { metrics in
-                provider.readings(
-                    for: metrics,
-                    hardware: statusStore.hardwareMetrics.observable.snapshot,
-                    status: statusStore.snapshot
-                )
-            }
-        )
+        model = MenuBarInstanceEditorModel(instance: instance, store: store)
     }
 }

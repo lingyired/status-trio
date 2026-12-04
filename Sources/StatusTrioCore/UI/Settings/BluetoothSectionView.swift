@@ -238,6 +238,7 @@ struct BluetoothSectionView: View {
     private var deviceOrderGroup: some View {
         SettingsGroup(
             localization.string(.settingsBluetoothOrderTitle),
+            titleHint: localization.string(.settingsReorderHint),
             footnote: localization.string(.settingsBluetoothOrderFootnote)
         ) {
             SettingsCustomRow(

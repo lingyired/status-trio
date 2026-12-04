@@ -17,10 +17,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Metric | Count |
 |---|---|
-| `@Published` properties (settings surface) | 153 |
-| UI-bound / user-visible properties | 129 |
-| Persisted properties (UserDefaults or codec) | 145 |
-| `*DefaultsKey` storage keys | 170 |
+| `@Published` properties (settings surface) | 155 |
+| UI-bound / user-visible properties | 131 |
+| Persisted properties (UserDefaults or codec) | 147 |
+| `*DefaultsKey` storage keys | 172 |
 | Legacy-only storage keys (migration) | 25 |
 | Computed / derived properties | 50 |
 
@@ -28,10 +28,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Module | Properties |
 |---|---|
-| General / 通用 | 2 |
+| General / 通用 | 3 |
 | Panel / 状态面板 | 13 |
 | Icon / 图标 | 39 |
-| Battery & Keep Awake / 电池与保持唤醒 | 38 |
+| Battery & Keep Awake / 电池与保持唤醒 | 39 |
 | Hardware Monitor / 硬件监控 | 13 |
 | Network / 网络 | 7 |
 | Bluetooth & AirPods / 蓝牙与 AirPods | 18 |
@@ -43,7 +43,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Class | Count | Meaning |
 |---|---|---|
-| `publicPreference` | 140 | 普通用户设置，可写、可描述 |
+| `publicPreference` | 141 | 普通用户设置，可写、可描述 |
 | `compositePreference` | 3 | 组合/虚拟设置（由多个底层字段或结构化 blob 表达） |
 | `internalState` | 6 | 内部运行/迁移状态，不对用户暴露为可写设置 |
 | `restricted` | 3 | 涉及权限、隐私或系统行为，需单独访问策略 |
@@ -64,6 +64,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 |---|---|---|---|---|---|---|
 | `sharesAnonymousAnalytics` | `Bool` | `init` | `sharesAnonymousAnalytics` | SettingsStore.swift:406 | `restricted` | ✅ |
 | `telemetryConsentVersion` | `Int` | `init` | `telemetryConsentVersion` | SettingsStore.swift:407 | `restricted` | ✅ |
+| `statusTrioAppearance` | `StatusTrioAppearance` | `.system` | `statusTrioAppearance` | SettingsStore.swift:600 | `publicPreference` | ✅ |
 
 ## Panel / 状态面板
 
@@ -164,6 +165,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `showsChargingBoltHeartbeat` | `Bool` | `init` | `showsChargingBoltHeartbeat` | SettingsStore.swift:724 | `publicPreference` | ✅ |
 | `showsDockChargingEffect` | `Bool` | `init` | `showsDockChargingEffect` | SettingsStore.swift:702 | `publicPreference` | ✅ |
 | `quickActionIDs` | `[QuickActionID]` | `QuickActionID.defaultOrder` | `quickActionIDs` | SettingsStore.swift | `publicPreference`（面板布局，不进入导出/导入） | ✅ |
+| `quickActionColumns` | `QuickActionColumns` | `init` | `quickActionColumns` | SettingsStore.swift | `publicPreference`（面板网格每行 4/5 个，进入导出/导入） | ✅ |
 | `showsHighEnergyApps` | `Bool` | `init` | `showsHighEnergyApps` | SettingsStore.swift:630 | `publicPreference` | ✅ |
 | `showsKeepScreenButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |
 | `showsKeepSystemButton` | `Bool`（computed） | `quickActionIDs` 的成员关系 | `quickActionIDs` | SettingsStore.swift（计算桥接） | `derived` | ✅ |

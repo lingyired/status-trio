@@ -43,14 +43,18 @@ enum IconGuidePart: CaseIterable, Identifiable {
     }
 }
 
-enum IconGuidePage: Equatable {
+enum IconGuidePage: CaseIterable, Hashable {
     case anatomy
     case states
+    /// The last page doubles as first-run setup: it writes straight to the
+    /// same settings the panel and menu-bar panes use.
+    case setup
 
     var next: Self {
         switch self {
         case .anatomy: .states
-        case .states: .states
+        case .states: .setup
+        case .setup: .setup
         }
     }
 
@@ -58,8 +62,11 @@ enum IconGuidePage: Equatable {
         switch self {
         case .anatomy: .anatomy
         case .states: .anatomy
+        case .setup: .states
         }
     }
+
+    var isLast: Bool { next == self }
 }
 
 enum IconGuidePreviewAppearance: String, CaseIterable, Identifiable {

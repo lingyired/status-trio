@@ -1462,6 +1462,55 @@
         "uiAccessible" : true
       },
       "category" : "general",
+      "defaultValue" : "system",
+      "description" : "App 自己窗口的外观（状态面板、设置、引导与弹窗）。菜单栏图标与 Dock 图标不受影响，仍跟随系统外观。",
+      "id" : "general.appearance",
+      "keywords" : [
+        "appearance",
+        "dark",
+        "light",
+        "外观",
+        "深色",
+        "浅色"
+      ],
+      "options" : [
+        {
+          "description" : "与 macOS 的浅色/深色保持一致。",
+          "id" : "system",
+          "title" : "跟随系统",
+          "value" : "system"
+        },
+        {
+          "description" : "App 窗口始终使用浅色外观。",
+          "id" : "light",
+          "title" : "浅色",
+          "value" : "light"
+        },
+        {
+          "description" : "App 窗口始终使用深色外观。",
+          "id" : "dark",
+          "title" : "深色",
+          "value" : "dark"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "statusTrioAppearance",
+      "title" : "外观",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 状态面板 › 背景样式 › 外观"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "general",
       "defaultValue" : 24,
       "description" : "菜单栏图标尺寸。",
       "id" : "general.iconSize",
@@ -4253,6 +4302,39 @@
       "title" : "面板模块顺序",
       "type" : "orderedList",
       "uiPath" : "设置 › 状态面板 › 模块顺序"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "defaultValue" : "four",
+      "description" : "状态面板快捷操作网格每行显示的方块数量。4 个是默认布局；5 个时每个方块变小、行高变矮，面板总高度随之降低。",
+      "id" : "quickActions.columns",
+      "options" : [
+        {
+          "id" : "four",
+          "title" : "4 个",
+          "value" : "four"
+        },
+        {
+          "id" : "five",
+          "title" : "5 个",
+          "value" : "five"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "quickActionColumns",
+      "title" : "每行快捷操作数量",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 快捷操作 › 面板"
     },
     {
       "accessPolicy" : {

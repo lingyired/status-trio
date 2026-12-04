@@ -80,6 +80,24 @@ final class AirPodsSpatialUnavailableTests: XCTestCase {
         XCTAssertEqual(render(snapshot).height, 0)
     }
 
+    /// The row's hardware decision wins over a runtime "unsupported" read: the
+    /// group stays visible (as the unavailable capsule) so an inline row never
+    /// loses a group and changes the panel height after the read settles.
+    func testMapperSupportedGroupSurvivesAnUnsupportedRuntimeRead() {
+        let snapshot = AirPodsSystemSnapshot(
+            spatial: [],
+            spatialLoaded: true,
+            supportsSpatial: false,
+            supportsConversation: false
+        )
+        XCTAssertTrue(
+            AirPodsSpatialConversationView.showsSpatial(snapshot, hardwareSupported: true)
+        )
+        XCTAssertTrue(
+            AirPodsSpatialConversationView.showsConversation(snapshot, hardwareSupported: true)
+        )
+    }
+
     func testReadableSpatialOptionsRemainClickable() {
         let options = Self.threeSpatialOptions
         let snapshot = AirPodsSystemSnapshot(

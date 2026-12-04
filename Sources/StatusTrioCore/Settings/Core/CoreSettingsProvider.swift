@@ -70,6 +70,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "bluetooth.maxVisibleDevices",
         "brightness.betterDisplay.combined",
         "brightness.sliderMatchesBrightnessThickness",
+        "general.appearance",
         "general.iconSize",
         "general.menuBarRightClickAction",
         "hardware.history.backgroundEnabled",
@@ -159,7 +160,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "panel.behavior.scrollWheelStepPercent",
         "panel.behavior.showOnHover",
         "panel.modules.enabled",
-        "panel.modules.hardwareMonitor"
+        "panel.modules.hardwareMonitor",
+        "quickActions.columns"
         ]
         ids.formUnion(CollectionSemanticAdapter.allPreferenceIDs)
         return ids
@@ -183,6 +185,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.menuBarRightClickAction.rawValue)
         case "general.iconSize":
             return .number(store.iconSize)
+        case "general.appearance":
+            return .string(store.statusTrioAppearance.rawValue)
         case "panel.appearance.backgroundStyle":
             return .string(store.panelBackgroundStyle.rawValue)
         case "panel.appearance.boldText":
@@ -470,6 +474,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .number(store.popupScrollWheelStepPercent)
         case "panel.modules.enabled":
             return .array(store.enabledPopupSections.map(\.rawValue).sorted().map { .string($0) })
+        case "quickActions.columns":
+            return .string(store.quickActionColumns.rawValue)
         default:
             // A handled id reaching this branch means the switch is missing a case.
             assert(!Self.handledPreferenceIDs.contains(id), "handled core id missing get case: \(id)")
@@ -493,6 +499,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             }
         case "general.iconSize":
             if let number = Self.number(value) { store.iconSize = number }
+        case "general.appearance":
+            if case .string(let raw) = value, let parsed = StatusTrioAppearance(rawValue: raw) {
+                store.statusTrioAppearance = parsed
+            }
         case "panel.appearance.backgroundStyle":
             if case .string(let raw) = value, let parsed = PanelBackgroundStyle(rawValue: raw) {
                 store.panelBackgroundStyle = parsed
@@ -812,6 +822,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "panel.modules.enabled":
             let desired = Set(Self.strings(value).compactMap { PopupSection(rawValue: $0) })
             for section in PopupSection.allCases { store.setPopupSection(section, enabled: desired.contains(section)) }
+        case "quickActions.columns":
+            if case .string(let raw) = value, let columns = QuickActionColumns(rawValue: raw) {
+                store.quickActionColumns = columns
+            }
         default:
             assert(!Self.handledPreferenceIDs.contains(id), "handled core id missing set case: \(id)")
             break
