@@ -1993,26 +1993,58 @@ final class StatusBarController: NSObject {
     }
 
     private func shouldConsumeVolumeScrollWheel(_ event: NSEvent) -> Bool {
-        guard event.window === popover.contentViewController?.view.window else { return false }
-
+        let panelWindow = popover.contentViewController?.view.window
+        let isPanelWindow = event.window === panelWindow
         let point = event.locationInWindow
-        let window = event.window
+        let target = isPanelWindow
+            ? popoverScrollTargets.target(at: point, in: event.window)
+            : nil
+        let hit = isPanelWindow ? event.window?.contentView?.hitTest(point) : nil
+        let overScrollView = isPanelWindow && isPointerOverScrollableScrollView(event)
+        let pageOverflows = isPanelWindow && panelPageOverflows()
+
+        let consumed = decideVolumeWheel(
+            event,
+            isPanelWindow: isPanelWindow,
+            target: target,
+            hit: hit,
+            overScrollView: overScrollView,
+            pageOverflows: pageOverflows
+        )
+        return consumed
+    }
+
+    private func decideVolumeWheel(
+        _ event: NSEvent,
+        isPanelWindow: Bool,
+        target: PanelLevelScrollTarget?,
+        hit: NSView?,
+        overScrollView: Bool,
+        pageOverflows: Bool
+    ) -> Bool {
+        guard isPanelWindow else { return false }
 
         // 1. The registered slider directly under the pointer owns the wheel,
         //    before any scroll view or the panel-wide fallback (issue #256).
-        if let target = popoverScrollTargets.target(at: point, in: window) {
+        if let target {
             return consumeScroll(target: target, event: event)
         }
 
         // 1b. A control that handles the wheel itself (e.g. the compact Adaptive
         //     strength bar) keeps the event, so the panel-wide volume fallback
         //     never turns its scroll into a volume change.
-        if let hit = window?.contentView?.hitTest(point), hit.handlesScrollWheelItself {
+        if let hit, hit.handlesScrollWheelItself {
             return false
         }
 
-        // 2. A scrollable scroll view under the pointer owns the wheel.
-        if isPointerOverScrollableScrollView(event) { return false }
+        // 2. A page that overflows owns the wheel everywhere over the panel, not
+        //    only under the pointer. Between rows the pointer can miss the
+        //    scroll view in hit testing, and consuming the gesture as a volume
+        //    step left the page visibly unscrollable.
+        if pageOverflows { return false }
+
+        // 3. A scrollable scroll view under the pointer owns the wheel.
+        if overScrollView { return false }
 
         // 3. Opt-in summary-page fallback to the output volume. Sliders were
         //    handled above; detail pages never change volume (issue #324).
@@ -2168,6 +2200,13 @@ final class StatusBarController: NSObject {
             at: rootView.convert(event.locationInWindow, from: nil),
             in: rootView
         )
+    }
+
+    /// Whether the panel's one scroll surface has content below the fold,
+    /// independent of where the pointer is.
+    private func panelPageOverflows() -> Bool {
+        guard let rootView = popover.contentViewController?.view else { return false }
+        return PanelScrollHitTesting.panelHasOverflowingScrollView(in: rootView)
     }
 
     private func resetVolumeScrollSession() {

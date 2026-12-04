@@ -69,6 +69,7 @@ final class PopoverScrollTargets {
         // recently placed slider wins when markers overlap.
         for entry in entries.reversed() {
             guard let view = entry.holder.view, view.window === window else { continue }
+            guard view.isVisibleScrollTarget(in: window) else { continue }
             let frameInWindow = view.convert(view.bounds, to: nil)
             if frameInWindow.contains(point) {
                 return entry.target
@@ -79,6 +80,19 @@ final class PopoverScrollTargets {
 
     private func pruneDeadEntries() {
         entries.removeAll { $0.holder.view == nil }
+    }
+}
+
+private extension NSView {
+    /// A slider that the page scrolled out of view, or that SwiftUI is hiding
+    /// behind a transition, must not keep the wheel. Its marker can still
+    /// overlap the window even though the user cannot see the control.
+    func isVisibleScrollTarget(in window: NSWindow) -> Bool {
+        guard !isHiddenOrHasHiddenAncestor, alphaValue > 0.01 else { return false }
+        guard let contentView = window.contentView else { return true }
+        let frameInWindow = convert(bounds, to: nil)
+        guard frameInWindow.width > 0, frameInWindow.height > 0 else { return false }
+        return frameInWindow.intersects(contentView.bounds)
     }
 }
 

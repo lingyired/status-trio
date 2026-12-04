@@ -121,7 +121,14 @@ struct StatusPanelScrollArea<Content: View, Footer: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(height: !fillsWindow ? viewportHeight : max(0, geometry.size.height - footerHeight))
-                .scrollDisabled(!overflowsBudget)
+                // Do not disable scrolling from the SwiftUI height preference.
+                // That measurement arrives a frame late and can stay clamped to
+                // an old viewport while the page grows (a Bluetooth device list,
+                // or the extra process rows WPS adds while the panel is open).
+                // Gating on it then left an already-overflowing page permanently
+                // unable to scroll. The wheel monitor still routes the wheel to
+                // the volume when the real NSScrollView has nothing to scroll
+                // (issue #237), so a short page keeps its volume fallback.
                 // The system overlay scroller is ~15pt wide on current macOS and
                 // cannot be made thinner; the panel draws its own 4pt bar instead
                 // (#237 follow-up). Scrolling itself stays fully native.

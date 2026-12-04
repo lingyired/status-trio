@@ -198,6 +198,34 @@ final class PopoverScrollTargetsTests: XCTestCase {
         )
     }
 
+    func testHiddenSliderDoesNotOwnTheWheel() {
+        let window = makeWindow()
+        let targets = PopoverScrollTargets()
+        let control = makeControlView(in: window)
+        targets.register(control, as: .volume)
+        control.isHidden = true
+
+        XCTAssertNil(
+            targets.target(at: NSPoint(x: 100, y: 70), in: window),
+            "a slider the page hid must not keep the wheel"
+        )
+    }
+
+    func testSliderScrolledOutOfTheWindowDoesNotOwnTheWheel() {
+        let window = makeWindow()
+        let targets = PopoverScrollTargets()
+        let control = makeControlView(in: window)
+        targets.register(control, as: .volume)
+        // The panel scrolls its page; a registered marker can end up above the
+        // visible window while its frame still holds the old coordinates.
+        control.frame.origin.y = -200
+
+        XCTAssertNil(
+            targets.target(at: NSPoint(x: 100, y: 70), in: window),
+            "a slider scrolled out of view must not keep the wheel"
+        )
+    }
+
     private func makeWindow() -> NSWindow {
         NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 320, height: 240),

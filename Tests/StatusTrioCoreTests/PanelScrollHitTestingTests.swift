@@ -70,6 +70,24 @@ final class PanelScrollHitTestingTests: XCTestCase {
         ))
     }
 
+    func testPageOverflowIsDetectedRegardlessOfPointer() {
+        let (root, _) = makeRoot(documentHeight: 500)
+
+        XCTAssertTrue(
+            PanelScrollHitTesting.panelHasOverflowingScrollView(in: root),
+            "an overflowing page owns the wheel even between rows"
+        )
+    }
+
+    func testShortPageIsNotReportedAsOverflowing() {
+        let (root, _) = makeRoot(documentHeight: 40)
+
+        XCTAssertFalse(
+            PanelScrollHitTesting.panelHasOverflowingScrollView(in: root),
+            "a short page keeps the volume fallback"
+        )
+    }
+
     // MARK: - Fixtures
 
     private func makeRoot(documentHeight: CGFloat) -> (NSView, NSScrollView) {
