@@ -129,8 +129,8 @@ final class ApplicationEnergyReader: ApplicationEnergyReading, @unchecked Sendab
         case .unsupported, .failed:
             return []
         case .clients(let rawClients):
-            return rawClients.map { client in
-                let metadata = client.pid.flatMap { metadata(for: $0, fallbackName: client.name) }
+            return rawClients.map { client -> GPUClientSample in
+                let metadata = client.pid.flatMap { self.metadata(for: $0, fallbackName: client.name) }
                 let resolution = metadata.map {
                     applicationIndex.resolve(
                         $0,
@@ -139,7 +139,7 @@ final class ApplicationEnergyReader: ApplicationEnergyReading, @unchecked Sendab
                         }
                     )
                 }
-                let app = resolution.map { energyApplication(from: $0) }
+                let app = resolution.map { self.energyApplication(from: $0) }
                 return GPUClientSample(
                     entryID: client.entryID,
                     pid: client.pid,
