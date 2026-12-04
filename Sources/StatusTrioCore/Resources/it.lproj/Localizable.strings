@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "Mostra quattro o cinque azioni rapide per riga. Con cinque, ogni riquadro è più piccolo e il pannello si riduce.";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"fanControl.title" = "Controllo ventole";
+"fanControl.description" = "Consente di passare le ventole tra Automatico e Velocità massima nella pagina dettagli ventole.";
+"fanControl.footnote" = "Il raffreddamento automatico viene ripristinato all’uscita da Status Trio, in stop o disattivando questa opzione.";
+"fanControl.independent" = "Controlla le ventole singolarmente";
+"fanControl.independent.description" = "Mostra selettori separati Automatico e Velocità massima su ogni scheda quando questo Mac ha più ventole.";
+"fanControl.mode.automatic" = "Auto";
+"fanControl.mode.max" = "Massima";
+"fanControl.mode.mixed" = "Misto";
+"fanControl.failureFormat" = "Impossibile cambiare la modalità della ventola (%@).";

@@ -46,6 +46,7 @@ protocol HelperReadinessProviding {
     /// so a click never acts on a stale helper state).
     func refreshStatus()
     func setBackgroundRecoveryNeeded(_ needed: Bool)
+    func setBackgroundRecoveryNeeded(_ needed: Bool, owner: String)
     var recoveryProbePublisher: AnyPublisher<Void, Never> { get }
     func verifyForUse() async -> Bool
 }
@@ -53,6 +54,9 @@ protocol HelperReadinessProviding {
 extension HelperReadinessProviding {
     func refreshStatus() {}
     func setBackgroundRecoveryNeeded(_ needed: Bool) {}
+    func setBackgroundRecoveryNeeded(_ needed: Bool, owner: String) {
+        setBackgroundRecoveryNeeded(needed)
+    }
     var recoveryProbePublisher: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
     func verifyForUse() async -> Bool { isReady }
 }
@@ -70,6 +74,9 @@ struct SharedHelperReadiness: HelperReadinessProviding {
     func refreshStatus() { PrivilegedHelperManager.shared.refreshForUse() }
     func setBackgroundRecoveryNeeded(_ needed: Bool) {
         PrivilegedHelperManager.shared.setBackgroundRecoveryNeeded(needed)
+    }
+    func setBackgroundRecoveryNeeded(_ needed: Bool, owner: String) {
+        PrivilegedHelperManager.shared.setBackgroundRecoveryNeeded(needed, owner: owner)
     }
     var recoveryProbePublisher: AnyPublisher<Void, Never> {
         PrivilegedHelperManager.shared.recoveryProbePublisher
@@ -196,6 +203,9 @@ final class SystemStatusStore: ObservableObject {
     /// Keep-awake quick actions (#295): display assertion plus the helper-backed
     /// lid-close toggle. Dormant until the user turns one on.
     let sleepControl: SleepControlController
+    /// Privileged SMC fan control (Auto / Max) in the Fan detail page. Dormant
+    /// until `settings.controlsFans` is enabled or residual cleanup is pending.
+    let fanControl: FanControlController
     /// System light/dark appearance quick action. Reads/writes through the
     /// runtime-resolved SkyLight entry points; inert when they are missing.
     let appearance: SystemAppearanceController
@@ -247,6 +257,7 @@ final class SystemStatusStore: ObservableObject {
     private var lowPowerModeSettingsCancellable: AnyCancellable?
     private var lowPowerModeSnapshotCancellable: AnyCancellable?
     private var sleepControlPowerCancellable: AnyCancellable?
+    private var fanControlSettingsCancellables = Set<AnyCancellable>()
     private var lowPowerAutoEnableCancellable: AnyCancellable?
     /// The threshold and the helper readiness are preconditions of #246 rather
     /// than battery events, so each has its own subscription to re-evaluate.
@@ -396,6 +407,7 @@ final class SystemStatusStore: ObservableObject {
         lowPowerMode: LowPowerModeController = LowPowerModeController(),
         highPowerMode: HighPowerModeController = HighPowerModeController(),
         sleepControl: SleepControlController = SleepControlController(),
+        fanControl: FanControlController = FanControlController(),
         appearance: SystemAppearanceController = SystemAppearanceController(),
         nightShift: NightShiftController = NightShiftController(),
         sessionActions: SessionActionController = SessionActionController(),
@@ -438,6 +450,7 @@ final class SystemStatusStore: ObservableObject {
         self.lowPowerMode = lowPowerMode
         self.highPowerMode = highPowerMode
         self.sleepControl = sleepControl
+        self.fanControl = fanControl
         self.appearance = appearance
         self.nightShift = nightShift
         self.sessionActions = sessionActions
@@ -603,6 +616,7 @@ final class SystemStatusStore: ObservableObject {
         batteryMonitor.start()
         sleepControl.start()
         sleepControl.updatePowerState(battery: snapshot.battery)
+        fanControl.start()
         sleepControlPowerCancellable = $snapshot
             .map(\.battery)
             .removeDuplicates()
@@ -728,6 +742,8 @@ final class SystemStatusStore: ObservableObject {
         sleepControlPowerCancellable?.cancel()
         sleepControlPowerCancellable = nil
         sleepControl.stop()
+        fanControlSettingsCancellables.removeAll()
+        fanControl.stop()
         lowPowerAutoEnableCancellable?.cancel()
         lowPowerAutoEnableCancellable = nil
         lowPowerAutoEnableThresholdCancellable?.cancel()
@@ -1702,6 +1718,23 @@ final class SystemStatusStore: ObservableObject {
     }
 
     private weak var boundAppleRefreshSettings: SettingsStore?
+
+    func bindFanControlSettings(_ settings: SettingsStore) {
+        guard !hasStopped else { return }
+        fanControlSettingsCancellables.removeAll()
+        settings.$controlsFans
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                self?.fanControl.setEnabled(enabled)
+            }
+            .store(in: &fanControlSettingsCancellables)
+        settings.$fanControlIndependent
+            .removeDuplicates()
+            .sink { [weak self] independent in
+                self?.fanControl.setIndependent(independent)
+            }
+            .store(in: &fanControlSettingsCancellables)
+    }
 
     /// Binds the Low Power Mode opt-in to the write controller and seeds its
     /// displayed value from the battery snapshot the app already reads.

@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "1 行にクイック操作を 4 個または 5 個並べます。5 個にすると各タイルが小さくなり、パネルの高さも低くなります。";
 "settings.quickActions.columns.four" = "4 個";
 "settings.quickActions.columns.five" = "5 個";
+"fanControl.title" = "ファン制御";
+"fanControl.description" = "ファンの詳細ページでファンの「自動」と「フルスピード」を切り替えられるようにします。";
+"fanControl.footnote" = "Status Trio の終了時、スリープ時、またはこの設定をオフにしたときは、自動的にシステム標準の冷却制御に戻ります。";
+"fanControl.independent" = "ファンごとに個別に制御";
+"fanControl.independent.description" = "複数のファンを搭載する Mac で、各ファンカードに「自動 / フルスピード」の切り替えを表示します。";
+"fanControl.mode.automatic" = "自動";
+"fanControl.mode.max" = "フルスピード";
+"fanControl.mode.mixed" = "個別";
+"fanControl.failureFormat" = "ファンモードを変更できませんでした（%@）。";

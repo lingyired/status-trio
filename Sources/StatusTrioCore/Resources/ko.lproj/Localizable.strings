@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "한 행에 빠른 작업을 4개 또는 5개 표시합니다. 5개를 선택하면 타일이 작아지고 패널 높이도 낮아집니다.";
 "settings.quickActions.columns.four" = "4개";
 "settings.quickActions.columns.five" = "5개";
+"fanControl.title" = "팬 제어";
+"fanControl.description" = "팬 세부 정보 페이지에서 팬을 자동과 최대 속도 사이로 전환할 수 있습니다.";
+"fanControl.footnote" = "Status Trio를 종료하거나 잠자기 상태로 들어가거나 이 옵션을 끄면 자동 냉각으로 복원됩니다.";
+"fanControl.independent" = "팬 개별 제어";
+"fanControl.independent.description" = "팬이 여러 개인 Mac에서 각 팬 카드마다 자동 및 최대 속도 스위치를 별도로 표시합니다.";
+"fanControl.mode.automatic" = "자동";
+"fanControl.mode.max" = "최대 속도";
+"fanControl.mode.mixed" = "혼합";
+"fanControl.failureFormat" = "팬 모드를 변경할 수 없습니다(%@).";

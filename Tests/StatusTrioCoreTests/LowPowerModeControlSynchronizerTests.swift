@@ -54,6 +54,25 @@ final class LowPowerModeControlSynchronizerTests: XCTestCase {
         synchronizer.stop()
     }
 
+    func testFanControlConsumerAlsoKeepsHelperEnabled() {
+        let suite = makeSuite(); defer { clear(suite) }
+        let defaults = suite.defaults
+        defaults.set(false, forKey: SettingsStore.controlsLowPowerModeDefaultsKey)
+        defaults.set(false, forKey: SettingsStore.showsLidSleepButtonDefaultsKey)
+        let settings = SettingsStore(defaults: defaults)
+        let helper = PrivilegedHelperManager(service: FakePrivilegedHelperService(status: .enabled))
+        let synchronizer = LowPowerModeControlSynchronizer()
+        synchronizer.start(settings: settings, helper: helper)
+        XCTAssertFalse(helper.isEnabled)
+
+        settings.controlsFans = true
+        XCTAssertTrue(helper.isEnabled, "fan control consumer enables the shared helper")
+
+        settings.controlsFans = false
+        XCTAssertFalse(helper.isEnabled, "disabling the last consumer disables helper contact")
+        synchronizer.stop()
+    }
+
     func testTurningOffLidKeepsHelperWhileBatteryStillOn() {
         let suite = makeSuite(); defer { clear(suite) }
         let defaults = suite.defaults

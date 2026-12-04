@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "اعرض أربعة أو خمسة إجراءات سريعة في الصف. الخيار خمسة يجعل كل مربع أصغر ويقلل ارتفاع اللوحة.";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"fanControl.title" = "التحكم في المراوح";
+"fanControl.description" = "يتيح التبديل بين الوضع التلقائي والسرعة القصوى في صفحة تفاصيل المروحة.";
+"fanControl.footnote" = "تتم استعادة التبريد التلقائي عند إنهاء Status Trio أو دخول النظام في السكون أو إيقاف هذا الخيار.";
+"fanControl.independent" = "التحكم في كل مروحة بشكل مستقل";
+"fanControl.independent.description" = "يعرض مفتاح تبديل منفصلاً للوضع التلقائي والسرعة القصوى لكل مروحة عندما يحتوي هذا الـ Mac على عدة مراوح.";
+"fanControl.mode.automatic" = "تلقائي";
+"fanControl.mode.max" = "القصوى";
+"fanControl.mode.mixed" = "مختلط";
+"fanControl.failureFormat" = "تعذّر تغيير وضع المروحة (%@).";

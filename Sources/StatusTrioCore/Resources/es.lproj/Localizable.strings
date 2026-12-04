@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "Muestra cuatro o cinco acciones rápidas por fila. Con cinco, cada mosaico es más pequeño y el panel se reduce.";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"fanControl.title" = "Control de ventiladores";
+"fanControl.description" = "Permite alternar los ventiladores entre Automático y Velocidad máxima en la página de detalles del ventilador.";
+"fanControl.footnote" = "La refrigeración automática se restaura al salir de Status Trio, poner el Mac en reposo o desactivar esta opción.";
+"fanControl.independent" = "Controlar ventiladores por separado";
+"fanControl.independent.description" = "Muestra selectores independientes de Automático y Velocidad máxima en cada tarjeta cuando este Mac tiene varios ventiladores.";
+"fanControl.mode.automatic" = "Auto";
+"fanControl.mode.max" = "Máxima";
+"fanControl.mode.mixed" = "Mixto";
+"fanControl.failureFormat" = "No se pudo cambiar el modo del ventilador (%@).";

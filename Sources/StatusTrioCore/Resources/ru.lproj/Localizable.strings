@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "Показывать четыре или пять быстрых действий в ряду. При пяти плитки меньше, а панель ниже.";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"fanControl.title" = "Управление вентиляторами";
+"fanControl.description" = "Позволяет переключать вентиляторы между автоматическим режимом и полной скоростью на странице вентиляторов.";
+"fanControl.footnote" = "Автоматическое охлаждение восстанавливается при выходе из Status Trio, переходе в режим сна или отключении этой опции.";
+"fanControl.independent" = "Управлять вентиляторами отдельно";
+"fanControl.independent.description" = "Показывает отдельные переключатели «Авто / Максимум» на каждой карточке, если в этом Mac несколько вентиляторов.";
+"fanControl.mode.automatic" = "Авто";
+"fanControl.mode.max" = "Максимум";
+"fanControl.mode.mixed" = "Смешанный";
+"fanControl.failureFormat" = "Не удалось изменить режим вентилятора (%@).";

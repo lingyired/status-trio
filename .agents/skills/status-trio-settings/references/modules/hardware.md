@@ -4,6 +4,8 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 
 | id | title | type | default | storage key |
 |---|---|---|---|---|
+| `hardware.fanControl.enabled` | 允许风扇控制 | `boolean` | false | controlsFansV1 |
+| `hardware.fanControl.independent` | 多风扇独立控制 | `boolean` | false | fanControlIndependentV1 |
 | `hardware.history.backgroundEnabled` | 后台历史采集 | `boolean` | — | hardwareBackgroundHistoryEnabled |
 | `hardware.history.windowMinutes` | 历史记录长度（分钟） | `integer` | — | hardwareHistoryWindowMinutes |
 | `hardware.metricBottomIndicatorStyle` | 硬件指标底部样式 | `enumeration` | — | metricBottomIndicatorStyle |

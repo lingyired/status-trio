@@ -1773,4 +1773,15 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case collectionNoteBatteryDetails = "collection.note.batteryDetails"
     case collectionConsumerDock = "collection.consumer.dock"
     case collectionSystemCurrent = "collection.system.current"
+
+    // Fan control (privileged SMC Auto / Full Speed).
+    case fanControlTitle = "fanControl.title"
+    case fanControlDescription = "fanControl.description"
+    case fanControlFootnote = "fanControl.footnote"
+    case fanControlIndependent = "fanControl.independent"
+    case fanControlIndependentDescription = "fanControl.independent.description"
+    case fanControlModeAutomatic = "fanControl.mode.automatic"
+    case fanControlModeMax = "fanControl.mode.max"
+    case fanControlModeMixed = "fanControl.mode.mixed"
+    case fanControlFailureFormat = "fanControl.failureFormat"
 }

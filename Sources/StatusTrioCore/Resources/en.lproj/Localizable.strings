@@ -1752,3 +1752,12 @@
 "settings.quickActions.columns.description" = "Show four or five quick actions per row. Five makes each tile smaller and shortens the panel.";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"fanControl.title" = "Fan Control";
+"fanControl.description" = "Allow switching fans between Automatic and Full Speed on the Fan detail page.";
+"fanControl.footnote" = "Automatic cooling is restored when Status Trio quits, sleeps, or turns this option off.";
+"fanControl.independent" = "Control fans independently";
+"fanControl.independent.description" = "Show separate Automatic and Full Speed switches on each fan card when this Mac has multiple fans.";
+"fanControl.mode.automatic" = "Auto";
+"fanControl.mode.max" = "Full Speed";
+"fanControl.mode.mixed" = "Mixed";
+"fanControl.failureFormat" = "Could not change fan mode (%@).";

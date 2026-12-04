@@ -1,9 +1,10 @@
 # Privileged power helper
 
-Status Trio ships one privileged helper. It exists for power-management writes
-that no unprivileged process may perform: power mode (Low/High) and, since
-issue #295, the `disablesleep` flag that keeps a Mac awake with the lid closed.
-Those are the only operations it exposes, and the only reason it needs root.
+Status Trio ships one privileged helper. It exists for power-management and
+thermal writes that no unprivileged process may perform: power mode (Low/High),
+the `disablesleep` flag that keeps a Mac awake with the lid closed (issue #295),
+and opt-in SMC fan control (`Auto` / `Full Speed`). Those are the only
+operations it exposes, and the only reason it needs root.
 
 ## Why a helper at all
 
@@ -230,3 +231,26 @@ happens when the lid closes, so it goes through the same daemon.
   `SleepDisabled 1`; a value the user set by hand is never touched. Quitting the
   app resets the setting through `applicationShouldTerminate` (a `.terminateLater`
   reply with a timeout) so a normal quit never leaves the Mac unable to sleep.
+
+## SMC fan control and protocol version 4
+
+The opt-in Fan Control card on the Fan detail page switches fans between native
+automatic cooling and hardware-maximum cooling (`Full Speed`), either across
+all fans at once or independently per fan on multi-fan Macs. Writing AppleSMC
+fan keys (`F*Md`/`F*md`, `F*Tg`, `FS! `, and `Ftst`) requires root privileges,
+so it routes through `StatusTrioPowerHelper` under `PowerHelperProtocolVersion.fanControl = 4`.
+
+- `FanControlCommand` and `FanControlDiagnostic` in `PowerHelperProtocol` own the
+  80-byte SMC packet codec (`flt `, `fpe2`, `ui8 `, `ui16`), mode interpretation
+  (`0` and `thermalmonitord` `3` both map to `.automatic`; `1` maps to `.max`),
+  and wire encoding as pure values unit-tested without root.
+- On Apple Silicon Macs where `thermalmonitord` locks `F*Md` in mode `3`,
+  `SystemSMCFanRunner` writes `Ftst = 1` and retries within a bounded window
+  before writing the fan's SMC-reported `F*Mx` ceiling to `F*Tg`. Returning all
+  fans to `.automatic` clears `FS! = 0` and `Ftst = 0` so native thermal
+  management resumes immediately.
+- **Residual safety.** `FanControlController` records `fanControl.ownsOverride`
+  before issuing a `.max` write. Normal app termination (`applicationShouldTerminate`),
+  system sleep (`NSWorkspace.willSleepNotification`), turning **Fan Control** off
+  in Settings, and post-crash launch recovery all restore `.automatic` across
+  every fan without keeping a standing background daemon or temperature poller.

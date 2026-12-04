@@ -58,6 +58,7 @@ let package = Package(
             dependencies: ["PowerHelperProtocol"],
             path: "Sources/StatusTrioPowerHelper",
             linkerSettings: [
+                .linkedFramework("IOKit"),
                 .linkedFramework("Security")
             ]
         ),

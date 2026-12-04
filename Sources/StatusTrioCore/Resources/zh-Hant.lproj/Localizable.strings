@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "一行顯示 4 個或 5 個快捷操作。5 個時方塊更小，面板高度也會降低。";
 "settings.quickActions.columns.four" = "4 個";
 "settings.quickActions.columns.five" = "5 個";
+"fanControl.title" = "風扇控制";
+"fanControl.description" = "允許在風扇詳細資訊頁切換風扇「自動」與「全速」散熱模式。";
+"fanControl.footnote" = "結束 Status Trio、系統睡眠或關閉此開關時，將自動恢復系統預設溫控。";
+"fanControl.independent" = "多風扇獨立控制";
+"fanControl.independent.description" = "當此 Mac 配備多個風扇時，在每個風扇卡片上單獨顯示「自動 / 全速」切換。";
+"fanControl.mode.automatic" = "自動";
+"fanControl.mode.max" = "全速";
+"fanControl.mode.mixed" = "混合";
+"fanControl.failureFormat" = "無法切換風扇模式（%@）。";

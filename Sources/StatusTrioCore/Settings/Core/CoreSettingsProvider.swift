@@ -70,6 +70,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "general.appearance",
         "general.iconSize",
         "general.menuBarRightClickAction",
+        "hardware.fanControl.enabled",
+        "hardware.fanControl.independent",
         "hardware.history.backgroundEnabled",
         "hardware.history.windowMinutes",
         "hardware.metricBottomIndicatorStyle",
@@ -435,6 +437,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.panelLevelSliderMatchesBrightnessThickness)
         case "hardware.ssd.includeExternalInPercent":
             return .bool(store.hardwareSSDIncludeExternalInPercent)
+        case "hardware.fanControl.enabled":
+            return .bool(store.controlsFans)
+        case "hardware.fanControl.independent":
+            return .bool(store.fanControlIndependent)
         case "icon.airPods.ringUsesDualRing":
             return .bool(store.airPodsRingUsesDualRing)
         case "icon.airPods.topSymbolInRing":
@@ -774,6 +780,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.panelLevelSliderMatchesBrightnessThickness = flag }
         case "hardware.ssd.includeExternalInPercent":
             if case .bool(let flag) = value { store.hardwareSSDIncludeExternalInPercent = flag }
+        case "hardware.fanControl.enabled":
+            if case .bool(let flag) = value { store.controlsFans = flag }
+        case "hardware.fanControl.independent":
+            if case .bool(let flag) = value { store.fanControlIndependent = flag }
         case "icon.airPods.ringUsesDualRing":
             if case .bool(let flag) = value { store.airPodsRingUsesDualRing = flag }
         case "icon.airPods.topSymbolInRing":

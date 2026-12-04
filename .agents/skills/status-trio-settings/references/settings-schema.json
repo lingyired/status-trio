@@ -1577,6 +1577,55 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : true,
+        "systemSideEffect" : true,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "defaultValue" : false,
+      "description" : "允许在状态面板风扇详情页通过特权 Helper 切换自动与全速散热模式。具有真实系统副作用，退出或睡眠时自动恢复系统控制。",
+      "id" : "hardware.fanControl.enabled",
+      "provider" : "core",
+      "storageKey" : "controlsFansV1",
+      "title" : "允许风扇控制",
+      "type" : "boolean",
+      "uiPath" : "设置 › 监控 › 风扇控制",
+      "visibleWhen" : {
+        "capability" : "helper.available",
+        "type" : "capability"
+      }
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "defaultValue" : false,
+      "description" : "多风扇机型在风扇详情页每个风扇卡片上单独显示「自动 / 全速」切换。",
+      "id" : "hardware.fanControl.independent",
+      "provider" : "core",
+      "requires" : [
+        "hardware.fanControl.enabled"
+      ],
+      "storageKey" : "fanControlIndependentV1",
+      "title" : "多风扇独立控制",
+      "type" : "boolean",
+      "uiPath" : "设置 › 监控 › 风扇控制 › 多风扇独立控制"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : true,
         "externalRead" : true,
         "externalWrite" : false,

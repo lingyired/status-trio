@@ -172,6 +172,7 @@ final class AppEnvironment {
         store.bindApplicationEnergySettings(settings)
         store.bindMobileBatterySettings(settings)
         store.bindLowPowerModeSettings(settings)
+        store.bindFanControlSettings(settings)
         store.bindBluetoothSettings(settings)
         store.bindExternalVolumeSettings(settings)
         store.bindExternalBrightnessSettings(settings)

@@ -407,11 +407,19 @@ private final class PmsetCompletion: @unchecked Sendable {
 }
 
 /// The object the daemon exports over XPC.
-final class PowerModeService: NSObject, PowerHelperXPCProtocol {
+///
+/// Subclasses `NSObject` as required by `NSXPCConnection`; every stored field
+/// is an immutable `Sendable` runner.
+final class PowerModeService: NSObject, PowerHelperXPCProtocol, @unchecked Sendable {
     private let runner: any PmsetRunning
+    private let fanRunner: any FanControlRunning
 
-    init(runner: any PmsetRunning = SystemPmsetRunner()) {
+    init(
+        runner: any PmsetRunning = SystemPmsetRunner(),
+        fanRunner: any FanControlRunning = SystemSMCFanRunner()
+    ) {
         self.runner = runner
+        self.fanRunner = fanRunner
     }
 
     func readLowPowerMode(withReply reply: @escaping (Bool, String?) -> Void) {
@@ -533,6 +541,36 @@ final class PowerModeService: NSObject, PowerHelperXPCProtocol {
         case .launchFailed: return .writePmsetLaunchFailed
         case .timedOut: return .writePmsetTimedOut
         case .nonZeroExit: return .writePmsetNonZeroExit
+        }
+    }
+
+    func readFanControlModes(withReply reply: @escaping (String?, String?) -> Void) {
+        let reply = PowerHelperReply(reply)
+        let fanRunner = self.fanRunner
+        Task {
+            switch await fanRunner.readModes() {
+            case .modes(let modes):
+                reply.send(FanControlCommand.encodeWireModes(modes), nil)
+            case let .failure(diagnostic, detail):
+                reply.send(nil, diagnostic.wireString(detail: detail))
+            }
+        }
+    }
+
+    func setFanControlMode(_ mode: Int, fanIndex: Int, withReply reply: @escaping (String?, String?) -> Void) {
+        let reply = PowerHelperReply(reply)
+        guard let parsedMode = FanControlMode(rawValue: mode) else {
+            reply.send(nil, FanControlDiagnostic.writeRejected.wireString(detail: "Invalid fan mode \(mode)"))
+            return
+        }
+        let fanRunner = self.fanRunner
+        Task {
+            switch await fanRunner.setMode(parsedMode, fanIndex: fanIndex) {
+            case .modes(let modes):
+                reply.send(FanControlCommand.encodeWireModes(modes), nil)
+            case let .failure(diagnostic, detail):
+                reply.send(nil, diagnostic.wireString(detail: detail))
+            }
         }
     }
 }

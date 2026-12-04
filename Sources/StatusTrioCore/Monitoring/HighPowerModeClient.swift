@@ -187,3 +187,61 @@ extension XPCPrivilegedHighPowerClient: DisableSleepClienting {
         }
     }
 }
+
+/// The app's view of the helper's SMC fan-control surface. Requires protocol
+/// version `PowerHelperProtocolVersion.fanControl` or newer.
+protocol FanControlClienting: Sendable {
+    func protocolVersion() async throws -> Int
+    func readFanControlModes() async throws -> [FanControlMode]
+    func setFanControlMode(_ mode: FanControlMode, fanIndex: Int) async throws -> [FanControlMode]
+}
+
+extension XPCPrivilegedHighPowerClient: FanControlClienting {
+    func readFanControlModes() async throws -> [FanControlMode] {
+        let wire: String = try await request(
+            timeoutError: HighPowerModeClientError.helperUnavailable
+        ) { proxy, finish in
+            proxy.readFanControlModes { modesWire, error in
+                if let error {
+                    finish(.failure(HighPowerModeClientError.rejected(error)))
+                } else if let modesWire {
+                    finish(.success(modesWire))
+                } else {
+                    finish(.failure(HighPowerModeClientError.rejected(
+                        FanControlDiagnostic.readUnavailable.wireString(detail: "Empty fan modes reply")
+                    )))
+                }
+            }
+        }
+        guard let modes = FanControlCommand.decodeWireModes(wire) else {
+            throw HighPowerModeClientError.rejected(
+                FanControlDiagnostic.readUnavailable.wireString(detail: "Malformed fan modes: \(wire)")
+            )
+        }
+        return modes
+    }
+
+    func setFanControlMode(_ mode: FanControlMode, fanIndex: Int) async throws -> [FanControlMode] {
+        let wire: String = try await request(
+            timeoutError: HighPowerModeClientError.helperUnavailable
+        ) { proxy, finish in
+            proxy.setFanControlMode(mode.rawValue, fanIndex: fanIndex) { modesWire, error in
+                if let error {
+                    finish(.failure(HighPowerModeClientError.rejected(error)))
+                } else if let modesWire {
+                    finish(.success(modesWire))
+                } else {
+                    finish(.failure(HighPowerModeClientError.rejected(
+                        FanControlDiagnostic.writeRejected.wireString(detail: "Empty fan modes reply")
+                    )))
+                }
+            }
+        }
+        guard let modes = FanControlCommand.decodeWireModes(wire) else {
+            throw HighPowerModeClientError.rejected(
+                FanControlDiagnostic.writeRejected.wireString(detail: "Malformed fan modes: \(wire)")
+            )
+        }
+        return modes
+    }
+}

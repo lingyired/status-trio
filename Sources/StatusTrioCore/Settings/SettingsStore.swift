@@ -241,6 +241,8 @@ final class SettingsStore: ObservableObject {
     static let showsBluetoothPowerControlDefaultsKey = "showsBluetoothPowerControl"
     static let controlsLowPowerModeDefaultsKey = "controlsLowPowerMode"
     static let autoEnablesLowPowerModeDefaultsKey = "autoEnablesLowPowerMode"
+    static let controlsFansDefaultsKey = "controlsFansV1"
+    static let fanControlIndependentDefaultsKey = "fanControlIndependentV1"
     static let showsNearbyBluetoothBatteryDevicesDefaultsKey = "showsNearbyBluetoothBatteryDevices"
     static let showsMobileDeviceBatteryLevelsDefaultsKey = "showsMobileDeviceBatteryLevels"
     static let showsAppleDevicesAndBatteryDefaultsKey = "showsAppleDevicesAndBattery"
@@ -1290,6 +1292,22 @@ final class SettingsStore: ObservableObject {
     @Published var controlsLowPowerMode: Bool {
         didSet {
             defaults.set(controlsLowPowerMode, forKey: Self.controlsLowPowerModeDefaultsKey)
+        }
+    }
+
+    /// Opt-in gate for privileged SMC fan control (Auto / Max) in the Fan detail
+    /// page. Off by default and excluded from portable settings transfer.
+    @Published var controlsFans: Bool {
+        didSet {
+            defaults.set(controlsFans, forKey: Self.controlsFansDefaultsKey)
+        }
+    }
+
+    /// Whether multi-fan Macs offer independent Auto / Max controls per fan card
+    /// in addition to the unified master control.
+    @Published var fanControlIndependent: Bool {
+        didSet {
+            defaults.set(fanControlIndependent, forKey: Self.fanControlIndependentDefaultsKey)
         }
     }
 
@@ -3841,6 +3859,12 @@ final class SettingsStore: ObservableObject {
         ) as? Bool ?? true
         self.controlsLowPowerMode = defaults.object(
             forKey: Self.controlsLowPowerModeDefaultsKey
+        ) as? Bool ?? false
+        self.controlsFans = defaults.object(
+            forKey: Self.controlsFansDefaultsKey
+        ) as? Bool ?? false
+        self.fanControlIndependent = defaults.object(
+            forKey: Self.fanControlIndependentDefaultsKey
         ) as? Bool ?? false
         self.autoEnablesLowPowerMode = defaults.object(
             forKey: Self.autoEnablesLowPowerModeDefaultsKey

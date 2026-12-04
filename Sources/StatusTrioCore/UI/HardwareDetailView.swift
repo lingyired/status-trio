@@ -29,6 +29,10 @@ struct HardwareDetailView: View {
     /// The instance deep-link mode hides the back/title row; the page is the
     /// only surface and is dismissed by closing the menu-bar panel.
     var showsHeader: Bool = true
+    /// Optional privileged SMC fan controller for the Fan detail page.
+    var fanControl: FanControlController? = nil
+    var controlsFans: Bool = false
+    var fanControlIndependent: Binding<Bool>? = nil
 
     @EnvironmentObject private var localization: Localization
     @StateObject private var history: HardwareDetailHistoryStore
@@ -44,7 +48,10 @@ struct HardwareDetailView: View {
          historyWindowSeconds: TimeInterval = HardwareDetailHistoryStore.window,
          previewHistory: [HardwareDetailHistoryPoint]? = nil,
          openActivityMonitor: @escaping () -> Void = { ActivityMonitorShortcut.open() },
-         showsHeader: Bool = true) {
+         showsHeader: Bool = true,
+         fanControl: FanControlController? = nil,
+         controlsFans: Bool = false,
+         fanControlIndependent: Binding<Bool>? = nil) {
         self.kind = kind
         _hardware = ObservedObject(wrappedValue: hardware)
         self.onBack = onBack
@@ -58,6 +65,9 @@ struct HardwareDetailView: View {
         self.previewHistory = previewHistory
         self.openActivityMonitor = openActivityMonitor
         self.showsHeader = showsHeader
+        self.fanControl = fanControl
+        self.controlsFans = controlsFans
+        self.fanControlIndependent = fanControlIndependent
         _history = StateObject(wrappedValue: HardwareDetailHistoryStore(seriesCount: kind.historySeriesCount,
                                                                         seeded: previewHistory,
                                                                         historyWindow: historyWindowSeconds))
@@ -426,6 +436,9 @@ struct HardwareDetailView: View {
 
     private var fanContent: some View {
         let fan = FanDetailPresentation(snapshot: snapshot)
+        let controllableCount = fan.fanCount ?? fan.rows.count
+        let showsFanControls = controlsFans && !fan.isFanless && controllableCount > 0 && fanControl != nil
+        let isIndependent = fanControlIndependent?.wrappedValue ?? false
         return VStack(alignment: .leading, spacing: 12) {
             HardwareDetailCard {
                 HStack(spacing: 0) {
@@ -437,6 +450,14 @@ struct HardwareDetailView: View {
                               HardwareDetailFormat.rpm(fan.averageRPM))
                 }
             }
+            if showsFanControls, let fanControl {
+                FanControlDetailCard(
+                    controller: fanControl,
+                    fanCount: controllableCount,
+                    isIndependent: fanControlIndependent ?? .constant(false),
+                    tint: metricColor(.fan)
+                )
+            }
             if fan.rows.isEmpty {
                 HardwareDetailCard {
                     Text(localization.string(fan.isFanless ? .hardwareMonitorFanless : .hardwareDetailFanUnavailable))
@@ -444,26 +465,31 @@ struct HardwareDetailView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                fanCards(fan.rows.map { row in
-                    FanItem(index: row.index,
-                            title: row.sensorLabel
-                                ?? String(format: localization.string(.hardwareDetailFanIndex), row.index + 1),
-                            rpm: row.rpm,
-                            maxRPM: row.maxRPM,
-                            availability: row.availability)
-                })
+                fanCards(
+                    fan.rows.map { row in
+                        FanItem(index: row.index,
+                                title: row.sensorLabel
+                                    ?? String(format: localization.string(.hardwareDetailFanIndex), row.index + 1),
+                                rpm: row.rpm,
+                                maxRPM: row.maxRPM,
+                                availability: row.availability)
+                    },
+                    showsPerFanControls: showsFanControls && isIndependent && fan.rows.count >= 2
+                )
             }
             temperatureCard
         }
     }
 
     @ViewBuilder
-    private func fanCards(_ fans: [FanItem]) -> some View {
+    private func fanCards(_ fans: [FanItem], showsPerFanControls: Bool = false) -> some View {
         if fans.count == 1 {
-            fanCard(fans[0], valueSize: 26)
+            fanCard(fans[0], valueSize: 26, showsControl: false)
         } else if fans.count == 2 {
             HStack(alignment: .top, spacing: 8) {
-                ForEach(fans.indices, id: \.self) { fanCard(fans[$0]) }
+                ForEach(fans.indices, id: \.self) {
+                    fanCard(fans[$0], showsControl: showsPerFanControls)
+                }
             }
         } else {
             let rows: [[FanItem]] = stride(from: 0, to: fans.count, by: 2).map {
@@ -472,7 +498,9 @@ struct HardwareDetailView: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     HStack(alignment: .top, spacing: 8) {
-                        ForEach(row.indices, id: \.self) { fanCard(row[$0]) }
+                        ForEach(row.indices, id: \.self) {
+                            fanCard(row[$0], showsControl: showsPerFanControls)
+                        }
                         if row.count == 1 { Spacer(minLength: 0) }
                     }
                 }
@@ -480,7 +508,7 @@ struct HardwareDetailView: View {
         }
     }
 
-    private func fanCard(_ fan: FanItem, valueSize: CGFloat = 22) -> some View {
+    private func fanCard(_ fan: FanItem, valueSize: CGFloat = 22, showsControl: Bool = false) -> some View {
         HardwareDetailCard {
             VStack(alignment: .leading, spacing: 6) {
                 Text(fan.title)
@@ -497,6 +525,14 @@ struct HardwareDetailView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                }
+                if showsControl, let fanControl {
+                    FanPerItemControlRow(
+                        controller: fanControl,
+                        fanIndex: fan.index,
+                        fanTitle: fan.title,
+                        tint: metricColor(.fan)
+                    )
                 }
             }
         }

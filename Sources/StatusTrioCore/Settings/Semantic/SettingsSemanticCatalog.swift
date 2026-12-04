@@ -1054,6 +1054,22 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 监控 › SSD › 外置磁盘"
             d.storageKey = "hardwareSSDIncludeExternalInPercentV1"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("hardware.fanControl.enabled", "允许风扇控制", "hardware", .boolean, "允许在状态面板风扇详情页通过特权 Helper 切换自动与全速散热模式。具有真实系统副作用，退出或睡眠时自动恢复系统控制。") { d in
+            d.uiPath = "设置 › 监控 › 风扇控制"
+            d.defaultValue = b(false)
+            d.storageKey = "controlsFansV1"
+            d.visibleWhen = .capability("helper.available")
+            d.accessPolicy = systemRestricted
+            d.provider = "core"
+        },
+        pref("hardware.fanControl.independent", "多风扇独立控制", "hardware", .boolean, "多风扇机型在风扇详情页每个风扇卡片上单独显示「自动 / 全速」切换。") { d in
+            d.uiPath = "设置 › 监控 › 风扇控制 › 多风扇独立控制"
+            d.defaultValue = b(false)
+            d.storageKey = "fanControlIndependentV1"
+            d.requires = ["hardware.fanControl.enabled"]
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
 
         // ---- Enumerated appearance & placement (scalar, provider-wired) ----
         pref("icon.appIconPlacement", "图标显示位置", "icon", .enumeration, "图标显示在菜单栏、Dock 或两者（Menu Bar 与 Dock 渲染同源）。") { d in

@@ -219,6 +219,8 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `refreshIntervalSeconds` | `Double` | `init` | `statusRefreshIntervalSeconds` | SettingsStore.swift:1687 | `publicPreference` | — |
 | `showsHardwareSummaryRow` | `Bool` | `true` | `showsHardwareSummaryRow` | SettingsStore.swift:1415 | `publicPreference` | ✅ |
 | `showsHardwareTopApps` | `Bool` | `true` | `showsHardwareTopApps` | SettingsStore.swift:1422 | `publicPreference` | ✅ |
+| `controlsFans` | `Bool` | `false` | `controlsFansV1` | SettingsStore.swift | `restricted` | ✅ |
+| `fanControlIndependent` | `Bool` | `false` | `fanControlIndependentV1` | SettingsStore.swift | `publicPreference` | ✅ |
 
 ## Network / 网络
 
