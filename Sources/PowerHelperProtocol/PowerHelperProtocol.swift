@@ -50,9 +50,11 @@ public enum PowerHelperProtocolVersion {
     public static let highPowerMode = 2
     /// readDisableSleep / setDisableSleep (issue #295).
     public static let disableSleep = 3
+    /// readFanControlModes / setFanControlMode.
+    public static let fanControl = 4
 
     /// What the daemon in this build implements.
-    public static let current = disableSleep
+    public static let current = fanControl
 }
 
 /// Cross-process timing contract for helper commands (#383).
@@ -132,4 +134,18 @@ public enum PowerHelperTiming {
     ///
     /// Added in protocol version 3.
     func setDisableSleep(_ enabled: Bool, withReply reply: @escaping (Bool, String?) -> Void)
+
+    /// Reads the current operating mode (`0` automatic, `1` max/manual) for each
+    /// hardware fan, encoded via `FanControlCommand.encodeWireModes`.
+    ///
+    /// Added in protocol version 4. `modesWire` is `""` on fanless Macs and
+    /// `nil` when `errorDescription` is non-nil.
+    func readFanControlModes(withReply reply: @escaping (String?, String?) -> Void)
+
+    /// Sets one fan (`fanIndex >= 0`) or every fan (`fanIndex == -1`) to
+    /// `FanControlMode(rawValue: mode)` and replies with the observed modes
+    /// across all fans afterwards.
+    ///
+    /// Added in protocol version 4.
+    func setFanControlMode(_ mode: Int, fanIndex: Int, withReply reply: @escaping (String?, String?) -> Void)
 }

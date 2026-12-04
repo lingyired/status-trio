@@ -3,9 +3,10 @@ import Foundation
 /// The portable part of SettingsStore, deliberately independent of its defaults
 /// domain. Adding a persisted property does not silently make it transferable.
 ///
-/// Helper opt-in, consent, telemetry, onboarding, shortcuts, development/test
-/// state, migration inputs and device identities are not portable. Language
-/// belongs to Localization and is handled by the transfer document/session.
+/// Helper opt-in (`controlsLowPowerMode`, `controlsFans`), consent, telemetry,
+/// onboarding, shortcuts, development/test state, migration inputs and device
+/// identities are not portable. Language belongs to Localization and is handled
+/// by the transfer document/session.
 @MainActor
 enum SettingsPreferenceCatalog {
     private typealias Value = SettingsTransferValue
@@ -350,6 +351,7 @@ enum SettingsPreferenceCatalog {
             boolean("showsHardwareRings", \.showsHardwareRings, default: true),
             boolean("showsHardwareSummaryRow", \.showsHardwareSummaryRow, default: true),
             boolean("showsHardwareTopApps", \.showsHardwareTopApps, default: true),
+            boolean("fanControlIndependent", \.fanControlIndependent, default: false),
             enabledHardwareRingSlotsPreference,
             enabledHardwareSummaryMetricsPreference,
             enumeration("memoryRingDisplayMode", \.memoryRingDisplayMode,

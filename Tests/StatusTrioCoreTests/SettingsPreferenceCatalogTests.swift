@@ -34,6 +34,22 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
+    func testFanControlIndependentRoundTripsWhileHelperOptInIsExcluded() {
+        withStore { source, _ in
+            source.controlsFans = true
+            source.fanControlIndependent = true
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            XCTAssertNil(snapshot["controlsFans"])
+            XCTAssertNil(snapshot["controlsFansV1"])
+            XCTAssertEqual(snapshot["fanControlIndependent"], .bool(true))
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertFalse(target.controlsFans)
+                XCTAssertTrue(target.fanControlIndependent)
+            }
+        }
+    }
+
     func testSnapshotUsesAnExplicitPortableAllowlist() {
         withStore { store, defaults in
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
@@ -64,7 +80,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "autoEnablesLowPowerMode", "showsAppleDevicesAndBattery",
                 "refreshesAppleBatteriesInBackground", "appleBatteryRefreshIntervalMinutes",
                 "showsBluetoothListeningMode", "bluetoothAudioIconChoiceRawValue", "wifiSymbolScale",
-                "volumeDisplayStyle", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareCPUFrequencyRefreshSeconds", "hardwareDiskCapacityRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareUIRefreshIntervalSeconds", "hardwareCPUUsageForegroundRefreshSeconds", "hardwareCPUUsageBackgroundRefreshSeconds", "hardwareCPUFrequencyForegroundRefreshSeconds", "hardwareCPUFrequencyBackgroundRefreshSeconds", "hardwareGPUUsageForegroundRefreshSeconds", "hardwareGPUUsageBackgroundRefreshSeconds", "hardwareMemoryForegroundRefreshSeconds", "hardwareMemoryBackgroundRefreshSeconds", "hardwareNetworkForegroundRefreshSeconds", "hardwareNetworkBackgroundRefreshSeconds", "hardwareDiskForegroundRefreshSeconds", "hardwareDiskBackgroundRefreshSeconds", "hardwareDiskCapacityForegroundRefreshSeconds", "hardwareDiskCapacityBackgroundRefreshSeconds", "hardwareTemperatureForegroundRefreshSeconds", "hardwareTemperatureBackgroundRefreshSeconds", "hardwareFanForegroundRefreshSeconds", "hardwareFanBackgroundRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareSpeedUnitStyle", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
+                "volumeDisplayStyle", "ringStrokeStyle", "hardwareBackgroundHistoryEnabled", "hardwareCPUUsageRefreshSeconds", "hardwareGPUUsageRefreshSeconds", "hardwareMemoryRefreshSeconds", "hardwareNetworkRefreshSeconds", "hardwareTemperatureRefreshSeconds", "hardwareDiskRefreshSeconds", "hardwareCPUFrequencyRefreshSeconds", "hardwareDiskCapacityRefreshSeconds", "hardwareTopAppsRefreshSeconds", "hardwareUIRefreshIntervalSeconds", "hardwareCPUUsageForegroundRefreshSeconds", "hardwareCPUUsageBackgroundRefreshSeconds", "hardwareCPUFrequencyForegroundRefreshSeconds", "hardwareCPUFrequencyBackgroundRefreshSeconds", "hardwareGPUUsageForegroundRefreshSeconds", "hardwareGPUUsageBackgroundRefreshSeconds", "hardwareMemoryForegroundRefreshSeconds", "hardwareMemoryBackgroundRefreshSeconds", "hardwareNetworkForegroundRefreshSeconds", "hardwareNetworkBackgroundRefreshSeconds", "hardwareDiskForegroundRefreshSeconds", "hardwareDiskBackgroundRefreshSeconds", "hardwareDiskCapacityForegroundRefreshSeconds", "hardwareDiskCapacityBackgroundRefreshSeconds", "hardwareTemperatureForegroundRefreshSeconds", "hardwareTemperatureBackgroundRefreshSeconds", "hardwareFanForegroundRefreshSeconds", "hardwareFanBackgroundRefreshSeconds", "hardwareHistoryWindowMinutes", "hardwareDownloadCapMbps", "hardwareUploadCapMbps", "hardwareSpeedUnitStyle", "hardwareNetworkChartFixedScale", "showsHardwareRings", "showsHardwareSummaryRow", "showsHardwareTopApps", "fanControlIndependent", "enabledHardwareRingSlots", "enabledHardwareSummaryMetrics", "memoryRingDisplayMode", "ssdRingDisplayMode", "hardwareRingSplitGapProgress", "hardwareTemperatureMonitoringEnabled", "cpuRingCenterContent", "gpuRingCenterContent", "refreshIntervalOnBatterySeconds",
                 "refreshIntervalOnPowerSeconds", "maxVisibleOutputDevices", "alwaysShowsAllOutputDevices",
                 "maxVisibleInputDevices", "alwaysShowsAllInputDevices", "showsBluetoothDeviceList",
                 "maxVisibleBluetoothDevices", "hidesGhostBluetoothDevices", "popupSectionOrder",

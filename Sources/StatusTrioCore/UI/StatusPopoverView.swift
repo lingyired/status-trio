@@ -185,7 +185,13 @@ struct StatusPopoverView: View {
                                    uploadCapMbps: panel.settings.hardwareUploadCapMbps,
                                    networkChartFixedScale: panel.settings.hardwareNetworkChartFixedScale,
                                    historyWindowSeconds: panel.settings.hardwareHistoryWindowSeconds,
-                                   showsHeader: true)
+                                   showsHeader: true,
+                                   fanControl: kind == .fan ? panel.store.fanControl : nil,
+                                   controlsFans: panel.settings.controlsFans,
+                                   fanControlIndependent: Binding(
+                                       get: { panel.settings.fanControlIndependent },
+                                       set: { panel.settings.fanControlIndependent = $0 }
+                                   ))
                     // Key the detail page by its kind. The detail window is a
                     // long-lived host that only swaps `kind` when the user picks
                     // another metric card in alongside mode, so without a fresh

@@ -5,6 +5,7 @@ import SwiftUI
 /// Sampling cadences live in Settings → 数据采集 now.
 struct HardwareMonitorSectionView: View {
     @ObservedObject var store: SettingsStore
+    @ObservedObject private var helper: PrivilegedHelperManager = .shared
     @EnvironmentObject private var localization: Localization
     /// External volumes detected when the pane appears, for the SSD external
     /// picker. Loaded once here rather than on every body evaluation.
@@ -16,11 +17,15 @@ struct HardwareMonitorSectionView: View {
             ringGroup
             if store.showsHardwareRings { externalDiskGroup }
             bottomBarGroup
+            fanControlGroup
             speedUnitGroup
             colorGroup
             advancedThresholdGroup
         }
-        .onAppear { externalVolumes = DiskCapacityReader.externalVolumes() }
+        .onAppear {
+            externalVolumes = DiskCapacityReader.externalVolumes()
+            helper.refreshForApprovalSettings()
+        }
     }
 
     /// SSD external-drive statistics: whether the ring percentage pools the
@@ -370,6 +375,71 @@ struct HardwareMonitorSectionView: View {
                 }
             }
         }
+    }
+
+    private var fanControlGroup: some View {
+        let needsApproval = helper.requiresApproval && !helper.isReady
+
+        return SettingsGroup(
+            localization.string(.fanControlTitle),
+            footnote: localization.string(.fanControlFootnote)
+        ) {
+            if helper.isAvailable {
+                SettingsToggleRow(
+                    symbol: "fanblades",
+                    tint: .cyan,
+                    title: localization.string(.fanControlTitle),
+                    subtitle: localization.string(.fanControlDescription),
+                    subtitleStatus: helper.isEnabled ? fanControlHelperStatus : nil,
+                    isOn: $store.controlsFans
+                )
+
+                Button {
+                    helper.openLoginItemsSettings()
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: needsApproval
+                            ? "exclamationmark.triangle.fill"
+                            : "info.circle")
+                            .foregroundStyle(needsApproval ? Color.orange : Color.secondary)
+                        Text(localization.string(
+                            needsApproval
+                                ? .lowPowerModeRequiresApproval
+                                : (helper.isReady ? .lowPowerModeOpenLoginItems : .lowPowerModeApprovalHint)
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(localization.string(.lowPowerModeOpenLoginItems))
+                .padding(.horizontal, SettingsMetrics.rowPaddingH)
+                .padding(.bottom, 6)
+
+                if store.controlsFans {
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        symbol: "switch.2",
+                        tint: .teal,
+                        title: localization.string(.fanControlIndependent),
+                        subtitle: localization.string(.fanControlIndependentDescription),
+                        isOn: $store.fanControlIndependent
+                    )
+                }
+            } else {
+                SettingsHintRow(text: localization.string(.lowPowerModeHelperUnavailable))
+            }
+        }
+    }
+
+    private var fanControlHelperStatus: Text {
+        Text(localization.string(
+            helper.isReady ? .lowPowerModeHelperReady : .lowPowerModeHelperUnavailable
+        ))
+        .foregroundColor(helper.isReady ? Color.green : Color.secondary)
     }
 
     /// The indented list of per-item toggles under an enabled block.

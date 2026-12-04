@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "Zeigt vier oder fünf Schnellaktionen pro Zeile. Bei fünf wird jede Kachel kleiner und das Panel niedriger.";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"fanControl.title" = "Lüftersteuerung";
+"fanControl.description" = "Erlaubt auf der Lüfter-Detailseite das Umschalten zwischen Automatik und maximaler Drehzahl.";
+"fanControl.footnote" = "Beim Beenden von Status Trio, im Ruhezustand oder beim Deaktivieren dieser Option wird wieder die automatische Systemkühlung aktiviert.";
+"fanControl.independent" = "Lüfter einzeln steuern";
+"fanControl.independent.description" = "Zeigt bei Macs mit mehreren Lüftern auf jeder Lüfterkarte eigene Schalter für Automatik und maximale Drehzahl.";
+"fanControl.mode.automatic" = "Auto";
+"fanControl.mode.max" = "Maximal";
+"fanControl.mode.mixed" = "Gemischt";
+"fanControl.failureFormat" = "Lüftermodus konnte nicht geändert werden (%@).";

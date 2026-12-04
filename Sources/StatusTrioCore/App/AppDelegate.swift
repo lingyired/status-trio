@@ -82,17 +82,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         environment?.stop()
     }
 
-    /// #295: `pmset -a disablesleep 1` is a persisted system setting, so quitting
-    /// while the lid toggle is on must write it back to 0. `.terminateLater`
-    /// lets the helper call finish first; the delayed reply is a stop path so an
-    /// unreachable helper can never hang quit.
+    /// #295 & fan control: `pmset -a disablesleep 1` and SMC fan overrides
+    /// outlive the app process, so quitting while either is active restores the
+    /// system default first. `.terminateLater` lets the helper calls finish;
+    /// the delayed reply is a stop path so an unreachable helper never hangs quit.
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let environment, environment.store.sleepControl.needsTerminationCleanup else {
+        guard let environment else { return .terminateNow }
+        let needsSleepCleanup = environment.store.sleepControl.needsTerminationCleanup
+        let needsFanCleanup = environment.store.fanControl.needsTerminationCleanup
+        guard needsSleepCleanup || needsFanCleanup else {
             return .terminateNow
         }
         let sleepControl = environment.store.sleepControl
+        let fanControl = environment.store.fanControl
         Task { @MainActor in
-            await sleepControl.shutdown()
+            async let sleepDone: Void = needsSleepCleanup ? sleepControl.shutdown() : ()
+            async let fanDone: Void = needsFanCleanup ? fanControl.shutdown() : ()
+            _ = await (sleepDone, fanDone)
             self.replyToTermination()
         }
         Task { @MainActor in

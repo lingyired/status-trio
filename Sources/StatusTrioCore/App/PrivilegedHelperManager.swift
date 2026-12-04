@@ -126,6 +126,7 @@ final class PrivilegedHelperManager: ObservableObject {
 
     /// Base delay for the bounded approval and registration retry window.
     private let pollInterval: Duration
+    private var backgroundRecoveryOwners: Set<String> = []
     private var needsBackgroundRecovery = false
     private var remainingBackgroundProbes = 0
     private static let maximumBackgroundProbes = 5
@@ -273,13 +274,20 @@ final class PrivilegedHelperManager: ObservableObject {
         scheduleHealthCheck()
     }
 
-    /// Lid-sleep cleanup can outlive the panel. Give each pending cleanup a
-    /// bounded XPC retry window and stop it as soon as the cleanup resolves.
-    func setBackgroundRecoveryNeeded(_ needed: Bool) {
-        guard needsBackgroundRecovery != needed else { return }
-        needsBackgroundRecovery = needed
-        remainingBackgroundProbes = needed ? Self.maximumBackgroundProbes : 0
+    /// Lid-sleep and fan-override cleanup can outlive the panel. Track owners
+    /// independently so one subsystem clearing its recovery does not cancel
+    /// another subsystem's pending cleanup.
+    func setBackgroundRecoveryNeeded(_ needed: Bool, owner: String = "sleepControl") {
         if needed {
+            backgroundRecoveryOwners.insert(owner)
+        } else {
+            backgroundRecoveryOwners.remove(owner)
+        }
+        let aggregateNeeded = !backgroundRecoveryOwners.isEmpty
+        guard needsBackgroundRecovery != aggregateNeeded else { return }
+        needsBackgroundRecovery = aggregateNeeded
+        remainingBackgroundProbes = aggregateNeeded ? Self.maximumBackgroundProbes : 0
+        if aggregateNeeded {
             let firstDeadline = ContinuousClock.now.advanced(by: healthCheckInterval)
             nextEnabledHealthCheck = min(nextEnabledHealthCheck ?? firstDeadline, firstDeadline)
             if !isReady { refreshForUse() }

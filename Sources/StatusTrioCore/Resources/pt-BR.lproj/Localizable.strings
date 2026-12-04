@@ -1753,3 +1753,12 @@
 "settings.quickActions.columns.description" = "Mostra quatro ou cinco ações rápidas por linha. Com cinco, cada bloco fica menor e o painel mais baixo.";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"fanControl.title" = "Controle das ventoinhas";
+"fanControl.description" = "Permite alternar as ventoinhas entre Automático e Velocidade máxima na página de detalhes da ventoinha.";
+"fanControl.footnote" = "O resfriamento automático é restaurado ao encerrar o Status Trio, colocar o Mac em repouso ou desativar esta opção.";
+"fanControl.independent" = "Controlar ventoinhas separadamente";
+"fanControl.independent.description" = "Mostra controles separados de Automático e Velocidade máxima em cada cartão quando este Mac possui várias ventoinhas.";
+"fanControl.mode.automatic" = "Auto";
+"fanControl.mode.max" = "Máxima";
+"fanControl.mode.mixed" = "Misto";
+"fanControl.failureFormat" = "Não foi possível alterar o modo da ventoinha (%@).";
