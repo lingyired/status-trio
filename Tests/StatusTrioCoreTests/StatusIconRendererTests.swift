@@ -1965,6 +1965,21 @@ final class StatusIconRendererTests: XCTestCase {
         return try PixelBuffer(image: try XCTUnwrap(bitmap.cgImage))
     }
 
+    /// A full temperature unit keeps its whole group clear of the arc ends, so
+    /// it needs a wider top gap than the compact degree-only form.
+    func testFullTemperatureUnitWidensRingTopGap() {
+        let compact = StatusIconRenderer.ringTopGapWidth(
+            gap: .value,
+            accessory: .text(IconTextState(text: "55°", color: .primary, scale: 1.4))
+        )
+        let full = StatusIconRenderer.ringTopGapWidth(
+            gap: .value,
+            accessory: .text(IconTextState(text: "55°C", color: .primary, scale: 1.4))
+        )
+        XCTAssertGreaterThan(full, compact)
+        XCTAssertLessThan(full, 100)
+    }
+
     /// A three-digit battery percentage opens the ring's top gap more than a
     /// two-digit one, while the bolt and closed gaps keep their fixed widths.
     func testThreeDigitPercentageWidensRingTopGap() {

@@ -2799,6 +2799,39 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
+      "defaultValue" : "compact",
+      "description" : "菜单栏和 Dock 图标环、菜单栏文字中的温度写法（紧凑 50° / 完整 50°C）；详情页始终显示完整单位。",
+      "id" : "hardware.temperatureUnitStyle",
+      "options" : [
+        {
+          "id" : "compact",
+          "title" : "紧凑 50°",
+          "value" : "compact"
+        },
+        {
+          "id" : "full",
+          "title" : "完整 50°C",
+          "value" : "full"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "hardwareRingConfigurationV1",
+      "title" : "温度单位",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 监控 › 温度单位"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
       "defaultValue" : true,
       "description" : "在状态面板显示 Top Apps。",
       "id" : "hardware.topApps.enabled",
@@ -4163,6 +4196,27 @@
       "title" : "面板打开动画",
       "type" : "enumeration",
       "uiPath" : "设置 › 状态面板 › 打开动画"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "panel",
+      "defaultValue" : true,
+      "description" : "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。",
+      "id" : "panel.behavior.scrollWheelAdjustsSliders",
+      "provider" : "core",
+      "storageKey" : "popupPanelScrollWheelAdjustsSliders",
+      "title" : "滚轮调节滑杆",
+      "type" : "boolean",
+      "uiPath" : "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
     },
     {
       "accessPolicy" : {

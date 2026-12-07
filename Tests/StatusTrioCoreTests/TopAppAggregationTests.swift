@@ -40,6 +40,28 @@ struct TopAppAggregationTests {
         #expect(rows.first?.applicationPath == "/Applications/Chrome.app")
     }
 
+    @Test func testMemorySumsFootprintAndRSSAcrossEveryHelper() {
+        let applications = [application(pid: 500, path: "/Applications/Edge.app", name: "Edge")]
+        let samples = [
+            ProcessUsageSample(metadata: metadata(pid: 500, name: "Edge"),
+                               value: 100, secondaryValue: 300),
+            ProcessUsageSample(metadata: metadata(pid: 501, name: "Edge Helper",
+                                                  path: "/Applications/Edge.app/Contents/Frameworks/Edge Helper.app/Contents/MacOS/Edge Helper",
+                                                  responsible: 500),
+                               value: 40, secondaryValue: 120),
+            ProcessUsageSample(metadata: metadata(pid: 502, name: "Edge Helper",
+                                                  path: "/Applications/Edge.app/Contents/Frameworks/Edge Helper.app/Contents/MacOS/Edge Helper",
+                                                  responsible: 500),
+                               value: 10, secondaryValue: 30)
+        ]
+
+        let rows = TopAppAggregator.rows(metric: .memory, samples: samples, applications: applications)
+        #expect(rows.count == 1)
+        #expect(rows.first?.name == "Edge")
+        #expect(rows.first?.value == 150)
+        #expect(rows.first?.secondaryValue == 450)
+    }
+
     @Test func testNestedHelpersAndSameNameDifferentPaths() {
         let applications = [
             application(pid: 100, path: "/Applications/A.app", name: "Same Name"),

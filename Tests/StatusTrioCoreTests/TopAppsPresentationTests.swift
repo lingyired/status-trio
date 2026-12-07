@@ -57,6 +57,24 @@ final class TopAppsPresentationTests: XCTestCase {
         XCTAssertNotNil(try? XCTUnwrap(ImageRenderer(content: arabic.frame(width: 330)).cgImage))
     }
 
+    func testMemoryFootprintAndResidentColumnsRender() throws {
+        let rows = (0..<5).map { index in
+            TopAppRow(id: .application(path: "/Applications/Memory App \(index).app"),
+                      name: "Memory App \(index)",
+                      applicationPath: "/Applications/Memory App \(index).app",
+                      value: 13_100_000_000 - Double(index) * 1_000_000_000,
+                      upload: nil,
+                      secondaryValue: 30_000_000_000 - Double(index) * 1_000_000_000)
+        }
+        let observable = TopAppsObservable()
+        observable.update(.measured(.memory, rows))
+        let view = TopAppsListView(metric: .memory, observable: observable)
+            .environmentObject(localization("zh-Hans"))
+
+        XCTAssertNotNil(try? XCTUnwrap(ImageRenderer(content: view.frame(width: 330)).cgImage))
+        XCTAssertGreaterThan(try renderedHeight(view), 120)
+    }
+
     func testAllPresentationStatesRender() throws {
         let states: [TopAppsState] = [
             .idle,

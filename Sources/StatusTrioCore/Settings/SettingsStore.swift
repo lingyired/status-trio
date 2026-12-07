@@ -468,6 +468,8 @@ final class SettingsStore: ObservableObject {
     static let legacyPopupVolumeScrollScopeDefaultsKey = "popupVolumeScrollScope"
     static let popupPanelScrollAdjustsVolumeDefaultsKey = "popupPanelScrollAdjustsVolume"
     static let defaultPopupPanelScrollAdjustsVolume = false
+    static let popupPanelScrollWheelAdjustsSlidersDefaultsKey = "popupPanelScrollWheelAdjustsSliders"
+    static let defaultPopupPanelScrollWheelAdjustsSliders = true
     static let popupVolumeScrollDirectionDefaultsKey = "popupVolumeScrollDirection"
     static let defaultPopupVolumeScrollDirection: PopupVolumeScrollDirection = .up
     static let popupVolumeNaturalScrollingDefaultsKey = "popupVolumeNaturalScrolling"
@@ -2625,6 +2627,19 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Whether the wheel over a panel level slider (volume, brightness, audio
+    /// input) changes its value. When off, those sliders let the wheel scroll
+    /// the panel instead, so a long panel can be scrolled without changing a
+    /// level by accident (issue #417).
+    @Published var popupPanelScrollWheelAdjustsSliders: Bool {
+        didSet {
+            defaults.set(
+                popupPanelScrollWheelAdjustsSliders,
+                forKey: Self.popupPanelScrollWheelAdjustsSlidersDefaultsKey
+            )
+        }
+    }
+
     @Published var returnsToSummaryOnOpen: Bool {
         didSet {
             defaults.set(
@@ -4078,6 +4093,9 @@ final class SettingsStore: ObservableObject {
                 forKey: Self.popupPanelScrollAdjustsVolumeDefaultsKey
             )
         }
+        self.popupPanelScrollWheelAdjustsSliders = defaults.object(
+            forKey: Self.popupPanelScrollWheelAdjustsSlidersDefaultsKey
+        ) as? Bool ?? Self.defaultPopupPanelScrollWheelAdjustsSliders
         let migratedHardwareMetricOrder = Self.sanitizedHardwareMonitorMetricOrder(storedHardwareMetricOrder ?? [])
         self.hardwareMonitorMetricOrder = migratedHardwareMetricOrder
         let migratedHardwareOrderRaw = migratedHardwareMetricOrder.map(\.rawValue)

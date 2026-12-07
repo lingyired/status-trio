@@ -987,6 +987,10 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 状态面板 › 滚轮步进"
             d.unit = "%"; d.storageKey = "popupScrollWheelStepPercent"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("panel.behavior.scrollWheelAdjustsSliders", "滚轮调节滑杆", "panel", .boolean, "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。") { d in
+            d.uiPath = "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
+            d.defaultValue = b(true); d.storageKey = "popupPanelScrollWheelAdjustsSliders"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
         pref("network.chart.fixedScale", "网络图表固定刻度", "network", .boolean, "网络速度图表使用固定刻度而非自适应。") { d in
             d.uiPath = "设置 › 网络 › 图表固定刻度"
             d.storageKey = "hardwareNetworkChartFixedScale"; d.accessPolicy = .profileSafe; d.provider = "core"
@@ -1134,6 +1138,17 @@ enum SettingsSemanticCatalog {
             ]
             d.defaultValue = s("standard")
             d.storageKey = "hardwareSpeedUnitStyleV1"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("hardware.temperatureUnitStyle", "温度单位", "hardware", .enumeration, "菜单栏和 Dock 图标环、菜单栏文字中的温度写法（紧凑 50° / 完整 50°C）；详情页始终显示完整单位。") { d in
+            d.uiPath = "设置 › 监控 › 温度单位"
+            d.options = [
+                opt("compact", "紧凑 50°"),
+                opt("full", "完整 50°C"),
+            ]
+            d.defaultValue = s("compact")
+            d.storageKey = "hardwareRingConfigurationV1"
             d.accessPolicy = .transferable
             d.provider = "core"
         },

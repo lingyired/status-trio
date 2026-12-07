@@ -901,6 +901,11 @@ final class SettingsViewTests: XCTestCase {
             popover.contains("popupPanelScrollAdjustsVolume"),
             "the panel pane must not own the volume-scroll switch"
         )
+        XCTAssertTrue(
+            popover.contains("popupPanelScrollWheelAdjustsSliders"),
+            "the shared slider-wheel switch belongs on the panel pane with the scroll direction"
+        )
+        XCTAssertFalse(audio.contains("popupPanelScrollWheelAdjustsSliders"))
     }
 
     /// The compatibility note tells users whose display DDC Status Trio cannot

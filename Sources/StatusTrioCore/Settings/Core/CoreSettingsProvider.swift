@@ -111,6 +111,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "hardware.summary.enabled",
         "hardware.summaryMetrics",
         "hardware.temperature.enabled",
+        "hardware.temperatureUnitStyle",
         "hardware.topApps.enabled",
         "hardware.topApps.refreshSeconds",
         "icon.airPods.ringUsesDualRing",
@@ -155,6 +156,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "panel.behavior.detailsAlongside",
         "panel.behavior.openAnimation",
         "panel.behavior.keepOpenWhenOpeningSettings",
+        "panel.behavior.scrollWheelAdjustsSliders",
         "panel.behavior.scrollWheelStepPercent",
         "panel.behavior.showOnHover",
         "panel.modules.enabled",
@@ -366,6 +368,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .array(store.hardwareSSDExternalVolumePaths.sorted().map { .string($0) })
         case "hardware.speedUnitStyle":
             return .string(store.hardwareSpeedUnitStyle.rawValue)
+        case "hardware.temperatureUnitStyle":
+            return .string(store.hardwareRingConfiguration.temperatureUnitStyle.rawValue)
         case "hardware.summaryMetrics":
             return .array(store.enabledHardwareSummaryMetrics.map(\.rawValue).sorted().map { .string($0) })
         case "panel.modules.hardwareMonitor":
@@ -466,6 +470,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsPanelDetailsAlongside)
         case "panel.behavior.scrollWheelStepPercent":
             return .number(store.popupScrollWheelStepPercent)
+        case "panel.behavior.scrollWheelAdjustsSliders":
+            return .bool(store.popupPanelScrollWheelAdjustsSliders)
         case "panel.modules.enabled":
             return .array(store.enabledPopupSections.map(\.rawValue).sorted().map { .string($0) })
         case "quickActions.columns":
@@ -709,6 +715,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = SpeedUnitStyle(rawValue: raw) {
                 store.hardwareSpeedUnitStyle = parsed
             }
+        case "hardware.temperatureUnitStyle":
+            if case .string(let raw) = value, let parsed = TemperatureUnitStyle(rawValue: raw) {
+                store.hardwareRingConfiguration.temperatureUnitStyle = parsed
+            }
         case "hardware.summaryMetrics":
             store.setEnabledHardwareSummaryMetrics(Set(Self.strings(value).compactMap { HardwareSummaryMetric(rawValue: $0) }))
         case "panel.modules.hardwareMonitor":
@@ -809,6 +819,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsPanelDetailsAlongside = flag }
         case "panel.behavior.scrollWheelStepPercent":
             if let number = Self.number(value) { store.popupScrollWheelStepPercent = number }
+        case "panel.behavior.scrollWheelAdjustsSliders":
+            if case .bool(let flag) = value { store.popupPanelScrollWheelAdjustsSliders = flag }
         case "panel.modules.enabled":
             let desired = Set(Self.strings(value).compactMap { PopupSection(rawValue: $0) })
             for section in PopupSection.allCases { store.setPopupSection(section, enabled: desired.contains(section)) }

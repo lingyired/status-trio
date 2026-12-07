@@ -9,18 +9,20 @@ import Foundation
 enum MenuBarPreviewReadings {
     static func readings(
         for metrics: Set<MenuBarMetricID>,
-        style: SpeedUnitStyle = .standard
+        style: SpeedUnitStyle = .standard,
+        temperatureStyle: TemperatureUnitStyle = .compact
     ) -> [MenuBarMetricID: MenuBarMetricReading] {
         Dictionary(
             uniqueKeysWithValues: metrics.map { metric in
-                (metric, reading(for: metric, style: style))
+                (metric, reading(for: metric, style: style, temperatureStyle: temperatureStyle))
             }
         )
     }
 
     static func reading(
         for metric: MenuBarMetricID,
-        style: SpeedUnitStyle = .standard
+        style: SpeedUnitStyle = .standard,
+        temperatureStyle: TemperatureUnitStyle = .compact
     ) -> MenuBarMetricReading {
         // The Wi-Fi element draws its own state text, not a formatted number.
         if metric == .wifiConnectionStatus {
@@ -32,7 +34,8 @@ enum MenuBarPreviewReadings {
         }
         let value = sampleValue(for: metric)
         return MenuBarMetricReading(
-            text: MenuBarMetricRegistry.format(value, for: metric, style: style),
+            text: MenuBarMetricRegistry.format(value, for: metric, style: style,
+                                               temperatureStyle: temperatureStyle),
             value: value,
             availability: .measured
         )

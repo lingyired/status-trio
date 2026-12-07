@@ -17,6 +17,7 @@ struct HardwareMonitorSectionView: View {
             if store.showsHardwareRings { externalDiskGroup }
             bottomBarGroup
             speedUnitGroup
+            temperatureUnitGroup
             colorGroup
             advancedThresholdGroup
         }
@@ -340,6 +341,24 @@ struct HardwareMonitorSectionView: View {
                          label: { localization.string($0.titleKey) })
             SettingsHintRow(
                 text: localization.string(.hardwareMonitorSettingsSpeedUnitDescription)
+            )
+        }
+    }
+
+    /// How the icon ring and menu-bar text spell a temperature. The detail
+    /// pages keep the full unit, so only the space-constrained readouts follow
+    /// this choice. Full widens the ring's top gap to clear the extra glyph.
+    private var temperatureUnitGroup: some View {
+        SettingsGroup(localization.string(.hardwareMonitorSettingsGroupTemperatureUnit)) {
+            ringValueRow(title: localization.string(.hardwareMonitorSettingsTemperatureUnit),
+                         symbol: "thermometer.medium", tint: .orange,
+                         selection: Binding(
+                            get: { store.hardwareRingConfiguration.temperatureUnitStyle },
+                            set: { store.hardwareRingConfiguration.temperatureUnitStyle = $0 }
+                         ),
+                         label: { localization.string($0.titleKey) })
+            SettingsHintRow(
+                text: localization.string(.hardwareMonitorSettingsTemperatureUnitDescription)
             )
         }
     }

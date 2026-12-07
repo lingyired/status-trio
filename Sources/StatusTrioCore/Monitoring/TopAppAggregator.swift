@@ -27,10 +27,14 @@ enum TopAppAggregator {
                 name: resolution.name,
                 applicationPath: resolution.applicationPath,
                 value: 0,
-                upload: 0
+                upload: 0,
+                secondaryValue: nil
             )
             row.value += sample.value
             row.upload += upload
+            if let secondary = sample.secondaryValue, secondary.isFinite, secondary >= 0 {
+                row.secondaryValue = (row.secondaryValue ?? 0) + secondary
+            }
             if let path = resolution.applicationPath {
                 row.applicationPath = path
                 row.name = resolution.name
@@ -60,7 +64,8 @@ enum TopAppAggregator {
                 name: entry.row.name,
                 applicationPath: entry.row.applicationPath,
                 value: entry.row.value,
-                upload: metric == .network ? entry.row.upload : nil
+                upload: metric == .network ? entry.row.upload : nil,
+                secondaryValue: metric == .memory ? entry.row.secondaryValue : nil
             )
         }
     }
@@ -70,5 +75,6 @@ enum TopAppAggregator {
         var applicationPath: String?
         var value: Double
         var upload: Double
+        var secondaryValue: Double?
     }
 }

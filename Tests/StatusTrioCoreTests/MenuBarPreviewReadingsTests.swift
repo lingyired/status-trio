@@ -17,6 +17,10 @@ final class MenuBarPreviewReadingsTests: XCTestCase {
     func testSampleTextUsesTheSharedFormatter() {
         XCTAssertEqual(MenuBarPreviewReadings.reading(for: .cpuUsage).text, "42%")
         XCTAssertEqual(MenuBarPreviewReadings.reading(for: .cpuTemperature).text, "58°")
+        XCTAssertEqual(
+            MenuBarPreviewReadings.reading(for: .cpuTemperature, temperatureStyle: .full).text,
+            "58°C"
+        )
         XCTAssertEqual(MenuBarPreviewReadings.reading(for: .fanRPM).text, "1800 RPM")
         XCTAssertEqual(
             MenuBarPreviewReadings.reading(for: .wifiConnectionStatus).text,

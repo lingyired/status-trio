@@ -2091,8 +2091,18 @@ final class StatusBarController: NSObject {
 
         // 1. The registered slider directly under the pointer owns the wheel,
         //    before any scroll view or the panel-wide fallback (issue #256).
-        if let target {
+        //    With wheel slider adjustment off, the event stays with the panel's
+        //    scroll view instead (issue #417).
+        switch PanelScrollSliderRouting.decision(
+            target: target,
+            wheelAdjustsSliders: settings.popupPanelScrollWheelAdjustsSliders
+        ) {
+        case .adjust(let target):
             return consumeScroll(target: target, event: event)
+        case .scrollPanel:
+            return false
+        case .notOverSlider:
+            break
         }
 
         // 1b. A control that handles the wheel itself (e.g. the compact Adaptive

@@ -24,6 +24,12 @@ private struct StubMetadataReader: ProcessMetadataReading {
                         responsiblePID: nil)
     }
 }
+private struct StubFootprintReader: ProcessFootprintReading {
+    let values: [Int32: UInt64]
+
+    func footprintBytes(for pid: Int32) -> UInt64? { values[pid] }
+}
+
 private final class CountingMetadataReader: ProcessMetadataReading, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [Int32] = []
@@ -116,7 +122,11 @@ struct TopAppCommandReaderTests {
 
         let memoryOutput = "PID   RSS COMM\n    1  1024 Foo\n"
         let memoryExecutor = RecordingTopAppExecutor(output: Data(memoryOutput.utf8))
-        let memoryReader = TopAppMemoryReader(executor: memoryExecutor, metadataReader: StubMetadataReader(names: [:]))
+        let memoryReader = TopAppMemoryReader(
+            executor: memoryExecutor,
+            metadataReader: StubMetadataReader(names: [:]),
+            footprintReader: StubFootprintReader(values: [1: 2_097_152])
+        )
         _ = await memoryReader.read()
         
         #expect(memoryExecutor.invocations.first?.0.path == "/bin/ps")
@@ -134,7 +144,11 @@ struct TopAppCommandReaderTests {
         }
 
         let topExecutor = RecordingTopAppExecutor(output: Data("nonsense".utf8))
-        let topReader = TopAppMemoryReader(executor: topExecutor, metadataReader: StubMetadataReader(names: [:]))
+        let topReader = TopAppMemoryReader(
+            executor: topExecutor,
+            metadataReader: StubMetadataReader(names: [:]),
+            footprintReader: StubFootprintReader(values: [:])
+        )
         let topResult = await topReader.read()
         if case .failure(.malformedOutput) = topResult {
             #expect(Bool(true))
@@ -169,20 +183,74 @@ struct TopAppCommandReaderTests {
         #expect(metadata.pids == [2, 3])
     }
 
-    @Test func testMemoryMetadataResolutionUsesTheLargestRows() async {
+    @Test func testMemoryReadsFootprintAsPrimaryAndKeepsRSSAsSecondary() async {
         let output = """
         PID   RSS COMM
             1  1024 Low
             2  8192 High
-            3  4096 Mid
-            4  2048 Small
         """
+        let reader = TopAppMemoryReader(
+            executor: RecordingTopAppExecutor(output: Data(output.utf8)),
+            metadataReader: StubMetadataReader(names: [:]),
+            footprintReader: StubFootprintReader(values: [1: 3_000_000, 2: 6_000_000])
+        )
+        let result = await reader.read()
+        guard case .success(let samples) = result else {
+            Issue.record("expected samples, got \(result)")
+            return
+        }
+        #expect(samples.count == 2)
+        #expect(samples[0].metadata.identity.pid == 1)
+        #expect(samples[0].value == 3_000_000)
+        #expect(samples[0].secondaryValue == 1_048_576)
+        #expect(samples[1].metadata.identity.pid == 2)
+        #expect(samples[1].value == 6_000_000)
+        #expect(samples[1].secondaryValue == 8_388_608)
+    }
+
+    /// The old reader cut the table to the 128 largest RSS rows before resolving
+    /// identities, which dropped helpers of Electron apps. Every readable row
+    /// must now reach the aggregator so grouping can sum the whole app.
+    @Test func testMemoryKeepsRowsThatWouldHaveFallenOutsideATopCut() async {
+        var output = "PID RSS COMM\n"
+        var footprints: [Int32: UInt64] = [:]
+        for pid in 1...200 {
+            output += "\(pid) 4096 Helper-\(pid)\n"
+            footprints[Int32(pid)] = 8_388_608
+        }
         let metadata = CountingMetadataReader()
-        let reader = TopAppMemoryReader(executor: RecordingTopAppExecutor(output: Data(output.utf8)),
-                                        metadataReader: metadata,
-                                        rowLimit: 2)
-        _ = await reader.read()
-        #expect(metadata.pids == [2, 3])
+        let reader = TopAppMemoryReader(
+            executor: RecordingTopAppExecutor(output: Data(output.utf8)),
+            metadataReader: metadata,
+            footprintReader: StubFootprintReader(values: footprints)
+        )
+        let result = await reader.read()
+        guard case .success(let samples) = result else {
+            Issue.record("expected samples, got \(result)")
+            return
+        }
+        #expect(samples.count == 200)
+        #expect(metadata.pids.count == 200)
+        #expect(samples.allSatisfy { $0.secondaryValue == 4_194_304 })
+    }
+
+    @Test func testMemorySkipsRowsWithoutAReadableFootprint() async {
+        let output = """
+        PID   RSS COMM
+            1  1024 Readable
+            2  2048 OtherUser
+        """
+        let reader = TopAppMemoryReader(
+            executor: RecordingTopAppExecutor(output: Data(output.utf8)),
+            metadataReader: StubMetadataReader(names: [:]),
+            footprintReader: StubFootprintReader(values: [1: 2_000_000])
+        )
+        let result = await reader.read()
+        guard case .success(let samples) = result else {
+            Issue.record("expected samples, got \(result)")
+            return
+        }
+        #expect(samples.map(\.metadata.identity.pid) == [1])
     }
 
 }

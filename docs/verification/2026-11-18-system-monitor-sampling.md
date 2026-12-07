@@ -50,3 +50,13 @@
 - 内存详情的均值受每 6 秒一次 `ps` 采样影响，峰值 12.90%、中位 0.90%；RSS 41–42 MB。
 - 唤醒次数未采样：`powermetrics` 需要 root。详情页内容未做独立视觉确认；启动记录显示 `requestedHardwareDetail` 与目标页一致，面板窗口为 298×578。
 - 可见 UI 手测、真实 XPC、macOS 13 运行仍未执行。
+
+## 内存榜计量口径修订（2026-12-07，issue #408）
+
+反映当前实现，替代上文「新榜单按 RSS 排序」的描述。
+
+- **主口径恢复为物理内存 footprint**：`proc_pid_rusage` 的 `ri_phys_footprint`，与活动监视器的「内存」列、`top` 的 MEM 列一致；RSS（`ps` 的 rss / `proc_taskinfo.pti_resident_size`）作为第二列同屏显示。两列分别是「物理」和「驻留」。
+- **参考的高星开源实现**：Stats（exelban/stats）用 `top -l 1 -o mem` 的 MEM（footprint），并提供按 responsible PID 合并子进程的选项；btop 和 bottom（sysinfo）的 macOS 进程内存用 `pti_resident_size`（RSS）；psutil 也通过 `proc_pid_rusage` 暴露 `phys_footprint`（`rss` 字段仍是 resident）。活动监视器「内存」列与 `top` MEM 均为 `ri_phys_footprint`，见 [Vitals 术语表](https://vitalsmac.com/glossary/memory-column.md) 与 [elastic/beats #53728](https://github.com/elastic/beats/commit/3cc1890601cd936883009d0da17f6b95eb0d0998)。
+- **去掉聚合前的 top-128 RSS 截断**：旧实现先按 RSS 截前 128 个进程再归组，Electron 应用的 helper 会被截掉。本机实测 Edge 41 个进程只进入 20 个（RSS 合计 6.08 GB，全量 6.97 GB）；现在全量进程都参与 responsible PID 归组。
+- **代价**：`ps -Aceo pid,rss,comm` 约 50 ms，加上对每个可读进程一次 `proc_pid_rusage` 与元数据解析，本机 894 个可读进程一次完整读取约 60 ms；6 秒档约占单核 1%，仍远低于旧 `top` 的约 1.1 秒。
+- **限制**：Developer ID 应用没有 `com.apple.system-task-ports.read`，只能读取当前用户进程的 footprint（EPERM 的其他用户/root 进程不进入物理内存榜）。这些进程通常不是用户可操作的应用；需要时可用 RSS 榜对照。
