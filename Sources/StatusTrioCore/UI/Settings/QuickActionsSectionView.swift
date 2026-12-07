@@ -69,7 +69,8 @@ struct QuickActionsSectionView: View {
                     }
                 }
                 .labelsHidden()
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
+                .settingsMenuPickerWidth()
                 .accessibilityIdentifier("quickActions.columns")
             }
 
