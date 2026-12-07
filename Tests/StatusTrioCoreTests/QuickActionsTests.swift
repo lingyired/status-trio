@@ -606,7 +606,8 @@ final class QuickActionPresentationTests: XCTestCase {
 
     private func makeCard(
         columns: QuickActionColumns,
-        surface: PanelCardSurfaceStyle = .glass
+        surface: PanelCardSurfaceStyle = .glass,
+        actions: [QuickActionID] = QuickActionID.defaultOrder
     ) -> some View {
         QuickActionsCardView(
             control: makeSleepControl(),
@@ -621,7 +622,7 @@ final class QuickActionPresentationTests: XCTestCase {
                 locker: QuickActionsScreenLocker(),
                 launcher: QuickActionsScreenSaverLauncher()
             ),
-            actions: QuickActionID.defaultOrder,
+            actions: actions,
             columns: columns,
             controlsLowPowerMode: true,
             helperIsReady: true,
@@ -715,6 +716,87 @@ final class QuickActionPresentationTests: XCTestCase {
         let fiveWidth = QuickActionGridLayout.tileWidth(forWidth: 302, columns: .five)
         XCTAssertEqual(fiveWidth, (302 - 24) / 5, accuracy: 0.01)
         XCTAssertLessThan(fiveWidth, fourWidth)
+    }
+
+    func testShortActionListDrawsOneColumnPerActionAndWidensTheRow() {
+        // Fewer visible actions than the configured columns: one column each,
+        // so two actions at four columns split the row in half (#419).
+        XCTAssertEqual(
+            QuickActionGridLayout.columnCount(itemCount: 2, forWidth: 302, columns: .four),
+            2
+        )
+        XCTAssertEqual(
+            QuickActionGridLayout.columnCount(itemCount: 3, forWidth: 302, columns: .five),
+            3
+        )
+        XCTAssertEqual(
+            QuickActionGridLayout.columnCount(itemCount: 1, forWidth: 302, columns: .four),
+            1
+        )
+        XCTAssertEqual(
+            QuickActionGridLayout.equalTileWidth(forWidth: 302, columnCount: 2),
+            (302 - 6) / 2,
+            accuracy: 0.01,
+            "two stretched tiles must split the row, leaving no blank column"
+        )
+        XCTAssertEqual(
+            QuickActionGridLayout.equalTileWidth(forWidth: 302, columnCount: 3),
+            (302 - 12) / 3,
+            accuracy: 0.01
+        )
+        // The tile height is the normal square side, not the stretched width.
+        let squareSide = QuickActionGridLayout.tileWidth(forWidth: 302, columns: .four)
+        XCTAssertEqual(squareSide, (302 - 18) / 4, accuracy: 0.01)
+        XCTAssertGreaterThan(
+            QuickActionGridLayout.equalTileWidth(forWidth: 302, columnCount: 2),
+            squareSide
+        )
+    }
+
+    func testFullOrOversubscribedActionListKeepsTheConfiguredColumns() {
+        // A full row, a short last row and an empty grid all keep the normal
+        // columns: only the total matters, not the last row (#419).
+        XCTAssertEqual(
+            QuickActionGridLayout.columnCount(itemCount: 4, forWidth: 302, columns: .four),
+            4
+        )
+        XCTAssertEqual(
+            QuickActionGridLayout.columnCount(itemCount: 5, forWidth: 302, columns: .four),
+            4
+        )
+        XCTAssertEqual(
+            QuickActionGridLayout.columnCount(itemCount: 7, forWidth: 302, columns: .five),
+            5
+        )
+        XCTAssertEqual(
+            QuickActionGridLayout.columnCount(itemCount: 0, forWidth: 302, columns: .four),
+            4
+        )
+        // A narrow panel still caps the columns to what fits.
+        XCTAssertEqual(
+            QuickActionGridLayout.columnCount(itemCount: 3, forWidth: 190, columns: .four),
+            2
+        )
+    }
+
+    func testShortActionListKeepsTheTileHeightWhileWidening() throws {
+        ensureLocalization()
+
+        func fittedHeight(_ actions: [QuickActionID]) -> CGFloat {
+            let hosting = NSHostingView(rootView: makeCard(columns: .four, actions: actions))
+            hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
+            hosting.layoutSubtreeIfNeeded()
+            return hosting.fittingSize.height
+        }
+
+        let twoActions = fittedHeight([.keepScreenAwake, .keepSystemAwake])
+        let fullRow = fittedHeight(QuickActionID.defaultOrder)
+
+        XCTAssertGreaterThan(twoActions, 40)
+        // A square stretched tile would be ~302 pt tall; the row must stay one
+        // normal tile high.
+        XCTAssertLessThan(twoActions, 110)
+        XCTAssertEqual(twoActions, fullRow, accuracy: 0.5)
     }
 
     func testFiveColumnTileRowIsShorterThanFour() throws {

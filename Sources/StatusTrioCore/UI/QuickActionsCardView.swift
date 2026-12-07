@@ -71,18 +71,7 @@ struct QuickActionsCardView: View {
     }
 
     private func grid(now: Date) -> some View {
-        LazyVGrid(
-            columns: [
-                GridItem(
-                    .adaptive(
-                        minimum: QuickActionGridLayout.minimumTileWidth(for: columns),
-                        maximum: QuickActionGridLayout.maximumTileWidth
-                    ),
-                    spacing: QuickActionGridLayout.spacing
-                )
-            ],
-            spacing: QuickActionGridLayout.spacing
-        ) {
+        QuickActionGridLayout(columns: columns) {
             ForEach(visiblePresentations(now: now), id: \.action) { presentation in
                 QuickActionTileView(
                     presentation: presentation,
@@ -272,7 +261,8 @@ private struct QuickActionTileView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .aspectRatio(1, contentMode: .fit)
+        // The grid proposes the exact tile size: square in a full row, wider
+        // but no taller when a short action list stretches the row (#419).
         .background { tileBackground }
         .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         .overlay {
