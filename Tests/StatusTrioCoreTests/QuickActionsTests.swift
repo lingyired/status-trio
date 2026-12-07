@@ -606,6 +606,7 @@ final class QuickActionPresentationTests: XCTestCase {
 
     private func makeCard(
         columns: QuickActionColumns,
+        tileHeight: QuickActionTileHeight = .loose,
         surface: PanelCardSurfaceStyle = .glass,
         actions: [QuickActionID] = QuickActionID.defaultOrder
     ) -> some View {
@@ -624,6 +625,7 @@ final class QuickActionPresentationTests: XCTestCase {
             ),
             actions: actions,
             columns: columns,
+            tileHeight: tileHeight,
             controlsLowPowerMode: true,
             helperIsReady: true,
             isConnectedToPower: true
@@ -799,14 +801,25 @@ final class QuickActionPresentationTests: XCTestCase {
         XCTAssertEqual(twoActions, fullRow, accuracy: 0.5)
     }
 
-    func testFiveColumnTileRowIsShorterThanFour() throws {
+    func testTileHeightIsIndependentOfColumnCount() throws {
         ensureLocalization()
 
-        func render(_ columns: QuickActionColumns, snapshotName: String) throws -> CGFloat {
+        func render(
+            _ columns: QuickActionColumns,
+            _ tileHeight: QuickActionTileHeight,
+            snapshotName: String
+        ) throws -> CGFloat {
             // Offscreen glass has no window to composite against, so the opt-in
             // capture uses the opaque material branch and a dark backing fill,
             // the same workaround the four-column capture uses.
-            let styled = makeCard(columns: columns, surface: .material)
+            // Two visible actions keep every column count to a single row, so
+            // the measured height is the tile height, not the row count.
+            let styled = makeCard(
+                columns: columns,
+                tileHeight: tileHeight,
+                surface: .material,
+                actions: [.keepScreenAwake, .keepSystemAwake]
+            )
                 .padding(.vertical, 10)
                 .background(Color(white: 0.12))
             let hosting = NSHostingView(rootView: styled)
@@ -827,11 +840,53 @@ final class QuickActionPresentationTests: XCTestCase {
             return size.height
         }
 
-        let four = try render(.four, snapshotName: "quick-actions-four-columns.png")
-        let five = try render(.five, snapshotName: "quick-actions-five-columns.png")
-        XCTAssertGreaterThan(four, 0)
-        XCTAssertGreaterThan(five, 0)
-        XCTAssertLessThan(five, four, "five tile columns must make the row shorter")
+        let heights = [
+            try render(.two, .loose, snapshotName: "quick-actions-two-columns.png"),
+            try render(.three, .loose, snapshotName: "quick-actions-three-columns.png"),
+            try render(.four, .loose, snapshotName: "quick-actions-four-columns.png"),
+            try render(.five, .loose, snapshotName: "quick-actions-five-columns.png")
+        ]
+        let reference = try XCTUnwrap(heights.first)
+        XCTAssertGreaterThan(reference, 0)
+        for height in heights.dropFirst() {
+            XCTAssertEqual(height, reference, accuracy: 0.5,
+                           "the row height must not depend on the column count")
+        }
+    }
+
+    func testHeightPresetsOrderFromCompactToLoose() throws {
+        ensureLocalization()
+
+        func fittedHeight(_ tileHeight: QuickActionTileHeight) -> CGFloat {
+            let hosting = NSHostingView(
+                rootView: makeCard(columns: .four, tileHeight: tileHeight)
+            )
+            hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
+            hosting.layoutSubtreeIfNeeded()
+            return hosting.fittingSize.height
+        }
+
+        let compact = fittedHeight(.compact)
+        let standard = fittedHeight(.standard)
+        let loose = fittedHeight(.loose)
+        XCTAssertEqual(compact, QuickActionTileHeight.compact.points, accuracy: 0.5)
+        XCTAssertEqual(standard, QuickActionTileHeight.standard.points, accuracy: 0.5)
+        XCTAssertEqual(loose, QuickActionTileHeight.loose.points, accuracy: 0.5)
+        XCTAssertLessThan(compact, standard)
+        XCTAssertLessThan(standard, loose)
+    }
+
+    func testColumnCountSetsWidthOnly() {
+        // 302 pt panel width, 6 pt gutter: two columns are widest, five
+        // narrowest, and the height stays one preset in every case.
+        let widths = QuickActionColumns.allCases.map {
+            QuickActionGridLayout.equalTileWidth(forWidth: 302, columnCount: $0.count)
+        }
+        XCTAssertEqual(widths[0], 148, accuracy: 0.01)
+        XCTAssertEqual(widths[1], (302 - 12) / 3, accuracy: 0.01)
+        XCTAssertEqual(widths[2], (302 - 18) / 4, accuracy: 0.01)
+        XCTAssertEqual(widths[3], (302 - 24) / 5, accuracy: 0.01)
+        XCTAssertEqual(QuickActionColumns.allCases.map(\.count), [2, 3, 4, 5])
     }
 }
 

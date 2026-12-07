@@ -1755,6 +1755,13 @@
 "settings.battery.powerModeButtons" = "Zwei Umschalt-Symbole rechts neben der Batteriezeile";
 "settings.battery.powerModeButtons.description" = "Zeigt den Niedrigen und Hohen Energiemodus als zwei Umschalt-Symbole rechts neben der Batteriezeile; bei Ausblendung bleiben sie in den Schnellaktionen.";
 "settings.quickActions.columns" = "Kacheln pro Zeile";
-"settings.quickActions.columns.description" = "Zeigt vier oder fünf Schnellaktionen pro Zeile. Bei fünf wird jede Kachel kleiner und das Panel niedriger.";
+"settings.quickActions.columns.description" = "Zeigt zwei bis fünf Schnellaktionen pro Zeile. Die Kachelhöhe wird separat eingestellt.";
+"settings.quickActions.columns.two" = "2";
+"settings.quickActions.columns.three" = "3";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"settings.quickActions.height" = "Kachelhöhe";
+"settings.quickActions.height.description" = "Höhe jeder Schnellaktions-Kachel. Kompakt entspricht der alten Höhe bei fünf pro Zeile, Großzügig der alten Höhe bei vier pro Zeile, Standard liegt dazwischen.";
+"settings.quickActions.height.compact" = "Kompakt";
+"settings.quickActions.height.standard" = "Standard";
+"settings.quickActions.height.loose" = "Großzügig";

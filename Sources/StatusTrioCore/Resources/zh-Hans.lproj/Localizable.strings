@@ -1755,6 +1755,13 @@
 "settings.battery.powerModeButtons" = "电池行右侧显示两个切换图标";
 "settings.battery.powerModeButtons.description" = "在电池行右侧显示低电量模式和高电量模式两个切换图标；关闭后仍可在快捷操作里使用相同动作。";
 "settings.quickActions.columns" = "每行数量";
-"settings.quickActions.columns.description" = "一行显示 4 个或 5 个快捷操作。5 个时方块更小，面板高度也会降低。";
+"settings.quickActions.columns.description" = "一行显示 2 到 5 个快捷操作。方块高度由下方单独设置。";
+"settings.quickActions.columns.two" = "2 个";
+"settings.quickActions.columns.three" = "3 个";
 "settings.quickActions.columns.four" = "4 个";
 "settings.quickActions.columns.five" = "5 个";
+"settings.quickActions.height" = "方块高度";
+"settings.quickActions.height.description" = "每个快捷操作方块的高度。紧凑等于之前每行 5 个时的高度，宽松等于之前每行 4 个时的高度，标准介于两者之间。";
+"settings.quickActions.height.compact" = "紧凑";
+"settings.quickActions.height.standard" = "标准";
+"settings.quickActions.height.loose" = "宽松";

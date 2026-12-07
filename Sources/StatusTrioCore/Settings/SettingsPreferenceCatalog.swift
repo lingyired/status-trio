@@ -250,6 +250,7 @@ enum SettingsPreferenceCatalog {
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
+            enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .loose),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
             boolean("showsPanelOnHover", \.showsPanelOnHover, default: false),
             number("popupScrollWheelStepPercent", \.popupScrollWheelStepPercent,

@@ -743,11 +743,24 @@ enum SettingsSemanticCatalog {
             d.storageKey = "quickActionIDs"
             d.accessPolicy = describedNotWritable
         },
-        pref("quickActions.columns", "每行快捷操作数量", "battery", .enumeration, "状态面板快捷操作网格每行显示的方块数量。4 个是默认布局；5 个时每个方块变小、行高变矮，面板总高度随之降低。") { d in
+        pref("quickActions.columns", "每行快捷操作数量", "battery", .enumeration, "状态面板快捷操作网格每行显示的方块数量，可选 2 到 5 个。只决定方块宽度，高度由 quickActions.tileHeight 单独决定。") { d in
             d.uiPath = "设置 › 快捷操作 › 面板"
-            d.options = [opt("four", "4 个"), opt("five", "5 个")]
+            d.options = [
+                opt("two", "2 个"), opt("three", "3 个"),
+                opt("four", "4 个"), opt("five", "5 个")
+            ]
             d.defaultValue = s("four")
             d.storageKey = "quickActionColumns"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("quickActions.tileHeight", "快捷操作方块高度", "battery", .enumeration, "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中。") { d in
+            d.uiPath = "设置 › 快捷操作 › 面板"
+            d.options = [
+                opt("compact", "紧凑"), opt("standard", "标准"), opt("loose", "宽松")
+            ]
+            d.defaultValue = s("loose")
+            d.storageKey = "quickActionTileHeight"
             d.accessPolicy = .transferable
             d.provider = "core"
         },

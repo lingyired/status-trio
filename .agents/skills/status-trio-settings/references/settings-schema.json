@@ -4277,9 +4277,19 @@
       },
       "category" : "battery",
       "defaultValue" : "four",
-      "description" : "状态面板快捷操作网格每行显示的方块数量。4 个是默认布局；5 个时每个方块变小、行高变矮，面板总高度随之降低。",
+      "description" : "状态面板快捷操作网格每行显示的方块数量，可选 2 到 5 个。只决定方块宽度，高度由 quickActions.tileHeight 单独决定。",
       "id" : "quickActions.columns",
       "options" : [
+        {
+          "id" : "two",
+          "title" : "2 个",
+          "value" : "two"
+        },
+        {
+          "id" : "three",
+          "title" : "3 个",
+          "value" : "three"
+        },
         {
           "id" : "four",
           "title" : "4 个",
@@ -4334,6 +4344,44 @@
       "title" : "快捷操作列表顺序",
       "type" : "orderedList",
       "uiPath" : "设置 › 快捷操作 › 快捷操作列表"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "defaultValue" : "loose",
+      "description" : "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中。",
+      "id" : "quickActions.tileHeight",
+      "options" : [
+        {
+          "id" : "compact",
+          "title" : "紧凑",
+          "value" : "compact"
+        },
+        {
+          "id" : "standard",
+          "title" : "标准",
+          "value" : "standard"
+        },
+        {
+          "id" : "loose",
+          "title" : "宽松",
+          "value" : "loose"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "quickActionTileHeight",
+      "title" : "快捷操作方块高度",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 快捷操作 › 面板"
     }
   ],
   "schemaVersion" : 1

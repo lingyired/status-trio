@@ -1755,6 +1755,13 @@
 "settings.battery.powerModeButtons" = "Mostra due icone di commutazione accanto alla riga batteria";
 "settings.battery.powerModeButtons.description" = "Mostra le modalità Risparmio energia e Prestazioni elevate come due icone di commutazione a destra della riga batteria; se nascoste restano nelle Azioni rapide.";
 "settings.quickActions.columns" = "Riquadri per riga";
-"settings.quickActions.columns.description" = "Mostra quattro o cinque azioni rapide per riga. Con cinque, ogni riquadro è più piccolo e il pannello si riduce.";
+"settings.quickActions.columns.description" = "Mostra da due a cinque azioni rapide per riga. L’altezza dei riquadri si imposta a parte.";
+"settings.quickActions.columns.two" = "2";
+"settings.quickActions.columns.three" = "3";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"settings.quickActions.height" = "Altezza dei riquadri";
+"settings.quickActions.height.description" = "Altezza di ogni riquadro di azione rapida. Compatto è l’altezza precedente con cinque per riga, Ampio quella con quattro per riga, Standard sta nel mezzo.";
+"settings.quickActions.height.compact" = "Compatto";
+"settings.quickActions.height.standard" = "Standard";
+"settings.quickActions.height.loose" = "Ampio";

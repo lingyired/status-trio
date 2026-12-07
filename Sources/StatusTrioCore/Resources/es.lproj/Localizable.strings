@@ -1755,6 +1755,13 @@
 "settings.battery.powerModeButtons" = "Mostrar dos iconos de alternancia junto a la fila de batería";
 "settings.battery.powerModeButtons.description" = "Muestra los modos Bajo consumo y Alto consumo como dos iconos de alternancia a la derecha de la fila de batería; al ocultarlos siguen en Acciones rápidas.";
 "settings.quickActions.columns" = "Mosaicos por fila";
-"settings.quickActions.columns.description" = "Muestra cuatro o cinco acciones rápidas por fila. Con cinco, cada mosaico es más pequeño y el panel se reduce.";
+"settings.quickActions.columns.description" = "Muestra de dos a cinco acciones rápidas por fila. La altura de los mosaicos se ajusta aparte.";
+"settings.quickActions.columns.two" = "2";
+"settings.quickActions.columns.three" = "3";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"settings.quickActions.height" = "Altura de los mosaicos";
+"settings.quickActions.height.description" = "Altura de cada mosaico de acción rápida. Compacto es la altura anterior con cinco por fila, Amplio la anterior con cuatro por fila y Estándar queda entre ambas.";
+"settings.quickActions.height.compact" = "Compacto";
+"settings.quickActions.height.standard" = "Estándar";
+"settings.quickActions.height.loose" = "Amplio";

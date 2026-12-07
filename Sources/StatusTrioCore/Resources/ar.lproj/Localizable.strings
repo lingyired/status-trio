@@ -1755,6 +1755,13 @@
 "settings.battery.powerModeButtons" = "عرض أيقونتي تبديل على يمين صف البطارية";
 "settings.battery.powerModeButtons.description" = "يعرض وضع الطاقة المنخفضة ووضع الطاقة العالية كأيقونتي تبديل على يمين صف البطارية؛ عند إخفائهما يبقيان في الإجراءات السريعة.";
 "settings.quickActions.columns" = "عدد المربعات في الصف";
-"settings.quickActions.columns.description" = "اعرض أربعة أو خمسة إجراءات سريعة في الصف. الخيار خمسة يجعل كل مربع أصغر ويقلل ارتفاع اللوحة.";
+"settings.quickActions.columns.description" = "اعرض من إجراءين إلى خمسة إجراءات سريعة في الصف. يُضبط ارتفاع المربعات بشكل منفصل.";
+"settings.quickActions.columns.two" = "2";
+"settings.quickActions.columns.three" = "3";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"settings.quickActions.height" = "ارتفاع المربعات";
+"settings.quickActions.height.description" = "ارتفاع كل مربع إجراء سريع. «مدمج» هو الارتفاع السابق عند خمسة في الصف، و«واسع» هو الارتفاع السابق عند أربعة، و«قياسي» بينهما.";
+"settings.quickActions.height.compact" = "مدمج";
+"settings.quickActions.height.standard" = "قياسي";
+"settings.quickActions.height.loose" = "واسع";

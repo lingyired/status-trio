@@ -2,11 +2,14 @@ import Foundation
 
 /// How many quick-action tiles share one row in the status panel.
 ///
-/// Four is the shipped layout: a tile is the same square as a hardware-monitor
-/// card. Five keeps the panel width, adds one more column, and therefore makes
-/// every square smaller and every row shorter. The tile switches to its compact
-/// metrics at that width so the glyph, title and status still fit.
+/// The columns decide the tile width only; the height is a separate choice
+/// (`QuickActionTileHeight`), so every row keeps the same tile height whichever
+/// count is picked. Four is the shipped layout. Five keeps the panel width,
+/// adds one more column and therefore makes every tile narrower, so the tile
+/// switches to its compact metrics there.
 enum QuickActionColumns: String, CaseIterable, Identifiable, Sendable {
+    case two
+    case three
     case four
     case five
 
@@ -15,17 +18,21 @@ enum QuickActionColumns: String, CaseIterable, Identifiable, Sendable {
     /// The number of tiles one row may hold.
     var count: Int {
         switch self {
+        case .two: 2
+        case .three: 3
         case .four: 4
         case .five: 5
         }
     }
 
-    /// Five columns shrink the square by roughly 15 pt, so the tile draws the
-    /// compact glyph and type metrics instead of the four-column sizes.
+    /// Five columns make the narrowest tile, so it draws the compact glyph and
+    /// type metrics instead of the wider sizes.
     var usesCompactTile: Bool { self == .five }
 
     var titleKey: LocalizationKey {
         switch self {
+        case .two: .settingsQuickActionsColumnsTwo
+        case .three: .settingsQuickActionsColumnsThree
         case .four: .settingsQuickActionsColumnsFour
         case .five: .settingsQuickActionsColumnsFive
         }

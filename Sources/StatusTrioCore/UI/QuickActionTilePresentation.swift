@@ -525,13 +525,14 @@ struct QuickActionTilePresentation: Equatable {
 
 /// The quick-action grid (#295, #395, #419).
 ///
-/// Tiles are equal-width and square at the configured column count. When the
-/// user enables *fewer* actions than that count, the grid draws one column per
-/// visible action so the row fills the panel instead of leaving the trailing
-/// columns blank; each tile keeps the normal square side as its height, so the
-/// row only gets wider, never taller. A short last row (for example five actions
-/// in four columns) keeps the normal width — the rule is about the total, not
-/// the last row.
+/// Tiles are equal-width; the column count sets the width and
+/// `QuickActionTileHeight` sets one shared height for every count, so switching
+/// from two to five columns never changes how tall the row is. When the user
+/// enables *fewer* actions than the configured count, the grid draws one column
+/// per visible action so the row fills the panel instead of leaving the trailing
+/// columns blank, still at the shared height. A short last row (for example five
+/// actions in four columns) keeps the normal width — the rule is about the
+/// total, not the last row.
 ///
 /// The arithmetic is kept pure and static so the 330 pt panel width can be
 /// asserted without a window, and the `Layout` itself is the real grid: a
@@ -540,18 +541,23 @@ struct QuickActionTilePresentation: Equatable {
 struct QuickActionGridLayout: Layout {
     /// The configured maximum tiles per row (`SettingsStore.quickActionColumns`).
     let columns: QuickActionColumns
+    /// The shared row height (`SettingsStore.quickActionTileHeight`).
+    let tileHeight: QuickActionTileHeight
 
-    init(columns: QuickActionColumns = .four) {
+    init(
+        columns: QuickActionColumns = .four,
+        tileHeight: QuickActionTileHeight = .loose
+    ) {
         self.columns = columns
+        self.tileHeight = tileHeight
     }
 
-    /// Matches the hardware ring row: four equal square columns at the shipped
-    /// panel width, with the ring row's 6 pt gutter, so a quick-action tile is
-    /// the same size as a hardware-monitor ring card. Five columns need a
-    /// smaller minimum to fit inside the same width.
+    /// The narrowest a tile may get before the grid drops a column. Four
+    /// columns match the hardware ring row at the shipped panel width with its
+    /// 6 pt gutter; five need a smaller minimum to fit inside the same width.
     static func minimumTileWidth(for columns: QuickActionColumns) -> CGFloat {
         switch columns {
-        case .four: 64
+        case .two, .three, .four: 64
         case .five: 55
         }
     }
@@ -582,8 +588,8 @@ struct QuickActionGridLayout: Layout {
         return max(1, min(itemCount, capacity))
     }
 
-    /// The square side of a tile in a full row at `width`, also the height the
-    /// grid gives a stretched tile so widening never makes the row taller.
+    /// The width of a tile in a full row at `width`. The height is independent
+    /// and comes from `QuickActionTileHeight.points`.
     static func tileWidth(
         forWidth width: CGFloat,
         columns: QuickActionColumns = .four
@@ -621,8 +627,7 @@ struct QuickActionGridLayout: Layout {
             columns: columns
         )
         let rows = (subviews.count + count - 1) / count
-        let side = Self.tileWidth(forWidth: width, columns: columns)
-        let height = CGFloat(rows) * side
+        let height = CGFloat(rows) * tileHeight.points
             + CGFloat(max(0, rows - 1)) * Self.spacing
         return CGSize(width: width, height: height)
     }
@@ -639,7 +644,7 @@ struct QuickActionGridLayout: Layout {
             forWidth: bounds.width,
             columns: columns
         )
-        let side = Self.tileWidth(forWidth: bounds.width, columns: columns)
+        let side = tileHeight.points
         let tileWidth = Self.equalTileWidth(forWidth: bounds.width, columnCount: count)
         for (index, subview) in subviews.enumerated() {
             let row = index / count
