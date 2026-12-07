@@ -97,7 +97,7 @@ final class HardwareReaderTests: XCTestCase {
         var keys: [String] = []
         let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M3 Max"), includeTemperature: true, includeGPUTemperature: true, includeFans: true, at: start) { key in
             keys.append(key)
-            return ["Te05": 60, "Tf04": 80, "Tf14": 100, "FNum": 2,
+            return ["Te05": 60, "Tp04": 80, "Tf14": 100, "FNum": 2,
                     "F0Ac": 3_000, "F0Mn": 1_000, "F0Mx": 5_349,
                     "F1Ac": 3_500, "F1Mn": 1_000, "F1Mx": 6_000][key]
         }
@@ -220,7 +220,10 @@ final class HardwareReaderTests: XCTestCase {
         }
         XCTAssertEqual(reading.cpuTemperature, 60)
         XCTAssertNil(reading.gpuTemperature)
-        XCTAssertEqual(keys.count, 16, "Only the 16 mapped CPU sensors are probed")
+        XCTAssertEqual(keys.count, 42, "two E triplets + twelve P triplets are probed")
+        XCTAssertTrue(keys.contains("Tp06"), "P-core triplet probes are CPU keys")
+        XCTAssertTrue(keys.contains("Te06"), "E-core triplet probes are CPU keys")
+        XCTAssertFalse(keys.contains("Tf04"), "Tf* fabric blocks are not CPU cores")
         XCTAssertFalse(keys.contains("Tf14"))
         XCTAssertFalse(keys.contains("Tf18"))
     }

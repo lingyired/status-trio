@@ -46,6 +46,25 @@ final class SensorCapabilityCatalogTests: XCTestCase {
         }
     }
 
+    func testM3ProMaxCPUUsesISMCGroupsNotFabricBlocks() {
+        let pro = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M3 Pro"))
+        let max = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M3 Max"))
+        XCTAssertEqual(max.cpuPlan.groups.count, 14, "12 P triplets + 2 E triplets")
+        XCTAssertEqual(pro.cpuPlan.groups.count, 15, "M3 Pro keeps three E triplets")
+        for catalog in [pro, max] {
+            XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp04"))
+            XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp0g"))
+            XCTAssertTrue(catalog.cpuPlan.keys.contains("Te04"))
+            XCTAssertFalse(catalog.cpuPlan.keys.contains("Tf04"),
+                           "Tf* is a fabric block, not a CPU core")
+            XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy { $0.definitions.count == 3 },
+                          "every group is one A/B/max triplet")
+        }
+        XCTAssertTrue(pro.cpuPlan.keys.contains("Te0G"), "M3 Pro E triplet 2")
+        XCTAssertFalse(max.cpuPlan.keys.contains("Te0G"))
+    }
+
+
     func testM5BaseAndProUseDisjointCPULayouts() {
         let base = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M5"))
         let pro = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M5 Pro"))

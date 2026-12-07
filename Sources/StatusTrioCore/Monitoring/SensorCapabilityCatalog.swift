@@ -443,9 +443,28 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
     }
 
     private static func m3ProMax(_ identity: MachineIdentity) -> SensorCapabilityCatalog {
-        let cpuKeys = ["Te05", "Te0L", "Te0P", "Te0S",
-                       "Tf04", "Tf09", "Tf0A", "Tf0B", "Tf0D", "Tf0E",
-                       "Tf44", "Tf49", "Tf4A", "Tf4B", "Tf4D", "Tf4E"]
+        // iSMC (Mac15,9/Mac15,6 dumps) maps the P cores to twelve Tp* triplets.
+        // Stats labels twelve Tf* fabric blocks as CPU cores instead; on this
+        // Mac15,9, loading the P cores with `yes` lifts Tf04…Tf4E by ~6–8 °C but
+        // the Tp* triplets by ~12–18 °C, so the old table understated the die.
+        let performanceTriplets = [
+            ["Tp04", "Tp05", "Tp06"], ["Tp0C", "Tp0D", "Tp0E"],
+            ["Tp0K", "Tp0L", "Tp0M"], ["Tp0R", "Tp0S", "Tp0T"],
+            ["Tp0U", "Tp0V", "Tp0W"], ["Tp0a", "Tp0b", "Tp0c"],
+            ["Tp0g", "Tp0h", "Tp0i"], ["Tp0m", "Tp0n", "Tp0o"],
+            ["Tp16", "Tp17", "Tp18"], ["Tp1E", "Tp1F", "Tp1G"],
+            ["Tp1I", "Tp1J", "Tp1K"], ["Tp1Q", "Tp1R", "Tp1S"]
+        ]
+        // M3 Pro keeps six E cores in three triplets; Max/Ultra keep four in two.
+        let efficiencyTriplets = identity.chipVariant == .pro
+            ? [["Te04", "Te05", "Te06"], ["Te0G", "Te0H", "Te0I"],
+               ["Te0R", "Te0S", "Te0T"]]
+            : [["Te04", "Te05", "Te06"], ["Te0K", "Te0L", "Te0M"]]
+        let cpuGroups = (efficiencyTriplets + performanceTriplets).enumerated().map { index, keys in
+            group("m3-pm-\(index)", .cpuCore, keys: keys, evidence: .communityMapped,
+                  reference: "iSMC M3 Pro/Max triplet (probe A/B/max); Mac15,9 idle+load measurement",
+                  aggregation: .maximum)
+        }
         let gpuKeys = ["Tf14", "Tf18", "Tf19", "Tf1A", "Tf24", "Tf28", "Tf29", "Tf2A"]
         // M3 Max Mac15,9 measured Tf04/Tf14 as flt and working. Keep Tf* as the
         // primary path; the iSMC Tg* pairs are a fallback for SKUs that do not
@@ -462,11 +481,8 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
         ]
         return SensorCapabilityCatalog(
             identity: identity,
-            cpuPlan: plan(.cpuCore,
-                          singleKeyGroups(.cpuCore, keys: cpuKeys, evidence: .communityMapped,
-                                          reference: "Existing M3 Pro/Max CPU table; Mac15,9 measured Te05/Tf04"),
-                          evidence: .communityMapped,
-                          notes: "Independent from M3 base; Tf* fabric keys are the primary path on Pro/Max."),
+            cpuPlan: plan(.cpuCore, cpuGroups, evidence: .communityMapped,
+                          notes: "Independent from M3 base. CPU uses the iSMC E-core groups and twelve P-core triplets; Tf* is a fabric block, not a CPU core, and stays out of the average."),
             gpuPlan: plan(.gpuCluster,
                           singleKeyGroups(.gpuCluster, keys: gpuKeys, evidence: .communityMapped,
                                           reference: "Existing M3 Pro/Max Tf* GPU table; Mac15,9 measured Tf14"),
