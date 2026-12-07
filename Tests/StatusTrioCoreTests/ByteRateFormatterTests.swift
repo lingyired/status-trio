@@ -6,9 +6,11 @@ final class ByteRateFormatterTests: XCTestCase {
         ByteRateFormatter.format(bytesPerSecond: bytes).map { "\($0.valueText) \($0.unitText)" }
     }
 
-    func testZeroAndSubKilobyteReadAsZeroKilobytes() {
-        XCTAssertEqual(display(0), "0 KB/s")
-        XCTAssertEqual(display(999), "0 KB/s")
+    func testZeroAndSubKilobyteKeepBytePrecision() {
+        XCTAssertEqual(display(0), "0 B/s")
+        XCTAssertEqual(display(24), "24 B/s")
+        XCTAssertEqual(display(999), "999 B/s")
+        XCTAssertEqual(display(999.8), "1 KB/s")
         XCTAssertEqual(display(1_000), "1 KB/s")
     }
 
@@ -37,7 +39,7 @@ final class ByteRateFormatterTests: XCTestCase {
     }
 
     func testCompactStyleKeepsTheSlash() {
-        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 0, style: .compact), "0K/s")
+        XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 0, style: .compact), "0B/s")
         XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 456_000, style: .compact), "456K/s")
         XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 12_500_000, style: .compact), "12.5M/s")
         XCTAssertEqual(ByteRateFormatter.text(bytesPerSecond: 2_000_000_000_000, style: .compact), "2.0T/s")
@@ -72,6 +74,6 @@ final class ByteRateFormatterTests: XCTestCase {
         XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 12_500_000), "12.5M")
         XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 1_300_000_000), "1.3G")
         XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 2_000_000_000_000), "2.0T")
-        XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 0), "0K")
+        XCTAssertEqual(ByteRateFormatter.minimal(bytesPerSecond: 0), "0B")
     }
 }

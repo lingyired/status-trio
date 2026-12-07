@@ -214,16 +214,17 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(measurement.totalWidth, 220)
     }
 
-    func testFixedWidthDoesNotGrowWithContent() {
+    func testMinimumWidthIsALowerBoundNotAClip() {
         var instance = MenuBarInstance(
-            top: MenuBarLine(segments: [.text("1234567890123456789012345678901234567890")])
+            top: MenuBarLine(segments: [.text(String(repeating: "8", count: 80))])
         )
         instance.minimumWidth = 220
         let measurement = MenuBarInstanceRenderer.measure(
             MenuBarRenderInput(instance: instance, readings: [:]),
             appearance: appearance
         )
-        XCTAssertEqual(measurement.totalWidth, 220, accuracy: 0.001)
+        XCTAssertGreaterThan(measurement.totalWidth, 220)
+        XCTAssertEqual(measurement.totalWidth, measurement.contentWidth, accuracy: 0.001)
     }
 
     func testLeadingIconSizeGrowsTheRow() {
