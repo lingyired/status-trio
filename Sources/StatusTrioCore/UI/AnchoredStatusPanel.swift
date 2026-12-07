@@ -309,8 +309,13 @@ final class AnchoredStatusPanel: NSPanel {
     /// Shows this panel as the attached detail window beside the summary.
     /// Placement comes from `StatusPanelDetailPlacement`; the window only
     /// sizes itself to its measured content and keeps its top edge.
-    func showAsDetail(in placement: StatusPanelDetailPlacement.Placement) {
-        let wasVisible = isVisible
+    /// `revealingWithSummary` starts the detail fully transparent so the
+    /// summary's reveal fade can bring both windows in on the same clock. When
+    /// the summary is already on screen (a detail switch), it shows at once.
+    func showAsDetail(
+        in placement: StatusPanelDetailPlacement.Placement,
+        revealingWithSummary: Bool
+    ) {
         detailPlacement = placement
         anchor = nil
         anchorView = nil
@@ -322,7 +327,7 @@ final class AnchoredStatusPanel: NSPanel {
             content.view.layoutSubtreeIfNeeded()
             applyInitialContentSize()
         }
-        alphaValue = wasVisible ? 1 : 0
+        alphaValue = revealingWithSummary ? 0 : 1
         layoutMetrics.setPresented(true)
         if avoidsOrderFrontRegardlessForTesting {
             orderFront(nil)
@@ -354,6 +359,8 @@ final class AnchoredStatusPanel: NSPanel {
             context.duration = duration
             context.allowsImplicitAnimation = true
             self.animator().alphaValue = 1
+        } completionHandler: {
+            if self.alphaValue < 1 { self.alphaValue = 1 }
         }
     }
 
@@ -381,16 +388,20 @@ final class AnchoredStatusPanel: NSPanel {
         pendingRevealStyle = .fade
         contentViewController?.view.layoutSubtreeIfNeeded()
         applyInitialContentSize()
-        notifyRevealBegin()
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            notifyRevealBegin()
             alphaValue = 1
             return
         }
+        // The reveal callback runs inside the same animation group that fades
+        // the summary, so both windows' opacity changes commit in one
+        // transaction and start on the same frame.
         switch style {
         case .fade:
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.08
                 context.allowsImplicitAnimation = true
+                self.notifyRevealBegin()
                 self.animator().alphaValue = 1
             }
         case .hoverFade:
@@ -398,6 +409,7 @@ final class AnchoredStatusPanel: NSPanel {
                 context.duration = 0.18
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 context.allowsImplicitAnimation = true
+                self.notifyRevealBegin()
                 self.animator().alphaValue = 1
             }
         case .hoverDrop:
@@ -412,6 +424,7 @@ final class AnchoredStatusPanel: NSPanel {
                 context.duration = 0.18
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 context.allowsImplicitAnimation = true
+                self.notifyRevealBegin()
                 self.animator().setFrame(settledFrame, display: true)
                 self.animator().alphaValue = 1
             }

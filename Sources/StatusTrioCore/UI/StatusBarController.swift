@@ -1160,6 +1160,21 @@ final class StatusBarController: NSObject {
                 .sink { [weak self] _ in self?.syncDetailPresentation() }
                 .store(in: &detailCancellables)
         }
+        // Keep the remembered height current while the side window settles, not
+        // only at close: a page that filled in its asynchronous rows after the
+        // last close must start at that taller height next time, not the short
+        // first measurement it opened with.
+        NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: detailPanel)
+            .sink { [weak self] _ in
+                guard let self,
+                      self.detailPanel.isShown,
+                      self.panelViewModel.route != .summary else { return }
+                self.detailHeightMemory.record(
+                    route: self.panelViewModel.route,
+                    height: self.detailPanel.frame.height
+                )
+            }
+            .store(in: &detailCancellables)
     }
 
     /// The setting event carries the new value; the stored property may still
@@ -1220,7 +1235,10 @@ final class StatusBarController: NSObject {
             // the summary and the detail settle together instead of the detail
             // growing beside a finished summary while its data arrives.
             detailPanel.detailHeightFloor = detailHeightMemory.floor(for: panelViewModel.route)
-            detailPanel.showAsDetail(in: placement)
+            detailPanel.showAsDetail(
+                in: placement,
+                revealingWithSummary: popover.alphaValue < 1
+            )
             if popover.alphaValue >= 1 {
                 detailPanel.revealDetail()
             }
