@@ -277,6 +277,16 @@ struct MenuBarInstanceEditorView: View {
 
     private var spacingAndInteractionGroup: some View {
         SettingsGroup(L(.menuBarEditorSpacing)) {
+            if model.instance.usesNetworkSpeedBadge {
+                SettingsToggleRow(
+                    symbol: "rectangle", tint: .green, title: L(.menuBarEditorShowNetworkBorder),
+                    isOn: Binding(
+                        get: { model.instance.showsNetworkBorder },
+                        set: { model.setShowsNetworkBorder($0) }
+                    )
+                )
+                SettingsDivider()
+            }
             spacingSliderRow(
                 symbol: "rectangle.inset.filled",
                 tint: .green,
@@ -294,7 +304,7 @@ struct MenuBarInstanceEditorView: View {
             spacingSliderRow(
                 symbol: "arrow.left.and.right",
                 tint: .brown,
-                title: L(.menuBarEditorFixedWidth),
+                title: L(model.instance.usesNetworkSpeedBadge ? .menuBarEditorMinimumWidth : .menuBarEditorFixedWidth),
                 value: Binding(
                     get: { model.instance.minimumWidth ?? 0 },
                     set: { model.setMinimumWidth(($0 / 2).rounded() * 2) }

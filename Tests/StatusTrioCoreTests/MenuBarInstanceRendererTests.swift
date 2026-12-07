@@ -226,6 +226,49 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertEqual(measurement.totalWidth, 220, accuracy: 0.001)
     }
 
+    func testNetworkBadgeKeepsArrowTightAndExpandsPastConfiguredWidth() throws {
+        let top = MenuBarLine(
+            elements: [MenuBarElement(content: .metric(.networkUpload))],
+            leadingIcon: MenuBarIconSpec(source: .character("↑")), leadingIconSize: 8,
+            alignment: .trailing
+        )
+        let bottom = MenuBarLine(
+            elements: [MenuBarElement(content: .metric(.networkDownload))],
+            leadingIcon: MenuBarIconSpec(source: .character("↓")), leadingIconSize: 8,
+            alignment: .trailing
+        )
+        let instance = MenuBarInstance(top: top, bottom: bottom, innerPadding: 3, minimumWidth: 50)
+        var input = MenuBarRenderInput(instance: instance, readings: [
+            .networkUpload: MenuBarMetricReading(text: "12 B/s", value: 12, availability: .measured),
+            .networkDownload: MenuBarMetricReading(text: "8 B/s", value: 8, availability: .measured),
+        ])
+        XCTAssertEqual(MenuBarInstanceRenderer.measure(input, appearance: appearance).totalWidth, 50)
+
+        input.readings[.networkDownload] = MenuBarMetricReading(
+            text: "99.9 MB/s", value: 99_900_000, availability: .measured
+        )
+        let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
+        let style = MenuBarInstanceRenderer.style(for: bottom, twoLine: true)
+        let numberWidth = ("99.9 MB/s" as NSString).size(withAttributes: [.font: style.font]).width
+        XCTAssertEqual(measurement.lineWidths[1], numberWidth + 9, accuracy: 0.01)
+        XCTAssertEqual(measurement.totalWidth, ceil(numberWidth + 9 + 6))
+        XCTAssertGreaterThan(measurement.totalWidth, 50)
+
+        let layers = MenuBarInstanceRenderer.renderLayers(input, appearance: appearance, scale: 2)
+        let image = try XCTUnwrap(layers.system)
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation)))
+        XCTAssertGreaterThan(bitmap.colorAt(x: 0, y: bitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 0.1)
+        XCTAssertGreaterThan(bitmap.colorAt(x: bitmap.pixelsWide - 1, y: bitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 0.1)
+
+        input.instance.showsNetworkBorder = false
+        XCTAssertEqual(MenuBarInstanceRenderer.measure(input, appearance: appearance), measurement)
+        let borderless = MenuBarInstanceRenderer.renderLayers(input, appearance: appearance, scale: 2)
+        let borderlessImage = try XCTUnwrap(borderless.system)
+        let borderlessBitmap = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(borderlessImage.tiffRepresentation)))
+        XCTAssertEqual(borderlessBitmap.colorAt(x: 0, y: borderlessBitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 0)
+        XCTAssertTrue(hasVisiblePixels(borderlessImage))
+    }
+
     func testLeadingIconSizeGrowsTheRow() {
         let line = MenuBarLine(
             elements: [MenuBarElement(content: .text("13 KB/s"))],

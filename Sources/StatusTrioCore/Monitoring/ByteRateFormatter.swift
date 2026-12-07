@@ -20,12 +20,20 @@ enum ByteRateFormatter {
     /// nil means "not a displayable rate" (negative/NaN/infinite); callers show
     /// an em dash rather than faking 0.
     static func format(bytesPerSecond: Double,
-                       style: SpeedUnitStyle = .standard) -> ByteRateDisplay? {
+                       style: SpeedUnitStyle = .standard,
+                       showsBytesBelowKilobyte: Bool = false) -> ByteRateDisplay? {
         guard bytesPerSecond.isFinite, bytesPerSecond >= 0 else { return nil }
         let bytes = bytesPerSecond
 
-        // 0–999 B/s reads as 0 KB/s.
+        // By default, 0–999 B/s reads as 0 KB/s.
         if bytes < 1_000 {
+            if showsBytesBelowKilobyte {
+                let rounded = Int(bytes.rounded())
+                if rounded < 1_000 {
+                    return display(valueText: String(rounded), baseUnit: "B", style: style)
+                }
+                return display(valueText: "1", baseUnit: "KB", style: style)
+            }
             return display(valueText: "0", baseUnit: "KB", style: style)
         }
         // 1 KB/s – just under 1 MB/s: whole KB/s (rounding up to 1000 KB → 1.0 MB).
@@ -67,8 +75,10 @@ enum ByteRateFormatter {
     }
 
     /// "12.5 MB/s", or nil for an undisplayable rate.
-    static func text(bytesPerSecond: Double, style: SpeedUnitStyle = .standard) -> String? {
-        format(bytesPerSecond: bytesPerSecond, style: style)?.combined
+    static func text(bytesPerSecond: Double, style: SpeedUnitStyle = .standard,
+                     showsBytesBelowKilobyte: Bool = false) -> String? {
+        format(bytesPerSecond: bytesPerSecond, style: style,
+               showsBytesBelowKilobyte: showsBytesBelowKilobyte)?.combined
     }
 
     /// Always the full "12.5 MB/s" form, for accessibility and help text that

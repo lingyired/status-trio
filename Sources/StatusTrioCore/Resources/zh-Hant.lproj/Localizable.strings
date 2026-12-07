@@ -1534,6 +1534,7 @@
 "menubar.editor.chooseIcon" = "選擇圖示";
 "menubar.editor.searchIcons" = "搜尋圖示";
 "menubar.editor.fixedWidth" = "固定寬度";
+"menubar.editor.showNetworkBorder" = "顯示邊框";
 "menubar.editor.iconSize" = "圖示大小";
 "menubar.editor.iconColor" = "圖示顏色";
 "menubar.editor.matchTextColor" = "跟隨文字顏色";

@@ -33,11 +33,19 @@ final class MenuBarInstanceTransferTests: XCTestCase {
         XCTAssertEqual(decoded.isEnabled, original.isEnabled)
         XCTAssertEqual(decoded.innerPadding, original.innerPadding)
         XCTAssertEqual(decoded.minimumWidth, original.minimumWidth)
+        XCTAssertTrue(decoded.showsNetworkBorder)
         XCTAssertEqual(decoded.top?.leadingIcon, original.top?.leadingIcon)
         XCTAssertEqual(decoded.top?.leadingIconSize, 14)
         XCTAssertEqual(decoded.top?.leadingIconColor, original.top?.leadingIconColor)
         XCTAssertEqual(decoded.top?.color, original.top?.color)
         XCTAssertEqual(decoded.top?.alignment, .trailing)
+    }
+
+    func testHiddenNetworkBorderRoundTrips() throws {
+        var original = makeInstance()
+        original.showsNetworkBorder = false
+        let data = try MenuBarInstanceTransfer.encode(original)
+        XCTAssertFalse(try MenuBarInstanceTransfer.decode(data).showsNetworkBorder)
     }
 
     func testElementColorRoundTrips() throws {

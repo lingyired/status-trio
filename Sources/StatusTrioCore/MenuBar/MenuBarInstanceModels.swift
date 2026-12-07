@@ -417,6 +417,7 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
     var innerPadding: Double
     var outerMargin: Double
     var minimumWidth: Double?
+    var showsNetworkBorder = true
     var clickAction: InstanceActivation
     var hoverAction: InstanceActivation
     var rightClick: InstanceRightClick
@@ -489,6 +490,16 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         renderedLines.contains { !$0.line.isEmpty }
     }
 
+    /// Upload/download-only instances use a compact outline with each icon
+    /// travelling with its reading. Mixed metric rows keep their regular layout.
+    var usesNetworkSpeedBadge: Bool {
+        let lines = renderedLines.filter { !$0.line.isEmpty || $0.line.leadingIcon != nil }
+        return !lines.isEmpty && lines.allSatisfy { _, line in
+            guard line.elements.count == 1, case let .metric(metric)? = line.elements.first?.content else { return false }
+            return metric == .networkUpload || metric == .networkDownload
+        }
+    }
+
     var allMetrics: Set<MenuBarMetricID> {
         Set(renderedLines.flatMap { $0.line.metrics })
     }
@@ -507,7 +518,7 @@ extension MenuBarInstance: Codable {
     private enum CodingKeys: String, CodingKey {
         case id, name, isEnabled, layoutMode, top, bottom, leadingIcon
         case innerPadding, outerMargin, minimumWidth, clickAction, hoverAction, rightClick
-        case presetID, nameOverride
+        case presetID, nameOverride, showsNetworkBorder
     }
 
     init(from decoder: Decoder) throws {
@@ -527,6 +538,7 @@ extension MenuBarInstance: Codable {
         self.innerPadding = try container.decodeIfPresent(Double.self, forKey: .innerPadding) ?? 0
         self.outerMargin = try container.decodeIfPresent(Double.self, forKey: .outerMargin) ?? 4
         self.minimumWidth = try container.decodeIfPresent(Double.self, forKey: .minimumWidth)
+        self.showsNetworkBorder = try container.decodeIfPresent(Bool.self, forKey: .showsNetworkBorder) ?? true
         self.clickAction = try container.decodeIfPresent(InstanceActivation.self, forKey: .clickAction) ?? .panel("summary")
         self.hoverAction = try container.decodeIfPresent(InstanceActivation.self, forKey: .hoverAction) ?? .none
         self.rightClick = try container.decodeIfPresent(InstanceRightClick.self, forKey: .rightClick) ?? .sameAsMainIcon
@@ -546,6 +558,7 @@ extension MenuBarInstance: Codable {
         try container.encode(innerPadding, forKey: .innerPadding)
         try container.encode(outerMargin, forKey: .outerMargin)
         try container.encodeIfPresent(minimumWidth, forKey: .minimumWidth)
+        if !showsNetworkBorder { try container.encode(false, forKey: .showsNetworkBorder) }
         try container.encode(clickAction, forKey: .clickAction)
         try container.encode(hoverAction, forKey: .hoverAction)
         try container.encode(rightClick, forKey: .rightClick)

@@ -40,6 +40,8 @@ private enum MenuBarInkLayer {
 enum MenuBarInstanceRenderer {
     static let columnGap: CGFloat = 3
     static let elementIconGap: CGFloat = 2
+    private static let networkIconGap: CGFloat = 1
+    private static let networkBorderInset: CGFloat = 3
 
     struct LineStyle: Equatable {
         var font: NSFont
@@ -66,6 +68,7 @@ enum MenuBarInstanceRenderer {
 
     static func measure(_ input: MenuBarRenderInput, appearance: NSAppearance) -> MenuBarInstanceMeasurement {
         let instance = input.instance
+        let usesNetworkBadge = instance.usesNetworkSpeedBadge
         let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
         let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
         var lineWidths: [Double] = []
@@ -91,27 +94,25 @@ enum MenuBarInstanceRenderer {
             let style = style(for: line, baseSize: CGFloat(defaultSize))
             let fonts = elementFonts(line: line, style: style, input: input)
             let iconHeight = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
-            lineWidths.append(Double(elementWidths(
+            let elementsWidth = elementWidths(
                 line: line, style: style, fonts: fonts, readings: input.readings
-            ).reduce(0, +)))
+            ).reduce(0, +)
+            let iconWidth = usesNetworkBadge ? networkIconWidth(for: line) : 0
+            lineWidths.append(Double(elementsWidth + iconWidth))
             let textHeight = fonts.map(height(of:)).max() ?? style.height
             lineHeights.append(Double(max(max(style.height, textHeight), iconHeight)))
         }
 
-        let hasLeadingIcon = lines.contains { $0?.leadingIcon != nil }
-        let maxIconSize = lines.compactMap { $0?.leadingIcon == nil ? nil : $0?.leadingIconSize }.max() ?? 16
-        let columnWidth: CGFloat = hasLeadingIcon ? CGFloat(max(8, maxIconSize)) + columnGap : 0
+        let columnWidth = usesNetworkBadge ? 0 : leadingColumnWidth(for: lines)
         let contentWidth = (lineWidths.max() ?? 0).cgFloat + columnWidth
         // `outerMargin` is no longer exposed in the editor: at render time it
         // only widened the item asymmetrically instead of separating it from
         // neighbouring status items. Keep the stored field for compatibility,
         // but do not let it inflate the measured width.
-        var totalWidth = contentWidth + CGFloat(instance.innerPadding * 2)
-        if let fixed = instance.minimumWidth {
-            // The editor labels this "固定宽度": use it verbatim so a changing
-            // memory/reading string cannot resize the status item.
-            totalWidth = CGFloat(fixed)
-        }
+        let naturalWidth = contentWidth + 2 * innerPadding(for: instance, usesNetworkBadge: usesNetworkBadge)
+        let totalWidth = usesNetworkBadge
+            ? ceil(max(naturalWidth, CGFloat(instance.minimumWidth ?? 0)))
+            : instance.minimumWidth.map { CGFloat($0) } ?? naturalWidth
         let totalHeight = max(1, lineHeights.reduce(0, +))
         return MenuBarInstanceMeasurement(
             lineWidths: lineWidths,
@@ -120,6 +121,28 @@ enum MenuBarInstanceRenderer {
             lineHeights: lineHeights,
             totalHeight: Double(totalHeight)
         )
+    }
+
+    private static func networkIconWidth(for line: MenuBarLine) -> CGFloat {
+        line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize) + networkIconGap
+    }
+
+    private static func leadingColumnWidth(for lines: [MenuBarLine?]) -> CGFloat {
+        guard let largestIcon = lines.compactMap({ $0?.leadingIcon == nil ? nil : $0?.leadingIconSize }).max() else { return 0 }
+        return CGFloat(max(8, largestIcon)) + columnGap
+    }
+
+    private static func innerPadding(for instance: MenuBarInstance, usesNetworkBadge: Bool) -> CGFloat {
+        max(CGFloat(instance.innerPadding), usesNetworkBadge ? networkBorderInset : 0)
+    }
+
+    private static func alignedOffset(_ alignment: LineAlignment, available: CGFloat, occupied: CGFloat) -> CGFloat {
+        let extra = max(0, available - occupied)
+        switch alignment {
+        case .leading: return 0
+        case .center: return extra / 2
+        case .trailing: return extra
+        }
     }
 
     static func elementWidths(line: MenuBarLine, style: LineStyle, readings: [MenuBarMetricID: MenuBarMetricReading]) -> [CGFloat] {
@@ -265,6 +288,7 @@ enum MenuBarInstanceRenderer {
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0 else { return nil }
         let instance = input.instance
+        let usesNetworkBadge = instance.usesNetworkSpeedBadge
         let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
         let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
 
@@ -275,12 +299,20 @@ enum MenuBarInstanceRenderer {
         appearance.performAsCurrentDrawingAppearance {
             guard let context = NSGraphicsContext.current else { return }
             context.imageInterpolation = .high
-            let hasLeadingIcon = lines.contains { $0?.leadingIcon != nil }
-            let maxIconSize = lines.compactMap { $0?.leadingIcon == nil ? nil : $0?.leadingIconSize }.max() ?? 16
-            let columnWidth: CGFloat = hasLeadingIcon ? CGFloat(max(8, maxIconSize)) + columnGap : 0
-            let inner = CGFloat(instance.innerPadding)
-            let contentX = inner + columnWidth
+            let columnWidth = usesNetworkBadge ? 0 : leadingColumnWidth(for: lines)
+            let inner = innerPadding(for: instance, usesNetworkBadge: usesNetworkBadge)
             let contentWidth = size.width - inner * 2 - columnWidth
+            if usesNetworkBadge, instance.showsNetworkBorder, layer.includes(isSystem: true),
+               measurement.lineHeights.contains(where: { $0 > 0 }) {
+                let outline = NSBezierPath(
+                    roundedRect: NSRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 1),
+                    xRadius: 4, yRadius: 4
+                )
+                NSColor.labelColor.withAlphaComponent(0.38).setStroke()
+                outline.lineWidth = 1
+                outline.stroke()
+                didDraw = true
+            }
             var y = size.height
             for (index, line) in lines.enumerated() {
                 guard let line else { continue }
@@ -294,9 +326,15 @@ enum MenuBarInstanceRenderer {
                 let rowHeight = max(max(style.height, textHeight), iconSize)
                 y -= rowHeight
 
+                let rowWidth = usesNetworkBadge ? CGFloat(measurement.lineWidths[index]) : contentWidth
+                let rowX = usesNetworkBadge
+                    ? inner + alignedOffset(line.alignment, available: contentWidth, occupied: rowWidth)
+                    : inner
+                let iconColumn = usesNetworkBadge ? networkIconWidth(for: line) : columnWidth
+
                 if let leading = line.leadingIcon {
                     let rect = NSRect(
-                        x: inner,
+                        x: rowX,
                         y: y + (rowHeight - iconSize) / 2,
                         width: iconSize,
                         height: iconSize
@@ -309,9 +347,9 @@ enum MenuBarInstanceRenderer {
                 }
 
                 let lineRect = NSRect(
-                    x: contentX,
+                    x: rowX + iconColumn,
                     y: y,
-                    width: contentWidth,
+                    width: usesNetworkBadge ? max(0, rowWidth - iconColumn) : contentWidth,
                     height: rowHeight
                 )
                 if draw(line: line, in: lineRect, style: style, fonts: fonts,
@@ -334,12 +372,7 @@ enum MenuBarInstanceRenderer {
     ) -> Bool {
         let widths = elementWidths(line: line, style: style, fonts: fonts, readings: input.readings)
         let totalWidth = widths.reduce(0, +)
-        var cursor = rect.minX
-        switch line.alignment {
-        case .leading: break
-        case .center: cursor += max(0, (rect.width - totalWidth) / 2)
-        case .trailing: cursor += max(0, rect.width - totalWidth)
-        }
+        var cursor = rect.minX + alignedOffset(line.alignment, available: rect.width, occupied: totalWidth)
         var didDraw = false
         for (index, element) in line.elements.enumerated() {
             let width = widths[index]

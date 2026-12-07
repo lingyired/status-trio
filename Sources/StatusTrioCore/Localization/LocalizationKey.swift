@@ -376,6 +376,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarEditorChooseIcon = "menubar.editor.chooseIcon"
     case menuBarEditorSearchIcons = "menubar.editor.searchIcons"
     case menuBarEditorFixedWidth = "menubar.editor.fixedWidth"
+    case menuBarEditorShowNetworkBorder = "menubar.editor.showNetworkBorder"
     case menuBarEditorIconSize = "menubar.editor.iconSize"
     case menuBarEditorIconColor = "menubar.editor.iconColor"
     case menuBarEditorMatchTextColor = "menubar.editor.matchTextColor"
