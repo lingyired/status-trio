@@ -90,6 +90,20 @@ struct SensorSMCReader: Sendable {
     /// most Intel Macs. Probed on demand, never scanned.
     static let batteryTemperatureKeys = ["TB0T", "TB1T", "TB2T"]
 
+    /// Plausible on-die temperature band for the CPU/GPU average.
+    ///
+    /// A parked/power-gated Apple Silicon core does not return its real die
+    /// temperature: depending on power state it reports a placeholder (-4, 0,
+    /// ~1.5–5 °C, or a uniform 40 °C). Averaging the low placeholders with the
+    /// active cores dragged the M4 Pro CPU reading to ~15 °C and made it jump
+    /// back as soon as cores woke up (`exelban/stats` #3271, #3692). Stats fixed
+    /// it by ignoring everything outside 10…120 °C; this reader keeps the same
+    /// band. A positive-but-implausible value still marks the key readable, so a
+    /// parked core stays in the probe set and is re-read on the next tick
+    /// instead of entering the missing-key backoff. (`0`/`-4` stay structurally
+    /// invalid and do enter it, as any other failed read does.)
+    static let plausibleDieTemperature: ClosedRange<Double> = 10...120
+
     private let platform: SensorPlatform
     private let modelIdentifier: String?
     private let cache: SensorCapabilityCache
@@ -229,13 +243,15 @@ struct SensorSMCReader: Sendable {
             var values: [Double] = []
             for definition in group.definitions {
                 guard cache?.shouldProbe(definition.key, at: date) ?? true else { continue }
-                let value = validTemperature(valueProvider(definition.key))
-                    .flatMap { definition.validRange.contains($0) ? $0 : nil }
-                cache?.record(definition.key, value: value, at: date)
-                if let value {
-                    values.append(value)
-                    if group.aggregation == .firstReadable { break }
-                }
+                let readable = validTemperature(valueProvider(definition.key))
+                // Cache the structural validity, not the plausibility verdict: a
+                // present-but-parked key must stay in the probe set.
+                cache?.record(definition.key, value: readable, at: date)
+                guard let value = readable,
+                      definition.validRange.contains(value),
+                      Self.plausibleDieTemperature.contains(value) else { continue }
+                values.append(value)
+                if group.aggregation == .firstReadable { break }
             }
             return group.representative(from: values)
         }

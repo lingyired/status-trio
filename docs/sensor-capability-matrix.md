@@ -17,6 +17,33 @@
 
 同一核心的多个探针在 `SensorTemperatureGroup` 内先求平均，再按 group 求 CPU/GPU 平均；不会把同一物理位置的 A/B/max 探针当成多个核心。
 
+### 片上温度合理性区间
+
+CPU/GPU 温度在进入平均前必须落在 **10–120 °C**。正数但落在区间外的读数仍算“Key 可读”（保留在探测集合里，不进入缺失 Key 退避），只是不参与平均；`0` 和负数仍按结构无效处理，和一次失败读取一样进入退避。
+
+依据：Apple Silicon 停核/电源门控的核不返回真实结温，而是返回占位值——`-4`、`0`、约 `1.5–5 °C`，或整组统一的 `40 °C`。在 M4 Pro（`Mac16,8`）上把 `~1.5–5 °C` 的占位值一起平均，会让 CPU 温度掉到约 15 °C，负载上来又跳回 40–60 °C。上游 Stats 在 CPU 模块用 `10 ≤ v ≤ 120` 过滤掉这些值（`exelban/stats` #3271、#3692，修复 commit `5de11712`）。
+
+注意：统一的 `40 °C` 占位值落在区间内，无法只靠区间过滤识别；本项目的取舍是宁可显示 40 °C 附近的中性值，也不让十几度的假读数出现。真正剔除它需要在所有探针读数完全一致时判定为停核，目前尚未做。
+
+### 影响到的型号
+
+停核哨兵是 SMC 层的通用行为，不是 M4 Pro 独有；`SensorSMCReader` 的过滤对所有芯片家族生效（共享同一条聚合路径），所以低值一类在各型号都已覆盖，剩下的差别只在“哨兵值是否落在区间内”。
+
+| 型号 | 低值哨兵（<10 °C） | 区间内哨兵（≈40 °C / 同值） |
+| --- | --- | --- |
+| M1 全系 | 没有公开报告；同一聚合路径已覆盖 | 未观察到 |
+| M2 Pro / Max | Stats #1286、#1698 报 6 °C；#1294 报全核 5–7 °C | 未单独确认 |
+| M2 Air GPU | Stats #3571：GPU 平均一度显示 40.3 °F（≈4.6 °C），约 5 秒后恢复 | 未观察到 |
+| M3 Pro / Max | iSMC 标注 idle gating 会产生哨兵 | M3 Max 第二 P bank 停核读统一 40.0；这些 Key 不在本仓库 CPU 计划内，不影响当前平均 |
+| M4 全系 | Stats #3692 的约 15 °C | 是：停核时所有 `Tp*`/`Te*` 读 40.0（Stats #3271），本仓库计划包含这些 Key |
+| M5 Base | 同一聚合路径已覆盖 | 未观察到 |
+| M5 Pro / Max | iSMC 标注 `Tm*` 停核读同一个值 | 部分：P 集群停核时 `Tm*` 同值（Super-only 负载下为 27–31 °C），在区间内，仍会进入 P-cluster 组平均 |
+| M6 | Mac18,5 的 idle dump 没有 gated Key | 未观察到 |
+| A18 Pro（MacBook Neo） | 无低值报告 | 已知问题是传感器覆盖不全（Stats #3625、#3659），不是跳变 |
+| Intel | 没有哨兵报告；同一过滤器同样生效 | 未观察到 |
+
+结论：低值跳变这一类的风险是跨型号的，本次修复一并覆盖；M4 全系的 `40.0` 和 M5 Pro/Max 的 `Tm*` 同值哨兵仍是已知残余，需要真实设备验证后再做“同值判定停核”。
+
 ## 2. 各代际与 SKU 的最终策略
 
 | 芯片 / SKU | CPU 温度策略 | GPU 温度策略 | 证据 | 说明 |
@@ -27,7 +54,7 @@
 | M2 Base/Pro/Max/Ultra | 保留现有 12 个 `Tp*` | `Tg0f/Tg0j` | `candidate` | 现有生产表未改动，避免回归；base 与 Pro/Max 布局差异仍需负载 dump 才能定论 |
 | M3 Base（Mac15,12/13） | 保留现有 CPU 表，Mac15,12 已确认 `Te05` 可读 | **12 个 `Tg*`，按六对分组**：`Tg0O/P`、`Tg0C/D`、`Tg0W/X`、`Tg0a/b`、`Tg0i/j`、`Tg0u/v` | `communityMapped`（GPU Key 可读性实测，pair 代表值未负载验证） / `candidate`（CPU） | 原 `Tf14/Tf18/Tf19/Tf1A/Tf24/Tf28/Tf29/Tf2A` 在 Mac15,12 全部 `KEY_INFO_FAILED`，已不再探测；六对中每个 pair 作为一个 GPU 区，避免 12 个探针被当成 12 个核心 |
 | M3 Pro/Max/Ultra | 现有 M3 CPU 表 | 优先 `Tf14/Tf18/Tf19/Tf1A/Tf24/Tf28/Tf29/Tf2A`；无读数时回退 iSMC 的 `Tg*` 对 | `communityMapped`（Mac15,9 实测 `Tf04/Tf14`） | 不直接套用 M3 Base；Tf* 仍是工作路径，Tg* 仅作 fallback |
-| M4 Base/Pro/Max | 保留现有 12 个 CPU Key | 保留现有 12 个 GPU Key | `candidate` | 不改动已工作的型号；Pro 14 核的 Tp00-scheme 语义仍待负载验证 |
+| M4 Base/Pro/Max | 保留现有 12 个 CPU Key | 保留现有 12 个 GPU Key | `candidate` | 不改动已工作的型号；Pro 14 核的 Tp00-scheme 语义仍待负载验证。另有 Mac16,8 报告 `Te09/Te0H/Tp0V` 在该机型不存在、对应真实 Key 为 `Te06` / `Te0T` / `Tp0H`（`exelban/stats` #3270），尚未纳入 Key 表 |
 | M5 Base | 4 个 Super 核 `Tp00/Tp04/Tp0C/Tp0G` + 4 个 E 核 `Te04/Te08/Te0C/Te0R` | `Tg04/Tg0G/Tg0K/Tg0m/Tg0p/Tg1A/Tg1g/Tg1s` | `communityMapped`（CPU）/ `candidate`（GPU） | iSMC 的 MacBook Air/Pro 负载显示 `Tp0O…Tp1E` 跟随 GPU 负载，不是 CPU 核心，已从 CPU 平均中移除 |
 | M5 Pro/Max | 6 组 Super 三探针（`Tp00…Tp0y`）+ 2 个 P-cluster（`Tm*` 子集） | `Tg08/Tg0C/Tg0O/Tg0R/Tg0U/Tg0X/Tg0a/Tg0d` | `candidate` | `Tp1E…1g` 是 P-cluster 聚合值，不作为 Super 核心；`Tm*` 的 probe→core 关系未解，按 cluster 聚合 |
 | M6（2S+4P+6E） | 2 组 Super 对 + 4 组 Performance 对 + 1 个 E-cluster（`Te07/08/09`） | 18 个 `Tg*` 单键槽位 | `candidate` / `communityMapped` | `Te0c/0e/0f/0h/0i`、`Ts00–08` 是 SoC die 探针，不是 E 核，已排除；GPU 是槽位不是 18 个核心 |
