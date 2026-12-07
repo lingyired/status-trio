@@ -251,6 +251,7 @@ struct TopAppsListView: View {
         .foregroundStyle(.secondary)
         .lineLimit(1)
         .minimumScaleFactor(0.75)
+        .padding(.horizontal, 4)
     }
 
     private func memoryColumns(_ row: TopAppRow) -> some View {
@@ -288,6 +289,7 @@ struct TopAppsListView: View {
                 .frame(width: networkColumnWidth, alignment: .trailing)
                 .accessibilityLabel(localization.string(.hardwareDetailUpload))
         }
+        .padding(.horizontal, 4)
     }
 
     private func networkColumns(_ row: TopAppRow) -> some View {
