@@ -18,6 +18,8 @@ struct SettingsView: View {
     var inputSourceController: InputSourceController? = nil
     var globalShortcutController: GlobalShortcutController? = nil
     var chargeToFullNow: ChargeToFullNowController? = nil
+    /// Legacy macOS 13-15 charge limit.
+    var legacyChargeLimit: LegacyChargeLimitController? = nil
     let onShowIconGuide: () -> Void
     /// Returns the tab the window controller wants to reveal, if any. The
     /// controller stores the request because the first presentation can post
@@ -43,6 +45,7 @@ struct SettingsView: View {
         inputSourceController: InputSourceController? = nil,
         globalShortcutController: GlobalShortcutController? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
         onShowIconGuide: @escaping () -> Void,
         consumePendingSection: @escaping () -> Section? = { nil },
         consumePendingSubtopic: @escaping () -> SettingsSubtopic? = { nil },
@@ -55,6 +58,7 @@ struct SettingsView: View {
         self.inputSourceController = inputSourceController
         self.globalShortcutController = globalShortcutController
         self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
         self.onShowIconGuide = onShowIconGuide
         self.consumePendingSection = consumePendingSection
         self.consumePendingSubtopic = consumePendingSubtopic
@@ -515,6 +519,7 @@ struct SettingsView: View {
                 statusStore: statusStore,
                 previewIsDark: previewIsDarkBinding,
                 chargeToFullNow: chargeToFullNow,
+                legacyChargeLimit: legacyChargeLimit,
                 subtopic: subtopicIfSelectionMatches(.battery)
             )
         case .keepAwake:

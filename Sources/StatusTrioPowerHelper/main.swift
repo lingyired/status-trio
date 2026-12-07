@@ -9,7 +9,29 @@ import PowerHelperProtocol
 // daemon owns its own lifetime: the monitor ends the process once the app's
 // connections are gone instead of leaving a root daemon behind.
 let idleExit = IdleExitMonitor()
-let delegate = ListenerDelegate(service: PowerModeService(), idleExit: idleExit)
+
+// Durable ownership record lives in a root-owned directory so a crash or a
+// failed write cannot lose the stock charge value. The directory is created by
+// the helper itself; the app never writes here.
+let journalDirectory = URL(fileURLWithPath: "/Library/Application Support/StatusTrio", isDirectory: true)
+let legacyService = LegacyChargeLimitService(
+    executor: IOKitLegacySMCExecutor(),
+    journal: FileLegacyChargeLimitJournal(directory: journalDirectory),
+    battery: SystemLegacyBatteryProvider(),
+    hardware: LegacyHelperEnvironment.facts(),
+    // A cap whose client vanished must not be abandoned: keep the root daemon
+    // alive until the stock values are actually restored.
+    recoveryDemandChanged: { required in idleExit.setRecoveryRequired(required) }
+)
+// A journal left by a killed helper is reconciled before the daemon serves any
+// request. A failed reconciliation raises the recovery demand, so the idle
+// monitor will not exit and abandon a capped battery.
+_ = legacyService.reconcileAtStartup()
+let delegate = ListenerDelegate(
+    lowPowerMode: PowerModeService(),
+    legacy: legacyService,
+    idleExit: idleExit
+)
 let listener = NSXPCListener(machServiceName: PowerHelperConstants.machServiceName)
 listener.delegate = delegate
 // Authoritative client gate: Foundation evaluates this against the peer's audit

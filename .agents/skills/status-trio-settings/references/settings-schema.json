@@ -418,17 +418,37 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "description" : "立即充满电后恢复到该充电上限百分比。",
+      "description" : "取消时把系统充电上限改回设定值。使用取消功能会修改电池充电上限。",
+      "id" : "battery.chargeToFullCancel.enabled",
+      "provider" : "core",
+      "storageKey" : "enablesChargeToFullCancel",
+      "title" : "启用取消立即充满",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 取消立即充满"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "取消“立即充满电”时，把系统充电上限设回这个百分比（80–95）。",
       "id" : "battery.chargeToFullRestoreLimit",
       "provider" : "core",
       "range" : {
-        "max" : 100,
-        "min" : 0
+        "max" : 95,
+        "min" : 80
       },
       "storageKey" : "chargeToFullRestoreLimit",
-      "title" : "充满后恢复的充电上限",
+      "title" : "取消后恢复的充电上限",
       "type" : "number",
-      "uiPath" : "设置 › 电池 › 充满后恢复上限",
+      "uiPath" : "设置 › 电池 › 取消后恢复的充电上限",
       "unit" : "%"
     },
     {
@@ -561,6 +581,58 @@
       "type" : "number",
       "uiPath" : "设置 › 数据采集 › 应用列表",
       "unit" : "s"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "macOS 13–15 的充电上限限制组：是否在电池面板显示“立即充满电”按钮。",
+      "id" : "battery.legacyChargeLimit.panelButton",
+      "provider" : "core",
+      "storageKey" : "showsLegacyChargeToFullButton",
+      "title" : "面板显示立即充满按钮（13–15）",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 充电上限限制 › 在面板中显示按钮"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "description" : "macOS 13–15 持有上限时的睡眠行为：暂停充电，或充到上限前不睡眠。",
+      "id" : "battery.legacyChargeLimit.sleepPolicy",
+      "options" : [
+        {
+          "id" : "pauseCharging",
+          "title" : "暂停充电",
+          "value" : "pauseCharging"
+        },
+        {
+          "id" : "keepAwakeUntilLimit",
+          "title" : "充到上限前不睡眠",
+          "value" : "keepAwakeUntilLimit"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "legacySleepPolicy",
+      "title" : "睡眠充电策略（13–15）",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 电池 › 充电上限限制 › 睡眠时"
     },
     {
       "accessPolicy" : {

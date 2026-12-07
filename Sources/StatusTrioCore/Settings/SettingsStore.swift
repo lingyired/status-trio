@@ -116,8 +116,9 @@ final class SettingsStore: ObservableObject {
     /// usable fraction of the circle instead of a hairline at 1%.
     static let batteryFullThresholdRange: ClosedRange<Double> = 50...100
     static let defaultBatteryFullThreshold: Double = Double(BatteryIconOptions.defaultFullThreshold)
-    /// The charge limit restored when the user cancels Charge to Full Now.
-    /// 100 means "no limit", so cancelling re-enables normal charging to 100%.
+    /// The charge limit the user cancels Charge to Full Now back to.
+    /// macOS does not report the pre-override limit while its temporary
+    /// override runs, so cancelling writes this explicit value back.
     static let chargeToFullRestoreLimitRange: ClosedRange<Double> = 80...95
     static let defaultChargeToFullRestoreLimit: Double = 95
     static let chargeToFullRestoreLimitDefaultsKey = "chargeToFullRestoreLimit"
@@ -159,6 +160,9 @@ final class SettingsStore: ObservableObject {
     static let highEnergyAppsRefreshIntervalRange: ClosedRange<Double> = 5...60
     static let defaultHighEnergyAppsRefreshIntervalSeconds: Double = 10
     static let showsChargeToFullNowButtonDefaultsKey = "showsChargeToFullNowButton"
+    static let enablesChargeToFullCancelDefaultsKey = "enablesChargeToFullCancel"
+    static let showsLegacyChargeToFullButtonDefaultsKey = "showsLegacyChargeToFullButton"
+    static let legacySleepPolicyDefaultsKey = "legacySleepPolicy"
     static let showsBatteryPowerModeButtonsDefaultsKey = "showsBatteryPowerModeButtons"
     static let showsChargingIndicatorDefaultsKey = "showsChargingIndicator"
     /// Legacy single-surface preference retained only for migration.
@@ -868,6 +872,39 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Whether the panel offers "Cancel Charge to Full" and may write the
+    /// system charge limit back. Off by default: cancelling changes the user's
+    /// battery charge limit, so it is an explicit opt-in.
+    @Published var enablesChargeToFullCancel: Bool {
+        didSet {
+            defaults.set(
+                enablesChargeToFullCancel,
+                forKey: Self.enablesChargeToFullCancelDefaultsKey
+            )
+        }
+    }
+
+    /// Low versions (macOS 13–15): whether the battery panel shows the
+    /// "立即充满电" button for the legacy limiter.
+    @Published var showsLegacyChargeToFullButton: Bool {
+        didSet {
+            defaults.set(
+                showsLegacyChargeToFullButton,
+                forKey: Self.showsLegacyChargeToFullButtonDefaultsKey
+            )
+        }
+    }
+
+    /// Low versions (macOS 13–15): sleep behaviour while a ceiling is held.
+    @Published var legacySleepPolicy: LegacySleepPolicy {
+        didSet {
+            defaults.set(
+                legacySleepPolicy.rawValue,
+                forKey: Self.legacySleepPolicyDefaultsKey
+            )
+        }
+    }
+
     /// Whether the battery summary row draws the Low/High Power Mode quick
     /// buttons. The same actions remain in Quick Actions when this is off.
     @Published var showsBatteryPowerModeButtons: Bool {
@@ -1095,11 +1132,10 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// The charge limit restored when the user cancels Charge to Full Now.
+    /// The charge limit the user cancels Charge to Full Now back to.
     ///
     /// macOS removes the persisted limit while its own temporary override runs,
-    /// so an explicit setting is more reliable than guessing the old value.
-    /// 100 means "no limit": cancelling simply resumes normal charging to 100%.
+    /// so cancelling writes this explicit value back instead of guessing.
     @Published var chargeToFullRestoreLimit: Double {
         didSet {
             let clamped = Self.clampedChargeToFullRestoreLimit(
@@ -3617,6 +3653,14 @@ final class SettingsStore: ObservableObject {
         self.showsChargeToFullNowButton = defaults.object(
             forKey: Self.showsChargeToFullNowButtonDefaultsKey
         ) as? Bool ?? true
+        self.enablesChargeToFullCancel = defaults.object(
+            forKey: Self.enablesChargeToFullCancelDefaultsKey
+        ) as? Bool ?? false
+        self.showsLegacyChargeToFullButton = defaults.object(
+            forKey: Self.showsLegacyChargeToFullButtonDefaultsKey
+        ) as? Bool ?? false
+        self.legacySleepPolicy = (defaults.string(forKey: Self.legacySleepPolicyDefaultsKey)
+            .flatMap(LegacySleepPolicy.init(rawValue:))) ?? .pauseCharging
         self.showsBatteryPowerModeButtons = defaults.object(
             forKey: Self.showsBatteryPowerModeButtonsDefaultsKey
         ) as? Bool ?? true

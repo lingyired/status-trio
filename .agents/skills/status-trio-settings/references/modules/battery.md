@@ -12,13 +12,16 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `battery.bluetoothPowerControl.enabled` | 显示蓝牙开关控件 | `boolean` | — | showsBluetoothPowerControl |
 | `battery.bottomIndicatorStyle` | 电池底部指示样式 | `enumeration` | — | batteryBottomIndicatorStyle |
 | `battery.chargeToFullButton.enabled` | 显示立即充满按钮 | `boolean` | — | showsChargeToFullNowButton |
-| `battery.chargeToFullRestoreLimit` | 充满后恢复的充电上限 | `number` | — | chargeToFullRestoreLimit |
+| `battery.chargeToFullCancel.enabled` | 启用取消立即充满 | `boolean` | — | enablesChargeToFullCancel |
+| `battery.chargeToFullRestoreLimit` | 取消后恢复的充电上限 | `number` | — | chargeToFullRestoreLimit |
 | `battery.charging.boltHeartbeat` | 充电闪电心跳动画 | `boolean` | — | showsChargingBoltHeartbeat |
 | `battery.charging.dockEffect` | Dock 充电效果 | `boolean` | — | showsDockChargingEffect |
 | `battery.charging.menuBarEffect` | 菜单栏充电效果 | `boolean` | — | showsMenuBarChargingEffect |
 | `battery.confirmWiFiPowerOff` | 关闭 Wi-Fi 前确认 | `boolean` | — | confirmsWiFiPowerOff |
 | `battery.highEnergyApps.enabled` | 显示高耗能 App | `boolean` | — | showsHighEnergyApps |
 | `battery.highEnergyApps.refreshIntervalSeconds` | 高耗能 App 刷新间隔 | `number` | — | highEnergyAppsRefreshIntervalSeconds |
+| `battery.legacyChargeLimit.panelButton` | 面板显示立即充满按钮（13–15） | `boolean` | — | showsLegacyChargeToFullButton |
+| `battery.legacyChargeLimit.sleepPolicy` | 睡眠充电策略（13–15） | `enumeration` | — | legacySleepPolicy |
 | `battery.marker.charging` | 充电标记 | `enumeration` | — | batteryChargingMarker |
 | `battery.marker.connected` | 已连接标记 | `enumeration` | — | batteryConnectedMarker |
 | `battery.marker.noBattery` | 无电池标记 | `enumeration` | — | batteryNoBatteryMarker |
