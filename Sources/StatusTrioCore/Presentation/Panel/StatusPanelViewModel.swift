@@ -122,10 +122,10 @@ final class StatusPanelViewModel: ObservableObject {
     @Published private(set) var wifiDetails: WiFiPanelState
     @Published private(set) var wiredDetails: PanelDetailState
     @Published private(set) var chargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
-    /// The battery summary card keeps honoring the Settings toggle: the row only
-    /// appears there when the user has enabled it. The battery details page uses
-    /// the ungated `chargeToFullNowPresentation` above.
-    @Published private(set) var summaryChargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
+    /// The action shown by every panel surface (summary card and battery
+    /// details page). Both honor the Settings toggle; `chargeToFullNowPresentation`
+    /// above keeps the controller state regardless of the toggle.
+    @Published private(set) var displayedChargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
     @Published private(set) var visiblePopupSections: [PopupSection]
     @Published private(set) var route: StatusPanelRoute = .summary {
         didSet {
@@ -460,7 +460,7 @@ final class StatusPanelViewModel: ObservableObject {
                         showsPowerInfoBar: self.settings.showsBatteryPowerInfoBar,
                         powerInfoBarIsLoading: !self.store.powerSampling.hasCompletedFirstRead,
                         localization: self.localization,
-                        chargeToFullNow: self.summaryChargeToFullNowPresentation
+                        chargeToFullNow: self.displayedChargeToFullNowPresentation
                     )
                     if self.battery != next { self.battery = next }
                 }
@@ -758,7 +758,7 @@ final class StatusPanelViewModel: ObservableObject {
         subscribedSourceDemand = nil
         chargeToFullNow?.clearDemand()
         chargeToFullNowPresentation = .hidden
-        summaryChargeToFullNowPresentation = .hidden
+        displayedChargeToFullNowPresentation = .hidden
         store.powerSampling.end(.panel)
         store.powerSampling.end(.powerInfoBar)
         store.hardwareMetrics.end(.panel)
@@ -1154,7 +1154,7 @@ final class StatusPanelViewModel: ObservableObject {
     private func subscribeToChargeToFullNow() {
         guard let chargeToFullNow else {
             chargeToFullNowPresentation = .hidden
-            summaryChargeToFullNowPresentation = .hidden
+            displayedChargeToFullNowPresentation = .hidden
             return
         }
 
@@ -1176,17 +1176,16 @@ final class StatusPanelViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // The Settings toggle only gates the summary card; the battery details
-        // page uses the ungated presentation. Refresh the summary immediately on
-        // toggle so turning it off/on updates the card without waiting for the
-        // next battery tick.
+        // The Settings toggle gates both the summary card and the battery
+        // details page. Refresh immediately on toggle so turning it off/on
+        // updates either surface without waiting for the next battery tick.
         settings.$showsChargeToFullNowButton
             .removeDuplicates()
             .sink { [weak self] enabled in
                 guard let self else { return }
                 // `@Published` emits before the stored property updates, so use
                 // the emitted value rather than re-reading the store here.
-                refreshSummaryChargeToFullNowPresentation(settingEnabled: enabled)
+                refreshDisplayedChargeToFullNowPresentation(settingEnabled: enabled)
                 refreshBatterySummary()
             }
             .store(in: &cancellables)
@@ -1228,7 +1227,7 @@ final class StatusPanelViewModel: ObservableObject {
         let changed = resolved != chargeToFullNowPresentation
         if changed {
             chargeToFullNowPresentation = resolved
-            refreshSummaryChargeToFullNowPresentation()
+            refreshDisplayedChargeToFullNowPresentation()
         }
         // On a battery tick the delivered status is authoritative; reading
         // `store.popupSnapshot` here would see the previous value.
@@ -1239,13 +1238,13 @@ final class StatusPanelViewModel: ObservableObject {
         }
     }
 
-    private func refreshSummaryChargeToFullNowPresentation(
+    private func refreshDisplayedChargeToFullNowPresentation(
         settingEnabled: Bool? = nil
     ) {
         let enabled = settingEnabled ?? settings.showsChargeToFullNowButton
         let next = enabled ? chargeToFullNowPresentation : .hidden
-        if summaryChargeToFullNowPresentation != next {
-            summaryChargeToFullNowPresentation = next
+        if displayedChargeToFullNowPresentation != next {
+            displayedChargeToFullNowPresentation = next
         }
     }
 
@@ -1343,7 +1342,7 @@ final class StatusPanelViewModel: ObservableObject {
             showsPowerInfoBar: settings.showsBatteryPowerInfoBar,
             powerInfoBarIsLoading: !store.powerSampling.hasCompletedFirstRead,
             localization: localization,
-            chargeToFullNow: summaryChargeToFullNowPresentation
+            chargeToFullNow: displayedChargeToFullNowPresentation
         )
         if battery != next { battery = next }
     }
@@ -1573,7 +1572,7 @@ final class StatusPanelViewModel: ObservableObject {
                 batteryPower: store.powerSampling.batteryPower,
                 showsPowerInfoBar: settings.showsBatteryPowerInfoBar,
                 localization: localization,
-                chargeToFullNow: summaryChargeToFullNowPresentation
+                chargeToFullNow: displayedChargeToFullNowPresentation
             )
             if battery != batteryState { battery = batteryState }
         }

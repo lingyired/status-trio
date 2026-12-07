@@ -138,7 +138,7 @@ struct StatusPopoverView: View {
                         && helper.isReady,
                     isConnectedToPower:
                         panel.store.popupSnapshot.battery.isConnectedToPower,
-                    chargeToFullNow: panel.chargeToFullNowPresentation,
+                    chargeToFullNow: panel.displayedChargeToFullNowPresentation,
                     onChargeToFullNow: { panel.actions.requestChargeToFullNow() },
                     legacyChargeLimit: legacyChargeLimit,
                     showsLegacyChargeFullButton: panel.showsLegacyChargeToFullButton
@@ -292,7 +292,7 @@ struct StatusPopoverView: View {
                     && panel.settings.showsBatteryPowerModeButtons,
                 highPowerMode: panel.store.highPowerMode,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower,
-                chargeToFullNow: panel.summaryChargeToFullNowPresentation,
+                chargeToFullNow: panel.displayedChargeToFullNowPresentation,
                 onChargeToFullNow: {
                     panel.actions.requestChargeToFullNow()
                 },
