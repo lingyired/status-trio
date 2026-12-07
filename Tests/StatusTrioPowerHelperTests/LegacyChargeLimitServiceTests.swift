@@ -60,6 +60,18 @@ private func siliconPairExecutor(_ b: UInt8 = 0x00, _ c: UInt8 = 0x00) -> ByteSM
     ByteSMC(store: ["CH0B": Data([b]), "CH0C": Data([c])])
 }
 
+/// macOS 15.7+/26 firmware charge-limit keys. Values are little-endian
+/// percentages in the low byte with a one-byte enable flag.
+private func firmwareExecutor(
+    upper: UInt8 = 0, lower: UInt8 = 0, enable: UInt8 = 0
+) -> ByteSMC {
+    ByteSMC(store: [
+        "bfD0": Data([upper, 0, 0, 0]),
+        "bfE0": Data([lower, 0, 0, 0]),
+        "bfF0": Data([enable]),
+    ])
+}
+
 private func makeService(
     _ executor: ByteSMC,
     battery: FakeBatterySource = FakeBatterySource(level: 50),
@@ -835,5 +847,182 @@ final class LegacyChargeLimitReconcileTests: XCTestCase {
         XCTAssertEqual(reply?.succeeded, true)
         XCTAssertEqual(executor.readKey("BCLM"), Data([85]))
         XCTAssertEqual(journal.saved?.requestedLimit, 85)
+    }
+}
+
+// MARK: - Firmware charge-limit backend (macOS 15.7+/26)
+
+/// The firmware backend is the only supported path on Apple Silicon 15.7+,
+/// where the legacy CH0B/CH0C/CHTE keys are absent. These tests pin the byte
+/// shape (`bfD0` upper, `bfE0` lower, `bfF0` enable) that AlDente/batt use, and
+/// the self-healing/reconcile rules the service applies around it.
+final class LegacyChargeFirmwareBackendTests: XCTestCase {
+    private func service(
+        _ executor: ByteSMC,
+        journal: MemoryJournal = MemoryJournal()
+    ) -> LegacyChargeLimitService {
+        makeService(
+            executor,
+            battery: FakeBatterySource(level: 50, onAC: true),
+            journal: journal,
+            isIntel: false
+        )
+    }
+
+    func testProbeReportsTheFirmwareKeySet() {
+        let executor = firmwareExecutor()
+        var reply: SMLegacyChargeLimitProbeReply?
+        service(executor).probeLegacyChargeLimit { value, _ in reply = value }
+        XCTAssertEqual(reply?.hasInternalBattery, true)
+        XCTAssertEqual(reply?.firmwareLimitPresent, true)
+        XCTAssertEqual(reply?.siliconPairPresent, false)
+        XCTAssertEqual(reply?.siliconCHTEPresent, false)
+    }
+
+    func testProbeRequiresAllThreeFirmwareKeys() {
+        let executor = firmwareExecutor()
+        executor.store.removeValue(forKey: "bfE0")
+        var reply: SMLegacyChargeLimitProbeReply?
+        service(executor).probeLegacyChargeLimit { value, _ in reply = value }
+        XCTAssertEqual(reply?.firmwareLimitPresent, false)
+    }
+
+    func testSetWritesTheBandThenEnablesTheFirmwareLimit() {
+        let executor = firmwareExecutor()
+        let journal = MemoryJournal()
+        var reply: SMLegacyChargeLimitWriteReply?
+        service(executor, journal: journal)
+            .setLegacyChargeLimit(80, expectedLimit: nil, ownerID: testOwner) { reply = $0 }
+
+        XCTAssertEqual(reply?.succeeded, true)
+        XCTAssertNil(reply?.observedLimit, "There is no firmware percentage readback to report")
+        XCTAssertEqual(executor.writes, ["bfD0", "bfE0", "bfF0"])
+        XCTAssertEqual(executor.readKey("bfD0"), Data([80, 0, 0, 0]))
+        XCTAssertEqual(executor.readKey("bfE0"), Data([78, 0, 0, 0]))
+        XCTAssertEqual(executor.readKey("bfF0"), Data([2]))
+        XCTAssertEqual(journal.saved?.backend, .firmwareLimit)
+        XCTAssertEqual(journal.saved?.requestedLimit, 80)
+        XCTAssertEqual(journal.saved?.originalRaw["bfF0"], Data([0]))
+        XCTAssertEqual(journal.saved?.lastWrittenRaw["bfF0"], Data([2]))
+    }
+
+    func testStaleExpectedLimitIsRejectedWithoutWriting() {
+        let executor = firmwareExecutor()
+        let service = service(executor)
+        service.setLegacyChargeLimit(80, expectedLimit: nil, ownerID: testOwner) { _ in }
+        let writesBefore = executor.writes.count
+
+        var reply: SMLegacyChargeLimitWriteReply?
+        service.setLegacyChargeLimit(85, expectedLimit: NSNumber(value: 70), ownerID: testOwner) {
+            reply = $0
+        }
+        XCTAssertEqual(reply?.errorCode, .ownershipConflict)
+        XCTAssertEqual(executor.writes.count, writesBefore)
+        XCTAssertEqual(executor.readKey("bfD0"), Data([80, 0, 0, 0]))
+    }
+
+    func testChangingTheLimitKeepsTheBandAndTheEnableFlag() {
+        let executor = firmwareExecutor()
+        let service = service(executor)
+        service.setLegacyChargeLimit(80, expectedLimit: nil, ownerID: testOwner) { _ in }
+
+        var reply: SMLegacyChargeLimitWriteReply?
+        service.setLegacyChargeLimit(85, expectedLimit: NSNumber(value: 80), ownerID: testOwner) {
+            reply = $0
+        }
+        XCTAssertEqual(reply?.succeeded, true)
+        XCTAssertEqual(executor.readKey("bfD0"), Data([85, 0, 0, 0]))
+        XCTAssertEqual(executor.readKey("bfE0"), Data([83, 0, 0, 0]))
+        XCTAssertEqual(executor.readKey("bfF0"), Data([2]))
+    }
+
+    func testDisableTurnsTheLimitOffAndKeepsTheBandBytes() {
+        let executor = firmwareExecutor()
+        let journal = MemoryJournal()
+        let service = service(executor, journal: journal)
+        service.setLegacyChargeLimit(80, expectedLimit: nil, ownerID: testOwner) { _ in }
+
+        var reply: SMLegacyChargeLimitWriteReply?
+        service.disableLegacyChargeLimit(expectedLimit: nil, ownerID: testOwner) { reply = $0 }
+
+        XCTAssertEqual(reply?.succeeded, true)
+        XCTAssertEqual(executor.readKey("bfD0"), Data([80, 0, 0, 0]))
+        XCTAssertEqual(executor.readKey("bfE0"), Data([78, 0, 0, 0]))
+        XCTAssertEqual(executor.readKey("bfF0"), Data([0]))
+        XCTAssertNil(journal.saved)
+    }
+
+    func testReconcileRepairsAnEnableFlagTheFirmwareCleared() {
+        let executor = firmwareExecutor()
+        let journal = MemoryJournal()
+        let service = service(executor, journal: journal)
+        service.setLegacyChargeLimit(80, expectedLimit: nil, ownerID: testOwner) { _ in }
+
+        // The firmware may clear bfF0 after reaching the limit or across a
+        // reboot; the saved intent is drift to repair, not a foreign owner.
+        executor.store["bfF0"] = Data([0])
+        var reply: SMLegacyChargeLimitWriteReply?
+        service.reconcileLegacyChargeLimit(ownerID: testOwner, limit: 80) { reply = $0 }
+
+        XCTAssertEqual(reply?.succeeded, true)
+        XCTAssertEqual(executor.readKey("bfF0"), Data([2]))
+        XCTAssertEqual(executor.readKey("bfD0"), Data([80, 0, 0, 0]))
+        XCTAssertEqual(executor.readKey("bfE0"), Data([78, 0, 0, 0]))
+    }
+
+    func testChargeToFullDisablesTheLimitAndCancelReEnablesIt() {
+        let executor = firmwareExecutor()
+        let service = service(executor)
+        service.setLegacyChargeLimit(80, expectedLimit: nil, ownerID: testOwner) { _ in }
+
+        var full: SMLegacyChargeLimitWriteReply?
+        service.legacyChargeToFullOnce(ownerID: testOwner) { full = $0 }
+        XCTAssertEqual(full?.succeeded, true)
+        XCTAssertEqual(executor.readKey("bfF0"), Data([0]))
+        XCTAssertEqual(executor.readKey("bfD0"), Data([100, 0, 0, 0]))
+        XCTAssertEqual(executor.readKey("bfE0"), Data([98, 0, 0, 0]))
+
+        var cancel: SMLegacyChargeLimitWriteReply?
+        service.cancelLegacyChargeToFull(ownerID: testOwner) { cancel = $0 }
+        XCTAssertEqual(cancel?.succeeded, true)
+        XCTAssertEqual(executor.readKey("bfF0"), Data([2]))
+        XCTAssertEqual(executor.readKey("bfE0"), Data([78, 0, 0, 0]))
+    }
+
+    func testSleepDoesNotTouchTheFirmwareBand() {
+        let executor = firmwareExecutor()
+        let service = service(executor)
+        service.setLegacyChargeLimit(80, expectedLimit: nil, ownerID: testOwner) { _ in }
+        let writesBefore = executor.writes.count
+
+        var reply: SMLegacyChargeLimitWriteReply?
+        service.prepareForSleep(ownerID: testOwner) { reply = $0 }
+        XCTAssertEqual(reply?.succeeded, true)
+        XCTAssertEqual(executor.writes.count, writesBefore)
+        XCTAssertEqual(executor.readKey("bfF0"), Data([2]))
+    }
+
+    func testStartupRestoresTheFirmwareRecordBeforeServingRequests() {
+        let executor = firmwareExecutor(upper: 80, lower: 78, enable: 2)
+        let journal = MemoryJournal()
+        journal.saved = LegacyChargeLimitJournal(
+            backend: .firmwareLimit,
+            hardwareModel: LegacyHelperEnvironment.modelIdentifier(),
+            requestedLimit: 80,
+            originalRaw: [
+                "bfD0": Data([0, 0, 0, 0]),
+                "bfE0": Data([0, 0, 0, 0]),
+                "bfF0": Data([0]),
+            ],
+            lastWrittenRaw: [
+                "bfD0": Data([80, 0, 0, 0]),
+                "bfE0": Data([78, 0, 0, 0]),
+                "bfF0": Data([2]),
+            ]
+        )
+        let service = service(executor, journal: journal)
+        XCTAssertTrue(service.reconcileAtStartup())
+        XCTAssertEqual(executor.readKey("bfF0"), Data([0]))
+        XCTAssertNil(journal.saved)
     }
 }

@@ -55,6 +55,48 @@ final class LegacyChargeLimitBackendSelectionTests: XCTestCase {
         XCTAssertEqual(LegacyChargeBackend.select(using: c), .siliconLegacyInhibit)
     }
 
+    func testAppleSiliconFirmwareKeySetSelectsTheFirmwareBackend() {
+        let c = caps(
+            arch: .appleSilicon,
+            band: .fifteen,
+            keys: [
+                LegacySMCKeys.firmwareUpper,
+                LegacySMCKeys.firmwareLower,
+                LegacySMCKeys.firmwareEnable,
+            ]
+        )
+        XCTAssertEqual(LegacyChargeBackend.select(using: c), .firmwareLimit)
+    }
+
+    func testFirmwareKeySetWinsOverTheLegacyPair() {
+        let c = caps(
+            arch: .appleSilicon,
+            band: .fifteen,
+            keys: [
+                LegacySMCKeys.firmwareUpper,
+                LegacySMCKeys.firmwareLower,
+                LegacySMCKeys.firmwareEnable,
+                LegacySMCKeys.siliconCH0B,
+                LegacySMCKeys.siliconCH0C,
+            ]
+        )
+        XCTAssertEqual(LegacyChargeBackend.select(using: c), .firmwareLimit)
+    }
+
+    func testFirmwareBackendRequiresAllThreeKeys() {
+        let c = caps(
+            arch: .appleSilicon,
+            band: .fifteen,
+            keys: [
+                LegacySMCKeys.firmwareUpper,
+                LegacySMCKeys.firmwareLower,
+                LegacySMCKeys.siliconCH0B,
+                LegacySMCKeys.siliconCH0C,
+            ]
+        )
+        XCTAssertEqual(LegacyChargeBackend.select(using: c), .siliconLegacyInhibit)
+    }
+
     func testRosettaIsUnsupported() {
         let c = caps(arch: .rosetta, band: .thirteenToFourteen, keys: [])
         XCTAssertEqual(LegacyChargeBackend.select(using: c), .unsupported)
