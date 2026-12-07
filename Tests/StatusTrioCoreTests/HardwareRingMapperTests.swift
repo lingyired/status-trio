@@ -225,6 +225,18 @@ final class HardwareRingMapperTests: XCTestCase {
         XCTAssertEqual(text.text, "55°")
     }
 
+    func testFullTemperatureUnitStyleShowsCelsiusLetter() {
+        let snap = snapshot([.cpuTemperature: sample(55, unit: .celsius)])
+        let config = HardwareRingConfiguration(layout: .single, primaryMetric: .cpuTemperature,
+                                               topContent: .value(.cpuTemperature),
+                                               temperatureUnitStyle: .full)
+        let state = HardwareRingMapper.resolve(snapshot: snap, configuration: config, now: now)
+        guard case let .text(text)? = state.accessory else {
+            return XCTFail("expected text accessory")
+        }
+        XCTAssertEqual(text.text, "55°C")
+    }
+
     func testDualRingTopAndRightTemperatureRenderWithTemperatureSample() {
         let snap = snapshot([
             .cpuUsage: sample(20, unit: .percent),
@@ -720,5 +732,18 @@ final class HardwareRingMapperTests: XCTestCase {
             return XCTFail("expected text accessory")
         }
         XCTAssertEqual(dualText.text, "7")
+    }
+}
+
+final class HardwareRingAccessibilityValueTests: XCTestCase {
+    func testValueCombinesTopAndCentreReadings() {
+        XCTAssertEqual(
+            HardwareRingStrip.ringAccessibilityValue(top: "47%", center: "56°C"),
+            "47%, 56°C"
+        )
+        XCTAssertEqual(
+            HardwareRingStrip.ringAccessibilityValue(top: "62%", center: ""),
+            "62%"
+        )
     }
 }

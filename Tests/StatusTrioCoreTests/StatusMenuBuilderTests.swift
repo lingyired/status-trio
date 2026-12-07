@@ -88,6 +88,33 @@ final class StatusMenuBuilderTests: XCTestCase {
         XCTAssertNil(StatusBarController.clickKind(eventType: .flagsChanged, modifiers: []))
     }
 
+    func testEventlessActivationOpensThePanelLikeALeftClick() {
+        // VoiceOver/AXPress and programmatic activation reach the button action
+        // without a current event; they must not be mistaken for a right click
+        // or silently ignored.
+        XCTAssertEqual(StatusBarController.resolvedClickKind(event: nil), .left)
+        XCTAssertEqual(
+            StatusBarController.resolvedClickKind(
+                event: NSEvent.mouseEvent(
+                    with: .leftMouseDown, location: .zero, modifierFlags: [],
+                    timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0,
+                    clickCount: 1, pressure: 0
+                )
+            ),
+            .left
+        )
+        XCTAssertEqual(
+            StatusBarController.resolvedClickKind(
+                event: NSEvent.mouseEvent(
+                    with: .rightMouseUp, location: .zero, modifierFlags: [],
+                    timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0,
+                    clickCount: 1, pressure: 0
+                )
+            ),
+            .right
+        )
+    }
+
     func testDisplaySettingsRouteOpensTheDisplaysPane() {
         XCTAssertEqual(
             StatusBarController.displaySettingsURLs.map(\.absoluteString),

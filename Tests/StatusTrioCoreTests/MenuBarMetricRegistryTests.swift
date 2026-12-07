@@ -15,6 +15,10 @@ final class MenuBarMetricRegistryTests: XCTestCase {
     func testFormats() {
         XCTAssertEqual(MenuBarMetricRegistry.format(45, for: .cpuUsage), "45%")
         XCTAssertEqual(MenuBarMetricRegistry.format(62.4, for: .cpuTemperature), "62°")
+        XCTAssertEqual(MenuBarMetricRegistry.format(62.4, for: .cpuTemperature,
+                                                   temperatureStyle: .full), "62°C")
+        XCTAssertEqual(MenuBarMetricRegistry.format(48.2, for: .gpuTemperature,
+                                                   temperatureStyle: .full), "48°C")
         XCTAssertEqual(MenuBarMetricRegistry.format(1500, for: .fanRPM), "1500 RPM")
         XCTAssertEqual(MenuBarMetricRegistry.format(80, for: .batteryLevel), "80%")
         XCTAssertEqual(MenuBarMetricRegistry.format(3.456, for: .cpuFrequency), "3.46 GHz")

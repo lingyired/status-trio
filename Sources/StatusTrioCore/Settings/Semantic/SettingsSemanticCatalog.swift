@@ -710,7 +710,7 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
-        pref("battery.powerModeButtons.enabled", "电量模式", "battery", .boolean, "在电池摘要行显示低电量模式和高电量模式的按钮；关闭后仍可在快捷操作中使用相同动作。") { d in
+        pref("battery.powerModeButtons.enabled", "电池行右侧显示两个切换图标", "battery", .boolean, "在电池行右侧显示低电量模式和高电量模式两个切换图标；关闭后仍可在快捷操作中使用相同动作。") { d in
             d.uiPath = "设置 › 电池 › 电量模式"
             d.storageKey = "showsBatteryPowerModeButtons"
             d.accessPolicy = .profileSafe
@@ -1125,6 +1125,17 @@ enum SettingsSemanticCatalog {
             ]
             d.defaultValue = s("standard")
             d.storageKey = "hardwareSpeedUnitStyleV1"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("hardware.temperatureUnitStyle", "温度单位", "hardware", .enumeration, "菜单栏和 Dock 图标环、菜单栏文字中的温度写法（紧凑 50° / 完整 50°C）；详情页始终显示完整单位。") { d in
+            d.uiPath = "设置 › 监控 › 温度单位"
+            d.options = [
+                opt("compact", "紧凑 50°"),
+                opt("full", "完整 50°C"),
+            ]
+            d.defaultValue = s("compact")
+            d.storageKey = "hardwareRingConfigurationV1"
             d.accessPolicy = .transferable
             d.provider = "core"
         },

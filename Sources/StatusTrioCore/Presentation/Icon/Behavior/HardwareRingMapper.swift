@@ -331,7 +331,8 @@ enum HardwareRingMapper {
                                        metricColors: metricColors)
             if sample.availability == .measured, sample.isFresh(at: now),
                let value = sample.value, value.isFinite {
-                return .text(IconTextState(text: formattedValue(value, unit: sample.unit),
+                return .text(IconTextState(text: formattedValue(value, unit: sample.unit,
+                                                                temperatureUnitStyle: configuration.temperatureUnitStyle),
                                            color: color, scale: scale))
             }
             return .text(IconTextState(text: "--", color: color, scale: scale))
@@ -475,14 +476,15 @@ enum HardwareRingMapper {
     }
 
     /// Compact accessory text. Percentage values render as a plain number, like
-    /// the battery percentage in the same gap; temperature shows °C; RPM uses a
-    /// compact "1.2k".
-    static func formattedValue(_ value: Double, unit: HardwareMetricUnit) -> String {
+    /// the battery percentage in the same gap; temperature follows the selected
+    /// unit style ("50°" or "50°C"); RPM uses a compact "1.2k".
+    static func formattedValue(_ value: Double, unit: HardwareMetricUnit,
+                               temperatureUnitStyle: TemperatureUnitStyle = .compact) -> String {
         switch unit {
         case .percent:
             return "\(Int(value.rounded()))"
         case .celsius:
-            return "\(Int(value.rounded()))°"
+            return temperatureUnitStyle.text(for: value)
         case .rpm:
             if value >= 1000 {
                 return String(format: "%.1fk", value / 1000)

@@ -57,7 +57,7 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(
             SettingsView.minimumWidth - SettingsView.sidebarWidth,
             620,
-            "Below 620pt the menu-bar instance editor hides its instance list and switches."
+            "The minimum width should leave the two-column instance editor comfortable."
         )
     }
 

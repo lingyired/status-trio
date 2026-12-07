@@ -551,6 +551,64 @@ final class HuaweiListeningModeControllerTests: XCTestCase {
         )
     }
 
+    /// A vendor read that settles without a control must stop claiming one is
+    /// coming. The reported OPPO Enco Air4 (新声版) keeps three empty capsules
+    /// forever because the placeholder was keyed on the address alone, not on
+    /// the read still being in flight.
+    func testVendorPlaceholderStopsAfterReadSettlesWithoutControl() async throws {
+        let transport = FakeTransport()
+        transport.failure = .timeout
+        let controller = makeController(transport)
+        defer { controller.stop() }
+        controller.refresh(devices: [device()])
+        XCTAssertTrue(controller.expectsVendorControl(forEndpoint: endpointID))
+
+        await waitUntil { transport.stateCallsFinished > 0 }
+        await waitUntil { !controller.expectsVendorControl(forEndpoint: endpointID) }
+        XCTAssertNil(controller.control(forEndpoint: endpointID))
+
+        let suiteName = "HuaweiListeningModeControllerTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        addTeardownBlock { TestUserDefaults.removeSuite(named: suiteName) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        let output = AudioOutputDevice(
+            id: endpointID, name: "HUAWEI FreeBuds 6i", uid: "A8-37-59-F1-77-3D:output",
+            isCurrent: true, transport: .bluetooth
+        )
+        let status = VolumeStatus(
+            scalar: 0.5, isMuted: false, deviceName: "HUAWEI FreeBuds 6i",
+            currentDevice: output, outputDevices: [output], canSetVolume: true, canMute: true
+        )
+        let row = try XCTUnwrap(
+            AudioPanelMapper.volume(
+                status, controllerAvailable: true, listeningModes: controller,
+                localization: localization
+            ).rows.first
+        )
+        XCTAssertNil(row.listeningMode)
+        XCTAssertFalse(row.expectsBluetoothListeningControl)
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            VolumeDeviceRowMetrics.singleLineHeight
+        )
+    }
+
+    /// A device that reconnects is discovered again, so it gets one fresh
+    /// placeholder while the new read is in flight.
+    func testVendorPlaceholderReturnsAfterReconnect() async throws {
+        let transport = FakeTransport()
+        transport.failure = .timeout
+        let controller = makeController(transport)
+        defer { controller.stop() }
+        controller.refresh(devices: [device()])
+        await waitUntil { transport.stateCallsFinished > 0 }
+        await waitUntil { !controller.expectsVendorControl(forEndpoint: endpointID) }
+
+        controller.refresh(devices: [])
+        controller.refresh(devices: [device()])
+        XCTAssertTrue(controller.expectsVendorControl(forEndpoint: endpointID))
+    }
+
     private func waitUntil(
         timeout: Duration = .seconds(2),
         _ condition: () -> Bool

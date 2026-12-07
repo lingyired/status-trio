@@ -162,6 +162,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         dockActivationLogger.notice("Settings.show existing=\(self.window != nil)")
         let window = window ?? makeWindow()
         self.window = window
+        // A window restored or resized by any path other than creation (state
+        // restoration, a stale frame from a previous version, or an external
+        // resize) must still respect the minimum that keeps the menu-bar
+        // instance switches visible.
+        if !backgroundUITesting.isEnabled {
+            Self.enforceMinimumContentSize(on: window)
+        }
         // A freshly created window has not seen the subscription yet.
         appAppearance?.applyCurrent()
         statusStore.setSettingsVisible(true)
@@ -262,10 +269,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     /// window's current size when it is already large enough.
     static func enforceMinimumContentSize(on window: NSWindow) {
         let current = window.contentRect(forFrameRect: window.frame).size
-        let width = max(current.width, SettingsView.minimumWidth)
-        let height = max(current.height, SettingsView.minimumHeight)
-        guard width != current.width || height != current.height else { return }
-        window.setContentSize(NSSize(width: width, height: height))
+        let clamped = contentSizeClampedToMinimum(current)
+        guard clamped != current else { return }
+        window.setContentSize(clamped)
+    }
+
+    /// Pure size policy behind `enforceMinimumContentSize`, so the clamp can be
+    /// verified without creating a window.
+    static func contentSizeClampedToMinimum(_ size: NSSize) -> NSSize {
+        NSSize(
+            width: max(size.width, SettingsView.minimumWidth),
+            height: max(size.height, SettingsView.minimumHeight)
+        )
     }
 
     private func makeWindow() -> NSWindow {

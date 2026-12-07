@@ -30,11 +30,15 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
     /// so a settings change shows up on the next render without rebuilding the
     /// provider.
     var speedUnitStyle: () -> SpeedUnitStyle = { .standard }
+    /// How a temperature readout spells its unit ("50°" or "50°C"). Read at
+    /// format time for the same reason as `speedUnitStyle`.
+    var temperatureStyle: () -> TemperatureUnitStyle = { .compact }
 
     static let dash = "--"
 
     private func format(_ value: Double, for metric: MenuBarMetricID) -> String {
-        MenuBarMetricRegistry.format(value, for: metric, style: speedUnitStyle())
+        MenuBarMetricRegistry.format(value, for: metric, style: speedUnitStyle(),
+                                     temperatureStyle: temperatureStyle())
     }
 
     func readings(

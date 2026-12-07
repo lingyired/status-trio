@@ -25,7 +25,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `battery.marker.onBattery` | 使用电池时标记 | `enumeration` | — | batteryOnBatteryMarker |
 | `battery.powerFlow.enabled` | 显示电量流向 | `boolean` | — | showsBatteryPowerFlow |
 | `battery.powerInfoBar.enabled` | 功率信息条 | `boolean` | — | showsBatteryPowerInfoBar |
-| `battery.powerModeButtons.enabled` | 电量模式 | `boolean` | — | showsBatteryPowerModeButtons |
+| `battery.powerModeButtons.enabled` | 电池行右侧显示两个切换图标 | `boolean` | — | showsBatteryPowerModeButtons |
 | `battery.refreshInterval.onBattery` | 电池供电刷新间隔 | `number` | — | statusRefreshIntervalOnBatterySeconds |
 | `battery.refreshInterval.onPower` | 接电源刷新间隔 | `number` | — | statusRefreshIntervalOnPowerSeconds |
 | `battery.simulateNoBattery` | 模拟无电池 | `boolean` | — | simulatesNoBattery |

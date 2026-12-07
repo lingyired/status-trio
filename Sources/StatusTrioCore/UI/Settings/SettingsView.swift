@@ -603,12 +603,12 @@ struct SettingsView: View {
     /// Smallest content size the user can drag the window down to, and the size
     /// the window grows to when a saved frame is smaller.
     ///
-    /// Width is fixed at the point where the detail column keeps its full
-    /// two-column editor: below 620pt the menu-bar instance page collapses to a
-    /// compact picker bar that offers no per-instance on/off switch, so a
-    /// narrower window hides a control the user needs. Height keeps the tallest
-    /// settings page usable; pages still scroll vertically on shorter screens.
-    /// Growing past this (zoom, full screen, manual resizing) stays free (#304).
+    /// Width leaves the detail column at its comfortable two-column editor
+    /// size. The menu-bar instance list is never hidden at narrower widths: it
+    /// gives up width first and the editor keeps its usable minimum. Height
+    /// keeps the tallest settings page usable; pages still scroll vertically on
+    /// shorter screens. Growing past this (zoom, full screen, manual resizing)
+    /// stays free (#304).
     static let minimumWidth: CGFloat = 940
     static let minimumHeight: CGFloat = 650
 }
