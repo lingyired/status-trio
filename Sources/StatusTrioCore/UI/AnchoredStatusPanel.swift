@@ -105,6 +105,17 @@ final class AnchoredStatusPanel: NSPanel {
     private var pendingReveal = false
     private var pendingRevealStyle: RevealStyle = .fade
     private var hasNotifiedReveal = false
+    /// Whether the current presentation already chose its starting alpha. The
+    /// summary owner resets it when a new group presentation begins, so a
+    /// resize notification cannot restart the reveal.
+    private var hasStartedDetailPresentation = false
+
+    /// Marks the start of a new group presentation. The next `showAsDetail`
+    /// then decides the starting alpha; later syncs leave it alone.
+    func beginDetailPresentation() {
+        hasStartedDetailPresentation = false
+    }
+
     /// Lock the actual selected side for this presentation. Intermediate layout
     /// heights cannot flip it; only a placement-environment change renews it.
     private var lockedResizeAnchor: StatusPanelAnchor?
@@ -316,18 +327,21 @@ final class AnchoredStatusPanel: NSPanel {
         in placement: StatusPanelDetailPlacement.Placement,
         revealingWithSummary: Bool
     ) {
+        // A repeated sync while the group is opening (the summary resizes, a
+        // screen notification fires) must not restart the reveal. Only the
+        // first sync of a presentation, marked by the summary owner, decides
+        // the starting alpha.
         detailPlacement = placement
         anchor = nil
         anchorView = nil
         anchorRectInView = .zero
         updateLayoutMetrics()
         installShowObservers()
-        if let content = contentViewController as? StatusPanelContentViewController {
-            _ = content.view
-            content.view.layoutSubtreeIfNeeded()
-            applyInitialContentSize()
+        settleDetailLayout()
+        if !hasStartedDetailPresentation {
+            hasStartedDetailPresentation = true
+            alphaValue = revealingWithSummary ? 0 : 1
         }
-        alphaValue = revealingWithSummary ? 0 : 1
         layoutMetrics.setPresented(true)
         if avoidsOrderFrontRegardlessForTesting {
             orderFront(nil)
@@ -337,20 +351,40 @@ final class AnchoredStatusPanel: NSPanel {
         invalidateShadow()
     }
 
-    /// Fades the attached detail in with the same curve as the summary, so a
-    /// restored group appears as one surface instead of one window after the
-    /// other.
+    /// Lays the detail content out once more while the window is still
+    /// transparent, so the reveal uses the height the group will keep instead
+    /// of the first, incomplete measurement.
+    private func settleDetailLayout() {
+        guard let content = contentViewController as? StatusPanelContentViewController else {
+            return
+        }
+        _ = content.view
+        content.view.layoutSubtreeIfNeeded()
+        applyInitialContentSize()
+    }
+
+    /// Applies the reveal opacity inside the caller's animation group. The
+    /// summary reveal already runs with `allowsImplicitAnimation`, so setting
+    /// the value here commits in the same transaction and both windows change
+    /// opacity on the same frame instead of starting a second animation.
+    func revealDetailInGroup() {
+        guard isVisible else { return }
+        settleDetailLayout()
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            alphaValue = 1
+            return
+        }
+        // `animator()` inside the summary's animation group animates with that
+        // group's duration and commits in the same transaction; a plain
+        // assignment would make the window opaque at once.
+        animator().alphaValue = 1
+    }
+
+    /// Fades the attached detail in with the same curve as the summary, for
+    /// presentations that are not driven by the summary's own reveal.
     func revealDetail(duration: TimeInterval = 0.08) {
         guard isVisible else { return }
-        // Settle the detail's own layout while it is still transparent. The
-        // summary reveal runs this pass for itself before it starts the group
-        // fade; the detail was ordered in earlier and its first measurement can
-        // still be the incomplete one, so without this pass the summary fades in
-        // at its final height while the detail is still growing beside it.
-        if let content = contentViewController as? StatusPanelContentViewController {
-            content.view.layoutSubtreeIfNeeded()
-            applyInitialContentSize()
-        }
+        settleDetailLayout()
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             alphaValue = 1
             return
@@ -367,10 +401,11 @@ final class AnchoredStatusPanel: NSPanel {
     /// Hides the attached detail without running the close callback. Used when
     /// the route changes or the setting turns the side panel off.
     func hideDetail() {
-        guard isVisible else { return }
         detailPlacement = nil
+        hasStartedDetailPresentation = false
         detailResizeCoordinator.cancel()
         layoutMetrics.setPresented(false)
+        guard isVisible else { return }
         orderOut(nil)
     }
 

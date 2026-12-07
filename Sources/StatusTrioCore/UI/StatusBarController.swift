@@ -154,7 +154,6 @@ final class StatusBarController: NSObject {
     var menuBarInstanceHoverProvider: (() -> [MenuBarInstanceHoverTarget])?
     /// The reveal animation the current presentation actually uses, so the
     /// attached detail can fade for exactly as long as the summary.
-    private var activeRevealStyle: AnchoredStatusPanel.RevealStyle = .fade
     private var statusItemHoverTracking: PopoverHoverTracking?
     private var panelHoverTrackings: [PopoverHoverTracking] = []
     /// Event-driven hover detection across mirrored menu-bar items. The real
@@ -1129,8 +1128,9 @@ final class StatusBarController: NSObject {
         // group reads as one surface instead of two windows taking turns.
         popover.onRevealBegin = { [weak self] in
             guard let self else { return }
-            let duration: TimeInterval = self.activeRevealStyle == .fade ? 0.08 : 0.18
-            self.detailPanel.revealDetail(duration: duration)
+            // Apply the detail's opacity inside the summary's reveal
+            // transaction so both windows fade on the same frame.
+            self.detailPanel.revealDetailInGroup()
         }
 
         settings.$showsPanelDetailsAlongside
@@ -1634,6 +1634,9 @@ final class StatusBarController: NSObject {
         // A fresh presentation is not the tail of a mouse-down dismissal.
         reopenSuppression.reset()
         store.setPopoverVisible(true)
+        // A new group presentation: the attached detail may choose its starting
+        // alpha again, once, when it is placed below.
+        detailPanel.beginDetailPresentation()
         // A retained route is lightweight. Re-enter its detail source before
         // installing or laying out content so the first frame uses fresh data.
         panelViewModel.start()
@@ -1692,7 +1695,6 @@ final class StatusBarController: NSObject {
             revealStyle,
             sideDetailsEnabled: settings.showsPanelDetailsAlongside
         )
-        activeRevealStyle = effectiveRevealStyle
         popover.show(
             relativeTo: rect,
             of: view,
