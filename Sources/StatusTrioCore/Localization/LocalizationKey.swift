@@ -601,6 +601,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsPanelOpenAnimationDescription = "settings.panel.openAnimation.description"
     case settingsPanelOpenAnimationFade = "settings.panel.openAnimation.fade"
     case settingsPanelOpenAnimationDrop = "settings.panel.openAnimation.drop"
+    case settingsPanelOpenAnimationSlide = "settings.panel.openAnimation.slide"
+    case settingsPanelOpenAnimationQuick = "settings.panel.openAnimation.quick"
     case settingsPanelOpenAnimationNone = "settings.panel.openAnimation.none"
     case settingsPanelBackgroundStyle = "settings.panel.background.style"
     case settingsPanelBackgroundStyleDescription = "settings.panel.background.style.description"

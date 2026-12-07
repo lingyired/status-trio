@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "開啟狀態面板時的出現效果。";
 "settings.panel.openAnimation.fade" = "淡入";
 "settings.panel.openAnimation.drop" = "下移淡入";
+"settings.panel.openAnimation.slide" = "側滑";
+"settings.panel.openAnimation.quick" = "快速";
 "settings.panel.openAnimation.none" = "無動畫";
 "settings.panel.background.style" = "背景樣式";
 "settings.panel.background.style.description" = "選擇狀態面板背景的繪製方式。";

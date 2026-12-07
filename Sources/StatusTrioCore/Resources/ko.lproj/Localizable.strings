@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "상태 패널을 열 때 표시되는 효과.";
 "settings.panel.openAnimation.fade" = "페이드";
 "settings.panel.openAnimation.drop" = "드롭";
+"settings.panel.openAnimation.slide" = "슬라이드";
+"settings.panel.openAnimation.quick" = "빠르게";
 "settings.panel.openAnimation.none" = "없음";
 "settings.panel.background.style" = "배경 스타일";
 "settings.panel.background.style.description" = "상태 패널 배경을 그리는 방식을 선택합니다.";

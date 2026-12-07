@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "Comment le panneau d’état apparaît à l’ouverture.";
 "settings.panel.openAnimation.fade" = "Fondu";
 "settings.panel.openAnimation.drop" = "Descente";
+"settings.panel.openAnimation.slide" = "Glissement";
+"settings.panel.openAnimation.quick" = "Rapide";
 "settings.panel.openAnimation.none" = "Aucune";
 "settings.panel.background.style" = "Style d’arrière-plan";
 "settings.panel.background.style.description" = "Choisissez le rendu de l’arrière-plan du panneau d’état.";

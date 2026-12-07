@@ -4140,6 +4140,18 @@
           "value" : "drop"
         },
         {
+          "description" : "从菜单栏图标一侧滑出并淡入。",
+          "id" : "slide",
+          "title" : "侧滑淡入",
+          "value" : "slide"
+        },
+        {
+          "description" : "更短的淡入，几乎立即显示。",
+          "id" : "quick",
+          "title" : "快速淡入",
+          "value" : "quick"
+        },
+        {
           "description" : "立即显示，不做过渡。",
           "id" : "none",
           "title" : "无动画",

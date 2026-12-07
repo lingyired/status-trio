@@ -78,6 +78,10 @@ final class StatusBarController: NSObject {
             return .none
         case .drop:
             return requested == .hoverDrop || requested == .hoverFade ? .hoverDrop : .drop
+        case .slide:
+            return .slide
+        case .quick:
+            return .quick
         case .fade:
             break
         }

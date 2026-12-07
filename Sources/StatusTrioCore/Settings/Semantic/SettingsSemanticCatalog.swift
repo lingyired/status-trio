@@ -227,6 +227,8 @@ enum SettingsSemanticCatalog {
             d.options = [
                 opt("fade", "淡入", "短暂淡入，不移动。"),
                 opt("drop", "下移淡入", "从菜单栏下方轻轻落下并淡入。"),
+                opt("slide", "侧滑淡入", "从菜单栏图标一侧滑出并淡入。"),
+                opt("quick", "快速淡入", "更短的淡入，几乎立即显示。"),
                 opt("none", "无动画", "立即显示，不做过渡。"),
             ]
             d.storageKey = "panelOpenAnimation"

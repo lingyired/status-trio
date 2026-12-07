@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "Как панель состояния появляется при открытии.";
 "settings.panel.openAnimation.fade" = "Затухание";
 "settings.panel.openAnimation.drop" = "Опускание";
+"settings.panel.openAnimation.slide" = "Сдвиг";
+"settings.panel.openAnimation.quick" = "Быстро";
 "settings.panel.openAnimation.none" = "Нет";
 "settings.panel.background.style" = "Стиль фона";
 "settings.panel.background.style.description" = "Выберите способ отрисовки фона панели состояния.";

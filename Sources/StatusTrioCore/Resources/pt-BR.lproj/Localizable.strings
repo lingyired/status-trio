@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "Como o painel de estado aparece ao abri-lo.";
 "settings.panel.openAnimation.fade" = "Desvanecer";
 "settings.panel.openAnimation.drop" = "Descer";
+"settings.panel.openAnimation.slide" = "Deslizar";
+"settings.panel.openAnimation.quick" = "Rápido";
 "settings.panel.openAnimation.none" = "Nenhuma";
 "settings.panel.background.style" = "Estilo do fundo";
 "settings.panel.background.style.description" = "Escolha como o fundo do painel de status é desenhado.";

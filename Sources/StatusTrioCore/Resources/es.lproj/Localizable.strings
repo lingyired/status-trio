@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "Cómo aparece el panel de estado al abrirlo.";
 "settings.panel.openAnimation.fade" = "Fundido";
 "settings.panel.openAnimation.drop" = "Caída";
+"settings.panel.openAnimation.slide" = "Deslizamiento";
+"settings.panel.openAnimation.quick" = "Rápido";
 "settings.panel.openAnimation.none" = "Ninguna";
 "settings.panel.background.style" = "Estilo de fondo";
 "settings.panel.background.style.description" = "Elige cómo se dibuja el fondo del panel de estado.";

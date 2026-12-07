@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "Wie das Statusfeld beim Öffnen erscheint.";
 "settings.panel.openAnimation.fade" = "Einblenden";
 "settings.panel.openAnimation.drop" = "Herunterfallen";
+"settings.panel.openAnimation.slide" = "Gleiten";
+"settings.panel.openAnimation.quick" = "Schnell";
 "settings.panel.openAnimation.none" = "Keine";
 "settings.panel.background.style" = "Hintergrundstil";
 "settings.panel.background.style.description" = "Wähle, wie der Hintergrund des Statuspanels gezeichnet wird.";

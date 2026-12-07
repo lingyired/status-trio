@@ -96,6 +96,11 @@ final class AnchoredStatusPanel: NSPanel {
         /// A small downward travel, shared with the detail, used when the user
         /// picks the drop animation for the click/shortcut path.
         case drop
+        /// A short horizontal travel from the anchor, used for the slide
+        /// animation.
+        case slide
+        /// A very short fade.
+        case quick
         /// Hover with the attached detail window visible: a slightly longer
         /// fade, shared with the detail, so the two windows stay in step and
         /// no frame movement can make the detail chase the summary.
@@ -466,6 +471,39 @@ final class AnchoredStatusPanel: NSPanel {
                 context.allowsImplicitAnimation = true
                 self.notifyRevealBegin()
                 self.animator().setFrame(settledFrame, display: true)
+                self.animator().alphaValue = 1
+            }
+        case .slide:
+            // Start a little to the outer side of the anchor and settle in, so
+            // the panel reads as sliding out of the menu-bar item. The detail
+            // follows its own side of the summary.
+            let settledFrame = frame
+            var startFrame = settledFrame
+            let offsetX: CGFloat
+            switch detailPlacement?.side {
+            case .left:
+                offsetX = -18
+            case .right:
+                offsetX = 18
+            case nil:
+                let anchorMidX = anchor?.screenRect.midX ?? settledFrame.midX
+                offsetX = settledFrame.midX >= anchorMidX ? 18 : -18
+            }
+            startFrame.origin.x += offsetX
+            setFrame(startFrame, display: false)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                context.allowsImplicitAnimation = true
+                self.notifyRevealBegin()
+                self.animator().setFrame(settledFrame, display: true)
+                self.animator().alphaValue = 1
+            }
+        case .quick:
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.05
+                context.allowsImplicitAnimation = true
+                self.notifyRevealBegin()
                 self.animator().alphaValue = 1
             }
         case .none:

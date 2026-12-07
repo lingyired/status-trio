@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "كيفية ظهور لوحة الحالة عند فتحها.";
 "settings.panel.openAnimation.fade" = "تلاشي";
 "settings.panel.openAnimation.drop" = "هبوط";
+"settings.panel.openAnimation.slide" = "انزلاق";
+"settings.panel.openAnimation.quick" = "سريع";
 "settings.panel.openAnimation.none" = "بلا";
 "settings.panel.background.style" = "نمط الخلفية";
 "settings.panel.background.style.description" = "اختر طريقة رسم خلفية لوحة الحالة.";

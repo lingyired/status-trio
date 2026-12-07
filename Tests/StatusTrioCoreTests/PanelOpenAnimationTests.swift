@@ -59,6 +59,21 @@ struct PanelOpenAnimationTests {
         )
     }
 
+    @Test func slideAndQuickUseTheirOwnStyles() {
+        #expect(
+            StatusBarController.resolvedRevealStyle(.fade, sideDetailsEnabled: false, animation: .slide)
+                == .slide
+        )
+        #expect(
+            StatusBarController.resolvedRevealStyle(.hoverDrop, sideDetailsEnabled: true, animation: .slide)
+                == .slide
+        )
+        #expect(
+            StatusBarController.resolvedRevealStyle(.fade, sideDetailsEnabled: false, animation: .quick)
+                == .quick
+        )
+    }
+
     @Test func fadeKeepsTheExistingStyles() {
         #expect(
             StatusBarController.resolvedRevealStyle(.fade, sideDetailsEnabled: false, animation: .fade)

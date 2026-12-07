@@ -34,6 +34,10 @@ struct PopoverSectionView: View {
                         return localization.string(.settingsPanelOpenAnimationFade)
                     case .drop:
                         return localization.string(.settingsPanelOpenAnimationDrop)
+                    case .slide:
+                        return localization.string(.settingsPanelOpenAnimationSlide)
+                    case .quick:
+                        return localization.string(.settingsPanelOpenAnimationQuick)
                     case .none:
                         return localization.string(.settingsPanelOpenAnimationNone)
                     }

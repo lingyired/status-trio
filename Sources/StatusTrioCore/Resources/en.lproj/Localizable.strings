@@ -515,6 +515,8 @@
 "settings.panel.openAnimation.description" = "How the status panel appears when you open it.";
 "settings.panel.openAnimation.fade" = "Fade";
 "settings.panel.openAnimation.drop" = "Drop";
+"settings.panel.openAnimation.slide" = "Slide";
+"settings.panel.openAnimation.quick" = "Quick";
 "settings.panel.openAnimation.none" = "None";
 "settings.panel.background.style" = "Background Style";
 "settings.panel.background.style.description" = "Choose how the status panel background is drawn.";

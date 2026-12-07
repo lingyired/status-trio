@@ -516,6 +516,8 @@
 "settings.panel.openAnimation.description" = "Come appare il pannello di stato quando lo apri.";
 "settings.panel.openAnimation.fade" = "Dissolvenza";
 "settings.panel.openAnimation.drop" = "Discesa";
+"settings.panel.openAnimation.slide" = "Scorrimento";
+"settings.panel.openAnimation.quick" = "Rapido";
 "settings.panel.openAnimation.none" = "Nessuna";
 "settings.panel.background.style" = "Stile sfondo";
 "settings.panel.background.style.description" = "Scegli come disegnare lo sfondo del pannello di stato.";
