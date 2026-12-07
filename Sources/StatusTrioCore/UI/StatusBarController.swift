@@ -1227,6 +1227,15 @@ final class StatusBarController: NSObject {
             releaseDetailContentIfPresent()
         case let .alongside(placement):
             panelViewModel.setDetailPresentation(.alongside)
+            // While the group is open, a sync caused by the summary's own
+            // resize is the moment the side window has reached its real
+            // height; keep that as the floor for the next open.
+            if detailPanel.isShown, panelViewModel.route != .summary {
+                detailHeightMemory.record(
+                    route: panelViewModel.route,
+                    height: detailPanel.frame.height
+                )
+            }
             installDetailContentIfNeeded()
             detailPanel.disablesDismissOnResignForTesting = popover.disablesDismissOnResignForTesting
             detailPanel.avoidsOrderFrontRegardlessForTesting = popover.avoidsOrderFrontRegardlessForTesting
