@@ -56,7 +56,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | Persisted properties with an explicit class | 152 / 152 (this doc) | 152 / 152 |
 | Exclusions documented with reason | 100% listed below | 100% |
 
-> `SettingsSemanticCatalog` describes 166 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
+> `SettingsSemanticCatalog` describes 167 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
 
 ## General / 通用
 
@@ -65,6 +65,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `sharesAnonymousAnalytics` | `Bool` | `init` | `sharesAnonymousAnalytics` | SettingsStore.swift:406 | `restricted` | ✅ |
 | `telemetryConsentVersion` | `Int` | `init` | `telemetryConsentVersion` | SettingsStore.swift:407 | `restricted` | ✅ |
 | `statusTrioAppearance` | `StatusTrioAppearance` | `.system` | `statusTrioAppearance` | SettingsStore.swift:600 | `publicPreference` | ✅ |
+| `keyDisplayConfiguration` | `KeyDisplayConfiguration` | Modified shortcuts, bottom left | `keyDisplayConfiguration` | SettingsStore.swift | `publicPreference` (appearance and filters are transferable) | ✅ |
 
 ## Panel / 状态面板
 

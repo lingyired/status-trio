@@ -246,6 +246,17 @@ enum SettingsPreferenceCatalog {
             popupOrderPreference,
             enabledSectionsPreference,
             menuBarInstancesPreference,
+            Preference(
+                key: SettingsStore.keyDisplayConfigurationDefaultsKey,
+                defaultValue: KeyDisplayConfiguration().transferValue,
+                read: { $0.keyDisplayConfiguration.transferValue },
+                isValid: { KeyDisplayConfiguration.decode($0) != nil },
+                write: { value, store in
+                    if let configuration = KeyDisplayConfiguration.decode(value) {
+                        store.keyDisplayConfiguration = configuration
+                    }
+                }
+            ),
             boolean("popupPanelScrollAdjustsVolume", \.popupPanelScrollAdjustsVolume,
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),

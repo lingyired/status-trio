@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Why a quick-action tile cannot act right now. The short text fits inside a
 /// square tile; the full sentence stays in the tooltip and in Settings.
@@ -68,7 +68,8 @@ struct QuickActionTilePresentation: Equatable {
             return controlsLowPowerMode
         case .highPowerMode:
             return highPowerMode.isSupported || highPowerMode.needsHelperUpdate
-        case .appearanceMode, .nightShift, .lockScreen, .screenSaver:
+        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .phoneCapture,
+             .cleanScreen, .cleanKeyboard, .dockMinimize, .keyDisplay:
             // Offered actions always render; when the private entry points are
             // missing the tile explains that the Mac cannot act instead of
             // silently disappearing from a user-arranged grid.
@@ -109,7 +110,8 @@ struct QuickActionTilePresentation: Equatable {
         nightShiftController: NightShiftController,
         sessionActions: SessionActionController,
         localization: Localization,
-        now: Date
+        now: Date,
+        personal: PersonalActions = .shared
     ) -> QuickActionTilePresentation? {
         guard isVisible(
             action: action,
@@ -242,6 +244,14 @@ struct QuickActionTilePresentation: Equatable {
                 failed: sessionActions.lastError != nil,
                 localization: localization
             )
+        case .cleanScreen, .cleanKeyboard, .dockMinimize, .keyDisplay:
+            let enabled = personal.isOn(action)
+            return systemToggle(action: action, isOn: enabled,
+                                isSupported: action != .cleanScreen || NSScreen.builtIn != nil,
+                                isApplying: false, failed: false, localization: localization)
+        case .phoneCapture:
+            return momentary(action: action, isAvailable: true, isRunning: false,
+                             failed: false, localization: localization)
         case .screenSaver:
             return momentary(
                 action: action,

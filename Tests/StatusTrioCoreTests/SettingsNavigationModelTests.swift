@@ -56,7 +56,7 @@ final class SettingsNavigationModelTests: XCTestCase {
         )
         XCTAssertEqual(
             SettingsSidebarGroup.systemAndDevices.items.map(\.section),
-            [.battery, .network, .bluetooth, .audio, .brightness, .keepAwake]
+            [.battery, .network, .bluetooth, .audio, .brightness, .keyDisplay, .keepAwake]
         )
         XCTAssertEqual(SettingsSidebarGroup.monitoringAndData.items.map(\.section), [.monitor, .collection])
         XCTAssertEqual(SettingsSidebarGroup.panelAndApp.items.map(\.section), [.popover, .general, .about])

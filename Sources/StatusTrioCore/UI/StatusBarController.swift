@@ -2909,6 +2909,16 @@ final class StatusBarController: NSObject {
 
     static let locationSettingsURLs = SystemStatusStore.locationSettingsURLs
 
+    static let inputMonitoringSettingsURLs = [
+        "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ListenEvent",
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+    ]
+    .compactMap(URL.init(string:))
+
+    static func openInputMonitoringSettings() {
+        openSystemSettings(inputMonitoringSettingsURLs)
+    }
+
     static let soundOutputSettingsURLs = [
         "x-apple.systempreferences:com.apple.Sound-Settings.extension?output",
         "x-apple.systempreferences:com.apple.preference.sound?output"

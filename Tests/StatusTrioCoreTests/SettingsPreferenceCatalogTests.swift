@@ -42,7 +42,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "appIconPlacement", "dockIconBackgroundPreference", "panelBackgroundStyle",
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
-                "quickActionColumns",
+                "quickActionColumns", "keyDisplayConfiguration",
                 "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",

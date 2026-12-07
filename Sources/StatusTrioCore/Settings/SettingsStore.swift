@@ -770,6 +770,7 @@ final class SettingsStore: ObservableObject {
                 quickActionIDs.map(\.rawValue),
                 forKey: Self.quickActionIDsDefaultsKey
             )
+            PersonalActions.shared.stopHiddenActions(keeping: quickActionIDs)
         }
     }
     /// How many quick-action tiles share one row in the status panel. Four is
@@ -782,6 +783,14 @@ final class SettingsStore: ObservableObject {
                 quickActionColumns.rawValue,
                 forKey: Self.quickActionColumnsDefaultsKey
             )
+        }
+    }
+    static let keyDisplayConfigurationDefaultsKey = "keyDisplayConfiguration"
+    @Published var keyDisplayConfiguration = KeyDisplayConfiguration() {
+        didSet {
+            guard keyDisplayConfiguration != oldValue, keyDisplayConfiguration.isValid,
+                  let data = try? JSONEncoder().encode(keyDisplayConfiguration) else { return }
+            defaults.set(data, forKey: Self.keyDisplayConfigurationDefaultsKey)
         }
     }
     /// Legacy accessor, now derived from `quickActionIDs`: whether the panel's
@@ -2576,6 +2585,7 @@ final class SettingsStore: ObservableObject {
                 enabledPopupSections.map(\.rawValue).sorted(),
                 forKey: Self.enabledPopupSectionsDefaultsKey
             )
+            if !enabledPopupSections.contains(.quickActions) { PersonalActions.shared.stopHiddenActions(keeping: []) }
         }
     }
 
@@ -3365,6 +3375,8 @@ final class SettingsStore: ObservableObject {
         backgroundUITestingForcesHardwareMonitor: Bool = false
     ) {
         self.defaults = defaults
+        self.keyDisplayConfiguration = defaults.data(forKey: Self.keyDisplayConfigurationDefaultsKey)
+            .flatMap { KeyDisplayConfiguration.decode($0) } ?? KeyDisplayConfiguration()
         self.persistCoalescingInterval = persistCoalescingInterval
         self.isDevelopmentBuild = isDevelopmentBuild
         self.statusPanelShortcut = defaults

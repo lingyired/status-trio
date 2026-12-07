@@ -303,6 +303,9 @@ struct StatusPopoverView: View {
                 sessionActions: panel.store.sessionActions,
                 actions: panel.settings.quickActionIDs,
                 columns: panel.settings.quickActionColumns,
+                keyDisplayConfiguration: { [weak settings = panel.settings] in
+                    settings?.keyDisplayConfiguration ?? KeyDisplayConfiguration()
+                },
                 controlsLowPowerMode: panel.settings.controlsLowPowerMode,
                 helperIsReady: helper.isReady,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower

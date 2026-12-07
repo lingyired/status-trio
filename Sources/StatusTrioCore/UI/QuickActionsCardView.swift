@@ -13,6 +13,7 @@ import SwiftUI
 /// three keep-awake assertions/timers/cleanup, and the two power-mode controllers
 /// own the system Power Mode switch and its helper gating.
 struct QuickActionsCardView: View {
+    @ObservedObject var personal = PersonalActions.shared
     @ObservedObject var control: SleepControlController
     @ObservedObject var lowPowerMode: LowPowerModeController
     @ObservedObject var highPowerMode: HighPowerModeController
@@ -24,6 +25,7 @@ struct QuickActionsCardView: View {
     /// Tiles per row (`SettingsStore.quickActionColumns`). Five keeps the panel
     /// width, adds a column, and shrinks each square so the grid is shorter.
     var columns: QuickActionColumns = .four
+    var keyDisplayConfiguration: @MainActor () -> KeyDisplayConfiguration = { KeyDisplayConfiguration() }
     /// Settings → Battery power-mode authorization and helper readiness, used
     /// to present (not hide) an action that cannot act right now.
     let controlsLowPowerMode: Bool
@@ -141,6 +143,7 @@ struct QuickActionsCardView: View {
     }
 
     private func activate(_ action: QuickActionID) {
+        personal.clearMessage()
         switch action {
         case .keepScreenAwake:
             control.setDisplaySleep(!control.isPreventingDisplaySleep)
@@ -158,6 +161,10 @@ struct QuickActionsCardView: View {
             nightShift.toggle()
         case .lockScreen:
             sessionActions.lockScreen()
+        case .cleanScreen, .cleanKeyboard, .dockMinimize, .keyDisplay:
+            personal.toggle(action, localization: localization, keyDisplayConfiguration: keyDisplayConfiguration)
+        case .phoneCapture:
+            break // The tile's native responder opens the Continuity Camera menu.
         case .screenSaver:
             sessionActions.startScreenSaver()
         }
@@ -204,6 +211,9 @@ struct QuickActionsCardView: View {
     /// notice. Per-tile subtitles carry the per-action state, so this never
     /// grows into a paragraph.
     private var statusLine: (text: String, color: Color)? {
+        if let message = personal.message {
+            return (localization.string(message), .secondary)
+        }
         if let error = control.lastError {
             return (
                 String(
@@ -262,16 +272,16 @@ private struct QuickActionTileView: View {
     private var contentVerticalPadding: CGFloat { isCompact ? 3 : 5 }
 
     var body: some View {
-        Button(action: onActivate) {
-            // `.plain` sizes its hit region to the label's drawn content, so a
-            // Spacer-heavy square would only react on the icon and text. Fill
-            // the proposed square and declare a rectangle shape so the whole
-            // tile is clickable and right-clickable.
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+        Group {
+            if presentation.action == .phoneCapture {
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityHidden(true)
+                    .overlay { CaptureTileButton(title: presentation.title) }
+            } else {
+                actionButton
+            }
         }
-        .buttonStyle(.plain)
         .aspectRatio(1, contentMode: .fit)
         .background { tileBackground }
         .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
@@ -319,6 +329,19 @@ private struct QuickActionTileView: View {
                 }
             }
         }
+    }
+
+    private var actionButton: some View {
+        Button(action: onActivate) {
+            // `.plain` sizes its hit region to the label's drawn content, so a
+            // Spacer-heavy square would only react on the icon and text. Fill
+            // the proposed square and declare a rectangle shape so the whole
+            // tile is clickable and right-clickable.
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var content: some View {
@@ -442,6 +465,11 @@ extension QuickActionID {
         case .appearanceMode: .indigo
         case .nightShift: .orange
         case .lockScreen: .teal
+        case .phoneCapture: .blue
+        case .cleanScreen: .teal
+        case .cleanKeyboard: .indigo
+        case .dockMinimize: .orange
+        case .keyDisplay: .purple
         case .screenSaver: .purple
         }
     }

@@ -38,7 +38,7 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testSettingsViewDimensionsAndSections() {
-        XCTAssertEqual(SettingsView.Section.allCases.count, 13)
+        XCTAssertEqual(SettingsView.Section.allCases.count, 14)
         XCTAssertEqual(SettingsView.sidebarWidth, 196)
         XCTAssertEqual(SettingsView.width, 940)
         XCTAssertEqual(SettingsView.height, 650)

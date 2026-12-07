@@ -3885,6 +3885,44 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "general",
+      "defaultValue" : {
+        "backgroundColor" : {
+          "alpha" : 0.94,
+          "blue" : 0.1,
+          "green" : 0.08,
+          "red" : 0.08
+        },
+        "corner" : "left",
+        "duration" : 1.5,
+        "fontSize" : 22,
+        "mode" : "modified",
+        "showsMouse" : false,
+        "textColor" : {
+          "alpha" : 1,
+          "blue" : 1,
+          "green" : 1,
+          "red" : 1
+        }
+      },
+      "description" : "保存显示模式、颜色、字号、位置、停留时长和鼠标提示设置。监听状态随应用会话结束。",
+      "id" : "keyDisplay.configuration",
+      "storageKey" : "keyDisplayConfiguration",
+      "title" : "按键显示",
+      "type" : "object",
+      "uiPath" : "设置 › 系统与设备 › 按键显示"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : true,
         "externalRead" : true,
         "externalWrite" : false,

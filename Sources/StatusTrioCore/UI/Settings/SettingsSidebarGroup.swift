@@ -40,6 +40,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
                 .page(.bluetooth),
                 .page(.audio),
                 .page(.brightness),
+                .page(.keyDisplay),
                 .page(.keepAwake),
             ]
         case .monitoringAndData:
@@ -54,7 +55,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
         switch section {
         case .appIcon, .menuBarInstances:
             return .iconAndMenuBar
-        case .battery, .network, .bluetooth, .audio, .brightness, .keepAwake:
+        case .battery, .network, .bluetooth, .audio, .brightness, .keyDisplay, .keepAwake:
             return .systemAndDevices
         case .monitor, .collection:
             return .monitoringAndData

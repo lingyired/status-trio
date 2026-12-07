@@ -148,6 +148,13 @@ final class StatusMenuBuilderTests: XCTestCase {
             ]
         )
         XCTAssertEqual(
+            StatusBarController.inputMonitoringSettingsURLs.map(\.absoluteString),
+            [
+                "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ListenEvent",
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+            ]
+        )
+        XCTAssertEqual(
             StatusBarController.batterySettingsURLs.map(\.absoluteString),
             [
                 "x-apple.systempreferences:com.apple.Battery-Settings.extension",

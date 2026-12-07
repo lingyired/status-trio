@@ -78,6 +78,7 @@ struct SettingsView: View {
         case bluetooth
         case audio
         case brightness
+        case keyDisplay
         case monitor
         case collection
         case popover
@@ -101,6 +102,7 @@ struct SettingsView: View {
             case .bluetooth: return .bluetoothRune
             case .audio:   return .symbol("speaker.wave.3.fill")
             case .brightness: return .symbol(SymbolFallback.name("sun.max.fill", "sun.max"))
+            case .keyDisplay: return .symbol("command")
             case .monitor: return .symbol(SymbolFallback.name("gauge.with.dots.needle.bottom.50percent", "gauge"))
             case .collection: return .symbol(SymbolFallback.name("slider.horizontal.3", "gauge"))
             case .popover: return .symbol("list.bullet.rectangle")
@@ -121,6 +123,7 @@ struct SettingsView: View {
             case .bluetooth: return .blue
             case .audio:   return .cyan
             case .brightness: return .orange
+            case .keyDisplay: return .purple
             case .monitor: return .teal
             case .collection: return .teal
             case .popover: return .purple
@@ -140,6 +143,7 @@ struct SettingsView: View {
             case .bluetooth: return localization.string(.settingsTabBluetooth)
             case .audio:   return localization.string(.settingsTabAudio)
             case .brightness: return localization.string(.settingsTabBrightness)
+            case .keyDisplay: return localization.string(.keyDisplayTitle)
             case .monitor: return localization.string(.settingsTabMonitor)
             case .collection: return localization.string(.settingsTabCollection)
             case .popover: return localization.string(.settingsTabPanel)
@@ -544,6 +548,8 @@ struct SettingsView: View {
             )
         case .brightness:
             BrightnessSectionView(store: store, statusStore: statusStore)
+        case .keyDisplay:
+            KeyDisplaySectionView(store: store)
         case .monitor:
             HardwareMonitorSectionView(store: store)
         case .collection:

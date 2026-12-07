@@ -117,6 +117,24 @@ final class QuickActionsConfigurationTests: XCTestCase {
         )
     }
 
+    func testExistingOrderListsPersonalActionsUncheckedAndPersistsUserSelection() throws {
+        let suite = makeSuite()
+        let existing: [QuickActionID] = [.nightShift, .lowPowerMode]
+        let personal: [QuickActionID] = [.phoneCapture, .cleanScreen, .cleanKeyboard, .dockMinimize, .keyDisplay]
+        suite.defaults.set(existing.map(\.rawValue), forKey: SettingsStore.quickActionOrderDefaultsKey)
+        suite.defaults.set(existing.map(\.rawValue), forKey: SettingsStore.quickActionIDsDefaultsKey)
+        let store = SettingsStore(defaults: suite.defaults)
+
+        XCTAssertEqual(store.quickActionIDs, existing)
+        XCTAssertEqual(Array(store.quickActionOrder.suffix(personal.count)), personal)
+        for action in personal { store.setQuickAction(action, enabled: true) }
+
+        let cameraIndex = try XCTUnwrap(store.quickActionOrder.firstIndex(of: .phoneCapture))
+        store.moveQuickActions(fromOffsets: IndexSet(integer: cameraIndex), toOffset: 0)
+        let reloaded = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(reloaded.quickActionIDs, [.phoneCapture] + existing + Array(personal.dropFirst()))
+    }
+
     func testMigrationHonoursLegacyVisibilitySwitches() {
         let suite = makeSuite()
         suite.defaults.set(false, forKey: SettingsStore.showsKeepScreenButtonDefaultsKey)
@@ -225,7 +243,8 @@ final class QuickActionsConfigurationTests: XCTestCase {
             store.quickActionOrder,
             [
                 .keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode,
-                .highPowerMode, .appearanceMode, .nightShift, .lockScreen, .screenSaver
+                .highPowerMode, .appearanceMode, .nightShift, .lockScreen, .screenSaver,
+                .phoneCapture, .cleanScreen, .cleanKeyboard, .dockMinimize, .keyDisplay
             ]
         )
         XCTAssertEqual(
