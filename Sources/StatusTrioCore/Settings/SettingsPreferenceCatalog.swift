@@ -6,6 +6,9 @@ import Foundation
 /// Helper opt-in, consent, telemetry, onboarding, shortcuts, development/test
 /// state, migration inputs and device identities are not portable. Language
 /// belongs to Localization and is handled by the transfer document/session.
+/// `enablesChargeToFullCancel` is deliberately device-local too: enabling it
+/// writes a system charge limit on cancel, so it keeps the confirmation the
+/// Settings switch exists for instead of arriving through an import.
 @MainActor
 enum SettingsPreferenceCatalog {
     private typealias Value = SettingsTransferValue

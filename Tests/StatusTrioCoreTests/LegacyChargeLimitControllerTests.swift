@@ -334,8 +334,33 @@ final class LegacyChargeLimitControllerTests: XCTestCase {
         XCTAssertEqual(client.setLimitCalls.count, baseline + 2)
     }
 
-    func testBatteryEventOnBatteryPowerNeverWrites() async {
+    func testFailedReapplyReportsFailureAndRetriesTheNextEvent() async {
         let client = FakeLegacyClient()
+        let controller = makeController(client: client)
+        await controller.refresh()
+        _ = await controller.setLimit(80)
+        await controller.handleBattery(level: 50, isOnAC: true) // AC plug-in reconcile
+        let baseline = client.setLimitCalls.count
+
+        client.setLimitResult = .success(LegacyChargeLimitWriteOutcome(
+            succeeded: false,
+            verified: false,
+            observedLimit: nil,
+            error: .verificationFailed
+        ))
+        await controller.handleBattery(level: 85, isOnAC: true)
+        XCTAssertEqual(controller.status, .failed, "A failed inhibit must not keep showing 'holding'")
+        XCTAssertEqual(client.setLimitCalls.count, baseline + 1)
+
+        // Forgetting the last decision lets the next battery event retry the
+        // gate instead of assuming the battery is already inhibited.
+        client.setLimitResult = .success(.success)
+        await controller.handleBattery(level: 85, isOnAC: true)
+        XCTAssertEqual(client.setLimitCalls.count, baseline + 2)
+        XCTAssertEqual(controller.status, .holding(at: 80))
+    }
+
+    func testBatteryEventOnBatteryPowerNeverWrites() async {        let client = FakeLegacyClient()
         let controller = makeController(client: client)
         await controller.refresh()
         _ = await controller.setLimit(80)

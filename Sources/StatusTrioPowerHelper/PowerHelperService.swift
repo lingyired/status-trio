@@ -29,9 +29,6 @@ final class PowerHelperService: NSObject, PowerHelperCombinedXPCProtocol {
         lowPowerMode.readProtocolVersion(withReply: reply)
     }
 
-    // The merged conflict left a broken declaration here; restored to a method.
-    // (see readHighPowerModeSupport below)
-
     func readHighPowerModeSupport(withReply reply: @escaping (Bool, String?) -> Void) {
         lowPowerMode.readHighPowerModeSupport(withReply: reply)
     }
@@ -106,6 +103,7 @@ final class PowerHelperService: NSObject, PowerHelperCombinedXPCProtocol {
         legacy.verifyLegacyChargeLimit(limit, withReply: reply)
     }
 }
+
 /// Per-connection legacy proxy.
 ///
 /// NSXPC exports one object per connection, so the daemon can assign each

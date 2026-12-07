@@ -498,9 +498,16 @@ final class LegacyChargeLimitController: ObservableObject {
                 status = .holding(at: limit)
             } else if outcome.error == .ownershipConflict {
                 status = .externalChange
+            } else {
+                // The gate was not rewritten. Forgetting the last decision lets
+                // the next battery event retry instead of keeping the UI on
+                // "holding" while the battery may charge freely.
+                status = .failed
+                lastAppliedAllowsCharging = nil
             }
         } catch {
             status = .failed
+            lastAppliedAllowsCharging = nil
         }
     }
 
