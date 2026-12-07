@@ -279,6 +279,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareDetailUpload = "hardware.detail.upload"
     case hardwareDetailTopAppsTitle = "hardware.detail.topApps.title"
     case hardwareDetailTopAppsMemoryTitle = "hardware.detail.topApps.memoryTitle"
+    case hardwareDetailTopAppsMemoryPhysical = "hardware.detail.topApps.memoryPhysical"
+    case hardwareDetailTopAppsMemoryResident = "hardware.detail.topApps.memoryResident"
     case hardwareDetailTopAppsCollecting = "hardware.detail.topApps.collecting"
     case hardwareDetailTopAppsEmpty = "hardware.detail.topApps.empty"
     case hardwareDetailTopAppsUnsupported = "hardware.detail.topApps.unsupported"

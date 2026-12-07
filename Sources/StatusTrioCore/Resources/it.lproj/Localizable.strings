@@ -1446,7 +1446,9 @@
 "hardware.detail.download" = "Download";
 "hardware.detail.upload" = "Upload";
 "hardware.detail.topApps.title" = "App principali";
-"hardware.detail.topApps.memoryTitle" = "App per memoria (RSS)";
+"hardware.detail.topApps.memoryTitle" = "App per memoria";
+"hardware.detail.topApps.memoryPhysical" = "Fisica";
+"hardware.detail.topApps.memoryResident" = "Residente";
 "hardware.detail.topApps.collecting" = "Raccolta…";
 "hardware.detail.topApps.empty" = "Nessuna app attiva";
 "hardware.detail.topApps.unsupported" = "Non supportato";

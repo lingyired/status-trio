@@ -1446,7 +1446,9 @@
 "hardware.detail.download" = "التنزيل";
 "hardware.detail.upload" = "الرفع";
 "hardware.detail.topApps.title" = "التطبيقات الأكثر استخدامًا";
-"hardware.detail.topApps.memoryTitle" = "التطبيقات حسب الذاكرة (RSS)";
+"hardware.detail.topApps.memoryTitle" = "التطبيقات حسب الذاكرة";
+"hardware.detail.topApps.memoryPhysical" = "فعلي";
+"hardware.detail.topApps.memoryResident" = "مقيم";
 "hardware.detail.topApps.collecting" = "جارٍ الجمع…";
 "hardware.detail.topApps.empty" = "لا توجد تطبيقات نشطة";
 "hardware.detail.topApps.unsupported" = "غير مدعوم";

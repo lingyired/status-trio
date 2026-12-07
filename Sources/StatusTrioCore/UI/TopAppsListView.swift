@@ -105,6 +105,8 @@ struct TopAppsListView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if metric == .network {
                         networkHeader
+                    } else if metric == .memory {
+                        memoryHeader
                     }
                     ForEach(displayRows) { row in
                         rowView(row)
@@ -151,6 +153,8 @@ struct TopAppsListView: View {
                     Spacer(minLength: 6)
                     if metric == .network {
                         networkColumns(row)
+                    } else if metric == .memory {
+                        memoryColumns(row)
                     } else {
                         Text(valueText(row.value))
                             .font(.caption)
@@ -227,6 +231,45 @@ struct TopAppsListView: View {
     }
 
     private var networkColumnWidth: CGFloat { 68 }
+
+    /// The memory list has two measurements per row: physical footprint (the
+    /// Activity Monitor "Memory" / top MEM figure) and resident size (RSS).
+    private var memoryColumnWidth: CGFloat { 68 }
+
+    /// Column labels for the two memory measurements, aligned with the values
+    /// below them.
+    private var memoryHeader: some View {
+        HStack(spacing: 8) {
+            Color.clear.frame(width: 16, height: 10)
+            Spacer(minLength: 0)
+            Text(localization.string(.hardwareDetailTopAppsMemoryPhysical))
+                .frame(width: memoryColumnWidth, alignment: .trailing)
+            Text(localization.string(.hardwareDetailTopAppsMemoryResident))
+                .frame(width: memoryColumnWidth, alignment: .trailing)
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
+
+    private func memoryColumns(_ row: TopAppRow) -> some View {
+        let physical = HardwareDetailFormat.memoryBytes(row.value)
+        let resident = row.secondaryValue.map { HardwareDetailFormat.memoryBytes($0) }
+            ?? HardwareDetailFormat.dash
+        return HStack(spacing: 8) {
+            Text(physical)
+                .frame(width: memoryColumnWidth, alignment: .trailing)
+                .accessibilityLabel("\(localization.string(.hardwareDetailTopAppsMemoryPhysical)) \(physical)")
+            Text(resident)
+                .frame(width: memoryColumnWidth, alignment: .trailing)
+                .accessibilityLabel("\(localization.string(.hardwareDetailTopAppsMemoryResident)) \(resident)")
+        }
+        .font(.caption)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
 
     /// Matches Stats' process list: download and upload are two side-by-side
     /// columns, not two stacked lines per application.

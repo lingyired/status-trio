@@ -31,8 +31,9 @@ final class TopAppsObservable: ObservableObject {
     }
 }
 
-/// Owns the on-demand top-app sampling session. `top` is expensive, so the
-/// default cadence is 2 s for CPU/GPU/network and 6 s for memory.
+/// Owns the on-demand top-app sampling session. The full-table readers are
+/// costlier than the cumulative counters, so the default cadence is 2 s for
+/// CPU/GPU/network and 6 s for memory.
 @MainActor
 final class TopAppsService {
     let observable = TopAppsObservable()
@@ -42,7 +43,8 @@ final class TopAppsService {
     private let automaticScheduling: Bool
     private let sleepFor: @Sendable (Duration) async throws -> Void
     private let clock: @Sendable () -> UInt64
-    /// `top` costs far more than the syscall readers, so memory polls less often.
+    /// Memory resolves every process (ps plus one libproc pass per process), so
+    /// it polls less often even though one tick is only tens of milliseconds.
     private let intervalSeconds: @Sendable (TopAppMetric) -> Double
 
     private(set) var demand: TopAppMetric?
@@ -348,7 +350,9 @@ final class TopAppsService {
             } else {
                 result.append(TopAppRow(id: old.id, name: old.name,
                                         applicationPath: old.applicationPath,
-                                        value: 0, upload: old.upload == nil ? nil : 0))
+                                        value: 0,
+                                        upload: old.upload == nil ? nil : 0,
+                                        secondaryValue: old.secondaryValue == nil ? nil : 0))
             }
         }
         for row in incoming where byID[row.id] != nil {
