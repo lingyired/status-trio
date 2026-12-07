@@ -489,17 +489,6 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         renderedLines.contains { !$0.line.isEmpty }
     }
 
-    /// Upload/download-only instances put each leading icon next to its reading
-    /// instead of the shared icon column. Mixed metric rows keep the regular
-    /// layout.
-    var usesCompactNetworkLayout: Bool {
-        let lines = renderedLines.filter { !$0.line.isEmpty || $0.line.leadingIcon != nil }
-        return !lines.isEmpty && lines.allSatisfy { _, line in
-            guard line.elements.count == 1, case let .metric(metric)? = line.elements.first?.content else { return false }
-            return metric == .networkUpload || metric == .networkDownload
-        }
-    }
-
     var allMetrics: Set<MenuBarMetricID> {
         Set(renderedLines.flatMap { $0.line.metrics })
     }

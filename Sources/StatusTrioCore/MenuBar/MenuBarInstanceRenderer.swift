@@ -40,7 +40,6 @@ private enum MenuBarInkLayer {
 enum MenuBarInstanceRenderer {
     static let columnGap: CGFloat = 3
     static let elementIconGap: CGFloat = 2
-    private static let networkIconGap: CGFloat = 1
 
     struct LineStyle: Equatable {
         var font: NSFont
@@ -67,7 +66,6 @@ enum MenuBarInstanceRenderer {
 
     static func measure(_ input: MenuBarRenderInput, appearance: NSAppearance) -> MenuBarInstanceMeasurement {
         let instance = input.instance
-        let usesCompactLayout = instance.usesCompactNetworkLayout
         let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
         let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
         var lineWidths: [Double] = []
@@ -96,13 +94,12 @@ enum MenuBarInstanceRenderer {
             let elementsWidth = elementWidths(
                 line: line, style: style, fonts: fonts, readings: input.readings
             ).reduce(0, +)
-            let iconWidth = usesCompactLayout ? networkIconWidth(for: line) : 0
-            lineWidths.append(Double(elementsWidth + iconWidth))
+            lineWidths.append(Double(elementsWidth))
             let textHeight = fonts.map(height(of:)).max() ?? style.height
             lineHeights.append(Double(max(max(style.height, textHeight), iconHeight)))
         }
 
-        let columnWidth = usesCompactLayout ? 0 : leadingColumnWidth(for: lines)
+        let columnWidth = leadingColumnWidth(for: lines)
         let contentWidth = (lineWidths.max() ?? 0).cgFloat + columnWidth
         // `outerMargin` is no longer exposed in the editor: at render time it
         // only widened the item asymmetrically instead of separating it from
@@ -111,10 +108,8 @@ enum MenuBarInstanceRenderer {
         let naturalWidth = contentWidth + CGFloat(instance.innerPadding * 2)
         let minimumWidth = instance.minimumWidth.map { CGFloat($0) } ?? 0
         // A configured width is a lower bound: longer readings grow the item
-        // instead of being clipped. Compact network rows also round up, as the
-        // tight icon gap would otherwise leave a fractional pixel edge.
-        let boundedWidth = max(naturalWidth, minimumWidth)
-        let totalWidth = usesCompactLayout ? ceil(boundedWidth) : boundedWidth
+        // instead of being clipped.
+        let totalWidth = max(naturalWidth, minimumWidth)
         let totalHeight = max(1, lineHeights.reduce(0, +))
         return MenuBarInstanceMeasurement(
             lineWidths: lineWidths,
@@ -123,10 +118,6 @@ enum MenuBarInstanceRenderer {
             lineHeights: lineHeights,
             totalHeight: Double(totalHeight)
         )
-    }
-
-    private static func networkIconWidth(for line: MenuBarLine) -> CGFloat {
-        line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize) + networkIconGap
     }
 
     private static func leadingColumnWidth(for lines: [MenuBarLine?]) -> CGFloat {
@@ -286,7 +277,6 @@ enum MenuBarInstanceRenderer {
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0 else { return nil }
         let instance = input.instance
-        let usesCompactLayout = instance.usesCompactNetworkLayout
         let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
         let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
 
@@ -297,7 +287,7 @@ enum MenuBarInstanceRenderer {
         appearance.performAsCurrentDrawingAppearance {
             guard let context = NSGraphicsContext.current else { return }
             context.imageInterpolation = .high
-            let columnWidth = usesCompactLayout ? 0 : leadingColumnWidth(for: lines)
+            let columnWidth = leadingColumnWidth(for: lines)
             let inner = CGFloat(instance.innerPadding)
             let contentWidth = size.width - inner * 2 - columnWidth
             var y = size.height
@@ -313,11 +303,8 @@ enum MenuBarInstanceRenderer {
                 let rowHeight = max(max(style.height, textHeight), iconSize)
                 y -= rowHeight
 
-                let rowWidth = usesCompactLayout ? CGFloat(measurement.lineWidths[index]) : contentWidth
-                let rowX = usesCompactLayout
-                    ? inner + alignedOffset(line.alignment, available: contentWidth, occupied: rowWidth)
-                    : inner
-                let iconColumn = usesCompactLayout ? networkIconWidth(for: line) : columnWidth
+                let rowX = inner
+                let iconColumn = columnWidth
 
                 if let leading = line.leadingIcon {
                     let rect = NSRect(
@@ -336,7 +323,7 @@ enum MenuBarInstanceRenderer {
                 let lineRect = NSRect(
                     x: rowX + iconColumn,
                     y: y,
-                    width: usesCompactLayout ? max(0, rowWidth - iconColumn) : contentWidth,
+                    width: contentWidth,
                     height: rowHeight
                 )
                 if draw(line: line, in: lineRect, style: style, fonts: fonts,
