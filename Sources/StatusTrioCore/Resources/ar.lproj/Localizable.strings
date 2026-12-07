@@ -1627,7 +1627,7 @@
 "menubar.editor.dragRemove" = "Drag here to remove";
 "menubar.editor.removeSelected" = "Remove selected element";
 "menubar.editor.name" = "Name";
-"menubar.editor.minimumWidth" = "Minimum width";
+"menubar.editor.minimumWidth" = "الحد الأدنى للعرض";
 "menubar.editor.minimumWidthHint" = "تؤدي القيم الأطول إلى توسيع العنصر. اضبط حدًا أدنى للعرض لمنع شريط القوائم من التغير المستمر.";
 "menubar.editor.iconType" = "Icon type";
 "menubar.editor.iconSymbol" = "SF Symbol name";

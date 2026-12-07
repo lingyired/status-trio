@@ -1627,7 +1627,7 @@
 "menubar.editor.dragRemove" = "Drag here to remove";
 "menubar.editor.removeSelected" = "Remove selected element";
 "menubar.editor.name" = "Name";
-"menubar.editor.minimumWidth" = "Minimum width";
+"menubar.editor.minimumWidth" = "최소 너비";
 "menubar.editor.minimumWidthHint" = "수치가 길어지면 항목이 넓어집니다. 메뉴 막대가 자주 늘었다 줄었다 하지 않도록 최소 너비를 설정하세요.";
 "menubar.editor.iconType" = "Icon type";
 "menubar.editor.iconSymbol" = "SF Symbol name";

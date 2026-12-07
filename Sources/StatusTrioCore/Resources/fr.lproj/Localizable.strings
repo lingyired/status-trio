@@ -1627,7 +1627,7 @@
 "menubar.editor.dragRemove" = "Drag here to remove";
 "menubar.editor.removeSelected" = "Remove selected element";
 "menubar.editor.name" = "Name";
-"menubar.editor.minimumWidth" = "Minimum width";
+"menubar.editor.minimumWidth" = "Largeur minimale";
 "menubar.editor.minimumWidthHint" = "Une valeur longue élargit l'élément. Définissez une largeur minimale pour éviter que la barre des menus ne change sans cesse de taille.";
 "menubar.editor.iconType" = "Icon type";
 "menubar.editor.iconSymbol" = "SF Symbol name";
