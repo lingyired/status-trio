@@ -41,7 +41,6 @@ enum MenuBarInstanceRenderer {
     static let columnGap: CGFloat = 3
     static let elementIconGap: CGFloat = 2
     private static let networkIconGap: CGFloat = 1
-    private static let networkBorderInset: CGFloat = 3
 
     struct LineStyle: Equatable {
         var font: NSFont
@@ -68,7 +67,7 @@ enum MenuBarInstanceRenderer {
 
     static func measure(_ input: MenuBarRenderInput, appearance: NSAppearance) -> MenuBarInstanceMeasurement {
         let instance = input.instance
-        let usesNetworkBadge = instance.usesNetworkSpeedBadge
+        let usesCompactLayout = instance.usesCompactNetworkLayout
         let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
         let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
         var lineWidths: [Double] = []
@@ -97,22 +96,25 @@ enum MenuBarInstanceRenderer {
             let elementsWidth = elementWidths(
                 line: line, style: style, fonts: fonts, readings: input.readings
             ).reduce(0, +)
-            let iconWidth = usesNetworkBadge ? networkIconWidth(for: line) : 0
+            let iconWidth = usesCompactLayout ? networkIconWidth(for: line) : 0
             lineWidths.append(Double(elementsWidth + iconWidth))
             let textHeight = fonts.map(height(of:)).max() ?? style.height
             lineHeights.append(Double(max(max(style.height, textHeight), iconHeight)))
         }
 
-        let columnWidth = usesNetworkBadge ? 0 : leadingColumnWidth(for: lines)
+        let columnWidth = usesCompactLayout ? 0 : leadingColumnWidth(for: lines)
         let contentWidth = (lineWidths.max() ?? 0).cgFloat + columnWidth
         // `outerMargin` is no longer exposed in the editor: at render time it
         // only widened the item asymmetrically instead of separating it from
         // neighbouring status items. Keep the stored field for compatibility,
         // but do not let it inflate the measured width.
-        let naturalWidth = contentWidth + 2 * innerPadding(for: instance, usesNetworkBadge: usesNetworkBadge)
-        let totalWidth = usesNetworkBadge
-            ? ceil(max(naturalWidth, CGFloat(instance.minimumWidth ?? 0)))
-            : instance.minimumWidth.map { CGFloat($0) } ?? naturalWidth
+        let naturalWidth = contentWidth + CGFloat(instance.innerPadding * 2)
+        let minimumWidth = instance.minimumWidth.map { CGFloat($0) } ?? 0
+        // A configured width is a lower bound: longer readings grow the item
+        // instead of being clipped. Compact network rows also round up, as the
+        // tight icon gap would otherwise leave a fractional pixel edge.
+        let boundedWidth = max(naturalWidth, minimumWidth)
+        let totalWidth = usesCompactLayout ? ceil(boundedWidth) : boundedWidth
         let totalHeight = max(1, lineHeights.reduce(0, +))
         return MenuBarInstanceMeasurement(
             lineWidths: lineWidths,
@@ -130,10 +132,6 @@ enum MenuBarInstanceRenderer {
     private static func leadingColumnWidth(for lines: [MenuBarLine?]) -> CGFloat {
         guard let largestIcon = lines.compactMap({ $0?.leadingIcon == nil ? nil : $0?.leadingIconSize }).max() else { return 0 }
         return CGFloat(max(8, largestIcon)) + columnGap
-    }
-
-    private static func innerPadding(for instance: MenuBarInstance, usesNetworkBadge: Bool) -> CGFloat {
-        max(CGFloat(instance.innerPadding), usesNetworkBadge ? networkBorderInset : 0)
     }
 
     private static func alignedOffset(_ alignment: LineAlignment, available: CGFloat, occupied: CGFloat) -> CGFloat {
@@ -288,7 +286,7 @@ enum MenuBarInstanceRenderer {
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0 else { return nil }
         let instance = input.instance
-        let usesNetworkBadge = instance.usesNetworkSpeedBadge
+        let usesCompactLayout = instance.usesCompactNetworkLayout
         let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
         let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
 
@@ -299,20 +297,9 @@ enum MenuBarInstanceRenderer {
         appearance.performAsCurrentDrawingAppearance {
             guard let context = NSGraphicsContext.current else { return }
             context.imageInterpolation = .high
-            let columnWidth = usesNetworkBadge ? 0 : leadingColumnWidth(for: lines)
-            let inner = innerPadding(for: instance, usesNetworkBadge: usesNetworkBadge)
+            let columnWidth = usesCompactLayout ? 0 : leadingColumnWidth(for: lines)
+            let inner = CGFloat(instance.innerPadding)
             let contentWidth = size.width - inner * 2 - columnWidth
-            if usesNetworkBadge, instance.showsNetworkBorder, layer.includes(isSystem: true),
-               measurement.lineHeights.contains(where: { $0 > 0 }) {
-                let outline = NSBezierPath(
-                    roundedRect: NSRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 1),
-                    xRadius: 4, yRadius: 4
-                )
-                NSColor.labelColor.withAlphaComponent(0.38).setStroke()
-                outline.lineWidth = 1
-                outline.stroke()
-                didDraw = true
-            }
             var y = size.height
             for (index, line) in lines.enumerated() {
                 guard let line else { continue }
@@ -326,11 +313,11 @@ enum MenuBarInstanceRenderer {
                 let rowHeight = max(max(style.height, textHeight), iconSize)
                 y -= rowHeight
 
-                let rowWidth = usesNetworkBadge ? CGFloat(measurement.lineWidths[index]) : contentWidth
-                let rowX = usesNetworkBadge
+                let rowWidth = usesCompactLayout ? CGFloat(measurement.lineWidths[index]) : contentWidth
+                let rowX = usesCompactLayout
                     ? inner + alignedOffset(line.alignment, available: contentWidth, occupied: rowWidth)
                     : inner
-                let iconColumn = usesNetworkBadge ? networkIconWidth(for: line) : columnWidth
+                let iconColumn = usesCompactLayout ? networkIconWidth(for: line) : columnWidth
 
                 if let leading = line.leadingIcon {
                     let rect = NSRect(
@@ -349,7 +336,7 @@ enum MenuBarInstanceRenderer {
                 let lineRect = NSRect(
                     x: rowX + iconColumn,
                     y: y,
-                    width: usesNetworkBadge ? max(0, rowWidth - iconColumn) : contentWidth,
+                    width: usesCompactLayout ? max(0, rowWidth - iconColumn) : contentWidth,
                     height: rowHeight
                 )
                 if draw(line: line, in: lineRect, style: style, fonts: fonts,

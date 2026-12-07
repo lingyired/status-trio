@@ -222,11 +222,6 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         persist()
     }
 
-    func setShowsNetworkBorder(_ showsBorder: Bool) {
-        instance.showsNetworkBorder = showsBorder
-        persist()
-    }
-
     func setPadding(inner: Double, outer: Double) {
         instance.innerPadding = min(24, max(0, inner))
         instance.outerMargin = min(24, max(0, outer))

@@ -7,12 +7,10 @@ import Foundation
 enum NetworkSpeedFormatter {
     /// "12.3 MB/s" style; "—" for an undisplayable (non-finite) value.
     static func display(bytesPerSecond: Double,
-                        style: SpeedUnitStyle = .standard,
-                        showsBytesBelowKilobyte: Bool = false) -> String {
+                        style: SpeedUnitStyle = .standard) -> String {
         guard bytesPerSecond.isFinite else { return "—" }
         return ByteRateFormatter.text(bytesPerSecond: Swift.max(0, bytesPerSecond),
-                                      style: style,
-                                      showsBytesBelowKilobyte: showsBytesBelowKilobyte) ?? "—"
+                                      style: style) ?? "—"
     }
 
     /// Minimal glyph for the tight ring top gap: "12.5M" / "456K". Returns an

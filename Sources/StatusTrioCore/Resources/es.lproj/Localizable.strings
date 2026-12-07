@@ -1533,8 +1533,6 @@
 "menubar.editor.customIcon" = "Custom Icon";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
-"menubar.editor.fixedWidth" = "Fixed width";
-"menubar.editor.showNetworkBorder" = "Mostrar borde";
 "menubar.editor.iconSize" = "Icon size";
 "menubar.editor.iconColor" = "Icon color";
 "menubar.editor.matchTextColor" = "Match text color";
@@ -1630,6 +1628,7 @@
 "menubar.editor.removeSelected" = "Remove selected element";
 "menubar.editor.name" = "Name";
 "menubar.editor.minimumWidth" = "Minimum width";
+"menubar.editor.minimumWidthHint" = "Los valores largos ensanchan el elemento. Define un ancho mínimo para que la barra de menús no cambie de tamaño constantemente.";
 "menubar.editor.iconType" = "Icon type";
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";

@@ -57,7 +57,8 @@ final class MenuBarMetricRegistryTests: XCTestCase {
         XCTAssertEqual(MenuBarMetricRegistry.format(24, for: .networkDownload, style: .minimal), "24B")
         XCTAssertEqual(MenuBarMetricRegistry.format(999.8, for: .networkDownload), "1 KB/s")
         XCTAssertEqual(MenuBarMetricRegistry.format(1_000, for: .networkDownload), "1 KB/s")
-        XCTAssertEqual(MenuBarMetricRegistry.format(24, for: .diskReadSpeed), "0 KB/s")
+        XCTAssertEqual(MenuBarMetricRegistry.format(24, for: .diskReadSpeed), "24 B/s")
+        XCTAssertEqual(MenuBarMetricRegistry.format(0, for: .diskWriteSpeed), "0 B/s")
     }
 
     func testHardwareMetricIDMapping() {

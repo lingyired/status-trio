@@ -214,19 +214,20 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(measurement.totalWidth, 220)
     }
 
-    func testFixedWidthDoesNotGrowWithContent() {
+    func testMinimumWidthIsALowerBoundNotAClip() {
         var instance = MenuBarInstance(
-            top: MenuBarLine(segments: [.text("1234567890123456789012345678901234567890")])
+            top: MenuBarLine(segments: [.text(String(repeating: "8", count: 80))])
         )
         instance.minimumWidth = 220
         let measurement = MenuBarInstanceRenderer.measure(
             MenuBarRenderInput(instance: instance, readings: [:]),
             appearance: appearance
         )
-        XCTAssertEqual(measurement.totalWidth, 220, accuracy: 0.001)
+        XCTAssertGreaterThan(measurement.totalWidth, 220)
+        XCTAssertEqual(measurement.totalWidth, measurement.contentWidth, accuracy: 0.001)
     }
 
-    func testNetworkBadgeKeepsArrowTightAndExpandsPastConfiguredWidth() throws {
+    func testCompactNetworkLayoutKeepsArrowTightAndGrowsPastMinimumWidth() throws {
         let top = MenuBarLine(
             elements: [MenuBarElement(content: .metric(.networkUpload))],
             leadingIcon: MenuBarIconSpec(source: .character("↑")), leadingIconSize: 8,
@@ -256,17 +257,7 @@ final class MenuBarInstanceRendererTests: XCTestCase {
 
         let layers = MenuBarInstanceRenderer.renderLayers(input, appearance: appearance, scale: 2)
         let image = try XCTUnwrap(layers.system)
-        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation)))
-        XCTAssertGreaterThan(bitmap.colorAt(x: 0, y: bitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 0.1)
-        XCTAssertGreaterThan(bitmap.colorAt(x: bitmap.pixelsWide - 1, y: bitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 0.1)
-
-        input.instance.showsNetworkBorder = false
-        XCTAssertEqual(MenuBarInstanceRenderer.measure(input, appearance: appearance), measurement)
-        let borderless = MenuBarInstanceRenderer.renderLayers(input, appearance: appearance, scale: 2)
-        let borderlessImage = try XCTUnwrap(borderless.system)
-        let borderlessBitmap = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(borderlessImage.tiffRepresentation)))
-        XCTAssertEqual(borderlessBitmap.colorAt(x: 0, y: borderlessBitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 0)
-        XCTAssertTrue(hasVisiblePixels(borderlessImage))
+        XCTAssertTrue(hasVisiblePixels(image))
     }
 
     func testLeadingIconSizeGrowsTheRow() {

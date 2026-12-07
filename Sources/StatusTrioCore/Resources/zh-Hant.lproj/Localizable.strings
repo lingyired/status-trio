@@ -1533,8 +1533,6 @@
 "menubar.editor.customIcon" = "自訂圖示";
 "menubar.editor.chooseIcon" = "選擇圖示";
 "menubar.editor.searchIcons" = "搜尋圖示";
-"menubar.editor.fixedWidth" = "固定寬度";
-"menubar.editor.showNetworkBorder" = "顯示邊框";
 "menubar.editor.iconSize" = "圖示大小";
 "menubar.editor.iconColor" = "圖示顏色";
 "menubar.editor.matchTextColor" = "跟隨文字顏色";
@@ -1630,6 +1628,7 @@
 "menubar.editor.removeSelected" = "删除选中元素";
 "menubar.editor.name" = "名称";
 "menubar.editor.minimumWidth" = "最小宽度";
+"menubar.editor.minimumWidthHint" = "讀數變長時狀態項目會自動加寬。建議設定最小寬度，避免選單列頻繁變寬變窄。";
 "menubar.editor.iconType" = "图标类型";
 "menubar.editor.iconSymbol" = "SF Symbol 名称";
 "menubar.editor.iconEmoji" = "Emoji";

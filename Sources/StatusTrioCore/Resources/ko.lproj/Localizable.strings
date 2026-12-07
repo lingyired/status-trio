@@ -1533,8 +1533,6 @@
 "menubar.editor.customIcon" = "Custom Icon";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
-"menubar.editor.fixedWidth" = "Fixed width";
-"menubar.editor.showNetworkBorder" = "테두리 표시";
 "menubar.editor.iconSize" = "Icon size";
 "menubar.editor.iconColor" = "Icon color";
 "menubar.editor.matchTextColor" = "Match text color";
@@ -1630,6 +1628,7 @@
 "menubar.editor.removeSelected" = "Remove selected element";
 "menubar.editor.name" = "Name";
 "menubar.editor.minimumWidth" = "Minimum width";
+"menubar.editor.minimumWidthHint" = "수치가 길어지면 항목이 넓어집니다. 메뉴 막대가 자주 늘었다 줄었다 하지 않도록 최소 너비를 설정하세요.";
 "menubar.editor.iconType" = "Icon type";
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";

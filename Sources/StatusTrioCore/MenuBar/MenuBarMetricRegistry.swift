@@ -178,10 +178,9 @@ enum MenuBarMetricRegistry {
         case .batteryPower:
             if abs(value) < 0.05 { return "0.0 W" }
             return String(format: "%+.1f W", value)
-        case .diskReadSpeed, .diskWriteSpeed, .diskTotalSpeed:
+        case .diskReadSpeed, .diskWriteSpeed, .diskTotalSpeed,
+             .networkDownload, .networkUpload:
             return NetworkSpeedFormatter.display(bytesPerSecond: value, style: style)
-        case .networkDownload, .networkUpload:
-            return NetworkSpeedFormatter.display(bytesPerSecond: value, style: style, showsBytesBelowKilobyte: true)
         case .wifiConnectionStatus:
             return ""
         }

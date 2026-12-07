@@ -1533,8 +1533,6 @@
 "menubar.editor.customIcon" = "Custom Icon";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
-"menubar.editor.fixedWidth" = "Fixed width";
-"menubar.editor.showNetworkBorder" = "Показывать рамку";
 "menubar.editor.iconSize" = "Icon size";
 "menubar.editor.iconColor" = "Icon color";
 "menubar.editor.matchTextColor" = "Match text color";
@@ -1630,6 +1628,7 @@
 "menubar.editor.removeSelected" = "Remove selected element";
 "menubar.editor.name" = "Name";
 "menubar.editor.minimumWidth" = "Minimum width";
+"menubar.editor.minimumWidthHint" = "Длинные значения расширяют элемент. Задайте минимальную ширину, чтобы строка меню не меняла размер постоянно.";
 "menubar.editor.iconType" = "Icon type";
 "menubar.editor.iconSymbol" = "SF Symbol name";
 "menubar.editor.iconEmoji" = "Emoji";
