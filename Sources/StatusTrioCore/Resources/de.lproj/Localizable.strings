@@ -1337,9 +1337,14 @@
 "hardware.monitor.settings.group.speedUnit" = "Geschwindigkeitseinheiten";
 "hardware.monitor.settings.speedUnit" = "Einheit der Rate";
 "hardware.monitor.settings.speedUnit.description" = "Standard zeigt 12,5 MB/s, Kompakt zeigt 12,5M/s und Minimal zeigt 12,5M. Gilt für Panel-Übersicht und Menüleiste; der Symbolring bleibt minimal.";
-"hardware.monitor.speedUnit.standard" = "Standard";
-"hardware.monitor.speedUnit.compact" = "Kompakt";
-"hardware.monitor.speedUnit.minimal" = "Minimal";
+"hardware.monitor.speedUnit.standard" = "Standard (12,5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "Kompakt (12,5M/s)";
+"hardware.monitor.speedUnit.minimal" = "Minimal (12,5M)";
+"hardware.monitor.settings.group.temperatureUnit" = "Temperatureinheit";
+"hardware.monitor.settings.temperatureUnit" = "Temperaturanzeige";
+"hardware.monitor.settings.temperatureUnit.description" = "Kompakt zeigt 50°, Vollständig zeigt 50°C im Symbolring und im Menüleistentext. Detailseiten zeigen immer die vollständige Einheit.";
+"hardware.monitor.settings.temperatureUnit.compact" = "Kompakt (50°)";
+"hardware.monitor.settings.temperatureUnit.full" = "Vollständig (50°C)";
 "hardware.monitor.fan.average" = "Ø Lüfter";
 "hardware.monitor.fan.average.help" = "Durchschnitt der aktuell gemeldeten Lüfterdrehzahlen. Veraltete oder nicht lesbare Lüfter werden ausgeschlossen; ein lüfterloser Mac zeigt die Bezeichnung Lüfterlos.";
 "hardware.monitor.disk" = "Festplatten-E/A";

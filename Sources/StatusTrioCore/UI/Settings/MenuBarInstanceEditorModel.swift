@@ -261,7 +261,8 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     func previewImage(dark: Bool = true) -> NSImage? {
         let readings = MenuBarPreviewReadings.readings(
             for: instance.allMetrics,
-            style: store.hardwareSpeedUnitStyle
+            style: store.hardwareSpeedUnitStyle,
+            temperatureStyle: store.hardwareRingConfiguration.temperatureUnitStyle
         )
         let input = MenuBarRenderInput(
             instance: instance,

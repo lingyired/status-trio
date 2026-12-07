@@ -1337,9 +1337,14 @@
 "hardware.monitor.settings.group.speedUnit" = "速率單位";
 "hardware.monitor.settings.speedUnit" = "速率單位";
 "hardware.monitor.settings.speedUnit.description" = "標準顯示 12.5 MB/s，緊湊顯示 12.5M/s，極簡顯示 12.5M。作用於面板摘要與選單列；圖示外環維持極簡。";
-"hardware.monitor.speedUnit.standard" = "標準";
-"hardware.monitor.speedUnit.compact" = "緊湊";
-"hardware.monitor.speedUnit.minimal" = "極簡";
+"hardware.monitor.speedUnit.standard" = "標準（12.5 MB/s）";
+"hardware.monitor.speedUnit.compact" = "緊湊（12.5M/s）";
+"hardware.monitor.speedUnit.minimal" = "極簡（12.5M）";
+"hardware.monitor.settings.group.temperatureUnit" = "溫度單位";
+"hardware.monitor.settings.temperatureUnit" = "溫度顯示";
+"hardware.monitor.settings.temperatureUnit.description" = "緊湊顯示 50°，完整顯示 50°C，作用於圖示環和選單列文字；詳情頁一律顯示完整單位。";
+"hardware.monitor.settings.temperatureUnit.compact" = "緊湊（50°）";
+"hardware.monitor.settings.temperatureUnit.full" = "完整（50°C）";
 "hardware.monitor.fan.average" = "風扇均速";
 "hardware.monitor.fan.average.help" = "目前可讀風扇轉速的平均值。已過期或無法讀取的風扇不計入；無風扇的 Mac 顯示「無風扇」。";
 "hardware.monitor.disk" = "磁碟 I/O";

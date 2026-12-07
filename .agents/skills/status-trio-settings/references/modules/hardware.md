@@ -46,5 +46,6 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `hardware.summary.enabled` | 显示硬件摘要行 | `boolean` | true | showsHardwareSummaryRow |
 | `hardware.summaryMetrics` | 启用的硬件摘要指标 | `set` | — | enabledHardwareSummaryMetricsV1 |
 | `hardware.temperature.enabled` | 温度监控 | `boolean` | true | hardwareTemperatureMonitoringEnabledV1 |
+| `hardware.temperatureUnitStyle` | 温度单位 | `enumeration` | `compact` | hardwareRingConfigurationV1 |
 | `hardware.topApps.enabled` | 显示占用最高的 App | `boolean` | true | showsHardwareTopApps |
 | `hardware.topApps.refreshSeconds` | 高占用应用刷新频率（秒） | `integer` | — | hardwareTopAppsRefreshSeconds |

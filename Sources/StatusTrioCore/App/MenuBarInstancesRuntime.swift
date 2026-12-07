@@ -93,7 +93,8 @@ final class MenuBarInstancesRuntime: NSObject {
             systemPower: { store.powerSampling.systemPower },
             inputPower: { store.powerSampling.inputPower },
             batteryPower: { store.powerSampling.batteryPower },
-            speedUnitStyle: { settings.hardwareSpeedUnitStyle }
+            speedUnitStyle: { settings.hardwareSpeedUnitStyle },
+            temperatureStyle: { settings.hardwareRingConfiguration.temperatureUnitStyle }
         )
         super.init()
     }
@@ -186,6 +187,14 @@ final class MenuBarInstancesRuntime: NSObject {
         // The unit style is read at format time, so a change only needs a
         // re-render; the instance configuration is untouched.
         settings.$hardwareSpeedUnitStyle
+            .dropFirst()
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+
+        // Like the speed-unit style, the temperature unit is applied at format
+        // time; the ring configuration publishes it, so a change only needs a
+        // re-render of text elements.
+        settings.$hardwareRingConfiguration
             .dropFirst()
             .sink { [weak self] _ in self?.scheduleRender() }
             .store(in: &cancellables)

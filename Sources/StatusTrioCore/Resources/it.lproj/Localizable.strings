@@ -1337,9 +1337,14 @@
 "hardware.monitor.settings.group.speedUnit" = "Unità di velocità";
 "hardware.monitor.settings.speedUnit" = "Unità della velocità";
 "hardware.monitor.settings.speedUnit.description" = "Standard mostra 12,5 MB/s, Compatto mostra 12,5M/s e Minimo mostra 12,5M. Si applica al riepilogo del pannello e alla barra dei menu; l’anello dell’icona resta minimo.";
-"hardware.monitor.speedUnit.standard" = "Standard";
-"hardware.monitor.speedUnit.compact" = "Compatto";
-"hardware.monitor.speedUnit.minimal" = "Minimo";
+"hardware.monitor.speedUnit.standard" = "Standard (12,5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "Compatto (12,5M/s)";
+"hardware.monitor.speedUnit.minimal" = "Minimo (12,5M)";
+"hardware.monitor.settings.group.temperatureUnit" = "Unità di temperatura";
+"hardware.monitor.settings.temperatureUnit" = "Visualizzazione della temperatura";
+"hardware.monitor.settings.temperatureUnit.description" = "Compatto mostra 50°, Completo mostra 50°C nell’anello dell’icona e nel testo della barra dei menu. Le pagine di dettaglio mostrano sempre l’unità completa.";
+"hardware.monitor.settings.temperatureUnit.compact" = "Compatto (50°)";
+"hardware.monitor.settings.temperatureUnit.full" = "Completo (50°C)";
 "hardware.monitor.fan.average" = "Ventola media";
 "hardware.monitor.fan.average.help" = "Velocità media delle ventole attualmente segnalate. Le ventole obsolete o non leggibili sono escluse; un Mac senza ventola mostra l’etichetta Senza ventola.";
 "hardware.monitor.disk" = "I/O disco";

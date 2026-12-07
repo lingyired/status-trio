@@ -48,6 +48,7 @@ struct MenuBarInstanceThumbnail: View {
         .onChange(of: instance) { _ in render() }
         .onChange(of: colorScheme) { _ in render() }
         .onChange(of: store.hardwareSpeedUnitStyle) { _ in render() }
+        .onChange(of: store.hardwareRingConfiguration.temperatureUnitStyle) { _ in render() }
         .accessibilityHidden(true)
     }
 
@@ -60,7 +61,8 @@ struct MenuBarInstanceThumbnail: View {
                 instance: instance,
                 readings: MenuBarPreviewReadings.readings(
                     for: instance.allMetrics,
-                    style: store.hardwareSpeedUnitStyle
+                    style: store.hardwareSpeedUnitStyle,
+                    temperatureStyle: store.hardwareRingConfiguration.temperatureUnitStyle
                 ),
                 colorOverrides: store.hardwareMonitorMetricColors
             ),
