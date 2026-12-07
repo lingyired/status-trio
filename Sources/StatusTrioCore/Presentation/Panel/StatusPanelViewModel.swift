@@ -30,6 +30,7 @@ private struct PanelSettingsFingerprint: Equatable {
     let returnsToSummaryOnOpen: Bool
     let hiddenBrightnessDisplayIDs: Set<String>
     let showsChargeToFullNowButton: Bool
+    let showsLegacyChargeToFullButton: Bool
     let showsBluetoothListeningMode: Bool
     let previewsBluetoothListeningMode: Bool
     let previewDeviceName: String
@@ -55,6 +56,7 @@ private struct PanelSettingsFingerprint: Equatable {
         returnsToSummaryOnOpen = settings.returnsToSummaryOnOpen
         hiddenBrightnessDisplayIDs = settings.hiddenBrightnessDisplayIDs
         showsChargeToFullNowButton = settings.showsChargeToFullNowButton
+        showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
         showsBluetoothListeningMode = settings.showsBluetoothListeningMode
         previewsBluetoothListeningMode = settings.previewsBluetoothListeningMode
         previewDeviceName = settings.bluetoothListeningModePreviewDeviceName
@@ -199,6 +201,11 @@ final class StatusPanelViewModel: ObservableObject {
     @Published private(set) var panelLevelSliderMatchesBrightnessThickness: Bool
     @Published private(set) var statusPanelBoldTextEnabled: Bool
     @Published private(set) var statusPanelMediumTextEnabled: Bool
+    /// Legacy macOS 13–15 "立即充满电" row on the battery details page. Mirrored
+    /// here so turning its setting off hides the row in an already-open panel;
+    /// reading `SettingsStore` directly left the row visible until the panel
+    /// was recreated.
+    @Published private(set) var showsLegacyChargeToFullButton: Bool
     /// Broadband caps (Mbps) for the network-speed tiles.
     @Published private(set) var hardwareSpeedCapsMbps: [HardwareMonitorMetric: Double]
     /// Which hardware-summary blocks are visible.
@@ -303,6 +310,7 @@ final class StatusPanelViewModel: ObservableObject {
             settings.panelLevelSliderMatchesBrightnessThickness
         statusPanelBoldTextEnabled = settings.statusPanelBoldTextEnabled
         statusPanelMediumTextEnabled = settings.statusPanelMediumTextEnabled
+        showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
         showsHardwareRings = settings.showsHardwareRings
         showsHardwareSummaryRow = settings.showsHardwareSummaryRow
         showsHardwareTopApps = settings.showsHardwareTopApps
@@ -1494,6 +1502,9 @@ final class StatusPanelViewModel: ObservableObject {
     }
 
     private func refreshAll() {
+        if showsLegacyChargeToFullButton != settings.showsLegacyChargeToFullButton {
+            showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
+        }
         applyCurrentSettingsSections()
         reconcileSourceSubscriptions()
         refreshPopupPanels()

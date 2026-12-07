@@ -296,7 +296,7 @@ struct StatusPopoverView: View {
                     panel.actions.requestChargeToFullNow()
                 },
                 legacyChargeAction: legacyChargeLimit,
-                showsLegacyChargeFullButton: panel.settings.showsLegacyChargeToFullButton
+                showsLegacyChargeFullButton: panel.showsLegacyChargeToFullButton
             )
         case .quickActions:
             QuickActionsCardView(
