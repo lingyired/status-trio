@@ -140,7 +140,8 @@ struct StatusPopoverView: View {
                         panel.store.popupSnapshot.battery.isConnectedToPower,
                     chargeToFullNow: panel.chargeToFullNowPresentation,
                     onChargeToFullNow: { panel.actions.requestChargeToFullNow() },
-                    legacyChargeLimit: legacyChargeLimit
+                    legacyChargeLimit: legacyChargeLimit,
+                    showsLegacyChargeFullButton: panel.showsLegacyChargeToFullButton
                 )
             case .wifi:
                 WiFiNetworkListView(

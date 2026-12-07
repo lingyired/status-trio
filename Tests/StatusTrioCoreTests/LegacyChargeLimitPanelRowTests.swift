@@ -172,7 +172,8 @@ final class LegacyChargeLimitPanelRowTests: XCTestCase {
                     onOpenBatterySettings: {},
                     onCopyValue: { _ in },
                     onAppear: {},
-                    legacyChargeLimit: controller
+                    legacyChargeLimit: controller,
+                    showsLegacyChargeFullButton: true
                 )
                 .padding(14)
                 .frame(width: 330)
