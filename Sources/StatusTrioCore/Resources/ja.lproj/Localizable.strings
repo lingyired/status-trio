@@ -1766,6 +1766,13 @@
 "settings.battery.powerModeButtons" = "バッテリー行の右側に切り替えアイコンを 2 つ表示";
 "settings.battery.powerModeButtons.description" = "バッテリー行の右側に低電力モードと高電力モードの切り替えアイコンを 2 つ表示します。非表示でもクイック操作から同じ動作を使えます。";
 "settings.quickActions.columns" = "1 行のタイル数";
-"settings.quickActions.columns.description" = "1 行にクイック操作を 4 個または 5 個並べます。5 個にすると各タイルが小さくなり、パネルの高さも低くなります。";
+"settings.quickActions.columns.description" = "1 行にクイック操作を 2〜5 個並べます。タイルの高さは別に設定します。";
+"settings.quickActions.columns.two" = "2 個";
+"settings.quickActions.columns.three" = "3 個";
 "settings.quickActions.columns.four" = "4 個";
 "settings.quickActions.columns.five" = "5 個";
+"settings.quickActions.height" = "タイルの高さ";
+"settings.quickActions.height.description" = "各クイック操作タイルの高さです。コンパクトは以前の 1 行 5 個の高さ、ゆったりは以前の 1 行 4 個の高さ、標準はその中間です。";
+"settings.quickActions.height.compact" = "コンパクト";
+"settings.quickActions.height.standard" = "標準";
+"settings.quickActions.height.loose" = "ゆったり";

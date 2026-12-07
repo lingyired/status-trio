@@ -1766,6 +1766,13 @@
 "settings.battery.powerModeButtons" = "Mostrar dois ícones de alternância ao lado da linha da bateria";
 "settings.battery.powerModeButtons.description" = "Mostra os modos Baixo consumo e Alto desempenho como dois ícones de alternância à direita da linha da bateria; se ocultados, continuam nas Ações rápidas.";
 "settings.quickActions.columns" = "Blocos por linha";
-"settings.quickActions.columns.description" = "Mostra quatro ou cinco ações rápidas por linha. Com cinco, cada bloco fica menor e o painel mais baixo.";
+"settings.quickActions.columns.description" = "Mostra de duas a cinco ações rápidas por linha. A altura dos blocos é ajustada à parte.";
+"settings.quickActions.columns.two" = "2";
+"settings.quickActions.columns.three" = "3";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"settings.quickActions.height" = "Altura dos blocos";
+"settings.quickActions.height.description" = "Altura de cada bloco de ação rápida. Compacto é a altura anterior com cinco por linha, Amplo a anterior com quatro por linha e Padrão fica entre os dois.";
+"settings.quickActions.height.compact" = "Compacto";
+"settings.quickActions.height.standard" = "Padrão";
+"settings.quickActions.height.loose" = "Amplo";

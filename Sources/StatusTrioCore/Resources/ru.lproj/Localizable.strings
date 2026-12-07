@@ -1766,6 +1766,13 @@
 "settings.battery.powerModeButtons" = "Показывать два значка переключения справа от строки батареи";
 "settings.battery.powerModeButtons.description" = "Показывает режимы низкого и высокого энергопотребления двумя значками переключения справа от строки батареи; скрытые остаются в быстрых действиях.";
 "settings.quickActions.columns" = "Плиток в ряду";
-"settings.quickActions.columns.description" = "Показывать четыре или пять быстрых действий в ряду. При пяти плитки меньше, а панель ниже.";
+"settings.quickActions.columns.description" = "Показывать от двух до пяти быстрых действий в ряду. Высота плиток задаётся отдельно.";
+"settings.quickActions.columns.two" = "2";
+"settings.quickActions.columns.three" = "3";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"settings.quickActions.height" = "Высота плиток";
+"settings.quickActions.height.description" = "Высота каждой плитки быстрого действия. «Компактная» — прежняя высота при пяти в ряду, «Просторная» — при четырёх, «Стандартная» — между ними.";
+"settings.quickActions.height.compact" = "Компактная";
+"settings.quickActions.height.standard" = "Стандартная";
+"settings.quickActions.height.loose" = "Просторная";

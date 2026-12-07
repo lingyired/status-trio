@@ -1766,6 +1766,13 @@
 "settings.battery.powerModeButtons" = "배터리 행 오른쪽에 전환 아이콘 두 개 표시";
 "settings.battery.powerModeButtons.description" = "배터리 행 오른쪽에 저전력 모드와 고전력 모드 전환 아이콘 두 개를 표시합니다. 숨겨도 빠른 작업에서 같은 동작을 사용할 수 있습니다.";
 "settings.quickActions.columns" = "행당 타일 수";
-"settings.quickActions.columns.description" = "한 행에 빠른 작업을 4개 또는 5개 표시합니다. 5개를 선택하면 타일이 작아지고 패널 높이도 낮아집니다.";
+"settings.quickActions.columns.description" = "한 행에 빠른 작업을 2~5개 표시합니다. 타일 높이는 따로 설정합니다.";
+"settings.quickActions.columns.two" = "2개";
+"settings.quickActions.columns.three" = "3개";
 "settings.quickActions.columns.four" = "4개";
 "settings.quickActions.columns.five" = "5개";
+"settings.quickActions.height" = "타일 높이";
+"settings.quickActions.height.description" = "각 빠른 작업 타일의 높이입니다. 컴팩트는 이전의 행당 5개 높이, 넉넉함은 이전의 행당 4개 높이, 표준은 그 중간입니다.";
+"settings.quickActions.height.compact" = "컴팩트";
+"settings.quickActions.height.standard" = "표준";
+"settings.quickActions.height.loose" = "넉넉함";

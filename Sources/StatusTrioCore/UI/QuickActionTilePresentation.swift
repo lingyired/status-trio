@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// Why a quick-action tile cannot act right now. The short text fits inside a
 /// square tile; the full sentence stays in the tooltip and in Settings.
@@ -523,21 +523,44 @@ struct QuickActionTilePresentation: Equatable {
     }
 }
 
-/// The square grid's column rules. Kept pure so the 330 pt panel width can be
-/// asserted without a window: four columns by default, five when the user picks
-/// the denser layout, and never a fixed count that overflows a narrower panel.
-enum QuickActionGridLayout {
-    /// Matches the hardware ring row: four equal square columns at the shipped
-    /// panel width, with the ring row's 6 pt gutter, so a quick-action tile is
-    /// the same size as a hardware-monitor ring card. Five columns need a
-    /// smaller minimum to fit inside the same width.
+/// The quick-action grid (#295, #395, #419).
+///
+/// Tiles are equal-width; the column count sets the width and
+/// `QuickActionTileHeight` sets one shared height for every count, so switching
+/// from two to five columns never changes how tall the row is. When the user
+/// enables *fewer* actions than the configured count, the grid draws one column
+/// per visible action so the row fills the panel instead of leaving the trailing
+/// columns blank, still at the shared height. A short last row (for example five
+/// actions in four columns) keeps the normal width — the rule is about the
+/// total, not the last row.
+///
+/// The arithmetic is kept pure and static so the 330 pt panel width can be
+/// asserted without a window, and the `Layout` itself is the real grid: a
+/// custom layout is used because `LazyVGrid`'s adaptive columns depend only on
+/// the available width and would leave those trailing columns empty.
+struct QuickActionGridLayout: Layout {
+    /// The configured maximum tiles per row (`SettingsStore.quickActionColumns`).
+    let columns: QuickActionColumns
+    /// The shared row height (`SettingsStore.quickActionTileHeight`).
+    let tileHeight: QuickActionTileHeight
+
+    init(
+        columns: QuickActionColumns = .four,
+        tileHeight: QuickActionTileHeight = .loose
+    ) {
+        self.columns = columns
+        self.tileHeight = tileHeight
+    }
+
+    /// The narrowest a tile may get before the grid drops a column. Four
+    /// columns match the hardware ring row at the shipped panel width with its
+    /// 6 pt gutter; five need a smaller minimum to fit inside the same width.
     static func minimumTileWidth(for columns: QuickActionColumns) -> CGFloat {
         switch columns {
-        case .four: 64
+        case .two, .three, .four: 64
         case .five: 55
         }
     }
-    static let maximumTileWidth: CGFloat = 130
     static let spacing: CGFloat = 6
 
     /// How many tiles fit in `width` at the configured minimum size.
@@ -552,14 +575,89 @@ enum QuickActionGridLayout {
         return max(1, min(count, columns.count))
     }
 
-    /// The grid uses adaptive columns; this is the same arithmetic SwiftUI
-    /// applies, exposed for the layout test.
+    /// The columns the grid actually draws. Fewer visible actions than the
+    /// configured count stretch to one column each; otherwise the configured
+    /// count stays, capped by what fits in the available width.
+    static func columnCount(
+        itemCount: Int,
+        forWidth width: CGFloat,
+        columns: QuickActionColumns = .four
+    ) -> Int {
+        let capacity = columnCount(forWidth: width, columns: columns)
+        guard itemCount > 0, itemCount < columns.count else { return capacity }
+        return max(1, min(itemCount, capacity))
+    }
+
+    /// The width of a tile in a full row at `width`. The height is independent
+    /// and comes from `QuickActionTileHeight.points`.
     static func tileWidth(
         forWidth width: CGFloat,
         columns: QuickActionColumns = .four
     ) -> CGFloat {
-        let count = columnCount(forWidth: width, columns: columns)
+        equalTileWidth(
+            forWidth: width,
+            columnCount: columnCount(forWidth: width, columns: columns)
+        )
+    }
+
+    /// The width of one tile when `columnCount` tiles share one row.
+    static func equalTileWidth(forWidth width: CGFloat, columnCount: Int) -> CGFloat {
+        let count = max(1, columnCount)
         let totalSpacing = spacing * CGFloat(count - 1)
         return max(0, (width - totalSpacing) / CGFloat(count))
+    }
+
+    /// The unconstrained fallback: the configured columns at their minimum.
+    static func minimumGridWidth(for columns: QuickActionColumns) -> CGFloat {
+        minimumTileWidth(for: columns) * CGFloat(columns.count)
+            + spacing * CGFloat(columns.count - 1)
+    }
+
+    func sizeThatFits(
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout ()
+    ) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let width = proposal.width.flatMap { $0 > 0 ? $0 : nil }
+            ?? Self.minimumGridWidth(for: columns)
+        let count = Self.columnCount(
+            itemCount: subviews.count,
+            forWidth: width,
+            columns: columns
+        )
+        let rows = (subviews.count + count - 1) / count
+        let height = CGFloat(rows) * tileHeight.points
+            + CGFloat(max(0, rows - 1)) * Self.spacing
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout ()
+    ) {
+        guard !subviews.isEmpty else { return }
+        let count = Self.columnCount(
+            itemCount: subviews.count,
+            forWidth: bounds.width,
+            columns: columns
+        )
+        let side = tileHeight.points
+        let tileWidth = Self.equalTileWidth(forWidth: bounds.width, columnCount: count)
+        for (index, subview) in subviews.enumerated() {
+            let row = index / count
+            let column = index % count
+            let origin = CGPoint(
+                x: bounds.minX + CGFloat(column) * (tileWidth + Self.spacing),
+                y: bounds.minY + CGFloat(row) * (side + Self.spacing)
+            )
+            subview.place(
+                at: origin,
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: tileWidth, height: side)
+            )
+        }
     }
 }

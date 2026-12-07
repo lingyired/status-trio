@@ -69,9 +69,28 @@ struct QuickActionsSectionView: View {
                     }
                 }
                 .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 92)
+                .pickerStyle(.menu)
+                .settingsMenuPickerWidth()
                 .accessibilityIdentifier("quickActions.columns")
+            }
+
+            SettingsDivider()
+
+            SettingsRow(
+                "rectangle.split.1x2",
+                tint: .indigo,
+                title: localization.string(.settingsQuickActionsHeight),
+                subtitle: localization.string(.settingsQuickActionsHeightDescription)
+            ) {
+                Picker("", selection: $store.quickActionTileHeight) {
+                    ForEach(QuickActionTileHeight.allCases) { height in
+                        Text(localization.string(height.titleKey)).tag(height)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .settingsMenuPickerWidth()
+                .accessibilityIdentifier("quickActions.tileHeight")
             }
         }
     }

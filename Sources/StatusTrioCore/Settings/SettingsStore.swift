@@ -146,6 +146,7 @@ final class SettingsStore: ObservableObject {
     /// Missing or unknown values fall back to four, so a downgrade or a
     /// corrupted default keeps the established grid.
     static let quickActionColumnsDefaultsKey = "quickActionColumns"
+    static let quickActionTileHeightDefaultsKey = "quickActionTileHeight"
     /// Records which quick-action migration ran. Version 2 introduces the full
     /// ordered list; a stored list is authoritative whatever the value is.
     static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
@@ -789,14 +790,24 @@ final class SettingsStore: ObservableObject {
         }
     }
     /// How many quick-action tiles share one row in the status panel. Four is
-    /// the shipped layout; five shrinks each square (and the row) so the panel
-    /// gets a little shorter.
+    /// the shipped layout; the count changes the tile width only.
     @Published var quickActionColumns: QuickActionColumns = .four {
         didSet {
             guard quickActionColumns != oldValue else { return }
             defaults.set(
                 quickActionColumns.rawValue,
                 forKey: Self.quickActionColumnsDefaultsKey
+            )
+        }
+    }
+    /// How tall a quick-action tile is, the same for every column count. The
+    /// default matches the height the old four-column square had.
+    @Published var quickActionTileHeight: QuickActionTileHeight = .loose {
+        didSet {
+            guard quickActionTileHeight != oldValue else { return }
+            defaults.set(
+                quickActionTileHeight.rawValue,
+                forKey: Self.quickActionTileHeightDefaultsKey
             )
         }
     }
@@ -3518,6 +3529,9 @@ final class SettingsStore: ObservableObject {
         let storedQuickActionColumns = defaults.string(
             forKey: Self.quickActionColumnsDefaultsKey
         )
+        let storedQuickActionTileHeight = defaults.string(
+            forKey: Self.quickActionTileHeightDefaultsKey
+        )
         // Only read to migrate a pre-#395 installation. The stored list, once
         // present, is authoritative and this value is never consulted again.
         let legacyShowsKeepScreenButton = defaults.object(
@@ -4052,6 +4066,9 @@ final class SettingsStore: ObservableObject {
         self.quickActionColumns = storedQuickActionColumns
             .flatMap(QuickActionColumns.init(rawValue:))
             ?? .four
+        self.quickActionTileHeight = storedQuickActionTileHeight
+            .flatMap(QuickActionTileHeight.init(rawValue:))
+            ?? .loose
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),

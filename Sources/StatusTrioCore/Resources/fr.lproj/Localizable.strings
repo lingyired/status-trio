@@ -1766,6 +1766,13 @@
 "settings.battery.powerModeButtons" = "Afficher deux icônes de bascule à droite de la ligne batterie";
 "settings.battery.powerModeButtons.description" = "Affiche les modes Économie d’énergie et Haute performance sous forme de deux icônes de bascule à droite de la ligne batterie ; masqués, ils restent dans les actions rapides.";
 "settings.quickActions.columns" = "Tuiles par ligne";
-"settings.quickActions.columns.description" = "Affiche quatre ou cinq actions rapides par ligne. Avec cinq, chaque tuile est plus petite et le panneau plus court.";
+"settings.quickActions.columns.description" = "Affiche deux à cinq actions rapides par ligne. La hauteur des tuiles se règle séparément.";
+"settings.quickActions.columns.two" = "2";
+"settings.quickActions.columns.three" = "3";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"settings.quickActions.height" = "Hauteur des tuiles";
+"settings.quickActions.height.description" = "Hauteur de chaque tuile d’action rapide. Compact correspond à l’ancienne hauteur avec cinq par ligne, Spacieux à l’ancienne hauteur avec quatre par ligne, Standard se situe entre les deux.";
+"settings.quickActions.height.compact" = "Compact";
+"settings.quickActions.height.standard" = "Standard";
+"settings.quickActions.height.loose" = "Spacieux";

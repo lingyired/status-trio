@@ -161,7 +161,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "panel.behavior.showOnHover",
         "panel.modules.enabled",
         "panel.modules.hardwareMonitor",
-        "quickActions.columns"
+        "quickActions.columns",
+        "quickActions.tileHeight"
         ]
         ids.formUnion(CollectionSemanticAdapter.allPreferenceIDs)
         return ids
@@ -476,6 +477,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .array(store.enabledPopupSections.map(\.rawValue).sorted().map { .string($0) })
         case "quickActions.columns":
             return .string(store.quickActionColumns.rawValue)
+        case "quickActions.tileHeight":
+            return .string(store.quickActionTileHeight.rawValue)
         default:
             // A handled id reaching this branch means the switch is missing a case.
             assert(!Self.handledPreferenceIDs.contains(id), "handled core id missing get case: \(id)")
@@ -827,6 +830,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "quickActions.columns":
             if case .string(let raw) = value, let columns = QuickActionColumns(rawValue: raw) {
                 store.quickActionColumns = columns
+            }
+        case "quickActions.tileHeight":
+            if case .string(let raw) = value, let height = QuickActionTileHeight(rawValue: raw) {
+                store.quickActionTileHeight = height
             }
         default:
             assert(!Self.handledPreferenceIDs.contains(id), "handled core id missing set case: \(id)")

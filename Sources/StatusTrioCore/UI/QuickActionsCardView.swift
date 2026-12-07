@@ -21,9 +21,12 @@ struct QuickActionsCardView: View {
     @ObservedObject var sessionActions: SessionActionController
     /// The enabled actions in the user's order (`SettingsStore.quickActionIDs`).
     let actions: [QuickActionID]
-    /// Tiles per row (`SettingsStore.quickActionColumns`). Five keeps the panel
-    /// width, adds a column, and shrinks each square so the grid is shorter.
+    /// Tiles per row (`SettingsStore.quickActionColumns`). The count changes
+    /// each tile's width only; the height comes from `tileHeight`.
     var columns: QuickActionColumns = .four
+    /// The shared tile height (`SettingsStore.quickActionTileHeight`), the same
+    /// at every column count.
+    var tileHeight: QuickActionTileHeight = .loose
     /// Settings → Battery power-mode authorization and helper readiness, used
     /// to present (not hide) an action that cannot act right now.
     let controlsLowPowerMode: Bool
@@ -71,25 +74,14 @@ struct QuickActionsCardView: View {
     }
 
     private func grid(now: Date) -> some View {
-        LazyVGrid(
-            columns: [
-                GridItem(
-                    .adaptive(
-                        minimum: QuickActionGridLayout.minimumTileWidth(for: columns),
-                        maximum: QuickActionGridLayout.maximumTileWidth
-                    ),
-                    spacing: QuickActionGridLayout.spacing
-                )
-            ],
-            spacing: QuickActionGridLayout.spacing
-        ) {
+        QuickActionGridLayout(columns: columns, tileHeight: tileHeight) {
             ForEach(visiblePresentations(now: now), id: \.action) { presentation in
                 QuickActionTileView(
                     presentation: presentation,
                     tint: presentation.action.tintColor,
                     duration: duration(for: presentation.action),
                     appearanceMode: appearance.mode,
-                    isCompact: columns.usesCompactTile,
+                    isCompact: columns.usesCompactTile || tileHeight.usesCompactMetrics,
                     onSelectDuration: { select($0, for: presentation.action) },
                     onSelectAppearanceMode: { appearance.setMode($0) },
                     onActivate: { activate(presentation.action) }
@@ -272,7 +264,8 @@ private struct QuickActionTileView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .aspectRatio(1, contentMode: .fit)
+        // The grid proposes the exact tile size: square in a full row, wider
+        // but no taller when a short action list stretches the row (#419).
         .background { tileBackground }
         .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         .overlay {

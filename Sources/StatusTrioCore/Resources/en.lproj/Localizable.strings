@@ -1765,6 +1765,13 @@
 "settings.battery.powerModeButtons" = "Show two toggle icons beside the battery row";
 "settings.battery.powerModeButtons.description" = "Show Low Power Mode and High Power Mode as two toggle icons at the right of the battery row; the same actions stay available in Quick Actions when hidden.";
 "settings.quickActions.columns" = "Tiles per row";
-"settings.quickActions.columns.description" = "Show four or five quick actions per row. Five makes each tile smaller and shortens the panel.";
+"settings.quickActions.columns.description" = "Show two to five quick actions per row. The tile height is set separately.";
+"settings.quickActions.columns.two" = "2";
+"settings.quickActions.columns.three" = "3";
 "settings.quickActions.columns.four" = "4";
 "settings.quickActions.columns.five" = "5";
+"settings.quickActions.height" = "Tile height";
+"settings.quickActions.height.description" = "Height of every quick-action tile. Compact is the old five-per-row height, Loose the old four-per-row height, Standard sits between them.";
+"settings.quickActions.height.compact" = "Compact";
+"settings.quickActions.height.standard" = "Standard";
+"settings.quickActions.height.loose" = "Loose";

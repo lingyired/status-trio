@@ -22,6 +22,7 @@ private struct PanelSettingsFingerprint: Equatable {
     let sections: [PopupSection]
     let quickActionIDs: [QuickActionID]
     let quickActionColumns: QuickActionColumns
+    let quickActionTileHeight: QuickActionTileHeight
     let showsBatteryPowerInfoBar: Bool
     let batteryPowerOptions: BatteryPowerDisplayOptions
     let showsBatteryPowerFlow: Bool
@@ -47,6 +48,7 @@ private struct PanelSettingsFingerprint: Equatable {
         sections = settings.visiblePopupSections
         quickActionIDs = settings.quickActionIDs
         quickActionColumns = settings.quickActionColumns
+        quickActionTileHeight = settings.quickActionTileHeight
         showsBatteryPowerInfoBar = settings.showsBatteryPowerInfoBar
         batteryPowerOptions = settings.batteryPowerDisplayOptions
         showsBatteryPowerFlow = settings.showsBatteryPowerFlow

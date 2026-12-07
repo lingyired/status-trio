@@ -1766,6 +1766,13 @@
 "settings.battery.powerModeButtons" = "電池列右側顯示兩個切換圖示";
 "settings.battery.powerModeButtons.description" = "在電池列右側顯示低電量模式和高電量模式兩個切換圖示；關閉後仍可在快捷操作裡使用相同動作。";
 "settings.quickActions.columns" = "每行數量";
-"settings.quickActions.columns.description" = "一行顯示 4 個或 5 個快捷操作。5 個時方塊更小，面板高度也會降低。";
+"settings.quickActions.columns.description" = "一行顯示 2 到 5 個快捷操作。方塊高度由下方單獨設定。";
+"settings.quickActions.columns.two" = "2 個";
+"settings.quickActions.columns.three" = "3 個";
 "settings.quickActions.columns.four" = "4 個";
 "settings.quickActions.columns.five" = "5 個";
+"settings.quickActions.height" = "方塊高度";
+"settings.quickActions.height.description" = "每個快捷操作方塊的高度。緊湊等於之前每行 5 個時的高度，寬鬆等於之前每行 4 個時的高度，標準介於兩者之間。";
+"settings.quickActions.height.compact" = "緊湊";
+"settings.quickActions.height.standard" = "標準";
+"settings.quickActions.height.loose" = "寬鬆";
