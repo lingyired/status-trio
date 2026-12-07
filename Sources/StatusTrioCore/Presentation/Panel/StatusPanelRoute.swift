@@ -1,4 +1,4 @@
-enum StatusPanelRoute: Equatable, Sendable {
+enum StatusPanelRoute: Hashable, Sendable {
     case summary
     case battery
     case wifi

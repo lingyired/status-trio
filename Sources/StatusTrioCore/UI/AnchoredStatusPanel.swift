@@ -337,6 +337,15 @@ final class AnchoredStatusPanel: NSPanel {
     /// other.
     func revealDetail(duration: TimeInterval = 0.08) {
         guard isVisible else { return }
+        // Settle the detail's own layout while it is still transparent. The
+        // summary reveal runs this pass for itself before it starts the group
+        // fade; the detail was ordered in earlier and its first measurement can
+        // still be the incomplete one, so without this pass the summary fades in
+        // at its final height while the detail is still growing beside it.
+        if let content = contentViewController as? StatusPanelContentViewController {
+            content.view.layoutSubtreeIfNeeded()
+            applyInitialContentSize()
+        }
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             alphaValue = 1
             return
@@ -461,6 +470,14 @@ final class AnchoredStatusPanel: NSPanel {
 
     // MARK: - Placement
 
+    /// The height the last presentation of this detail kept, as a first-frame
+    /// floor. A detail page fills in part of its content asynchronously (the
+    /// energy ranking, a slow reader's rows), so its very first measurement is
+    /// short; opening at that height and then growing reads as the side window
+    /// arriving later than the summary. Holding the remembered height until the
+    /// real measurement catches up keeps both windows on the same clock.
+    var detailHeightFloor: CGFloat?
+
     /// Sizes the window from the content's current natural measurement, capped
     /// to the screen budget, without a display pass (#237).
     private func applyInitialContentSize() {
@@ -469,6 +486,7 @@ final class AnchoredStatusPanel: NSPanel {
         }
         var size = content.intrinsicContentSize
         size.height = layoutMetrics.contentHeight ?? size.height
+        if let floor = detailHeightFloor { size.height = max(size.height, floor) }
         guard size.width > 0, size.height > 0 else { return }
         applyContentFrame(cappedContentSize(size))
     }

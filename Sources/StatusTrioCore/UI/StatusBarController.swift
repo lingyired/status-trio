@@ -80,6 +80,11 @@ final class StatusBarController: NSObject {
     private let popover = AnchoredStatusPanel()
     /// The attached detail window shown when "show details alongside" is on.
     private let detailPanel = AnchoredStatusPanel()
+    /// The height each detail route last kept while attached. A detail page
+    /// fills part of its content asynchronously, so its first measurement on a
+    /// reopen is short; starting from this height keeps the side window from
+    /// growing beside a summary that has already settled.
+    private var detailHeightMemory = StatusPanelDetailHeightMemory()
     private var detailCoordinator = StatusPanelDetailCoordinator()
     private var detailCancellables = Set<AnyCancellable>()
     private var isDetailPanelClosing = false
@@ -1110,6 +1115,7 @@ final class StatusBarController: NSObject {
             guard let self, !self.isDetailPanelClosing else { return }
             // Escape in the detail window ends the detail page, not the group,
             // and returns focus to the summary it came from.
+            self.rememberDetailHeight()
             self.panelViewModel.showSummaryPage()
             self.releaseDetailContentIfPresent()
             if self.popover.isShown { self.popover.makeKey() }
@@ -1162,6 +1168,16 @@ final class StatusBarController: NSObject {
         delivered ?? stored
     }
 
+    /// Records the height the attached detail currently keeps, keyed by the
+    /// route it belongs to. Reopening that route then starts at this height
+    /// instead of growing from a short first measurement.
+    private func rememberDetailHeight() {
+        guard detailPanel.isShown, panelViewModel.route != .summary else { return }
+        let height = detailPanel.frame.height
+        guard height > 0 else { return }
+        detailHeightMemory.record(route: panelViewModel.route, height: height)
+    }
+
     /// Places, moves or hides the attached detail window for the current route
     /// and geometry. The panel's summary stays visible in alongside mode.
     private func syncDetailPresentation(enabled delivered: Bool? = nil) {
@@ -1190,6 +1206,7 @@ final class StatusBarController: NSObject {
         )
         switch decision {
         case .hidden, .inline:
+            rememberDetailHeight()
             panelViewModel.setDetailPresentation(.inline)
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
@@ -1199,6 +1216,10 @@ final class StatusBarController: NSObject {
             detailPanel.disablesDismissOnResignForTesting = popover.disablesDismissOnResignForTesting
             detailPanel.avoidsOrderFrontRegardlessForTesting = popover.avoidsOrderFrontRegardlessForTesting
             detailPanel.disablesKeyWindowForTesting = popover.disablesKeyWindowForTesting
+            // Start the side window at the height this route kept last time, so
+            // the summary and the detail settle together instead of the detail
+            // growing beside a finished summary while its data arrives.
+            detailPanel.detailHeightFloor = detailHeightMemory.floor(for: panelViewModel.route)
             detailPanel.showAsDetail(in: placement)
             if popover.alphaValue >= 1 {
                 detailPanel.revealDetail()
@@ -1813,6 +1834,7 @@ final class StatusBarController: NSObject {
         // Whole-group close keeps the route so the reopen preference can restore
         // it; the detail window must go first so focus never lands on it.
         if detailPanel.isShown {
+            rememberDetailHeight()
             isDetailPanelClosing = true
             detailPanel.performClose(nil)
             isDetailPanelClosing = false
@@ -2219,6 +2241,7 @@ final class StatusBarController: NSObject {
         // Any path that closes the summary also takes the attached detail with
         // it, without letting the detail close clear the remembered route.
         if detailPanel.isShown {
+            rememberDetailHeight()
             isDetailPanelClosing = true
             detailPanel.performClose(nil)
             isDetailPanelClosing = false
