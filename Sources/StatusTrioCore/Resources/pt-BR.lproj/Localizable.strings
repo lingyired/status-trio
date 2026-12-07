@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "Temporizador encerrado — desativado automaticamente.";
 "quickActions.error" = "Não foi possível alterar o ajuste: %@";
 "settings.panel.background.title" = "Aparência";
+"settings.panel.openAnimation.title" = "Animação de abertura";
+"settings.panel.openAnimation.description" = "Como o painel de estado aparece ao abri-lo.";
+"settings.panel.openAnimation.fade" = "Desvanecer";
+"settings.panel.openAnimation.drop" = "Descer";
+"settings.panel.openAnimation.none" = "Nenhuma";
 "settings.panel.background.style" = "Estilo do fundo";
 "settings.panel.background.style.description" = "Escolha como o fundo do painel de status é desenhado.";
 "settings.panel.background.style.liquidGlass" = "Liquid Glass";

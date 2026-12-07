@@ -11,10 +11,34 @@ struct PopoverSectionView: View {
             // The two controls users come here for: how the panel is drawn and
             // what it shows. Everything else is secondary and follows below.
             backgroundStyleGroup
+            openAnimationGroup
             popupOrderGroup
             levelSliderGroup
             scrollDirectionGroup
             openBehaviorGroup
+        }
+    }
+
+    private var openAnimationGroup: some View {
+        SettingsGroup(localization.string(.settingsPanelOpenAnimationTitle)) {
+            SettingsMenuRow(
+                symbol: "sparkles",
+                tint: .purple,
+                title: localization.string(.settingsPanelOpenAnimationTitle),
+                subtitle: localization.string(.settingsPanelOpenAnimationDescription),
+                selection: $store.panelOpenAnimation,
+                options: PanelOpenAnimation.allCases,
+                label: { animation in
+                    switch animation {
+                    case .fade:
+                        return localization.string(.settingsPanelOpenAnimationFade)
+                    case .drop:
+                        return localization.string(.settingsPanelOpenAnimationDrop)
+                    case .none:
+                        return localization.string(.settingsPanelOpenAnimationNone)
+                    }
+                }
+            )
         }
     }
 

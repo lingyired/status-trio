@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "Timer beendet — automatisch deaktiviert.";
 "quickActions.error" = "Einstellung konnte nicht geändert werden: %@";
 "settings.panel.background.title" = "Darstellung";
+"settings.panel.openAnimation.title" = "Öffnungsanimation";
+"settings.panel.openAnimation.description" = "Wie das Statusfeld beim Öffnen erscheint.";
+"settings.panel.openAnimation.fade" = "Einblenden";
+"settings.panel.openAnimation.drop" = "Herunterfallen";
+"settings.panel.openAnimation.none" = "Keine";
 "settings.panel.background.style" = "Hintergrundstil";
 "settings.panel.background.style.description" = "Wähle, wie der Hintergrund des Statuspanels gezeichnet wird.";
 "settings.panel.background.style.liquidGlass" = "Liquid Glass";

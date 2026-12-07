@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "计时结束 — 已自动关闭。";
 "quickActions.error" = "无法更改设置：%@";
 "settings.panel.background.title" = "外观";
+"settings.panel.openAnimation.title" = "打开动画";
+"settings.panel.openAnimation.description" = "打开状态面板时的出现效果。";
+"settings.panel.openAnimation.fade" = "淡入";
+"settings.panel.openAnimation.drop" = "下移淡入";
+"settings.panel.openAnimation.none" = "无动画";
 "settings.panel.background.style" = "背景样式";
 "settings.panel.background.style.description" = "选择状态面板背景的绘制方式。";
 "settings.panel.background.style.liquidGlass" = "液态玻璃";

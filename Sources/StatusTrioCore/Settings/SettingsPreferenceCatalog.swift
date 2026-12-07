@@ -252,6 +252,8 @@ enum SettingsPreferenceCatalog {
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
             boolean("showsPanelOnHover", \.showsPanelOnHover, default: false),
+            enumeration("panelOpenAnimation", \.panelOpenAnimation, default: .fade,
+                        allowed: PanelOpenAnimation.allCases),
             number("popupScrollWheelStepPercent", \.popupScrollWheelStepPercent,
                    default: SettingsStore.defaultPopupScrollWheelStepPercent,
                    range: SettingsStore.popupScrollWheelStepPercentRange, step: 0.5),

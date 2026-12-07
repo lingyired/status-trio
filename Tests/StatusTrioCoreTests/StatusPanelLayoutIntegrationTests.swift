@@ -213,7 +213,7 @@ final class StatusPanelLayoutIntegrationTests: VisibleUITestCase {
         panel.installContent(host, backgroundStyle: .solid)
         panel.disablesKeyWindowForTesting = true
         panel.avoidsOrderFrontRegardlessForTesting = true
-        panel.showAsDetail(in: placement)
+        panel.showAsDetail(in: placement, revealingWithSummary: false)
         panel.contentViewController?.view.layoutSubtreeIfNeeded()
 
         XCTAssertEqual(panel.frame.minX, placement.frame.minX, accuracy: 1)

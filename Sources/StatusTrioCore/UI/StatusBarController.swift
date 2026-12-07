@@ -70,8 +70,17 @@ final class StatusBarController: NSObject {
     /// so that mode uses one shared fade for both windows instead.
     static func resolvedRevealStyle(
         _ requested: AnchoredStatusPanel.RevealStyle,
-        sideDetailsEnabled: Bool
+        sideDetailsEnabled: Bool,
+        animation: PanelOpenAnimation = .fade
     ) -> AnchoredStatusPanel.RevealStyle {
+        switch animation {
+        case .none:
+            return .none
+        case .drop:
+            return requested == .hoverDrop || requested == .hoverFade ? .hoverDrop : .drop
+        case .fade:
+            break
+        }
         guard requested == .hoverDrop, sideDetailsEnabled else { return requested }
         return .hoverFade
     }
@@ -1126,11 +1135,11 @@ final class StatusBarController: NSObject {
         }
         // A restored side detail fades in together with the summary so the
         // group reads as one surface instead of two windows taking turns.
-        popover.onRevealBegin = { [weak self] in
+        popover.onRevealBegin = { [weak self] animated in
             guard let self else { return }
             // Apply the detail's opacity inside the summary's reveal
             // transaction so both windows fade on the same frame.
-            self.detailPanel.revealDetailInGroup()
+            self.detailPanel.revealDetailInGroup(animated: animated)
         }
 
         settings.$showsPanelDetailsAlongside
@@ -1702,7 +1711,8 @@ final class StatusBarController: NSObject {
         // so the two windows stay in step (#355).
         let effectiveRevealStyle = Self.resolvedRevealStyle(
             revealStyle,
-            sideDetailsEnabled: settings.showsPanelDetailsAlongside
+            sideDetailsEnabled: settings.showsPanelDetailsAlongside,
+            animation: settings.panelOpenAnimation
         )
         popover.show(
             relativeTo: rect,

@@ -222,6 +222,17 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
+        pref("panel.behavior.openAnimation", "面板打开动画", "panel", .enumeration, "打开状态面板时的过渡效果。选择“无动画”后面板立即显示。") { d in
+            d.uiPath = "设置 › 状态面板 › 打开动画"
+            d.options = [
+                opt("fade", "淡入", "短暂淡入，不移动。"),
+                opt("drop", "下移淡入", "从菜单栏下方轻轻落下并淡入。"),
+                opt("none", "无动画", "立即显示，不做过渡。"),
+            ]
+            d.storageKey = "panelOpenAnimation"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
         pref("panel.behavior.keepOpenWhenOpeningSettings", "打开设置时保持面板", "panel", .boolean, "从状态面板打开设置时保持面板不关闭。") { d in
             d.uiPath = "设置 › 状态面板 › 打开设置时保持面板"
             d.storageKey = "keepsStatusPanelOpenWhenOpeningSettings"

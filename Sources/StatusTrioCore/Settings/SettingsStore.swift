@@ -219,6 +219,10 @@ final class SettingsStore: ObservableObject {
     /// to `.classicMaterial` so a downgrade never selects an unavailable
     /// background (issue #233).
     static let panelBackgroundStyleDefaultsKey = "panelBackgroundStyle"
+
+    /// Raw value of `PanelOpenAnimation`. Missing or unknown values fall back
+    /// to the historical short fade.
+    static let panelOpenAnimationDefaultsKey = "panelOpenAnimation"
     /// Colour selection for the status panel's level sliders (volume,
     /// brightness, microphone). Defaults to `.automatic` (label colour: white on
     /// a dark panel, black on a light one); stored as a hand-parseable string (#359).
@@ -619,6 +623,16 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 panelBackgroundStyle.rawValue,
                 forKey: Self.panelBackgroundStyleDefaultsKey
+            )
+        }
+    }
+
+    /// How the status panel appears when it is opened.
+    @Published var panelOpenAnimation: PanelOpenAnimation {
+        didSet {
+            defaults.set(
+                panelOpenAnimation.rawValue,
+                forKey: Self.panelOpenAnimationDefaultsKey
             )
         }
     }
@@ -3535,6 +3549,9 @@ final class SettingsStore: ObservableObject {
         self.panelBackgroundStyle = PanelBackgroundStyle.resolved(
             storedPanelBackgroundStyle.flatMap(PanelBackgroundStyle.init(rawValue:))
         )
+        self.panelOpenAnimation = defaults.string(
+            forKey: Self.panelOpenAnimationDefaultsKey
+        ).flatMap(PanelOpenAnimation.init(rawValue:)) ?? .fade
         let storedPanelLevelSliderColor = defaults.string(
             forKey: Self.panelLevelSliderColorDefaultsKey
         )

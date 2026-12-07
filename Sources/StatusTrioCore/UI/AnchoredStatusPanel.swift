@@ -35,10 +35,10 @@ final class AnchoredStatusPanel: NSPanel {
     /// handler consumed the key, for example to close an attached detail first.
     var onUnhandledEscape: (() -> Bool)?
 
-    /// Called once when the panel's fade-in begins. The controller uses it to
-    /// start an attached detail's fade at the same moment, so a restored group
-    /// appears as one surface.
-    var onRevealBegin: (() -> Void)?
+    /// Called once when the panel's reveal begins, with whether that reveal is
+    /// animated. The controller uses it to start an attached detail's fade at
+    /// the same moment, so a restored group appears as one surface.
+    var onRevealBegin: ((Bool) -> Void)?
 
     /// Called for a mouse-down delivered inside this panel. The controller uses
     /// it to turn a hover-opened group into the normal click presentation.
@@ -93,11 +93,16 @@ final class AnchoredStatusPanel: NSPanel {
     /// extending out of the menu bar rather than blinking on.
     enum RevealStyle {
         case fade
+        /// A small downward travel, shared with the detail, used when the user
+        /// picks the drop animation for the click/shortcut path.
+        case drop
         /// Hover with the attached detail window visible: a slightly longer
         /// fade, shared with the detail, so the two windows stay in step and
         /// no frame movement can make the detail chase the summary.
         case hoverFade
         case hoverDrop
+        /// No transition: the panel and its detail appear at once.
+        case none
     }
 
     /// Set by `show` between ordering the window in transparent and revealing it
@@ -367,10 +372,10 @@ final class AnchoredStatusPanel: NSPanel {
     /// summary reveal already runs with `allowsImplicitAnimation`, so setting
     /// the value here commits in the same transaction and both windows change
     /// opacity on the same frame instead of starting a second animation.
-    func revealDetailInGroup() {
+    func revealDetailInGroup(animated: Bool = true) {
         guard isVisible else { return }
         settleDetailLayout()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             alphaValue = 1
             return
         }
@@ -423,8 +428,8 @@ final class AnchoredStatusPanel: NSPanel {
         pendingRevealStyle = .fade
         contentViewController?.view.layoutSubtreeIfNeeded()
         applyInitialContentSize()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            notifyRevealBegin()
+        if style == .none || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            notifyRevealBegin(animated: false)
             alphaValue = 1
             return
         }
@@ -447,7 +452,7 @@ final class AnchoredStatusPanel: NSPanel {
                 self.notifyRevealBegin()
                 self.animator().alphaValue = 1
             }
-        case .hoverDrop:
+        case .drop, .hoverDrop:
             // Start a few points higher, nearer the menu-bar icon, and settle
             // down while fading in. The first frame is still fully transparent,
             // so the offset never paints a jump.
@@ -463,13 +468,16 @@ final class AnchoredStatusPanel: NSPanel {
                 self.animator().setFrame(settledFrame, display: true)
                 self.animator().alphaValue = 1
             }
+        case .none:
+            // Handled above; the switch only needs to stay exhaustive.
+            alphaValue = 1
         }
     }
 
-    private func notifyRevealBegin() {
+    private func notifyRevealBegin(animated: Bool = true) {
         guard !hasNotifiedReveal else { return }
         hasNotifiedReveal = true
-        onRevealBegin?()
+        onRevealBegin?(animated)
     }
 
     override func performClose(_ sender: Any?) {

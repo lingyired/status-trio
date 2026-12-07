@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "Minuteur terminé — désactivé automatiquement.";
 "quickActions.error" = "Impossible de modifier le réglage : %@";
 "settings.panel.background.title" = "Apparence";
+"settings.panel.openAnimation.title" = "Animation d’ouverture";
+"settings.panel.openAnimation.description" = "Comment le panneau d’état apparaît à l’ouverture.";
+"settings.panel.openAnimation.fade" = "Fondu";
+"settings.panel.openAnimation.drop" = "Descente";
+"settings.panel.openAnimation.none" = "Aucune";
 "settings.panel.background.style" = "Style d’arrière-plan";
 "settings.panel.background.style.description" = "Choisissez le rendu de l’arrière-plan du panneau d’état.";
 "settings.panel.background.style.liquidGlass" = "Liquid Glass";

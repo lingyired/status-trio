@@ -46,7 +46,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",
-                "showsPanelDetailsAlongside", "showsPanelOnHover",
+                "showsPanelDetailsAlongside", "showsPanelOnHover", "panelOpenAnimation",
                 "highEnergyAppsRefreshIntervalSeconds", "showsChargeToFullNowButton",
                 "showsBatteryPowerModeButtons",
                 "showsMenuBarChargingEffect", "showsDockChargingEffect", "showsChargingBoltHeartbeat",

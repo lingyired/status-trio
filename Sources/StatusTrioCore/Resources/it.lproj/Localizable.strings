@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "Timer terminato — disattivato automaticamente.";
 "quickActions.error" = "Impossibile modificare l’impostazione: %@";
 "settings.panel.background.title" = "Aspetto";
+"settings.panel.openAnimation.title" = "Animazione di apertura";
+"settings.panel.openAnimation.description" = "Come appare il pannello di stato quando lo apri.";
+"settings.panel.openAnimation.fade" = "Dissolvenza";
+"settings.panel.openAnimation.drop" = "Discesa";
+"settings.panel.openAnimation.none" = "Nessuna";
 "settings.panel.background.style" = "Stile sfondo";
 "settings.panel.background.style.description" = "Scegli come disegnare lo sfondo del pannello di stato.";
 "settings.panel.background.style.liquidGlass" = "Liquid Glass";

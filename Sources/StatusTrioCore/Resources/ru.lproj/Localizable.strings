@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "Таймер завершён — выключено автоматически.";
 "quickActions.error" = "Не удалось изменить настройку: %@";
 "settings.panel.background.title" = "Внешний вид";
+"settings.panel.openAnimation.title" = "Анимация открытия";
+"settings.panel.openAnimation.description" = "Как панель состояния появляется при открытии.";
+"settings.panel.openAnimation.fade" = "Затухание";
+"settings.panel.openAnimation.drop" = "Опускание";
+"settings.panel.openAnimation.none" = "Нет";
 "settings.panel.background.style" = "Стиль фона";
 "settings.panel.background.style.description" = "Выберите способ отрисовки фона панели состояния.";
 "settings.panel.background.style.liquidGlass" = "Liquid Glass";

@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "타이머 종료됨 — 자동으로 꺼졌습니다.";
 "quickActions.error" = "설정을 변경하지 못했습니다: %@";
 "settings.panel.background.title" = "모양";
+"settings.panel.openAnimation.title" = "열기 애니메이션";
+"settings.panel.openAnimation.description" = "상태 패널을 열 때 표시되는 효과.";
+"settings.panel.openAnimation.fade" = "페이드";
+"settings.panel.openAnimation.drop" = "드롭";
+"settings.panel.openAnimation.none" = "없음";
 "settings.panel.background.style" = "배경 스타일";
 "settings.panel.background.style.description" = "상태 패널 배경을 그리는 방식을 선택합니다.";
 "settings.panel.background.style.liquidGlass" = "리퀴드 글래스";

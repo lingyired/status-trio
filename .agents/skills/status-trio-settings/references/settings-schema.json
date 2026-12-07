@@ -4120,6 +4120,46 @@
         "externalWrite" : false,
         "requiresConfirmation" : false,
         "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "panel",
+      "description" : "打开状态面板时的过渡效果。选择“无动画”后面板立即显示。",
+      "id" : "panel.behavior.openAnimation",
+      "options" : [
+        {
+          "description" : "短暂淡入，不移动。",
+          "id" : "fade",
+          "title" : "淡入",
+          "value" : "fade"
+        },
+        {
+          "description" : "从菜单栏下方轻轻落下并淡入。",
+          "id" : "drop",
+          "title" : "下移淡入",
+          "value" : "drop"
+        },
+        {
+          "description" : "立即显示，不做过渡。",
+          "id" : "none",
+          "title" : "无动画",
+          "value" : "none"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "panelOpenAnimation",
+      "title" : "面板打开动画",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 状态面板 › 打开动画"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
         "transferable" : false,
         "uiAccessible" : true
       },

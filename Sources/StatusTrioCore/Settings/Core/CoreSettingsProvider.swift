@@ -153,6 +153,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "panel.appearance.boldText.mediumWeight",
         "panel.appearance.boldText.titleWeight",
         "panel.behavior.detailsAlongside",
+        "panel.behavior.openAnimation",
         "panel.behavior.keepOpenWhenOpeningSettings",
         "panel.behavior.scrollWheelStepPercent",
         "panel.behavior.showOnHover",
@@ -186,6 +187,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.statusTrioAppearance.rawValue)
         case "panel.appearance.backgroundStyle":
             return .string(store.panelBackgroundStyle.rawValue)
+        case "panel.behavior.openAnimation":
+            return .string(store.panelOpenAnimation.rawValue)
         case "panel.appearance.boldText":
             return .bool(store.statusPanelBoldTextEnabled)
         case "panel.appearance.boldText.titleWeight":
@@ -497,6 +500,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "panel.appearance.backgroundStyle":
             if case .string(let raw) = value, let parsed = PanelBackgroundStyle(rawValue: raw) {
                 store.panelBackgroundStyle = parsed
+            }
+        case "panel.behavior.openAnimation":
+            if case .string(let raw) = value, let parsed = PanelOpenAnimation(rawValue: raw) {
+                store.panelOpenAnimation = parsed
             }
         case "panel.appearance.boldText":
             if case .bool(let flag) = value { store.applyPanelBoldTextToggle(flag) }

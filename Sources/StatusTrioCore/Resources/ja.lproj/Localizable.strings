@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "タイマーが終了しました — 自動的にオフになりました。";
 "quickActions.error" = "設定を変更できませんでした: %@";
 "settings.panel.background.title" = "外観";
+"settings.panel.openAnimation.title" = "開くときのアニメーション";
+"settings.panel.openAnimation.description" = "ステータスパネルを開くときの表示効果。";
+"settings.panel.openAnimation.fade" = "フェード";
+"settings.panel.openAnimation.drop" = "ドロップ";
+"settings.panel.openAnimation.none" = "なし";
 "settings.panel.background.style" = "背景スタイル";
 "settings.panel.background.style.description" = "ステータスパネルの背景の描画方法を選択します。";
 "settings.panel.background.style.liquidGlass" = "リキッドグラス";

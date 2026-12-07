@@ -511,6 +511,11 @@
 "quickActions.turnedOffTimerEnded" = "Timer ended — turned off automatically.";
 "quickActions.error" = "Couldn’t change the setting: %@";
 "settings.panel.background.title" = "Appearance";
+"settings.panel.openAnimation.title" = "Open Animation";
+"settings.panel.openAnimation.description" = "How the status panel appears when you open it.";
+"settings.panel.openAnimation.fade" = "Fade";
+"settings.panel.openAnimation.drop" = "Drop";
+"settings.panel.openAnimation.none" = "None";
 "settings.panel.background.style" = "Background Style";
 "settings.panel.background.style.description" = "Choose how the status panel background is drawn.";
 "settings.panel.background.style.liquidGlass" = "Liquid Glass";

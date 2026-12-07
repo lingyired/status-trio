@@ -512,6 +512,11 @@
 "quickActions.turnedOffTimerEnded" = "انتهى المؤقت — أُوقف تلقائيًا.";
 "quickActions.error" = "تعذّر تغيير الإعداد: %@";
 "settings.panel.background.title" = "المظهر";
+"settings.panel.openAnimation.title" = "رسوم فتح اللوحة";
+"settings.panel.openAnimation.description" = "كيفية ظهور لوحة الحالة عند فتحها.";
+"settings.panel.openAnimation.fade" = "تلاشي";
+"settings.panel.openAnimation.drop" = "هبوط";
+"settings.panel.openAnimation.none" = "بلا";
 "settings.panel.background.style" = "نمط الخلفية";
 "settings.panel.background.style.description" = "اختر طريقة رسم خلفية لوحة الحالة.";
 "settings.panel.background.style.liquidGlass" = "Liquid Glass";
