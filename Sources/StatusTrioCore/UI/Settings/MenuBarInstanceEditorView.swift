@@ -294,13 +294,17 @@ struct MenuBarInstanceEditorView: View {
             spacingSliderRow(
                 symbol: "arrow.left.and.right",
                 tint: .brown,
-                title: L(.menuBarEditorFixedWidth),
+                title: L(.menuBarEditorMinimumWidth),
                 value: Binding(
                     get: { model.instance.minimumWidth ?? 0 },
                     set: { model.setMinimumWidth(($0 / 2).rounded() * 2) }
                 ),
                 range: 0...400,
                 display: "\(Int(model.instance.minimumWidth ?? 0))"
+            )
+
+            SettingsHintRow(
+                text: L(.menuBarEditorMinimumWidthHint)
             )
 
             SettingsDivider()

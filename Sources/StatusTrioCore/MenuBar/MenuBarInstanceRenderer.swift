@@ -91,27 +91,25 @@ enum MenuBarInstanceRenderer {
             let style = style(for: line, baseSize: CGFloat(defaultSize))
             let fonts = elementFonts(line: line, style: style, input: input)
             let iconHeight = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
-            lineWidths.append(Double(elementWidths(
+            let elementsWidth = elementWidths(
                 line: line, style: style, fonts: fonts, readings: input.readings
-            ).reduce(0, +)))
+            ).reduce(0, +)
+            lineWidths.append(Double(elementsWidth))
             let textHeight = fonts.map(height(of:)).max() ?? style.height
             lineHeights.append(Double(max(max(style.height, textHeight), iconHeight)))
         }
 
-        let hasLeadingIcon = lines.contains { $0?.leadingIcon != nil }
-        let maxIconSize = lines.compactMap { $0?.leadingIcon == nil ? nil : $0?.leadingIconSize }.max() ?? 16
-        let columnWidth: CGFloat = hasLeadingIcon ? CGFloat(max(8, maxIconSize)) + columnGap : 0
+        let columnWidth = leadingColumnWidth(for: lines)
         let contentWidth = (lineWidths.max() ?? 0).cgFloat + columnWidth
         // `outerMargin` is no longer exposed in the editor: at render time it
         // only widened the item asymmetrically instead of separating it from
         // neighbouring status items. Keep the stored field for compatibility,
         // but do not let it inflate the measured width.
-        var totalWidth = contentWidth + CGFloat(instance.innerPadding * 2)
-        if let fixed = instance.minimumWidth {
-            // The editor labels this "固定宽度": use it verbatim so a changing
-            // memory/reading string cannot resize the status item.
-            totalWidth = CGFloat(fixed)
-        }
+        let naturalWidth = contentWidth + CGFloat(instance.innerPadding * 2)
+        let minimumWidth = instance.minimumWidth.map { CGFloat($0) } ?? 0
+        // A configured width is a lower bound: longer readings grow the item
+        // instead of being clipped.
+        let totalWidth = max(naturalWidth, minimumWidth)
         let totalHeight = max(1, lineHeights.reduce(0, +))
         return MenuBarInstanceMeasurement(
             lineWidths: lineWidths,
@@ -120,6 +118,20 @@ enum MenuBarInstanceRenderer {
             lineHeights: lineHeights,
             totalHeight: Double(totalHeight)
         )
+    }
+
+    private static func leadingColumnWidth(for lines: [MenuBarLine?]) -> CGFloat {
+        guard let largestIcon = lines.compactMap({ $0?.leadingIcon == nil ? nil : $0?.leadingIconSize }).max() else { return 0 }
+        return CGFloat(max(8, largestIcon)) + columnGap
+    }
+
+    private static func alignedOffset(_ alignment: LineAlignment, available: CGFloat, occupied: CGFloat) -> CGFloat {
+        let extra = max(0, available - occupied)
+        switch alignment {
+        case .leading: return 0
+        case .center: return extra / 2
+        case .trailing: return extra
+        }
     }
 
     static func elementWidths(line: MenuBarLine, style: LineStyle, readings: [MenuBarMetricID: MenuBarMetricReading]) -> [CGFloat] {
@@ -275,11 +287,8 @@ enum MenuBarInstanceRenderer {
         appearance.performAsCurrentDrawingAppearance {
             guard let context = NSGraphicsContext.current else { return }
             context.imageInterpolation = .high
-            let hasLeadingIcon = lines.contains { $0?.leadingIcon != nil }
-            let maxIconSize = lines.compactMap { $0?.leadingIcon == nil ? nil : $0?.leadingIconSize }.max() ?? 16
-            let columnWidth: CGFloat = hasLeadingIcon ? CGFloat(max(8, maxIconSize)) + columnGap : 0
+            let columnWidth = leadingColumnWidth(for: lines)
             let inner = CGFloat(instance.innerPadding)
-            let contentX = inner + columnWidth
             let contentWidth = size.width - inner * 2 - columnWidth
             var y = size.height
             for (index, line) in lines.enumerated() {
@@ -294,9 +303,12 @@ enum MenuBarInstanceRenderer {
                 let rowHeight = max(max(style.height, textHeight), iconSize)
                 y -= rowHeight
 
+                let rowX = inner
+                let iconColumn = columnWidth
+
                 if let leading = line.leadingIcon {
                     let rect = NSRect(
-                        x: inner,
+                        x: rowX,
                         y: y + (rowHeight - iconSize) / 2,
                         width: iconSize,
                         height: iconSize
@@ -309,7 +321,7 @@ enum MenuBarInstanceRenderer {
                 }
 
                 let lineRect = NSRect(
-                    x: contentX,
+                    x: rowX + iconColumn,
                     y: y,
                     width: contentWidth,
                     height: rowHeight
@@ -334,12 +346,7 @@ enum MenuBarInstanceRenderer {
     ) -> Bool {
         let widths = elementWidths(line: line, style: style, fonts: fonts, readings: input.readings)
         let totalWidth = widths.reduce(0, +)
-        var cursor = rect.minX
-        switch line.alignment {
-        case .leading: break
-        case .center: cursor += max(0, (rect.width - totalWidth) / 2)
-        case .trailing: cursor += max(0, rect.width - totalWidth)
-        }
+        var cursor = rect.minX + alignedOffset(line.alignment, available: rect.width, occupied: totalWidth)
         var didDraw = false
         for (index, element) in line.elements.enumerated() {
             let width = widths[index]

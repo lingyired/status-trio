@@ -24,9 +24,14 @@ enum ByteRateFormatter {
         guard bytesPerSecond.isFinite, bytesPerSecond >= 0 else { return nil }
         let bytes = bytesPerSecond
 
-        // 0–999 B/s reads as 0 KB/s.
+        // 0–999 B/s reads as whole B/s so idle and low traffic stay visible;
+        // rounding up to 1 KB/s keeps the top of the range honest.
         if bytes < 1_000 {
-            return display(valueText: "0", baseUnit: "KB", style: style)
+            let rounded = Int(bytes.rounded())
+            if rounded < 1_000 {
+                return display(valueText: String(rounded), baseUnit: "B", style: style)
+            }
+            return display(valueText: "1", baseUnit: "KB", style: style)
         }
         // 1 KB/s – just under 1 MB/s: whole KB/s (rounding up to 1000 KB → 1.0 MB).
         let kilobytes = bytes / 1_000

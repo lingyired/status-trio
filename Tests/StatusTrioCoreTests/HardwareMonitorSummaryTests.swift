@@ -117,11 +117,14 @@ final class HardwareMonitorSummaryTests: XCTestCase {
         XCTAssertEqual(item(.download, snapshot).unitText, "GB/s")
     }
 
-    func testNetworkRealZeroShowsZeroKilobytes() {
+    func testNetworkRealZeroAndSubKilobyteShowBytes() {
         var snapshot = HardwareMetricsSnapshot.empty
         snapshot.samples[.networkDownload] = rate(0)
         XCTAssertEqual(item(.download, snapshot).valueText, "0")
-        XCTAssertEqual(item(.download, snapshot).unitText, "KB/s")
+        XCTAssertEqual(item(.download, snapshot).unitText, "B/s")
+        snapshot.samples[.networkDownload] = rate(24)
+        XCTAssertEqual(item(.download, snapshot).valueText, "24")
+        XCTAssertEqual(item(.download, snapshot).unitText, "B/s")
     }
 
     func testNetworkUnitStyleCompactUsesOneLetterSuffix() {
@@ -173,13 +176,13 @@ final class HardwareMonitorSummaryTests: XCTestCase {
         XCTAssertTrue(disk.help.contains("13.4 MB/s"))
     }
 
-    func testDiskBothRealZeroShowsZero() {
+    func testDiskBothRealZeroShowsZeroBytes() {
         var snapshot = HardwareMetricsSnapshot.empty
         snapshot.samples[.diskRead] = rate(0)
         snapshot.samples[.diskWrite] = rate(0)
         let disk = diskItem(snapshot)
         XCTAssertEqual(disk.valueText, "0")
-        XCTAssertEqual(disk.unitText, "KB/s")
+        XCTAssertEqual(disk.unitText, "B/s")
     }
 
     func testDiskMissingDirectionIsNotCalledTotal() {
