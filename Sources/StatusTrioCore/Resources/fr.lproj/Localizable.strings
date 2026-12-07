@@ -535,9 +535,11 @@
 "settings.popup.volumeScroll.group" = "Défilement du panneau";
 "settings.audio.volumeScroll.group" = "Défilement du volume";
 "settings.popup.panelScroll" = "Faire défiler le panneau pour régler le volume";
-"settings.popup.panelScroll.description" = "Le défilement sur les zones vides de la page de résumé modifie le volume de sortie. Les curseurs se règlent toujours au défilement.";
+"settings.popup.panelScroll.description" = "Le défilement sur les zones vides de la page de résumé modifie le volume de sortie.";
 "settings.popup.volumeScroll.natural" = "Défilement naturel";
 "settings.popup.volumeScroll.natural.description" = "Faites défiler vers le haut pour augmenter la valeur sous le pointeur ; désactivé, suit le sens du système. S’applique uniquement au défilement vertical : le défilement horizontal suit toujours le curseur, à droite pour augmenter et à gauche pour diminuer. Si cela reste inversé après avoir activé cette option, ajoutez Status Trio à la liste d’exceptions/d’ignorés de MOS, Scroll Reverser ou LinearMouse.";
+"settings.popup.wheelAdjustsSliders" = "Molette sur les curseurs";
+"settings.popup.wheelAdjustsSliders.description" = "Activé, le défilement sur un curseur de volume, de luminosité ou d’entrée modifie sa valeur. Désactivé, la molette fait défiler le panneau pour éviter les modifications accidentelles.";
 "settings.audio.volumeFeedbackTitle" = "Retour sonore du volume";
 "settings.audio.volumeFeedback" = "Émettre un son lors du réglage du volume par défilement";
 "settings.audio.volumeFeedbackDescription" = "Émet le son lorsque vous réglez le volume par défilement. Par défaut, suit le réglage macOS « émettre un retour sonore lors du changement de volume » ; ce commutateur ne s’applique qu’à Status Trio.";

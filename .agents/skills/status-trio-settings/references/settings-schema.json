@@ -4124,6 +4124,27 @@
         "uiAccessible" : true
       },
       "category" : "panel",
+      "defaultValue" : true,
+      "description" : "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。",
+      "id" : "panel.behavior.scrollWheelAdjustsSliders",
+      "provider" : "core",
+      "storageKey" : "popupPanelScrollWheelAdjustsSliders",
+      "title" : "滚轮调节滑杆",
+      "type" : "boolean",
+      "uiPath" : "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "panel",
       "description" : "面板滚轮每次调整的百分比步进。",
       "id" : "panel.behavior.scrollWheelStepPercent",
       "provider" : "core",

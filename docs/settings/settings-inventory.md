@@ -17,10 +17,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Metric | Count |
 |---|---|
-| `@Published` properties (settings surface) | 155 |
-| UI-bound / user-visible properties | 131 |
-| Persisted properties (UserDefaults or codec) | 147 |
-| `*DefaultsKey` storage keys | 172 |
+| `@Published` properties (settings surface) | 156 |
+| UI-bound / user-visible properties | 132 |
+| Persisted properties (UserDefaults or codec) | 148 |
+| `*DefaultsKey` storage keys | 173 |
 | Legacy-only storage keys (migration) | 25 |
 | Computed / derived properties | 50 |
 
@@ -29,7 +29,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | Module | Properties |
 |---|---|
 | General / 通用 | 3 |
-| Panel / 状态面板 | 13 |
+| Panel / 状态面板 | 14 |
 | Icon / 图标 | 39 |
 | Battery & Keep Awake / 电池与保持唤醒 | 39 |
 | Hardware Monitor / 硬件监控 | 13 |
@@ -75,6 +75,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `menuBarRightClickAction` | `MenuBarRightClickAction` | `init` | `menuBarRightClickAction.v1` | SettingsStore.swift:506 | `publicPreference` | ✅ |
 | `panelBackgroundStyle` | `PanelBackgroundStyle` | `init` | `panelBackgroundStyle` | SettingsStore.swift:494 | `publicPreference` | ✅ |
 | `panelLevelSliderColor` | `PanelLevelSliderColorSelection` | `.default` | `panelLevelSliderColor` | SettingsStore.swift:518 | `publicPreference` | ✅ |
+| `popupPanelScrollWheelAdjustsSliders` | `Bool` | `true` | `popupPanelScrollWheelAdjustsSliders` | SettingsStore.swift:2620 | `publicPreference` | ✅ |
 | `popupScrollWheelStepPercent` | `Double` | `init` | `popupScrollWheelStepPercent` | SettingsStore.swift:2066 | `publicPreference` | ✅ |
 | `popupSectionOrder` | `[PopupSection]` | `init` | `popupSectionOrder` | SettingsStore.swift:1925 | `publicPreference` | ✅ |
 | `returnsToSummaryOnOpen` | `Bool` | `init` | `returnsToSummaryOnOpen` | SettingsStore.swift:1975 | `publicPreference` | — |

@@ -662,6 +662,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsPopupScrollWheelStepDescription = "settings.popup.scrollWheelStep.description"
     case settingsPopupVolumeScrollNatural = "settings.popup.volumeScroll.natural"
     case settingsPopupVolumeScrollNaturalDescription = "settings.popup.volumeScroll.natural.description"
+    case settingsPopupWheelAdjustsSliders = "settings.popup.wheelAdjustsSliders"
+    case settingsPopupWheelAdjustsSlidersDescription = "settings.popup.wheelAdjustsSliders.description"
     case settingsAudioVolumeFeedbackTitle = "settings.audio.volumeFeedbackTitle"
     case settingsAudioVolumeFeedback = "settings.audio.volumeFeedback"
     case settingsAudioVolumeFeedbackDescription = "settings.audio.volumeFeedbackDescription"

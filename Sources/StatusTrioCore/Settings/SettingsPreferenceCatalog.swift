@@ -248,6 +248,8 @@ enum SettingsPreferenceCatalog {
             menuBarInstancesPreference,
             boolean("popupPanelScrollAdjustsVolume", \.popupPanelScrollAdjustsVolume,
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
+            boolean("popupPanelScrollWheelAdjustsSliders", \.popupPanelScrollWheelAdjustsSliders,
+                    default: SettingsStore.defaultPopupPanelScrollWheelAdjustsSliders),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),

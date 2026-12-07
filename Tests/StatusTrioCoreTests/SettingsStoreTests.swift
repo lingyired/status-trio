@@ -1527,6 +1527,19 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(store.popupVolumeNaturalScrolling)
     }
 
+    func testPopupPanelScrollWheelSliderAdjustmentDefaultsOnAndPersists() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let first = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(first.popupPanelScrollWheelAdjustsSliders)
+
+        first.popupPanelScrollWheelAdjustsSliders = false
+
+        let second = SettingsStore(defaults: suite.defaults)
+        XCTAssertFalse(second.popupPanelScrollWheelAdjustsSliders)
+    }
+
     func testPopupPanelScrollChoicePersistsAcrossStoreInstances() {
         let suite = makeSuite()
         defer { clear(suite) }

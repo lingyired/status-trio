@@ -26,6 +26,16 @@ struct CoreSettingsProviderTests {
         #expect(provider.value(for: "panel.behavior.showOnHover") == .bool(false))
     }
 
+    @Test("Slider wheel preference round-trips through the core provider")
+    func sliderWheelRoundTrip() {
+        let (store, _) = makeStore()
+        let provider = CoreSettingsProvider(store: store)
+        #expect(store.popupPanelScrollWheelAdjustsSliders == true)
+        provider.setValue(.bool(false), for: "panel.behavior.scrollWheelAdjustsSliders")
+        #expect(store.popupPanelScrollWheelAdjustsSliders == false)
+        #expect(provider.value(for: "panel.behavior.scrollWheelAdjustsSliders") == .bool(false))
+    }
+
     @Test("Power info bar preference reaches the store, so a dev profile can enable it")
     func powerInfoBarRoundTrip() {
         let (store, _) = makeStore()

@@ -280,4 +280,51 @@ final class PopupVolumeScrollAdjustmentTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testWheelOverSliderAdjustsWhenEnabled() {
+        XCTAssertEqual(
+            PanelScrollSliderRouting.decision(
+                target: .volume,
+                wheelAdjustsSliders: true
+            ),
+            .adjust(.volume)
+        )
+        XCTAssertEqual(
+            PanelScrollSliderRouting.decision(
+                target: .brightness(displayID: "display-1"),
+                wheelAdjustsSliders: true
+            ),
+            .adjust(.brightness(displayID: "display-1"))
+        )
+    }
+
+    @MainActor
+    func testWheelOverSliderScrollsPanelWhenDisabled() {
+        XCTAssertEqual(
+            PanelScrollSliderRouting.decision(
+                target: .volume,
+                wheelAdjustsSliders: false
+            ),
+            .scrollPanel
+        )
+        XCTAssertEqual(
+            PanelScrollSliderRouting.decision(
+                target: .audioInput,
+                wheelAdjustsSliders: false
+            ),
+            .scrollPanel
+        )
+    }
+
+    @MainActor
+    func testPointerOutsideSlidersKeepsLaterRouting() {
+        XCTAssertEqual(
+            PanelScrollSliderRouting.decision(
+                target: nil,
+                wheelAdjustsSliders: false
+            ),
+            .notOverSlider
+        )
+    }
+
 }

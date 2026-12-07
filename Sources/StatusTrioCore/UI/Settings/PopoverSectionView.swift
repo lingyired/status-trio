@@ -24,6 +24,13 @@ struct PopoverSectionView: View {
             footnote: localization.string(.settingsPopupVolumeScrollDirectionDescription)
         ) {
             SettingsToggleRow(
+                symbol: "computermouse",
+                tint: .indigo,
+                title: localization.string(.settingsPopupWheelAdjustsSliders),
+                subtitle: localization.string(.settingsPopupWheelAdjustsSlidersDescription),
+                isOn: $store.popupPanelScrollWheelAdjustsSliders
+            )
+            SettingsToggleRow(
                 symbol: "arrow.up.arrow.down",
                 tint: .indigo,
                 title: localization.string(.settingsPopupVolumeScrollNatural),
