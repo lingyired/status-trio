@@ -1337,9 +1337,9 @@
 "hardware.monitor.settings.group.speedUnit" = "Единицы скорости";
 "hardware.monitor.settings.speedUnit" = "Единица скорости";
 "hardware.monitor.settings.speedUnit.description" = "Стандартно: 12,5 MB/s, компактно: 12,5M/s, минимально: 12,5M. Применяется к сводке панели и строке меню; кольцо значка остаётся минимальным.";
-"hardware.monitor.speedUnit.standard" = "Стандартно";
-"hardware.monitor.speedUnit.compact" = "Компактно";
-"hardware.monitor.speedUnit.minimal" = "Минимально";
+"hardware.monitor.speedUnit.standard" = "Стандартно (12,5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "Компактно (12,5M/s)";
+"hardware.monitor.speedUnit.minimal" = "Минимально (12,5M)";
 "hardware.monitor.settings.group.temperatureUnit" = "Единица температуры";
 "hardware.monitor.settings.temperatureUnit" = "Отображение температуры";
 "hardware.monitor.settings.temperatureUnit.description" = "Компактно показывает 50°, Полностью — 50°C в кольце значка и тексте строки меню. Страницы подробностей всегда показывают полную единицу.";

@@ -1337,9 +1337,9 @@
 "hardware.monitor.settings.group.speedUnit" = "速度の単位";
 "hardware.monitor.settings.speedUnit" = "速度の単位";
 "hardware.monitor.settings.speedUnit.description" = "標準は 12.5 MB/s、コンパクトは 12.5M/s、ミニマルは 12.5M と表示します。パネルの概要とメニューバーに適用され、アイコンのリングはミニマルのままです。";
-"hardware.monitor.speedUnit.standard" = "標準";
-"hardware.monitor.speedUnit.compact" = "コンパクト";
-"hardware.monitor.speedUnit.minimal" = "ミニマル";
+"hardware.monitor.speedUnit.standard" = "標準（12.5 MB/s）";
+"hardware.monitor.speedUnit.compact" = "コンパクト（12.5M/s）";
+"hardware.monitor.speedUnit.minimal" = "ミニマル（12.5M）";
 "hardware.monitor.settings.group.temperatureUnit" = "温度の単位";
 "hardware.monitor.settings.temperatureUnit" = "温度の表示";
 "hardware.monitor.settings.temperatureUnit.description" = "コンパクトは 50°、完全は 50°C をアイコンリングとメニューバーのテキストに表示します。詳細ページは常に完全な単位を表示します。";

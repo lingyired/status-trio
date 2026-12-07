@@ -1336,9 +1336,9 @@
 "hardware.monitor.settings.group.speedUnit" = "속도 단위";
 "hardware.monitor.settings.speedUnit" = "속도 단위";
 "hardware.monitor.settings.speedUnit.description" = "표준은 12.5 MB/s, 간결은 12.5M/s, 최소는 12.5M로 표시합니다. 패널 요약과 메뉴 막대에 적용되며 아이콘 링은 최소로 유지됩니다.";
-"hardware.monitor.speedUnit.standard" = "표준";
-"hardware.monitor.speedUnit.compact" = "간결";
-"hardware.monitor.speedUnit.minimal" = "최소";
+"hardware.monitor.speedUnit.standard" = "표준(12.5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "간결(12.5M/s)";
+"hardware.monitor.speedUnit.minimal" = "최소(12.5M)";
 "hardware.monitor.settings.group.temperatureUnit" = "온도 단위";
 "hardware.monitor.settings.temperatureUnit" = "온도 표시";
 "hardware.monitor.settings.temperatureUnit.description" = "간결은 50°, 전체는 50°C를 아이콘 링과 메뉴 막대 텍스트에 표시합니다. 세부 정보 페이지는 항상 전체 단위를 표시합니다.";

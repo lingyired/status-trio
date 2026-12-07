@@ -1337,9 +1337,9 @@
 "hardware.monitor.settings.group.speedUnit" = "وحدات السرعة";
 "hardware.monitor.settings.speedUnit" = "وحدة السرعة";
 "hardware.monitor.settings.speedUnit.description" = "يعرض الوضع القياسي 12.5 MB/s، والمضغوط 12.5M/s، والمختصر 12.5M. ينطبق على ملخص اللوحة وشريط القوائم؛ تبقى حلقة الأيقونة مختصرة.";
-"hardware.monitor.speedUnit.standard" = "قياسي";
-"hardware.monitor.speedUnit.compact" = "مضغوط";
-"hardware.monitor.speedUnit.minimal" = "مختصر";
+"hardware.monitor.speedUnit.standard" = "قياسي (12.5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "مضغوط (12.5M/s)";
+"hardware.monitor.speedUnit.minimal" = "مختصر (12.5M)";
 "hardware.monitor.settings.group.temperatureUnit" = "وحدة درجة الحرارة";
 "hardware.monitor.settings.temperatureUnit" = "عرض درجة الحرارة";
 "hardware.monitor.settings.temperatureUnit.description" = "يعرض الوضع المضغوط 50° والكامل 50°C في حلقة الأيقونة ونص شريط القوائم. تعرض صفحات التفاصيل الوحدة الكاملة دائمًا.";

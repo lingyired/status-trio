@@ -1337,9 +1337,9 @@
 "hardware.monitor.settings.group.speedUnit" = "Unidades de velocidad";
 "hardware.monitor.settings.speedUnit" = "Unidad de velocidad";
 "hardware.monitor.settings.speedUnit.description" = "Estándar muestra 12,5 MB/s, Compacto muestra 12,5M/s y Mínimo muestra 12,5M. Se aplica al resumen del panel y a la barra de menús; el anillo del icono sigue siendo mínimo.";
-"hardware.monitor.speedUnit.standard" = "Estándar";
-"hardware.monitor.speedUnit.compact" = "Compacto";
-"hardware.monitor.speedUnit.minimal" = "Mínimo";
+"hardware.monitor.speedUnit.standard" = "Estándar (12,5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "Compacto (12,5M/s)";
+"hardware.monitor.speedUnit.minimal" = "Mínimo (12,5M)";
 "hardware.monitor.settings.group.temperatureUnit" = "Unidad de temperatura";
 "hardware.monitor.settings.temperatureUnit" = "Visualización de la temperatura";
 "hardware.monitor.settings.temperatureUnit.description" = "Compacto muestra 50° y Completo muestra 50°C en el anillo del icono y el texto de la barra de menús. Las páginas de detalle siempre muestran la unidad completa.";

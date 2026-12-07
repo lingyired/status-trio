@@ -1337,9 +1337,9 @@
 "hardware.monitor.settings.group.speedUnit" = "Unités de débit";
 "hardware.monitor.settings.speedUnit" = "Unité du débit";
 "hardware.monitor.settings.speedUnit.description" = "Standard affiche 12,5 MB/s, Compact affiche 12,5M/s et Minimal affiche 12,5M. S’applique au résumé du panneau et à la barre des menus ; l’anneau d’icône reste minimal.";
-"hardware.monitor.speedUnit.standard" = "Standard";
-"hardware.monitor.speedUnit.compact" = "Compact";
-"hardware.monitor.speedUnit.minimal" = "Minimal";
+"hardware.monitor.speedUnit.standard" = "Standard (12,5 MB/s)";
+"hardware.monitor.speedUnit.compact" = "Compact (12,5M/s)";
+"hardware.monitor.speedUnit.minimal" = "Minimal (12,5M)";
 "hardware.monitor.settings.group.temperatureUnit" = "Unité de température";
 "hardware.monitor.settings.temperatureUnit" = "Affichage de la température";
 "hardware.monitor.settings.temperatureUnit.description" = "Compact affiche 50°, Complet affiche 50°C dans l’anneau d’icône et le texte de la barre des menus. Les pages de détail affichent toujours l’unité complète.";
