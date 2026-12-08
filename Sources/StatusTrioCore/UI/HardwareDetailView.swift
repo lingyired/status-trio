@@ -140,10 +140,11 @@ struct HardwareDetailView: View {
                         verticalDivider
                         topMetric(localization.string(.hardwareDetailLogicalCores),
                                   HardwareDetailFormat.integer(detail?.coreCount))
+                        verticalDivider
+                        topMetric(localization.string(.hardwareMonitorHottestCPU),
+                                  HardwareDetailFormat.temperature(
+                                    snapshot[.cpuTemperature].metadata.hottest))
                     }
-                    HardwareDetailRow(label: localization.string(.hardwareMonitorHottestCPU),
-                                      value: HardwareDetailFormat.temperature(
-                                        snapshot[.cpuTemperature].metadata.hottest))
                 }
             }
             HardwareCPUCoreGroupRow(groups: coreGroups(detail),
