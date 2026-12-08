@@ -57,6 +57,16 @@ final class MenuBarInstancesController {
     /// skip the status-item image write and the menu-bar replicant redraw it
     /// triggers.
     private var lastImages: [UUID: NSImage] = [:]
+    /// Ring instances hold their slot until a raster actually exists. A ring is
+    /// always "displayable" as configuration, but its image depends on the
+    /// shared icon pipeline; creating a visible item before the first frame
+    /// would leave a zero-width, image-less status item nobody can see or click.
+    private var renderedIDs: Set<UUID> = []
+    private var awaitingFirstRender: Set<UUID> = []
+    /// Content kind is tracked separately from `lastImages` so the text path
+    /// keeps accepting an image-less render state (its ink lives in subviews)
+    /// while a ring without a raster stays hidden.
+    private var ringIDs: Set<UUID> = []
     private var tracker = MenuBarInstanceVisibilityTracker()
 
     init(
@@ -85,6 +95,9 @@ final class MenuBarInstancesController {
             lastVisible[id] = nil
             enabled[id] = nil
             lastImages[id] = nil
+            renderedIDs.remove(id)
+            awaitingFirstRender.remove(id)
+            ringIDs.remove(id)
             if !existing.contains(id) {
                 purged.append(id)
             }
@@ -102,15 +115,59 @@ final class MenuBarInstancesController {
                 handle = created
             }
             enabled[instance.id] = instance.isEnabled
+            // Ring instances wait for their first successful raster; text
+            // instances keep the historical immediate slot.
+            if instance.content.isRing {
+                ringIDs.insert(instance.id)
+                if !renderedIDs.contains(instance.id) {
+                    awaitingFirstRender.insert(instance.id)
+                }
+            } else {
+                ringIDs.remove(instance.id)
+                renderedIDs.remove(instance.id)
+                awaitingFirstRender.remove(instance.id)
+            }
             handle.onVisibilityChange = { [weak self] newVisible in
                 self?.notifyExternalVisibilityChange(id: instance.id, newVisible: newVisible)
             }
-            setVisible(handle, instance.isEnabled, id: instance.id)
+            setVisible(
+                handle,
+                instance.isEnabled && !awaitingFirstRender.contains(instance.id),
+                id: instance.id
+            )
         }
     }
 
     func update(id: UUID, renderState: MenuBarRenderState) {
         guard let handle = items[id] else { return }
+        if ringIDs.contains(id) {
+            // No raster means no visible slot: a failed ring render must not
+            // leave a silent zero-width item behind. The next successful
+            // render re-shows the item through `renderedIDs`.
+            guard let image = renderState.image, renderState.width > 0 else {
+                renderedIDs.remove(id)
+                if enabled[id] == true {
+                    awaitingFirstRender.insert(id)
+                }
+                setVisible(handle, false, id: id)
+                return
+            }
+            renderedIDs.insert(id)
+            if awaitingFirstRender.remove(id) != nil {
+                setVisible(handle, enabled[id] ?? true, id: id)
+            }
+            if abs(handle.length - renderState.width) > 0.5 {
+                handle.length = renderState.width
+            }
+            if lastImages[id] !== image {
+                handle.image = image
+                lastImages[id] = image
+            }
+            return
+        }
+        // Text instances keep their historical update shape: the status-item
+        // image is only a transparent footprint (nil is valid) and all ink is
+        // written by the layer presenters.
         if abs(handle.length - renderState.width) > 0.5 {
             handle.length = renderState.width
         }
@@ -147,6 +204,9 @@ final class MenuBarInstancesController {
         lastVisible.removeAll()
         enabled.removeAll()
         lastImages.removeAll()
+        renderedIDs.removeAll()
+        awaitingFirstRender.removeAll()
+        ringIDs.removeAll()
     }
 
     private func setVisible(_ handle: MenuBarStatusItemHandle, _ visible: Bool, id: UUID) {

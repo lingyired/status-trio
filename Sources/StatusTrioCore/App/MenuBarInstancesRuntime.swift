@@ -25,16 +25,32 @@ final class MenuBarInstancesRuntime: NSObject {
     /// immediate status refresh, which often lands on top of a scheduled menu
     /// bar refresh with unchanged readings.
     private var renderedFingerprints: [UUID: RenderFingerprint] = [:]
-    private struct RenderFingerprint: Equatable {
-        var instance: MenuBarInstance
-        /// Only rendered text matters for invalidation. Raw values can change
-        /// more often than the formatted text and would otherwise rasterize an
-        /// identical image.
-        var readingText: [MenuBarMetricID: String]
-        var batteryLevel: Double?
-        var colors: [HardwareMonitorMetric: IconRGBA]
-        var appearance: String
-        var scale: CGFloat
+    /// One threshold tracker per ring instance, owned for as long as the
+    /// instance renders. A fresh tracker per frame would keep every hardware
+    /// ring at `.normal`, because escalation needs consecutive samples from the
+    /// same tracker.
+    private(set) var ringTrackers: [UUID: HardwareRingStatusTracker] = [:]
+    private enum RenderFingerprint: Equatable {
+        struct Lines: Equatable {
+            var instance: MenuBarInstance
+            /// Only rendered text matters for invalidation. Raw values can change
+            /// more often than the formatted text and would otherwise rasterize an
+            /// identical image.
+            var readingText: [MenuBarMetricID: String]
+            var batteryLevel: Double?
+            var colors: [HardwareMonitorMetric: IconRGBA]
+            var appearance: String
+            var scale: CGFloat
+        }
+        struct Ring: Equatable {
+            var scene: IconSceneState
+            var size: CGFloat
+            var theme: SystemIconAppearanceTheme
+            /// Reserved for Task 6's clock; `nil` is the static frame.
+            var phase: ChargingEffectPhase?
+        }
+        case lines(Lines)
+        case ring(Ring)
     }
     private var renderScheduled = false
     /// The status button keeps a stable transparent footprint; all visible ink
@@ -69,6 +85,11 @@ final class MenuBarInstancesRuntime: NSObject {
     /// status item's menu-bar replicant snapshot, which is the dominant idle
     /// cost when several instances refresh every couple of seconds.
     private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
+    private let purgeAutosaveState: (UUID) -> Void
+    /// Wall clock for ring scenes. One closure for the whole runtime keeps two
+    /// instances in a frame on the same instant; Task 6 replaces it with the
+    /// shared charging clock's time source (still injected, never global).
+    private let sceneNow: () -> Date
 
     init(
         store: SystemStatusStore,
@@ -77,7 +98,9 @@ final class MenuBarInstancesRuntime: NSObject {
         localization: Localization,
         openSettings: @escaping () -> Void,
         openMenuBarInstanceSettings: @escaping (UUID) -> Void,
-        diskCapacityCache: DiskCapacityCacheStore = .standard
+        diskCapacityCache: DiskCapacityCacheStore = .standard,
+        purgeAutosaveState: ((UUID) -> Void)? = nil,
+        sceneNow: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.settings = settings
@@ -86,6 +109,13 @@ final class MenuBarInstancesRuntime: NSObject {
         self.diskCapacityCache = diskCapacityCache
         self.openSettings = openSettings
         self.openMenuBarInstanceSettings = openMenuBarInstanceSettings
+        self.purgeAutosaveState = purgeAutosaveState ?? { id in
+            MenuBarInstanceAutosaveCleaner.purge(
+                instanceID: id,
+                defaults: UserDefaults.standard
+            )
+        }
+        self.sceneNow = sceneNow
         self.provider = MenuBarMetricValueProvider(
             localize: { localization.string($0) },
             externalVolumePaths: { settings.hardwareSSDExternalVolumePaths },
@@ -99,18 +129,18 @@ final class MenuBarInstancesRuntime: NSObject {
         super.init()
     }
 
-    func start() {
+    /// `statusBar` and `seedPresets` are injected only so runtime tests can use
+    /// an in-memory bar and skip the built-in presets; the app passes nothing.
+    func start(
+        statusBar: MenuBarStatusBarProviding = SystemStatusBar(),
+        seedPresets: Bool = true
+    ) {
         items = MenuBarInstancesController(
-            statusBar: SystemStatusBar(),
+            statusBar: statusBar,
             onUserRemoved: { [weak self] id in
                 self?.userRemoved(id)
             },
-            purgeAutosaveState: { id in
-                MenuBarInstanceAutosaveCleaner.purge(
-                    instanceID: id,
-                    defaults: UserDefaults.standard
-                )
-            }
+            purgeAutosaveState: purgeAutosaveState
         )
         // Hover for instances shares the controller's global mouse-moved
         // monitor: `NSTrackingArea` never delivers enter/exit on status-bar
@@ -119,10 +149,12 @@ final class MenuBarInstancesRuntime: NSObject {
         statusBarController.menuBarInstanceHoverProvider = { [weak self] in
             self?.instanceHoverTargets() ?? []
         }
-        MenuBarInstancePresetSeeder.ensureBuiltIns(
-            store: settings,
-            localization: localization
-        )
+        if seedPresets {
+            MenuBarInstancePresetSeeder.ensureBuiltIns(
+                store: settings,
+                localization: localization
+            )
+        }
         latestHardware = store.hardwareMetrics.observable.snapshot
         latestStatus = store.snapshot
 
@@ -223,6 +255,7 @@ final class MenuBarInstancesRuntime: NSObject {
             systemLayerPresenters[id]?.clear()
         }
         systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
+        ringTrackers = ringTrackers.filter { currentIDs.contains($0.key) }
         for id in items.itemIDs {
             guard let button = items.item(for: id)?.button else { continue }
             button.target = self
@@ -248,12 +281,14 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     private func updateDemand(_ config: MenuBarInstancesConfiguration) {
-        let metrics = config.instances
-            .filter { $0.isEnabled && $0.hasVisibleContent }
-            .flatMap { $0.demandedMetrics }
+        let displayable = config.instances.filter { $0.isEnabled && $0.hasVisibleContent }
+        let metrics = displayable.flatMap { $0.demandedMetrics }
         let externalPaths = settings.hardwareSSDExternalVolumePaths
-        let ids = Set(metrics.flatMap {
-            MenuBarMetricRegistry.hardwareMetricIDs(
+        // Ring instances add their arc/top/footer samples through the
+        // coordinator, which owns the single mapping from settings-facing
+        // metrics to sampler IDs.
+        let ids = Set(displayable.flatMap {
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(
                 for: $0,
                 externalVolumePaths: externalPaths
             )
@@ -317,9 +352,12 @@ final class MenuBarInstancesRuntime: NSObject {
         }
     }
 
-    private func renderAll() {
+    /// Internal rather than private so runtime tests can prove the fingerprint
+    /// cache skips an unchanged frame without waiting for a data tick.
+    func renderAll() {
         guard items != nil else { return }
         lastRenderAt = Date()
+        let frameNow = sceneNow()
         for instance in configuration.instances where instance.hasVisibleContent && instance.isEnabled {
             guard let item = items.item(for: instance.id) else { continue }
             // The menu bar's own appearance can differ from the app's (a
@@ -327,19 +365,28 @@ final class MenuBarInstancesRuntime: NSObject {
             // the status-item button so system-default text contrasts with the
             // bar instead of the app window.
             let appearance = item.button?.effectiveAppearance ?? NSApp.effectiveAppearance
+            if case .ring(let fields) = instance.content {
+                renderRingInstance(
+                    instance,
+                    fields: fields,
+                    appearance: appearance,
+                    now: frameNow
+                )
+                continue
+            }
             let readings = provider.readings(
                 for: instance.allMetrics,
                 hardware: latestHardware,
                 status: latestStatus
             )
-            let fingerprint = RenderFingerprint(
+            let fingerprint = RenderFingerprint.lines(.init(
                 instance: instance,
                 readingText: readings.mapValues(\.text),
                 batteryLevel: readings[.batteryLevel]?.value,
                 colors: settings.hardwareMonitorMetricColors,
                 appearance: appearance.name.rawValue,
                 scale: 2
-            )
+            ))
             if renderedFingerprints[instance.id] == fingerprint { continue }
             let input = MenuBarRenderInput(
                 instance: instance,
@@ -366,6 +413,108 @@ final class MenuBarInstancesRuntime: NSObject {
             presentLayerImages(layers, in: item.button, id: instance.id)
             renderedFingerprints[instance.id] = fingerprint
         }
+    }
+
+    /// Draws one ring instance into its status item.
+    ///
+    /// The instance is a single, self-coloured composite bitmap
+    /// (`regions: .all`), not the main icon's split template/chromatic layers.
+    /// Its arcs carry metric and status colours, so the whole raster must stay
+    /// chromatic. Label-coloured primitives are resolved against the status
+    /// button's `effectiveAppearance` when the raster is made, and the button's
+    /// appearance observation re-runs this path when the bar switches light/
+    /// dark, so contrast stays right. A scene with no chromatic regions at all
+    /// is still marked template by the shared renderer and the system tints it
+    /// as usual. The one deliberate difference from the main icon: AppKit's
+    /// template re-tint (Space/selection emphasis) does not reach label ink
+    /// baked into a mixed chromatic raster. See
+    /// `RingIconInstancesRuntimeTests.testDarkAppearanceRendersLightInk`.
+    ///
+    /// `phase` is `nil` in this task's static frame; Task 6 supplies the shared
+    /// charging clock's phase through this argument and it joins the
+    /// fingerprint, so one animation frame changes neither size nor theme.
+    private func renderRingInstance(
+        _ instance: MenuBarInstance,
+        fields: IconLayerFields,
+        appearance: NSAppearance,
+        now: Date,
+        phase: ChargingEffectPhase? = nil
+    ) {
+        let theme = Self.menuBarInkTheme(for: appearance)
+        let size = CGFloat(settings.iconSize)
+        let tracker = ringTrackers[instance.id] ?? {
+            let tracker = HardwareRingStatusTracker()
+            ringTrackers[instance.id] = tracker
+            return tracker
+        }()
+        let scene = IconInstanceSceneBuilder.scene(
+            fields: fields,
+            store: settings,
+            now: now,
+            tracker: tracker
+        )
+        let fingerprint = RenderFingerprint.ring(.init(
+            scene: scene,
+            size: size,
+            theme: theme,
+            phase: phase
+        ))
+        guard renderedFingerprints[instance.id] != fingerprint else { return }
+        // The status-item image carries all ring ink; drop the text path's
+        // layer presenters when an instance changes content type.
+        clearLayerPresenters(id: instance.id)
+        guard let render = RingIconInstanceRenderer.render(
+            scene: scene,
+            size: size,
+            scale: 2,
+            appearance: theme,
+            phase: phase
+        ) else {
+            // Do not cache a failed raster: the next pass retries. The
+            // controller hides a zero-image state instead of leaving a blank
+            // zero-width slot.
+            renderedFingerprints[instance.id] = nil
+            items.update(
+                id: instance.id,
+                renderState: MenuBarRenderState(image: nil, width: 0)
+            )
+            return
+        }
+        items.update(
+            id: instance.id,
+            renderState: MenuBarRenderState(image: render.image, width: render.width)
+        )
+        renderedFingerprints[instance.id] = fingerprint
+    }
+
+    /// Light/dark half of the icon theme taken from the menu bar's own
+    /// appearance, never from the system icon-style preference. The style half
+    /// belongs to the Dock icon background and is irrelevant for menu-bar ink,
+    /// so `.defaultStyle` is honest here.
+    private static func menuBarInkTheme(for appearance: NSAppearance) -> SystemIconAppearanceTheme {
+        let isDark: Bool
+        if let match = appearance.bestMatch(from: [.aqua, .darkAqua]) {
+            isDark = match == .darkAqua
+        } else {
+            // A vibrant appearance has no aqua/darkAqua match. Follow the
+            // label colour it actually draws with, like the shared renderer.
+            var labelBrightness: CGFloat = 0
+            appearance.performAsCurrentDrawingAppearance {
+                labelBrightness = NSColor.labelColor
+                    .usingColorSpace(.deviceRGB)?.brightnessComponent ?? 0
+            }
+            isDark = labelBrightness > 0.5
+        }
+        return SystemIconAppearanceTheme(
+            style: .defaultStyle,
+            appearance: isDark ? .dark : .light
+        )
+    }
+
+    private func clearLayerPresenters(id: UUID) {
+        templatePresenters.removeValue(forKey: id)?.clear()
+        overlayPresenters.removeValue(forKey: id)?.clear()
+        systemLayerPresenters.removeValue(forKey: id)?.clear()
     }
 
     // MARK: - Clicks
@@ -405,6 +554,7 @@ final class MenuBarInstancesRuntime: NSObject {
         footprintCache.removeAll(keepingCapacity: false)
         for presenter in systemLayerPresenters.values { presenter.clear() }
         systemLayerPresenters.removeAll()
+        ringTrackers.removeAll()
     }
 
     private func cancelableRemoveAll() {
