@@ -7,6 +7,7 @@
 - Scegli l'animazione di apertura del pannello di stato nelle Impostazioni: Dissolvenza (predefinita), Caduta, Scorrimento, Rapida o Nessuna.
 - La larghezza di un'istanza della barra dei menu è ora un minimo reale: le letture più lunghe allargano l'elemento invece di essere tagliate, e le velocità di rete inferiori a 1 KB/s vengono mostrate in B/s.
 - Le Azioni rapide possono mostrare 2–5 riquadri per riga, con un'altezza del riquadro separata (Compatta, Standard, Ampia); un elenco breve si estende su tutta la riga.
+- Le Azioni rapide includono una sovrapposizione per la pulizia dello schermo che copre il display corrente e mostra la scorciatoia di uscita.
 - La classifica della memoria ora mostra l'impronta fisica e l'RSS affiancati.
 - La temperatura della batteria può usare l'unità °C completa negli anelli della barra dei menu e del Dock (Impostazioni › Monitoraggio hardware).
 - Nuova opzione: la rotellina regola i cursori di volume, luminosità e ingresso; se disattivata, scorre il pannello.

@@ -7,6 +7,7 @@
 - Choose the status panel's open animation in Settings: Fade (default), Drop, Slide, Quick, or None.
 - The menu bar instance width is now a true minimum: longer readings widen the item instead of being clipped, and idle network rates below 1 KB/s read as B/s.
 - Quick Actions can show 2–5 tiles per row, with a separate tile height (Compact, Standard, Loose); a short action list stretches across its row.
+- Quick Actions includes a screen-cleaning overlay that covers the current display and shows its exit shortcut.
 - The memory ranking now shows the physical-memory footprint and RSS side by side.
 - Battery temperature can use the full °C unit in the menu bar and Dock rings (Settings › Hardware Monitor).
 - A new option lets the mouse wheel adjust the volume, brightness and input sliders; turn it off and the wheel scrolls the panel instead.

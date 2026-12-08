@@ -7,6 +7,7 @@
 - Escolha a animação de abertura do painel de status em Ajustes: Fade (padrão), Queda, Deslizar, Rápida ou Nenhuma.
 - A largura de uma instância da barra de menus agora é um mínimo real: leituras mais longas alargam o item em vez de serem cortadas, e velocidades de rede abaixo de 1 KB/s aparecem como B/s.
 - As Ações rápidas podem mostrar 2–5 blocos por linha, com uma altura de bloco separada (Compacta, Padrão, Ampla); uma lista curta se estende por toda a linha.
+- As Ações rápidas incluem uma sobreposição de limpeza que cobre a tela atual e mostra o atalho de saída.
 - A classificação de memória agora mostra a pegada física de memória e o RSS lado a lado.
 - A temperatura da bateria pode usar a unidade °C completa nos anéis da barra de menus e do Dock (Ajustes › Monitoramento de hardware).
 - Nova opção: a roda do mouse ajusta os controles de volume, brilho e entrada; se desativada, a roda rola o painel.

@@ -7,6 +7,7 @@
 - Choisissez l'animation d'ouverture du panneau d'état dans Réglages : Fondu (par défaut), Chute, Glissement, Rapide ou Aucune.
 - La largeur d'une instance de la barre des menus est désormais un minimum réel : les valeurs plus longues élargissent l'élément au lieu d'être tronquées, et les débits réseau inférieurs à 1 Ko/s s'affichent en o/s.
 - Les actions rapides peuvent afficher 2 à 5 tuiles par ligne, avec une hauteur de tuile distincte (Compacte, Standard, Large) ; une liste courte s'étend sur toute la ligne.
+- Les actions rapides incluent une surcouche de nettoyage de l'écran qui couvre l'écran actuel et affiche son raccourci de sortie.
 - Le classement de la mémoire affiche maintenant l'empreinte physique et le RSS côte à côte.
 - La température de la batterie peut utiliser l'unité °C complète dans les anneaux de la barre des menus et du Dock (Réglages › Surveillance matérielle).
 - Nouvelle option : la molette règle les curseurs de volume, de luminosité et d'entrée ; désactivée, elle fait défiler le panneau.

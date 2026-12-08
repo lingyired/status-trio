@@ -7,6 +7,7 @@
 - Die Öffnungsanimation des Statuspanels lässt sich in den Einstellungen wählen: Einblenden (Standard), Fallen, Schieben, Schnell oder Keine.
 - Die Breite einer Menüleisten-Instanz ist jetzt ein echtes Minimum: Längere Werte verbreitern das Element, statt abgeschnitten zu werden; Netzraten unter 1 KB/s werden als B/s angezeigt.
 - Schnellaktionen zeigen 2–5 Kacheln pro Zeile, mit separater Kachelhöhe (Kompakt, Standard, Locker); eine kurze Liste füllt die Zeile.
+- Die Schnellaktionen enthalten eine Bildschirmreinigungs-Überlagerung, die das aktuelle Display abdeckt und den Beenden-Kurzbefehl anzeigt.
 - Die Speicherrangliste zeigt jetzt den physischen Speicher-Footprint und RSS nebeneinander.
 - Die Batterietemperatur kann in Menüleisten- und Dock-Ringen die vollständige Einheit °C verwenden (Einstellungen › Hardwareüberwachung).
 - Neue Option: Das Mausrad stellt Lautstärke-, Helligkeits- und Eingaberegler ein; ausgeschaltet scrollt es stattdessen das Panel.

@@ -7,6 +7,7 @@
 - Elige la animación de apertura del panel de estado en Ajustes: Fundido (predeterminada), Caída, Deslizar, Rápida o Ninguna.
 - El ancho de una instancia de la barra de menús ahora es un mínimo real: las lecturas más largas ensanchan el elemento en lugar de recortarse, y las velocidades de red inferiores a 1 KB/s se muestran en B/s.
 - Las Acciones rápidas pueden mostrar 2–5 mosaicos por fila, con una altura de mosaico independiente (Compacta, Estándar, Amplia); una lista corta se reparte por toda la fila.
+- Las Acciones rápidas incluyen una capa de limpieza que cubre la pantalla actual y muestra su atajo de salida.
 - La clasificación de memoria ahora muestra la huella física y el RSS uno al lado del otro.
 - La temperatura de la batería puede usar la unidad °C completa en los anillos de la barra de menús y del Dock (Ajustes › Monitorización de hardware).
 - Nueva opción: la rueda del ratón ajusta los deslizadores de volumen, brillo y entrada; si se desactiva, la rueda desplaza el panel.
