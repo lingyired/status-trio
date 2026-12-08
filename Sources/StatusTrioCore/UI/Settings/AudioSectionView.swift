@@ -5,9 +5,6 @@ struct AudioSectionView: View {
     @ObservedObject var store: SettingsStore
     let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
-    /// When non-`nil` the pane shows only that leaf subtopic beneath the Audio
-    /// category; `nil` keeps the original full-pane layout.
-    var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     /// The page renders device listings and control sources, never the live
     /// scalar. These slices skip scalar-only publishes so a volume drag in the

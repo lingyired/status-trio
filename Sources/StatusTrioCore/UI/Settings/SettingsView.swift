@@ -25,9 +25,6 @@ struct SettingsView: View {
     /// controller stores the request because the first presentation can post
     /// its notification before SwiftUI has subscribed.
     var consumePendingSection: () -> Section? = { nil }
-    /// The optional leaf within `consumePendingSection`'s tab, for deep links
-    /// that target a specific subpage.
-    var consumePendingSubtopic: () -> SettingsSubtopic? = { nil }
     /// The instance to select when the menu-bar instances tab opens.
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
     /// Development-only helper that snaps the Settings window back to its
@@ -48,7 +45,6 @@ struct SettingsView: View {
         legacyChargeLimit: LegacyChargeLimitController? = nil,
         onShowIconGuide: @escaping () -> Void,
         consumePendingSection: @escaping () -> Section? = { nil },
-        consumePendingSubtopic: @escaping () -> SettingsSubtopic? = { nil },
         consumePendingMenuBarInstance: @escaping () -> UUID? = { nil },
         onResetWindowSize: @escaping () -> Void = {}
     ) {
@@ -61,7 +57,6 @@ struct SettingsView: View {
         self.legacyChargeLimit = legacyChargeLimit
         self.onShowIconGuide = onShowIconGuide
         self.consumePendingSection = consumePendingSection
-        self.consumePendingSubtopic = consumePendingSubtopic
         self.consumePendingMenuBarInstance = consumePendingMenuBarInstance
         self.onResetWindowSize = onResetWindowSize
         _transferSession = StateObject(wrappedValue: SettingsTransferSession(store: store, localization: localization))
@@ -175,9 +170,8 @@ struct SettingsView: View {
 
     private func applyRequestedSectionIfAvailable() {
         guard let section = consumePendingSection() else { return }
-        let subtopic = consumePendingSubtopic()
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
-            navigation.apply(section: section, subtopic: subtopic)
+            navigation.apply(section: section)
         }
     }
 
@@ -221,7 +215,6 @@ struct SettingsView: View {
                 .onAppear { revealSelection(proxy, animated: false) }
                 // macOS 13-compatible single-parameter onChange closures.
                 .onChange(of: navigation.selectedSection) { _ in revealSelection(proxy) }
-                .onChange(of: navigation.selectedSubtopic) { _ in revealSelection(proxy) }
             }
 
             // Subtle system hairline between the scrolling folders and the
@@ -418,7 +411,7 @@ struct SettingsView: View {
             HStack(spacing: 0) {
                 Text(item.title(localization))
                     .font(.system(
-                        size: SettingsSidebarMetrics.subtopicFontSize,
+                        size: SettingsSidebarMetrics.pageRowFontSize,
                         weight: isSelected ? .medium : .regular
                     ))
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
@@ -443,18 +436,18 @@ struct SettingsView: View {
                         .fixedSize()
                 }
             }
-            .padding(.horizontal, SettingsSidebarMetrics.subtopicRowHorizontalPadding)
-            .frame(minHeight: SettingsSidebarMetrics.subtopicRowHeight)
+            .padding(.horizontal, SettingsSidebarMetrics.pageRowHorizontalPadding)
+            .frame(minHeight: SettingsSidebarMetrics.pageRowHeight)
             .background(
                 RoundedRectangle(
-                    cornerRadius: SettingsSidebarMetrics.subtopicCornerRadius,
+                    cornerRadius: SettingsSidebarMetrics.pageRowCornerRadius,
                     style: .continuous
                 )
                 .fill(isSelected ? selectionFill : Color.clear)
             )
             // Inset the whole row (background included) so the highlight never
             // spans the full sidebar and the text nests under its folder.
-            .padding(.leading, SettingsSidebarMetrics.subtopicIndent)
+            .padding(.leading, SettingsSidebarMetrics.pageRowIndent)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -511,7 +504,7 @@ struct SettingsView: View {
                 inputSourceController: inputSourceController,
                 previewIsDark: previewIsDarkBinding,
                 onShowIconGuide: onShowIconGuide,
-                subtopic: subtopicIfSelectionMatches(.appIcon)
+                consumePendingMenuBarInstance: consumePendingMenuBarInstance
             )
         case .battery:
             BatterySectionView(
@@ -519,8 +512,7 @@ struct SettingsView: View {
                 statusStore: statusStore,
                 previewIsDark: previewIsDarkBinding,
                 chargeToFullNow: chargeToFullNow,
-                legacyChargeLimit: legacyChargeLimit,
-                subtopic: subtopicIfSelectionMatches(.battery)
+                legacyChargeLimit: legacyChargeLimit
             )
         case .keepAwake:
             QuickActionsSectionView(store: store)
@@ -537,15 +529,13 @@ struct SettingsView: View {
                 statusStore: statusStore,
                 bluetoothDevices: statusStore.bluetoothDevices,
                 appleDeviceDiscovery: statusStore.appleDeviceDiscovery,
-                previewIsDark: previewIsDarkBinding,
-                subtopic: subtopicIfSelectionMatches(.bluetooth)
+                previewIsDark: previewIsDarkBinding
             )
         case .audio:
             AudioSectionView(
                 store: store,
                 statusStore: statusStore,
-                previewIsDark: previewIsDarkBinding,
-                subtopic: subtopicIfSelectionMatches(.audio)
+                previewIsDark: previewIsDarkBinding
             )
         case .brightness:
             BrightnessSectionView(store: store, statusStore: statusStore)
@@ -580,15 +570,6 @@ struct SettingsView: View {
         case .about:
             AboutSectionView()
         }
-    }
-
-    /// Reveals the active subtopic only when it belongs to the given section,
-    /// so a single-pane or cross-category selection never bleeds into detail.
-    private func subtopicIfSelectionMatches(_ section: Section) -> SettingsSubtopic? {
-        guard let selected = navigation.selectedSubtopic, selected.section == section else {
-            return nil
-        }
-        return selected
     }
 
     static let sidebarWidth: CGFloat = 196

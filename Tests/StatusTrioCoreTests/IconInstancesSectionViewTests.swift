@@ -1,0 +1,613 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import StatusTrioCore
+
+/// The App Icon page: the main icon plus its ring instances in one list, and a
+/// segmented editor for whichever row is selected.
+///
+/// The model tests own the mutation rules (selection after add/delete, the
+/// 20-icon ceiling, the main row's immutability). The rendered tests own the
+/// page shape: segment count per row kind, the appearance-only groups, the
+/// empty/full states and the shared-appearance notice an instance must show.
+@MainActor
+final class IconInstancesSectionViewTests: XCTestCase {
+    // MARK: - Fixtures
+
+    private func makeSuite() -> (defaults: UserDefaults, name: String) {
+        let name = "StatusTrioCoreTests.IconInstancesSectionView.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        defaults.removePersistentDomain(forName: name)
+        return (defaults, name)
+    }
+
+    private func clear(_ suite: (defaults: UserDefaults, name: String)) {
+        suite.defaults.removePersistentDomain(forName: suite.name)
+    }
+
+    private func makeLocalization(_ defaults: UserDefaults, _ language: String = "en") -> Localization {
+        Localization(defaults: defaults, preferredLanguages: [language])
+    }
+
+    private func makeStore(_ defaults: UserDefaults) -> SettingsStore {
+        SettingsStore(defaults: defaults)
+    }
+
+    private func makeStatusStore() -> SystemStatusStore {
+        SystemStatusStore(
+            batteryMonitor: IconInstancesBatteryMonitorStub(),
+            wifiMonitor: IconInstancesWiFiMonitorStub(),
+            volumeMonitor: IconInstancesVolumeMonitorStub()
+        )
+    }
+
+    private func ringInstance(
+        name: String = "Ring",
+        enabled: Bool = true,
+        fields: IconLayerFields? = nil,
+        store: SettingsStore
+    ) -> MenuBarInstance {
+        MenuBarInstance(
+            name: name,
+            isEnabled: enabled,
+            content: .ring(fields ?? IconLayerFields(settings: store))
+        )
+    }
+
+    private func lineInstance(name: String = "Text") -> MenuBarInstance {
+        MenuBarInstance(name: name, content: .lines(MenuBarLineContent()))
+    }
+
+    private func model(
+        _ store: SettingsStore,
+        _ localization: Localization
+    ) -> IconInstancesListModel {
+        IconInstancesListModel(store: store, localization: localization)
+    }
+
+    // MARK: - List model
+
+    func testRowsStartWithTheMainIconAndListOnlyRingInstancesInStoreOrder() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let first = ringInstance(name: "First", store: store)
+        let line = lineInstance()
+        let second = ringInstance(name: "Second", store: store)
+        for instance in [first, line, second] {
+            store.updateMenuBarInstance(instance)
+        }
+
+        let list = model(store, localization)
+        XCTAssertEqual(list.rows.count, 3, "the main row plus both ring rows, never the text row")
+        XCTAssertEqual(list.rows.first?.id, .main)
+        XCTAssertEqual(
+            list.ringInstances.map(\.id),
+            [first.id, second.id],
+            "ring rows keep the store's order"
+        )
+        XCTAssertEqual(list.selection, .main, "the page opens on the main icon")
+    }
+
+    func testAddRingInstanceCopiesTheMainIconSnapshotNamesItAndSelectsIt() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        store.outerRingContent = .hardwareMonitor
+        store.bottomIndicatorSource = .wifi
+        let snapshot = IconLayerFields(settings: store)
+        let list = model(store, localization)
+
+        let id = list.addRingInstance()
+        let added = try? XCTUnwrap(id.flatMap { list.instance(for: .instance($0)) })
+        XCTAssertNotNil(added)
+        guard let added else { return }
+
+        XCTAssertEqual(added.name, "Ring 1")
+        XCTAssertEqual(added.content.ring, snapshot, "a new ring starts from the main icon's layers")
+        XCTAssertEqual(added.isEnabled, true)
+        XCTAssertEqual(list.selection, .instance(added.id), "adding selects the new row")
+        XCTAssertEqual(store.menuBarInstances.instances.last?.id, added.id)
+
+        XCTAssertEqual(list.addRingInstance().flatMap { list.instance(for: .instance($0)) }?.name, "Ring 2")
+    }
+
+    func testAddStopsAtTheTwentyInstanceLimit() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let list = model(store, localization)
+
+        for _ in 0..<MenuBarInstancesConfiguration.maximumInstances {
+            XCTAssertNotNil(list.addRingInstance())
+        }
+        XCTAssertEqual(store.menuBarInstances.instances.count, 20)
+        XCTAssertFalse(list.canAdd)
+        XCTAssertNil(list.addRingInstance(), "a full list must not create a 21st instance")
+        XCTAssertEqual(store.menuBarInstances.instances.count, 20)
+    }
+
+    func testDeleteSelectsTheNextRowThenThePreviousThenTheMainIcon() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let first = ringInstance(name: "First", store: store)
+        let second = ringInstance(name: "Second", store: store)
+        let third = ringInstance(name: "Third", store: store)
+        for instance in [first, second, third] {
+            store.updateMenuBarInstance(instance)
+        }
+        let list = model(store, localization)
+
+        list.selection = .instance(second.id)
+        list.delete(.instance(second.id))
+        XCTAssertEqual(list.selection, .instance(third.id), "deleting picks the next row")
+
+        list.delete(.instance(third.id))
+        XCTAssertEqual(list.selection, .instance(first.id), "the last row falls back to its predecessor")
+
+        list.delete(.instance(first.id))
+        XCTAssertEqual(list.selection, .main, "deleting the only ring falls back to the main icon")
+        XCTAssertEqual(list.rows.count, 1)
+    }
+
+    func testMainRowCannotBeDeletedDisabledOrRenamed() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(store: store)
+        store.updateMenuBarInstance(ring)
+        let list = model(store, localization)
+
+        list.delete(.main)
+        list.setEnabled(.main, false)
+        list.rename(.main, to: "Renamed")
+
+        XCTAssertEqual(list.rows.count, 2)
+        XCTAssertEqual(store.menuBarInstances.instances.count, 1)
+        XCTAssertEqual(store.menuBarInstances.instances.first?.isEnabled, true)
+        XCTAssertEqual(store.menuBarInstances.instances.first?.name, "Ring")
+    }
+
+    func testRenameAndEnableWriteThroughTheStore() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(name: "Ring", store: store)
+        store.updateMenuBarInstance(ring)
+        let list = model(store, localization)
+        let id = IconInstanceRowID.instance(ring.id)
+
+        list.rename(id, to: "  Battery ring  ")
+        XCTAssertEqual(list.instance(for: id)?.name, "Battery ring")
+
+        list.rename(id, to: "   ")
+        XCTAssertEqual(list.instance(for: id)?.name, "Battery ring", "an empty name is not persisted")
+
+        list.setEnabled(id, false)
+        XCTAssertEqual(list.instance(for: id)?.isEnabled, false)
+        XCTAssertEqual(store.menuBarInstances.instances.first?.isEnabled, false)
+    }
+
+    func testDuplicateCopiesTheRingLayersAndSelectsTheCopy() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        var fields = IconLayerFields(settings: store)
+        fields.outerRingContent = .airPodsBattery
+        let ring = ringInstance(name: "AirPods", fields: fields, store: store)
+        store.updateMenuBarInstance(ring)
+        let list = model(store, localization)
+
+        let copyID = list.duplicate(.instance(ring.id))
+        let copy = try? XCTUnwrap(copyID.flatMap { list.instance(for: .instance($0)) })
+        XCTAssertNotNil(copy)
+        guard let copy else { return }
+        XCTAssertNotEqual(copy.id, ring.id)
+        XCTAssertEqual(copy.content.ring, fields)
+        XCTAssertEqual(copy.name, "Ring 1")
+        XCTAssertEqual(list.selection, .instance(copy.id))
+    }
+
+    func testRowSummaryKeyIsTheArcContentOrDisabled() {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .airPodsBattery
+        XCTAssertEqual(
+            IconInstanceRowSummary.key(isEnabled: true, outerRingContent: fields.outerRingContent),
+            .settingsRingContentAirPodsBattery
+        )
+        fields.outerRingContent = .hardwareMonitor
+        XCTAssertEqual(
+            IconInstanceRowSummary.key(isEnabled: true, outerRingContent: fields.outerRingContent),
+            .settingsRingContentHardwareMonitor
+        )
+        XCTAssertEqual(
+            IconInstanceRowSummary.key(isEnabled: false, outerRingContent: fields.outerRingContent),
+            .settingsAppIconRowDisabled
+        )
+    }
+
+    // MARK: - Segments and editor context
+
+    func testMainIconHasFourSegmentsAndAnInstanceHasThree() {
+        XCTAssertEqual(
+            IconEditorSegment.mainIconSegments,
+            [.appearance, .ring, .middle, .bottom],
+            "the main icon owns the appearance segment"
+        )
+        XCTAssertEqual(
+            IconEditorSegment.instanceSegments,
+            [.ring, .middle, .bottom],
+            "an instance has no appearance segment; interaction arrives later"
+        )
+        XCTAssertEqual(IconEditorSegment.segments(forMainIcon: true), IconEditorSegment.mainIconSegments)
+        XCTAssertEqual(IconEditorSegment.segments(forMainIcon: false), IconEditorSegment.instanceSegments)
+    }
+
+    func testSegmentTitlesResolveInEveryLanguage() throws {
+        for language in AppLanguage.allCases {
+            let suite = makeSuite()
+            defer { clear(suite) }
+            let localization = makeLocalization(suite.defaults, language.rawValue)
+            for segment in IconEditorSegment.allCases {
+                let title = segment.title(localization)
+                XCTAssertFalse(title.isEmpty, "\(segment) has no title for \(language.rawValue)")
+                XCTAssertFalse(title.hasPrefix("settings."), "\(segment) fell back to its key")
+            }
+        }
+    }
+
+    func testSelectingAnInstanceReplacesTheEditedContext() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        var firstFields = IconLayerFields(settings: store)
+        firstFields.outerRingContent = .airPodsBattery
+        let first = ringInstance(fields: firstFields, store: store)
+        var secondFields = IconLayerFields(settings: store)
+        secondFields.outerRingContent = .hardwareMonitor
+        let second = ringInstance(fields: secondFields, store: store)
+        store.updateMenuBarInstance(first)
+        store.updateMenuBarInstance(second)
+        let list = model(store, localization)
+
+        let mainBox = IconInstancesEditorContextFactory.mainIcon(store: store)
+        XCTAssertTrue(mainBox.context is SettingsIconEditorContext)
+        XCTAssertTrue(mainBox.context.showsSharedAppearanceControls)
+
+        list.selection = .instance(first.id)
+        let firstBox = try XCTUnwrap(list.selectedInstance.flatMap {
+            IconInstancesEditorContextFactory.instance($0, store: store)
+        })
+        XCTAssertTrue(firstBox.context is InstanceIconEditorContext)
+        XCTAssertFalse(firstBox.context.showsSharedAppearanceControls)
+        XCTAssertEqual(firstBox.context.fields, firstFields)
+
+        list.selection = .instance(second.id)
+        let secondBox = try XCTUnwrap(list.selectedInstance.flatMap {
+            IconInstancesEditorContextFactory.instance($0, store: store)
+        })
+        XCTAssertFalse(firstBox === secondBox, "each selection gets a fresh box")
+        XCTAssertEqual(secondBox.context.fields, secondFields)
+    }
+
+    func testInstanceEditorWritesBackThroughTheStoreWithoutTouchingTheMainIcon() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(store: store)
+        store.updateMenuBarInstance(ring)
+        let mainFieldsBefore = IconLayerFields(settings: store)
+        let list = model(store, localization)
+        list.selection = .instance(ring.id)
+
+        let box = try XCTUnwrap(list.selectedInstance.flatMap {
+            IconInstancesEditorContextFactory.instance($0, store: store)
+        })
+        box.context.outerRingContent = .hardwareMonitor
+
+        XCTAssertEqual(
+            store.menuBarInstances.instances.first(where: { $0.id == ring.id })?.content.ring?.outerRingContent,
+            .hardwareMonitor
+        )
+        XCTAssertEqual(IconLayerFields(settings: store), mainFieldsBefore, "the main icon is untouched")
+        XCTAssertEqual(
+            store.menuBarInstances.instances.first(where: { $0.id == ring.id })?.isEnabled,
+            ring.isEnabled
+        )
+    }
+
+    // MARK: - Rendered page
+
+    func testEmptyStateShowsTheEmptyHintAndOnlyTheMainRow() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+
+        let page = renderPage(
+            store: store,
+            localization: localization,
+            pendingRingID: nil
+        )
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.main"))
+        XCTAssertFalse(page.rowAnchors.contains { $0.hasPrefix("appIcon.row.instance.") })
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.emptyState"))
+        XCTAssertFalse(page.rowAnchors.contains("appIcon.limitHint"))
+    }
+
+    func testFullStateShowsTheLimitHint() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        for index in 0..<MenuBarInstancesConfiguration.maximumInstances {
+            store.updateMenuBarInstance(ringInstance(name: "Ring \(index)", store: store))
+        }
+
+        let page = renderPage(store: store, localization: localization, pendingRingID: nil)
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.limitHint"))
+        XCTAssertFalse(page.rowAnchors.contains("appIcon.emptyState"))
+    }
+
+    func testMainIconShowsTheAppearanceSegmentAndSharedAppearanceGroups() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+
+        let page = renderPage(store: store, localization: localization, pendingRingID: nil)
+        XCTAssertEqual(page.segmentLabels, ["Appearance", "Arc", "Middle Icon", "Bottom"])
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.appearanceGroup"))
+        XCTAssertFalse(page.rowAnchors.contains("appIcon.sharedAppearanceHint"))
+    }
+
+    func testInstancePageHasThreeSegmentsHidesAppearanceAndShowsTheSharedNotice() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(store: store)
+        store.updateMenuBarInstance(ring)
+
+        let page = renderPage(store: store, localization: localization, pendingRingID: ring.id)
+        XCTAssertEqual(page.segmentLabels, ["Arc", "Middle Icon", "Bottom"])
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.instance.\(ring.id.uuidString)"))
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.sharedAppearanceHint"))
+        XCTAssertFalse(page.rowAnchors.contains("appIcon.appearanceGroup"))
+        XCTAssertFalse(page.rowAnchors.contains("appIcon.chargingEffects"))
+    }
+
+    func testInstanceRingSegmentHidesTheSharedSpeedCapAndMetricColorControls() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+
+        var fields = IconLayerFields(settings: store)
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration.layout = .single
+        fields.hardwareRingConfiguration.secondaryMetric = nil
+        fields.hardwareRingConfiguration.primaryMetric = .downloadSpeed
+        store.outerRingContent = .hardwareMonitor
+        store.hardwareRingConfiguration = fields.hardwareRingConfiguration
+        let ring = ringInstance(fields: fields, store: store)
+        store.updateMenuBarInstance(ring)
+
+        let mainPage = renderRingPage(
+            box: IconInstancesEditorContextFactory.mainIcon(store: store),
+            store: store,
+            localization: localization
+        )
+        XCTAssertTrue(mainPage.rowAnchors.contains("appIcon.speedCap"))
+        XCTAssertTrue(mainPage.rowAnchors.contains("appIcon.metricColor"))
+
+        let instancePage = renderRingPage(
+            box: IconInstancesEditorContextFactory.instance(ring, store: store),
+            store: store,
+            localization: localization
+        )
+        XCTAssertTrue(instancePage.rowAnchors.contains("appIcon.ringContent"))
+        XCTAssertFalse(
+            instancePage.rowAnchors.contains("appIcon.speedCap"),
+            "the speed cap is shared by every icon"
+        )
+        XCTAssertFalse(
+            instancePage.rowAnchors.contains("appIcon.metricColor"),
+            "the metric colour palette is shared by every icon"
+        )
+    }
+
+    func testPageHostsAtTheMinimumWindowWidthWithoutDroppingTheList() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        store.updateMenuBarInstance(ringInstance(store: store))
+
+        let page = renderPage(
+            store: store,
+            localization: localization,
+            pendingRingID: nil,
+            width: SettingsView.minimumWidth - SettingsView.sidebarWidth
+        )
+        // The list column keeps its 200–252 pt budget at the narrowest window,
+        // so the ring editor next to it still has a usable column.
+        let listWidths = page.hostingView.descendants()
+            .compactMap { $0 as? NSScrollView }
+            .map(\.frame.width)
+            .filter { $0 >= 200 }
+        XCTAssertTrue(
+            listWidths.contains { $0 <= 252 },
+            "expected the list column between 200 and 252 pt, found \(listWidths)"
+        )
+    }
+
+    // MARK: - Menu bar instances page
+
+    func testMenuBarInstancesPageListsOnlyTextInstances() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = makeStore(suite.defaults)
+        let text = lineInstance()
+        store.updateMenuBarInstance(text)
+        store.updateMenuBarInstance(ringInstance(store: store))
+
+        let list = MenuBarInstancesListModel(store: store)
+        XCTAssertEqual(list.instances.map(\.id), [text.id])
+        XCTAssertTrue(list.canAdd, "hidden ring instances still count toward the total, not the text list")
+    }
+
+    // MARK: - Rendering helpers
+
+    @MainActor
+    private struct RenderedPage {
+        let hostingView: NSHostingView<AnyView>
+
+        var rowAnchors: Set<String> {
+            Set(
+                hostingView.descendants()
+                    .map { $0.accessibilityIdentifier() }
+                    .filter { !$0.isEmpty }
+            )
+        }
+
+        var segmentLabels: [String] {
+            hostingView.descendants()
+                .compactMap { $0 as? NSSegmentedControl }
+                .first?
+                .segmentLabels ?? []
+        }
+    }
+
+    private func renderRingPage(
+        box: IconEditorContextBox,
+        store: SettingsStore,
+        localization: Localization
+    ) -> RenderedPage {
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
+            liveInputs: { .empty },
+            registry: { BuiltinIconPlugins.makeRegistry() }
+        )
+        defer { IconInstanceSceneBuilder.installedEnvironment = .builtin }
+
+        let statusStore = makeStatusStore()
+        let page = AppIconRingView(
+            store: store,
+            context: box,
+            statusStore: statusStore,
+            bluetoothDevices: statusStore.bluetoothDevices,
+            hasBattery: true,
+            showsRingContentTitle: false
+        )
+        .environmentObject(localization)
+        .environmentObject(ChargingEffectClock())
+
+        let hostingView = NSHostingView(rootView: AnyView(page))
+        hostingView.frame = NSRect(
+            x: 0,
+            y: 0,
+            width: SettingsView.width - SettingsView.sidebarWidth,
+            height: SettingsView.height
+        )
+        hostingView.layoutSubtreeIfNeeded()
+        return RenderedPage(hostingView: hostingView)
+    }
+
+    private func renderPage(
+        store: SettingsStore,
+        localization: Localization,
+        pendingRingID: UUID?,
+        width: CGFloat = SettingsView.width - SettingsView.sidebarWidth
+    ) -> RenderedPage {
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
+            liveInputs: { .empty },
+            registry: { BuiltinIconPlugins.makeRegistry() }
+        )
+        defer { IconInstanceSceneBuilder.installedEnvironment = .builtin }
+
+        let page = IconInstancesSectionView(
+            store: store,
+            statusStore: makeStatusStore(),
+            localization: localization,
+            previewIsDark: .constant(true),
+            onShowIconGuide: {},
+            consumePendingMenuBarInstance: { pendingRingID }
+        )
+        .environmentObject(localization)
+        .environmentObject(ChargingEffectClock())
+
+        let hostingView = NSHostingView(rootView: AnyView(page))
+        hostingView.frame = NSRect(x: 0, y: 0, width: width, height: SettingsView.height)
+        hostingView.layoutSubtreeIfNeeded()
+        return RenderedPage(hostingView: hostingView)
+    }
+}
+
+private extension NSSegmentedControl {
+    var segmentLabels: [String] {
+        (0..<segmentCount).map { label(forSegment: $0) ?? "" }
+    }
+}
+
+@MainActor
+private extension NSView {
+    func descendants() -> [NSView] {
+        subviews + subviews.flatMap { $0.descendants() }
+    }
+}
+
+// MARK: - Monitor stubs
+
+@MainActor
+private final class IconInstancesBatteryMonitorStub: BatteryMonitoring {
+    let updates: AsyncStream<BatteryStatus>
+
+    init() {
+        (updates, _) = AsyncStream.makeStream()
+    }
+
+    func start() {}
+    func stop() {}
+    func refresh() {}
+    func recover() {}
+}
+
+@MainActor
+private final class IconInstancesWiFiMonitorStub: WiFiMonitoring {
+    let updates: AsyncStream<WiFiStatus>
+
+    init() {
+        (updates, _) = AsyncStream.makeStream()
+    }
+
+    func start() {}
+    func stop() {}
+    func refresh() {}
+    func recover() {}
+    func requestNameAccess() -> WiFiNameAccessRequestResult { .notNeeded }
+}
+
+@MainActor
+private final class IconInstancesVolumeMonitorStub: VolumeMonitoring {
+    let updates: AsyncStream<VolumeStatus>
+
+    init() {
+        (updates, _) = AsyncStream.makeStream()
+    }
+
+    func start() {}
+    func stop() {}
+    func refresh() {}
+    func recover() {}
+    func setDetailsVisible(_ visible: Bool) {}
+}

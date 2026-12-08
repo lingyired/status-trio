@@ -124,6 +124,30 @@ final class MenuBarInstancesListModelTests: XCTestCase {
         XCTAssertEqual(restored?.presetID, builtIn.presetID)
     }
 
+    func testRingInstancesAreHiddenAndDoNotShiftTextReordering() {
+        let store = scratchStore()
+        let model = MenuBarInstancesListModel(store: store)
+        let first = ordinary(.cpu)
+        let ring = MenuBarInstance(
+            name: "Ring",
+            content: .ring(IconLayerFields(settings: store))
+        )
+        let second = ordinary(.memory)
+        for instance in [first, ring, second] {
+            store.updateMenuBarInstance(instance)
+        }
+
+        XCTAssertEqual(model.instances.map(\.id), [first.id, second.id])
+        XCTAssertTrue(model.canAdd, "a hidden ring still counts only toward the shared ceiling")
+
+        model.move(from: 0, to: 2)
+        XCTAssertEqual(
+            store.menuBarInstances.instances.map(\.id),
+            [ring.id, second.id, first.id],
+            "moving the first text row past the last one keeps the ring in place"
+        )
+    }
+
     func testDeleteAndMovePersist() {
         let store = scratchStore()
         let model = MenuBarInstancesListModel(store: store)

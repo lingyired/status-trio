@@ -1146,7 +1146,7 @@ extension View {
 
 /// Visual parameters for the two-level settings sidebar.
 ///
-/// Plan B: every category carries one monochrome glyph, and leaf subtopics are
+/// Plan B: every category carries one monochrome glyph, and page rows are
 /// text only. Keeping the numbers here (instead of scattering them through the
 /// row builders) makes the sidebar easy to retune without touching behaviour.
 enum SettingsSidebarMetrics {
@@ -1158,10 +1158,10 @@ enum SettingsSidebarMetrics {
     static let rowHorizontalPadding: CGFloat = 8
     /// Slightly tighter inner padding for leaf rows so their text keeps a usable
     /// width despite the extra indent.
-    static let subtopicRowHorizontalPadding: CGFloat = 6
+    static let pageRowHorizontalPadding: CGFloat = 6
 
     static let categoryRowHeight: CGFloat = 32
-    static let subtopicRowHeight: CGFloat = 26
+    static let pageRowHeight: CGFloat = 26
     /// Gap between two folder blocks (folder row plus its pages). Kept in the
     /// 2–4 pt band so the list reads denser than the old 6 pt layout.
     static let categoryGroupSpacing: CGFloat = 4
@@ -1182,7 +1182,7 @@ enum SettingsSidebarMetrics {
     static let runeStroke: CGFloat = 1.8
 
     static let categoryFontSize: CGFloat = 13
-    static let subtopicFontSize: CGFloat = 12
+    static let pageRowFontSize: CGFloat = 12
     static let aboutVersionFontSize: CGFloat = 10
     static let chevronPointSize: CGFloat = 10
 
@@ -1190,8 +1190,8 @@ enum SettingsSidebarMetrics {
     /// the leaf *text* lines up on the same vertical column as the parent
     /// category's *text* (not its tile), so the whole group reads as one aligned
     /// text grid: outer padding + this indent + leaf row padding = parent text x.
-    static let subtopicIndent: CGFloat = 34
-    static let subtopicCornerRadius: CGFloat = 6
+    static let pageRowIndent: CGFloat = 34
+    static let pageRowCornerRadius: CGFloat = 6
     static let categoryCornerRadius: CGFloat = 6
 
     /// Lightweight expand/collapse and selection animation (0.16–0.18 s).

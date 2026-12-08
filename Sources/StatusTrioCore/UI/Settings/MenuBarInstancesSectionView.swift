@@ -41,14 +41,14 @@ struct MenuBarInstancesSectionView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             if let id = consumePendingMenuBarInstance(),
-               store.menuBarInstances.instances.contains(where: { $0.id == id }) {
+               listModel.instances.contains(where: { $0.id == id }) {
                 selectedID = id
             }
             synchronizeSelection()
         }
         .onReceive(NotificationCenter.default.publisher(for: .settingsSelectSection)) { _ in
             if let id = consumePendingMenuBarInstance(),
-               store.menuBarInstances.instances.contains(where: { $0.id == id }) {
+               listModel.instances.contains(where: { $0.id == id }) {
                 selectedID = id
             }
         }
@@ -321,7 +321,12 @@ struct MenuBarInstancesSectionView: View {
             return
         }
 
-        let remaining = max(0, MenuBarInstancesListModel.limit - listModel.instances.count)
+        // The ceiling is shared with the hidden ring instances, so use the
+        // store's full count instead of the text-only rows.
+        let remaining = max(
+            0,
+            MenuBarInstancesListModel.limit - store.menuBarInstances.instances.count
+        )
         let accepted = Array(decoded.prefix(remaining))
         let skipped = max(0, decoded.count - accepted.count)
         var existingNames = Set(store.menuBarInstances.instances.map {
@@ -442,11 +447,11 @@ struct MenuBarInstancesSectionView: View {
     // MARK: - Selection
 
     private func synchronizeSelection() {
-        if let selectedID, store.menuBarInstances.instances.contains(where: { $0.id == selectedID }) {
+        if let selectedID, listModel.instances.contains(where: { $0.id == selectedID }) {
             if model == nil { rebuildModel() }
             return
         }
-        selectedID = store.menuBarInstances.instances.first?.id
+        selectedID = listModel.instances.first?.id
         rebuildModel()
     }
 

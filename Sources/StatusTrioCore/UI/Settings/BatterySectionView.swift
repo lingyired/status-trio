@@ -10,10 +10,6 @@ struct BatterySectionView: View {
     var chargeToFullNow: ChargeToFullNowController? = nil
     /// Legacy macOS 13-15 charge limit.
     var legacyChargeLimit: LegacyChargeLimitController? = nil
-    /// When non-`nil` the pane shows only that leaf subtopic beneath the Battery
-    /// category; `nil` keeps the original full-pane layout (used by tests and
-    /// by any caller that does not drive the two-level sidebar).
-    var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
     @State private var showsCancelEnableConfirmation = false
@@ -30,15 +26,13 @@ struct BatterySectionView: View {
         statusStore: SystemStatusStore,
         previewIsDark: Binding<Bool>,
         chargeToFullNow: ChargeToFullNowController? = nil,
-        legacyChargeLimit: LegacyChargeLimitController? = nil,
-        subtopic: SettingsSubtopic? = nil
+        legacyChargeLimit: LegacyChargeLimitController? = nil
     ) {
         self.store = store
         self.statusStore = statusStore
         self._previewIsDark = previewIsDark
         self.chargeToFullNow = chargeToFullNow
         self.legacyChargeLimit = legacyChargeLimit
-        self.subtopic = subtopic
         _iconEditor = StateObject(
             wrappedValue: IconEditorContextBox(SettingsIconEditorContext(store: store))
         )
@@ -166,7 +160,7 @@ struct BatterySectionView: View {
         )
     }
 
-    /// "Charging" subtopic: the temporary full-charge action, its restore-limit
+    /// "Charging" group: the temporary full-charge action, its restore-limit
     /// control, and the explanatory note.
     private var chargeManagementGroup: some View {
         SettingsGroup(localization.string(.settingsBatteryGroupCharging)) {

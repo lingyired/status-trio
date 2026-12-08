@@ -1573,6 +1573,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case commonBack = "common.back"
     case commonCloseDetail = "common.closeDetail"
     case commonCancel = "common.cancel"
+    case commonSave = "common.save"
     case wifiPower = "wifi.power"
     case wifiRefresh = "wifi.refresh"
     case wifiKnownNetworks = "wifi.knownNetworks"
@@ -1765,6 +1766,25 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsSubtopicAppIconRing = "settings.subtopic.appIcon.ring"
     case settingsSubtopicAppIconMiddleIcon = "settings.subtopic.appIcon.middleIcon"
     case settingsSubtopicAppIconBottomIndicator = "settings.subtopic.appIcon.bottomIndicator"
+
+    // MARK: - App Icon instances page
+
+    case settingsAppIconMainIcon = "settings.appIcon.mainIcon"
+    case settingsAppIconRingName = "settings.appIcon.ringName"
+    case settingsAppIconRowDisabled = "settings.appIcon.rowDisabled"
+    case settingsAppIconAddRing = "settings.appIcon.addRing"
+    case settingsAppIconLimit = "settings.appIcon.limit"
+    case settingsAppIconSharedAppearanceHint = "settings.appIcon.sharedAppearanceHint"
+    case settingsAppIconEmpty = "settings.appIcon.empty"
+    case settingsAppIconDockBadge = "settings.appIcon.dockBadge"
+    case settingsAppIconRename = "settings.appIcon.rename"
+    case settingsAppIconRenameDescription = "settings.appIcon.renameDescription"
+    case settingsAppIconListTitle = "settings.appIcon.listTitle"
+    case settingsAppIconRowMenu = "settings.appIcon.rowMenu"
+    case settingsAppIconSegmentAppearance = "settings.appIcon.segment.appearance"
+    case settingsAppIconSegmentArc = "settings.appIcon.segment.arc"
+    case settingsAppIconSegmentMiddle = "settings.appIcon.segment.middle"
+    case settingsAppIconSegmentBottom = "settings.appIcon.segment.bottom"
 
     case settingsSubtopicBatteryCharging = "settings.subtopic.battery.charging"
     case settingsSubtopicBatteryPowerMode = "settings.subtopic.battery.powerMode"

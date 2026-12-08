@@ -384,8 +384,13 @@ extension SettingsViewTests {
         )
         XCTAssertEqual(
             ring.rowAnchors,
-            ["appIcon.batteryFullThreshold", "appIcon.chargingEffects", "appIcon.topMarkerScale"],
-            "the main ring page's shared-appearance rows changed"
+            [
+                "appIcon.batteryFullThreshold",
+                "appIcon.chargingEffects",
+                "appIcon.ringContent",
+                "appIcon.topMarkerScale",
+            ],
+            "the main ring page's key rows changed"
         )
 
         let middle = renderEditorPage(AnyView(MiddleIconSettingsGroup(

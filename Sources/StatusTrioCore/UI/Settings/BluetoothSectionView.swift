@@ -13,9 +13,6 @@ struct BluetoothSectionView: View {
     @ObservedObject var bluetoothDevices: BluetoothDeviceController
     @ObservedObject var appleDeviceDiscovery: AppleDeviceDiscoveryController
     @Binding var previewIsDark: Bool
-    /// When non-`nil` the pane shows only that leaf subtopic beneath the
-    /// Bluetooth category; `nil` keeps the original full-pane layout.
-    var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     @State private var settingsDemandToken: BluetoothSettingsDemandToken?
     /// The order list needs only the store's last successful discovery IDs and

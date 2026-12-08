@@ -1,131 +1,58 @@
-import Combine
 import SwiftUI
 
-/// Settings for the app icon: which surfaces show it, and how each surface renders it.
+/// Entry point for the App Icon settings page.
+///
+/// The page itself is `IconInstancesSectionView`: one list of the main icon and
+/// its ring instances next to the selected row's segmented editor. This type
+/// stays as the thin container the Settings window instantiates, so the detail
+/// routing does not need to know how the icon page is composed.
 struct AppIconSectionView: View {
     @ObservedObject var store: SettingsStore
     let statusStore: SystemStatusStore
     var inputSourceController: InputSourceController? = nil
     @Binding var previewIsDark: Bool
     let onShowIconGuide: () -> Void
-    /// When non-`nil` the pane shows only that leaf subtopic beneath the App
-    /// Icon category; `nil` keeps the original full-pane layout.
-    var subtopic: SettingsSubtopic? = nil
+    /// A deep link that targets one ring instance.
+    var consumePendingMenuBarInstance: () -> UUID? = { nil }
+
     @EnvironmentObject private var localization: Localization
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Battery presence only. The page must not re-render for every battery
-    /// or volume publish just because its child controls take `statusStore`.
-    @State private var hasBatterySlice: Bool?
-    /// The icon the three editor leaves edit. This pane always edits the main
-    /// icon, so the box is built from the observed store and cannot be injected:
-    /// an instance editor is assembled by its own container instead.
-    @StateObject private var iconEditor: IconEditorContextBox
-
-    init(
-        store: SettingsStore,
-        statusStore: SystemStatusStore,
-        inputSourceController: InputSourceController? = nil,
-        previewIsDark: Binding<Bool>,
-        onShowIconGuide: @escaping () -> Void,
-        subtopic: SettingsSubtopic? = nil
-    ) {
-        self.store = store
-        self.statusStore = statusStore
-        self.inputSourceController = inputSourceController
-        self._previewIsDark = previewIsDark
-        self.onShowIconGuide = onShowIconGuide
-        self.subtopic = subtopic
-        _iconEditor = StateObject(
-            wrappedValue: IconEditorContextBox(SettingsIconEditorContext(store: store))
-        )
-    }
-
-    private var hasBattery: Bool {
-        hasBatterySlice ?? statusStore.snapshot.battery.isPresent
-    }
 
     var body: some View {
-        SettingsPage(pinnedHeader: {
-            // The live menu bar simulation stays at the top of the pane while
-            // the option groups below it scroll.
-            StatusIconPreviewCard(
-                store: store,
-                statusStore: statusStore,
-                inputSourceController: inputSourceController,
-                isDarkBackground: $previewIsDark
-            )
-        }) {
-            if let subtopic {
-                appIconSubpage(subtopic)
-            } else {
-                fullAppIconContent
-            }
-        }
-        // Every app-icon page keeps the live preview, but a leaf switch should
-        // still start at the top of the new page.
-        .id(subtopic)
-        .onReceive(statusStore.$snapshot.map { $0.battery.isPresent }.removeDuplicates()) {
-            hasBatterySlice = $0
-        }
+        IconInstancesSectionView(
+            store: store,
+            statusStore: statusStore,
+            localization: localization,
+            previewIsDark: $previewIsDark,
+            onShowIconGuide: onShowIconGuide,
+            inputSourceController: inputSourceController,
+            consumePendingMenuBarInstance: consumePendingMenuBarInstance
+        )
     }
+}
 
-    @ViewBuilder
-    private var fullAppIconContent: some View {
+/// The shared appearance groups: icon guide, placement, menu-bar size, the
+/// shared ring stroke and the Dock background.
+///
+/// These describe the icon as a whole, so they belong to the main icon only.
+/// The page shows this view as its "Appearance" segment; an instance editor
+/// never renders it.
+struct AppIconSharedAppearanceSettingsGroup: View {
+    @ObservedObject var store: SettingsStore
+    /// A plain reference: the previews that draw live status observe it
+    /// themselves, so a status publish does not rebuild these rows.
+    let statusStore: SystemStatusStore
+    let onShowIconGuide: () -> Void
+    @Binding var previewIsDark: Bool
+
+    @EnvironmentObject private var localization: Localization
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
         iconGuideGroup
         placementGroup
         menuBarGroup
         statusIconGroup
-        MiddleIconSettingsGroup(store: store, context: iconEditor, statusStore: statusStore)
         dockGroup
-        AppIconRingView(
-            store: store,
-            context: iconEditor,
-            statusStore: statusStore,
-            bluetoothDevices: statusStore.bluetoothDevices,
-            hasBattery: hasBattery
-        )
-        AppIconBottomIndicatorView(
-            store: store,
-            context: iconEditor,
-            statusStore: statusStore,
-            previewIsDark: $previewIsDark
-        )
-    }
-
-    @ViewBuilder
-    private func appIconSubpage(_ subtopic: SettingsSubtopic) -> some View {
-        switch subtopic {
-        case .appIconAppearance:
-            // Surface choice, menu-bar size, shared ring stroke, Dock background
-            // and the icon guide all describe the icon as a whole.
-            iconGuideGroup
-            placementGroup
-            menuBarGroup
-            statusIconGroup
-            dockGroup
-        case .appIconRing:
-            AppIconRingView(
-                store: store,
-                context: iconEditor,
-                statusStore: statusStore,
-                bluetoothDevices: statusStore.bluetoothDevices,
-                hasBattery: hasBattery,
-                showsRingContentTitle: false
-            )
-        case .appIconMiddleIcon:
-            MiddleIconSettingsGroup(store: store, context: iconEditor,
-                                    statusStore: statusStore,
-                                    showsGroupTitle: false)
-        case .appIconBottomIndicator:
-            AppIconBottomIndicatorView(
-                store: store,
-                context: iconEditor,
-                statusStore: statusStore,
-                previewIsDark: $previewIsDark
-            )
-        default:
-            fullAppIconContent
-        }
     }
 
     private var iconGuideGroup: some View {
@@ -180,7 +107,7 @@ struct AppIconSectionView: View {
         }
     }
 
-    // MARK: - Menu Bar Group
+    // MARK: - Menu Bar
 
     private var menuBarGroup: some View {
         SettingsGroup(localization.string(.settingsMenuBarTitle)) {
@@ -248,7 +175,7 @@ struct AppIconSectionView: View {
         }
     }
 
-    // MARK: - Dock Group
+    // MARK: - Dock
 
     private var dockGroup: some View {
         SettingsGroup(localization.string(.settingsAppIconDockGroup)) {

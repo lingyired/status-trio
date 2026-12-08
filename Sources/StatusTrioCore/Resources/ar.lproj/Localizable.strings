@@ -1832,3 +1832,22 @@
 "settings.quickActions.height.compact" = "مدمج";
 "settings.quickActions.height.standard" = "قياسي";
 "settings.quickActions.height.loose" = "واسع";
+
+// App Icon instances page
+"settings.appIcon.mainIcon" = "Main Icon";
+"settings.appIcon.ringName" = "Ring %d";
+"settings.appIcon.rowDisabled" = "Disabled";
+"settings.appIcon.addRing" = "New Ring";
+"settings.appIcon.limit" = "You can add up to %d icons.";
+"settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
+"settings.appIcon.empty" = "No ring icons yet.";
+"settings.appIcon.dockBadge" = "Dock";
+"settings.appIcon.rename" = "Rename";
+"settings.appIcon.renameDescription" = "Enter a new name for this icon.";
+"settings.appIcon.listTitle" = "Icons";
+"settings.appIcon.rowMenu" = "More actions";
+"settings.appIcon.segment.appearance" = "Appearance";
+"settings.appIcon.segment.arc" = "Arc";
+"settings.appIcon.segment.middle" = "Middle Icon";
+"settings.appIcon.segment.bottom" = "Bottom";
+"common.save" = "Save";

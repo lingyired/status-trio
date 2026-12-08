@@ -118,7 +118,7 @@ struct AppIconRingView: View {
     /// the same card as the picker (like the middle-icon source picker owns its
     /// sub-options) and only appear while the Mac battery is selected.
     private var outerRingContentGroup: some View {
-        // The subtopic already names this page, so the dedicated ring page drops
+        // The segmented editor already names this page, so the ring segment drops
         // the extra group heading (matching the middle-icon page); the full App
         // Icon overview keeps it so the section stays labelled among the others.
         SettingsGroup(
@@ -150,6 +150,7 @@ struct AppIconRingView: View {
                 )
             }
         }
+        .settingsRowAnchor("appIcon.ringContent")
     }
 
     /// Mac battery top-marker card. Pulled out of the picker card so every
@@ -489,7 +490,12 @@ struct AppIconRingView: View {
                 )
             )
             .disabled(editor.hardwareRingConfiguration.color.monochrome)
-            if !editor.hardwareRingConfiguration.color.monochrome {
+            // The per-metric colour wells write the shared metric palette, so
+            // an instance editor omits them instead of quietly changing the
+            // main icon's colours. The page's shared-appearance notice says
+            // where they live.
+            if editor.showsSharedAppearanceControls,
+               !editor.hardwareRingConfiguration.color.monochrome {
                 // Memory pressure has its own three-colour group; it has no
                 // per-metric colour well, so skip the row instead of showing an
                 // inert one.
@@ -499,6 +505,7 @@ struct AppIconRingView: View {
                         title: .settingsHardwareRingLeftColor,
                         metric: editor.hardwareRingConfiguration.primaryMetric
                     )
+                    .settingsRowAnchor("appIcon.metricColor")
                 }
                 if editor.hardwareRingConfiguration.layout == .dual,
                    hardwareSecondaryMetric != .memoryPressure {
@@ -507,6 +514,7 @@ struct AppIconRingView: View {
                         title: .settingsHardwareRingRightColor,
                         metric: hardwareSecondaryMetric
                     )
+                    .settingsRowAnchor("appIcon.metricColorSecondary")
                 }
             }
         }
@@ -538,15 +546,20 @@ struct AppIconRingView: View {
     @ViewBuilder
     private func hardwareAdvancedRow(for metric: HardwareMonitorMetric) -> some View {
         if metric.isSpeedMetric {
-            SettingsRow(
-                title: metricLabel(metric),
-                subtitle: localization.string(.hardwareMonitorSpeedCapDescription),
-                leading: { SettingsIcon(symbol: metric.systemImage, tint: .orange) },
-                trailing: {
-                    HardwareCapField(value: speedCapBinding(metric),
-                                     range: SettingsStore.hardwareSpeedCapRange)
-                }
-            )
+            // The speed cap is one stored value shared by every icon, not an
+            // instance field; the main icon's editor owns it.
+            if editor.showsSharedAppearanceControls {
+                SettingsRow(
+                    title: metricLabel(metric),
+                    subtitle: localization.string(.hardwareMonitorSpeedCapDescription),
+                    leading: { SettingsIcon(symbol: metric.systemImage, tint: .orange) },
+                    trailing: {
+                        HardwareCapField(value: speedCapBinding(metric),
+                                         range: SettingsStore.hardwareSpeedCapRange)
+                    }
+                )
+                .settingsRowAnchor("appIcon.speedCap")
+            }
         } else {
         let options = editor.hardwareRingConfiguration.options(for: metric)
         // Threshold colours are only used when the ring is coloured and the

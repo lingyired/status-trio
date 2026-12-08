@@ -1832,3 +1832,22 @@
 "settings.quickActions.height.compact" = "紧凑";
 "settings.quickActions.height.standard" = "标准";
 "settings.quickActions.height.loose" = "宽松";
+
+// App Icon instances page
+"settings.appIcon.mainIcon" = "主图标";
+"settings.appIcon.ringName" = "圆环 %d";
+"settings.appIcon.rowDisabled" = "已禁用";
+"settings.appIcon.addRing" = "新增圆环";
+"settings.appIcon.limit" = "最多可添加 %d 个图标。";
+"settings.appIcon.sharedAppearanceHint" = "尺寸、描边、充电效果、指标颜色对所有图标共用，去「主图标」修改。";
+"settings.appIcon.empty" = "还没有圆环图标。";
+"settings.appIcon.dockBadge" = "Dock";
+"settings.appIcon.rename" = "重命名";
+"settings.appIcon.renameDescription" = "输入这个图标的新名称。";
+"settings.appIcon.listTitle" = "图标";
+"settings.appIcon.rowMenu" = "更多操作";
+"settings.appIcon.segment.appearance" = "外观";
+"settings.appIcon.segment.arc" = "圆弧";
+"settings.appIcon.segment.middle" = "中间图标";
+"settings.appIcon.segment.bottom" = "底部";
+"common.save" = "保存";

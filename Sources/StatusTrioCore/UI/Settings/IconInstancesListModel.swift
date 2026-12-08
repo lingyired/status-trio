@@ -1,0 +1,220 @@
+import Combine
+import Foundation
+
+/// Stable identity for one row of the App Icon list.
+///
+/// The main icon is a synthesized row: it is always first, it has no
+/// `MenuBarInstance`, and it cannot be renamed, disabled or deleted. Keeping
+/// that distinct from an instance id stops a missing instance from ever being
+/// mistaken for the main row.
+enum IconInstanceRowID: Hashable, Sendable {
+    case main
+    case instance(UUID)
+}
+
+/// One selectable row: the main icon or one `.ring` menu-bar instance.
+enum IconInstanceRow: Identifiable, Sendable {
+    case main
+    case instance(MenuBarInstance)
+
+    var id: IconInstanceRowID {
+        switch self {
+        case .main: return .main
+        case .instance(let instance): return .instance(instance.id)
+        }
+    }
+
+    var instance: MenuBarInstance? {
+        switch self {
+        case .main: return nil
+        case .instance(let instance): return instance
+        }
+    }
+
+    var isMain: Bool {
+        if case .main = self { return true }
+        return false
+    }
+}
+
+/// The list model for the App Icon page.
+///
+/// It is a thin, testable projection over `SettingsStore`: every mutation goes
+/// through the store's existing instance APIs, so persistence, validation and
+/// the 20-instance ceiling stay in one place. Only `.ring` instances appear
+/// here; the text instances keep their own Menu Bar Layout page.
+@MainActor
+final class IconInstancesListModel: ObservableObject {
+    let store: SettingsStore
+    private var localization: Localization
+
+    static let limit = MenuBarInstancesConfiguration.maximumInstances
+
+    /// The selected row. Adding or deleting adjusts it so the page always has
+    /// an editor to show.
+    @Published var selection: IconInstanceRowID = .main
+
+    init(store: SettingsStore, localization: Localization) {
+        self.store = store
+        self.localization = localization
+    }
+
+    /// Adopts a new interface language for the default "Ring N" name. The list
+    /// itself re-renders through the page's observed localization; this keeps
+    /// the next added instance in step with it.
+    func updateLocalization(_ localization: Localization) {
+        self.localization = localization
+    }
+
+    // MARK: - Rows
+
+    /// The main icon first, then the ring instances in their stored order.
+    var rows: [IconInstanceRow] {
+        [.main] + ringInstances.map { .instance($0) }
+    }
+
+    var ringInstances: [MenuBarInstance] {
+        store.menuBarInstances.instances.filter { $0.content.isRing }
+    }
+
+    /// The total instance count counts text rows too: the ceiling is shared,
+    /// and a text row must not be silently evicted by a new ring.
+    var canAdd: Bool {
+        store.menuBarInstances.instances.count < Self.limit
+    }
+
+    var selectedInstance: MenuBarInstance? {
+        instance(for: selection)
+    }
+
+    func instance(for id: IconInstanceRowID) -> MenuBarInstance? {
+        guard case .instance(let uuid) = id else { return nil }
+        return store.menuBarInstances.instances.first {
+            $0.id == uuid && $0.content.isRing
+        }
+    }
+
+    // MARK: - Mutations
+
+    /// Creates a ring from the current main icon's layers, selects it, and
+    /// returns its id. Returns `nil` when the shared 20-instance ceiling is
+    /// already reached.
+    @discardableResult
+    func addRingInstance() -> UUID? {
+        guard canAdd else { return nil }
+        let instance = MenuBarInstance(
+            name: nextRingName(),
+            content: .ring(IconLayerFields(settings: store))
+        )
+        store.updateMenuBarInstance(instance)
+        selection = .instance(instance.id)
+        return instance.id
+    }
+
+    /// Copies one ring's layers into a new instance. Refused at the ceiling so
+    /// the button and the model agree on what is possible.
+    @discardableResult
+    func duplicate(_ id: IconInstanceRowID) -> UUID? {
+        guard canAdd, let source = instance(for: id), let fields = source.content.ring else {
+            return nil
+        }
+        let copy = MenuBarInstance(name: nextRingName(), content: .ring(fields))
+        store.updateMenuBarInstance(copy)
+        selection = .instance(copy.id)
+        return copy.id
+    }
+
+    /// Deletes one ring and selects the row that takes its place: the next one,
+    /// else the previous one, else the main icon.
+    func delete(_ id: IconInstanceRowID) {
+        guard case .instance(let uuid) = id, let instance = instance(for: id) else { return }
+        let index = ringInstances.firstIndex(where: { $0.id == instance.id }) ?? 0
+        let countBefore = store.menuBarInstances.instances.count
+        store.deleteMenuBarInstance(id: uuid)
+        guard store.menuBarInstances.instances.count < countBefore else { return }
+
+        let remaining = rows
+        if selection == id {
+            // `rows` starts with the main row, so the deleted ring's successor
+            // sits one slot after its index in `ringInstances`.
+            let nextIndex = min(index + 1, remaining.count - 1)
+            selection = remaining[max(0, nextIndex)].id
+        }
+    }
+
+    /// Renames one ring. The main row has no stored name, and a blank name is
+    /// ignored instead of producing an unnamed row.
+    func rename(_ id: IconInstanceRowID, to name: String) {
+        guard var instance = instance(for: id) else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != instance.name else { return }
+        instance.name = trimmed
+        instance.nameOverride = nil
+        store.updateMenuBarInstance(instance)
+    }
+
+    /// Writes the row's switch straight to the store, preserving every other
+    /// field of the instance.
+    func setEnabled(_ id: IconInstanceRowID, _ enabled: Bool) {
+        guard var instance = instance(for: id), instance.isEnabled != enabled else { return }
+        instance.isEnabled = enabled
+        store.updateMenuBarInstance(instance)
+    }
+
+    /// Pulls the selection back to a row that still exists after an external
+    /// write (delete, import, normalization). Selecting the main icon is always
+    /// valid, so this cannot leave an empty editor.
+    func synchronizeSelection() {
+        if case .instance = selection, selectedInstance == nil {
+            selection = .main
+        }
+    }
+
+    // MARK: - Naming
+
+    /// "Ring N" in the UI language, picking the first number that is not
+    /// already used so deleting and adding again does not produce duplicates.
+    private func nextRingName() -> String {
+        let used = Set(ringInstances.map(\.name))
+        var number = 1
+        while used.contains(localization.format(.settingsAppIconRingName, number)) {
+            number += 1
+        }
+        return localization.format(.settingsAppIconRingName, number)
+    }
+}
+
+/// One row's one-line summary: the arc's own source name, or "Disabled".
+///
+/// The key is exposed separately from the text so the row and its tests agree
+/// on which localized string is used instead of matching English copy.
+@MainActor
+enum IconInstanceRowSummary {
+    static func key(isEnabled: Bool, outerRingContent: OuterRingContent) -> LocalizationKey {
+        guard isEnabled else { return .settingsAppIconRowDisabled }
+        switch outerRingContent {
+        case .systemBattery: return .settingsRingContentSystemBattery
+        case .airPodsBattery: return .settingsRingContentAirPodsBattery
+        case .hardwareMonitor: return .settingsRingContentHardwareMonitor
+        }
+    }
+
+    static func text(
+        for instance: MenuBarInstance,
+        localization: Localization
+    ) -> String {
+        text(
+            isEnabled: instance.isEnabled,
+            outerRingContent: instance.content.ring?.outerRingContent ?? .systemBattery,
+            localization: localization
+        )
+    }
+
+    static func text(
+        isEnabled: Bool,
+        outerRingContent: OuterRingContent,
+        localization: Localization
+    ) -> String {
+        localization.string(key(isEnabled: isEnabled, outerRingContent: outerRingContent))
+    }
+}

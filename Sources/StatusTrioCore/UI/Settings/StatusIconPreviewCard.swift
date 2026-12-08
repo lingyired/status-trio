@@ -12,6 +12,10 @@ struct StatusIconPreviewCard: View {
     /// The live source the centre slot draws. The card re-renders when
     /// the controller publishes; `nil` in previews with no live controller.
     var inputSourceController: InputSourceController? = nil
+    /// Optional content placed immediately before the live status icon, e.g.
+    /// the selected ring instance. The App Icon page uses it while the
+    /// multi-icon preview bar is still being built.
+    var leadingAccessory: (() -> AnyView)? = nil
     @Binding var isDarkBackground: Bool
     @EnvironmentObject private var localization: Localization
     @EnvironmentObject private var chargingEffectClock: ChargingEffectClock
@@ -176,7 +180,8 @@ struct StatusIconPreviewCard: View {
             bottomIndicatorMetric: store.bottomIndicatorMetric,
             bottomIndicatorMetricColor: store.bottomIndicatorMetric.hardwareMetric.map { store.hardwareColor(for: $0) },
             bottomIndicatorPressureColors: store.hardwareRingConfiguration.color,
-            bottomIndicatorStyle: store.effectiveBottomIndicatorStyle
+            bottomIndicatorStyle: store.effectiveBottomIndicatorStyle,
+            leadingAccessory: leadingAccessory
         ) {
             PreviewAppearanceToggle(
                 isDarkBackground: $isDarkBackground,
