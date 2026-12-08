@@ -1831,21 +1831,21 @@
 "settings.quickActions.height.loose" = "Amplio";
 
 // App Icon instances page
-"settings.appIcon.mainIcon" = "Main Icon";
-"settings.appIcon.ringName" = "Ring %d";
-"settings.appIcon.rowDisabled" = "Disabled";
-"settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "The %d-icon limit has been reached.";
-"settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
-"settings.appIcon.empty" = "No ring icons yet.";
+"settings.appIcon.mainIcon" = "Icono principal";
+"settings.appIcon.ringName" = "Anillo %d";
+"settings.appIcon.rowDisabled" = "Desactivado";
+"settings.appIcon.addRing" = "Nuevo anillo";
+"settings.appIcon.limit" = "Se ha alcanzado el límite de %d iconos.";
+"settings.appIcon.sharedAppearanceHint" = "El tamaño, el grosor de línea, el efecto de carga, los colores de los indicadores y las fuentes de plugins son comunes a todos los iconos. Cámbielos en «Icono principal».";
+"settings.appIcon.empty" = "Aún no hay anillos.";
 "settings.appIcon.dockBadge" = "Dock";
-"settings.appIcon.rename" = "Rename";
-"settings.appIcon.renameDescription" = "Enter a new name for this icon.";
-"settings.appIcon.listTitle" = "Icons";
-"settings.appIcon.rowMenu" = "More actions";
-"settings.appIcon.segment.appearance" = "Appearance";
-"settings.appIcon.segment.arc" = "Arc";
-"settings.appIcon.segment.middle" = "Middle Icon";
-"settings.appIcon.segment.bottom" = "Bottom";
-"settings.appIcon.segment.interaction" = "Interaction";
+"settings.appIcon.rename" = "Cambiar nombre";
+"settings.appIcon.renameDescription" = "Introduzca un nombre nuevo para este icono.";
+"settings.appIcon.listTitle" = "Iconos";
+"settings.appIcon.rowMenu" = "Más acciones";
+"settings.appIcon.segment.appearance" = "Aspecto";
+"settings.appIcon.segment.arc" = "Arco";
+"settings.appIcon.segment.middle" = "Icono central";
+"settings.appIcon.segment.bottom" = "Inferior";
+"settings.appIcon.segment.interaction" = "Interacción";
 "common.save" = "Save";

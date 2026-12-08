@@ -1831,21 +1831,21 @@
 "settings.quickActions.height.loose" = "ゆったり";
 
 // App Icon instances page
-"settings.appIcon.mainIcon" = "Main Icon";
-"settings.appIcon.ringName" = "Ring %d";
-"settings.appIcon.rowDisabled" = "Disabled";
-"settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "The %d-icon limit has been reached.";
-"settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
-"settings.appIcon.empty" = "No ring icons yet.";
+"settings.appIcon.mainIcon" = "メインアイコン";
+"settings.appIcon.ringName" = "リング %d";
+"settings.appIcon.rowDisabled" = "無効";
+"settings.appIcon.addRing" = "リングを追加";
+"settings.appIcon.limit" = "アイコンは最大 %d 個までです。";
+"settings.appIcon.sharedAppearanceHint" = "サイズ、線の太さ、充電エフェクト、指標の色、プラグインのソースはすべてのアイコンで共通です。「メインアイコン」で変更してください。";
+"settings.appIcon.empty" = "リングアイコンはまだありません。";
 "settings.appIcon.dockBadge" = "Dock";
-"settings.appIcon.rename" = "Rename";
-"settings.appIcon.renameDescription" = "Enter a new name for this icon.";
-"settings.appIcon.listTitle" = "Icons";
-"settings.appIcon.rowMenu" = "More actions";
-"settings.appIcon.segment.appearance" = "Appearance";
-"settings.appIcon.segment.arc" = "Arc";
-"settings.appIcon.segment.middle" = "Middle Icon";
-"settings.appIcon.segment.bottom" = "Bottom";
-"settings.appIcon.segment.interaction" = "Interaction";
+"settings.appIcon.rename" = "名前を変更";
+"settings.appIcon.renameDescription" = "このアイコンの新しい名前を入力してください。";
+"settings.appIcon.listTitle" = "アイコン";
+"settings.appIcon.rowMenu" = "その他の操作";
+"settings.appIcon.segment.appearance" = "外観";
+"settings.appIcon.segment.arc" = "円弧";
+"settings.appIcon.segment.middle" = "中央のアイコン";
+"settings.appIcon.segment.bottom" = "下部";
+"settings.appIcon.segment.interaction" = "操作";
 "common.save" = "Save";

@@ -1831,21 +1831,21 @@
 "settings.quickActions.height.loose" = "Großzügig";
 
 // App Icon instances page
-"settings.appIcon.mainIcon" = "Main Icon";
+"settings.appIcon.mainIcon" = "Hauptsymbol";
 "settings.appIcon.ringName" = "Ring %d";
-"settings.appIcon.rowDisabled" = "Disabled";
-"settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "The %d-icon limit has been reached.";
-"settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
-"settings.appIcon.empty" = "No ring icons yet.";
+"settings.appIcon.rowDisabled" = "Deaktiviert";
+"settings.appIcon.addRing" = "Neuer Ring";
+"settings.appIcon.limit" = "Das Limit von %d Symbolen ist erreicht.";
+"settings.appIcon.sharedAppearanceHint" = "Größe, Ringstärke, Ladeeffekt, Messwertfarben und Plugin-Quellen gelten für alle Symbole. Ändern Sie sie unter „Hauptsymbol“.";
+"settings.appIcon.empty" = "Noch keine Ring-Symbole.";
 "settings.appIcon.dockBadge" = "Dock";
-"settings.appIcon.rename" = "Rename";
-"settings.appIcon.renameDescription" = "Enter a new name for this icon.";
-"settings.appIcon.listTitle" = "Icons";
-"settings.appIcon.rowMenu" = "More actions";
-"settings.appIcon.segment.appearance" = "Appearance";
-"settings.appIcon.segment.arc" = "Arc";
-"settings.appIcon.segment.middle" = "Middle Icon";
-"settings.appIcon.segment.bottom" = "Bottom";
-"settings.appIcon.segment.interaction" = "Interaction";
+"settings.appIcon.rename" = "Umbenennen";
+"settings.appIcon.renameDescription" = "Geben Sie einen neuen Namen für dieses Symbol ein.";
+"settings.appIcon.listTitle" = "Symbole";
+"settings.appIcon.rowMenu" = "Weitere Aktionen";
+"settings.appIcon.segment.appearance" = "Erscheinungsbild";
+"settings.appIcon.segment.arc" = "Bogen";
+"settings.appIcon.segment.middle" = "Mittleres Symbol";
+"settings.appIcon.segment.bottom" = "Unten";
+"settings.appIcon.segment.interaction" = "Interaktion";
 "common.save" = "Save";

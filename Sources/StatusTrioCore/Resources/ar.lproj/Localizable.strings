@@ -1831,21 +1831,21 @@
 "settings.quickActions.height.loose" = "واسع";
 
 // App Icon instances page
-"settings.appIcon.mainIcon" = "Main Icon";
-"settings.appIcon.ringName" = "Ring %d";
-"settings.appIcon.rowDisabled" = "Disabled";
-"settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "The %d-icon limit has been reached.";
-"settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
-"settings.appIcon.empty" = "No ring icons yet.";
+"settings.appIcon.mainIcon" = "الأيقونة الرئيسية";
+"settings.appIcon.ringName" = "حلقة %d";
+"settings.appIcon.rowDisabled" = "معطّل";
+"settings.appIcon.addRing" = "حلقة جديدة";
+"settings.appIcon.limit" = "تم الوصول إلى الحد الأقصى: %d أيقونات.";
+"settings.appIcon.sharedAppearanceHint" = "الحجم وسمك الخط وتأثير الشحن وألوان المؤشرات ومصادر الإضافات مشتركة بين جميع الأيقونات. غيّرها من «الأيقونة الرئيسية».";
+"settings.appIcon.empty" = "لا توجد حلقات بعد.";
 "settings.appIcon.dockBadge" = "Dock";
-"settings.appIcon.rename" = "Rename";
-"settings.appIcon.renameDescription" = "Enter a new name for this icon.";
-"settings.appIcon.listTitle" = "Icons";
-"settings.appIcon.rowMenu" = "More actions";
-"settings.appIcon.segment.appearance" = "Appearance";
-"settings.appIcon.segment.arc" = "Arc";
-"settings.appIcon.segment.middle" = "Middle Icon";
-"settings.appIcon.segment.bottom" = "Bottom";
-"settings.appIcon.segment.interaction" = "Interaction";
+"settings.appIcon.rename" = "إعادة تسمية";
+"settings.appIcon.renameDescription" = "أدخل اسمًا جديدًا لهذه الأيقونة.";
+"settings.appIcon.listTitle" = "الأيقونات";
+"settings.appIcon.rowMenu" = "مزيد من الإجراءات";
+"settings.appIcon.segment.appearance" = "المظهر";
+"settings.appIcon.segment.arc" = "القوس";
+"settings.appIcon.segment.middle" = "الأيقونة الوسطى";
+"settings.appIcon.segment.bottom" = "الأسفل";
+"settings.appIcon.segment.interaction" = "التفاعل";
 "common.save" = "Save";

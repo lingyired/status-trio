@@ -1831,21 +1831,21 @@
 "settings.quickActions.height.loose" = "Ampio";
 
 // App Icon instances page
-"settings.appIcon.mainIcon" = "Main Icon";
-"settings.appIcon.ringName" = "Ring %d";
-"settings.appIcon.rowDisabled" = "Disabled";
-"settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "The %d-icon limit has been reached.";
-"settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
-"settings.appIcon.empty" = "No ring icons yet.";
+"settings.appIcon.mainIcon" = "Icona principale";
+"settings.appIcon.ringName" = "Anello %d";
+"settings.appIcon.rowDisabled" = "Disattivato";
+"settings.appIcon.addRing" = "Nuovo anello";
+"settings.appIcon.limit" = "È stato raggiunto il limite di %d icone.";
+"settings.appIcon.sharedAppearanceHint" = "Dimensioni, spessore della linea, effetto di ricarica, colori degli indicatori e sorgenti dei plugin sono comuni a tutte le icone. Modificali in «Icona principale».";
+"settings.appIcon.empty" = "Nessun anello per ora.";
 "settings.appIcon.dockBadge" = "Dock";
-"settings.appIcon.rename" = "Rename";
-"settings.appIcon.renameDescription" = "Enter a new name for this icon.";
-"settings.appIcon.listTitle" = "Icons";
-"settings.appIcon.rowMenu" = "More actions";
-"settings.appIcon.segment.appearance" = "Appearance";
-"settings.appIcon.segment.arc" = "Arc";
-"settings.appIcon.segment.middle" = "Middle Icon";
-"settings.appIcon.segment.bottom" = "Bottom";
-"settings.appIcon.segment.interaction" = "Interaction";
+"settings.appIcon.rename" = "Rinomina";
+"settings.appIcon.renameDescription" = "Inserisci un nuovo nome per questa icona.";
+"settings.appIcon.listTitle" = "Icone";
+"settings.appIcon.rowMenu" = "Altre azioni";
+"settings.appIcon.segment.appearance" = "Aspetto";
+"settings.appIcon.segment.arc" = "Arco";
+"settings.appIcon.segment.middle" = "Icona centrale";
+"settings.appIcon.segment.bottom" = "In basso";
+"settings.appIcon.segment.interaction" = "Interazione";
 "common.save" = "Save";
