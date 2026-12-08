@@ -1420,7 +1420,7 @@
 "app.forceQuit.confirmAction" = "강제 종료";
 "app.forceQuit.failed" = "%@을(를) 종료하지 못했습니다(다른 사용자 또는 시스템 프로세스일 수 있음).";
 "hardware.detail.totalUsage" = "총 사용률";
-"hardware.detail.temperature" = "온도";
+"hardware.detail.temperature" = "평균 온도";
 "hardware.detail.logicalCores" = "논리 코어";
 "hardware.detail.efficiencyCores" = "효율 코어";
 "hardware.detail.performanceCores" = "성능 코어";

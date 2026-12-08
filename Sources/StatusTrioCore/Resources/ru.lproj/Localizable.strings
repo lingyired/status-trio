@@ -1421,7 +1421,7 @@
 "app.forceQuit.confirmAction" = "Завершить принудительно";
 "app.forceQuit.failed" = "Не удалось завершить %@ (возможно, принадлежит другому пользователю или системному процессу).";
 "hardware.detail.totalUsage" = "Общая загрузка";
-"hardware.detail.temperature" = "Температура";
+"hardware.detail.temperature" = "Средняя температура";
 "hardware.detail.logicalCores" = "Логические ядра";
 "hardware.detail.efficiencyCores" = "Ядра эффективности";
 "hardware.detail.performanceCores" = "Ядра производительности";

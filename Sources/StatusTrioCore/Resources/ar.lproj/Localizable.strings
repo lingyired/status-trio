@@ -1421,7 +1421,7 @@
 "app.forceQuit.confirmAction" = "فرض الإنهاء";
 "app.forceQuit.failed" = "تعذّر إنهاء %@ (قد يكون مملوكًا لمستخدم آخر أو عملية نظام).";
 "hardware.detail.totalUsage" = "إجمالي الاستخدام";
-"hardware.detail.temperature" = "درجة الحرارة";
+"hardware.detail.temperature" = "متوسط الحرارة";
 "hardware.detail.logicalCores" = "الأنوية المنطقية";
 "hardware.detail.efficiencyCores" = "أنوية الكفاءة";
 "hardware.detail.performanceCores" = "أنوية الأداء";

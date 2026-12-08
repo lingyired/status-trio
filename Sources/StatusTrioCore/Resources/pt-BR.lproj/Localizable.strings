@@ -1421,7 +1421,7 @@
 "app.forceQuit.confirmAction" = "Forçar encerramento";
 "app.forceQuit.failed" = "Não foi possível encerrar %@ (pode pertencer a outro usuário ou a um processo do sistema).";
 "hardware.detail.totalUsage" = "Uso total";
-"hardware.detail.temperature" = "Temperatura";
+"hardware.detail.temperature" = "Temperatura média";
 "hardware.detail.logicalCores" = "Núcleos lógicos";
 "hardware.detail.efficiencyCores" = "Núcleos de eficiência";
 "hardware.detail.performanceCores" = "Núcleos de desempenho";

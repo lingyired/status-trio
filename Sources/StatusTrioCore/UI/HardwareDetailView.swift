@@ -138,12 +138,12 @@ struct HardwareDetailView: View {
                         topMetric(localization.string(.hardwareDetailTemperature),
                                   HardwareDetailFormat.temperature(temperature))
                         verticalDivider
-                        topMetric(localization.string(.hardwareDetailLogicalCores),
-                                  HardwareDetailFormat.integer(detail?.coreCount))
-                        verticalDivider
                         topMetric(localization.string(.hardwareMonitorHottestCPU),
                                   HardwareDetailFormat.temperature(
                                     snapshot[.cpuTemperature].metadata.hottest))
+                        verticalDivider
+                        topMetric(localization.string(.hardwareDetailLogicalCores),
+                                  HardwareDetailFormat.integer(detail?.coreCount))
                     }
                 }
             }
@@ -293,12 +293,13 @@ struct HardwareDetailView: View {
                         topMetric(localization.string(.hardwareDetailTemperature),
                                   HardwareDetailFormat.temperature(temperature))
                         verticalDivider
+                        topMetric(localization.string(.hardwareMonitorHottestGPU),
+                                  HardwareDetailFormat.temperature(
+                                    snapshot[.gpuTemperature].metadata.hottest))
+                        verticalDivider
                         topMetric(localization.string(.hardwareDetailDevice),
                                   detail?.deviceName ?? snapshot[.gpuUsage].sensorLabel ?? HardwareDetailFormat.dash)
                     }
-                    HardwareDetailRow(label: localization.string(.hardwareMonitorHottestGPU),
-                                      value: HardwareDetailFormat.temperature(
-                                        snapshot[.gpuTemperature].metadata.hottest))
                 }
             }
             trendCard(title: localization.string(.hardwareDetailUsageTrend),
