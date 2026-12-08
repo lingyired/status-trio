@@ -5,18 +5,18 @@
 > 主要依据：iSMC `src/temp.txt`；旁证：smctemp、Fanny、mectrics、本机 Mac15,9 空载/满载。
 > 置信度：**高** = 多项目一致或本机实测；**中** = iSMC 单家详细 dump；**待验证** = 需要对应真机。
 >
-> **状态（2026-12-08 修订）**：M3 Pro/Max/Ultra CPU、M3 Base CPU、M3 Pro/Max/Ultra GPU、M3 Base GPU pair 归约（max）已修；组级 40.0 过滤保留。**M2 / M4 / M5 / M6 按 #358 / 1.10.3 已验证并发布的表为准，本清单里的 open-source 建议不覆盖它们**；M4 Pro 的双 bank 合并暂不采用。
+> **状态（2026-12-08 最终）**：M3 Pro/Max/Ultra CPU、M3 Base CPU、M3 Pro/Max/Ultra GPU、M3 Base GPU pair 归约（max）已修；M2 / M4 Base/Pro/Max 按 iSMC 修复（candidate）；M5/M6/Intel 保留 #358 / 1.10.3 已验证的覆盖表；组级 40.0 过滤保留。
 
 ## 0. 总表
 
 | 型号 | CPU | GPU | 优先级 |
 | --- | --- | --- | --- |
 | M1 / Pro / Max / Ultra | 可用（probe B），可选升级 | 单键，可升级成对 | 低 |
-| M2 Base | 保持 #358 表（已验证） | 保持 #358 表 | — |
-| M2 Pro / Max / Ultra | 保持 #358 表（已验证） | 保持 #358 表 | — |
+| M2 Base | **已修**（iSMC E 聚合 + 4 P 组） | **已修**（3 对） | 中 |
+| M2 Pro / Max / Ultra | **已修**（E 聚合 + 8 P 组） | **已修**（5/8 对） | 中 |
 | M3 Base | **已修**（iSMC Tp/Te；待真机复核） | 已对（pair 改 max） | — |
 | M3 Pro / Max / Ultra | **已修**（iSMC 三元组） | **已修**（`Tg*` 成对；待 GPU 负载复核） | — |
-| M4 Base / Pro / Max | 保持 #358 表（已验证） | 保持 #358 表 | — |
+| M4 Base / Pro / Max | **已修**（iSMC 分 SKU；Pro/Max 合并双 bank） | **已修**（Base 9 对；Pro 22 组；Max 33 组） | 中 |
 | M5 Base / Pro / Max | 保持 #358 表（已验证） | 保持 #358 表 | — |
 | M6 | 保持 #358 表（已验证） | 保持 #358 表 | — |
 | A18 Pro | 保持 | 保持 | — |
@@ -44,9 +44,7 @@ P（三组共用） : Tp04/05/06, Tp0C/0D/0E, Tp0K/0L/0M, Tp0R/0S/0T,
 
 本机 Mac15,9：`Tf*` 满载只涨 5–8 °C，`Tp*` 涨 12–20 °C；旧平均 60→66，新平均 72→82（空载→满载）。
 
-## 2. CPU 待修（M2/M4 建议暂不实施）
-
-> M2/M4 以 #358 / 1.10.3 已验证表为准；下面是 open-source 建议，留作后续真机验收时参考。
+## 2. CPU 修复清单（M2/M4 已实施）
 
 ### M2 Base
 
@@ -127,7 +125,7 @@ P: Tp00/01/02, Tp04/05/06, Tp08/09/0A, Tp0C/0D/0E,
 
 依据：iSMC M4 Base（6 个 m4* dump）。置信度：中。
 
-### M4 Pro（未实施，以 #358 为准）
+### M4 Pro（已修，待 Mac16,8 验收）
 
 原实现：同 M4 Base。
 
@@ -173,9 +171,7 @@ P: Tp1i…2G（同 Pro 的 10 组）,
 
 依据：iSMC M4 Max（Mac16,9）；Fabric 1–2 在 Max 上是 P11–12。置信度：中。
 
-## 3. GPU 待修（M2/M4 建议暂不实施）
-
-> M2/M4 以 #358 / 1.10.3 已验证表为准；下面是 open-source 建议，留作后续真机验收时参考。
+## 3. GPU 修复清单（M2/M4 已实施）
 
 ### M1 全系
 
@@ -260,7 +256,7 @@ Tg0C/0D, Tg0G/0H, Tg0K/0L, Tg0O/0P, Tg0U/0V,
 Tg0X/0Y, Tg0d/0e, Tg0j/0k, Tg0m/0n
 ```
 
-### M4 Pro（未实施，以 #358 为准）
+### M4 Pro（已修，待 Mac16,8 验收）
 
 改为（iSMC 的 Pro 簇；部分 SKU 缺 Key 会自动跳过）：
 

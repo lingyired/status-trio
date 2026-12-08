@@ -208,6 +208,22 @@ final class HardwareReaderTests: XCTestCase {
     }
 
 
+    func testM4ProParkedBankDoesNotWinTheCoreGroup() {
+        let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M4 Pro"),
+                                           includeTemperature: true, includeFans: false,
+                                           at: start) { key in
+            switch key {
+            case "Tp00", "Tp01", "Tp02": return 40.0
+            case "Tp1i": return 60.0
+            case "Tp1j": return 61.0
+            case "Tp1k": return 62.0
+            default: return nil
+            }
+        }
+        XCTAssertEqual(reading.cpuTemperature, 62)
+        XCTAssertEqual(reading.cpuTemperatureSource, .single)
+    }
+
     func testGPUParkedSentinelDoesNotDragTheAverage() {
         // exelban/stats#3571: an M2 Air briefly showed a ~4.6 °C GPU average
         // before the next tick corrected it.
@@ -215,7 +231,7 @@ final class HardwareReaderTests: XCTestCase {
                                            includeTemperature: false,
                                            includeGPUTemperature: true,
                                            includeFans: false, at: start) { key in
-            ["Tg0f": 4.6, "Tg0j": 42.0][key]
+            ["Tg0e": 4.6, "Tg0m": 42.0][key]
         }
         XCTAssertEqual(reading.gpuTemperature, 42)
     }

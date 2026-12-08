@@ -93,6 +93,46 @@ final class SensorCapabilityCatalogTests: XCTestCase {
 
 
 
+    func testM2PlanSplitsBaseAndProPerformanceCores() {
+        let base = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M2"))
+        let pro = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M2 Pro"))
+        XCTAssertEqual(base.cpuPlan.groups.count, 5, "1 E aggregate + 4 P triplets")
+        XCTAssertEqual(pro.cpuPlan.groups.count, 9, "1 E aggregate + 8 P triplets")
+        XCTAssertTrue(pro.cpuPlan.keys.contains("Tp0W"))
+        XCTAssertFalse(base.cpuPlan.keys.contains("Tp0W"))
+        XCTAssertFalse(base.cpuPlan.keys.contains("Tp1h"),
+                       "the second P bank is not an E core")
+        XCTAssertTrue(base.cpuPlan.groups.allSatisfy { $0.aggregation == .maximum })
+        XCTAssertEqual(base.gpuPlan.keys.count, 6, "three base GPU pairs")
+        XCTAssertTrue(pro.gpuPlan.keys.contains("Tg0W"))
+    }
+
+    func testM4ProMergesBothPBanksAndDropsBaseOnlyKeys() {
+        let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M4 Pro"))
+        XCTAssertEqual(catalog.cpuPlan.groups.count, 12)
+        XCTAssertEqual(catalog.cpuPlan.groups.filter { $0.id.hasPrefix("p-") }.count, 10)
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp1i"))
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp2G"))
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0V"))
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0e"))
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Te09"))
+        XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy { $0.aggregation == .maximum })
+        XCTAssertEqual(catalog.gpuPlan.groups.count, 22)
+        XCTAssertFalse(catalog.gpuPlan.keys.contains("Tf14"))
+    }
+
+    func testM4BaseAndMaxUseISMCBackedLayouts() {
+        let base = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M4"))
+        let max = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M4 Max"))
+        XCTAssertEqual(base.cpuPlan.groups.count, 12, "4 E + 8 P groups")
+        XCTAssertTrue(base.cpuPlan.keys.contains("Te08"))
+        XCTAssertTrue(base.cpuPlan.keys.contains("Tp0U"))
+        XCTAssertEqual(base.gpuPlan.groups.count, 9, "nine base GPU pairs")
+        XCTAssertEqual(max.cpuPlan.groups.count, 14, "2 E + 12 merged P groups")
+        XCTAssertTrue(max.cpuPlan.keys.contains("Tp2N"))
+        XCTAssertEqual(max.gpuPlan.groups.count, 33, "22 singles + 11 pairs")
+    }
+
     func testA18ProHasItsOwnPlan() {
         let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple A18 Pro"))
         XCTAssertEqual(catalog.identity.chipFamily, .a18Pro)

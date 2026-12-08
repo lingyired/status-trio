@@ -51,10 +51,10 @@ CPU/GPU 温度在进入平均前必须落在 **10–120 °C**。正数但落在�
 | Intel | 保留 `TC0C…TCFC`（大小写两组），无核心读数时回退 `TCAD/TC0D/TC0E/TC0F` | `TCGC/TG0D/TGDD` | `communityMapped` | 保持现有行为；不同 GPU 类型独立探测，不假定统一 Key |
 | M1 Base | `Tp09/Tp0T/Tp01/Tp05/Tp0D/Tp0H/Tp0L/Tp0P/Tp0X/Tp0b` | `Tg05/Tg0D/Tg0L/Tg0T` | `communityMapped` | Base M1 的 HID 回退保持只在确认 SMC 失败后启用 |
 | M1 Pro/Max/Ultra | 同上 | 同上 | `communityMapped` | Ultra die-2 Key 未纳入，避免把另一 die 的探针混入平均 |
-| M2 Base/Pro/Max/Ultra | 保留现有 12 个 `Tp*` | `Tg0f/Tg0j` | `candidate` | 现有生产表未改动，避免回归；base 与 Pro/Max 布局差异仍需负载 dump 才能定论 |
+| M2 Base/Pro/Max/Ultra | iSMC：E 聚合 `Te04–06` + P1–4（base）或 P1–8（Pro/Max）三元组，每组取 `max` | iSMC 的 `Tg*` 成对（base 3 对，Pro 5 对，Max 8 对） | `candidate` | 第二 P bank 和 base 的额外 CPU Core Groups 不参与平均；Ultra die-2 未纳入；仍需目标机型 dump 复核 |
 | M3 Base（Mac15,12/13） | iSMC 的 2 个 E 三元组 + 16 个 P 三元组（每组取 `max`）；`Tf*` 不再探测 | **6 对 `Tg*`**：`Tg0O/P`、`Tg0C/D`、`Tg0W/X`、`Tg0a/b`、`Tg0i/j`、`Tg0u/v`，每组取 `max` | `candidate`（CPU）/ `communityMapped`（GPU 可读性实测） | CPU 换成 iSMC M3 Base 布局，仍需 Mac15,12/13 负载 dump 复核 16 个 P 三元组；GPU pair 是 probe+max，改用 max；`Tf*` 在 Mac15,12 全部 `KEY_INFO_FAILED`，不再探测 |
 | M3 Pro/Max/Ultra | iSMC 的 E 三元组 + 12 个 `Tp*` 三元组（每组取 `max`）；Pro 3 个 E 组，Max/Ultra 2 个 | iSMC 的 21 对 `Tg*`（同 GPU 编号成对，每组取 `max`）；`Tf*` 不再探测 | `communityMapped`（iSMC + 本机 Mac15,9：`Tf*` +5–8 °C、`Tp*` +12–20 °C；`Tg*` 可读） | CPU 已修；GPU 从 `Tf*` Fabric 换成 `Tg*` 成对（iSMC/smctemp/Fanny 一致）。仍缺 GPU 负载验证；缺失的 pair 由 capability cache 跳过 |
-| M4 Base/Pro/Max | 按 #358 / 1.10.3 保留 12 个 Stats Key（已验证基线） | 12 个 Stats Key（含 `Tg0J/Tg0T`） | `candidate` | 之前“部分芯片读不到”的修复已验证并发布；iSMC 的 Pro 拆分暂不覆盖这条基线，等 Mac16,8 真机验收后再讨论 |
+| M4 Base/Pro/Max | iSMC：Base 4 E + 8 P 组；Pro/Max 2 E + 10/12 个合并双 bank 的 P 组，每组取 `max` | Base 9 对；Pro 22 个独立 `Tg*` 组；Max 22 个独立组 + 11 对 | `candidate` / `communityMapped`（Pro） | Pro/Max 的两个 P bank 交替 live，停核 bank 读 40.0，组级规则丢弃；Base 的 8 个 P 三元组代表 4 核，按热区而非按核加权。仍需对应真机 dump 最终验收 |
 | M5 Base/Pro/Max | 6 Super + 12 Performance（18 个 `Tp*` 单键） | 8 个 `Tg*` 单键（`Tg0U/Tg0X/Tg0d/Tg0g/Tg0j/Tg1Y/Tg1c/Tg1g`） | `communityMapped` | #358 / 1.10.3 已验证并发布的 M5 表；读不到的 key 由能力探测跳过，未知芯片不继承 |
 | M6（2S+4P+6E） | 12 P + 6 E（18 个单键） | 12 个 `Tg*` 单键 | `communityMapped` | #358 / 1.10.3 已验证并发布的 M6 表；保留原表，不按 iSMC 的未发布布局覆盖 |
 | A18 Pro | 2 个 P 三探针 + 4 个 E 三探针 | 4 对 `Tg*` | `communityMapped` / `candidate` | 新增芯片识别；未知 A 系列（A17/A19）不会继承 A18 的映射 |

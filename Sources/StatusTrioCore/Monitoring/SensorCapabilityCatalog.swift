@@ -389,21 +389,45 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
     // MARK: - M2
 
     private static func m2(_ identity: MachineIdentity) -> SensorCapabilityCatalog {
-        let cpuKeys = ["Tp1h", "Tp1t", "Tp1p", "Tp1l", "Tp01", "Tp05", "Tp09", "Tp0D",
-                       "Tp0X", "Tp0b", "Tp0f", "Tp0j"]
-        let gpuKeys = ["Tg0f", "Tg0j"]
+        // iSMC: the four E cores share one aggregate triplet (Te04–06); P cores
+        // 1–4 are Tp00–0E and Pro/Max add P5–8 at Tp0W–0k. The second P bank
+        // (Tp1A…, "CPU Performance Probe Group") has no reliable core mapping
+        // (iSMC #41), so it is deliberately not averaged.
+        let efficiency = [["Te04", "Te05", "Te06"]]
+        let sharedPerformance = [
+            ["Tp00", "Tp01", "Tp02"], ["Tp04", "Tp05", "Tp06"],
+            ["Tp08", "Tp09", "Tp0A"], ["Tp0C", "Tp0D", "Tp0E"]
+        ]
+        let proPerformance = [
+            ["Tp0W", "Tp0X", "Tp0Y"], ["Tp0a", "Tp0b", "Tp0c"],
+            ["Tp0e", "Tp0f", "Tp0g"], ["Tp0i", "Tp0j", "Tp0k"]
+        ]
+        let performance = identity.chipVariant == .base
+            ? sharedPerformance : sharedPerformance + proPerformance
+        let cpuGroups = (efficiency + performance).enumerated().map { index, keys in
+            group("m2-\(index)", .cpuCore, keys: keys, evidence: .candidate,
+                  reference: "iSMC M2 triplet; E is a cluster aggregate, P bank 2 intentionally omitted",
+                  aggregation: .maximum)
+        }
+        let baseGPU = [["Tg0e", "Tg0f"], ["Tg0m", "Tg0n"], ["Tg0q", "Tg0r"]]
+        let proGPU = [["Tg0e", "Tg0f"], ["Tg0W", "Tg0X"], ["Tg0i", "Tg0j"],
+                      ["Tg1g", "Tg1h"], ["Tg1k", "Tg1l"]]
+        let maxGPU = [["Tg2W", "Tg2X"], ["Tg2e", "Tg2f"], ["Tg3Y", "Tg3Z"]]
+        let gpuPairs = identity.chipVariant == .base
+            ? baseGPU
+            : (identity.chipVariant == .max || identity.chipVariant == .ultra)
+                ? proGPU + maxGPU : proGPU
+        let gpuGroups = gpuPairs.enumerated().map { index, keys in
+            group("m2-gpu-\(index)", .gpuCluster, keys: keys, evidence: .candidate,
+                  reference: "iSMC M2 GPU pair (probe+max); max per pair",
+                  aggregation: .maximum)
+        }
         return SensorCapabilityCatalog(
             identity: identity,
-            cpuPlan: plan(.cpuCore,
-                          singleKeyGroups(.cpuCore, keys: cpuKeys, evidence: .candidate,
-                                          reference: "Existing Stats-derived M2 table; base vs Pro/Max layout differs"),
-                          evidence: .candidate,
-                          notes: "Kept unchanged to avoid a regression on working M2 Macs; base M2 P/E layout still needs a loaded dump."),
-            gpuPlan: plan(.gpuCore,
-                          singleKeyGroups(.gpuCore, keys: gpuKeys, evidence: .candidate,
-                                          reference: "Existing two-key M2 GPU mapping"),
-                          evidence: .candidate,
-                          notes: "Only two GPU probes are mapped; this is not a claim of full M2 GPU coverage."),
+            cpuPlan: plan(.cpuCore, cpuGroups, evidence: .candidate,
+                          notes: "iSMC M2 layout: E aggregate + P1–4 (base) or P1–8 (Pro/Max). Base's extra CPU Core Groups and the second P bank are not averaged; Ultra die-2 is not included."),
+            gpuPlan: plan(.gpuCluster, gpuGroups, evidence: .candidate,
+                          notes: "iSMC M2 GPU pairs per SKU; missing pairs are skipped by the capability cache."),
             batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
         )
     }
@@ -512,9 +536,18 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
     // MARK: - M4
 
     private static func m4(_ identity: MachineIdentity) -> SensorCapabilityCatalog {
-        // Exact production set carried over from the pre-catalog reader. Changing
-        // it would risk a regression on working M4 Macs without a loaded dump.
-        // Kept as the authority from the #358 / 1.10.3 verified table.
+        switch identity.chipVariant {
+        case .pro:
+            return m4Pro(identity)
+        case .base:
+            return m4Base(identity)
+        case .max, .ultra:
+            return m4Max(identity)
+        default:
+            break
+        }
+        // Unknown M4 variant: keep the pre-catalog production set rather than
+        // guessing which bank or SKU layout applies.
         let cpuKeys = ["Te05", "Te0S", "Te09", "Te0H",
                        "Tp01", "Tp05", "Tp09", "Tp0D", "Tp0V", "Tp0Y", "Tp0b", "Tp0e"]
         let gpuKeys = ["Tg0G", "Tg0H", "Tg0J", "Tg0K", "Tg0L", "Tg0T",
@@ -525,12 +558,146 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
                           singleKeyGroups(.cpuCore, keys: cpuKeys, evidence: .candidate,
                                           reference: "Existing M4 table; not re-verified on every SKU"),
                           evidence: .candidate,
-                          notes: "Kept unchanged. M4 Pro 14-core uses a different Tp00-scheme; this table is the existing production set and the #358 verified baseline."),
+                          notes: "Unknown M4 variant; the existing production set is kept."),
             gpuPlan: plan(.gpuCore,
                           singleKeyGroups(.gpuCore, keys: gpuKeys, evidence: .candidate,
                                           reference: "Existing M4 GPU table"),
                           evidence: .candidate,
-                          notes: "Twelve GPU probes; base M4 may expose fewer, which the capability cache records."),
+                          notes: "Unknown M4 variant; existing production GPU set."),
+            batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
+        )
+    }
+
+    /// M4 Pro (Mac16,8) from iSMC report-m4-pro-4 + issue #28: the P cores are
+    /// exposed through two alternating banks (Tp00–0c and Tp1i–2G). Only one
+    /// bank is live at a time; the parked bank reads exactly 40.0. Merge both
+    /// banks into one group per core so the group can drop the parked 40.0.
+    private static func m4Pro(_ identity: MachineIdentity) -> SensorCapabilityCatalog {
+        let efficiencyTriplets = [["Te04", "Te05", "Te06"], ["Te0R", "Te0S", "Te0T"]]
+        let performancePairs: [(String, [String])] = [
+            ("p-1", ["Tp00", "Tp01", "Tp02", "Tp1i", "Tp1j", "Tp1k"]),
+            ("p-2", ["Tp04", "Tp05", "Tp06", "Tp1m", "Tp1n", "Tp1o"]),
+            ("p-3", ["Tp08", "Tp09", "Tp0A", "Tp1q", "Tp1t", "Tp1u"]),
+            ("p-4", ["Tp0C", "Tp0D", "Tp0E", "Tp1v", "Tp1w", "Tp1x"]),
+            ("p-5", ["Tp0G", "Tp0H", "Tp0I", "Tp1y", "Tp1z", "Tp20"]),
+            ("p-6", ["Tp0K", "Tp0L", "Tp0M", "Tp21", "Tp22", "Tp23"]),
+            ("p-7", ["Tp0O", "Tp0P", "Tp0Q", "Tp24", "Tp25", "Tp26"]),
+            ("p-8", ["Tp0S", "Tp0T", "Tp0U", "Tp27", "Tp28", "Tp29"]),
+            ("p-9", ["Tp0W", "Tp0X", "Tp0Y", "Tp2A", "Tp2B", "Tp2C"]),
+            ("p-10", ["Tp0a", "Tp0b", "Tp0c", "Tp2D", "Tp2E", "Tp2G"])
+        ]
+        let cpuGroups = (efficiencyTriplets.enumerated().map { index, keys in
+            group("e-\(index)", .cpuCore, keys: keys, evidence: .communityMapped,
+                  reference: "iSMC M4 Pro E-core triplet; max per group",
+                  aggregation: .maximum)
+        } + performancePairs.map { id, keys in
+            group(id, .cpuCore, keys: keys, evidence: .communityMapped,
+                  reference: "iSMC M4 Pro core: bank A + bank B triplet; 40.0 parked bank is dropped",
+                  aggregation: .maximum)
+        })
+        // iSMC numbers these as separate GPU groups (GPU 3–8, 11–26), not as
+        // probe+max pairs. Keep one group per key until a dump proves a pair.
+        let gpuKeys = ["Tg04", "Tg05", "Tg0K", "Tg0L", "Tg0R", "Tg0S",
+                       "Tg0X", "Tg0Y", "Tg0d", "Tg0e", "Tg0j", "Tg0k",
+                       "Tg0y", "Tg0z", "Tg1E", "Tg1F", "Tg1U", "Tg1V",
+                       "Tg1c", "Tg1d", "Tg1k", "Tg1l"]
+        return SensorCapabilityCatalog(
+            identity: identity,
+            cpuPlan: plan(.cpuCore, cpuGroups, evidence: .communityMapped,
+                          notes: "M4 Pro two-bank P cores merged per core; E cores are Te04–06 and Te0R–T. The parked bank's 40.0 is dropped per group. Still needs a Mac16,8 load dump for final acceptance."),
+            gpuPlan: plan(.gpuCluster,
+                          singleKeyGroups(.gpuCluster, keys: gpuKeys, evidence: .communityMapped,
+                                          reference: "iSMC report-m4-pro-4 (Mac16,8) GPU groups"),
+                          evidence: .communityMapped,
+                          notes: "iSMC numbers these as separate GPU groups; Tf* and the Stats base-only keys are not used."),
+            batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
+        )
+    }
+
+    /// M4 base (Mac16,12/10): four E clusters and eight P triplets for four
+    /// P cores. iSMC marks all eight P triplets live in its base dumps.
+    private static func m4Base(_ identity: MachineIdentity) -> SensorCapabilityCatalog {
+        let efficiency = [["Te04", "Te05", "Te06"], ["Te0R", "Te0S", "Te0T"],
+                          ["Te08", "Te09", "Te0A"], ["Te0G", "Te0H", "Te0I"]]
+        let performance = [
+            ["Tp00", "Tp01", "Tp02"], ["Tp04", "Tp05", "Tp06"],
+            ["Tp08", "Tp09", "Tp0A"], ["Tp0C", "Tp0D", "Tp0E"],
+            ["Tp0U", "Tp0V", "Tp0W"], ["Tp0X", "Tp0Y", "Tp0Z"],
+            ["Tp0a", "Tp0b", "Tp0c"], ["Tp0d", "Tp0e", "Tp0f"]
+        ]
+        let cpuGroups = (efficiency + performance).enumerated().map { index, keys in
+            group("m4-base-\(index)", .cpuCore, keys: keys, evidence: .candidate,
+                  reference: "iSMC M4 base report (Mac16,12/10); triplet max",
+                  aggregation: .maximum)
+        }
+        let gpuPairs = [["Tg0C", "Tg0D"], ["Tg0G", "Tg0H"], ["Tg0K", "Tg0L"],
+                        ["Tg0O", "Tg0P"], ["Tg0U", "Tg0V"], ["Tg0X", "Tg0Y"],
+                        ["Tg0d", "Tg0e"], ["Tg0j", "Tg0k"], ["Tg0m", "Tg0n"]]
+        let gpuGroups = gpuPairs.enumerated().map { index, keys in
+            group("m4-base-gpu-\(index)", .gpuCluster, keys: keys, evidence: .candidate,
+                  reference: "iSMC M4 base GPU pair (probe+max); max per pair",
+                  aggregation: .maximum)
+        }
+        return SensorCapabilityCatalog(
+            identity: identity,
+            cpuPlan: plan(.cpuCore, cpuGroups, evidence: .candidate,
+                          notes: "iSMC M4 base layout; eight P triplets represent four P cores, so P is weighted by zone, not by core."),
+            gpuPlan: plan(.gpuCluster, gpuGroups, evidence: .candidate,
+                          notes: "iSMC M4 base nine GPU pairs; missing keys are skipped."),
+            batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
+        )
+    }
+
+    /// M4 Max (Mac16,9): iSMC's only dump is idle, so this is a candidate
+    /// layout. P cores 1–10 use the same two alternating banks as the Pro;
+    /// cores 11–12 are Tp0d–0f / Tp0g–0k with Tp2I–2N as the second bank.
+    private static func m4Max(_ identity: MachineIdentity) -> SensorCapabilityCatalog {
+        let efficiency = [["Te04", "Te05", "Te06"], ["Te0R", "Te0S", "Te0T"]]
+        let performance = [
+            ["Tp00", "Tp01", "Tp02", "Tp1i", "Tp1j", "Tp1k"],
+            ["Tp04", "Tp05", "Tp06", "Tp1m", "Tp1n", "Tp1o"],
+            ["Tp08", "Tp09", "Tp0A", "Tp1q", "Tp1t", "Tp1u"],
+            ["Tp0C", "Tp0D", "Tp0E", "Tp1v", "Tp1w", "Tp1x"],
+            ["Tp0G", "Tp0H", "Tp0I", "Tp1y", "Tp1z", "Tp20"],
+            ["Tp0K", "Tp0L", "Tp0M", "Tp21", "Tp22", "Tp23"],
+            ["Tp0O", "Tp0P", "Tp0Q", "Tp24", "Tp25", "Tp26"],
+            ["Tp0S", "Tp0T", "Tp0U", "Tp27", "Tp28", "Tp29"],
+            ["Tp0W", "Tp0X", "Tp0Y", "Tp2A", "Tp2B", "Tp2C"],
+            ["Tp0a", "Tp0b", "Tp0c", "Tp2D", "Tp2E", "Tp2G"],
+            ["Tp0d", "Tp0e", "Tp0f", "Tp2I", "Tp2J", "Tp2K"],
+            ["Tp0g", "Tp0i", "Tp0k", "Tp2L", "Tp2M", "Tp2N"]
+        ]
+        let cpuGroups = (efficiency.enumerated().map { index, keys in
+            group("m4-max-e-\(index)", .cpuCore, keys: keys, evidence: .candidate,
+                  reference: "iSMC M4 Max E triplet; max per group",
+                  aggregation: .maximum)
+        } + performance.enumerated().map { index, keys in
+            group("m4-max-p-\(index)", .cpuCore, keys: keys, evidence: .candidate,
+                  reference: "iSMC M4 Max bank A+B triplet; parked 40.0 dropped per group",
+                  aggregation: .maximum)
+        })
+        let gpuSingles = ["Tg04", "Tg05", "Tg0K", "Tg0L", "Tg0R", "Tg0S",
+                          "Tg0X", "Tg0Y", "Tg0d", "Tg0e", "Tg0j", "Tg0k",
+                          "Tg0y", "Tg0z", "Tg1E", "Tg1F", "Tg1U", "Tg1V",
+                          "Tg1c", "Tg1d", "Tg1k", "Tg1l"]
+        let gpuPairs = [["Tg21", "Tg22"], ["Tg2H", "Tg2I"], ["Tg2P", "Tg2Q"],
+                        ["Tg2X", "Tg2Y"], ["Tg2f", "Tg2g"], ["Tg2n", "Tg2o"],
+                        ["Tg33", "Tg34"], ["Tg3J", "Tg3K"], ["Tg3Z", "Tg3a"],
+                        ["Tg3h", "Tg3i"], ["Tg3p", "Tg3q"]]
+        let gpuGroups = gpuSingles.enumerated().map { index, key in
+            group("m4-max-gpu-\(index)", .gpuCluster, keys: [key], evidence: .candidate,
+                  reference: "iSMC M4 Max GPU group")
+        } + gpuPairs.enumerated().map { index, keys in
+            group("m4-max-gpup-\(index)", .gpuCluster, keys: keys, evidence: .candidate,
+                  reference: "iSMC M4 Max GPU pair; max per pair",
+                  aggregation: .maximum)
+        }
+        return SensorCapabilityCatalog(
+            identity: identity,
+            cpuPlan: plan(.cpuCore, cpuGroups, evidence: .candidate,
+                          notes: "iSMC M4 Max candidate layout; upstream has only an idle dump."),
+            gpuPlan: plan(.gpuCluster, gpuGroups, evidence: .candidate,
+                          notes: "iSMC M4 Max GPU groups: 22 independent groups plus 11 probe+max pairs."),
             batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
         )
     }
