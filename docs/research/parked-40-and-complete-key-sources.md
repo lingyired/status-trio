@@ -63,18 +63,14 @@
    - 同一组里 40.0 + 真实值 → 丢掉 40.0；
    - 整组都是 40.0 → 保留 40.0（不回到十几度）；
    - 单 Key 组不变。
-2. **M4 Pro 专用计划**（`SensorCapabilityCatalog.m4Pro`）：
-   - E：`Te04/05/06`、`Te0R/S/T`；
-   - P：10 个核心组，每组合并 bank A + bank B 两个三元组（如 P1 = `Tp00/01/02` + `Tp1i/1j/1k`），组内取 max，40.0 由组级规则丢弃；
-   - GPU：iSMC `report-m4-pro-4` 的 22 个独立 `Tg*` 组（不是相邻 Key 成对）；
-   - 依据：iSMC #28 + `report-m4-pro-4.txt`（Mac16,8）+ iSMC `temp.txt`。
-3. **测试**：组级 40.0 规则、M4 Pro 双 bank 合并不让停核 bank 获胜、M4 Pro 计划结构、GPU 22 组。
+2. **M2 / M4 / M5 / M6 暂不按 open-source 表覆盖**：以 #358 / 1.10.3 已验证并发布的表为准；M4 Pro 的双 bank 合并只在研究记录里保留，不进入代码。
+3. **测试**：组级 40.0 规则（`dropGatedPlaceholder`）。
 
 ## 5. 仍未解决
 
 - **全组 40.0 的 die 回退**：`TCMb/TCMz` 还没验证；目前全停核会保留 40，不会显示十几度。
 - **M4 Max / M4 Base / M2**：iSMC #41 自己说数据不足；不按“多找项目”硬凑。
-- **M5 Pro/Max `Tm*`**：iSMC 说是 P-cluster，macos-smc 实测说是 memory；冲突未解。
+- **M5 Pro/Max `Tm*`**：iSMC 说是 P-cluster，macos-smc 实测说是 memory；当前 M5 表按 #358，不读 `Tm*`，冲突留作后续。
 - **M3 Max/Pro 的 P 核标签**：iSMC #41 说只标了 9/10–12 个 P 核；我们的 12 组是“按三元组平均”，不是严格每核映射。
 
 ## 6. 参考

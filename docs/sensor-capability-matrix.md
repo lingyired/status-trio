@@ -23,7 +23,7 @@ CPU/GPU 温度在进入平均前必须落在 **10–120 °C**。正数但落在�
 
 依据：Apple Silicon 停核/电源门控的核不返回真实结温，而是返回占位值——`-4`、`0`、约 `1.5–5 °C`，或整组统一的 `40 °C`。在 M4 Pro（`Mac16,8`）上把 `~1.5–5 °C` 的占位值一起平均，会让 CPU 温度掉到约 15 °C，负载上来又跳回 40–60 °C。上游 Stats 在 CPU 模块用 `10 ≤ v ≤ 120` 过滤掉这些值（`exelban/stats` #3271、#3692，修复 commit `5de11712`）。
 
-注意：统一的 `40 °C` 停核占位值落在区间内。现在的处理是**组级**规则（对齐 iSMC）：同一组里还有真实值时丢弃 40.0，整组都是 40.0 时保留 40.0；不做全局过滤。M4 Pro 的双 bank 已合并到同一组，停核 bank 的 40.0 不会赢。全组 40.0 时的 `TCMb/TCMz` die 回退仍未做（需要真机验证 die key）。
+注意：统一的 `40 °C` 停核占位值落在区间内。现在的处理是**组级**规则（对齐 iSMC）：同一组里还有真实值时丢弃 40.0，整组都是 40.0 时保留 40.0；不做全局过滤。单 Key 组（M4/M5/M6 的现有表）不受影响；全组 40.0 时的 `TCMb/TCMz` die 回退仍未做（需要真机验证 die key）。
 
 ### 影响到的型号
 
@@ -54,11 +54,9 @@ CPU/GPU 温度在进入平均前必须落在 **10–120 °C**。正数但落在�
 | M2 Base/Pro/Max/Ultra | 保留现有 12 个 `Tp*` | `Tg0f/Tg0j` | `candidate` | 现有生产表未改动，避免回归；base 与 Pro/Max 布局差异仍需负载 dump 才能定论 |
 | M3 Base（Mac15,12/13） | iSMC 的 2 个 E 三元组 + 16 个 P 三元组（每组取 `max`）；`Tf*` 不再探测 | **6 对 `Tg*`**：`Tg0O/P`、`Tg0C/D`、`Tg0W/X`、`Tg0a/b`、`Tg0i/j`、`Tg0u/v`，每组取 `max` | `candidate`（CPU）/ `communityMapped`（GPU 可读性实测） | CPU 换成 iSMC M3 Base 布局，仍需 Mac15,12/13 负载 dump 复核 16 个 P 三元组；GPU pair 是 probe+max，改用 max；`Tf*` 在 Mac15,12 全部 `KEY_INFO_FAILED`，不再探测 |
 | M3 Pro/Max/Ultra | iSMC 的 E 三元组 + 12 个 `Tp*` 三元组（每组取 `max`）；Pro 3 个 E 组，Max/Ultra 2 个 | iSMC 的 21 对 `Tg*`（同 GPU 编号成对，每组取 `max`）；`Tf*` 不再探测 | `communityMapped`（iSMC + 本机 Mac15,9：`Tf*` +5–8 °C、`Tp*` +12–20 °C；`Tg*` 可读） | CPU 已修；GPU 从 `Tf*` Fabric 换成 `Tg*` 成对（iSMC/smctemp/Fanny 一致）。仍缺 GPU 负载验证；缺失的 pair 由 capability cache 跳过 |
-| M4 Pro | **已修**：2 个 E 三元组 + 10 个 P 核心组，每组合并 bank A/B，组内取 `max` | **已修**：22 个独立 `Tg*` 组（iSMC `report-m4-pro-4`） | `communityMapped`（iSMC #28 + Mac16,8 report） | 两个 P bank 交替 live、停核 bank 读 40.0；合并后组级丢 40。仍建议用 Mac16,8 负载 dump 做最终验收 |
-| M4 Base/Max | 暂保留 Stats 的 12 个 Key（待按 SKU 重做） | 暂保留 Stats 的 12 个 Key | `candidate` | iSMC #41 明确说 M4 Max 只有 idle dump、M4 Air 还有未命名传感器；Base/Max 暂不硬凑 |
-| M5 Base | 4 个 Super 核 `Tp00/Tp04/Tp0C/Tp0G` + 4 个 E 核 `Te04/Te08/Te0C/Te0R` | `Tg04/Tg0G/Tg0K/Tg0m/Tg0p/Tg1A/Tg1g/Tg1s` | `communityMapped`（CPU）/ `candidate`（GPU） | iSMC 的 MacBook Air/Pro 负载显示 `Tp0O…Tp1E` 跟随 GPU 负载，不是 CPU 核心，已从 CPU 平均中移除 |
-| M5 Pro/Max | 6 组 Super 三探针（`Tp00…Tp0y`）+ 2 个 P-cluster（`Tm*` 子集） | `Tg08/Tg0C/Tg0O/Tg0R/Tg0U/Tg0X/Tg0a/Tg0d` | `candidate` | `Tp1E…1g` 是 P-cluster 聚合值，不作为 Super 核心；`Tm*` 的 probe→core 关系未解，按 cluster 聚合 |
-| M6（2S+4P+6E） | 2 组 Super 对 + 4 组 Performance 对 + 1 个 E-cluster（`Te07/08/09`） | 18 个 `Tg*` 单键槽位 | `candidate` / `communityMapped` | `Te0c/0e/0f/0h/0i`、`Ts00–08` 是 SoC die 探针，不是 E 核，已排除；GPU 是槽位不是 18 个核心 |
+| M4 Base/Pro/Max | 按 #358 / 1.10.3 保留 12 个 Stats Key（已验证基线） | 12 个 Stats Key（含 `Tg0J/Tg0T`） | `candidate` | 之前“部分芯片读不到”的修复已验证并发布；iSMC 的 Pro 拆分暂不覆盖这条基线，等 Mac16,8 真机验收后再讨论 |
+| M5 Base/Pro/Max | 6 Super + 12 Performance（18 个 `Tp*` 单键） | 8 个 `Tg*` 单键（`Tg0U/Tg0X/Tg0d/Tg0g/Tg0j/Tg1Y/Tg1c/Tg1g`） | `communityMapped` | #358 / 1.10.3 已验证并发布的 M5 表；读不到的 key 由能力探测跳过，未知芯片不继承 |
+| M6（2S+4P+6E） | 12 P + 6 E（18 个单键） | 12 个 `Tg*` 单键 | `communityMapped` | #358 / 1.10.3 已验证并发布的 M6 表；保留原表，不按 iSMC 的未发布布局覆盖 |
 | A18 Pro | 2 个 P 三探针 + 4 个 E 三探针 | 4 对 `Tg*` | `communityMapped` / `candidate` | 新增芯片识别；未知 A 系列（A17/A19）不会继承 A18 的映射 |
 | 未知芯片 | 空计划 | 空计划 | `unsupported` | 不猜测、不套用邻近型号 |
 

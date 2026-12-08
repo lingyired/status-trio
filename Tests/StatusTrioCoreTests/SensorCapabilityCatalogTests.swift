@@ -90,41 +90,8 @@ final class SensorCapabilityCatalogTests: XCTestCase {
     }
 
 
-    func testM4ProMergesBothPBanksAndDropsBaseOnlyKeys() {
-        let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M4 Pro"))
-        XCTAssertEqual(catalog.cpuPlan.groups.count, 12, "2 E triplets + 10 merged P groups")
-        XCTAssertEqual(catalog.cpuPlan.groups.filter { $0.id.hasPrefix("p-") }.count, 10)
-        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp1i"))
-        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp2G"))
-        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0V"),
-                       "Tp0V is a base-M4 group, not a Pro core")
-        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0e"),
-                       "Tp0e is fabric on the Pro")
-        XCTAssertFalse(catalog.cpuPlan.keys.contains("Te09"))
-        XCTAssertFalse(catalog.cpuPlan.keys.contains("Te0H"))
-        XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy { $0.aggregation == .maximum })
-        XCTAssertEqual(catalog.gpuPlan.groups.count, 22)
-        XCTAssertFalse(catalog.gpuPlan.keys.contains("Tf14"))
-    }
 
-    func testM5BaseAndProUseDisjointCPULayouts() {
-        let base = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M5"))
-        let pro = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M5 Pro"))
-        XCTAssertEqual(base.cpuPlan.groups.count, 8, "4 Super + 4 Efficiency groups")
-        XCTAssertTrue(base.cpuPlan.keys.contains("Te04"))
-        XCTAssertFalse(base.cpuPlan.keys.contains("Tp0O"), "GPU-following probe is not a CPU core")
-        XCTAssertEqual(pro.cpuPlan.groups.count, 8, "6 Super groups + 2 P clusters")
-        XCTAssertTrue(pro.cpuPlan.keys.contains("Tm00"))
-        XCTAssertFalse(pro.cpuPlan.keys.contains("Te04"), "M5 Pro/Max has no E-cores")
-        XCTAssertNotEqual(Set(base.gpuPlan.keys), Set(pro.gpuPlan.keys))
-    }
 
-    func testM6ExcludesSoCDieProbesFromCPU() {
-        let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M6"))
-        XCTAssertEqual(catalog.cpuPlan.groups.count, 7, "2 Super + 4 Performance + 1 E-cluster")
-        XCTAssertEqual(Set(catalog.cpuPlan.keys).intersection(["Te0c", "Te0h", "Te0i"]), [])
-        XCTAssertEqual(catalog.gpuPlan.keys.count, 18)
-    }
 
     func testA18ProHasItsOwnPlan() {
         let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple A18 Pro"))

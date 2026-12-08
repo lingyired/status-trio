@@ -207,23 +207,6 @@ final class HardwareReaderTests: XCTestCase {
         XCTAssertEqual(SensorSMCReader.dropGatedPlaceholder(from: [58]), [58])
     }
 
-    func testM4ProParkedBankDoesNotWinTheCoreGroup() {
-        // Bank A is parked at 40.0; bank B is live. The merged core group must
-        // keep bank B, not let the parked max win.
-        let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M4 Pro"),
-                                           includeTemperature: true, includeFans: false,
-                                           at: start) { key in
-            switch key {
-            case "Tp00", "Tp01", "Tp02": return 40.0
-            case "Tp1i": return 60.0
-            case "Tp1j": return 61.0
-            case "Tp1k": return 62.0
-            default: return nil
-            }
-        }
-        XCTAssertEqual(reading.cpuTemperature, 62)
-        XCTAssertEqual(reading.cpuTemperatureSource, .single)
-    }
 
     func testGPUParkedSentinelDoesNotDragTheAverage() {
         // exelban/stats#3571: an M2 Air briefly showed a ~4.6 °C GPU average
@@ -267,6 +250,59 @@ final class HardwareReaderTests: XCTestCase {
         XCTAssertFalse(keys.contains("FNum"))
     }
 
+    func testM5TemperatureMappingReadsSuperAndPerformanceCoresAndGPU() {
+        var keys: [String] = []
+        let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M5"), includeTemperature: true, includeGPUTemperature: true, includeFans: false, at: start) { key in
+            keys.append(key)
+            return ["Tp00": 50, "Tp0K": 70, "Tp0O": 60, "Tg0U": 80, "Tg1g": 90][key]
+        }
+        XCTAssertEqual(keys.count, 26, "18 CPU + 8 GPU M5 keys are probed")
+        XCTAssertEqual(reading.cpuTemperature, 60, "average of the three readable CPU core keys")
+        XCTAssertEqual(reading.cpuTemperatureSource, .average(3))
+        XCTAssertEqual(reading.gpuTemperature, 85)
+        XCTAssertFalse(keys.contains("Te05"))
+        XCTAssertFalse(keys.contains("Tf04"))
+        XCTAssertFalse(keys.contains("Tg0G"))
+    }
+
+    func testM5ProAndMaxUseTheSameMapping() {
+        for chip in ["Apple M5 Pro", "Apple M5 Max"] {
+            var keys: [String] = []
+            let reading = SensorSMCReader.read(platform: .appleSilicon(chip), includeTemperature: true, includeFans: false, at: start) { key in
+                keys.append(key)
+                return key == "Tp00" ? 42 : nil
+            }
+            XCTAssertEqual(keys.count, 18, "\(chip) probes the 18 M5 CPU keys")
+            XCTAssertEqual(reading.cpuTemperature, 42)
+        }
+    }
+
+    func testM6TemperatureMappingReadsCPUAndGPUKeys() {
+        var keys: [String] = []
+        let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M6"), includeTemperature: true, includeGPUTemperature: true, includeFans: false, at: start) { key in
+            keys.append(key)
+            return ["Tp0j": 50, "Tp0m": 70, "Te07": 60, "Tg1e": 80, "Tg1h": 90][key]
+        }
+        XCTAssertEqual(keys.count, 30, "18 CPU + 12 GPU M6 keys are probed")
+        XCTAssertEqual(reading.cpuTemperature, 60, "average of the three readable CPU core keys")
+        XCTAssertEqual(reading.cpuTemperatureSource, .average(3))
+        XCTAssertEqual(reading.gpuTemperature, 85)
+        XCTAssertFalse(keys.contains("Tf04"))
+        XCTAssertFalse(keys.contains("Tg0G"))
+    }
+
+    func testM6ProAndMaxUseTheSameMapping() {
+        for chip in ["Apple M6 Pro", "Apple M6 Max"] {
+            var keys: [String] = []
+            let reading = SensorSMCReader.read(platform: .appleSilicon(chip), includeTemperature: true, includeFans: false, at: start) { key in
+                keys.append(key)
+                return key == "Tp0j" ? 42 : nil
+            }
+            XCTAssertEqual(keys.count, 18, "\(chip) probes the 18 M6 CPU keys")
+            XCTAssertEqual(reading.cpuTemperature, 42)
+        }
+    }
+
     func testUnknownChipDoesNotGuessTemperatureKeysAndFanlessIsExplicit() {
         var keys: [String] = []
         let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M99"), includeTemperature: true, includeFans: true, at: start) { key in
@@ -279,67 +315,9 @@ final class HardwareReaderTests: XCTestCase {
         XCTAssertEqual(keys, ["FNum"])
     }
 
-    func testM5BaseMappingUsesFourSuperAndFourEfficiencyGroups() {
-        var keys: [String] = []
-        let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M5"), includeTemperature: true, includeGPUTemperature: true, includeFans: false, at: start) { key in
-            keys.append(key)
-            return ["Tp00": 50, "Te04": 70, "Tg04": 80, "Tg1s": 90][key]
-        }
-        // Four Super cores + four Efficiency cores; the former Tp0O-Tp1E probes
-        // follow GPU load and must not be averaged as CPU cores.
-        XCTAssertEqual(keys.count, 16, "8 CPU + 8 GPU M5 base keys are probed")
-        XCTAssertTrue(keys.contains("Te04"), "M5 base has Efficiency keys")
-        XCTAssertFalse(keys.contains("Tp0O"), "GPU-following probe must not be a CPU core")
-        XCTAssertFalse(keys.contains("Tp1E"), "GPU-following probe must not be a CPU core")
-        XCTAssertEqual(reading.cpuTemperature, 60, "mean of the two readable core groups")
-        XCTAssertEqual(reading.cpuTemperatureSource, .average(2))
-        XCTAssertEqual(reading.gpuTemperature, 85)
-        XCTAssertFalse(keys.contains("Tg0U"), "the base list is not the Pro/Max GPU slot list")
-        XCTAssertFalse(keys.contains("Tf04"))
-    }
 
-    func testM5ProAndMaxUseSuperTripletsAndPerformanceClusters() {
-        for chip in ["Apple M5 Pro", "Apple M5 Max"] {
-            var keys: [String] = []
-            let reading = SensorSMCReader.read(platform: .appleSilicon(chip), includeTemperature: true, includeFans: false, at: start) { key in
-                keys.append(key)
-                return key == "Tp00" ? 42 : nil
-            }
-            // 6 Super-core triplets (18) + 2 P-cluster groups (8 probes).
-            XCTAssertEqual(keys.count, 26, "\(chip) probes 18 Super probes + 8 P-cluster probes")
-            XCTAssertEqual(reading.cpuTemperature, 42)
-            XCTAssertEqual(reading.cpuTemperatureSource, .single)
-            XCTAssertFalse(keys.contains("Tp1E"), "Tp1E is a P-cluster aggregate, not a Super core")
-        }
-    }
 
-    func testM6MappingGroupsProbePairsAndExcludesSoCDieProbes() {
-        var keys: [String] = []
-        let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M6"), includeTemperature: true, includeGPUTemperature: true, includeFans: false, at: start) { key in
-            keys.append(key)
-            return ["Tp0j": 50, "Tp0m": 70, "Te07": 60, "Tg1e": 80, "Tg1h": 90][key]
-        }
-        // 2 Super pairs + 4 Performance pairs + one E-cluster group, plus 18 GPU slots.
-        XCTAssertEqual(keys.count, 33, "15 CPU + 18 GPU M6 keys are probed")
-        XCTAssertEqual(reading.cpuTemperature, 60, "one representative per group, then across groups")
-        XCTAssertEqual(reading.cpuTemperatureSource, .average(3))
-        XCTAssertEqual(reading.gpuTemperature, 85)
-        XCTAssertFalse(keys.contains("Te0c"), "SoC die probe is not an E-core")
-        XCTAssertFalse(keys.contains("Tf04"))
-        XCTAssertFalse(keys.contains("Tg0G"))
-    }
 
-    func testM6ProAndMaxUseTheSameMapping() {
-        for chip in ["Apple M6 Pro", "Apple M6 Max"] {
-            var keys: [String] = []
-            let reading = SensorSMCReader.read(platform: .appleSilicon(chip), includeTemperature: true, includeFans: false, at: start) { key in
-                keys.append(key)
-                return key == "Tp0j" ? 42 : nil
-            }
-            XCTAssertEqual(keys.count, 15, "\(chip) probes the 15 M6 CPU keys")
-            XCTAssertEqual(reading.cpuTemperature, 42)
-        }
-    }
 
     func testM3AirReplayReadsTgPairsWhenEveryTfKeyFails() {
         let tgValues: [String: Double] = [
@@ -409,7 +387,7 @@ final class HardwareReaderTests: XCTestCase {
             firstKeys.append(key)
             return key == "Tp00" ? 50 : nil
         }
-        XCTAssertEqual(firstKeys.count, 8, "first tick probes every candidate")
+        XCTAssertEqual(firstKeys.count, 18, "first tick probes every M5 CPU candidate")
         var secondKeys: [String] = []
         _ = SensorSMCReader.read(platform: .appleSilicon("Apple M5"), includeTemperature: true,
                                  includeFans: false, at: start.addingTimeInterval(2), cache: cache) { key in
