@@ -5,18 +5,19 @@ import SwiftUI
 /// One segment of the App Icon editor.
 ///
 /// The main icon owns the shared appearance segment; a ring instance starts at
-/// its outer arc and has no appearance segment. The interaction segment is
-/// added later, so an instance currently offers three.
+/// its outer arc and has no appearance segment. Both kinds end with the
+/// interaction segment, which is the only place an instance's click menu lives.
 enum IconEditorSegment: String, CaseIterable, Identifiable, Hashable {
     case appearance
     case ring
     case middle
     case bottom
+    case interaction
 
     var id: Self { self }
 
     static let mainIconSegments: [IconEditorSegment] = [.appearance, .ring, .middle, .bottom]
-    static let instanceSegments: [IconEditorSegment] = [.ring, .middle, .bottom]
+    static let instanceSegments: [IconEditorSegment] = [.ring, .middle, .bottom, .interaction]
 
     static func segments(forMainIcon isMain: Bool) -> [IconEditorSegment] {
         isMain ? mainIconSegments : instanceSegments
@@ -29,6 +30,7 @@ enum IconEditorSegment: String, CaseIterable, Identifiable, Hashable {
         case .ring: return localization.string(.settingsAppIconSegmentArc)
         case .middle: return localization.string(.settingsAppIconSegmentMiddle)
         case .bottom: return localization.string(.settingsAppIconSegmentBottom)
+        case .interaction: return localization.string(.settingsAppIconSegmentInteraction)
         }
     }
 }
@@ -505,6 +507,20 @@ struct IconInstancesSectionView: View {
                 statusStore: statusStore,
                 previewIsDark: $previewIsDark
             )
+        case .interaction:
+            if let instance = listModel.selectedInstance {
+                // Shared with the text-instance editor. A ring's width comes
+                // from its image, so only the activation row applies here.
+                MenuBarInstanceInteractionGroup(
+                    instance: instance,
+                    localization: localization,
+                    showsLineSpacingRows: false,
+                    titleKey: .settingsAppIconSegmentInteraction,
+                    onChange: { updated in
+                        store.updateMenuBarInstance(updated)
+                    }
+                )
+            }
         }
     }
 

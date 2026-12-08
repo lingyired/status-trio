@@ -1780,6 +1780,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsAppIconSegmentArc = "settings.appIcon.segment.arc"
     case settingsAppIconSegmentMiddle = "settings.appIcon.segment.middle"
     case settingsAppIconSegmentBottom = "settings.appIcon.segment.bottom"
+    case settingsAppIconSegmentInteraction = "settings.appIcon.segment.interaction"
 
     // Settings subpage labels
     case settingsSubtopicBatteryCharging = "settings.subtopic.battery.charging"

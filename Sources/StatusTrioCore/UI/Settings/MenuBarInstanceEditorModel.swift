@@ -241,6 +241,17 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         persist()
     }
 
+    /// Adopts an edit produced by `MenuBarInstanceInteractionGroup`.
+    ///
+    /// The shared group already clamps and rounds its values, so this only takes
+    /// the edited copy and writes it back; `persist()` still lets the list's
+    /// visibility switch win over the editor's copy.
+    func applyInteractionChange(_ updated: MenuBarInstance) {
+        guard updated.id == instance.id else { return }
+        instance = updated
+        persist()
+    }
+
     func setName(_ name: String, defaultPresetName: String? = nil) {
         if instance.isBuiltInPreset {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

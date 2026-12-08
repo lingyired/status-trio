@@ -283,7 +283,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
 
     // MARK: - Segments and editor context
 
-    func testMainIconHasFourSegmentsAndAnInstanceHasThree() {
+    func testMainIconHasFourSegmentsAndAnInstanceHasFour() {
         XCTAssertEqual(
             IconEditorSegment.mainIconSegments,
             [.appearance, .ring, .middle, .bottom],
@@ -291,8 +291,8 @@ final class IconInstancesSectionViewTests: XCTestCase {
         )
         XCTAssertEqual(
             IconEditorSegment.instanceSegments,
-            [.ring, .middle, .bottom],
-            "an instance has no appearance segment; interaction arrives later"
+            [.ring, .middle, .bottom, .interaction],
+            "an instance has no appearance segment; interaction comes last"
         )
         XCTAssertEqual(IconEditorSegment.segments(forMainIcon: true), IconEditorSegment.mainIconSegments)
         XCTAssertEqual(IconEditorSegment.segments(forMainIcon: false), IconEditorSegment.instanceSegments)
@@ -438,7 +438,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertFalse(large.rowAnchors.contains("appIcon.sizePreview.20"))
     }
 
-    func testInstancePageHasThreeSegmentsHidesAppearanceAndShowsTheSharedNotice() throws {
+    func testInstancePageHasFourSegmentsHidesAppearanceAndShowsTheSharedNotice() throws {
         let suite = makeSuite()
         defer { clear(suite) }
         let localization = makeLocalization(suite.defaults)
@@ -447,7 +447,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
         store.updateMenuBarInstance(ring)
 
         let page = renderPage(store: store, localization: localization, pendingRingID: ring.id)
-        XCTAssertEqual(page.segmentLabels, ["Arc", "Middle Icon", "Bottom"])
+        XCTAssertEqual(page.segmentLabels, ["Arc", "Middle Icon", "Bottom", "Interaction"])
         XCTAssertTrue(page.rowAnchors.contains("appIcon.row.instance.\(ring.id.uuidString)"))
         XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
@@ -456,6 +456,104 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertTrue(page.rowAnchors.contains("appIcon.sharedAppearanceHint"))
         XCTAssertFalse(page.rowAnchors.contains("appIcon.appearanceGroup"))
         XCTAssertFalse(page.rowAnchors.contains("appIcon.chargingEffects"))
+    }
+
+    // MARK: - Interaction segment
+
+    /// A ring instance has no line to pad or size: its width comes from the
+    /// rendered image. Its interaction segment therefore keeps only the click
+    /// menu.
+    func testRingInteractionGroupHidesTheLineSpacingRows() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(store: store)
+
+        let group = renderInteractionGroup(
+            instance: ring,
+            showsLineSpacingRows: false,
+            localization: localization
+        )
+        XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.group"))
+        XCTAssertTrue(
+            group.rowAnchors.contains("menubar.interaction.click"),
+            "a ring instance still configures its click menu"
+        )
+        XCTAssertFalse(group.rowAnchors.contains("menubar.interaction.innerPadding"))
+        XCTAssertFalse(group.rowAnchors.contains("menubar.interaction.minimumWidth"))
+        XCTAssertFalse(group.rowAnchors.contains("menubar.interaction.minimumWidthHint"))
+    }
+
+    /// The text-instance editor keeps every row it had before the interaction
+    /// group moved into its own view.
+    func testTextInstanceInteractionGroupKeepsTheLineSpacingRows() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+
+        let group = renderInteractionGroup(
+            instance: lineInstance(),
+            showsLineSpacingRows: true,
+            localization: localization
+        )
+        XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.innerPadding"))
+        XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.minimumWidth"))
+        XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.minimumWidthHint"))
+        XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.click"))
+    }
+
+    func testRingInteractionEditWritesTheClickActionThroughTheStore() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = makeStore(suite.defaults)
+        var ring = ringInstance(store: store)
+        ring.clickAction = .none
+        store.updateMenuBarInstance(ring)
+
+        let edited = MenuBarInstanceInteractionEdits.click(.panel("gpu"), in: ring)
+        store.updateMenuBarInstance(edited)
+
+        let stored = try XCTUnwrap(store.menuBarInstances.instances.first { $0.id == ring.id })
+        XCTAssertEqual(stored.clickAction, .panel("gpu"))
+        XCTAssertEqual(stored.hoverAction, ring.hoverAction)
+        XCTAssertEqual(stored.rightClick, ring.rightClick)
+        XCTAssertEqual(
+            stored.content,
+            ring.content,
+            "changing activation must leave the ring layers alone"
+        )
+    }
+
+    /// Choosing the last segment must not drop the ring row selection: the
+    /// editor's identity anchor stays on the same instance.
+    func testSwitchingToTheInteractionSegmentKeepsTheSelectedRingInstance() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(store: store)
+        store.updateMenuBarInstance(ring)
+
+        let page = renderPage(store: store, localization: localization, pendingRingID: ring.id)
+        let control = try XCTUnwrap(
+            page.hostingView.descendants().compactMap { $0 as? NSSegmentedControl }.first
+        )
+        XCTAssertEqual(control.segmentCount, 4)
+
+        control.selectedSegment = 3
+        control.sendAction(control.action, to: control.target)
+        page.hostingView.layoutSubtreeIfNeeded()
+
+        XCTAssertTrue(page.rowAnchors.contains("menubar.interaction.group"))
+        XCTAssertTrue(
+            page.rowAnchors.contains("appIcon.row.instance.\(ring.id.uuidString)"),
+            "the list keeps the ring selected while the segment changes"
+        )
+        XCTAssertTrue(
+            page.rowAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
+            "the editor still edits the same ring instance"
+        )
     }
 
     func testInstanceRingSegmentHidesTheSharedSpeedCapAndMetricColorControls() throws {
@@ -1098,6 +1196,23 @@ final class IconInstancesSectionViewTests: XCTestCase {
             width: SettingsView.width - SettingsView.sidebarWidth,
             height: SettingsView.height
         )
+        hostingView.layoutSubtreeIfNeeded()
+        return RenderedPage(hostingView: hostingView)
+    }
+
+    private func renderInteractionGroup(
+        instance: MenuBarInstance,
+        showsLineSpacingRows: Bool,
+        localization: Localization
+    ) -> RenderedPage {
+        let group = MenuBarInstanceInteractionGroup(
+            instance: instance,
+            localization: localization,
+            showsLineSpacingRows: showsLineSpacingRows,
+            onChange: { _ in }
+        )
+        let hostingView = NSHostingView(rootView: AnyView(group))
+        hostingView.frame = NSRect(x: 0, y: 0, width: 400, height: 360)
         hostingView.layoutSubtreeIfNeeded()
         return RenderedPage(hostingView: hostingView)
     }

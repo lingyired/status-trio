@@ -1847,4 +1847,5 @@
 "settings.appIcon.segment.arc" = "圓弧";
 "settings.appIcon.segment.middle" = "中間圖示";
 "settings.appIcon.segment.bottom" = "底部";
+"settings.appIcon.segment.interaction" = "互動";
 "common.save" = "儲存";

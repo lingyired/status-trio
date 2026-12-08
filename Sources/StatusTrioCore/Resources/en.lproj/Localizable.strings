@@ -1846,4 +1846,5 @@
 "settings.appIcon.segment.arc" = "Arc";
 "settings.appIcon.segment.middle" = "Middle Icon";
 "settings.appIcon.segment.bottom" = "Bottom";
+"settings.appIcon.segment.interaction" = "Interaction";
 "common.save" = "Save";

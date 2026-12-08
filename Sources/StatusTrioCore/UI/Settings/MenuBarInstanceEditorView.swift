@@ -24,7 +24,11 @@ struct MenuBarInstanceEditorView: View {
             contentGroup
             paletteGroup
             rowStyleGroup
-            spacingAndInteractionGroup
+            MenuBarInstanceInteractionGroup(
+                instance: model.instance,
+                localization: localization,
+                onChange: { model.applyInteractionChange($0) }
+            )
         }
     }
 
@@ -270,139 +274,6 @@ struct MenuBarInstanceEditorView: View {
         switch selectedSlot {
         case .top: return model.lineContent.top
         case .bottom: return model.lineContent.bottom
-        }
-    }
-
-    // MARK: - Spacing and interaction
-
-    private var spacingAndInteractionGroup: some View {
-        SettingsGroup(L(.menuBarEditorSpacing)) {
-            spacingSliderRow(
-                symbol: "rectangle.inset.filled",
-                tint: .green,
-                title: L(.menuBarEditorInnerPadding),
-                value: Binding(
-                    get: { model.lineContent.innerPadding },
-                    set: { model.setPadding(inner: $0.rounded(), outer: model.lineContent.outerMargin) }
-                ),
-                range: 0...24,
-                display: "\(Int(model.lineContent.innerPadding))"
-            )
-
-            SettingsDivider()
-
-            spacingSliderRow(
-                symbol: "arrow.left.and.right",
-                tint: .brown,
-                title: L(.menuBarEditorMinimumWidth),
-                value: Binding(
-                    get: { model.lineContent.minimumWidth ?? 0 },
-                    set: { model.setMinimumWidth(($0 / 2).rounded() * 2) }
-                ),
-                range: 0...400,
-                display: "\(Int(model.lineContent.minimumWidth ?? 0))"
-            )
-
-            SettingsHintRow(
-                text: L(.menuBarEditorMinimumWidthHint)
-            )
-
-            SettingsDivider()
-
-            SettingsRow("cursorarrow.click", tint: .pink, title: L(.menuBarEditorClick)) {
-                activationMenu(current: model.instance.clickAction, allowExternal: true) {
-                    model.setActivation(
-                        click: $0,
-                        hover: model.instance.hoverAction,
-                        rightClick: model.instance.rightClick
-                    )
-                }
-            }
-
-        }
-    }
-
-    private func spacingSliderRow(
-        symbol: String,
-        tint: Color = .accentColor,
-        title: String,
-        value: Binding<Double>,
-        range: ClosedRange<Double>,
-        display: String
-    ) -> some View {
-        SettingsRow(symbol, tint: tint, title: title) {
-            HStack(spacing: 8) {
-                // No `step:` here: the default macOS slider draws a dotted
-                // tick track when it has discrete steps. Round in the setter
-                // instead, so the three rows share one flexible slider layout.
-                Slider(value: value, in: range)
-                    .frame(minWidth: 80, maxWidth: 160)
-                    .accessibilityLabel(title)
-
-                Text(display)
-                    .monospacedDigit()
-                    .frame(width: 32, alignment: .trailing)
-            }
-        }
-    }
-
-    private func activationMenu(
-        current: InstanceActivation,
-        allowExternal: Bool,
-        onSelect: @escaping (InstanceActivation) -> Void
-    ) -> some View {
-        Menu(activationLabel(current)) {
-            Button(L(.menuBarEditorNone)) { onSelect(.none) }
-            Button(L(.menuBarEditorSummaryPanel)) { onSelect(.panel("summary")) }
-            Button(detailLabel("cpu")) { onSelect(.panel("cpu")) }
-            Button(detailLabel("gpu")) { onSelect(.panel("gpu")) }
-            Button(detailLabel("memory")) { onSelect(.panel("memory")) }
-            Button(detailLabel("battery")) { onSelect(.panel("battery")) }
-            Button(detailLabel("network")) { onSelect(.panel("network")) }
-            Button(detailLabel("disk")) { onSelect(.panel("disk")) }
-            Button(detailLabel("fan")) { onSelect(.panel("fan")) }
-            if allowExternal {
-                Divider()
-                Button(L(.menuBarEditorAppSettings)) { onSelect(.openAppSettings) }
-                Button(L(.menuBarEditorActivityMonitor)) { onSelect(.openActivityMonitor) }
-                Button(L(.menuBarEditorWifiSettings)) { onSelect(.openSystemSettings(.wifi)) }
-            }
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-    }
-
-    private func detailName(_ raw: String) -> String {
-        switch raw {
-        case "cpu": return L(.hardwareDetailTitleCPU)
-        case "gpu": return L(.hardwareDetailTitleGPU)
-        case "memory": return L(.hardwareDetailTitleMemory)
-        case "battery": return L(.batteryDetailsTitle)
-        case "network": return L(.hardwareDetailTitleNetwork)
-        case "disk": return L(.hardwareDetailTitleDisk)
-        case "fan": return L(.hardwareMonitorFan)
-        default: return raw
-        }
-    }
-
-    private func detailLabel(_ raw: String) -> String {
-        if raw == "battery" { return detailName(raw) }
-        return localization.format(.menuBarEditorDetailFormat, detailName(raw))
-    }
-
-    private func activationLabel(_ activation: InstanceActivation) -> String {
-        switch activation {
-        case .none: return L(.menuBarEditorNone)
-        case .sameAsMainIcon: return L(.menuBarEditorSameAsMain)
-        case .panel(let raw):
-            if raw == "summary" {
-                return localization.format(.menuBarEditorPanelFormat, L(.menuBarEditorSummaryPanel))
-            }
-            return detailLabel(raw)
-        case .openAppSettings: return L(.menuBarEditorAppSettings)
-        case .openActivityMonitor: return L(.menuBarEditorActivityMonitor)
-        case .openSystemSettings(let pane):
-            return localization.format(.menuBarEditorSystemSettingsFormat, pane.rawValue)
         }
     }
 }
