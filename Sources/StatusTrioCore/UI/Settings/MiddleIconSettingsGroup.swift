@@ -19,7 +19,11 @@ struct MiddleIconSettingsGroup: View {
     var body: some View {
         SettingsGroup(showsGroupTitle ? localization.string(.settingsMiddleIconTitle) : nil) {
             sourcePicker
-            LocalIconPluginSlotPicker(slot: .center, store: store)
+            LocalIconPluginSlotPicker(
+                slot: .center,
+                store: store,
+                showsSharedAppearanceControls: editor.showsSharedAppearanceControls
+            )
 
             if editor.showsSharedAppearanceControls {
                 // This divider follows the full-width picker (no leading icon

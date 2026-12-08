@@ -81,8 +81,14 @@ struct AppIconRingView: View {
             noBatteryHintGroup
         }
         outerRingContentGroup
-        LocalIconPluginSlotPicker(slot: .outerRing, store: store)
-        LocalIconPluginPackageSettings(store: store)
+        LocalIconPluginSlotPicker(
+            slot: .outerRing,
+            store: store,
+            showsSharedAppearanceControls: editor.showsSharedAppearanceControls
+        )
+        if editor.showsSharedAppearanceControls {
+            LocalIconPluginPackageSettings(store: store)
+        }
         if editor.outerRingContent == .airPodsBattery {
             if bluetoothDevices.authorizationStatus != .allowed {
                 airPodsPermissionBanner

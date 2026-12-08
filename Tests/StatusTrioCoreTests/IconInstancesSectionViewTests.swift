@@ -458,6 +458,27 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertFalse(page.rowAnchors.contains("appIcon.chargingEffects"))
     }
 
+    /// The notice has to name every global control the instance editor hides,
+    /// including the plugin sources gated behind the same flag. The two
+    /// shipped-primary languages are the ones a text regression would most
+    /// likely touch; the other locales are covered by the localization parity
+    /// tests.
+    func testSharedAppearanceNoticeNamesEveryGlobalControl() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        for (language, required) in [
+            ("en", ["Size", "stroke", "charging effect", "metric colors", "plugin sources"]),
+            ("zh-Hans", ["尺寸", "描边", "充电效果", "指标颜色", "插件来源"]),
+        ] {
+            let localization = makeLocalization(suite.defaults, language)
+            let hint = localization.string(.settingsAppIconSharedAppearanceHint)
+            for needle in required {
+                XCTAssertTrue(hint.contains(needle), "\(language) notice is missing “\(needle)”: \(hint)")
+            }
+        }
+    }
+
     // MARK: - Interaction segment
 
     /// A ring instance has no line to pad or size: its width comes from the

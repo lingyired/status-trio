@@ -170,6 +170,23 @@ final class IconSlotBindingPersistenceTests: XCTestCase {
         )
     }
 
+    /// A ring instance does not own the global `iconSlotBindings`: changing
+    /// them from its editor would silently move the main icon's source. The
+    /// slot-source control is therefore hidden in every instance editor, and
+    /// the page's shared-appearance notice names the main icon as its home.
+    func testSlotBindingControlIsHiddenForAnInstanceEditor() {
+        XCTAssertTrue(
+            LocalIconPluginSlotPickerPolicy.showsSlotBindingControl(
+                showsSharedAppearanceControls: true),
+            "the main icon editor keeps the global slot-source row"
+        )
+        XCTAssertFalse(
+            LocalIconPluginSlotPickerPolicy.showsSlotBindingControl(
+                showsSharedAppearanceControls: false),
+            "an instance editor must not write the main icon's slot bindings"
+        )
+    }
+
     func testUnknownPluginFallsBackAndRecoversWhenItReturns() throws {
         let bindings = IconSlotBindingsV1(
             schemaVersion: 1,

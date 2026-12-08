@@ -1836,7 +1836,7 @@
 "settings.appIcon.rowDisabled" = "已停用";
 "settings.appIcon.addRing" = "新增圓環";
 "settings.appIcon.limit" = "已達到 %d 個圖示上限";
-"settings.appIcon.sharedAppearanceHint" = "尺寸、描邊、充電效果、指標顏色對所有圖示共用，到「主圖示」修改。";
+"settings.appIcon.sharedAppearanceHint" = "尺寸、描邊、充電效果、指標顏色和外掛來源對所有圖示共用，請到「主圖示」修改。";
 "settings.appIcon.empty" = "還沒有圓環圖示。";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "重新命名";

@@ -53,6 +53,15 @@ enum LocalIconPluginSlotPickerPolicy {
     static func builtinFallback(for selection: IconSlotBindingSelection) -> IconContentBinding? {
         selection.fallback?.isBuiltinSource == true ? selection.fallback : nil
     }
+
+    /// The slot-source row writes the global `iconSlotBindings`, which the main
+    /// icon owns. An instance editor must not render it: the write would
+    /// silently change the main icon (and every instance, because an external
+    /// binding stays global). The editor's shared-appearance notice names this
+    /// row as one of the settings that live on the main icon.
+    static func showsSlotBindingControl(showsSharedAppearanceControls: Bool) -> Bool {
+        showsSharedAppearanceControls
+    }
 }
 
 /// A compact source menu for packages enabled under **App Icon → Local JSON
@@ -61,6 +70,10 @@ enum LocalIconPluginSlotPickerPolicy {
 struct LocalIconPluginSlotPicker: View {
     let slot: IconSlot
     @ObservedObject var store: SettingsStore
+    /// Whether this editor may change the global `iconSlotBindings`. The three
+    /// leaf pages pass their `IconEditorContext` flag, so the main icon gets the
+    /// row and a ring instance does not.
+    var showsSharedAppearanceControls: Bool = true
     @EnvironmentObject private var localization: Localization
     @StateObject private var model = LocalIconPluginCatalogModel()
 
@@ -73,10 +86,14 @@ struct LocalIconPluginSlotPicker: View {
     }
 
     var body: some View {
-        content
-            .task(id: store.localIconPluginDirectories) {
-                await model.reload(directories: store.resolvedLocalIconPluginDirectories())
-            }
+        if LocalIconPluginSlotPickerPolicy.showsSlotBindingControl(
+            showsSharedAppearanceControls: showsSharedAppearanceControls
+        ) {
+            content
+                .task(id: store.localIconPluginDirectories) {
+                    await model.reload(directories: store.resolvedLocalIconPluginDirectories())
+                }
+        }
     }
 
     @ViewBuilder

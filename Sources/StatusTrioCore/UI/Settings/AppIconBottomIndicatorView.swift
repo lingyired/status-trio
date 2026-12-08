@@ -62,7 +62,11 @@ struct AppIconBottomIndicatorView: View {
                 }
             }
 
-            LocalIconPluginSlotPicker(slot: .footer, store: store)
+            LocalIconPluginSlotPicker(
+                slot: .footer,
+                store: store,
+                showsSharedAppearanceControls: editor.showsSharedAppearanceControls
+            )
 
             if editor.bottomIndicatorSource != .metric,
                editor.bottomIndicatorSource.showsStyleOptions {
