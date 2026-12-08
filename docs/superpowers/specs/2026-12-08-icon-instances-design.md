@@ -180,12 +180,33 @@ enum MenuBarInstanceContent: Equatable, Sendable {
    runtime 只向共享 `ChargingEffectClock` 申请一个 consumer token，相位帧沿用
    `RingIconInstanceRenderer.render(scene:size:scale:appearance:phase:)` 重画，
    `phase` 进指纹缓存键，每帧只重算「圆弧是电池 + 正在充电 + 状态项可见」的实例。
-   降级开关 `forcesStaticChargingFrames` 默认关（开时实例只画静态帧、不申请时钟），
-   由 T12 实测决定是否打开。聚焦实测（本机 Debug 测试）：两个充电实例共用一个时钟、
-   每帧各重画 1 次，非充电实例 0 次；`RingIconInstancesRuntimeTests` 23 条全绿
-   （含 4 条时钟用例、1 条降级开关用例）。T12 复核脚本：
-   `bash scripts/test.sh 'RingIconInstancesRuntimeTests'` 应为 23 条通过，
-   且 `MenuBarInstancesRuntime.swift` 中 `ChargingEffectClock(` 的构造次数为 0
+
+   **菜单栏/Dock parity（T6 修复轮）**：实例 scene 和主图标一样在渲染时套
+   `.withChargingEffectEnabled(showsMenuBarChargingEffect)`，所以「菜单栏效果关、
+   Dock 效果开」时实例也不画效果、不申请时钟；开关变化当拍 `renderAll()`，
+   不受 trailing 节流。Reduce Motion 走 `ChargingEffectMotionMonitor` 的通知，
+   收到即重判 claim 并 `renderAll()`，不等 1–5 s 的数据帧。
+   **相位帧成本（T6 修复轮）**：ring scene 与相位无关，按「数据帧 + 数据 key
+   （实例配置 + live inputs + 设置版本）」缓存；相位帧只复用缓存重画 composite，
+   不重建 scene。`ringSceneBuilds` 是可观测计数，测试断言 3 个相位帧不增加它。
+   **降级判据**：`maxAnimatedInstances` 默认 1 —— 主图标不计入；可见充电 ring
+   实例 ≤1 时实例跟着主图标播动效，≥2 时全部实例画静态帧、不申请时钟
+   （主图标不受影响）；配置为 0 等价于「实例永不播动效」。
+   **T12 实测（T6 不伪造数字）**：最终树上跑 `bash scripts/verify-local.sh full`，
+   并用 `bash scripts/measure-menu-bar-charging-cpu.sh on|off <prefix>` 采
+   「单实例充电」与「两实例充电（降级）」两组 CPU，和 §12 的性能门对比；
+   超预算就调 `maxAnimatedInstances` 默认值并同步本表与报告。
+
+   **已知限制（T6 修复轮）**：
+   - 实例与主图标共用「菜单栏充电效果」这一个开关（菜单栏独有决策）；Dock 效果开、
+     菜单栏效果关时实例同样不画效果，以主图标为准。
+   - Reduce Motion 只靠系统通知即时生效，没有轮询兜底：通知丢失时最迟在下一个
+     数据帧（1–5 s）恢复正确状态。
+   - 相位帧省的是 scene 构建，整张 composite 仍按 20 Hz 栅格化；≥2 个充电实例
+     走降级静态帧，真实成本由 T12 实测确认。
+
+   T12 复核脚本：`bash scripts/test.sh 'RingIconInstancesRuntimeTests'` 应为 31 条
+   通过，且 `MenuBarInstancesRuntime.swift` 中 `ChargingEffectClock(` 的构造次数为 0
    （时钟只作为注入参数出现）。
 8. **激活/交互**：圆环实例的点击、悬浮、右键与文字实例同一套字段
    （`clickAction` / `hoverAction` / `rightClick`），默认值也一致，

@@ -52,6 +52,12 @@ final class ChargingEffectClock: ObservableObject {
     /// Whether the Dock tile is currently a surface for the live phase.
     var isDockAnimationActive: Bool { dockAnimationActive }
 
+    /// How many consumer claims are live right now. A surface that stops
+    /// without releasing its token leaves the 20 Hz loop running with nothing
+    /// to draw; tests read this (and `hasAnimationSurface`) to prove a release
+    /// actually happened instead of just seeing a static frame.
+    var animationClaimCount: Int { previewConsumers.count }
+
     /// Claims or releases the Dock tile. Idempotent, so a repeated eligibility
     /// update cannot leave a second tick loop behind, and the battery state is
     /// untouched: resuming never replays the plug-in burst for a charge that is

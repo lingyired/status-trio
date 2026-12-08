@@ -109,17 +109,70 @@ final class MenuBarInstancesRuntime: NSObject {
     /// The system Reduce Motion setting, read on demand. Injected so tests can
     /// decide it without touching the machine's accessibility preferences.
     private let readReduceMotion: () -> Bool
-    /// The over-budget fallback from the design's performance gate: when on,
-    /// ring instances draw the static charging frame and never claim the clock.
-    /// Off by default; the gate is measured, not guessed (see the design doc).
-    private let forcesStaticChargingFrames: Bool
+    /// How many ring instances may play the live charging phase at once.
+    ///
+    /// The design's phase-frame budget (design doc §7, performance notes): the
+    /// main icon has its own surface and its own measured cost and is not
+    /// counted, so one ring instance may animate alongside it. Beyond the
+    /// budget every ring instance keeps its static frame and none claims the
+    /// clock — a deterministic degradation: with the default of 1, two charging
+    /// rings stay still instead of doubling the raster work of every 50 ms
+    /// frame. The real CPU number belongs to T12, measured with
+    /// `scripts/measure-menu-bar-charging-cpu.sh` on the final tree, not guessed
+    /// here.
+    private let maxAnimatedInstances: Int
     /// The one consumer token this runtime holds while a visible ring instance
     /// resolves to the charging effect. Presence is the claim.
     private var chargingClockToken: AnyHashable?
     private var chargingPhaseCancellable: AnyCancellable?
-    /// Ring instances whose last resolved scene carries the charging effect.
-    /// Only these are re-resolved for a phase frame.
-    private var chargingRingInstanceIDs: Set<UUID> = []
+    /// Ring instances whose rendered scene carries the charging effect. The
+    /// menu-bar preference is applied when the scene is presented, exactly like
+    /// `StatusBarController.presentMenuBar` applies it to the main icon, so a
+    /// menu-bar-off / Dock-on setup leaves instances without the effect too.
+    /// Only these repaint for a phase frame.
+    private(set) var chargingRingInstanceIDs: Set<UUID> = []
+    /// The menu-bar charging-effect preference, mirrored from its publisher.
+    ///
+    /// `@Published` emits inside `willSet`, so reading the store from inside the
+    /// sink would still see the old value; the sink's payload is the only
+    /// correct source. Every scene decision below reads this mirror instead, so
+    /// one write updates the scene, the claim and the raster on the same turn.
+    private var menuBarChargingEffectEnabled: Bool
+    /// One resolved scene per ring instance. A scene depends on the instance
+    /// fields, the live inputs, the settings and the hardware tracker's sample
+    /// history — never on the charging phase — so a data frame resolves it once
+    /// and the 20 Hz phase frames reuse it instead of re-running the mapper and
+    /// resolver on every frame.
+    private var ringSceneCache: [UUID: RingSceneCacheEntry] = [:]
+    /// The inputs the cached scenes were resolved from. A data frame with the
+    /// same key resolves the same scenes, so it reuses the cache instead of
+    /// rebuilding every ring (a panel open or a settings-driven repaint must not
+    /// cost one mapper + resolver pass per ring).
+    private var ringSceneDataKey: RingSceneDataKey?
+    /// Bumped on every settings write. A cached scene older than this revision
+    /// is rebuilt even on a phase frame, so the cache can never outlive the
+    /// settings it was derived from.
+    private var ringSceneInputsVersion = 0
+    /// Test-visible: how many ring scenes this runtime has resolved. Phase
+    /// frames must not increment it (see `testPhaseFramesReuseTheDataScene`).
+    private(set) var ringSceneBuilds = 0
+    /// Observes the system Reduce Motion change. Removed by `stop`.
+    private var reduceMotionObserver: NSObjectProtocol?
+    /// Center the Reduce Motion change is observed on; injected so tests can
+    /// post a change without touching the machine's accessibility preferences.
+    private let reduceMotionNotificationCenter: NotificationCenter
+
+    private struct RingSceneCacheEntry {
+        var scene: IconSceneState
+        var inputsVersion: Int
+    }
+
+    /// Everything a ring scene's resolution depends on besides the phase.
+    private struct RingSceneDataKey: Equatable {
+        var configuration: MenuBarInstancesConfiguration
+        var liveInputs: IconInstanceLiveInputs
+        var settingsVersion: Int
+    }
 
     init(
         store: SystemStatusStore,
@@ -135,7 +188,8 @@ final class MenuBarInstancesRuntime: NSObject {
         readReduceMotion: @escaping () -> Bool = {
             NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         },
-        forcesStaticChargingFrames: Bool = false
+        reduceMotionNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        maxAnimatedInstances: Int = 1
     ) {
         self.store = store
         self.settings = settings
@@ -153,7 +207,9 @@ final class MenuBarInstancesRuntime: NSObject {
         self.sceneNow = sceneNow
         self.chargingEffectClock = chargingEffectClock ?? statusBarController.chargingEffectClock
         self.readReduceMotion = readReduceMotion
-        self.forcesStaticChargingFrames = forcesStaticChargingFrames
+        self.reduceMotionNotificationCenter = reduceMotionNotificationCenter
+        self.maxAnimatedInstances = max(0, maxAnimatedInstances)
+        self.menuBarChargingEffectEnabled = settings.showsMenuBarChargingEffect
         self.provider = MenuBarMetricValueProvider(
             localize: { localization.string($0) },
             externalVolumePaths: { settings.hardwareSSDExternalVolumePaths },
@@ -209,12 +265,43 @@ final class MenuBarInstancesRuntime: NSObject {
             .removeDuplicates()
             .sink { [weak self] phase in self?.handleChargingPhase(phase) }
 
+        // Reduce Motion reaches the process as a notification, not as a
+        // published setting. Waiting for the next 1–5 s data frame would leave
+        // a ring animating after the user already switched it off, so the claim
+        // is re-evaluated and the items repainted at once.
+        reduceMotionObserver = reduceMotionNotificationCenter.addObserver(
+            forName: ChargingEffectMotionMonitor.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.refreshChargingClockClaim()
+                self.renderAll()
+            }
+        }
+
+        // Parity with the main icon and no throttle: the switch decides whether
+        // this surface draws the effect at all, so both menu-bar rendering
+        // paths flip on the same run-loop turn instead of the instance waiting
+        // out the trailing data-frame floor.
         settings.$showsMenuBarChargingEffect
             .removeDuplicates()
-            .sink { [weak self] _ in
-                self?.refreshChargingClockClaim()
-                self?.scheduleRender()
+            .sink { [weak self] enabled in
+                guard let self else { return }
+                // The payload is the new value: `@Published` emits from
+                // `willSet`, so the store still reports the old one here.
+                self.menuBarChargingEffectEnabled = enabled
+                self.refreshChargingClockClaim()
+                self.renderAll()
             }
+            .store(in: &cancellables)
+
+        // Ring scenes resolve from the settings store. Any write bumps the
+        // cache revision, so a phase frame that lands before the next data
+        // frame cannot redraw from a scene derived from the old settings.
+        settings.objectWillChange
+            .sink { [weak self] _ in self?.ringSceneInputsVersion &+= 1 }
             .store(in: &cancellables)
 
         // Read every sample and gate the redraw here instead of on the hardware
@@ -310,6 +397,7 @@ final class MenuBarInstancesRuntime: NSObject {
         }
         systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
         ringTrackers = ringTrackers.filter { currentIDs.contains($0.key) }
+        ringSceneCache = ringSceneCache.filter { currentIDs.contains($0.key) }
         ringRenderFailureLoggedAt = ringRenderFailureLoggedAt.filter {
             currentIDs.contains($0.key)
         }
@@ -416,6 +504,11 @@ final class MenuBarInstancesRuntime: NSObject {
         guard items != nil else { return }
         lastRenderAt = Date()
         let frameNow = sceneNow()
+        // Resolve every ring scene once for this data frame, then render. The
+        // charging claim is decided from the complete set instead of from a
+        // half-updated one, so a frame never animates one instance and drops
+        // its sibling for being over the budget.
+        prepareRingScenes(now: frameNow)
         // A data tick that lands mid-animation must keep the live phase, or the
         // item drops back to the static frame until the next tick.
         let livePhase = chargingEffectClock.phase
@@ -478,6 +571,91 @@ final class MenuBarInstancesRuntime: NSObject {
         refreshChargingClockClaim()
     }
 
+    // MARK: - Ring scenes
+
+    /// Resolves every visible ring instance's scene for this data frame and
+    /// records which of them draw the charging effect.
+    ///
+    /// A ring scene is phase-independent, but it does depend on the live
+    /// inputs, the settings, the instance fields and the hardware tracker's
+    /// sample history — all of which can change between data frames. Resolving
+    /// once here lets the 20 Hz phase frames reuse the result: the animation
+    /// pays for one composite raster per frame, not for a mapper + resolver +
+    /// scene build per frame.
+    private func prepareRingScenes(now: Date) {
+        let dataKey = RingSceneDataKey(
+            configuration: configuration,
+            liveInputs: IconInstanceSceneBuilder.installedEnvironment.liveInputs(),
+            settingsVersion: ringSceneInputsVersion
+        )
+        // Same data and same settings: the cached scenes are already the answer,
+        // so a repaint that was triggered by something else (a panel open, an
+        // appearance change) pays no resolver pass at all.
+        let reusesCache = dataKey == ringSceneDataKey
+        ringSceneDataKey = dataKey
+        var liveIDs: Set<UUID> = []
+        for instance in configuration.instances
+        where instance.isEnabled && instance.hasVisibleContent {
+            guard case .ring(let fields) = instance.content,
+                  items.item(for: instance.id) != nil else { continue }
+            let scene: IconSceneState
+            if reusesCache, let cached = ringSceneCache[instance.id] {
+                scene = cached.scene
+            } else {
+                scene = buildRingScene(for: instance.id, fields: fields, now: now)
+            }
+            if scene.outerRing?.effect != nil {
+                liveIDs.insert(instance.id)
+            }
+        }
+        // Parity with the main icon: the menu-bar preference decides whether
+        // this surface draws the effect at all. Dropping it here is also what
+        // keeps the runtime from claiming the clock while the main icon is
+        // static.
+        chargingRingInstanceIDs = menuBarChargingEffectEnabled ? liveIDs : []
+    }
+
+    /// The cached scene for one ring instance, rebuilt when the settings moved
+    /// on since it was resolved. Phase frames reach the cache; data frames
+    /// replace it through `prepareRingScenes`.
+    private func ringScene(
+        for instance: MenuBarInstance,
+        fields: IconLayerFields,
+        now: Date
+    ) -> IconSceneState {
+        if let cached = ringSceneCache[instance.id],
+           cached.inputsVersion == ringSceneInputsVersion {
+            return cached.scene
+        }
+        return buildRingScene(for: instance.id, fields: fields, now: now)
+    }
+
+    /// Owns the tracker of one instance for as long as it renders, then stores
+    /// the resolved scene and counts the build.
+    private func buildRingScene(
+        for id: UUID,
+        fields: IconLayerFields,
+        now: Date
+    ) -> IconSceneState {
+        let tracker = ringTrackers[id] ?? {
+            let tracker = HardwareRingStatusTracker()
+            ringTrackers[id] = tracker
+            return tracker
+        }()
+        let scene = IconInstanceSceneBuilder.scene(
+            fields: fields,
+            store: settings,
+            now: now,
+            tracker: tracker
+        )
+        ringSceneCache[id] = RingSceneCacheEntry(
+            scene: scene,
+            inputsVersion: ringSceneInputsVersion
+        )
+        ringSceneBuilds += 1
+        return scene
+    }
+
     /// Draws one ring instance into its status item.
     ///
     /// The instance is a single, self-coloured composite bitmap
@@ -497,7 +675,7 @@ final class MenuBarInstancesRuntime: NSObject {
     /// scene carries the charging effect draws it, and only while this surface
     /// may animate: `chargingEffectEnabled` on the builder is the test
     /// force-enable switch and does not remove the effect, so the menu-bar
-    /// preference, Reduce Motion and the over-budget fallback are checked here.
+    /// preference, Reduce Motion and the animation budget are checked here.
     /// The phase joins the fingerprint, so an animation frame changes neither
     /// size nor theme.
     private func renderRingInstance(
@@ -509,26 +687,19 @@ final class MenuBarInstancesRuntime: NSObject {
     ) {
         let theme = Self.menuBarInkTheme(for: appearance)
         let size = CGFloat(settings.iconSize)
-        let tracker = ringTrackers[instance.id] ?? {
-            let tracker = HardwareRingStatusTracker()
-            ringTrackers[instance.id] = tracker
-            return tracker
-        }()
-        let scene = IconInstanceSceneBuilder.scene(
-            fields: fields,
-            store: settings,
-            now: now,
-            tracker: tracker
-        )
+        // The data scene is phase-independent and cached by `renderAll`; the
+        // menu-bar preference is applied on top of it exactly like
+        // `StatusBarController.presentMenuBar` applies it to the main icon, so
+        // "menu bar off, Dock on" leaves instances without the effect too.
+        let scene = ringScene(for: instance, fields: fields, now: now)
+            .withChargingEffectEnabled(menuBarChargingEffectEnabled)
         // The scene's own effect is the same signal the renderer uses, so a
-        // text instance or a hardware/AirPods ring never claims the clock.
+        // text instance, a hardware/AirPods ring, or any instance while the
+        // menu-bar effect is off never draws (or claims) a live frame.
         let animatesCharging = scene.outerRing?.effect != nil
-        if animatesCharging {
-            chargingRingInstanceIDs.insert(instance.id)
-        } else {
-            chargingRingInstanceIDs.remove(instance.id)
-        }
-        let effectivePhase = animatesCharging && isChargingAnimationAllowed ? phase : nil
+        let effectivePhase = animatesCharging && animatedChargingInstanceIDs.contains(instance.id)
+            ? phase
+            : nil
         let fingerprint = RenderFingerprint.ring(.init(
             scene: scene,
             size: size,
@@ -578,7 +749,10 @@ final class MenuBarInstancesRuntime: NSObject {
         guard phase == nil || isChargingAnimationAllowed else { return }
         // Nothing on screen can show the frame while every display is asleep.
         guard !isDisplayAsleep else { return }
-        let ids = visibleChargingRingInstanceIDs
+        // Only instances this surface is actually animating are repainted; the
+        // scene comes from the data-frame cache, so a phase frame never pays
+        // for a scene build.
+        let ids = animatedChargingInstanceIDs
         guard !ids.isEmpty else { return }
         let frameNow = sceneNow()
         for instance in configuration.instances where ids.contains(instance.id) {
@@ -596,12 +770,17 @@ final class MenuBarInstancesRuntime: NSObject {
 
     /// Owns this runtime's single consumer claim: present exactly while a
     /// visible ring instance resolves the charging effect and this surface may
-    /// animate. Removing the last charging instance, disabling it, switching
-    /// the menu-bar effect off, turning Reduce Motion on or the over-budget
-    /// fallback releases the claim, so the shared clock stops when nothing is
-    /// left to drive. Idempotent: a repeated refresh never adds a second claim.
+    /// animate. Removing the last charging instance, disabling or hiding it,
+    /// switching the menu-bar effect off, turning Reduce Motion on or going over
+    /// the animation budget releases the claim, so the shared clock stops when
+    /// nothing is left to drive. Idempotent: a repeated refresh never adds a
+    /// second claim.
+    ///
+    /// This is the only pairing with `endAnimationPreview`: every path that
+    /// stops drawing (including `stop()`) must come through here, or the clock
+    /// keeps a 20 Hz task alive for a surface that no longer exists.
     private func refreshChargingClockClaim() {
-        let shouldClaim = isChargingAnimationAllowed && !visibleChargingRingInstanceIDs.isEmpty
+        let shouldClaim = !animatedChargingInstanceIDs.isEmpty
         guard shouldClaim != (chargingClockToken != nil) else { return }
         if shouldClaim {
             let token = UUID()
@@ -615,17 +794,15 @@ final class MenuBarInstancesRuntime: NSObject {
         }
     }
 
-    /// Whether a ring instance may draw live phase frames at all. The shared
+    /// Whether ring instances may draw live phase frames at all. The shared
     /// clock gates its own input on Reduce Motion and display sleep; checking
     /// the surface here keeps the claim honest and lets a switched-off surface
     /// draw static frames without a needless 20 Hz loop.
     private var isChargingAnimationAllowed: Bool {
-        settings.showsMenuBarChargingEffect
-            && !forcesStaticChargingFrames
-            && !readReduceMotion()
+        menuBarChargingEffectEnabled && !readReduceMotion()
     }
 
-    /// Enabled, visible ring instances whose last resolved scene carries the
+    /// Enabled, visible ring instances whose rendered scene carries the
     /// charging effect. Text instances and non-battery rings never match.
     private var visibleChargingRingInstanceIDs: Set<UUID> {
         var ids: Set<UUID> = []
@@ -637,6 +814,20 @@ final class MenuBarInstancesRuntime: NSObject {
             }
         }
         return ids
+    }
+
+    /// The instances that may paint a live phase right now.
+    ///
+    /// The animation budget is a criterion, not an invisible switch: with the
+    /// default of 1, a single charging ring animates alongside the main icon,
+    /// and two or more ring instances fall back to their static frames so the
+    /// per-frame raster cost stays bounded. The main icon is unaffected — it
+    /// owns its own surface and its own claim (see the design doc §7).
+    private var animatedChargingInstanceIDs: Set<UUID> {
+        guard isChargingAnimationAllowed else { return [] }
+        let candidates = visibleChargingRingInstanceIDs
+        guard candidates.count <= maxAnimatedInstances else { return [] }
+        return candidates
     }
 
     /// Reports a persistent ring raster failure at most once per minute per
@@ -706,13 +897,26 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
 
+    /// Tears the runtime down.
+    ///
+    /// Callers **must** call this: it is the only path that releases the
+    /// charging-clock token and the Reduce Motion observer. A runtime dropped
+    /// without `stop()` would leave the shared 20 Hz clock believing it still
+    /// has a surface to paint, and would keep receiving system notifications.
+    /// Tests assert the released state in their teardown.
     func stop() {
         // Drop the phase sink before releasing the claim: stopping the last
         // surface also stops the clock, and a stopped clock must not paint one
         // more frame into a runtime that is going away.
         chargingPhaseCancellable = nil
+        if let reduceMotionObserver {
+            reduceMotionNotificationCenter.removeObserver(reduceMotionObserver)
+            self.reduceMotionObserver = nil
+        }
         releaseChargingClockClaim()
         chargingRingInstanceIDs.removeAll()
+        ringSceneCache.removeAll()
+        ringSceneDataKey = nil
         trailingRenderTask?.cancel()
         trailingRenderTask = nil
         cancelableRemoveAll()
