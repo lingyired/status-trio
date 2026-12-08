@@ -23,8 +23,11 @@ final class BatteryTopMarkersGroupTests: XCTestCase {
         hasBattery: Bool,
         embedsInGroup: Bool
     ) -> CGFloat {
+        // The shared view edits the icon its context resolves; the battery page
+        // passes the main icon's store-backed context, so the mirror behaviour
+        // between the two cards is unchanged.
         let view = BatteryTopMarkersGroup(
-            store: store,
+            context: IconEditorContextBox(SettingsIconEditorContext(store: store)),
             hasBattery: hasBattery,
             embedsInGroup: embedsInGroup
         )

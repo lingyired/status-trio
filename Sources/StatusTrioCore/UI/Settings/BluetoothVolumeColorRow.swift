@@ -5,7 +5,9 @@ import SwiftUI
 /// "use blue" switch: an automatic choice (follows the primary colour), our blue
 /// preset second, then the shared preset palette plus a system picker and reset.
 struct BluetoothVolumeColorRow: View {
-    @ObservedObject var store: SettingsStore
+    /// The volume colour is a layered field: the bottom indicator edits the
+    /// main icon's copy or one instance's copy through this context.
+    @ObservedObject var context: IconEditorContextBox
     @EnvironmentObject private var localization: Localization
 
     private struct Preset: Identifiable {
@@ -41,7 +43,7 @@ struct BluetoothVolumeColorRow: View {
     }
 
     private var currentSelection: BluetoothVolumeColorSelection {
-        store.bluetoothVolumeColor
+        context.context.bluetoothVolumeColor
     }
 
     private var currentFill: Color {
@@ -55,7 +57,7 @@ struct BluetoothVolumeColorRow: View {
         HStack(spacing: 6) {
             ForEach(presets) { preset in
                 Button {
-                    store.bluetoothVolumeColor = preset.selection
+                    context.context.bluetoothVolumeColor = preset.selection
                 } label: {
                     swatch(fill: preset.fill, isSelected: currentSelection == preset.selection)
                 }
@@ -69,7 +71,11 @@ struct BluetoothVolumeColorRow: View {
                 localization.string(.settingsBatteryColorsCustom),
                 selection: Binding(
                     get: { currentFill },
-                    set: { store.bluetoothVolumeColor = .custom(IconAppearanceColorConversion.iconRGBA(from: $0)) }
+                    set: {
+                        context.context.bluetoothVolumeColor = .custom(
+                            IconAppearanceColorConversion.iconRGBA(from: $0)
+                        )
+                    }
                 ),
                 supportsOpacity: false
             )
@@ -78,7 +84,7 @@ struct BluetoothVolumeColorRow: View {
             .accessibilityLabel(localization.string(.settingsBatteryColorsCustom))
 
             Button {
-                store.bluetoothVolumeColor = .automatic
+                context.context.bluetoothVolumeColor = .automatic
             } label: {
                 Image(systemName: "arrow.counterclockwise")
                     .font(.system(size: 12, weight: .medium))

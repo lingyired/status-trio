@@ -3239,8 +3239,23 @@ final class SettingsStore: ObservableObject {
     }
 
     var isBatterySymbolSizeEnabled: Bool {
-        [batteryOnBatteryMarker, batteryChargingMarker, batteryConnectedMarker, batteryNoBatteryMarker]
-            .contains { $0 != .hidden }
+        Self.batterySymbolSizeIsEnabled(
+            onBattery: batteryOnBatteryMarker,
+            charging: batteryChargingMarker,
+            connected: batteryConnectedMarker,
+            noBattery: batteryNoBatteryMarker
+        )
+    }
+
+    /// The single rule behind `isBatterySymbolSizeEnabled`, shared with the
+    /// instance editors so both read the same answer from the layered fields.
+    static func batterySymbolSizeIsEnabled(
+        onBattery: BatteryTopMarker,
+        charging: BatteryTopMarker,
+        connected: BatteryTopMarker,
+        noBattery: BatteryTopMarker
+    ) -> Bool {
+        [onBattery, charging, connected, noBattery].contains { $0 != .hidden }
     }
 
     /// Re-reads the macOS charge limit into the full-ring level.

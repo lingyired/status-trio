@@ -2,10 +2,15 @@ import SwiftUI
 
 /// Per-metric advanced settings (warning/critical thresholds, display range and
 /// speed cap) shared by the icon ring, the bottom indicator and System
-/// Monitoring. Every edit writes the shared `HardwareRingConfiguration`, so a
-/// change applies to all surfaces at once.
+/// Monitoring. Every edit writes a `HardwareRingConfiguration`: the store's for
+/// the main icon, or the edited instance's when a context is passed.
 struct HardwareMetricAdvancedRow: View {
     @ObservedObject var store: SettingsStore
+    /// Set when the row sits inside an icon editor. The thresholds and display
+    /// range are layered fields, so they follow that icon; the speed caps are
+    /// shared appearance and stay on the store. `nil` keeps the store path used
+    /// by System Monitoring.
+    var context: IconEditorContextBox? = nil
     let metric: HardwareMonitorMetric
     /// `true` on the System Monitoring page, where the metrics collapse behind a
     /// disclosure so the page stays scannable. The leaf pages keep the row
@@ -13,6 +18,19 @@ struct HardwareMetricAdvancedRow: View {
     var collapsible: Bool = false
     @EnvironmentObject private var localization: Localization
     @State private var isExpanded = false
+
+    /// The ring configuration this row edits.
+    private var configuration: HardwareRingConfiguration {
+        context?.context.hardwareRingConfiguration ?? store.hardwareRingConfiguration
+    }
+
+    private func write(_ configuration: HardwareRingConfiguration) {
+        if let context {
+            context.context.hardwareRingConfiguration = configuration
+        } else {
+            store.hardwareRingConfiguration = configuration
+        }
+    }
 
     var body: some View {
         if collapsible {
@@ -94,15 +112,14 @@ struct HardwareMetricAdvancedRow: View {
     private var summary: String {
         HardwareMetricAdvancedSummary.text(
             metric: metric,
-            options: store.hardwareRingConfiguration.options(for: metric),
+            options: configuration.options(for: metric),
             speedCap: metric == .downloadSpeed ? store.hardwareDownloadCapMbps : store.hardwareUploadCapMbps,
             localization: localization
         )
     }
 
     private var thresholdsEnabled: Bool {
-        !store.hardwareRingConfiguration.color.monochrome
-            && store.hardwareRingConfiguration.color.thresholdColors
+        !configuration.color.monochrome && configuration.color.thresholdColors
     }
 
     private var stepperRange: ClosedRange<Double> {
@@ -118,7 +135,7 @@ struct HardwareMetricAdvancedRow: View {
 
     private var rangeSubtitle: String? {
         guard !metric.isPercentageMetric, !metric.isSpeedMetric, metric != .fan else { return nil }
-        let options = store.hardwareRingConfiguration.options(for: metric)
+        let options = configuration.options(for: metric)
         return "\(localization.string(.settingsHardwareRingRange)): \(Int(options.displayMinimum))–\(Int(options.displayMaximum))°C"
     }
 
@@ -126,13 +143,13 @@ struct HardwareMetricAdvancedRow: View {
         _ keyPath: WritableKeyPath<HardwareMetricRingOptions, Double>
     ) -> Binding<Double> {
         Binding(
-            get: { store.hardwareRingConfiguration.options(for: metric)[keyPath: keyPath] },
+            get: { configuration.options(for: metric)[keyPath: keyPath] },
             set: { newValue in
-                var configuration = store.hardwareRingConfiguration
-                var options = configuration.options(for: metric)
+                var next = configuration
+                var options = next.options(for: metric)
                 options[keyPath: keyPath] = newValue
-                configuration.overrides[metric] = options.normalized(for: metric)
-                store.hardwareRingConfiguration = configuration
+                next.overrides[metric] = options.normalized(for: metric)
+                write(next)
             }
         )
     }

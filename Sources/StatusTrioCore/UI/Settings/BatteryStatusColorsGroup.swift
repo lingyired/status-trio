@@ -3,10 +3,12 @@ import SwiftUI
 /// Shared "Status & Colors" group for the system battery ring.
 ///
 /// Rendered by both App Icon -> This Mac's Battery and Battery -> Status & Colors.
-/// Both copies bind to the same SettingsStore fields, so editing either one
-/// updates the other (they are a mirror, not two settings).
+/// Both copies edit the same layered fields through the context they are given,
+/// so editing either one updates the other (they are a mirror, not two
+/// settings). The context is what keeps an instance editor from writing the
+/// main icon's copies.
 struct BatteryStatusColorsGroup: View {
-    @ObservedObject var store: SettingsStore
+    @ObservedObject var context: IconEditorContextBox
     let hasBattery: Bool
     @EnvironmentObject private var localization: Localization
 
@@ -21,8 +23,8 @@ struct BatteryStatusColorsGroup: View {
                 title: localization.string(.settingsBatteryMonochromeCharging),
                 subtitle: localization.string(.settingsBatteryMonochromeChargingDescription),
                 isOn: Binding(
-                    get: { store.monochromeChargingRing ?? !hasBattery },
-                    set: { store.monochromeChargingRing = $0 }
+                    get: { context.context.monochromeChargingRing ?? !hasBattery },
+                    set: { context.context.monochromeChargingRing = $0 }
                 )
             )
 
@@ -33,12 +35,15 @@ struct BatteryStatusColorsGroup: View {
                 tint: .orange,
                 title: localization.string(.settingsBatteryStatusColors),
                 subtitle: localization.string(.settingsBatteryStatusColorsDescription),
-                isOn: $store.usesBatteryStatusColors
+                isOn: Binding(
+                    get: { context.context.usesBatteryStatusColors },
+                    set: { context.context.usesBatteryStatusColors = $0 }
+                )
             )
 
-            BatteryStatusColorsView(store: store)
+            BatteryStatusColorsView(context: context)
 
-            if store.usesBatteryStatusColors {
+            if context.context.usesBatteryStatusColors {
                 SettingsDivider()
 
                 SettingsRow(
@@ -51,8 +56,8 @@ struct BatteryStatusColorsGroup: View {
                     HStack(spacing: 8) {
                         Slider(
                             value: Binding(
-                                get: { store.batteryCriticalThreshold },
-                                set: { store.batteryCriticalThreshold = $0.rounded() }
+                                get: { context.context.batteryCriticalThreshold },
+                                set: { context.context.batteryCriticalThreshold = $0.rounded() }
                             ),
                             in: SettingsStore.batteryCriticalThresholdRange
                         )
@@ -61,9 +66,9 @@ struct BatteryStatusColorsGroup: View {
                         .accessibilityLabel(
                             localization.string(.settingsBatteryCriticalThreshold)
                         )
-                        .accessibilityValue("\(Int(store.batteryCriticalThreshold))%")
+                        .accessibilityValue("\(Int(context.context.batteryCriticalThreshold))%")
 
-                        Text("\(Int(store.batteryCriticalThreshold))%")
+                        Text("\(Int(context.context.batteryCriticalThreshold))%")
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .frame(width: 44, alignment: .trailing)

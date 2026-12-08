@@ -4,7 +4,9 @@ import SwiftUI
 /// Per-state choices stay editable when state colouring is off, so switching it
 /// off never discards a saved palette.
 struct BatteryStatusColorsView: View {
-    @ObservedObject var store: SettingsStore
+    /// Per-role colours are layered fields; the box resolves the icon being
+    /// edited (the main icon, or one instance).
+    @ObservedObject var context: IconEditorContextBox
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
@@ -18,16 +20,16 @@ struct BatteryStatusColorsView: View {
 
         SettingsDivider()
         VStack(alignment: .leading, spacing: 8) {
-            if !store.usesBatteryStatusColors {
+            if !context.context.usesBatteryStatusColors {
                 Text(localization.string(.settingsBatteryColorsInactive))
                     .foregroundStyle(.secondary)
             }
             Text(localization.string(.settingsBatteryColorsReferenceDescription))
                 .foregroundStyle(.secondary)
             Button(localization.string(.settingsBatteryColorsResetAll)) {
-                store.batteryStatusColors = .standard
+                context.context.batteryStatusColors = .standard
             }
-            .disabled(!store.batteryStatusColors.hasOverrides)
+            .disabled(!context.context.batteryStatusColors.hasOverrides)
         }
         .font(.caption)
         .fixedSize(horizontal: false, vertical: true)
@@ -38,8 +40,12 @@ struct BatteryStatusColorsView: View {
 
     private func selectionBinding(for role: BatteryStatusColorRole) -> Binding<BatteryStatusColorSelection> {
         Binding(
-            get: { store.batteryStatusColors.selection(for: role) },
-            set: { store.batteryStatusColors.setSelection($0, for: role) }
+            get: { context.context.batteryStatusColors.selection(for: role) },
+            set: {
+                var colors = context.context.batteryStatusColors
+                colors.setSelection($0, for: role)
+                context.context.batteryStatusColors = colors
+            }
         )
     }
 }

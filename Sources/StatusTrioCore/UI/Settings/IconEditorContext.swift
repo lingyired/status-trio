@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import SwiftUI
 
 /// What one icon editor edits: the three layers of the main menu-bar icon, or of
 /// one ring instance.
@@ -68,6 +69,111 @@ protocol IconEditorContext: ObservableObject {
     var metricBottomIndicatorStyle: VolumeDisplayStyle { get set }
     var volumeDisplayStyle: VolumeDisplayStyle { get set }
     var bluetoothVolumeColor: BluetoothVolumeColorSelection { get set }
+}
+
+/// Derivations the editor pages read: they depend only on layered fields, so
+/// they resolve against whatever the page edits instead of the store.
+///
+/// Each one forwards to the single implementation that already owns the rule —
+/// the store's or a static shared by the store — so an instance editor and the
+/// main icon cannot drift into two answers.
+extension IconEditorContext {
+    /// The dot/arc style one bottom source draws with.
+    func bottomIndicatorStyle(for source: BottomIndicatorSource) -> VolumeDisplayStyle {
+        SettingsStore.iconBottomIndicatorStyle(
+            for: source,
+            volume: volumeDisplayStyle,
+            wifi: wifiBottomIndicatorStyle,
+            battery: batteryBottomIndicatorStyle,
+            metric: metricBottomIndicatorStyle
+        )
+    }
+
+    /// The dot/arc style the selected bottom source draws with.
+    var effectiveBottomIndicatorStyle: VolumeDisplayStyle {
+        bottomIndicatorStyle(for: bottomIndicatorSource)
+    }
+
+    /// Whether any per-power-state top marker is visible, so the shared
+    /// top-marker size row has something to size.
+    var isBatterySymbolSizeEnabled: Bool {
+        SettingsStore.batterySymbolSizeIsEnabled(
+            onBattery: batteryOnBatteryMarker,
+            charging: batteryChargingMarker,
+            connected: batteryConnectedMarker,
+            noBattery: batteryNoBatteryMarker
+        )
+    }
+}
+
+/// The concrete type the editor pages take instead of `any IconEditorContext`.
+///
+/// SwiftUI cannot observe a protocol existential (`@ObservedObject` needs a
+/// concrete `ObservableObject`), and genericising every page over the context
+/// type would spread that cost through the whole page tree. The box holds the
+/// existential and republishes the wrapped context's `objectWillChange`, so a
+/// page re-reads the snapshot after an edit made through any of its bindings.
+///
+/// It also carries the one entry point the owner uses when the edited instance
+/// changed underneath the page — an external write, a normalization after a
+/// settings import, or an import undo — see `refresh(_:)`.
+@MainActor
+final class IconEditorContextBox: ObservableObject {
+    private(set) var context: any IconEditorContext
+    private var contextObservation: AnyCancellable?
+
+    /// See `SettingsIconEditorContext.storeChangeEpoch`: a hand-written
+    /// `objectWillChange` cannot satisfy the nonisolated conformance under
+    /// Swift 6 isolation, so a `@Published` counter does the invalidating.
+    @Published private var changeEpoch = 0
+
+    init(_ context: any IconEditorContext) {
+        self.context = context
+        observeContext(context)
+    }
+
+    /// Replaces the edited context with a freshly built one — the instance
+    /// owner calls this after an external write, a normalization or an import
+    /// undo re-synced the instance. Nothing is written back through the old
+    /// context: the page simply reads the new snapshot from now on.
+    func refresh(_ context: any IconEditorContext) {
+        self.context = context
+        observeContext(context)
+        changeEpoch &+= 1
+    }
+
+    /// Forces the pages reading through this box to re-read the snapshot even
+    /// when the wrapped context object itself did not change.
+    func invalidate() {
+        changeEpoch &+= 1
+    }
+
+    /// Opened into a concrete type: an existential's `objectWillChange` cannot
+    /// name the concrete publisher the box subscribes to.
+    private func observeContext<Context: IconEditorContext>(_ context: Context) {
+        contextObservation = context.objectWillChange.sink { [weak self] _ in
+            self?.changeEpoch &+= 1
+        }
+    }
+}
+
+/// A SwiftUI binding to one layered field of the icon this box edits.
+///
+/// The members are protocol requirements rather than stored properties, so a
+/// key-path helper cannot express them; the read and write closures are the
+/// mechanical replacement for `$store.field`.
+extension IconEditorContextBox {
+    /// Reads the box's current context on each access, so a binding kept across
+    /// a `refresh(_:)` follows the rebuilt context instead of the stale one.
+    func binding<Value>(
+        get read: @escaping (any IconEditorContext) -> Value,
+        write: @escaping (any IconEditorContext, Value) -> Void
+    ) -> Binding<Value> {
+        Binding(
+            get: { [self] in read(context) },
+            set: { [self] in write(context, $0) }
+        )
+    }
 }
 
 /// The main icon's editor context: a thin forwarding facade over
@@ -470,5 +576,14 @@ final class InstanceIconEditorContext: IconEditorContext {
     var bluetoothVolumeColor: BluetoothVolumeColorSelection {
         get { current.bluetoothVolumeColor }
         set { update { $0.bluetoothVolumeColor = newValue } }
+    }
+
+    /// Replaces the snapshot after the instance changed outside this editor —
+    /// an external write, a normalization, or an import undo. This is not an
+    /// edit, so `onChange` is not called: the owner must not be asked to
+    /// persist the value it just wrote.
+    func refresh(_ fields: IconLayerFields) {
+        guard fields != current else { return }
+        current = fields
     }
 }

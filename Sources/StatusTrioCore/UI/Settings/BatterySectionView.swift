@@ -20,7 +20,30 @@ struct BatterySectionView: View {
     /// Only the battery value is read directly; folding its subscription in
     /// keeps volume and Wi-Fi publishes from re-rendering the whole pane.
     @State private var batterySlice: BatteryStatus?
+    /// The icon this page's shared battery groups edit. The battery page always
+    /// edits the main icon; the parameter exists so an instance editor can reuse
+    /// the same groups without them reaching for the store.
+    @StateObject private var iconEditor: IconEditorContextBox
 
+    init(
+        store: SettingsStore,
+        statusStore: SystemStatusStore,
+        previewIsDark: Binding<Bool>,
+        chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
+        subtopic: SettingsSubtopic? = nil,
+        iconEditor: IconEditorContextBox? = nil
+    ) {
+        self.store = store
+        self.statusStore = statusStore
+        self._previewIsDark = previewIsDark
+        self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
+        self.subtopic = subtopic
+        _iconEditor = StateObject(
+            wrappedValue: iconEditor ?? IconEditorContextBox(SettingsIconEditorContext(store: store))
+        )
+    }
 
     var body: some View {
         // Battery is a single pane now: icon appearance lives under App Icon,
@@ -67,13 +90,14 @@ struct BatterySectionView: View {
         }
         powerFlowGroup
         BatteryStatusColorsGroup(
-            store: store,
+            context: iconEditor,
             hasBattery: battery.isPresent && !store.isNoBatterySimulationActive
         )
         // #362: the top-marker choices mirror the App Icon page's group. Both
-        // bind the same SettingsStore fields, so editing either updates both.
+        // edit the same layered fields through the main icon's store-backed
+        // context, so editing either updates both.
         BatteryTopMarkersGroup(
-            store: store,
+            context: iconEditor,
             hasBattery: battery.isPresent && !store.isNoBatterySimulationActive
         )
     }

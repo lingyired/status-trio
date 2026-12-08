@@ -16,6 +16,30 @@ struct AppIconSectionView: View {
     /// Battery presence only. The page must not re-render for every battery
     /// or volume publish just because its child controls take `statusStore`.
     @State private var hasBatterySlice: Bool?
+    /// The icon the three editor leaves edit. This pane always edits the main
+    /// icon; a caller that edits one instance passes its context in, and the
+    /// box keeps the pages observing whichever context they were given.
+    @StateObject private var iconEditor: IconEditorContextBox
+
+    init(
+        store: SettingsStore,
+        statusStore: SystemStatusStore,
+        inputSourceController: InputSourceController? = nil,
+        previewIsDark: Binding<Bool>,
+        onShowIconGuide: @escaping () -> Void,
+        subtopic: SettingsSubtopic? = nil,
+        iconEditor: IconEditorContextBox? = nil
+    ) {
+        self.store = store
+        self.statusStore = statusStore
+        self.inputSourceController = inputSourceController
+        self._previewIsDark = previewIsDark
+        self.onShowIconGuide = onShowIconGuide
+        self.subtopic = subtopic
+        _iconEditor = StateObject(
+            wrappedValue: iconEditor ?? IconEditorContextBox(SettingsIconEditorContext(store: store))
+        )
+    }
 
     private var hasBattery: Bool {
         hasBatterySlice ?? statusStore.snapshot.battery.isPresent
@@ -52,16 +76,18 @@ struct AppIconSectionView: View {
         placementGroup
         menuBarGroup
         statusIconGroup
-        MiddleIconSettingsGroup(store: store, statusStore: statusStore)
+        MiddleIconSettingsGroup(store: store, context: iconEditor, statusStore: statusStore)
         dockGroup
         AppIconRingView(
             store: store,
+            context: iconEditor,
             statusStore: statusStore,
             bluetoothDevices: statusStore.bluetoothDevices,
             hasBattery: hasBattery
         )
         AppIconBottomIndicatorView(
             store: store,
+            context: iconEditor,
             statusStore: statusStore,
             previewIsDark: $previewIsDark
         )
@@ -81,17 +107,20 @@ struct AppIconSectionView: View {
         case .appIconRing:
             AppIconRingView(
                 store: store,
+                context: iconEditor,
                 statusStore: statusStore,
                 bluetoothDevices: statusStore.bluetoothDevices,
                 hasBattery: hasBattery,
                 showsRingContentTitle: false
             )
         case .appIconMiddleIcon:
-            MiddleIconSettingsGroup(store: store, statusStore: statusStore,
+            MiddleIconSettingsGroup(store: store, context: iconEditor,
+                                    statusStore: statusStore,
                                     showsGroupTitle: false)
         case .appIconBottomIndicator:
             AppIconBottomIndicatorView(
                 store: store,
+                context: iconEditor,
                 statusStore: statusStore,
                 previewIsDark: $previewIsDark
             )

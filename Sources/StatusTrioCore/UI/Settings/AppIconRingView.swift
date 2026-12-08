@@ -48,6 +48,10 @@ private enum HardwareTopReading: Hashable, Identifiable {
 /// (temporary full charge, restore limit) stay in Battery → Charging.
 struct AppIconRingView: View {
     @ObservedObject var store: SettingsStore
+    /// Resolves the icon being edited: the main icon's store context, or one
+    /// instance's context. Only the three layers come from here; previews,
+    /// status snapshots and shared appearance still read the store.
+    @ObservedObject var context: IconEditorContextBox
     let statusStore: SystemStatusStore
     /// Observed directly: `SystemStatusStore` holds the controller as a plain
     /// `let`, so the Bluetooth permission banner would otherwise not react to a
@@ -61,6 +65,9 @@ struct AppIconRingView: View {
     /// among the other icon groups.
     var showsRingContentTitle: Bool = true
     @EnvironmentObject private var localization: Localization
+
+    /// The layered fields of the icon this page edits.
+    private var editor: any IconEditorContext { context.context }
 
     /// The battery presence this page draws with. In a development build the
     /// no-battery simulation forces the battery-less look so the UI can be
@@ -76,14 +83,14 @@ struct AppIconRingView: View {
         outerRingContentGroup
         LocalIconPluginSlotPicker(slot: .outerRing, store: store)
         LocalIconPluginPackageSettings(store: store)
-        if store.outerRingContent == .airPodsBattery {
+        if editor.outerRingContent == .airPodsBattery {
             if bluetoothDevices.authorizationStatus != .allowed {
                 airPodsPermissionBanner
             }
             airPodsTopMarkerGroup
             airPodsArcGroup
             airPodsFallbackGroup
-        } else if store.outerRingContent == .hardwareMonitor {
+        } else if editor.outerRingContent == .hardwareMonitor {
             hardwareRingGroups
         } else {
             // #309: every battery ring control stays visible without a battery.
@@ -94,7 +101,9 @@ struct AppIconRingView: View {
             batteryTopMarkerGroup
             progressGroup
             colorsGroup
-            effectsGroup
+            if editor.showsSharedAppearanceControls {
+                effectsGroup
+            }
         }
     }
 
@@ -120,13 +129,14 @@ struct AppIconRingView: View {
                 descriptionText: localization.string(.settingsRingContentRowDescription),
                 choicesAccessibilityLabel: localization.string(.settingsRingContentRowTitle),
                 accessibilityIdentifier: "appIcon.outerRingContent",
-                selection: $store.outerRingContent,
+                selection: context.binding(get: { $0.outerRingContent },
+                                           write: { $0.outerRingContent = $1 }),
                 options: OuterRingContent.allCases,
                 caption: { ringContentLabel($0) },
                 preview: { OuterRingContentPreview(content: $0, store: store) }
             )
 
-            if store.outerRingContent == .systemBattery, store.isDevelopmentBuild {
+            if editor.outerRingContent == .systemBattery, store.isDevelopmentBuild {
                 // Developer-only helper: force the battery-less look so a Mac
                 // with a battery can preview this page without one. It lives in
                 // the Mac battery card and a packaged release never shows it.
@@ -147,12 +157,11 @@ struct AppIconRingView: View {
     /// first row, then the per-power-state marker choices.
     private var batteryTopMarkerGroup: some View {
         SettingsGroup(localization.string(.settingsTopMarkerGroup)) {
-            if store.isBatterySymbolSizeEnabled {
-                topMarkerSizeRow
-                SettingsDivider()
+            if editor.isBatterySymbolSizeEnabled {
+                sharedTopMarkerSizeRow
             }
             BatteryTopMarkersGroup(
-                store: store,
+                context: context,
                 hasBattery: effectiveHasBattery,
                 embedsInGroup: false
             )
@@ -174,16 +183,16 @@ struct AppIconRingView: View {
     /// starts with a「顶部标识」group.
     private var airPodsTopMarkerGroup: some View {
         SettingsGroup(localization.string(.settingsTopMarkerGroup)) {
-            if store.showsAirPodsTopSymbolInRing {
-                topMarkerSizeRow
-                SettingsDivider()
+            if editor.showsAirPodsTopSymbolInRing {
+                sharedTopMarkerSizeRow
             }
             SettingsToggleRow(
                 symbol: "airpods",
                 tint: .blue,
                 title: localization.string(.settingsRingAirPodsTopSymbol),
                 subtitle: localization.string(.settingsRingAirPodsTopSymbolDescription),
-                isOn: $store.showsAirPodsTopSymbolInRing
+                isOn: context.binding(get: { $0.showsAirPodsTopSymbolInRing },
+                                      write: { $0.showsAirPodsTopSymbolInRing = $1 })
             )
         }
     }
@@ -197,27 +206,31 @@ struct AppIconRingView: View {
                 tint: .blue,
                 title: localization.string(.settingsRingAirPodsDualRing),
                 subtitle: localization.string(.settingsRingAirPodsDualRingDescription),
-                isOn: $store.airPodsRingUsesDualRing
+                isOn: context.binding(get: { $0.airPodsRingUsesDualRing },
+                                      write: { $0.airPodsRingUsesDualRing = $1 })
             )
-            if store.airPodsRingUsesDualRing {
+            if editor.airPodsRingUsesDualRing {
                 SettingsDivider()
                 AirPodsArcColorRow(
                     titleKey: .settingsRingAirPodsLeftArcColor,
                     subtitleKey: .settingsRingAirPodsLeftArcColorDescription,
-                    selection: $store.airPodsLeftArcColor
+                    selection: context.binding(get: { $0.airPodsLeftArcColor },
+                                               write: { $0.airPodsLeftArcColor = $1 })
                 )
                 SettingsDivider()
                 AirPodsArcColorRow(
                     titleKey: .settingsRingAirPodsRightArcColor,
                     subtitleKey: .settingsRingAirPodsRightArcColorDescription,
-                    selection: $store.airPodsRightArcColor
+                    selection: context.binding(get: { $0.airPodsRightArcColor },
+                                               write: { $0.airPodsRightArcColor = $1 })
                 )
             }
             SettingsDivider()
             AirPodsArcColorRow(
                 titleKey: .settingsRingAirPodsSingleArcColor,
                 subtitleKey: .settingsRingAirPodsSingleArcColorDescription,
-                selection: $store.airPodsSingleArcColor
+                selection: context.binding(get: { $0.airPodsSingleArcColor },
+                                           write: { $0.airPodsSingleArcColor = $1 })
             )
         }
     }
@@ -265,7 +278,8 @@ struct AppIconRingView: View {
                 tint: .green,
                 title: localization.string(.settingsRingAirPodsFallback),
                 subtitle: localization.string(.settingsRingAirPodsFallbackDescription),
-                selection: $store.airPodsRingFallback,
+                selection: context.binding(get: { $0.airPodsRingFallback },
+                                           write: { $0.airPodsRingFallback = $1 }),
                 options: AirPodsRingFallback.allCases,
                 label: { fallbackLabel($0) }
             )
@@ -305,8 +319,8 @@ struct AppIconRingView: View {
         // metric (GPU usage). Showing the pre-normalization value here made the
         // settings row disagree with the rendered arc.
         let configuration = store.hardwareTemperatureMonitoringEnabled
-            ? store.hardwareRingConfiguration
-            : store.hardwareRingConfiguration.replacingUnavailableTemperatures()
+            ? editor.hardwareRingConfiguration
+            : editor.hardwareRingConfiguration.replacingUnavailableTemperatures()
         return configuration.normalizedSecondaryMetric ?? .gpuUsage
     }
 
@@ -332,7 +346,7 @@ struct AppIconRingView: View {
                 tint: .blue,
                 title: localization.string(.settingsHardwareRingLayout),
                 selection: Binding(
-                    get: { store.hardwareRingConfiguration.layout },
+                    get: { editor.hardwareRingConfiguration.layout },
                     set: { setHardwareLayout($0) }
                 ),
                 options: HardwareRingLayout.allCases,
@@ -340,17 +354,17 @@ struct AppIconRingView: View {
             )
             SettingsDivider()
             SettingsGroupedMenuRow(
-                symbol: effectiveRingMetric(store.hardwareRingConfiguration.primaryMetric).systemImage,
+                symbol: effectiveRingMetric(editor.hardwareRingConfiguration.primaryMetric).systemImage,
                 tint: .green,
                 title: localization.string(.settingsHardwareRingPrimaryMetric),
                 selection: Binding(
-                    get: { effectiveRingMetric(store.hardwareRingConfiguration.primaryMetric) },
+                    get: { effectiveRingMetric(editor.hardwareRingConfiguration.primaryMetric) },
                     set: { setPrimaryMetric($0) }
                 ),
                 groups: hardwareRingMetricGroups,
                 label: { metricLabel($0) }
             )
-            if store.hardwareRingConfiguration.layout == .dual {
+            if editor.hardwareRingConfiguration.layout == .dual {
                 SettingsDivider()
                 SettingsGroupedMenuRow(
                     symbol: hardwareSecondaryMetric.systemImage,
@@ -370,8 +384,7 @@ struct AppIconRingView: View {
     private var hardwareTopGroup: some View {
         SettingsGroup(localization.string(.settingsTopMarkerGroup)) {
             if hardwareTopMode != .hidden {
-                topMarkerSizeRow
-                SettingsDivider()
+                sharedTopMarkerSizeRow
             }
             SettingsMenuRow(
                 symbol: "textformat",
@@ -409,10 +422,21 @@ struct AppIconRingView: View {
         }
     }
 
+    /// The shared size row and the divider that follows it. It appears wherever
+    /// a top marker can be configured, but the value is shared appearance: the
+    /// main icon owns it, an instance does not, so an instance editor shows
+    /// neither the row nor the divider.
+    @ViewBuilder
+    private var sharedTopMarkerSizeRow: some View {
+        if editor.showsSharedAppearanceControls {
+            topMarkerSizeRow
+            SettingsDivider()
+        }
+    }
+
     /// One shared "top marker size" standard: the same value drives the Mac
     /// battery percentage/bolt, the AirPods top symbol and the hardware top
-    /// marker. Shown wherever a top marker can be configured, editing any of
-    /// them writes this single setting.
+    /// marker, editing any of them writes this single setting.
     private var topMarkerSizeRow: some View {
         SettingsRow(
             title: localization.string(.settingsTopMarkerScale),
@@ -448,7 +472,7 @@ struct AppIconRingView: View {
                 title: localization.string(.settingsHardwareRingMonochrome),
                 subtitle: localization.string(.settingsHardwareRingMonochromeDescription),
                 isOn: Binding(
-                    get: { store.hardwareRingConfiguration.color.monochrome },
+                    get: { editor.hardwareRingConfiguration.color.monochrome },
                     set: { setColorMonochrome($0) }
                 )
             )
@@ -459,23 +483,23 @@ struct AppIconRingView: View {
                 title: localization.string(.settingsHardwareRingThresholdColors),
                 subtitle: localization.string(.settingsHardwareRingThresholdColorsDescription),
                 isOn: Binding(
-                    get: { store.hardwareRingConfiguration.color.thresholdColors },
+                    get: { editor.hardwareRingConfiguration.color.thresholdColors },
                     set: { setColorThresholdColors($0) }
                 )
             )
-            .disabled(store.hardwareRingConfiguration.color.monochrome)
-            if !store.hardwareRingConfiguration.color.monochrome {
+            .disabled(editor.hardwareRingConfiguration.color.monochrome)
+            if !editor.hardwareRingConfiguration.color.monochrome {
                 // Memory pressure has its own three-colour group; it has no
                 // per-metric colour well, so skip the row instead of showing an
                 // inert one.
-                if store.hardwareRingConfiguration.primaryMetric != .memoryPressure {
+                if editor.hardwareRingConfiguration.primaryMetric != .memoryPressure {
                     SettingsDivider()
                     hardwareColorRowOrHint(
                         title: .settingsHardwareRingLeftColor,
-                        metric: store.hardwareRingConfiguration.primaryMetric
+                        metric: editor.hardwareRingConfiguration.primaryMetric
                     )
                 }
-                if store.hardwareRingConfiguration.layout == .dual,
+                if editor.hardwareRingConfiguration.layout == .dual,
                    hardwareSecondaryMetric != .memoryPressure {
                     SettingsDivider()
                     hardwareColorRowOrHint(
@@ -489,7 +513,7 @@ struct AppIconRingView: View {
 
     private var hardwareAdvancedGroup: some View {
         SettingsGroup(localization.string(.settingsHardwareRingGroupAdvanced)) {
-            ForEach(Array(store.hardwareRingConfiguration.referencedMetrics.filter {
+            ForEach(Array(editor.hardwareRingConfiguration.referencedMetrics.filter {
                 !$0.usesStatusSnapshot && $0 != .memoryPressure
             }.enumerated()), id: \.element) { index, metric in
                 if index > 0 { SettingsDivider() }
@@ -523,11 +547,11 @@ struct AppIconRingView: View {
                 }
             )
         } else {
-        let options = store.hardwareRingConfiguration.options(for: metric)
+        let options = editor.hardwareRingConfiguration.options(for: metric)
         // Threshold colours are only used when the ring is coloured and the
         // "threshold colours" switch is on; otherwise the steppers are inert.
-        let thresholdsEnabled = !store.hardwareRingConfiguration.color.monochrome
-            && store.hardwareRingConfiguration.color.thresholdColors
+        let thresholdsEnabled = !editor.hardwareRingConfiguration.color.monochrome
+            && editor.hardwareRingConfiguration.color.thresholdColors
         SettingsRow(
             title: metricLabel(metric),
             subtitle: hardwareRangeSubtitle(metric: metric, options: options),
@@ -635,7 +659,7 @@ struct AppIconRingView: View {
     // MARK: Hardware ring bindings & labels
 
     private var hardwareTopMode: HardwareTopMode {
-        switch store.hardwareRingConfiguration.topContent {
+        switch editor.hardwareRingConfiguration.topContent {
         case .hidden: return .hidden
         case .chargingIndicator: return .chargingIndicator
         case .memoryPressure, .value, .batteryPercentage, .automatic, .symbol: return .value
@@ -646,12 +670,12 @@ struct AppIconRingView: View {
     /// level is presented alongside the hardware metrics, so an existing
     /// `.batteryPercentage` content surfaces as `.batteryLevel`.
     private var hardwareTopReading: HardwareTopReading {
-        switch store.hardwareRingConfiguration.topContent {
+        switch editor.hardwareRingConfiguration.topContent {
         case .batteryPercentage: return .batteryLevel
         case .memoryPressure: return .memoryPressure
         case let .value(metric), let .symbol(metric): return .metric(effectiveRingMetric(metric))
         case .automatic, .hidden, .chargingIndicator:
-            return .metric(effectiveRingMetric(store.hardwareRingConfiguration.primaryMetric))
+            return .metric(effectiveRingMetric(editor.hardwareRingConfiguration.primaryMetric))
         }
     }
 
@@ -659,67 +683,67 @@ struct AppIconRingView: View {
     /// to the primary metric (also used when switching back into value mode).
     private var hardwareTopMetric: HardwareMonitorMetric {
         if case let .metric(metric) = hardwareTopReading { return metric }
-        return store.hardwareRingConfiguration.primaryMetric
+        return editor.hardwareRingConfiguration.primaryMetric
     }
 
     private func setHardwareLayout(_ layout: HardwareRingLayout) {
-        var configuration = store.hardwareRingConfiguration
+        var configuration = editor.hardwareRingConfiguration
         configuration.layout = layout
         if layout == .dual, configuration.secondaryMetric == nil {
             configuration.secondaryMetric = HardwareRingConfiguration.default.secondaryMetric
         }
-        store.hardwareRingConfiguration = configuration
+        editor.hardwareRingConfiguration = configuration
     }
 
     private func setPrimaryMetric(_ metric: HardwareMonitorMetric) {
-        var configuration = store.hardwareRingConfiguration
+        var configuration = editor.hardwareRingConfiguration
         if configuration.secondaryMetric == metric {
             configuration.secondaryMetric = configuration.primaryMetric
         }
         configuration.primaryMetric = metric
         if configuration.layout == .single { configuration.secondaryMetric = nil }
-        store.hardwareRingConfiguration = configuration
+        editor.hardwareRingConfiguration = configuration
     }
 
     private func setSecondaryMetric(_ metric: HardwareMonitorMetric) {
-        var configuration = store.hardwareRingConfiguration
+        var configuration = editor.hardwareRingConfiguration
         if metric == configuration.primaryMetric {
             configuration.primaryMetric = configuration.normalizedSecondaryMetric ?? .gpuUsage
         }
         configuration.secondaryMetric = metric
-        store.hardwareRingConfiguration = configuration
+        editor.hardwareRingConfiguration = configuration
     }
 
     private func setTopMode(_ mode: HardwareTopMode) {
-        var configuration = store.hardwareRingConfiguration
+        var configuration = editor.hardwareRingConfiguration
         switch mode {
         case .hidden: configuration.topContent = .hidden
         case .value: configuration.topContent = .value(hardwareTopMetric)
         case .chargingIndicator: configuration.topContent = .chargingIndicator
         }
-        store.hardwareRingConfiguration = configuration
+        editor.hardwareRingConfiguration = configuration
     }
 
     private func setTopReading(_ reading: HardwareTopReading) {
-        var configuration = store.hardwareRingConfiguration
+        var configuration = editor.hardwareRingConfiguration
         switch reading {
         case .batteryLevel: configuration.topContent = .batteryPercentage
         case .memoryPressure: configuration.topContent = .memoryPressure
         case let .metric(metric): configuration.topContent = .value(metric)
         }
-        store.hardwareRingConfiguration = configuration
+        editor.hardwareRingConfiguration = configuration
     }
 
     private func setColorMonochrome(_ on: Bool) {
-        var configuration = store.hardwareRingConfiguration
+        var configuration = editor.hardwareRingConfiguration
         configuration.color.monochrome = on
-        store.hardwareRingConfiguration = configuration
+        editor.hardwareRingConfiguration = configuration
     }
 
     private func setColorThresholdColors(_ on: Bool) {
-        var configuration = store.hardwareRingConfiguration
+        var configuration = editor.hardwareRingConfiguration
         configuration.color.thresholdColors = on
-        store.hardwareRingConfiguration = configuration
+        editor.hardwareRingConfiguration = configuration
     }
 
     /// Shared per-metric colour: the same field the status-panel bar uses and the
@@ -739,23 +763,23 @@ struct AppIconRingView: View {
         _ keyPath: WritableKeyPath<HardwareMetricRingOptions, Double>
     ) -> Binding<Double> {
         Binding(
-            get: { store.hardwareRingConfiguration.options(for: metric)[keyPath: keyPath] },
+            get: { editor.hardwareRingConfiguration.options(for: metric)[keyPath: keyPath] },
             set: { newValue in
-                var configuration = store.hardwareRingConfiguration
+                var configuration = editor.hardwareRingConfiguration
                 var options = configuration.options(for: metric)
                 options[keyPath: keyPath] = newValue
                 configuration.overrides[metric] = options.normalized(for: metric)
-                store.hardwareRingConfiguration = configuration
+                editor.hardwareRingConfiguration = configuration
             }
         )
     }
 
     private func resetHardwareMetricOptions() {
-        var configuration = store.hardwareRingConfiguration
+        var configuration = editor.hardwareRingConfiguration
         for metric in configuration.referencedMetrics {
             configuration.overrides[metric] = nil
         }
-        store.hardwareRingConfiguration = configuration
+        editor.hardwareRingConfiguration = configuration
     }
 
     private func hardwareStepperRange(_ metric: HardwareMonitorMetric) -> ClosedRange<Double> {
@@ -853,7 +877,8 @@ struct AppIconRingView: View {
                 tint: .blue,
                 title: localization.string(.settingsBatterySplitGapProgress),
                 subtitle: localization.string(.settingsBatterySplitGapProgressDescription),
-                isOn: $store.batterySplitGapProgress
+                isOn: context.binding(get: { $0.batterySplitGapProgress },
+                                      write: { $0.batterySplitGapProgress = $1 })
             )
 
             SettingsDivider()
@@ -872,10 +897,14 @@ struct AppIconRingView: View {
             tint: .green,
             title: localization.string(.settingsBatteryFullThreshold),
             subtitle: localization.string(.settingsBatteryFullThresholdDescription),
-            subtitleLink: Text(
-                localization.string(.settingsBatteryFullThresholdUseChargeLimit)
-            )
-            .foregroundColor(Color.accentColor),
+            // The shortcut copies the system charge limit into the main icon's
+            // threshold. An instance keeps its own copy of that field, so the
+            // shortcut would write the wrong icon and is offered only for the
+            // main icon.
+            subtitleLink: editor.showsSharedAppearanceControls
+                ? Text(localization.string(.settingsBatteryFullThresholdUseChargeLimit))
+                    .foregroundColor(Color.accentColor)
+                : nil,
             subtitleLinkAction: {
                 store.applySystemChargeLimit()
             },
@@ -883,8 +912,8 @@ struct AppIconRingView: View {
                 HStack(spacing: 8) {
                     Slider(
                         value: Binding(
-                            get: { store.batteryFullThreshold },
-                            set: { store.batteryFullThreshold = $0.rounded() }
+                            get: { editor.batteryFullThreshold },
+                            set: { editor.batteryFullThreshold = $0.rounded() }
                         ),
                         in: SettingsStore.batteryFullThresholdRange
                     )
@@ -893,9 +922,9 @@ struct AppIconRingView: View {
                     .accessibilityLabel(
                         localization.string(.settingsBatteryFullThreshold)
                     )
-                    .accessibilityValue("\(Int(store.batteryFullThreshold))%")
+                    .accessibilityValue("\(Int(editor.batteryFullThreshold))%")
 
-                    Text("\(Int(store.batteryFullThreshold))%")
+                    Text("\(Int(editor.batteryFullThreshold))%")
                         .font(.system(size: 12, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(width: 44, alignment: .trailing)
@@ -950,7 +979,7 @@ struct AppIconRingView: View {
     // MARK: Colours
 
     private var colorsGroup: some View {
-        BatteryStatusColorsGroup(store: store, hasBattery: effectiveHasBattery)
+        BatteryStatusColorsGroup(context: context, hasBattery: effectiveHasBattery)
     }
 
     // MARK: Animations
@@ -988,7 +1017,7 @@ struct AppIconRingView: View {
                 subtitle: localization.string(.settingsBatteryChargingBoltHeartbeatDescription),
                 isOn: $store.showsChargingBoltHeartbeat
             )
-            .disabled(!store.showsChargingEffect || store.batteryChargingMarker != .bolt)
+            .disabled(!store.showsChargingEffect || editor.batteryChargingMarker != .bolt)
 
             if ChargingEffectTestMode.isAvailable() {
                 SettingsDivider()
