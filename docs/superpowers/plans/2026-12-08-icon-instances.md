@@ -247,7 +247,10 @@
   - `testDemandIsUnionAndReleased`：`metricSet` 为并集；禁用后该 owner 被 unregister。
   - `testUnchangedInstanceNotRerendered`：同输入二次 `renderAll` 不重绘。
 - [ ] **步骤 2：跑到失败**：`bash scripts/test.sh 'RingIconInstancesRuntimeTests'`。
-- [ ] **步骤 3：实现**分派、指纹、指标映射。
+- [ ] **步骤 3：实现**分派、指纹、指标映射。**T3 实际接口**：
+  生产用 `IconInstanceSceneBuilder.scene(fields:store:now:tracker:chargingEffectEnabled:)`，
+  每个实例跨帧持有一个 `HardwareRingStatusTracker`（否则阈值永远 normal）；
+  `previewScene` 只用于单帧预览，运行时不得调用。
 - [ ] **步骤 4：跑到通过**：`bash scripts/test.sh 'RingIconInstancesRuntimeTests|MenuBarInstances'`。
 - [ ] **步骤 5：提交**：`feat(icon-instances): run ring instances in the menu bar`。
 
@@ -261,6 +264,8 @@
 - 复用共享 `ChargingEffectClock`（不新建时钟）。需要时申请 consumer token，
   条件消失或实例删除即释放；`accessibilityReduceMotion` 时不申请，画静态帧。
 - 每帧只重算「正在充电且可见」的 ring 实例，缓存键含 `phase`。
+- 注意：`chargingEffectEnabled` 不影响 scene 是否画充电效果（只影响测试强开路径），
+  实例动画靠渲染时的 `phase`；T6 不要以为传 false 就能关掉动效。
 
 - [ ] **步骤 1：写测试**（注入时钟）
   - `testClockStartsOnceForTwoChargingInstances`
