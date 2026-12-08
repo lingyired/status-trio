@@ -27,17 +27,21 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     // MARK: - Layout
 
     func setLayoutMode(_ mode: MenuBarLayoutMode) {
-        let wasAsymmetric = instance.layoutMode == .doubleLineLargeTop
-            || instance.layoutMode == .doubleLineLargeBottom
+        guard let current = instance.content.lines else { return }
+        let wasAsymmetric = current.layoutMode == .doubleLineLargeTop
+            || current.layoutMode == .doubleLineLargeBottom
         let isAsymmetric = mode == .doubleLineLargeTop
             || mode == .doubleLineLargeBottom
-        instance.layoutMode = mode
-        // 上大下小/上小下大 define a font pair for both rows. Clear any explicit
-        // per-row sizes when entering or leaving those modes so neither row keeps
-        // the previous layout's size; the renderer then uses the new defaults.
-        if wasAsymmetric || isAsymmetric {
-            instance.top?.fontSize = nil
-            instance.bottom?.fontSize = nil
+        mutateLineContent { lines in
+            lines.layoutMode = mode
+            // 上大下小/上小下大 define a font pair for both rows. Clear any
+            // explicit per-row sizes when entering or leaving those modes so
+            // neither row keeps the previous layout's size; the renderer then
+            // uses the new defaults.
+            if wasAsymmetric || isAsymmetric {
+                lines.top?.fontSize = nil
+                lines.bottom?.fontSize = nil
+            }
         }
         persist()
     }
@@ -175,8 +179,8 @@ final class MenuBarInstanceEditorModel: ObservableObject {
 
     func elements(slot: MenuBarLineSlot) -> [MenuBarElement] {
         switch slot {
-        case .top: return instance.top?.elements ?? []
-        case .bottom: return instance.bottom?.elements ?? []
+        case .top: return lineContent.top?.elements ?? []
+        case .bottom: return lineContent.bottom?.elements ?? []
         }
     }
 
@@ -201,7 +205,7 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     }
 
     func setLeadingIcon(_ icon: MenuBarIconSpec?) {
-        instance.leadingIcon = icon
+        mutateLineContent { $0.leadingIcon = icon }
         persist()
     }
 
@@ -218,13 +222,15 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     }
 
     func setMinimumWidth(_ width: Double) {
-        instance.minimumWidth = width <= 0 ? nil : min(400, max(20, width))
+        mutateLineContent { $0.minimumWidth = width <= 0 ? nil : min(400, max(20, width)) }
         persist()
     }
 
     func setPadding(inner: Double, outer: Double) {
-        instance.innerPadding = min(24, max(0, inner))
-        instance.outerMargin = min(24, max(0, outer))
+        mutateLineContent { lines in
+            lines.innerPadding = min(24, max(0, inner))
+            lines.outerMargin = min(24, max(0, outer))
+        }
         persist()
     }
 
@@ -290,16 +296,31 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
+    /// The text payload being edited. The line editor only hosts text
+    /// instances; a ring instance reads as the empty default so nothing is
+    /// fabricated, and `mutateLineContent` leaves it untouched.
+    var lineContent: MenuBarLineContent {
+        instance.content.lines ?? MenuBarLineContent()
+    }
+
+    private func mutateLineContent(_ body: (inout MenuBarLineContent) -> Void) {
+        guard var lines = instance.content.lines else { return }
+        body(&lines)
+        instance.content = .lines(lines)
+    }
+
     private func mutateLine(_ slot: MenuBarLineSlot, persist shouldPersist: Bool = true, _ body: (inout MenuBarLine) -> Void) {
-        switch slot {
-        case .top:
-            var line = instance.top ?? MenuBarLine()
-            body(&line)
-            instance.top = line
-        case .bottom:
-            var line = instance.bottom ?? MenuBarLine()
-            body(&line)
-            instance.bottom = line
+        mutateLineContent { lines in
+            switch slot {
+            case .top:
+                var line = lines.top ?? MenuBarLine()
+                body(&line)
+                lines.top = line
+            case .bottom:
+                var line = lines.bottom ?? MenuBarLine()
+                body(&line)
+                lines.bottom = line
+            }
         }
         if shouldPersist { persist() }
     }

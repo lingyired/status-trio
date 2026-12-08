@@ -71,7 +71,10 @@ final class MenuBarInstancePresetSeederTests: XCTestCase {
         for (preset, width) in legacy {
             var instance = preset.makeInstance()
             instance.presetID = preset.rawValue
-            instance.minimumWidth = width
+            if case .lines(var lines) = instance.content {
+                lines.minimumWidth = width
+                instance.content = .lines(lines)
+            }
             config.instances.append(instance)
         }
         store.menuBarInstances = config
@@ -81,10 +84,10 @@ final class MenuBarInstancePresetSeederTests: XCTestCase {
         let byPreset = Dictionary(uniqueKeysWithValues: store.menuBarInstances.instances.compactMap {
             instance in instance.presetID.map { ($0, instance) }
         })
-        XCTAssertEqual(byPreset[MenuBarPreset.network.rawValue]?.minimumWidth, 56)
-        XCTAssertEqual(byPreset[MenuBarPreset.cpuTemperature.rawValue]?.minimumWidth, 54)
-        XCTAssertEqual(byPreset[MenuBarPreset.gpuTemperature.rawValue]?.minimumWidth, 54)
-        XCTAssertEqual(byPreset[MenuBarPreset.power.rawValue]?.minimumWidth, 45)
+        XCTAssertEqual(byPreset[MenuBarPreset.network.rawValue]?.content.lines?.minimumWidth, 56)
+        XCTAssertEqual(byPreset[MenuBarPreset.cpuTemperature.rawValue]?.content.lines?.minimumWidth, 54)
+        XCTAssertEqual(byPreset[MenuBarPreset.gpuTemperature.rawValue]?.content.lines?.minimumWidth, 54)
+        XCTAssertEqual(byPreset[MenuBarPreset.power.rawValue]?.content.lines?.minimumWidth, 45)
         XCTAssertEqual(store.menuBarInstances.schemaVersion, 3)
     }
 
@@ -93,7 +96,10 @@ final class MenuBarInstancePresetSeederTests: XCTestCase {
         let localization = makeLocalization()
         var network = MenuBarPreset.network.makeInstance()
         network.presetID = MenuBarPreset.network.rawValue
-        network.minimumWidth = 60
+        if case .lines(var lines) = network.content {
+            lines.minimumWidth = 60
+            network.content = .lines(lines)
+        }
         store.menuBarInstances = MenuBarInstancesConfiguration(
             schemaVersion: 2,
             instances: [network]
@@ -104,7 +110,7 @@ final class MenuBarInstancePresetSeederTests: XCTestCase {
         let migrated = store.menuBarInstances.instances.first {
             $0.presetID == MenuBarPreset.network.rawValue
         }
-        XCTAssertEqual(migrated?.minimumWidth, 60)
+        XCTAssertEqual(migrated?.content.lines?.minimumWidth, 60)
     }
 
     func testDoesNotExceedTheInstanceLimit() {

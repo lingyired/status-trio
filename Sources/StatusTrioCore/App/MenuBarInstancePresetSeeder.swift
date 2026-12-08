@@ -61,9 +61,11 @@ enum MenuBarInstancePresetSeeder {
             guard let raw = config.instances[index].presetID,
                   let preset = MenuBarPreset(rawValue: raw),
                   let legacy = legacyWidths[preset],
-                  config.instances[index].minimumWidth == legacy,
-                  let current = preset.makeInstance().minimumWidth else { continue }
-            config.instances[index].minimumWidth = current
+                  case .lines(var lines) = config.instances[index].content,
+                  let current = preset.makeInstance().content.lines?.minimumWidth,
+                  lines.minimumWidth == legacy else { continue }
+            lines.minimumWidth = current
+            config.instances[index].content = .lines(lines)
         }
         config.schemaVersion = max(config.schemaVersion, widthMigrationVersion)
         return true

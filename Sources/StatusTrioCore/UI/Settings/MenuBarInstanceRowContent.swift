@@ -71,13 +71,17 @@ enum MenuBarInstanceRowSummary {
         for instance: MenuBarInstance,
         localization: Localization
     ) -> String {
+        // Line instances only for now; the ring row summary arrives with the
+        // ring editor. An absent payload reads as the empty default so the row
+        // never shows a fabricated count.
+        let lines = instance.content.lines
         let layout = localization.string(
-            instance.layoutMode == .singleLine
+            lines?.layoutMode == .singleLine
                 ? .menuBarEditorSingleLine
                 : .menuBarEditorDoubleLine
         )
-        let count = (instance.top?.elements.count ?? 0)
-            + (instance.bottom?.elements.count ?? 0)
+        let count = (lines?.top?.elements.count ?? 0)
+            + (lines?.bottom?.elements.count ?? 0)
         return "\(layout) · \(count) \(localization.string(.menuBarEditorItems))"
     }
 }

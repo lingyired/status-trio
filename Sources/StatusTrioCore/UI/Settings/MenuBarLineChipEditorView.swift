@@ -71,7 +71,8 @@ struct MenuBarRowCanvasView: View {
 
     private var elements: [MenuBarElement] { model.elements(slot: slot) }
     private var line: MenuBarLine? {
-        slot == .top ? model.instance.top : model.instance.bottom
+        let lines = model.instance.content.lines
+        return slot == .top ? lines?.top : lines?.bottom
     }
 
     private func L(_ key: LocalizationKey) -> String { localization.string(key) }
@@ -852,7 +853,7 @@ struct MenuBarElementPalette: View {
 
     private func L(_ key: LocalizationKey) -> String { localization.string(key) }
 
-    private var isDoubleLine: Bool { model.instance.layoutMode.isDoubleLine }
+    private var isDoubleLine: Bool { model.instance.content.lines?.layoutMode.isDoubleLine ?? false }
     private var targetSlot: MenuBarLineSlot { isDoubleLine ? selectedSlot : .top }
 
     var body: some View {

@@ -15,6 +15,9 @@ final class MenuBarElementDragTests: XCTestCase {
 
     private func contents(_ line: MenuBarLine?) -> [MenuBarElementContent] { line?.elements.map(\.content) ?? [] }
 
+    private func top(_ instance: MenuBarInstance) -> MenuBarLine? { instance.content.lines?.top }
+    private func bottom(_ instance: MenuBarInstance) -> MenuBarLine? { instance.content.lines?.bottom }
+
     func testPaletteInsertCreatesNewElement() {
         var inst = instance()
         let payload = MenuBarElementDragPayload(source: .palette(.metric(.memoryUsage)))
@@ -24,12 +27,12 @@ final class MenuBarElementDragTests: XCTestCase {
             target: .line(instanceID: inst.id, slot: .top, index: 1)
         )
         XCTAssertTrue(changed)
-        XCTAssertEqual(contents(inst.top), [.text("A"), .metric(.memoryUsage), .metric(.cpuUsage)])
+        XCTAssertEqual(contents(top(inst)), [.text("A"), .metric(.memoryUsage), .metric(.cpuUsage)])
     }
 
     func testMoveWithinLineReorders() {
         var inst = instance()
-        let id = inst.top!.elements[1].id
+        let id = top(inst)!.elements[1].id
         let payload = MenuBarElementDragPayload(source: .placed(instanceID: inst.id, slot: .top, elementID: id))
         let changed = MenuBarElementMutations.apply(
             payload: payload,
@@ -37,12 +40,12 @@ final class MenuBarElementDragTests: XCTestCase {
             target: .line(instanceID: inst.id, slot: .top, index: 0)
         )
         XCTAssertTrue(changed)
-        XCTAssertEqual(contents(inst.top), [.metric(.cpuUsage), .text("A")])
+        XCTAssertEqual(contents(top(inst)), [.metric(.cpuUsage), .text("A")])
     }
 
     func testSamePositionIsNoOp() {
         var inst = instance()
-        let id = inst.top!.elements[0].id
+        let id = top(inst)!.elements[0].id
         let payload = MenuBarElementDragPayload(source: .placed(instanceID: inst.id, slot: .top, elementID: id))
         XCTAssertFalse(MenuBarElementMutations.apply(payload: payload, to: &inst, target: .line(instanceID: inst.id, slot: .top, index: 0)))
         XCTAssertFalse(MenuBarElementMutations.apply(payload: payload, to: &inst, target: .line(instanceID: inst.id, slot: .top, index: 1)))
@@ -50,7 +53,7 @@ final class MenuBarElementDragTests: XCTestCase {
 
     func testCrossRowMove() {
         var inst = instance()
-        let id = inst.top!.elements[1].id
+        let id = top(inst)!.elements[1].id
         let payload = MenuBarElementDragPayload(source: .placed(instanceID: inst.id, slot: .top, elementID: id))
         let changed = MenuBarElementMutations.apply(
             payload: payload,
@@ -58,8 +61,8 @@ final class MenuBarElementDragTests: XCTestCase {
             target: .line(instanceID: inst.id, slot: .bottom, index: 0)
         )
         XCTAssertTrue(changed)
-        XCTAssertEqual(contents(inst.top), [.text("A")])
-        XCTAssertEqual(contents(inst.bottom), [.metric(.cpuUsage), .metric(.gpuUsage)])
+        XCTAssertEqual(contents(top(inst)), [.text("A")])
+        XCTAssertEqual(contents(bottom(inst)), [.metric(.cpuUsage), .metric(.gpuUsage)])
     }
 
     func testSingleLineRejectsBottomDrop() {
@@ -80,7 +83,7 @@ final class MenuBarElementDragTests: XCTestCase {
 
     func testWrongInstanceRejected() {
         var inst = instance()
-        let payload = MenuBarElementDragPayload(source: .placed(instanceID: UUID(), slot: .top, elementID: inst.top!.elements[0].id))
+        let payload = MenuBarElementDragPayload(source: .placed(instanceID: UUID(), slot: .top, elementID: top(inst)!.elements[0].id))
         XCTAssertFalse(MenuBarElementMutations.apply(
             payload: payload, to: &inst, target: .line(instanceID: inst.id, slot: .top, index: 0)
         ))

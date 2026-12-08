@@ -68,7 +68,7 @@ struct MenuBarInstanceEditorView: View {
 
     private var layoutBinding: Binding<MenuBarLayoutMode> {
         Binding(
-            get: { model.instance.layoutMode },
+            get: { model.lineContent.layoutMode },
             set: { mode in
                 model.setLayoutMode(mode)
                 if mode == .singleLine {
@@ -121,7 +121,7 @@ struct MenuBarInstanceEditorView: View {
                 selectedElementID: $selectedElementID
             )
 
-            if model.instance.layoutMode.isDoubleLine {
+            if model.lineContent.layoutMode.isDoubleLine {
                 SettingsDivider()
                 MenuBarRowCanvasView(
                     model: model,
@@ -173,7 +173,7 @@ struct MenuBarInstanceEditorView: View {
     /// settings rows still use the system accent.
     private var rowStyleGroup: some View {
         SettingsGroup(L(.menuBarEditorRowStyle)) {
-            if model.instance.layoutMode.isDoubleLine {
+            if model.lineContent.layoutMode.isDoubleLine {
                 SettingsRow("rectangle.split.2x1", tint: .indigo, title: L(.menuBarEditorApplyTo)) {
                     Picker("", selection: Binding(
                         get: { selectedSlot },
@@ -263,13 +263,13 @@ struct MenuBarInstanceEditorView: View {
     }
 
     private var fontSizeValue: Double {
-        currentLine?.fontSize ?? model.instance.layoutMode.defaultFontSize(isTopRow: selectedSlot == .top)
+        currentLine?.fontSize ?? model.lineContent.layoutMode.defaultFontSize(isTopRow: selectedSlot == .top)
     }
 
     private var currentLine: MenuBarLine? {
         switch selectedSlot {
-        case .top: return model.instance.top
-        case .bottom: return model.instance.bottom
+        case .top: return model.lineContent.top
+        case .bottom: return model.lineContent.bottom
         }
     }
 
@@ -282,11 +282,11 @@ struct MenuBarInstanceEditorView: View {
                 tint: .green,
                 title: L(.menuBarEditorInnerPadding),
                 value: Binding(
-                    get: { model.instance.innerPadding },
-                    set: { model.setPadding(inner: $0.rounded(), outer: model.instance.outerMargin) }
+                    get: { model.lineContent.innerPadding },
+                    set: { model.setPadding(inner: $0.rounded(), outer: model.lineContent.outerMargin) }
                 ),
                 range: 0...24,
-                display: "\(Int(model.instance.innerPadding))"
+                display: "\(Int(model.lineContent.innerPadding))"
             )
 
             SettingsDivider()
@@ -296,11 +296,11 @@ struct MenuBarInstanceEditorView: View {
                 tint: .brown,
                 title: L(.menuBarEditorMinimumWidth),
                 value: Binding(
-                    get: { model.instance.minimumWidth ?? 0 },
+                    get: { model.lineContent.minimumWidth ?? 0 },
                     set: { model.setMinimumWidth(($0 / 2).rounded() * 2) }
                 ),
                 range: 0...400,
-                display: "\(Int(model.instance.minimumWidth ?? 0))"
+                display: "\(Int(model.lineContent.minimumWidth ?? 0))"
             )
 
             SettingsHintRow(

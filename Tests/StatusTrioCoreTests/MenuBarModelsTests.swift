@@ -18,18 +18,19 @@ final class MenuBarModelsTests: XCTestCase {
         let data = try JSONEncoder().encode(config)
         let decoded = try JSONDecoder().decode(MenuBarInstancesConfiguration.self, from: data)
         XCTAssertEqual(decoded, config)
-        XCTAssertEqual(decoded.instances[0].layoutMode, .doubleLine)
+        XCTAssertEqual(decoded.instances[0].content.lines?.layoutMode, .doubleLine)
     }
 
     func testDefaultsForNewInstance() {
         let instance = MenuBarInstance.default()
-        XCTAssertEqual(instance.layoutMode, .doubleLine)
-        XCTAssertEqual(instance.innerPadding, 0)
-        XCTAssertEqual(instance.outerMargin, 4)
+        let lines = instance.content.lines
+        XCTAssertEqual(lines?.layoutMode, .doubleLine)
+        XCTAssertEqual(lines?.innerPadding, 0)
+        XCTAssertEqual(lines?.outerMargin, 4)
         XCTAssertEqual(instance.clickAction, .panel("summary"))
         XCTAssertEqual(instance.hoverAction, .none)
-        XCTAssertEqual(contents(instance.top), [.text("CPU "), .metric(.cpuUsage)])
-        XCTAssertNil(instance.bottom)
+        XCTAssertEqual(contents(lines?.top), [.text("CPU "), .metric(.cpuUsage)])
+        XCTAssertNil(lines?.bottom)
     }
 
     func testValidatedRejectsMoreThan20() {
@@ -44,7 +45,7 @@ final class MenuBarModelsTests: XCTestCase {
         let b = MenuBarInstance(id: id, top: MenuBarLine(elements: [MenuBarElement(content: .metric(.gpuUsage))]))
         let result = MenuBarInstancesConfiguration(instances: [a, b]).validated()
         XCTAssertEqual(result.config.instances.count, 1)
-        XCTAssertEqual(contents(result.config.instances.first?.top), [.metric(.cpuUsage)])
+        XCTAssertEqual(contents(result.config.instances.first?.content.lines?.top), [.metric(.cpuUsage)])
     }
 
     func testValidatedClampsPaddingAndTextLength() {
@@ -55,9 +56,11 @@ final class MenuBarModelsTests: XCTestCase {
             outerMargin: -3
         )
         let normalized = MenuBarInstancesConfiguration(instances: [instance]).validated().config.instances[0]
-        XCTAssertEqual(normalized.innerPadding, 24)
-        XCTAssertEqual(normalized.outerMargin, 0)
-        guard case .text(let text)? = normalized.top?.elements.first?.content else { return XCTFail("expected text") }
+        XCTAssertEqual(normalized.content.lines?.innerPadding, 24)
+        XCTAssertEqual(normalized.content.lines?.outerMargin, 0)
+        guard case .text(let text)? = normalized.content.lines?.top?.elements.first?.content else {
+            return XCTFail("expected text")
+        }
         XCTAssertEqual(text.count, 64)
     }
 
@@ -66,15 +69,28 @@ final class MenuBarModelsTests: XCTestCase {
         let json = String(decoding: try JSONEncoder().encode(config), as: UTF8.self)
             .replacingOccurrences(of: "\"cpuUsage\"", with: "\"bogusMetric\"")
         let decoded = try JSONDecoder().decode(MenuBarInstancesConfiguration.self, from: Data(json.utf8))
-        XCTAssertEqual(contents(decoded.instances[0].top), [.text("CPU ")])
+        XCTAssertEqual(contents(decoded.instances[0].content.lines?.top), [.text("CPU ")])
     }
 
     func testMinimumWidthValidation() {
-        var instance = MenuBarInstance.default()
-        instance.minimumWidth = 10
-        XCTAssertEqual(MenuBarInstancesConfiguration(instances: [instance]).validated().config.instances[0].minimumWidth, 20)
-        instance.minimumWidth = 999
-        XCTAssertEqual(MenuBarInstancesConfiguration(instances: [instance]).validated().config.instances[0].minimumWidth, 400)
+        let narrow = MenuBarInstance(
+            top: MenuBarLine(elements: [MenuBarElement(content: .text("x"))]),
+            minimumWidth: 10
+        )
+        XCTAssertEqual(
+            MenuBarInstancesConfiguration(instances: [narrow]).validated()
+                .config.instances[0].content.lines?.minimumWidth,
+            20
+        )
+        let wide = MenuBarInstance(
+            top: MenuBarLine(elements: [MenuBarElement(content: .text("x"))]),
+            minimumWidth: 999
+        )
+        XCTAssertEqual(
+            MenuBarInstancesConfiguration(instances: [wide]).validated()
+                .config.instances[0].content.lines?.minimumWidth,
+            400
+        )
     }
 
     func testEmptyInstanceIsDisabledByValidation() {
@@ -90,9 +106,10 @@ final class MenuBarModelsTests: XCTestCase {
         """
         let decoded = try JSONDecoder().decode(MenuBarInstancesConfiguration.self, from: Data(legacy.utf8))
         let instance = decoded.instances[0]
-        XCTAssertEqual(instance.layoutMode, .singleLine)
-        XCTAssertEqual(contents(instance.top), [.text("CPU "), .metric(.cpuUsage)])
-        XCTAssertFalse(instance.top?.elements[0].id == instance.top?.elements[1].id)
+        XCTAssertEqual(instance.content.lines?.layoutMode, .singleLine)
+        let top = instance.content.lines?.top
+        XCTAssertEqual(contents(top), [.text("CPU "), .metric(.cpuUsage)])
+        XCTAssertFalse(top?.elements[0].id == top?.elements[1].id)
     }
 
     func testSingleLineKeepsBottomContentButDoesNotRenderIt() {
@@ -103,6 +120,6 @@ final class MenuBarModelsTests: XCTestCase {
         )
         XCTAssertEqual(instance.renderedLines.count, 1)
         XCTAssertEqual(instance.allMetrics, [.cpuUsage])
-        XCTAssertNotNil(instance.bottom)
+        XCTAssertNotNil(instance.content.lines?.bottom)
     }
 }

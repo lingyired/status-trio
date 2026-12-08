@@ -18,7 +18,7 @@ final class MenuBarInstancesListModelTests: XCTestCase {
     }
 
     private func contents(_ instance: MenuBarInstance) -> [MenuBarElementContent] {
-        instance.top?.elements.map(\.content) ?? []
+        instance.content.lines?.top?.elements.map(\.content) ?? []
     }
 
     private func ordinary(_ preset: MenuBarPreset) -> MenuBarInstance {
@@ -29,7 +29,7 @@ final class MenuBarInstancesListModelTests: XCTestCase {
         XCTAssertEqual(MenuBarPreset.allCases.count, 9)
         for preset in MenuBarPreset.allCases {
             let instance = preset.makeInstance()
-            XCTAssertNotNil(instance.top)
+            XCTAssertNotNil(instance.content.lines?.top)
             XCTAssertFalse(instance.name.isEmpty)
         }
     }
@@ -95,7 +95,10 @@ final class MenuBarInstancesListModelTests: XCTestCase {
         var builtIn = MenuBarPreset.cpu.makeBuiltIn(localization: localization)
         builtIn.isEnabled = false
         builtIn.nameOverride = "My CPU"
-        builtIn.top = MenuBarLine(elements: [MenuBarElement(content: .text("changed"))])
+        if case .lines(var lines) = builtIn.content {
+            lines.top = MenuBarLine(elements: [MenuBarElement(content: .text("changed"))])
+            builtIn.content = .lines(lines)
+        }
         store.updateMenuBarInstance(builtIn)
 
         let restored = model.restorePreset(id: builtIn.id, localization: localization)
@@ -104,7 +107,7 @@ final class MenuBarInstancesListModelTests: XCTestCase {
         XCTAssertEqual(restored?.nameOverride, nil)
         XCTAssertEqual(restored?.presetID, MenuBarPreset.cpu.rawValue)
         XCTAssertEqual(restored?.name, localization.string(.menuBarPresetCPU))
-        XCTAssertEqual(restored?.top?.elements.map(\.content), [.text("CPU ")])
+        XCTAssertEqual(restored?.content.lines?.top?.elements.map(\.content), [.text("CPU ")])
     }
 
     func testRestoreDefaultNameClearsOnlyOverride() {

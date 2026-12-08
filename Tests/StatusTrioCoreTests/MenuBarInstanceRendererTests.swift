@@ -206,7 +206,10 @@ final class MenuBarInstanceRendererTests: XCTestCase {
 
     func testMinimumWidthWidensMeasurement() {
         var instance = MenuBarInstance(top: MenuBarLine(segments: [.text("CPU")]))
-        instance.minimumWidth = 220
+        if case .lines(var lines) = instance.content {
+            lines.minimumWidth = 220
+            instance.content = .lines(lines)
+        }
         let measurement = MenuBarInstanceRenderer.measure(
             MenuBarRenderInput(instance: instance, readings: [:]),
             appearance: appearance
@@ -218,7 +221,10 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         var instance = MenuBarInstance(
             top: MenuBarLine(segments: [.text(String(repeating: "8", count: 80))])
         )
-        instance.minimumWidth = 220
+        if case .lines(var lines) = instance.content {
+            lines.minimumWidth = 220
+            instance.content = .lines(lines)
+        }
         let measurement = MenuBarInstanceRenderer.measure(
             MenuBarRenderInput(instance: instance, readings: [:]),
             appearance: appearance

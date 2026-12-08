@@ -79,7 +79,10 @@ final class IconGuideSetupTests: XCTestCase {
         // off -> on round trip.
         instance.isEnabled = true
         instance.nameOverride = "Desk network"
-        instance.minimumWidth = 88
+        if case .lines(var lines) = instance.content {
+            lines.minimumWidth = 88
+            instance.content = .lines(lines)
+        }
         settings.updateMenuBarInstance(instance)
 
         IconGuideSetupActions.setMenuBarPreset(
@@ -94,7 +97,7 @@ final class IconGuideSetupTests: XCTestCase {
         )
         XCTAssertFalse(disabled.isEnabled)
         XCTAssertEqual(disabled.nameOverride, "Desk network")
-        XCTAssertEqual(disabled.minimumWidth, 88)
+        XCTAssertEqual(disabled.content.lines?.minimumWidth, 88)
         XCTAssertEqual(disabled.id, instance.id)
 
         IconGuideSetupActions.setMenuBarPreset(

@@ -20,7 +20,8 @@ struct MenuBarElementInspectorView: View {
     }
 
     private var line: MenuBarLine? {
-        slot == .top ? model.instance.top : model.instance.bottom
+        let lines = model.instance.content.lines
+        return slot == .top ? lines?.top : lines?.bottom
     }
 
     private var elements: [MenuBarElement] { model.elements(slot: slot) }

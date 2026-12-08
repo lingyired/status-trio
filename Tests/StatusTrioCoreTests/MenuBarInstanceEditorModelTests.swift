@@ -12,8 +12,7 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
 
     private func makeModel() -> (MenuBarInstanceEditorModel, SettingsStore) {
         let store = scratchStore()
-        var instance = MenuBarInstance(name: "t")
-        instance.top = MenuBarLine(elements: [])
+        let instance = MenuBarInstance(name: "t", top: MenuBarLine(elements: []))
         store.updateMenuBarInstance(instance)
         return (MenuBarInstanceEditorModel(instance: instance, store: store), store)
     }
@@ -69,7 +68,7 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         model.setElementFontFamily("monospaced", elementID: metricID, slot: .top)
         model.setElementFontFamily("serif", elementID: textID, slot: .top)
 
-        let saved = store.menuBarInstances.instances.first?.top?.elements
+        let saved = store.menuBarInstances.instances.first?.content.lines?.top?.elements
         XCTAssertEqual(saved?.first(where: { $0.id == metricID })?.fontFamily, "monospaced")
         XCTAssertEqual(saved?.first(where: { $0.id == textID })?.fontFamily, "serif")
 
@@ -110,18 +109,18 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
     func testSetFontSizeAndResetToAutomatic() {
         let (model, _) = makeModel()
         model.setFontSize(14, slot: .top)
-        XCTAssertEqual(model.instance.top?.fontSize, 14)
-        XCTAssertNil(model.instance.bottom?.fontSize)
+        XCTAssertEqual(model.lineContent.top?.fontSize, 14)
+        XCTAssertNil(model.lineContent.bottom?.fontSize)
         model.setFontSize(nil, slot: .top)
-        XCTAssertNil(model.instance.top?.fontSize)
+        XCTAssertNil(model.lineContent.top?.fontSize)
     }
 
     func testSetLeadingIconOnOneRowOnly() {
         let (model, _) = makeModel()
         let icon = MenuBarIconSpec(source: .sfSymbol("arrow.up"))
         model.setLeadingIcon(icon, slot: .top)
-        XCTAssertEqual(model.instance.top?.leadingIcon, icon)
-        XCTAssertNil(model.instance.bottom?.leadingIcon)
+        XCTAssertEqual(model.lineContent.top?.leadingIcon, icon)
+        XCTAssertNil(model.lineContent.bottom?.leadingIcon)
     }
 
     func testEditorKeepsVisibilityChangedFromTheList() {
@@ -144,14 +143,14 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
     func testEditWritesStore() {
         let (model, store) = makeModel()
         model.addTextElement("X", slot: .top)
-        XCTAssertEqual(store.menuBarInstances.instances.first?.top?.elements.map(\.content), [.text("X")])
+        XCTAssertEqual(store.menuBarInstances.instances.first?.content.lines?.top?.elements.map(\.content), [.text("X")])
     }
 
     func testPaddingClamped() {
         let (model, _) = makeModel()
         model.setPadding(inner: 99, outer: -5)
-        XCTAssertEqual(model.instance.innerPadding, 24)
-        XCTAssertEqual(model.instance.outerMargin, 0)
+        XCTAssertEqual(model.lineContent.innerPadding, 24)
+        XCTAssertEqual(model.lineContent.outerMargin, 0)
     }
 
     func testAsymmetricLayoutSwitchResetsBothRowFonts() {
@@ -162,14 +161,14 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         model.setFontSize(14, slot: .bottom)
 
         model.setLayoutMode(.doubleLineLargeTop)
-        XCTAssertNil(model.instance.top?.fontSize)
-        XCTAssertNil(model.instance.bottom?.fontSize)
+        XCTAssertNil(model.lineContent.top?.fontSize)
+        XCTAssertNil(model.lineContent.bottom?.fontSize)
 
         model.setFontSize(15, slot: .top)
         model.setFontSize(14, slot: .bottom)
         model.setLayoutMode(.doubleLineLargeBottom)
-        XCTAssertNil(model.instance.top?.fontSize)
-        XCTAssertNil(model.instance.bottom?.fontSize)
+        XCTAssertNil(model.lineContent.top?.fontSize)
+        XCTAssertNil(model.lineContent.bottom?.fontSize)
     }
 
     func testLayoutModeSwitchKeepsBottom() {
@@ -177,7 +176,7 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         model.addMetricElement(.gpuUsage, slot: .bottom)
         model.setLayoutMode(.doubleLine)
         model.setLayoutMode(.singleLine)
-        XCTAssertNotNil(model.instance.bottom)
+        XCTAssertNotNil(model.lineContent.bottom)
         XCTAssertEqual(contents(model, .bottom), [.metric(.gpuUsage)])
     }
 }

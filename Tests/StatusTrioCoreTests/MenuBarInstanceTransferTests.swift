@@ -22,6 +22,8 @@ final class MenuBarInstanceTransferTests: XCTestCase {
         return instance
     }
 
+    private func top(_ instance: MenuBarInstance) -> MenuBarLine? { instance.content.lines?.top }
+
     func testRoundTripPreservesInstance() throws {
         let original = makeInstance()
         let data = try MenuBarInstanceTransfer.encode(original)
@@ -29,27 +31,26 @@ final class MenuBarInstanceTransferTests: XCTestCase {
 
         XCTAssertEqual(decoded.id, original.id)
         XCTAssertEqual(decoded.name, original.name)
-        XCTAssertEqual(decoded.layoutMode, original.layoutMode)
+        XCTAssertEqual(decoded.content.lines?.layoutMode, original.content.lines?.layoutMode)
         XCTAssertEqual(decoded.isEnabled, original.isEnabled)
-        XCTAssertEqual(decoded.innerPadding, original.innerPadding)
-        XCTAssertEqual(decoded.minimumWidth, original.minimumWidth)
-        XCTAssertEqual(decoded.top?.leadingIcon, original.top?.leadingIcon)
-        XCTAssertEqual(decoded.top?.leadingIconSize, 14)
-        XCTAssertEqual(decoded.top?.leadingIconColor, original.top?.leadingIconColor)
-        XCTAssertEqual(decoded.top?.color, original.top?.color)
-        XCTAssertEqual(decoded.top?.alignment, .trailing)
+        XCTAssertEqual(decoded.content.lines?.innerPadding, original.content.lines?.innerPadding)
+        XCTAssertEqual(decoded.content.lines?.minimumWidth, original.content.lines?.minimumWidth)
+        XCTAssertEqual(top(decoded)?.leadingIcon, top(original)?.leadingIcon)
+        XCTAssertEqual(top(decoded)?.leadingIconSize, 14)
+        XCTAssertEqual(top(decoded)?.leadingIconColor, top(original)?.leadingIconColor)
+        XCTAssertEqual(top(decoded)?.color, top(original)?.color)
+        XCTAssertEqual(top(decoded)?.alignment, .trailing)
     }
 
     func testElementColorRoundTrips() throws {
-        var instance = MenuBarInstance(name: "Colored")
-        instance.top = MenuBarLine(elements: [
+        let instance = MenuBarInstance(name: "Colored", top: MenuBarLine(elements: [
             MenuBarElement(content: .metric(.cpuUsage),
                            color: .fixed(ColorValue(red: 0.2, green: 0.4, blue: 0.9)))
-        ])
+        ]))
         let decoded = try MenuBarInstanceTransfer.decode(
             MenuBarInstanceTransfer.encode(instance)
         )
-        XCTAssertEqual(decoded.top?.elements.first?.color,
+        XCTAssertEqual(top(decoded)?.elements.first?.color,
                        .fixed(ColorValue(red: 0.2, green: 0.4, blue: 0.9)))
     }
 
@@ -95,7 +96,7 @@ final class MenuBarInstanceTransferTests: XCTestCase {
         let data = try JSONEncoder().encode(original)
         let decoded = try MenuBarInstanceTransfer.decode(data)
         XCTAssertEqual(decoded.name, "CPU")
-        XCTAssertEqual(decoded.top?.elements, original.top?.elements)
+        XCTAssertEqual(top(decoded)?.elements, top(original)?.elements)
     }
 
     func testRejectsMalformedData() {

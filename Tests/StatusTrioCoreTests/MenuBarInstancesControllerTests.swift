@@ -151,8 +151,11 @@ final class MenuBarInstancesControllerTests: XCTestCase {
             purgeAutosaveState: { purged.append($0) }
         )
         var a = instance(.cpuUsage)
-        a.top = nil
-        a.bottom = nil
+        if case .lines(var lines) = a.content {
+            lines.top = nil
+            lines.bottom = nil
+            a.content = .lines(lines)
+        }
         controller.sync(MenuBarInstancesConfiguration(instances: [a]))
         // Still configured, just not displayable: the saved position must
         // survive so refilling the lines restores the item where it was.

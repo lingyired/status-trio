@@ -66,8 +66,20 @@ enum MenuBarInstanceRenderer {
 
     static func measure(_ input: MenuBarRenderInput, appearance: NSAppearance) -> MenuBarInstanceMeasurement {
         let instance = input.instance
-        let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
-        let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
+        guard let lineContent = instance.content.lines else {
+            // This renderer draws `.lines` instances only; a ring instance is
+            // measured by its own renderer. Measuring it as empty keeps the
+            // text path inert instead of crashing on a ring payload.
+            return MenuBarInstanceMeasurement(
+                lineWidths: [],
+                contentWidth: 0,
+                totalWidth: 0,
+                lineHeights: [],
+                totalHeight: 0
+            )
+        }
+        let twoLine = lineContent.layoutMode.isDoubleLine && lineContent.top != nil && lineContent.bottom != nil
+        let lines: [MenuBarLine?] = twoLine ? [lineContent.top, lineContent.bottom] : [lineContent.top, nil]
         var lineWidths: [Double] = []
         var lineHeights: [Double] = []
 
@@ -87,7 +99,7 @@ enum MenuBarInstanceRenderer {
                 lineHeights.append(0)
                 continue
             }
-            let defaultSize = instance.layoutMode.defaultFontSize(isTopRow: index == 0)
+            let defaultSize = lineContent.layoutMode.defaultFontSize(isTopRow: index == 0)
             let style = style(for: line, baseSize: CGFloat(defaultSize))
             let fonts = elementFonts(line: line, style: style, input: input)
             let iconHeight = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
@@ -105,8 +117,8 @@ enum MenuBarInstanceRenderer {
         // only widened the item asymmetrically instead of separating it from
         // neighbouring status items. Keep the stored field for compatibility,
         // but do not let it inflate the measured width.
-        let naturalWidth = contentWidth + CGFloat(instance.innerPadding * 2)
-        let minimumWidth = instance.minimumWidth.map { CGFloat($0) } ?? 0
+        let naturalWidth = contentWidth + CGFloat(lineContent.innerPadding * 2)
+        let minimumWidth = lineContent.minimumWidth.map { CGFloat($0) } ?? 0
         // A configured width is a lower bound: longer readings grow the item
         // instead of being clipped.
         let totalWidth = max(naturalWidth, minimumWidth)
@@ -277,8 +289,9 @@ enum MenuBarInstanceRenderer {
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0 else { return nil }
         let instance = input.instance
-        let twoLine = instance.layoutMode.isDoubleLine && instance.top != nil && instance.bottom != nil
-        let lines: [MenuBarLine?] = twoLine ? [instance.top, instance.bottom] : [instance.top, nil]
+        guard let lineContent = instance.content.lines else { return nil }
+        let twoLine = lineContent.layoutMode.isDoubleLine && lineContent.top != nil && lineContent.bottom != nil
+        let lines: [MenuBarLine?] = twoLine ? [lineContent.top, lineContent.bottom] : [lineContent.top, nil]
 
         let image = NSImage(size: size)
         image.lockFocusFlipped(false)
@@ -288,14 +301,14 @@ enum MenuBarInstanceRenderer {
             guard let context = NSGraphicsContext.current else { return }
             context.imageInterpolation = .high
             let columnWidth = leadingColumnWidth(for: lines)
-            let inner = CGFloat(instance.innerPadding)
+            let inner = CGFloat(lineContent.innerPadding)
             let contentWidth = size.width - inner * 2 - columnWidth
             var y = size.height
             for (index, line) in lines.enumerated() {
                 guard let line else { continue }
                 if line.isEmpty && line.leadingIcon == nil { continue }
                 guard lineHasVisibleContent(line, readings: input.readings) else { continue }
-                let defaultSize = instance.layoutMode.defaultFontSize(isTopRow: index == 0)
+                let defaultSize = lineContent.layoutMode.defaultFontSize(isTopRow: index == 0)
                 let style = style(for: line, baseSize: CGFloat(defaultSize))
                 let fonts = elementFonts(line: line, style: style, input: input)
                 let iconSize = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
