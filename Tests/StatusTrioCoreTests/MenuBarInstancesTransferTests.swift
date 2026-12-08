@@ -45,4 +45,89 @@ final class MenuBarInstancesTransferTests: XCTestCase {
         let prepared = SettingsPreferenceCatalog.prepare(["menuBarInstances": .string("not json")])
         XCTAssertFalse(prepared.warnings.isEmpty)
     }
+
+    // MARK: - Ring instances
+
+    private static let now = Date(timeIntervalSince1970: 1_790_000_000)
+
+    private static var liveFixture: IconInstanceLiveInputs {
+        IconInstanceLiveInputs(
+            snapshot: StatusSnapshot(
+                battery: BatteryStatus(
+                    rawPercentage: 68,
+                    isPresent: true,
+                    isCharging: false,
+                    isLowPowerMode: false,
+                    isConnectedToPower: false
+                ),
+                wifi: WiFiStatus(state: .connected, rssi: -52),
+                connection: .wifi,
+                volume: VolumeStatus(scalar: 0.51, isMuted: false, deviceName: "Output")
+            ),
+            bluetoothDevices: [],
+            batteryLevels: [:],
+            batteryLevelsUpdatedAt: nil,
+            hardwareSnapshot: .empty
+        )
+    }
+
+    /// A ring instance needs no new `SettingsPreferenceCatalog` entry: it rides
+    /// the existing `menuBarInstances` blob. This pins both halves of that
+    /// decision — the three-layer fields survive validation and import, and the
+    /// main icon's flat `outerRingContent` / `bottomIndicatorSource` stay put
+    /// while an instance that differs from them is edited and imported.
+    func testRingInstanceRoundTripKeepsFieldsAndRenders() throws {
+        let source = SettingsStore(defaults: scratchDefaults())
+        let mainRingBefore = source.outerRingContent
+        let mainFooterBefore = source.bottomIndicatorSource
+
+        var fields = IconLayerFields(settings: source)
+        fields.outerRingContent = .systemBattery
+        fields.bottomIndicatorSource = .wifi
+        fields.wifiBottomIndicatorStyle = .dots
+        let instance = MenuBarInstance(name: "Ring", content: .ring(fields))
+        source.updateMenuBarInstance(instance)
+
+        XCTAssertEqual(source.outerRingContent, mainRingBefore)
+        XCTAssertEqual(source.bottomIndicatorSource, mainFooterBefore)
+
+        let snapshot = SettingsPreferenceCatalog.snapshot(source)
+        let target = SettingsStore(defaults: scratchDefaults())
+        SettingsPreferenceCatalog.apply(snapshot, to: target)
+
+        let imported = try XCTUnwrap(target.menuBarInstances.instances.first)
+        XCTAssertEqual(imported.id, instance.id)
+        XCTAssertEqual(
+            imported.content.ring,
+            fields,
+            "every ring field must survive validation and the export/import round trip"
+        )
+        XCTAssertEqual(target.outerRingContent, mainRingBefore)
+        XCTAssertEqual(target.bottomIndicatorSource, mainFooterBefore)
+
+        let environment = IconInstanceSceneEnvironment.installed(
+            liveInputs: { Self.liveFixture },
+            registry: { BuiltinIconPlugins.makeRegistry() }
+        )
+        let scene = IconInstanceSceneBuilder.scene(
+            fields: fields,
+            store: target,
+            now: Self.now,
+            environment: environment,
+            tracker: HardwareRingStatusTracker()
+        )
+        XCTAssertNotNil(scene.outerRing, "the imported instance must keep a drawable ring")
+        XCTAssertNotNil(scene.footer, "the imported instance must keep a drawable footer")
+
+        let render = try XCTUnwrap(
+            RingIconInstanceRenderer.render(
+                scene: scene,
+                size: 18,
+                scale: 2,
+                appearance: .default,
+                phase: nil
+            )
+        )
+        XCTAssertGreaterThan(render.width, 0)
+    }
 }

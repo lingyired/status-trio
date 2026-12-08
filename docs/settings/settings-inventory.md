@@ -370,6 +370,30 @@ These keys are still read for migration/data continuity but are **not** the auth
 |---|---|---|---|---|---|
 | `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | `menubar.instances` | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). |
 
+## 图标实例 / Ring Icon Instances (2026-12-08)
+
+A ring instance is one `MenuBarInstance` whose `content` is `.ring(IconLayerFields)`
+(schema v3); text instances keep `.lines`. It adds **no preference key and no
+`SettingsPreferenceCatalog` entry of its own**: the instance and its three-layer
+payload travel inside the existing `menuBarInstances` / `menuBarInstances.v1`
+blob described above.
+
+| Surface | Owner | Notes |
+|---|---|---|
+| Outer arc, middle icon, bottom indicator | One instance (`IconLayerFields`) | Per-instance editor: ring / middle / bottom / interaction segments. |
+| `iconSize`, `ringStrokeStyle`, symbol scales, charging-effect switches, metric colours, network caps | `SettingsStore` (main icon) | Shared by every icon; the instance editor hides these rows and its persistent notice says where they live. |
+| `iconSlotBindings` and local JSON plugin sources/directories | `SettingsStore` (main icon) | Global. Used by instance scenes at render time, but only the main-icon editor may change them; the instance editor hides the slot pickers and package management. |
+| Dock icon and `appIconPlacement` | Main icon | Ring instances are menu-bar-only and never touch the Dock. |
+| `clickAction` / `hoverAction` / `rightClick` | Each instance | Stored with the instance; the ring interaction segment currently edits `clickAction` only (hover resolves through `clickAction`; `rightClick` is not wired at runtime). |
+
+Limits: at most 20 instances (shared with text instances), names are free-form,
+and a new ring starts from the current main-icon snapshot. A ring needs no
+migration: v2 data decodes as `.lines`, and a ring payload that fails to decode
+is dropped with a warning rather than crashing. `SettingsPreferenceCatalog`
+keeps its existing `menuBarInstances` entry, so export/import round-trips the
+ring payload with the rest of the blob; the main icon's flat settings are
+unchanged.
+
 ## Data collection cadence page (2026-11-29, dual cadence 2026-11-30)
 
 Settings → 采集频率 owns every cadence. The 12 collectors are declared by

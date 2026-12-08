@@ -165,8 +165,9 @@ enum MenuBarInstanceContent: Equatable, Sendable {
    由 runtime 按 `content` 选择「文字渲染器」或「圆环渲染器」，
    不再写第二套 controller。
 5. **采样需求**：`MenuBarInstanceDemandCoordinator` 支持 ring 内容 ——
-   从 `IconLayerFields` 推导 `HardwareMetricID`（硬件环槽、顶部/底部指标），
-   owner 仍为 `menuBarInstance:<uuid>`；禁用/删除只释放自己；无新增轮询。
+   从 `IconLayerFields` 推导 `HardwareMetricID`（硬件环槽、顶部/底部指标）。
+   运行时把所有可显示实例的指标合并到一个 `menuBarCenter` owner（不是每实例
+   一个 owner）；禁用/删除后并集缩小，最后一个需求消失即释放采样；无新增轮询。
 6. **Dock**：完全不读实例。主图标仍是 Dock 场景源。
 7. **充电动效**（「全量保留」的一部分）：实例与主图标共用现有的充电动画时钟 ——
    不新建时钟、不新建逐帧循环。只有「圆弧是电池 + 正在充电 + 状态项可见」的实例
@@ -214,6 +215,28 @@ enum MenuBarInstanceContent: Equatable, Sendable {
    也由运行时固定拼装，`rightClick` 字段未接运行时。这是既有能力边界，不是圆环
    实例引入的；补齐需要先接运行时字段，再在共享交互组加行。
 
+### 8.1 实现备注（T12 收尾复核，2026-12-08）
+
+- **动效预算 `maxAnimatedInstances` 默认 1**：预算只数「已启用 + 可见 + 圆弧正在
+  显示充电效果」的圆环实例，主图标不占名额，也不受这个闸门影响。默认值下只有
+  1 个充电圆环实例播相位帧；同时有 2 个及以上时，`animatedChargingInstanceIDs`
+  返回空集，实例全部停在静态帧，动效只留给主图标。这是降级路径，不是隐藏开关；
+  运行时参数可注入（测试里用 0 或 2 验证），没有新增时钟或逐帧循环。
+- **合成位图不随系统重染**：圆环实例是单张自着色合成图（`regions: .all`），不是
+  主图标那套「模板底图 + 彩色 overlay」。标签墨色在栅格化时按状态按钮的
+  `effectiveAppearance` 烧进位图，深浅外观变化由 KVO 观察重画；代价是 AppKit 对
+  模板图的 Space/选中强调重染，以及系统强调色着色，都作用不到已经烧好的标签墨色。
+  彩色圆弧、中心与底部本来就不该被重染。完全没有彩色区域的场景仍会被
+  `menuBarTemplateAdjusted` 标记为模板，交给系统正常着色；这条限制只针对混合
+  彩色位图。
+- **首帧墨色与模板墨的差异**：状态项刚创建时按钮可能还没进入菜单栏窗口，
+  `button.effectiveAppearance` 可能短暂取到 App 外观；首帧标签墨色因此可能与
+  系统随后给的模板墨不同。外观 KVO 会再画一次，差异是短暂的，不是持续错误。
+  主图标用模板层没有这个问题。
+- **交互段只接点击**：见上面第 8 条。圆环实例的交互段只暴露 `clickAction`；
+  运行时悬浮按 `clickAction` 解析，`rightClick` 字段未接运行时。这是既有边界，
+  T11 没有把它包装成「已支持」。
+
 ## 9. 设置界面（B 布局细化）
 
 - **侧边栏**：「图标与菜单栏」里的「应用图标」由 4 个子页收成 1 页（标题不变）；
@@ -228,8 +251,13 @@ enum MenuBarInstanceContent: Equatable, Sendable {
   交互分组，**当前只提供点击**（悬浮与右键的运行时限制见 §8 第 8 条，属既有边界）。
 - **全局控件在实例编辑器里不出现**：顶部标识大小、中间图标大小、描边缩放、
   充电效果开关与测试按钮都是全局的，今天长在层页面里。实例编辑器隐藏这些行，
-  并在分段控件下方放一行常驻说明「尺寸、描边缩放、充电效果对所有图标共用，
-  去『主图标』修改」，避免出现「看着只改了这个，其实改了全部」的控件。
+  并在分段控件下方放一行常驻说明「尺寸、描边、充电效果、指标颜色和插件来源对
+  所有图标共用，请到『主图标』修改」，避免出现「看着只改了这个，其实改了全部」
+  的控件。
+- **插件来源只读归属主图标**：三个槽位的 `LocalIconPluginSlotPicker` 都写全局
+  `iconSlotBindings`，本地 JSON 插件目录管理写全局目录；实例编辑器隐藏这两类行
+  （`showsSharedAppearanceControls == false`）。实例场景本身仍按全局绑定渲染，
+  所以外部插件来源确实是「所有图标共用」，只是在实例页不能改。
 - **添加**：列表底部「＋ 添加图标实例」，插入后自动选中；满 20 时按钮禁用并提示。
 - **删除**：沿用现有实例删除交互；删完选中相邻项。
 - **预览**：现有 `StatusIconPreviewCard` 扩成多条图标；选中项描边高亮；
@@ -258,6 +286,13 @@ enum MenuBarInstanceContent: Equatable, Sendable {
 
 - **导出**：实例自动随 `menuBarInstances` blob 导出；主图标扁平设置保持现状。
   新增「ring 内容」的导入校验（坏数据按 `.lines` 外的默认值丢弃并记录警告）。
+- **导出结论（T12，2026-12-08）**：`SettingsPreferenceCatalog` 不需要新增条目——
+  实例（含 ring 的三层字段）已经在现有 `menuBarInstances` 条目的 JSON blob 里，
+  导入时随该条目解码并走 `MenuBarInstancesConfiguration.validated()` 的边界检查；
+  主图标的扁平设置、目录条目与顺序都不变。往返测试
+  `MenuBarInstancesTransferTests.testRingInstanceRoundTripKeepsFieldsAndRenders`
+  同时断言三层字段相等、导入后还能生成场景与位图、主图标
+  `outerRingContent` / `bottomIndicatorSource` 不变。
 - **语义目录**：新增/补充图标实例的 feature 与字段描述。
 - **开发 profile**：打开图标实例的 feature 与父层，用于开发验收。
 - **文档**：本设计、`docs/settings/settings-inventory.md`、

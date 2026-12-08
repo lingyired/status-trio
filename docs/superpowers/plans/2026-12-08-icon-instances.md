@@ -163,13 +163,35 @@
       @MainActor static func presentationSettings(
           fields: IconLayerFields, store: SettingsStore, chargingEffectEnabled: Bool
       ) -> IconPresentationSettings
-      @MainActor static func resolutionInputs(fields: IconLayerFields, store: SettingsStore) -> IconResolutionInputs
-      @MainActor static func scene(fields: IconLayerFields, store: SettingsStore, now: Date) -> IconSceneState
+      @MainActor static func resolutionInputs(
+          fields: IconLayerFields, store: SettingsStore,
+          environment: IconInstanceSceneEnvironment, tracker: HardwareRingStatusTracker,
+          now: Date
+      ) -> IconResolutionInputs
+      /// 单帧预览：内部新建 tracker，硬件阈值不会升级，运行时不得使用。
+      @MainActor static func previewScene(fields: IconLayerFields, store: SettingsStore, now: Date) -> IconSceneState
+      /// 生产入口：调用方跨帧持有 tracker。
+      @MainActor static func scene(
+          fields: IconLayerFields, store: SettingsStore, now: Date,
+          tracker: HardwareRingStatusTracker, chargingEffectEnabled: Bool? = nil
+      ) -> IconSceneState
+      /// 测试/可注入入口（环境也显式传入）。
+      @MainActor static func scene(
+          fields: IconLayerFields, store: SettingsStore, now: Date,
+          environment: IconInstanceSceneEnvironment, tracker: HardwareRingStatusTracker,
+          chargingEffectEnabled: Bool? = nil
+      ) -> IconSceneState
   }
   ```
+  **T3 实际接口（T12 校正）**：计划稿只列了四个方法；实现多了
+  `previewScene`/`previewResolutionInputs`，且 `resolutionInputs` 与 `scene` 必须显式
+  传入 `environment` + `tracker` + `now`（tracker 要跨帧持有，单帧预览不够）。
+  `scene` 内部走与主图标相同的
+  `IconCompositionResolver.resolve(inputs:configuration:now:bindings:registry:)`，
+  `now` 是实际参数之一。
 - 要点：`appearance` 的 17 个字段里，三层取 `fields`，其余（`iconSize`、
   `hardwareMetricColors`、cap）取 store；`scene` 走
-  `IconCompositionResolver.resolve(inputs:configuration:bindings:registry:)`，
+  `IconCompositionResolver.resolve(inputs:configuration:now:bindings:registry:)`，
   与 `AppEnvironment.mapScene` 同一调用。
 - `resolutionInputs` 相对 `AppEnvironment` 的覆盖点只有三处：
   `holdsAirPodsBattery = (fields.outerRingContent == .airPodsBattery)`、
@@ -235,9 +257,13 @@
   `.ring` 走 `IconInstanceSceneBuilder.scene` → `RingIconInstanceRenderer.render`
   → `MenuBarRenderState(image:width:)`。
 - `RenderFingerprint` 新增 ring 分支 = `scene` + `size` + `theme` + `phase`。
-- `MenuBarInstanceDemandCoordinator.metricSet(for:)` 支持 ring：
+- `MenuBarInstanceDemandCoordinator.metricSet(for:externalVolumePaths:)` 支持 ring：
   硬件环启用槽位、`bottomIndicatorSource == .metric` 的指标、顶部标识指标；
   映射复用 `MenuBarMetricRegistry.hardwareMetricIDs(for:)`。
+- 运行时实际合并到一个 `HardwareMonitorDemandOwner.menuBarCenter` demand，
+  不是每实例一个 owner；为此 coordinator 另提供
+  `static hardwareMetricSet(for:externalVolumePaths:)`，`metricSet(for:)` 保留并
+  委托给它（既有 coordinator 测试不变）。
 - 消耗：任务 3、4。
 
 - [ ] **步骤 1：写测试**

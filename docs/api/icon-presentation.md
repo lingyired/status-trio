@@ -269,6 +269,23 @@ size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(siz
 
 直接绘制不会绕过场景能力限制：单 segment 外环、最多四个点、固定三个布局区域。复杂分段、多插槽、任意位置布局需要另外实现。
 
+### 每实例 scene（图标实例）
+
+主图标仍是菜单栏与 Dock 的唯一同源场景；图标实例是**菜单栏独有**的第二类场景，
+每个实例有自己的三层字段，但共用同一份全局外观与实时状态。
+
+| 步骤 | 入口 | 说明 |
+| --- | --- | --- |
+| 字段 → 外观 | `IconInstanceSceneBuilder.appearance(fields:store:)` | 三层取实例字段；`iconSize`、描边、指标颜色、网络上限、插件绑定等全局值取 store |
+| 外观 → 配置 | `IconInstanceSceneBuilder.presentationSettings(fields:store:chargingEffectEnabled:)` | 走主图标同一份 `SettingsStore.iconPresentationSettings`；外部插件绑定仍按全局解析 |
+| 输入 → 场景 | `IconInstanceSceneBuilder.scene(fields:store:now:environment:tracker:chargingEffectEnabled:)` | 与 `AppEnvironment.mapScene` 相同的 `IconCompositionResolver` 调用；`HardwareRingStatusTracker` 必须由渲染表面跨帧持有，否则硬件阈值永远 normal |
+| 场景 → 位图 | `RingIconInstanceRenderer.render(scene:size:scale:appearance:phase:)` | 复用 `StatusIconRenderer.menuBarImage`，返回 `RingIconInstanceRender(image:width:)`；非法尺寸/缩放返回 nil |
+
+预览可调用单帧的 `previewScene(fields:store:now:)`（内部新建 tracker）；生产运行时
+必须用带 tracker 的 `scene(...)`，每个实例持有一个 tracker，并在实例移除时释放。
+实例不走 `DockIconRenderer`，也不读取实例字段生成 Dock 图：Dock 仍以主图标为准。
+每个实例缓存键 = 实例 id + scene + 尺寸 + 主题 + phase；没有变化的实例不重绘。
+
 ## 6. 去重、缓存与辅助功能
 
 | 变化 | 当前处理方式 |
@@ -315,8 +332,11 @@ size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(siz
 | 资源解析 | `Sources/StatusTrioCore/App/IconPresentationResourceResolver.swift` |
 | 宿主接线 | `Sources/StatusTrioCore/App/AppEnvironment.swift` |
 | 双表面绘制与缓存 | `Sources/StatusTrioCore/UI/Icon/{StatusIconRenderer,DockIconRenderer,StatusBarRenderCache,DockIconRenderCache}.swift` |
+| 每实例 scene 与渲染 | `Sources/StatusTrioCore/MenuBar/{IconInstanceSceneBuilder,RingIconInstanceRenderer}.swift` |
+| 实例运行时（状态项/动效预算/采样） | `Sources/StatusTrioCore/App/MenuBarInstancesRuntime.swift` |
 | 图形优先级与值归一化 | `Tests/StatusTrioCoreTests/{IconPresentationMapperTests,IconSceneStateTests}.swift` |
 | 更新时序与停止 | `Tests/StatusTrioCoreTests/IconPresentationViewModelTests.swift` |
 | 菜单栏/Dock 一致性与缓存 | `Tests/StatusTrioCoreTests/{IconSurfaceIntegrationTests,IconSceneRendererParityTests}.swift` |
+| 实例等价性 / 渲染 / 运行时 | `Tests/StatusTrioCoreTests/{IconInstanceSceneBuilderTests,RingIconInstanceRendererTests,RingIconInstancesRuntimeTests}.swift` |
 
 扩展前先读 [整体架构](../presentation-state-architecture.md) 与 [行为矩阵](../presentation-state-behavior-matrix.md)，再按本文选择入口。维护 API 行为时同步更新本文、接口源码与对应测试。
