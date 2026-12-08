@@ -2,7 +2,25 @@
 
 > 起因：issue #422（M4 Pro CPU 温度跳变）修复后，复查“其他型号是否也有问题”。
 > 结论先说：**有，而且比哨兵值更严重——部分型号的 CPU 温度取错了 Key**。
-> 这些表最初从 Stats 的 `Modules/Sensors/values.swift` 抄来，本次用 iSMC 和本机 M3 Max 实测做了交叉验证。
+> 这不是新发现：2026-11-23 的 `feat/sensor-capability-matrix` 已经换掉了一批 Stats 映射；本次是在那份记录的基础上补验证、清剩余的 candidate 项。
+
+## 0. 之前的处理记录（2026-11-23，`feat/sensor-capability-matrix`）
+
+| 提交 | 当时做了什么 |
+| --- | --- |
+| `4ee18c46` | 引入 `SensorCapabilityCatalog` / `MachineIdentity` / `SensorCapabilityCache`；M3 Base GPU 的损坏 `Tf*` 换成 12 个可读 `Tg*`（六对）；M5 Base 移除跟随 GPU 的 `Tp0O–Tp1E`；M6 排除 SoC die 探针；A18 Pro 独立建表；未知芯片不猜 |
+| `9c715a15` | 能力矩阵记录每个 SKU 的策略、证据等级（measured/communityMapped/candidate）和未验证项 |
+| `fc9c5bfa` | 保留风扇 RPM 上限和 Intel first-readable 回退 |
+| `b01842d5` | 审计风扇/电池/电源/USB Key 的单位、字节序和边界 |
+
+当时已经明确、但**故意没改**的项：
+
+- **M2 Base / Pro / Max**：`candidate`。Stats 一张表混用 base 与 Pro/Max 布局，缺负载 dump，保留是为了避免回归。
+- **M3 Pro/Max/Ultra CPU**：代码注释已写明 `Tf*` 是 fabric keys，但 `Tf*` 在 Mac15,9 实测可读，而 iSMC 的 `Tp*` P-core 布局“未做负载验证”，所以当时没有替换。
+- **M4 Base / Pro / Max**：`candidate`。Stats 单表未按 SKU 拆分，Tp00-scheme 未验证，保留。
+- **M1–M4 GPU**：除 M3 Base 外基本沿用 Stats；GPU 簇的 `Tg*` 成对语义留给后续。
+
+所以本次不是推翻之前的结论，而是接着做：**M3 Pro/Max CPU 从“已知是 fabric、但没有验证过的替代”变成了“本机空载/满载验证过的替代”**。M2、M3 Base、M4、GPU 仍然维持当时的 candidate 状态，等真机 dump。
 
 ## 1. 方法
 
