@@ -496,8 +496,8 @@ final class SettingsViewTests: XCTestCase {
         )
         XCTAssertEqual(
             IconEditorSegment.segments(forMainIcon: false),
-            [.ring, .middle, .bottom],
-            "a ring instance starts at its arc and has no appearance segment"
+            [.ring, .middle, .bottom, .interaction],
+            "a ring instance starts at its arc, ends at the interaction segment, and has no appearance segment"
         )
     }
 

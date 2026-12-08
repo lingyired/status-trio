@@ -7,6 +7,11 @@ import SwiftUI
 /// line and owns the inner padding and minimum width; a ring instance's width
 /// comes from its rendered image, so its editor hides those two rows and keeps
 /// only the activation row.
+///
+/// Known limitation, pre-existing and not introduced by the ring editor: this
+/// group only edits the click action. The runtime resolves hover from
+/// `clickAction` (it never reads `hoverAction`), and `rightClick` is not read
+/// by the runtime either, so there are no hover/right-click rows to show.
 struct MenuBarInstanceInteractionGroup: View {
     let instance: MenuBarInstance
     let localization: Localization
@@ -177,6 +182,26 @@ struct MenuBarInstanceInteractionGroup: View {
     private func detailLabel(_ raw: String) -> String {
         if raw == "battery" { return detailName(raw) }
         return localization.format(.menuBarEditorDetailFormat, detailName(raw))
+    }
+}
+
+extension MenuBarInstanceInteractionGroup {
+    /// The ring editor's interaction segment: the activation row only, wired
+    /// straight into the store.
+    ///
+    /// The ring page builds its segment through this initializer and the
+    /// rendered tests invoke the resulting `onChange`, so both keep exercising
+    /// the same write-back instead of the test repeating
+    /// `store.updateMenuBarInstance` on its own.
+    @MainActor
+    init(ringInstance: MenuBarInstance, localization: Localization, store: SettingsStore) {
+        self.init(
+            instance: ringInstance,
+            localization: localization,
+            showsLineSpacingRows: false,
+            titleKey: .settingsAppIconSegmentInteraction,
+            onChange: { store.updateMenuBarInstance($0) }
+        )
     }
 }
 

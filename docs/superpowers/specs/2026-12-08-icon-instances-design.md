@@ -208,9 +208,11 @@ enum MenuBarInstanceContent: Equatable, Sendable {
    T12 复核脚本：`bash scripts/test.sh 'RingIconInstancesRuntimeTests'` 应为 31 条
    通过，且 `MenuBarInstancesRuntime.swift` 中 `ChargingEffectClock(` 的构造次数为 0
    （时钟只作为注入参数出现）。
-8. **激活/交互**：圆环实例的点击、悬浮、右键与文字实例同一套字段
-   （`clickAction` / `hoverAction` / `rightClick`），默认值也一致，
-   在编辑器「交互」段里配。
+8. **激活/交互**：圆环实例与文字实例共用 `clickAction` / `hoverAction` /
+   `rightClick` 字段和默认值，但**当前交互段只接点击**。悬浮在运行时实际按
+   `clickAction` 解析（`MenuBarInstancesRuntime` 不读 `hoverAction`），右键菜单
+   也由运行时固定拼装，`rightClick` 字段未接运行时。这是既有能力边界，不是圆环
+   实例引入的；补齐需要先接运行时字段，再在共享交互组加行。
 
 ## 9. 设置界面（B 布局细化）
 
@@ -223,7 +225,7 @@ enum MenuBarInstanceContent: Equatable, Sendable {
 - **编辑器**：分段控件 —— 主图标 4 段（外观 / 圆弧 / 中间图标 / 底部），
   实例 4 段（圆弧 / 中间图标 / 底部 / 交互）。「外观」段只在主图标出现，
   内容沿用今天的引导 / 放置 / 尺寸 / Dock 分组；「交互」段复用现有文字实例的
-  点击 / 悬浮 / 右键分组。
+  交互分组，**当前只提供点击**（悬浮与右键的运行时限制见 §8 第 8 条，属既有边界）。
 - **全局控件在实例编辑器里不出现**：顶部标识大小、中间图标大小、描边缩放、
   充电效果开关与测试按钮都是全局的，今天长在层页面里。实例编辑器隐藏这些行，
   并在分段控件下方放一行常驻说明「尺寸、描边缩放、充电效果对所有图标共用，

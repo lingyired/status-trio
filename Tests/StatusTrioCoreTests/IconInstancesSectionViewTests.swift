@@ -503,21 +503,36 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.click"))
     }
 
-    func testRingInteractionEditWritesTheClickActionThroughTheStore() throws {
+    /// The ring page's interaction segment wires its group straight into the
+    /// store. Rendering alone cannot see that closure, so this invokes the
+    /// exact `onChange` the page hands to the group and asserts the stored
+    /// instance changed; an empty write-back would fail this test.
+    func testRingInteractionSegmentWritesTheClickActionThroughItsHandler() throws {
         let suite = makeSuite()
         defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
         let store = makeStore(suite.defaults)
         var ring = ringInstance(store: store)
         ring.clickAction = .none
+        ring.hoverAction = .panel("cpu")
+        ring.rightClick = .quickAction("toggleSleep")
         store.updateMenuBarInstance(ring)
 
-        let edited = MenuBarInstanceInteractionEdits.click(.panel("gpu"), in: ring)
-        store.updateMenuBarInstance(edited)
+        let group = MenuBarInstanceInteractionGroup(
+            ringInstance: ring,
+            localization: localization,
+            store: store
+        )
+        group.onChange(MenuBarInstanceInteractionEdits.click(.panel("gpu"), in: ring))
 
         let stored = try XCTUnwrap(store.menuBarInstances.instances.first { $0.id == ring.id })
-        XCTAssertEqual(stored.clickAction, .panel("gpu"))
-        XCTAssertEqual(stored.hoverAction, ring.hoverAction)
-        XCTAssertEqual(stored.rightClick, ring.rightClick)
+        XCTAssertEqual(
+            stored.clickAction,
+            .panel("gpu"),
+            "the page's onChange must write the click action through the store"
+        )
+        XCTAssertEqual(stored.hoverAction, .panel("cpu"))
+        XCTAssertEqual(stored.rightClick, .quickAction("toggleSleep"))
         XCTAssertEqual(
             stored.content,
             ring.content,

@@ -510,15 +510,13 @@ struct IconInstancesSectionView: View {
         case .interaction:
             if let instance = listModel.selectedInstance {
                 // Shared with the text-instance editor. A ring's width comes
-                // from its image, so only the activation row applies here.
+                // from its image, so only the activation row applies here. The
+                // initializer owns the store write-back; the rendered tests
+                // invoke the same closure instead of a parallel store call.
                 MenuBarInstanceInteractionGroup(
-                    instance: instance,
+                    ringInstance: instance,
                     localization: localization,
-                    showsLineSpacingRows: false,
-                    titleKey: .settingsAppIconSegmentInteraction,
-                    onChange: { updated in
-                        store.updateMenuBarInstance(updated)
-                    }
+                    store: store
                 )
             }
         }

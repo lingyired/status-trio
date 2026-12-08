@@ -221,26 +221,6 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         mutateLine(slot) { $0.leadingIconColor = color }
     }
 
-    func setMinimumWidth(_ width: Double) {
-        mutateLineContent { $0.minimumWidth = width <= 0 ? nil : min(400, max(20, width)) }
-        persist()
-    }
-
-    func setPadding(inner: Double, outer: Double) {
-        mutateLineContent { lines in
-            lines.innerPadding = min(24, max(0, inner))
-            lines.outerMargin = min(24, max(0, outer))
-        }
-        persist()
-    }
-
-    func setActivation(click: InstanceActivation, hover: InstanceActivation, rightClick: InstanceRightClick) {
-        instance.clickAction = click
-        instance.hoverAction = hover
-        instance.rightClick = rightClick
-        persist()
-    }
-
     /// Adopts an edit produced by `MenuBarInstanceInteractionGroup`.
     ///
     /// The shared group already clamps and rounds its values, so this only takes

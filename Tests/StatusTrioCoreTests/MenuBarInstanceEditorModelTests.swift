@@ -146,11 +146,99 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         XCTAssertEqual(store.menuBarInstances.instances.first?.content.lines?.top?.elements.map(\.content), [.text("X")])
     }
 
-    func testPaddingClamped() {
-        let (model, _) = makeModel()
-        model.setPadding(inner: 99, outer: -5)
-        XCTAssertEqual(model.lineContent.innerPadding, 24)
-        XCTAssertEqual(model.lineContent.outerMargin, 0)
+    // MARK: - Shared interaction edits
+
+    private func lineInstance(
+        innerPadding: Double = 0,
+        outerMargin: Double = 4
+    ) -> MenuBarInstance {
+        MenuBarInstance(
+            name: "t",
+            top: MenuBarLine(elements: []),
+            innerPadding: innerPadding,
+            outerMargin: outerMargin
+        )
+    }
+
+    /// The editor adopts the interaction group's edits through
+    /// `applyInteractionChange`; the group owns the clamps the old
+    /// `setPadding` / `setMinimumWidth` setters used.
+    func testInnerPaddingEditClampsToTheSliderRange() {
+        let instance = lineInstance(innerPadding: 12, outerMargin: 9)
+        XCTAssertEqual(
+            MenuBarInstanceInteractionEdits.innerPadding(99, in: instance).content.lines?.innerPadding,
+            24,
+            "an oversized padding must clamp to the slider maximum"
+        )
+        XCTAssertEqual(
+            MenuBarInstanceInteractionEdits.innerPadding(-5, in: instance).content.lines?.innerPadding,
+            0,
+            "a negative padding must clamp to the slider minimum"
+        )
+    }
+
+    func testMinimumWidthEditUsesTheSameClampAndZeroMeansUnset() {
+        let instance = lineInstance(innerPadding: 12, outerMargin: 9)
+        let cases: [(input: Double, expected: Double?)] = [
+            (0, nil),
+            (10, 20),
+            (500, 400),
+            (120, 120),
+        ]
+        for testCase in cases {
+            XCTAssertEqual(
+                MenuBarInstanceInteractionEdits
+                    .minimumWidth(testCase.input, in: instance)
+                    .content.lines?.minimumWidth,
+                testCase.expected,
+                "minimum width \(testCase.input)"
+            )
+        }
+    }
+
+    func testInteractionEditsKeepTheFieldsTheyDoNotOwn() {
+        var instance = lineInstance(innerPadding: 12, outerMargin: 9)
+        instance.clickAction = .panel("cpu")
+        instance.hoverAction = .panel("gpu")
+        instance.rightClick = .quickAction("toggleSleep")
+
+        let padded = MenuBarInstanceInteractionEdits.innerPadding(99, in: instance)
+        XCTAssertEqual(padded.content.lines?.innerPadding, 24)
+        XCTAssertEqual(
+            padded.content.lines?.outerMargin,
+            9,
+            "editing the inner padding must not rewrite the outer margin"
+        )
+        XCTAssertEqual(padded.clickAction, .panel("cpu"))
+        XCTAssertEqual(padded.hoverAction, .panel("gpu"))
+        XCTAssertEqual(padded.rightClick, .quickAction("toggleSleep"))
+
+        let clicked = MenuBarInstanceInteractionEdits.click(.panel("memory"), in: instance)
+        XCTAssertEqual(clicked.clickAction, .panel("memory"))
+        XCTAssertEqual(clicked.hoverAction, .panel("gpu"), "the click edit must not rewrite hover")
+        XCTAssertEqual(clicked.rightClick, .quickAction("toggleSleep"))
+        XCTAssertEqual(clicked.content, instance.content, "the click edit must leave the line alone")
+    }
+
+    func testApplyInteractionChangeWritesTheStoreAndKeepsTheListVisibility() throws {
+        let store = scratchStore()
+        let instance = lineInstance(innerPadding: 12, outerMargin: 9)
+        store.updateMenuBarInstance(instance)
+        let model = MenuBarInstanceEditorModel(instance: instance, store: store)
+
+        // The list owns the visibility switch, so hide the instance after the
+        // editor took its copy; the write-back must not turn it back on.
+        var hidden = instance
+        hidden.isEnabled = false
+        store.updateMenuBarInstance(hidden)
+
+        model.applyInteractionChange(
+            MenuBarInstanceInteractionEdits.click(.panel("memory"), in: model.instance)
+        )
+
+        let stored = try XCTUnwrap(store.menuBarInstances.instances.first { $0.id == instance.id })
+        XCTAssertEqual(stored.clickAction, .panel("memory"), "applyInteractionChange must persist through the store")
+        XCTAssertFalse(stored.isEnabled, "the list's visibility switch must win over the editor's copy")
     }
 
     func testAsymmetricLayoutSwitchResetsBothRowFonts() {
