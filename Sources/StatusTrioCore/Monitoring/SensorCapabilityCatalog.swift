@@ -424,20 +424,34 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
         ]
         let gpuGroups = gpuPairs.map { id, keys in
             group(id, .gpuCluster, keys: keys, evidence: .communityMapped,
-                  reference: "Mac15,12 M3 Air owner dump: all 12 Tg* readable, second probe +4.40 °C; pair representative not load-verified")
+                  reference: "Mac15,12 M3 Air owner dump: all 12 Tg* readable, second probe +4.40 °C; pair = probe+max, take the max",
+                  aggregation: .maximum)
         }
-        let cpuKeys = ["Te05", "Te0L", "Te0P", "Te0S",
-                       "Tf04", "Tf09", "Tf0A", "Tf0B", "Tf0D", "Tf0E",
-                       "Tf44", "Tf49", "Tf4A", "Tf4B", "Tf4D", "Tf4E"]
+        // iSMC's M3 Base layout: 16 P-core triplets for the four P cores, and
+        // two E clusters (Te04/05/06, Te0K/0L/0M). Stats' Tf* CPU table is a
+        // fabric block and most of it is absent on Mac15,12.
+        let performanceTriplets = [
+            ["Tp00", "Tp01", "Tp02"], ["Tp04", "Tp05", "Tp06"],
+            ["Tp08", "Tp09", "Tp0A"], ["Tp0C", "Tp0D", "Tp0E"],
+            ["Tp0G", "Tp0H", "Tp0I"], ["Tp0K", "Tp0L", "Tp0M"],
+            ["Tp0O", "Tp0P", "Tp0Q"], ["Tp0S", "Tp0T", "Tp0U"],
+            ["Tp0W", "Tp0X", "Tp0Y"], ["Tp0a", "Tp0b", "Tp0c"],
+            ["Tp0e", "Tp0f", "Tp0g"], ["Tp0i", "Tp0j", "Tp0k"],
+            ["Tp0m", "Tp0n", "Tp0o"], ["Tp0q", "Tp0r", "Tp0s"],
+            ["Tp0u", "Tp0v", "Tp0w"], ["Tp0y", "Tp0z", "Tp10"]
+        ]
+        let efficiencyTriplets = [["Te04", "Te05", "Te06"], ["Te0K", "Te0L", "Te0M"]]
+        let cpuGroups = (efficiencyTriplets + performanceTriplets).enumerated().map { index, keys in
+            group("m3-base-\(index)", .cpuCore, keys: keys, evidence: .candidate,
+                  reference: "iSMC M3 Base (Mac15,13 dump): E triplets + 16 P triplets; target SKU not loaded-tested here",
+                  aggregation: .maximum)
+        }
         return SensorCapabilityCatalog(
             identity: identity,
-            cpuPlan: plan(.cpuCore,
-                          singleKeyGroups(.cpuCore, keys: cpuKeys, evidence: .candidate,
-                                          reference: "Existing M3 CPU table; Te05 verified on Mac15,12"),
-                          evidence: .candidate,
-                          notes: "On Mac15,12 only Te05 has been confirmed; the Tf* CPU fabric keys may be absent. The M3 base Tp* P-core layout is documented by iSMC but not loaded-tested here."),
+            cpuPlan: plan(.cpuCore, cpuGroups, evidence: .candidate,
+                          notes: "iSMC M3 Base layout; every group is a probe A/B/max triplet and contributes its maximum. Tf* fabric keys are not CPU and are not probed. Still needs a Mac15,12/13 load dump before claiming verified."),
             gpuPlan: plan(.gpuCluster, gpuGroups, evidence: .communityMapped,
-                          notes: "Six Tg* probe pairs from the M3 Air dump; each pair is one GPU zone. Readability is measured, but which probe best represents the zone still needs a loaded comparison. Tf14/Tf18/Tf19/Tf1A/Tf24/Tf28/Tf29/Tf2A are KEY_INFO_FAILED on this SKU and are not probed."),
+                          notes: "Six Tg* probe pairs from the M3 Air dump; each pair is one GPU zone and contributes its max. Tf14/Tf18/Tf19/Tf1A/Tf24/Tf28/Tf29/Tf2A are KEY_INFO_FAILED on this SKU and are not probed."),
             batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
         )
     }
@@ -465,30 +479,32 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
                   reference: "iSMC M3 Pro/Max triplet (probe A/B/max); Mac15,9 idle+load measurement",
                   aggregation: .maximum)
         }
-        let gpuKeys = ["Tf14", "Tf18", "Tf19", "Tf1A", "Tf24", "Tf28", "Tf29", "Tf2A"]
-        // M3 Max Mac15,9 measured Tf04/Tf14 as flt and working. Keep Tf* as the
-        // primary path; the iSMC Tg* pairs are a fallback for SKUs that do not
-        // expose the fabric keys.
-        let fallbackPairs = [
-            group("gpu-fallback-0C-0D", .gpuCluster, keys: ["Tg0C", "Tg0D"],
-                  evidence: .communityMapped, reference: "iSMC M3 GPU pairs"),
-            group("gpu-fallback-0K-0L", .gpuCluster, keys: ["Tg0K", "Tg0L"],
-                  evidence: .communityMapped, reference: "iSMC M3 GPU pairs"),
-            group("gpu-fallback-0U-0V", .gpuCluster, keys: ["Tg0U", "Tg0V"],
-                  evidence: .communityMapped, reference: "iSMC M3 Pro GPU pairs"),
-            group("gpu-fallback-0u-0v", .gpuCluster, keys: ["Tg0u", "Tg0v"],
-                  evidence: .communityMapped, reference: "iSMC M3 Pro GPU pairs")
+        // iSMC's M3 GPU clusters are Tg* pairs; Tf1*/Tf2* are Fabric blocks that
+        // also react to CPU load. Mac15,9 validated the Tg pairs as readable.
+        let gpuPairs: [(String, [String])] = [
+            ("gpu-04-05", ["Tg04", "Tg05"]), ("gpu-0C-0D", ["Tg0C", "Tg0D"]),
+            ("gpu-0K-0L", ["Tg0K", "Tg0L"]), ("gpu-00-01", ["Tg00", "Tg01"]),
+            ("gpu-0U-0V", ["Tg0U", "Tg0V"]), ("gpu-0u-0v", ["Tg0u", "Tg0v"]),
+            ("gpu-12-13", ["Tg12", "Tg13"]), ("gpu-1A-1B", ["Tg1A", "Tg1B"]),
+            ("gpu-1k-1l", ["Tg1k", "Tg1l"]), ("gpu-0y-0z", ["Tg0y", "Tg0z"]),
+            ("gpu-1E-1F", ["Tg1E", "Tg1F"]), ("gpu-16-17", ["Tg16", "Tg17"]),
+            ("gpu-1s-1t", ["Tg1s", "Tg1t"]), ("gpu-1x-1y", ["Tg1x", "Tg1y"]),
+            ("gpu-21-22", ["Tg21", "Tg22"]), ("gpu-29-2A", ["Tg29", "Tg2A"]),
+            ("gpu-2H-2I", ["Tg2H", "Tg2I"]), ("gpu-33-34", ["Tg33", "Tg34"]),
+            ("gpu-3B-3C", ["Tg3B", "Tg3C"]), ("gpu-3J-3K", ["Tg3J", "Tg3K"]),
+            ("gpu-3x-3y", ["Tg3x", "Tg3y"])
         ]
+        let gpuGroups = gpuPairs.map { id, keys in
+            group(id, .gpuCluster, keys: keys, evidence: .communityMapped,
+                  reference: "iSMC M3 GPU pair (same GPU number = probe+max); max per pair",
+                  aggregation: .maximum)
+        }
         return SensorCapabilityCatalog(
             identity: identity,
             cpuPlan: plan(.cpuCore, cpuGroups, evidence: .communityMapped,
                           notes: "Independent from M3 base. CPU uses the iSMC E-core groups and twelve P-core triplets; Tf* is a fabric block, not a CPU core, and stays out of the average."),
-            gpuPlan: plan(.gpuCluster,
-                          singleKeyGroups(.gpuCluster, keys: gpuKeys, evidence: .communityMapped,
-                                          reference: "Existing M3 Pro/Max Tf* GPU table; Mac15,9 measured Tf14"),
-                          fallback: fallbackPairs,
-                          evidence: .communityMapped,
-                          notes: "Tf* stays primary because Mac15,9 measured it. Tg* pairs are consulted only if no Tf* key answers."),
+            gpuPlan: plan(.gpuCluster, gpuGroups, evidence: .communityMapped,
+                          notes: "iSMC M3 Pro/Max GPU clusters. Tf1*/Tf2* are Fabric, not GPU, and are no longer probed; missing Tg* pairs on smaller SKUs are skipped by the capability cache."),
             batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
         )
     }

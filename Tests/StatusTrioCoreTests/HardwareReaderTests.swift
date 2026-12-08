@@ -97,7 +97,7 @@ final class HardwareReaderTests: XCTestCase {
         var keys: [String] = []
         let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M3 Max"), includeTemperature: true, includeGPUTemperature: true, includeFans: true, at: start) { key in
             keys.append(key)
-            return ["Te05": 60, "Tp04": 80, "Tf14": 100, "FNum": 2,
+            return ["Te05": 60, "Tp04": 80, "Tg0C": 90, "Tg0D": 100, "FNum": 2,
                     "F0Ac": 3_000, "F0Mn": 1_000, "F0Mx": 5_349,
                     "F1Ac": 3_500, "F1Mn": 1_000, "F1Mx": 6_000][key]
         }
@@ -232,11 +232,11 @@ final class HardwareReaderTests: XCTestCase {
         var keys: [String] = []
         let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M3 Max"), includeTemperature: false, includeGPUTemperature: true, includeFans: false, at: start) { key in
             keys.append(key)
-            return key == "Tf14" ? 55 : nil
+            return key == "Tg04" ? 55 : nil
         }
         XCTAssertNil(reading.cpuTemperature)
         XCTAssertEqual(reading.gpuTemperature, 55)
-        XCTAssertEqual(keys.count, 8)
+        XCTAssertEqual(keys.count, 42, "21 Tg* pairs are probed as 42 keys")
         XCTAssertFalse(keys.contains("Te05"))
         XCTAssertFalse(keys.contains("Tf04"))
         XCTAssertFalse(keys.contains("FNum"))
@@ -336,7 +336,11 @@ final class HardwareReaderTests: XCTestCase {
             return tgValues[key]
         }
         XCTAssertEqual(reading.cpuTemperature ?? 0, 43.59, accuracy: 0.0001)
-        let expectedGPU = tgValues.values.reduce(0, +) / Double(tgValues.count)
+        // Each Tg pair is one GPU zone and contributes its max (the second key).
+        let pairs = [("Tg0O", "Tg0P"), ("Tg0C", "Tg0D"), ("Tg0W", "Tg0X"),
+                     ("Tg0a", "Tg0b"), ("Tg0i", "Tg0j"), ("Tg0u", "Tg0v")]
+        let pairMaxima = pairs.map { max(tgValues[$0.0] ?? 0, tgValues[$0.1] ?? 0) }
+        let expectedGPU = pairMaxima.reduce(0, +) / Double(pairMaxima.count)
         XCTAssertEqual(reading.gpuTemperature ?? 0, expectedGPU, accuracy: 0.0001)
         XCTAssertNotNil(reading.gpuTemperature, "M3 Air GPU must not be empty")
         XCTAssertTrue(keys.contains("Tg0O"))
@@ -355,7 +359,7 @@ final class HardwareReaderTests: XCTestCase {
             first.append(key)
             if key == "Te05" { return 43.59 }
             if tg.contains(key) { return 44.0 }
-            return nil // every Tf* CPU/GPU key fails on Mac15,12
+            return nil // every unmatched CPU/GPU key fails on Mac15,12
         }
         var second: [String] = []
         _ = SensorSMCReader.read(
@@ -367,7 +371,7 @@ final class HardwareReaderTests: XCTestCase {
             if tg.contains(key) { return 44.1 }
             return nil
         }
-        XCTAssertEqual(first.count, 28, "first tick probes 16 CPU + 12 GPU candidates")
+        XCTAssertEqual(first.count, 66, "first tick probes 54 CPU + 12 GPU candidates")
         XCTAssertEqual(second.count, 13, "later ticks read only Te05 + 12 readable Tg keys")
         XCTAssertFalse(second.contains("Tf14"))
     }

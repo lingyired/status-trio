@@ -111,15 +111,18 @@ iSMC 的注释里有逐型号的 dump 和负载对比，这也是这次能把 M3
 
 - `SensorCapabilityCatalog.m3ProMax`：CPU 改为 iSMC 的 E 三元组 + 12 个 P 三元组，每组取 `.maximum`（等价于 iSMC 的 “max” Key），不再平均 `Tf*` Fabric Block。
 - M3 Pro 用 3 个 E 三元组，M3 Max/Ultra 用 2 个。
-- 新增/更新测试：M3 Pro/Max 计划结构、42 个 CPU Key 的探测、占位值过滤在每组三元组上仍生效。
-- 本机 Mac15,9 空载/满载对照：`Tf*` +5–8 °C，`Tp*` +12–20 °C，确认新表跟随 P 核负载。
+- `m3ProMax` GPU：从 `Tf1*/Tf2*` Fabric 改为 iSMC 的 21 对 `Tg*`（同 GPU 编号成对），每组取 `.maximum`；`Tf*` 不再探测。
+- `m3Base` CPU：从 Stats 的 4 E 探针 + 12 `Tf*` 改为 iSMC 的 2 个 E 三元组 + 16 个 P 三元组，每组取 `.maximum`。
+- `m3Base` GPU：六对 `Tg*` 从 `.mean` 改为 `.maximum`（pair = probe+max）。
+- 新增/更新测试：M3 Pro/Max 计划结构、M3 Base CPU 结构、21 对 GPU 的 max 归约、M3 Air 回放/第二拍计数、占位值过滤在每组三元组上仍生效。
+- 本机 Mac15,9 空载/满载对照：`Tf*` +5–8 °C，`Tp*` +12–20 °C，确认新表跟随 P 核负载；M3 Max 上 21 对 `Tg*` 可读。
 
 ## 7. 待改（需要真机 dump 或决策）
 
 1. **M2 Base / Pro / Max**：按 iSMC SKU 标签拆表；E 用 `Te04–06` 聚合，P 用各自三元组。
-2. **M3 Base**：换 16 个 P 三元组 + 2 个 E 三元组；需要 Mac15,12/13 的负载 dump 确认 Key 可读性。
-3. **M4 Base / Pro / Max**：按 iSMC 的三元组拆 base/Pro/Max；Pro 的 `Tp0` 与 `Tp1i` 两个 bank “never both”，需要用 fallback 组覆盖。
-4. **GPU（M1–M4）**：按 iSMC 的 `Tg*` 成对列表重建；M3 Pro/Max 目前仍用 `Tf1*/Tf2*` Fabric。iSMC、smctemp、Fanny、mectrics 都把 GPU 归到 `Tg*`，方向已经清楚，仍缺 GPU 负载 dump 确认数值。
+2. **M3 Base**：已换 16 个 P 三元组 + 2 个 E 三元组；仍需要 Mac15,12/13 的负载 dump 确认 Key 可读性。
+3. **M4 Base / Pro / Max**：按 iSMC 的三元组拆 base/Pro/Max；Pro 的 `Tp0` 与 `Tp1i` 两个 bank “never both”，需要按 Key 存在性选 bank，不能用“primary 空才 fallback”。
+4. **GPU（M1/M2/M4）**：按 iSMC 的 `Tg*` 成对列表重建；M3 Pro/Max 已改 `Tg*`，仍缺 GPU 负载 dump 确认数值。DeepSeek 清单里 M4 Pro 的“相邻 Key 成对”是错的，iSMC 标的是不同 GPU 编号。
 5. **40 °C 哨兵与 die 回退**：Fanny 的做法是直接剔除 40.0，并在全核停核时回退 `TCMb/TCMz`。我们目前接受 40.0、全停核返回 nil；如果要做，需要先在 M3 Max/M4 Pro 上验证 die 传感器的可读性和数值。
 
 这些改动会改变用户看到的温度数值，建议各自单独验证/验收，不和 #422 的修复混在一起发布。逐型号的“现在 Key / 应改为 Key”完整清单见 [`sensor-key-fix-list.md`](sensor-key-fix-list.md)。

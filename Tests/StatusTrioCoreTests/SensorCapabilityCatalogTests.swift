@@ -34,16 +34,40 @@ final class SensorCapabilityCatalogTests: XCTestCase {
                                   "Tg0a", "Tg0b", "Tg0i", "Tg0j", "Tg0u", "Tg0v"]))
         XCTAssertFalse(keys.contains("Tf14"))
         // Each pair is one group; the average cannot count 12 probes as 12 cores.
-        XCTAssertTrue(catalog.gpuPlan.groups.allSatisfy { $0.definitions.count == 2 })
+        XCTAssertTrue(catalog.gpuPlan.groups.allSatisfy {
+            $0.definitions.count == 2 && $0.aggregation == .maximum
+        }, "a pair is probe+max and contributes its maximum")
     }
 
-    func testM3ProMaxDoesNotReuseM3BaseGPUPlan() {
+    func testM3ProMaxGPUsesISMCGpuPairsNotTfFabric() {
         for name in ["Apple M3 Pro", "Apple M3 Max"] {
             let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: name))
-            XCTAssertTrue(catalog.gpuPlan.keys.contains("Tf14"))
-            XCTAssertFalse(catalog.gpuPlan.keys.contains("Tg0O"))
-            XCTAssertFalse(catalog.gpuPlan.fallbackGroups.isEmpty, "Tg* is only a fallback on Pro/Max")
+            XCTAssertEqual(catalog.gpuPlan.groups.count, 21, "M3 Pro/Max has up to 21 GPU pairs")
+            XCTAssertTrue(catalog.gpuPlan.keys.contains("Tg04"))
+            XCTAssertTrue(catalog.gpuPlan.keys.contains("Tg3y"))
+            XCTAssertFalse(catalog.gpuPlan.keys.contains("Tf14"),
+                           "Tf1*/Tf2* are fabric, not GPU clusters")
+            XCTAssertFalse(catalog.gpuPlan.keys.contains("Tg0O"),
+                           "Tg0O/P belongs to the M3 Base plan")
+            XCTAssertTrue(catalog.gpuPlan.fallbackGroups.isEmpty)
+            XCTAssertTrue(catalog.gpuPlan.groups.allSatisfy {
+                $0.definitions.count == 2 && $0.aggregation == .maximum
+            })
         }
+    }
+
+    func testM3BaseCPUsesISMCoreTripletsNotTfFabric() {
+        let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M3", modelIdentifier: "Mac15,12"))
+        XCTAssertEqual(catalog.cpuPlan.groups.count, 18, "16 P triplets + 2 E triplets")
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp0y"))
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp10"))
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Te04"))
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Te0K"))
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tf04"),
+                       "Tf* is a fabric block, not a CPU core")
+        XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy {
+            $0.definitions.count == 3 && $0.aggregation == .maximum
+        })
     }
 
     func testM3ProMaxCPUUsesISMCGroupsNotFabricBlocks() {
@@ -57,8 +81,9 @@ final class SensorCapabilityCatalogTests: XCTestCase {
             XCTAssertTrue(catalog.cpuPlan.keys.contains("Te04"))
             XCTAssertFalse(catalog.cpuPlan.keys.contains("Tf04"),
                            "Tf* is a fabric block, not a CPU core")
-            XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy { $0.definitions.count == 3 },
-                          "every group is one A/B/max triplet")
+            XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy {
+                $0.definitions.count == 3 && $0.aggregation == .maximum
+            }, "every group is one A/B/max triplet and contributes its maximum")
         }
         XCTAssertTrue(pro.cpuPlan.keys.contains("Te0G"), "M3 Pro E triplet 2")
         XCTAssertFalse(max.cpuPlan.keys.contains("Te0G"))

@@ -4,6 +4,8 @@
 > 记号：`A/B/C` 是一个三元组（probe A、probe B、max），组内取 `max`；`A/B` 是一对（probe、max），组内取 `max`。
 > 主要依据：iSMC `src/temp.txt`；旁证：smctemp、Fanny、mectrics、本机 Mac15,9 空载/满载。
 > 置信度：**高** = 多项目一致或本机实测；**中** = iSMC 单家详细 dump；**待验证** = 需要对应真机。
+>
+> **状态（2026-12-08 实施）**：M3 Pro/Max/Ultra CPU 之前已修；本轮又修了 **M3 Base CPU**、**M3 Pro/Max/Ultra GPU**、**M3 Base GPU 的 pair 归约（max）**。其余条目仍待目标机型 dump 或产品决策。
 
 ## 0. 总表
 
@@ -12,8 +14,8 @@
 | M1 / Pro / Max / Ultra | 可用（probe B），可选升级 | 单键，可升级成对 | 低 |
 | M2 Base | **取错**（把第二 P bank 当 E 核） | **取错**（单键，且不是 base 的簇） | 高 |
 | M2 Pro / Max / Ultra | **部分错**（E 核标签错，缺 E 聚合） | **取错**（单键） | 高 |
-| M3 Base | **取错**（12 个 `Tf*` 是 Fabric） | 已对（保持） | 高 |
-| M3 Pro / Max / Ultra | **已修**（iSMC 三元组） | **取错**（`Tf*` 是 Fabric，应换 `Tg*`） | 中 |
+| M3 Base | **已修**（iSMC Tp/Te；待真机复核） | 已对（pair 改 max） | — |
+| M3 Pro / Max / Ultra | **已修**（iSMC 三元组） | **已修**（`Tg*` 成对；待 GPU 负载复核） | — |
 | M4 Base | **取错**（Stats 混用 SKU） | **取错**（12 个单键） | 中 |
 | M4 Pro | **取错**（缺 P5–8、含 Fabric） | **取错**（混用 SKU） | 高 |
 | M4 Max | **取错**（缺 P11–12） | **取错**（缺 Max 簇） | 中 |
@@ -79,9 +81,9 @@ P: Tp00/01/02, Tp04/05/06, Tp08/09/0A, Tp0C/0D/0E,
 
 Ultra 的 die-2 暂不纳入（和 M1 Ultra 的口径一致）。置信度：中。
 
-### M3 Base
+### M3 Base（已修，待真机复核）
 
-现在：
+原实现：
 
 ```text
 Te05, Te0L, Te0P, Te0S,
@@ -216,9 +218,9 @@ Max 再加：Tg2W/2X（6）, Tg2e/2f（7）, Tg3Y/3Z（8）
 
 依据：iSMC M2；Pro 只有 GPU1–5。置信度：中。
 
-### M3 Pro / Max / Ultra
+### M3 Pro / Max / Ultra（已修，待 GPU 负载复核）
 
-现在（单键，Tf）：
+原实现（单键，Tf）：
 
 ```text
 Tf14, Tf18, Tf19, Tf1A, Tf24, Tf28, Tf29, Tf2A
