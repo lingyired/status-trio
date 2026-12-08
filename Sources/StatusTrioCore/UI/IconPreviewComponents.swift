@@ -88,9 +88,10 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
     /// custom menu-bar instance preview.
     var leadingAccessory: (() -> AnyView)?
     /// Replaces the single live status icon when set, e.g. the App Icon page's
-    /// multi-icon strip. The closure receives the scene this bar resolved, so a
-    /// caller that draws the main icon itself keeps one scene source.
-    var statusIconContent: ((IconSceneState) -> AnyView)?
+    /// multi-icon strip. The caller draws its own thumbnails; the bar's own
+    /// scene (and its representative 60% metric footer) is only resolved by the
+    /// single-icon branch.
+    var statusIconContent: (() -> AnyView)?
     /// Rendered after `rightContext` inside the same `HStack`, so a caller's
     /// control takes part in the bar's standard 14 pt element spacing instead of
     /// needing a reserved trailing inset that its localized width cannot match.
@@ -155,7 +156,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         bottomIndicatorPressureColors: HardwareRingColorConfiguration = HardwareRingColorConfiguration(),
         bottomIndicatorStyle: VolumeDisplayStyle? = nil,
         leadingAccessory: (() -> AnyView)? = nil,
-        statusIconContent: ((IconSceneState) -> AnyView)? = nil,
+        statusIconContent: (() -> AnyView)? = nil,
         @ViewBuilder trailingAccessory: @escaping () -> TrailingAccessory
     ) {
         self.status = status
@@ -195,7 +196,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
                 }
 
                 if let statusIconContent {
-                    statusIconContent(scene)
+                    statusIconContent()
                 } else {
                     ZStack {
                         Image(nsImage: StatusIconPreviewCache.shared.image(

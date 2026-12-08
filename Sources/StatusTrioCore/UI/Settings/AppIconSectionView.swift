@@ -121,6 +121,14 @@ struct AppIconSharedAppearanceSettingsGroup: View {
                 subtitle: localization.string(.settingsIconSizeDescription)
             ) {
                 HStack(spacing: 8) {
+                    // The 26 pt strip is a selector; this is the size feedback.
+                    // It draws the current icon size through the real renderer,
+                    // so the slider's effect is visible next to its value.
+                    IconSizePreview(
+                        size: store.iconSize,
+                        options: store.batteryIconOptions
+                    )
+
                     Slider(
                         value: Binding(
                             get: { store.iconSize },

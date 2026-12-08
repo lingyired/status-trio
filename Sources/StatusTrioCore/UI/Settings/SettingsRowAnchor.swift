@@ -29,9 +29,21 @@ extension View {
     func settingsRowAnchor(_ identifier: String) -> some View {
         background(SettingsRowAnchor(identifier: identifier).frame(width: 0, height: 0))
     }
+
+    /// An optional anchor: `nil` draws no anchor at all, so a row that has no
+    /// state to report does not leave an empty identifier behind.
+    @ViewBuilder
+    func settingsRowAnchor(_ identifier: String?) -> some View {
+        if let identifier {
+            settingsRowAnchor(identifier)
+        } else {
+            self
+        }
+    }
 }
 #else
 extension View {
     func settingsRowAnchor(_: String) -> some View { self }
+    func settingsRowAnchor(_: String?) -> some View { self }
 }
 #endif

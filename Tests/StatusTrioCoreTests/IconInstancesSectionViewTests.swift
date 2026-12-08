@@ -385,6 +385,26 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertFalse(page.rowAnchors.contains("appIcon.sharedAppearanceHint"))
     }
 
+    /// The 26 pt strip is a selector, not size feedback. The appearance
+    /// segment's slider keeps a real-size preview, and its anchor carries the
+    /// size so a store edit must move it.
+    func testAppearanceSegmentSizePreviewFollowsTheStoredIconSize() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+
+        store.setIconSizeFromSlider(20)
+        let small = renderPage(store: store, localization: localization, pendingRingID: nil)
+        XCTAssertTrue(small.rowAnchors.contains("appIcon.sizePreview.20"))
+        XCTAssertFalse(small.rowAnchors.contains("appIcon.sizePreview.32"))
+
+        store.setIconSizeFromSlider(32)
+        let large = renderPage(store: store, localization: localization, pendingRingID: nil)
+        XCTAssertTrue(large.rowAnchors.contains("appIcon.sizePreview.32"))
+        XCTAssertFalse(large.rowAnchors.contains("appIcon.sizePreview.20"))
+    }
+
     func testInstancePageHasThreeSegmentsHidesAppearanceAndShowsTheSharedNotice() throws {
         let suite = makeSuite()
         defer { clear(suite) }
@@ -508,6 +528,16 @@ final class IconInstancesSectionViewTests: XCTestCase {
         )
         XCTAssertFalse(anchors.contains("appIcon.preview.disabled.\(enabled.id.uuidString)"))
 
+        // At most one state anchor per item: the identity anchor above plus one
+        // of selected/disabled/placeholder. No row leaves an empty identifier.
+        let stateAnchors = anchors.filter {
+            $0.hasPrefix("appIcon.preview.selected.")
+                || $0.hasPrefix("appIcon.preview.disabled.")
+                || $0.hasPrefix("appIcon.preview.placeholder.")
+        }
+        XCTAssertEqual(stateAnchors.count, 2, "only the main icon and the disabled row carry a state")
+        XCTAssertFalse(stateAnchors.contains(""))
+
         XCTAssertEqual(IconPreviewStrip.disabledOpacity, 0.4)
         XCTAssertEqual(IconPreviewStrip.opacity(for: previewItem(id: enabled.id, isEnabled: true)), 1)
         XCTAssertEqual(
@@ -534,7 +564,13 @@ final class IconInstancesSectionViewTests: XCTestCase {
         )
     }
 
-    func testThumbnailClicksSelectTheMatchingRowAndSelectionDrivesTheHighlight() throws {
+    /// The thumbnail → row mapping and the page's selection → highlight path.
+    ///
+    /// This does not dispatch a mouse event: a headless `NSHostingView` exposes
+    /// no SwiftUI accessibility elements, so the `Button` action path remains a
+    /// code-review item. These assertions cover the routing step that action
+    /// calls and the rendered highlight that follows the selection.
+    func testPreviewThumbnailIDsMapToRowsAndTheStripFollowsTheSelection() throws {
         let suite = makeSuite()
         defer { clear(suite) }
         let localization = makeLocalization(suite.defaults)
@@ -550,7 +586,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertEqual(
             list.selection,
             .instance(second.id),
-            "tapping the second thumbnail selects the second row"
+            "selecting the second thumbnail selects the second row"
         )
         list.selectPreviewIcon(id: IconPreviewItem.mainIconID)
         XCTAssertEqual(list.selection, .main, "the main thumbnail selects the main row")
@@ -572,20 +608,190 @@ final class IconInstancesSectionViewTests: XCTestCase {
         )
     }
 
+    func testSelectPreviewIconIgnoresAnUnknownInstanceID() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(store: store)
+        store.updateMenuBarInstance(ring)
+
+        let list = model(store, localization)
+        list.selectPreviewIcon(id: ring.id)
+        XCTAssertEqual(list.selection, .instance(ring.id))
+
+        list.selectPreviewIcon(id: UUID())
+        XCTAssertEqual(
+            list.selection,
+            .instance(ring.id),
+            "a stale thumbnail id must not select a row that no longer exists"
+        )
+    }
+
+    /// The same strip, laid out again with the selection moved: the outline must
+    /// move with it instead of staying on the previous thumbnail.
+    func testSelectionMovesTheStripHighlightWhenTheSameStripIsLaidOutAgain() {
+        let mainID = IconPreviewItem.mainIconID
+        let ringID = UUID()
+
+        func items(selected: UUID) -> [IconPreviewItem] {
+            [
+                previewItem(id: mainID, isEnabled: true, isSelected: selected == mainID),
+                previewItem(id: ringID, isEnabled: true, isSelected: selected == ringID)
+            ]
+        }
+
+        let page = renderStrip(items(selected: mainID))
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.preview.selected.\(mainID)"))
+        XCTAssertFalse(page.rowAnchors.contains("appIcon.preview.selected.\(ringID)"))
+
+        page.hostingView.rootView = AnyView(
+            IconPreviewStrip(
+                items: items(selected: ringID),
+                isDarkBackground: true,
+                phase: nil,
+                onSelect: { _ in }
+            )
+        )
+        page.hostingView.layoutSubtreeIfNeeded()
+
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.preview.selected.\(ringID)"))
+        XCTAssertFalse(page.rowAnchors.contains("appIcon.preview.selected.\(mainID)"))
+    }
+
+    /// Three body evaluations of unchanged data must reuse the cache: the
+    /// charging animation runs at 20 Hz and a strip can hold 20 instances.
+    func testPreviewScenesAreResolvedOncePerDataKey() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = makeStore(suite.defaults)
+        let enabled = ringInstance(name: "Enabled", store: store)
+        let disabled = ringInstance(name: "Disabled", enabled: false, store: store)
+        let instances = [enabled, disabled].map { instance in
+            IconPreviewInstance(
+                id: instance.id,
+                name: instance.name,
+                fields: instance.content.ring ?? IconLayerFields(settings: store),
+                isEnabled: instance.isEnabled
+            )
+        }
+        let key = IconPreviewSceneDataKey(
+            store: ObjectIdentifier(store),
+            instances: instances,
+            liveInputs: .empty,
+            settingsRevision: 0,
+            isHighPowerMode: false,
+            inputSource: nil
+        )
+        let cache = IconPreviewSceneCache()
+        var mainBuilds = 0
+        var ringBuilds = 0
+
+        func items(selectedID: UUID) -> [IconPreviewItem] {
+            cache.items(
+                key: key,
+                selectedID: selectedID,
+                mainName: "Main",
+                buildMainScene: {
+                    mainBuilds += 1
+                    return IconSceneState()
+                },
+                buildRingScene: { _ in
+                    ringBuilds += 1
+                    return IconSceneState()
+                }
+            )
+        }
+
+        for _ in 0..<3 {
+            XCTAssertEqual(items(selectedID: IconPreviewItem.mainIconID).count, 3)
+        }
+        XCTAssertEqual(mainBuilds, 1, "three body evaluations resolve one main scene")
+        XCTAssertEqual(ringBuilds, 2, "one scene per instance, not one per body")
+        XCTAssertEqual(cache.sceneBuilds, 3)
+
+        XCTAssertEqual(items(selectedID: instances[0].id).count, 3)
+        XCTAssertEqual(mainBuilds, 1, "a selection change repaints, it does not re-resolve")
+        XCTAssertEqual(ringBuilds, 2)
+
+        var changed = key
+        changed.settingsRevision = 1
+        let rebuilt = cache.items(
+            key: changed,
+            selectedID: IconPreviewItem.mainIconID,
+            mainName: "Main",
+            buildMainScene: {
+                mainBuilds += 1
+                return IconSceneState()
+            },
+            buildRingScene: { _ in
+                ringBuilds += 1
+                return IconSceneState()
+            }
+        )
+        XCTAssertEqual(rebuilt.count, 3)
+        XCTAssertEqual(mainBuilds, 2, "a settings change rebuilds every scene")
+        XCTAssertEqual(ringBuilds, 4)
+        XCTAssertEqual(cache.sceneBuilds, 6)
+    }
+
+    func testDeletingTheSelectedInstanceRemovesItsThumbnailAndSelectsTheMainIcon() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(name: "Only", store: store)
+        store.updateMenuBarInstance(ring)
+
+        let list = model(store, localization)
+        list.selection = .instance(ring.id)
+        let before = renderPage(
+            store: store,
+            localization: localization,
+            pendingRingID: ring.id
+        )
+        XCTAssertTrue(before.rowAnchors.contains("appIcon.preview.item.\(ring.id.uuidString)"))
+        XCTAssertTrue(before.rowAnchors.contains("appIcon.preview.selected.\(ring.id.uuidString)"))
+
+        list.delete(.instance(ring.id))
+        XCTAssertEqual(list.selection, .main, "the last instance falls back to the main icon")
+
+        let after = renderPage(store: store, localization: localization, pendingRingID: nil)
+        XCTAssertFalse(
+            after.rowAnchors.contains("appIcon.preview.item.\(ring.id.uuidString)"),
+            "a deleted instance leaves the strip"
+        )
+        XCTAssertTrue(
+            after.rowAnchors.contains("appIcon.preview.selected.\(IconPreviewItem.mainIconID.uuidString)")
+        )
+    }
+
+    func testDuplicatingAnInstanceAddsItsThumbnailToTheStrip() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let original = ringInstance(name: "Original", store: store)
+        store.updateMenuBarInstance(original)
+
+        let list = model(store, localization)
+        let copyID = try XCTUnwrap(list.duplicate(.instance(original.id)))
+
+        let page = renderPage(
+            store: store,
+            localization: localization,
+            pendingRingID: copyID
+        )
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.preview.item.\(original.id.uuidString)"))
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.preview.item.\(copyID.uuidString)"))
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.preview.selected.\(copyID.uuidString)"))
+    }
+
     func testPreviewStripKeepsAPlaceholderWhenTheRasterCannotBeDrawn() throws {
         let main = previewItem(id: IconPreviewItem.mainIconID, isEnabled: true, isSelected: true)
         let ring = previewItem(id: UUID(), isEnabled: true)
-        let strip = IconPreviewStrip(
-            items: [main, ring],
-            isDarkBackground: true,
-            phase: nil,
-            itemSize: 0,
-            onSelect: { _ in }
-        )
-        let hostingView = NSHostingView(rootView: AnyView(strip))
-        hostingView.frame = NSRect(x: 0, y: 0, width: 320, height: 40)
-        hostingView.layoutSubtreeIfNeeded()
-        let anchors = Set(hostingView.descendants().map { $0.accessibilityIdentifier() })
+        let page = renderStrip([main, ring], itemSize: 0)
+        let anchors = page.rowAnchors
 
         XCTAssertTrue(
             anchors.contains("appIcon.preview.item.\(main.id.uuidString)"),
@@ -596,7 +802,12 @@ final class IconInstancesSectionViewTests: XCTestCase {
             "an invalid size draws a placeholder instead of vanishing"
         )
         XCTAssertTrue(anchors.contains("appIcon.preview.placeholder.\(ring.id.uuidString)"))
-        XCTAssertTrue(anchors.contains("appIcon.preview.selected.\(main.id.uuidString)"))
+
+        // A placeholder is the item's one state anchor even for the selected
+        // main icon: identity plus one state, never a pile of empty anchors.
+        let previewAnchors = anchors.filter { $0.hasPrefix("appIcon.preview.") }
+        XCTAssertEqual(previewAnchors.count, 4)
+        XCTAssertFalse(anchors.contains("appIcon.preview.selected.\(main.id.uuidString)"))
     }
 
     // MARK: - Menu bar instances page
@@ -634,6 +845,23 @@ final class IconInstancesSectionViewTests: XCTestCase {
                 .first?
                 .segmentLabels ?? []
         }
+    }
+
+    private func renderStrip(
+        _ items: [IconPreviewItem],
+        itemSize: CGFloat = IconPreviewStrip.defaultItemSize
+    ) -> RenderedPage {
+        let strip = IconPreviewStrip(
+            items: items,
+            isDarkBackground: true,
+            phase: nil,
+            itemSize: itemSize,
+            onSelect: { _ in }
+        )
+        let hostingView = NSHostingView(rootView: AnyView(strip))
+        hostingView.frame = NSRect(x: 0, y: 0, width: 320, height: 40)
+        hostingView.layoutSubtreeIfNeeded()
+        return RenderedPage(hostingView: hostingView)
     }
 
     private func renderRingPage(

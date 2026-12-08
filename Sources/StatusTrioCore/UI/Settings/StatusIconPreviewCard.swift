@@ -28,6 +28,86 @@ struct IconPreviewItem: Identifiable {
     let name: String
 }
 
+/// Everything the preview strip's scenes depend on, except the charging phase.
+///
+/// Same shape as `MenuBarInstancesRuntime.RingSceneDataKey`: the instance
+/// layers, the live inputs and a settings revision. The phase ticks 20 times a
+/// second while a charging icon animates; a phase frame must re-rasterise the
+/// main icon without re-resolving a scene for every instance.
+struct IconPreviewSceneDataKey: Equatable {
+    var store: ObjectIdentifier
+    var instances: [IconPreviewInstance]
+    var liveInputs: IconInstanceLiveInputs
+    var settingsRevision: Int
+    var isHighPowerMode: Bool
+    var inputSource: InputSourceDescriptor?
+}
+
+/// Resolves the preview strip's scenes once per data key.
+///
+/// The card owns one cache for its lifetime. A matching key reuses every
+/// scene, so repeated body evaluations of the same data — or the charging
+/// animation's phase frames — pay for at most one main-icon scene plus one
+/// scene per instance.
+///
+/// Every build uses a fresh `HardwareRingStatusTracker`: this is a one-frame
+/// preview, not a rendered surface that escalates over samples, so the tracker
+/// is deliberately one-shot and hardware thresholds never leave `.normal` here.
+/// The list thumbnails use the same one-frame rule.
+@MainActor
+final class IconPreviewSceneCache {
+    /// Test-visible: how many main/instance scenes this cache has resolved.
+    /// Data-key hits and selection changes must not increment it.
+    private(set) var sceneBuilds = 0
+
+    private var cachedKey: IconPreviewSceneDataKey?
+    private var mainScene: IconSceneState?
+    private var ringScenes: [UUID: IconSceneState] = [:]
+
+    func items(
+        key: IconPreviewSceneDataKey,
+        selectedID: UUID,
+        mainName: String,
+        buildMainScene: () -> IconSceneState,
+        buildRingScene: (IconPreviewInstance) -> IconSceneState
+    ) -> [IconPreviewItem] {
+        if cachedKey != key {
+            mainScene = buildMainScene()
+            var scenes: [UUID: IconSceneState] = [:]
+            for instance in key.instances {
+                scenes[instance.id] = buildRingScene(instance)
+            }
+            ringScenes = scenes
+            cachedKey = key
+            sceneBuilds += key.instances.count + 1
+        }
+        guard let mainScene else { return [] }
+
+        var items: [IconPreviewItem] = [
+            IconPreviewItem(
+                id: IconPreviewItem.mainIconID,
+                scene: mainScene,
+                isSelected: selectedID == IconPreviewItem.mainIconID,
+                isEnabled: true,
+                name: mainName
+            )
+        ]
+        for instance in key.instances {
+            guard let scene = ringScenes[instance.id] else { continue }
+            items.append(
+                IconPreviewItem(
+                    id: instance.id,
+                    scene: scene,
+                    isSelected: instance.id == selectedID,
+                    isEnabled: instance.isEnabled,
+                    name: instance.name
+                )
+            )
+        }
+        return items
+    }
+}
+
 /// The row of menu-bar icons at the top of the App Icon page.
 ///
 /// Every thumbnail is the real renderer's raster of that icon's scene. The
@@ -59,13 +139,27 @@ struct IconPreviewStrip: View {
         item.isEnabled ? 1 : disabledOpacity
     }
 
+    /// The item's one state anchor, or `nil` for a plain, enabled, unselected
+    /// row. A failed raster wins over selection so each item keeps exactly one
+    /// state anchor and the tests can classify them by prefix; the identity
+    /// anchor (`appIcon.preview.item.<id>`) is always present.
+    static func stateAnchor(for item: IconPreviewItem, hasRaster: Bool) -> String? {
+        if !hasRaster {
+            return "appIcon.preview.placeholder.\(item.id.uuidString)"
+        }
+        if item.isSelected {
+            return "appIcon.preview.selected.\(item.id.uuidString)"
+        }
+        if !item.isEnabled {
+            return "appIcon.preview.disabled.\(item.id.uuidString)"
+        }
+        return nil
+    }
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
             row
-            ScrollView(.horizontal) {
-                row
-            }
-            .scrollIndicators(.hidden)
+            scrollingRow
         }
         .frame(height: itemSize + 6)
     }
@@ -75,8 +169,36 @@ struct IconPreviewStrip: View {
         HStack(spacing: Self.spacing) {
             ForEach(items) { item in
                 thumbnail(for: item)
+                    .id(item.id)
             }
         }
+    }
+
+    /// The overflow path: a visible horizontal scroller and a scroll position
+    /// that follows the selected thumbnail, so a 20-instance strip cannot hide
+    /// the row the editor is showing.
+    @MainActor
+    private var scrollingRow: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                row
+            }
+            .scrollIndicators(.visible)
+            .onAppear { scrollSelectedIntoView(proxy) }
+            .onChange(of: selectedItemID) { _ in
+                scrollSelectedIntoView(proxy)
+            }
+        }
+    }
+
+    private var selectedItemID: UUID? {
+        items.first(where: \.isSelected)?.id
+    }
+
+    @MainActor
+    private func scrollSelectedIntoView(_ proxy: ScrollViewProxy) {
+        guard let selectedItemID else { return }
+        proxy.scrollTo(selectedItemID, anchor: .center)
     }
 
     @MainActor
@@ -110,12 +232,9 @@ struct IconPreviewStrip: View {
         .buttonStyle(.plain)
         .help(item.name)
         .accessibilityLabel(item.name)
+        .accessibilityAddTraits(item.isSelected ? .isSelected : [])
         .settingsRowAnchor("appIcon.preview.item.\(item.id.uuidString)")
-        .settingsRowAnchor(item.isSelected ? "appIcon.preview.selected.\(item.id.uuidString)" : "")
-        .settingsRowAnchor(item.isEnabled ? "" : "appIcon.preview.disabled.\(item.id.uuidString)")
-        .settingsRowAnchor(
-            image == nil ? "appIcon.preview.placeholder.\(item.id.uuidString)" : ""
-        )
+        .settingsRowAnchor(Self.stateAnchor(for: item, hasRaster: image != nil))
     }
 
     private var placeholder: some View {
@@ -183,6 +302,13 @@ struct StatusIconPreviewCard: View {
     /// live sample when the body rebuilds, so a new sample has to invalidate it
     /// even though the card itself draws no hardware value.
     @State private var hardwareRevision = 0
+    /// Bumped by any settings write. The strip's cached scenes are keyed by this
+    /// revision, so one settings edit rebuilds every thumbnail while the 20 Hz
+    /// phase frames reuse the previous result.
+    @State private var previewSettingsRevision = 0
+    /// The strip's scene cache, kept for the card's lifetime. Mutating its
+    /// internals does not invalidate SwiftUI; the data key does.
+    @State private var previewSceneCache = IconPreviewSceneCache()
 
     var body: some View {
         InputSourceLivePreview(controller: inputSourceController) {
@@ -203,6 +329,13 @@ struct StatusIconPreviewCard: View {
             setClockClaim(enabled: store.showsMenuBarChargingEffect)
         }
         .onReceive(statusStore.highPowerMode.$isHighPowerMode) { isHighPowerMode = $0 }
+        .onReceive(store.objectWillChange) { _ in
+            // `@Published` emits before the new value is readable; SwiftUI
+            // evaluates the next body after the write, so the bump and the new
+            // value land together. This mirrors the runtime's own settings
+            // revision for `RingSceneDataKey`.
+            previewSettingsRevision &+= 1
+        }
         .onReceive(statusStore.hardwareMetrics.observable.displayPublisher) { _ in
             // Only the strip resolves hardware data; the other panes keep their
             // existing body cadence.
@@ -360,21 +493,26 @@ struct StatusIconPreviewCard: View {
     }
 
     /// The strip that replaces the single status icon, when the page supplies
-    /// ring instances. The closure receives the bar's resolved scene, so the
-    /// main thumbnail is exactly the icon the single-icon bar would draw.
+    /// ring instances.
+    ///
+    /// The bar still resolves its own scene for every single-icon page. On this
+    /// page the strip draws both kinds of thumbnail itself: the main icon and
+    /// every ring resolve from the same installed live inputs, so the main
+    /// icon's hardware-metric footer shows the real metric instead of the
+    /// single-icon test bar's representative 60% sample.
     @MainActor
     private func previewStripContent(
         phase: ChargingEffectPhase?
-    ) -> ((IconSceneState) -> AnyView)? {
+    ) -> (() -> AnyView)? {
         guard previewRingInstances != nil, let onSelectPreviewIcon else { return nil }
-        // Reading the hardware revision keeps this body in step with the ring
-        // scenes' live inputs; the scene builder reads the installed
-        // environment when the body rebuilds.
+        // Reading the hardware revision keeps this body in step with the strip's
+        // live inputs; the cache key re-resolves only when they actually change.
         _ = hardwareRevision
-        return { mainScene in
+        let instances = previewRingInstances ?? []
+        return {
             AnyView(
                 IconPreviewStrip(
-                    items: previewStripItems(mainScene: mainScene),
+                    items: previewStripItems(instances: instances),
                     isDarkBackground: isDarkBackground,
                     phase: phase,
                     onSelect: onSelectPreviewIcon
@@ -383,36 +521,133 @@ struct StatusIconPreviewCard: View {
         }
     }
 
-    /// The main icon first, then every ring instance in list order. Ring scenes
-    /// use the tracker entry point with a fresh per-frame tracker: this is a
-    /// one-frame preview, not a rendered surface that escalates over samples.
+    /// The main icon first, then every ring instance in list order.
+    ///
+    /// One cache lookup per body evaluation: the strip's 20 Hz charging phase
+    /// re-rasterises the main icon but never re-resolves the instance scenes.
     @MainActor
-    private func previewStripItems(mainScene: IconSceneState) -> [IconPreviewItem] {
+    private func previewStripItems(instances: [IconPreviewInstance]) -> [IconPreviewItem] {
         let now = Date()
-        let rings = (previewRingInstances ?? []).map { instance in
-            IconPreviewItem(
-                id: instance.id,
-                scene: IconInstanceSceneBuilder.scene(
+        let environment = IconInstanceSceneBuilder.installedEnvironment
+        let liveInputs = environment.liveInputs()
+        let inputSource = inputSourceController?.state.iconDescriptor(
+            markerStyle: store.inputSourceMarkerStyle
+        )
+        let key = IconPreviewSceneDataKey(
+            store: ObjectIdentifier(store),
+            instances: instances,
+            liveInputs: liveInputs,
+            settingsRevision: previewSettingsRevision,
+            isHighPowerMode: isHighPowerMode,
+            inputSource: inputSource
+        )
+        return previewSceneCache.items(
+            key: key,
+            selectedID: selectedPreviewIconID,
+            mainName: localization.string(.settingsAppIconMainIcon),
+            buildMainScene: { [self] in
+                mainPreviewScene(
+                    liveInputs: liveInputs,
+                    inputSource: inputSource,
+                    now: now,
+                    environment: environment
+                )
+            },
+            buildRingScene: { instance in
+                IconInstanceSceneBuilder.scene(
                     fields: instance.fields,
                     store: store,
                     now: now,
-                    environment: IconInstanceSceneBuilder.installedEnvironment,
+                    environment: environment,
+                    // One-shot tracker: this is a one-frame preview, so the
+                    // hardware thresholds never escalate over samples.
                     tracker: HardwareRingStatusTracker(),
                     chargingEffectEnabled: store.showsMenuBarChargingEffect
-                ),
-                isSelected: instance.id == selectedPreviewIconID,
-                isEnabled: instance.isEnabled,
-                name: instance.name
-            )
-        }
-        let main = IconPreviewItem(
-            id: IconPreviewItem.mainIconID,
-            scene: mainScene,
-            isSelected: selectedPreviewIconID == IconPreviewItem.mainIconID,
-            isEnabled: true,
-            name: localization.string(.settingsAppIconMainIcon)
+                )
+            }
         )
-        return [main] + rings
+    }
+
+    /// Resolves the main thumbnail through the production menu-bar input path,
+    /// not `IconPreviewScene.make`.
+    ///
+    /// The App Icon strip sits next to real ring instances; the preview mapper's
+    /// footer would show its fixed 60% sample beside their live hardware values.
+    /// This assembles the same inputs `AppEnvironment` hands the live menu-bar
+    /// icon and resolves through the same `IconCompositionResolver`, then
+    /// applies the menu-bar-only charging preference on top.
+    ///
+    /// The main icon's footer is therefore a real sample, not a representative
+    /// value; only the single-icon pages keep the preview mapper's stand-in.
+    @MainActor
+    private func mainPreviewScene(
+        liveInputs: IconInstanceLiveInputs,
+        inputSource: InputSourceDescriptor?,
+        now: Date,
+        environment: IconInstanceSceneEnvironment
+    ) -> IconSceneState {
+        // Match the card's existing development previews: the no-battery
+        // simulation and the charging test switch replace the live battery
+        // before resolution, exactly like the single-icon bar's status.
+        let snapshot = ChargingEffectTestMode.snapshot(
+            store.isNoBatterySimulationActive
+                ? liveInputs.snapshot.replacingBattery(
+                    .absent(lowPowerMode: liveInputs.snapshot.battery.isLowPowerMode)
+                )
+                : liveInputs.snapshot,
+            enabled: store.testsChargingEffect
+        )
+        let appearance = StatusIconAppearance(settings: store)
+        let runtimeOptions = store.iconRuntimePresentationOptions
+        let presentation = SettingsStore.iconPresentationSettings(
+            appearance: appearance,
+            testsChargingEffect: store.testsChargingEffect,
+            inputSourceMarkerStyle: store.inputSourceMarkerStyle,
+            bottomIndicatorSource: store.bottomIndicatorSource,
+            bottomIndicatorMetric: store.bottomIndicatorMetric,
+            bottomIndicatorStyle: store.effectiveBottomIndicatorStyle,
+            bluetoothVolumeColor: store.bluetoothVolumeColor,
+            slotBindings: store.effectiveIconSlotBindings(
+                appearance: appearance,
+                inputSourceMarkerStyle: store.inputSourceMarkerStyle,
+                bottomIndicatorSource: store.bottomIndicatorSource,
+                bottomIndicatorMetric: store.bottomIndicatorMetric
+            )
+        )
+        let inputs = IconPresentationViewModel.resolvedInputs(
+            snapshot: snapshot,
+            inputSource: inputSource,
+            systemPower: nil,
+            isHighPowerMode: isHighPowerMode,
+            settingsRuntimeOptions: runtimeOptions,
+            hardwareMetricColors: store.hardwareMonitorMetricColors,
+            hardwareDownloadCapMbps: store.hardwareDownloadCapMbps,
+            hardwareUploadCapMbps: store.hardwareUploadCapMbps,
+            resolveInputs: { [self] snapshot in
+                IconPresentationResourceResolver.menuBarInputs(
+                    snapshot: snapshot,
+                    settings: store,
+                    bluetoothDevices: liveInputs.bluetoothDevices,
+                    batteryLevels: liveInputs.batteryLevels,
+                    batteryLevelsUpdatedAt: liveInputs.batteryLevelsUpdatedAt,
+                    hardwareSnapshot: liveInputs.hardwareSnapshot,
+                    hardwareRingConfiguration: store.hardwareRingConfiguration,
+                    holdsAirPodsBattery: store.outerRingContent == .airPodsBattery,
+                    // One-shot tracker, same rule as the instance previews.
+                    hardwareRingTracker: HardwareRingStatusTracker(),
+                    runtimeOptions: runtimeOptions,
+                    now: now
+                ).system
+            }
+        )
+        let resolution = IconCompositionResolver.resolve(
+            inputs: IconResolutionInputs(system: inputs, sources: inputs.sources),
+            configuration: presentation.iconConfiguration,
+            now: now,
+            bindings: presentation.slotBindings,
+            registry: environment.registry()
+        )
+        return resolution.scene.withChargingEffectEnabled(store.showsMenuBarChargingEffect)
     }
 
     private func startPreviewIfAllowed() {

@@ -99,9 +99,15 @@ final class IconInstancesListModel: ObservableObject {
     /// The strip identifies the synthesized main icon with
     /// `IconPreviewItem.mainIconID`; every other identity is a ring instance
     /// id. The strip's tap action routes through here, so the mapping between
-    /// a thumbnail and a list row is one testable step.
+    /// a thumbnail and a list row is one testable step. An id that no longer
+    /// has a ring row (a deleted instance, a stale callback) is ignored rather
+    /// than selecting an editor-less row.
     func selectPreviewIcon(id: UUID) {
-        selection = id == IconPreviewItem.mainIconID ? .main : .instance(id)
+        if id == IconPreviewItem.mainIconID {
+            selection = .main
+        } else if instance(for: .instance(id)) != nil {
+            selection = .instance(id)
+        }
     }
 
     // MARK: - Mutations
