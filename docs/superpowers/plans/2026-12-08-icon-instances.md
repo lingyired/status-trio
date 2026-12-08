@@ -64,7 +64,7 @@
 
 ---
 
-## 任务 1：`IconLayerFields` 模型
+## Task 1：`IconLayerFields` 模型
 
 **文件：**
 - 新建 `Sources/StatusTrioCore/MenuBar/IconLayerFields.swift`
@@ -105,7 +105,7 @@
 - [ ] **步骤 4：跑到通过**：同一条命令，全绿。
 - [ ] **步骤 5：提交**：`feat(icon-instances): add per-instance icon layer fields`。
 
-## 任务 2：实例内容类型与 schema v3
+## Task 2：实例内容类型与 schema v3
 
 **文件：**
 - 改 `Sources/StatusTrioCore/MenuBar/MenuBarInstanceModels.swift`
@@ -148,7 +148,7 @@
 - [ ] **步骤 4：跑到通过**：`bash scripts/test.sh 'MenuBarInstance|MenuBarElementDragTests'`。
 - [ ] **步骤 5：提交**：`feat(icon-instances): add ring content type to menu-bar instances`。
 
-## 任务 3：每实例输入装配与 scene 等价性
+## Task 3：每实例输入装配与 scene 等价性
 
 **文件：**
 - 新建 `Sources/StatusTrioCore/MenuBar/IconInstanceSceneBuilder.swift`
@@ -189,7 +189,7 @@
 - [ ] **步骤 4：跑到通过**：同一命令。
 - [ ] **步骤 5：提交**：`feat(icon-instances): build icon scenes from instance fields`。
 
-## 任务 4：圆环实例渲染器
+## Task 4：圆环实例渲染器
 
 **文件：**
 - 新建 `Sources/StatusTrioCore/MenuBar/RingIconInstanceRenderer.swift`
@@ -223,7 +223,7 @@
 - [ ] **步骤 4：跑到通过**：同一命令。
 - [ ] **步骤 5：提交**：`feat(icon-instances): render ring icon instances`。
 
-## 任务 5：运行时接入与采样需求
+## Task 5：运行时接入与采样需求
 
 **文件：**
 - 改 `Sources/StatusTrioCore/App/MenuBarInstancesRuntime.swift`
@@ -251,7 +251,7 @@
 - [ ] **步骤 4：跑到通过**：`bash scripts/test.sh 'RingIconInstancesRuntimeTests|MenuBarInstances'`。
 - [ ] **步骤 5：提交**：`feat(icon-instances): run ring instances in the menu bar`。
 
-## 任务 6：充电动效
+## Task 6：充电动效
 
 **文件：**
 - 改 `Sources/StatusTrioCore/App/MenuBarInstancesRuntime.swift`
@@ -271,7 +271,7 @@
 - [ ] **步骤 4：跑到通过**；记录一条实测结果到设计稿备注（后续 T12 用脚本复核）。
 - [ ] **步骤 5：提交**：`feat(icon-instances): animate charging effect on ring instances`。
 
-## 任务 7：编辑器上下文抽象
+## Task 7：编辑器上下文抽象
 
 **文件：**
 - 新建 `Sources/StatusTrioCore/UI/Settings/IconEditorContext.swift`
@@ -301,7 +301,7 @@
 - [ ] **步骤 4：跑到通过**。
 - [ ] **步骤 5：提交**：`feat(icon-instances): add editor context for icon layers`。
 
-## 任务 8：三页改用上下文
+## Task 8：三页改用上下文
 
 **文件：**
 - 改 `Sources/StatusTrioCore/UI/Settings/AppIconRingView.swift`
@@ -323,7 +323,7 @@
 - [ ] **步骤 4：全部通过**：`bash scripts/test.sh 'SettingsViewTests|AppIconRing|MiddleIcon'`。
 - [ ] **步骤 5：提交**：`refactor(icon-instances): edit icon layers through a context`。
 
-## 任务 9：「应用图标」页重构：列表 + 分段编辑器
+## Task 9：「应用图标」页重构：列表 + 分段编辑器
 
 **文件：**
 - 新建 `Sources/StatusTrioCore/UI/Settings/IconInstancesSectionView.swift`
@@ -364,7 +364,7 @@
   `bash scripts/test.sh 'IconInstancesSectionViewTests|SettingsViewTests'`。
 - [ ] **步骤 6：提交**：`feat(icon-instances): add icon instances settings page`。
 
-## 任务 10：多图标预览条
+## Task 10：多图标预览条
 
 **文件：**
 - 改 `Sources/StatusTrioCore/UI/Settings/StatusIconPreviewCard.swift`
@@ -389,7 +389,7 @@
 - [ ] **步骤 4：跑到通过**：`bash scripts/test.sh 'IconInstancesSectionViewTests'`。
 - [ ] **步骤 5：提交**：`feat(icon-instances): preview all icon instances`。
 
-## 任务 11：交互段
+## Task 11：交互段
 
 **文件：**
 - 改 `Sources/StatusTrioCore/UI/Settings/MenuBarInstanceEditorView.swift`
@@ -405,7 +405,7 @@
 - [ ] **步骤 3：跑到通过**：`bash scripts/test.sh 'MenuBarInstance|IconInstancesSectionViewTests'`。
 - [ ] **步骤 4：提交**：`feat(icon-instances): configure ring instance interactions`。
 
-## 任务 12：收尾
+## Task 12：收尾
 
 **文件：**
 - `Sources/StatusTrioCore/Settings/SettingsPreferenceCatalog.swift`（评估后大概率不改）
