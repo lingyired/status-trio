@@ -28,6 +28,20 @@ struct IconPreviewItem: Identifiable {
     let name: String
 }
 
+/// One frame of the charging preview.
+///
+/// Playing the effect replaces the bar's status with a synthetic charging
+/// snapshot, and the strip's main thumbnail has to resolve from that same
+/// snapshot: without it the main scene has no charging ring, so the renderer
+/// ignores the phase and the preview shows a still icon.
+struct ChargingEffectPreviewFrame: Equatable {
+    let status: MenuBarStatus
+    let phase: ChargingEffectPhase?
+    /// The snapshot the strip's main thumbnail resolves from: the bar's live
+    /// snapshot, or the synthetic charging one once the effect animates.
+    let mainSnapshot: StatusSnapshot
+}
+
 /// Everything the preview strip's scenes depend on, except the charging phase.
 ///
 /// Same shape as `MenuBarInstancesRuntime.RingSceneDataKey`: the instance
@@ -38,6 +52,10 @@ struct IconPreviewSceneDataKey: Equatable {
     var store: ObjectIdentifier
     var instances: [IconPreviewInstance]
     var liveInputs: IconInstanceLiveInputs
+    /// The snapshot the main thumbnail resolves from: the bar's live one, or
+    /// the synthetic charging one while the effect plays. It is constant across
+    /// the playback's phase frames, so the phase itself never reaches this key.
+    var mainSnapshot: StatusSnapshot
     var settingsRevision: Int
     var isHighPowerMode: Bool
     var inputSource: InputSourceDescriptor?
@@ -156,12 +174,39 @@ struct IconPreviewStrip: View {
         return nil
     }
 
+    /// A thumbnail's edge plus the 3 pt selection inset on both sides.
+    private var rowHeight: CGFloat { itemSize + 6 }
+
+    /// The height the overflow path reserves for a classic, always-visible
+    /// scroller.
+    ///
+    /// A classic scroller takes real space out of a `ScrollView`'s content area,
+    /// so a 32 pt row inside a 32 pt strip would clip the 26 pt thumbnails.
+    /// Overlay scrollers float above the content and need no room, which is why
+    /// only the non-overlay style reserves anything.
+    static func scrollBarAllowance(for style: NSScroller.Style) -> CGFloat {
+        style == .overlay ? 0 : NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+    }
+
+    /// Total height of the overflow path: the thumbnail row plus whatever the
+    /// scroller takes out of the scroll view's content area. The row keeps its
+    /// full height either way, so the thumbnails are never squeezed.
+    static func overflowHeight(itemSize: CGFloat, style: NSScroller.Style) -> CGFloat {
+        itemSize + 6 + scrollBarAllowance(for: style)
+    }
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
             row
+                .frame(height: rowHeight)
             scrollingRow
+                .frame(
+                    height: Self.overflowHeight(
+                        itemSize: itemSize,
+                        style: NSScroller.preferredScrollerStyle
+                    )
+                )
         }
-        .frame(height: itemSize + 6)
     }
 
     @MainActor
@@ -289,6 +334,13 @@ struct StatusIconPreviewCard: View {
     var selectedPreviewIconID: UUID = IconPreviewItem.mainIconID
     /// Reports a strip click so the page can move the list selection.
     var onSelectPreviewIcon: ((UUID) -> Void)? = nil
+    /// Test seam: the charging preview's playback. Production leaves it `nil`
+    /// and uses the card's own playback state; a test starts one to reach the
+    /// playing state without waiting out the 2×cycle animation.
+    var previewPlaybackOverride: ChargingEffectPreviewPlayback? = nil
+    /// Test seam: share one strip scene cache with the caller so a test can
+    /// count how often the card re-resolved a scene. Production leaves it `nil`.
+    var previewSceneCacheOverride: IconPreviewSceneCache? = nil
     @EnvironmentObject private var localization: Localization
     @EnvironmentObject private var chargingEffectClock: ChargingEffectClock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -309,6 +361,16 @@ struct StatusIconPreviewCard: View {
     /// The strip's scene cache, kept for the card's lifetime. Mutating its
     /// internals does not invalidate SwiftUI; the data key does.
     @State private var previewSceneCache = IconPreviewSceneCache()
+
+    /// The playback the preview bar draws. The override only exists so a test
+    /// can enter the playing state deterministically; production is the state.
+    private var activePreviewPlayback: ChargingEffectPreviewPlayback {
+        previewPlaybackOverride ?? previewPlayback
+    }
+
+    private var activePreviewSceneCache: IconPreviewSceneCache {
+        previewSceneCacheOverride ?? previewSceneCache
+    }
 
     var body: some View {
         InputSourceLivePreview(controller: inputSourceController) {
@@ -376,22 +438,55 @@ struct StatusIconPreviewCard: View {
 
     @ViewBuilder
     private var menuBarPreview: some View {
+        let playback = activePreviewPlayback
         if let phase = liveChargingPhase {
-            previewBar(status: currentStatus, phase: phase)
-        } else if previewPlayback.isPlaying && !store.isNoBatterySimulationActive {
+            // The live phase (including the development charging test) draws the
+            // bar's own snapshot; the strip's main thumbnail resolves from that
+            // same snapshot so the effect has a charging ring there too.
+            previewBar(status: currentStatus, phase: phase, mainSnapshot: barSnapshot)
+        } else if playback.isPlaying && !store.isNoBatterySimulationActive {
             TimelineView(.animation(
                 minimumInterval: 1 / Double(ChargingEffectTimeline.framesPerSecond),
                 paused: false
             )) { timeline in
-                let phase = previewPlayback.phase(at: timeline.date)
+                let frame = chargingPreviewFrame(playback: playback, at: timeline.date)
                 previewBar(
-                    status: phase == nil ? currentStatus : chargingPreviewStatus,
-                    phase: phase
+                    status: frame.status,
+                    phase: frame.phase,
+                    mainSnapshot: frame.mainSnapshot
                 )
             }
         } else {
-            previewBar(status: currentStatus, phase: nil)
+            previewBar(status: currentStatus, phase: nil, mainSnapshot: barSnapshot)
         }
+    }
+
+    /// The bar's status and the strip's main-thumbnail snapshot for one
+    /// playback frame.
+    ///
+    /// Until the effect's first frame the bar keeps the live status. Once a
+    /// phase exists the synthetic charging snapshot drives both surfaces, so the
+    /// single-icon bar and the strip's main thumbnail cannot disagree — that
+    /// shared snapshot is what gives the thumbnail a charging ring for the phase
+    /// to animate.
+    @MainActor
+    func chargingPreviewFrame(
+        playback: ChargingEffectPreviewPlayback,
+        at date: Date
+    ) -> ChargingEffectPreviewFrame {
+        let phase = playback.phase(at: date)
+        guard phase != nil else {
+            return ChargingEffectPreviewFrame(
+                status: currentStatus,
+                phase: nil,
+                mainSnapshot: barSnapshot
+            )
+        }
+        return ChargingEffectPreviewFrame(
+            status: chargingPreviewStatus,
+            phase: phase,
+            mainSnapshot: chargingPreviewSnapshot
+        )
     }
 
     /// The snapshot the preview draws. A development build's no-battery
@@ -404,11 +499,15 @@ struct StatusIconPreviewCard: View {
             : statusStore.snapshot
     }
 
+    /// The snapshot the preview bar draws: the display snapshot plus the
+    /// development charging test. The strip's main thumbnail resolves from this
+    /// same value, so the bar and its thumbnail cannot disagree.
+    var barSnapshot: StatusSnapshot {
+        ChargingEffectTestMode.snapshot(displaySnapshot, enabled: store.testsChargingEffect)
+    }
+
     private var currentStatus: MenuBarStatus {
-        ChargingEffectTestMode.status(
-            MenuBarStatus(snapshot: displaySnapshot),
-            enabled: store.testsChargingEffect
-        )
+        MenuBarStatus(snapshot: barSnapshot)
     }
 
     private var liveChargingPhase: ChargingEffectPhase? {
@@ -437,7 +536,10 @@ struct StatusIconPreviewCard: View {
         return phase
     }
 
-    private var chargingPreviewStatus: MenuBarStatus {
+    /// The synthetic charging snapshot the playback draws. The same value feeds
+    /// the single-icon bar's status and the strip's main thumbnail, so the effect
+    /// has a charging ring to animate on both surfaces.
+    private var chargingPreviewSnapshot: StatusSnapshot {
         let current = statusStore.snapshot
         let battery = BatteryStatus(
             rawPercentage: 62,
@@ -446,17 +548,22 @@ struct StatusIconPreviewCard: View {
             isLowPowerMode: current.battery.isLowPowerMode,
             isConnectedToPower: true
         )
-        return MenuBarStatus(snapshot: StatusSnapshot(
+        return StatusSnapshot(
             battery: battery,
             wifi: current.wifi,
             connection: current.connection,
             volume: current.volume
-        ))
+        )
+    }
+
+    private var chargingPreviewStatus: MenuBarStatus {
+        MenuBarStatus(snapshot: chargingPreviewSnapshot)
     }
 
     private func previewBar(
         status: MenuBarStatus,
-        phase: ChargingEffectPhase?
+        phase: ChargingEffectPhase?,
+        mainSnapshot: StatusSnapshot
     ) -> some View {
         MenuBarPreviewBar(
             status: status,
@@ -478,7 +585,7 @@ struct StatusIconPreviewCard: View {
             bottomIndicatorPressureColors: store.hardwareRingConfiguration.color,
             bottomIndicatorStyle: store.effectiveBottomIndicatorStyle,
             leadingAccessory: previewRingInstances == nil ? leadingAccessory : nil,
-            statusIconContent: previewStripContent(phase: phase)
+            statusIconContent: previewStripContent(phase: phase, mainSnapshot: mainSnapshot)
         ) {
             PreviewAppearanceToggle(
                 isDarkBackground: $isDarkBackground,
@@ -496,13 +603,17 @@ struct StatusIconPreviewCard: View {
     /// ring instances.
     ///
     /// The bar still resolves its own scene for every single-icon page. On this
-    /// page the strip draws both kinds of thumbnail itself: the main icon and
-    /// every ring resolve from the same installed live inputs, so the main
-    /// icon's hardware-metric footer shows the real metric instead of the
-    /// single-icon test bar's representative 60% sample.
+    /// page the strip draws both kinds of thumbnail itself. The two kinds share
+    /// one live half — the installed inputs — so the main icon's
+    /// hardware-metric footer shows the real metric instead of the single-icon
+    /// test bar's representative 60% sample. The main thumbnail's status is
+    /// `mainSnapshot`, the snapshot the bar itself draws, so the single-icon bar
+    /// and the strip cannot disagree — and a charging phase always has an effect
+    /// ring to animate.
     @MainActor
     private func previewStripContent(
-        phase: ChargingEffectPhase?
+        phase: ChargingEffectPhase?,
+        mainSnapshot: StatusSnapshot
     ) -> (() -> AnyView)? {
         guard previewRingInstances != nil, let onSelectPreviewIcon else { return nil }
         // Reading the hardware revision keeps this body in step with the strip's
@@ -512,7 +623,11 @@ struct StatusIconPreviewCard: View {
         return {
             AnyView(
                 IconPreviewStrip(
-                    items: previewStripItems(instances: instances),
+                    items: previewStripItems(
+                        instances: instances,
+                        mainSnapshot: mainSnapshot,
+                        mainName: localization.string(.settingsAppIconMainIcon)
+                    ),
                     isDarkBackground: isDarkBackground,
                     phase: phase,
                     onSelect: onSelectPreviewIcon
@@ -524,9 +639,14 @@ struct StatusIconPreviewCard: View {
     /// The main icon first, then every ring instance in list order.
     ///
     /// One cache lookup per body evaluation: the strip's 20 Hz charging phase
-    /// re-rasterises the main icon but never re-resolves the instance scenes.
+    /// re-rasterises the main icon but never re-resolves the instance scenes —
+    /// the phase is not part of the data key, only the snapshot it animates.
     @MainActor
-    private func previewStripItems(instances: [IconPreviewInstance]) -> [IconPreviewItem] {
+    func previewStripItems(
+        instances: [IconPreviewInstance],
+        mainSnapshot: StatusSnapshot,
+        mainName: String
+    ) -> [IconPreviewItem] {
         let now = Date()
         let environment = IconInstanceSceneBuilder.installedEnvironment
         let liveInputs = environment.liveInputs()
@@ -537,17 +657,19 @@ struct StatusIconPreviewCard: View {
             store: ObjectIdentifier(store),
             instances: instances,
             liveInputs: liveInputs,
+            mainSnapshot: mainSnapshot,
             settingsRevision: previewSettingsRevision,
             isHighPowerMode: isHighPowerMode,
             inputSource: inputSource
         )
-        return previewSceneCache.items(
+        return activePreviewSceneCache.items(
             key: key,
             selectedID: selectedPreviewIconID,
-            mainName: localization.string(.settingsAppIconMainIcon),
+            mainName: mainName,
             buildMainScene: { [self] in
                 mainPreviewScene(
                     liveInputs: liveInputs,
+                    mainSnapshot: mainSnapshot,
                     inputSource: inputSource,
                     now: now,
                     environment: environment
@@ -573,15 +695,18 @@ struct StatusIconPreviewCard: View {
     ///
     /// The App Icon strip sits next to real ring instances; the preview mapper's
     /// footer would show its fixed 60% sample beside their live hardware values.
-    /// This assembles the same inputs `AppEnvironment` hands the live menu-bar
-    /// icon and resolves through the same `IconCompositionResolver`, then
+    /// This resolves through `IconPresentationResourceResolver.menuBarLiveInputs`
+    /// — the same function `AppEnvironment` hands the live menu-bar icon — then
     /// applies the menu-bar-only charging preference on top.
     ///
-    /// The main icon's footer is therefore a real sample, not a representative
-    /// value; only the single-icon pages keep the preview mapper's stand-in.
+    /// `mainSnapshot` is the snapshot the bar draws — the live one, or the
+    /// synthetic charging one while the effect plays. The live half (devices,
+    /// batteries, hardware) always comes from `liveInputs`, so the footer stays a
+    /// real sample.
     @MainActor
     private func mainPreviewScene(
         liveInputs: IconInstanceLiveInputs,
+        mainSnapshot: StatusSnapshot,
         inputSource: InputSourceDescriptor?,
         now: Date,
         environment: IconInstanceSceneEnvironment
@@ -591,10 +716,10 @@ struct StatusIconPreviewCard: View {
         // before resolution, exactly like the single-icon bar's status.
         let snapshot = ChargingEffectTestMode.snapshot(
             store.isNoBatterySimulationActive
-                ? liveInputs.snapshot.replacingBattery(
-                    .absent(lowPowerMode: liveInputs.snapshot.battery.isLowPowerMode)
+                ? mainSnapshot.replacingBattery(
+                    .absent(lowPowerMode: mainSnapshot.battery.isLowPowerMode)
                 )
-                : liveInputs.snapshot,
+                : mainSnapshot,
             enabled: store.testsChargingEffect
         )
         let appearance = StatusIconAppearance(settings: store)
@@ -624,20 +749,15 @@ struct StatusIconPreviewCard: View {
             hardwareDownloadCapMbps: store.hardwareDownloadCapMbps,
             hardwareUploadCapMbps: store.hardwareUploadCapMbps,
             resolveInputs: { [self] snapshot in
-                IconPresentationResourceResolver.menuBarInputs(
+                // The live menu-bar icon resolves through this same function;
+                // the preview only swaps the tracker (one-shot here).
+                IconPresentationResourceResolver.menuBarLiveInputs(
                     snapshot: snapshot,
                     settings: store,
-                    bluetoothDevices: liveInputs.bluetoothDevices,
-                    batteryLevels: liveInputs.batteryLevels,
-                    batteryLevelsUpdatedAt: liveInputs.batteryLevelsUpdatedAt,
-                    hardwareSnapshot: liveInputs.hardwareSnapshot,
-                    hardwareRingConfiguration: store.hardwareRingConfiguration,
-                    holdsAirPodsBattery: store.outerRingContent == .airPodsBattery,
-                    // One-shot tracker, same rule as the instance previews.
+                    liveInputs: liveInputs,
                     hardwareRingTracker: HardwareRingStatusTracker(),
-                    runtimeOptions: runtimeOptions,
                     now: now
-                ).system
+                )
             }
         )
         let resolution = IconCompositionResolver.resolve(

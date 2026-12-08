@@ -79,6 +79,39 @@ final class IconInstancesSectionViewTests: XCTestCase {
         IconInstancesListModel(store: store, localization: localization)
     }
 
+    /// The strip's view of one ring instance, exactly as the page passes it.
+    private func previewInstance(
+        _ instance: MenuBarInstance,
+        store: SettingsStore
+    ) -> IconPreviewInstance {
+        IconPreviewInstance(
+            id: instance.id,
+            name: instance.name,
+            fields: instance.content.ring ?? IconLayerFields(settings: store),
+            isEnabled: instance.isEnabled
+        )
+    }
+
+    /// A card wired the way the App Icon page wires it, with the playback and
+    /// the strip's scene cache injected so the charging frames are deterministic
+    /// and the resolved scenes stay inspectable after the call.
+    private func makePreviewCard(
+        store: SettingsStore,
+        statusStore: SystemStatusStore,
+        instances: [IconPreviewInstance],
+        playback: ChargingEffectPreviewPlayback,
+        cache: IconPreviewSceneCache = IconPreviewSceneCache()
+    ) -> StatusIconPreviewCard {
+        StatusIconPreviewCard(
+            store: store,
+            statusStore: statusStore,
+            isDarkBackground: .constant(true),
+            previewRingInstances: instances,
+            previewPlaybackOverride: playback,
+            previewSceneCacheOverride: cache
+        )
+    }
+
     // MARK: - List model
 
     func testRowsStartWithTheMainIconAndListOnlyRingInstancesInStoreOrder() {
@@ -679,6 +712,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
             store: ObjectIdentifier(store),
             instances: instances,
             liveInputs: .empty,
+            mainSnapshot: .placeholder,
             settingsRevision: 0,
             isHighPowerMode: false,
             inputSource: nil
@@ -733,6 +767,176 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertEqual(mainBuilds, 2, "a settings change rebuilds every scene")
         XCTAssertEqual(ringBuilds, 4)
         XCTAssertEqual(cache.sceneBuilds, 6)
+    }
+
+    /// The App Icon page is the only place the charging preview can be started,
+    /// and the strip replaces the single status icon there. A playing preview
+    /// must therefore hand the strip's main thumbnail the same synthetic
+    /// charging snapshot as the bar: without it the thumbnail has no effect
+    /// ring, the renderer drops the phase, and the effect disappears from the
+    /// only page that offers it.
+    func testChargingPreviewGivesTheStripMainThumbnailAChargingEffect() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = makeStore(suite.defaults)
+        let instance = ringInstance(name: "Ring", store: store)
+        store.updateMenuBarInstance(instance)
+        let instances = [previewInstance(instance, store: store)]
+        var playback = ChargingEffectPreviewPlayback()
+        let startedAt = Date()
+        playback.start(at: startedAt)
+        let card = makePreviewCard(
+            store: store,
+            statusStore: makeStatusStore(),
+            instances: instances,
+            playback: playback
+        )
+
+        let frame = card.chargingPreviewFrame(
+            playback: playback,
+            at: startedAt.addingTimeInterval(0.1)
+        )
+        XCTAssertNotNil(frame.phase, "the playback window supplies a phase")
+        XCTAssertEqual(frame.status.battery.rawPercentage, 62, "the bar draws the charging test snapshot")
+        let mainSnapshot = frame.mainSnapshot
+        XCTAssertTrue(mainSnapshot.battery.isCharging)
+
+        // The regression this pins: resolving the thumbnail from the live
+        // snapshot — what the strip did while the effect played — leaves it
+        // without an effect ring, and the renderer then ignores the phase.
+        let liveItems = card.previewStripItems(
+            instances: instances,
+            mainSnapshot: card.barSnapshot,
+            mainName: "Main"
+        )
+        XCTAssertNil(
+            try XCTUnwrap(liveItems.first).scene.outerRing?.effect,
+            "the live snapshot is not charging, so it cannot animate the phase"
+        )
+
+        let items = card.previewStripItems(
+            instances: instances,
+            mainSnapshot: mainSnapshot,
+            mainName: "Main"
+        )
+        let main = try XCTUnwrap(items.first)
+        XCTAssertEqual(main.id, IconPreviewItem.mainIconID)
+        XCTAssertNotNil(main.scene.outerRing, "the charging snapshot draws a battery ring")
+        XCTAssertNotNil(
+            main.scene.outerRing?.effect,
+            "the phase needs a charging effect ring to animate on the strip's main thumbnail"
+        )
+    }
+
+    /// Card level, not `IconPreviewSceneCache` in isolation: two phase frames of
+    /// one playback go through the card's own strip resolution (and its data
+    /// key), and must reuse the single scene the first frame resolved.
+    func testPlaybackPhaseFramesReuseTheCardStripScenes() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = makeStore(suite.defaults)
+        let first = ringInstance(name: "First", store: store)
+        let second = ringInstance(name: "Second", store: store)
+        store.updateMenuBarInstance(first)
+        store.updateMenuBarInstance(second)
+        let instances = [
+            previewInstance(first, store: store),
+            previewInstance(second, store: store)
+        ]
+        var playback = ChargingEffectPreviewPlayback()
+        let startedAt = Date()
+        playback.start(at: startedAt)
+        let cache = IconPreviewSceneCache()
+        let card = makePreviewCard(
+            store: store,
+            statusStore: makeStatusStore(),
+            instances: instances,
+            playback: playback,
+            cache: cache
+        )
+
+        let openingFrame = card.chargingPreviewFrame(
+            playback: playback,
+            at: startedAt.addingTimeInterval(0.05)
+        )
+        let laterFrame = card.chargingPreviewFrame(
+            playback: playback,
+            at: startedAt.addingTimeInterval(0.35)
+        )
+        XCTAssertNotEqual(openingFrame.phase, laterFrame.phase, "the two frames are different phases")
+
+        let opened = card.previewStripItems(
+            instances: instances,
+            mainSnapshot: openingFrame.mainSnapshot,
+            mainName: "Main"
+        )
+        XCTAssertEqual(cache.sceneBuilds, 3, "the card resolves the main icon plus both rings once")
+        let later = card.previewStripItems(
+            instances: instances,
+            mainSnapshot: laterFrame.mainSnapshot,
+            mainName: "Main"
+        )
+        XCTAssertEqual(
+            cache.sceneBuilds,
+            3,
+            "a phase frame re-rasterises with the new phase; it must not re-resolve a scene"
+        )
+        XCTAssertEqual(opened.map(\.scene), later.map(\.scene))
+    }
+
+    /// The development charging test turns the bar's live status into a charging
+    /// one. The strip's main thumbnail has to resolve from that same snapshot,
+    /// or the still effect would be missing there as well.
+    func testChargingTestSnapshotGivesTheStripMainThumbnailAnEffectRing() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = makeStore(suite.defaults)
+        store.setChargingEffectTestEnabled(true)
+        let instance = ringInstance(name: "Ring", store: store)
+        store.updateMenuBarInstance(instance)
+        let instances = [previewInstance(instance, store: store)]
+        let card = makePreviewCard(
+            store: store,
+            statusStore: makeStatusStore(),
+            instances: instances,
+            playback: ChargingEffectPreviewPlayback()
+        )
+
+        XCTAssertTrue(card.barSnapshot.battery.isCharging, "the test switch forces a charging battery")
+        let items = card.previewStripItems(
+            instances: instances,
+            mainSnapshot: card.barSnapshot,
+            mainName: "Main"
+        )
+        let main = try XCTUnwrap(items.first)
+        XCTAssertNotNil(
+            main.scene.outerRing?.effect,
+            "the test-mode charging snapshot must reach the strip's main thumbnail"
+        )
+    }
+
+    /// The overflow path must reserve a classic scroller's space: the scroller
+    /// takes real height out of the scroll view, which would clip the 26 pt
+    /// thumbnails the strip is sized for. Overlay scrollers float over content.
+    func testOverflowStripReservesRoomForAClassicScrollerOnly() {
+        let itemSize = IconPreviewStrip.defaultItemSize
+        let overlayHeight = IconPreviewStrip.overflowHeight(itemSize: itemSize, style: .overlay)
+
+        XCTAssertEqual(
+            overlayHeight,
+            itemSize + 6,
+            "an overlay scroller floats above the row and reserves nothing"
+        )
+        XCTAssertEqual(IconPreviewStrip.scrollBarAllowance(for: .overlay), 0)
+
+        let classicHeight = IconPreviewStrip.overflowHeight(itemSize: itemSize, style: .legacy)
+        let classicInset = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        XCTAssertGreaterThan(classicHeight, overlayHeight)
+        XCTAssertGreaterThanOrEqual(
+            classicHeight - classicInset,
+            itemSize + 6,
+            "the classic scroller must not squeeze the row below the thumbnails' height"
+        )
     }
 
     func testDeletingTheSelectedInstanceRemovesItsThumbnailAndSelectsTheMainIcon() throws {

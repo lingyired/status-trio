@@ -100,4 +100,34 @@ enum IconPresentationResourceResolver {
         )
         return IconResolutionInputs(system: inputs, sources: inputs.sources)
     }
+
+    /// The production menu-bar input resolution, from one live-input snapshot.
+    ///
+    /// `AppEnvironment`'s main-icon resolve closure and the App Icon page's main
+    /// thumbnail (a preview of that very icon) both call this. Keeping the live
+    /// half assembled here means a new input added below reaches both surfaces
+    /// at once instead of leaving the preview quietly behind. Callers still pass
+    /// their own tracker: the live icon keeps one across samples, the preview is
+    /// deliberately one-shot.
+    static func menuBarLiveInputs(
+        snapshot: StatusSnapshot,
+        settings: SettingsStore,
+        liveInputs: IconInstanceLiveInputs,
+        hardwareRingTracker: HardwareRingStatusTracker,
+        now: Date = .now
+    ) -> IconPresentationInputs {
+        menuBarInputs(
+            snapshot: snapshot,
+            settings: settings,
+            bluetoothDevices: liveInputs.bluetoothDevices,
+            batteryLevels: liveInputs.batteryLevels,
+            batteryLevelsUpdatedAt: liveInputs.batteryLevelsUpdatedAt,
+            hardwareSnapshot: liveInputs.hardwareSnapshot,
+            hardwareRingConfiguration: settings.hardwareRingConfiguration,
+            holdsAirPodsBattery: settings.outerRingContent == .airPodsBattery,
+            hardwareRingTracker: hardwareRingTracker,
+            runtimeOptions: settings.iconRuntimePresentationOptions,
+            now: now
+        ).system
+    }
 }

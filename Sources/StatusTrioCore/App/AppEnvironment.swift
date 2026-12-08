@@ -751,18 +751,14 @@ final class AppEnvironment {
             // data.
             hardwareMetrics: store.hardwareMetrics.observable.displayPublisher,
             resolveInputs: { [store, settings, hardwareRingTracker] snapshot in
-                IconPresentationResourceResolver.menuBarInputs(
+                // The App Icon page's main thumbnail resolves through this same
+                // function, so the preview cannot drift from the live icon.
+                IconPresentationResourceResolver.menuBarLiveInputs(
                     snapshot: snapshot,
                     settings: settings,
-                    bluetoothDevices: store.bluetoothDevices.devices,
-                    batteryLevels: store.bluetoothDevices.batteryLevels,
-                    batteryLevelsUpdatedAt: store.bluetoothDevices.batteryLevelsUpdatedAt,
-                    hardwareSnapshot: store.hardwareMetrics.observable.snapshot,
-                    hardwareRingConfiguration: settings.hardwareRingConfiguration,
-                    holdsAirPodsBattery: settings.outerRingContent == .airPodsBattery,
-                    hardwareRingTracker: hardwareRingTracker,
-                    runtimeOptions: settings.iconRuntimePresentationOptions
-                ).system
+                    liveInputs: IconInstanceLiveInputs(systemStore: store),
+                    hardwareRingTracker: hardwareRingTracker
+                )
             },
             mapScene: { inputs, _, iconConfiguration, slotBindings in
                 let resolution = IconCompositionResolver.resolve(
