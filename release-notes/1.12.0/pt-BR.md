@@ -25,4 +25,5 @@
 - Um novo limite de carga experimental mantém um teto de 80–100% pelo assistente de energia: `BCLM` no Intel, `CH0B`/`CH0C`/`CHTE` no Apple Silicon, ou a faixa de firmware `bfD0`/`bfE0`/`bfF0` no macOS 15.7 e posterior.
 - Escolha se fechar a tampa pausa o carregamento ou mantém o Mac acordado até o teto.
 - “Carregar até 100% agora” termina em 100% e restaura o teto.
+- Após uma atualização do macOS, o limite é desativado automaticamente; ative-o novamente se ainda quiser.
 - É um beta: o comportamento em hardware real ainda está sendo validado. Desative o Carregamento Otimizado da Bateria do macOS para não competir com o limite e use a ação de restauração em Ajustes se uma gravação for interrompida.

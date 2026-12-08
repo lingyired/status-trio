@@ -1192,6 +1192,7 @@
 "settings.battery.legacyChargeLimit.target" = "最大充電量";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "80〜100% をドラッグ。100% は制限なし。";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "「システム設定 → バッテリー → バッテリーの状態」で「最適化されたバッテリー充電」をオフにすることをおすすめします。";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "macOS をアップデートすると上限は自動的にオフになります。必要ならもう一度オンにしてください。";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "スリープ時";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "フタを閉じたときの充電の扱い。";
 "settings.battery.legacyChargeLimit.sleepPause" = "充電を一時停止";

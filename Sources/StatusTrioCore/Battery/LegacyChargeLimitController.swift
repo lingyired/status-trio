@@ -43,6 +43,7 @@ final class LegacyChargeLimitController: ObservableObject {
     private let sessionStore: any LegacyChargeLimitSessionStoring
     private let architecture: LegacyRuntimeArchitecture
     private let osBand: LegacyOSBand
+    private let osBuildProvider: () -> String?
     private let notificationCenter: NotificationCenter
     private var session: LegacyChargeLimitSession?
     private var started = false
@@ -75,12 +76,14 @@ final class LegacyChargeLimitController: ObservableObject {
         sessionStore: any LegacyChargeLimitSessionStoring = UserDefaultsLegacyChargeLimitSessionStore(defaults: .standard),
         architecture: LegacyRuntimeArchitecture = LegacyRuntimeArchitecture.current,
         osBand: LegacyOSBand = LegacyOSBand.current,
+        osBuildProvider: @escaping () -> String? = { LegacyOSBuild.current },
         notificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter
     ) {
         self.client = client
         self.sessionStore = sessionStore
         self.architecture = architecture
         self.osBand = osBand
+        self.osBuildProvider = osBuildProvider
         self.notificationCenter = notificationCenter
     }
 
@@ -305,13 +308,28 @@ final class LegacyChargeLimitController: ObservableObject {
             helperAvailable: true
         )
         guard generation == commandGeneration else { return }
-        guard let loaded = sessionStore.load() else {
+        guard var loaded = sessionStore.load() else {
             session = nil
             selectedLimit = nil
             status = .notEnabled
             // No active limit owns the hardware: let the helper idle-exit.
             client.releaseConnection()
             return
+        }
+        // A saved intent from a different macOS build is not carried forward:
+        // the update may have changed the SMC backend or firmware, so restore
+        // the stock charging behaviour and turn the limit off. Re-enabling
+        // stamps the build that is running now.
+        if let recorded = loaded.osBuild, let current = osBuildProvider() {
+            if recorded != current {
+                await resetAfterOSUpdate(loaded, generation: generation)
+                return
+            }
+        } else if let current = osBuildProvider() {
+            // A session written before the build stamp existed: start tracking
+            // now, without turning off a limit the user did not update across.
+            loaded.osBuild = current
+            saveSession(loaded)
         }
         if loaded.isTemporarilyOverridden {
             // A still-running temporary full charge survives relaunch: it has a
@@ -363,7 +381,8 @@ final class LegacyChargeLimitController: ObservableObject {
             }
             let newSession = LegacyChargeLimitSession(
                 requestedLimit: limit,
-                originalLimit: session?.originalLimit
+                originalLimit: session?.originalLimit,
+                osBuild: osBuildProvider()
             )
             saveSession(newSession)
             selectedLimit = limit
@@ -506,6 +525,39 @@ final class LegacyChargeLimitController: ObservableObject {
             status = .externalChange
         } else {
             status = .failed
+        }
+    }
+
+    /// Turns a saved ceiling off after a macOS update. The helper journal may
+    /// already have been restored at its startup, in which case `disable`
+    /// reports `.cancelled` and there is nothing left to restore.
+    private func resetAfterOSUpdate(_ loaded: LegacyChargeLimitSession, generation: Int) async {
+        session = loaded
+        selectedLimit = loaded.requestedLimit
+        status = .checkingHardware
+        lastAppliedAllowsCharging = nil
+        sleepAssertion.release()
+        isApplying = true
+        defer { isApplying = false }
+        do {
+            let outcome = try await client.disable(expectedLimit: nil)
+            guard generation == commandGeneration else { return }
+            if outcome.succeeded || outcome.error == .cancelled {
+                saveSession(nil)
+                selectedLimit = nil
+                status = .notEnabled
+                lastWasOnAC = nil
+                onHelperDemandChanged?(false)
+                client.releaseConnection()
+                onCommandCompleted?()
+            } else {
+                status = .restoreFailed
+                onHelperDemandChanged?(true)
+            }
+        } catch {
+            guard generation == commandGeneration else { return }
+            status = .restoreFailed
+            onHelperDemandChanged?(true)
         }
     }
 

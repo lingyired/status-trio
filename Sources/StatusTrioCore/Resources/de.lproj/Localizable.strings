@@ -1192,6 +1192,7 @@
 "settings.battery.legacyChargeLimit.target" = "Maximaler Ladestand";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "80–100 % ziehen; 100 % bedeutet keine Begrenzung.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "Empfohlen: „Optimiertes Batterieladen“ unter Systemeinstellungen → Batterie → Batteriezustand deaktivieren, damit es dieses Limit nicht stört.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "Nach einem macOS-Update wird das Limit automatisch ausgeschaltet; schalte es wieder ein, wenn du es weiterhin möchtest.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "Im Ruhezustand";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "Was beim Zuklappen mit dem Laden passiert.";
 "settings.battery.legacyChargeLimit.sleepPause" = "Laden pausieren";

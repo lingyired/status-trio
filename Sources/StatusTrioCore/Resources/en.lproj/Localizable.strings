@@ -1191,6 +1191,7 @@
 "settings.battery.legacyChargeLimit.target" = "Maximum charge";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "Drag 80–100%; 100% means no limit.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "Recommended: turn off “Optimized Battery Charging” in System Settings → Battery → Battery Health so it does not fight this limit.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "After a macOS update the limit turns off automatically; turn it on again if you still want it.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "While sleeping";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "What happens to charging when the lid closes.";
 "settings.battery.legacyChargeLimit.sleepPause" = "Pause charging";

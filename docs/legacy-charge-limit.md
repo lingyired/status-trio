@@ -260,6 +260,10 @@ What exists in this branch (source-level evidence only):
   record from a different build is still restorable after its backend keys are
   revalidated, because refusing would strand a cap across a macOS update; a
   foreign current value is still never overwritten.
+- The app's saved intent carries the build it was enabled under too. After a
+  macOS update it restores the stock value, clears the intent and turns the
+  limit off instead of carrying an old firmware/build intent forward; the
+  Settings group explains that the limit must be re-enabled.
 - A journal left by a killed helper is reconciled at the next helper start:
   stock values are restored, or the record is kept and the daemon stays alive
   when the current hardware value belongs to something else.

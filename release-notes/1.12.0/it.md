@@ -25,4 +25,5 @@
 - Un nuovo limite di carica sperimentale mantiene un tetto dell'80–100% tramite l'helper di alimentazione: `BCLM` su Intel, `CH0B`/`CH0C`/`CHTE` su Apple Silicon, o la banda firmware `bfD0`/`bfE0`/`bfF0` da macOS 15.7.
 - Scegli se chiudere il coperchio mette in pausa la carica o tiene il Mac sveglio fino al tetto.
 - «Ricarica al 100% ora» termina al 100% e ripristina il tetto.
+- Dopo un aggiornamento di macOS il limite si disattiva automaticamente; riattivalo se lo desideri ancora.
 - È una beta: il comportamento su hardware reale è ancora in fase di verifica. Disattiva la ricarica ottimizzata di macOS per evitare conflitti con il limite e usa il ripristino nelle Impostazioni se una scrittura viene interrotta.

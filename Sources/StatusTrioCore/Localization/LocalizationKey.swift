@@ -1332,6 +1332,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsBatteryLegacyChargeLimitSleepPause = "settings.battery.legacyChargeLimit.sleepPause"
     case settingsBatteryLegacyChargeLimitSleepKeepAwake = "settings.battery.legacyChargeLimit.sleepKeepAwake"
     case settingsBatteryLegacyChargeLimitOptimizedChargingNote = "settings.battery.legacyChargeLimit.optimizedChargingNote"
+    case settingsBatteryLegacyChargeLimitAutoOffAfterUpdate = "settings.battery.legacyChargeLimit.autoOffAfterUpdate"
     case settingsBatteryLegacyChargeLimitUnsupported = "settings.battery.legacyChargeLimit.unsupported"
     case settingsBatteryLegacyChargeLimitRestoreFailed = "settings.battery.legacyChargeLimit.restoreFailed"
     case settingsBatteryLegacyChargeLimitFailed = "settings.battery.legacyChargeLimit.failed"

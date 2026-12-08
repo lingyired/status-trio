@@ -1192,6 +1192,7 @@
 "settings.battery.legacyChargeLimit.target" = "الحد الأقصى للشحن";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "اسحب من 80 إلى 100%؛ 100% تعني بلا حد.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "يُنصح بإيقاف «شحن البطارية المحسّن» من إعدادات النظام → البطارية → صحة البطارية لتجنب التعارض.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "يُوقف الحد تلقائيًا بعد تحديث macOS؛ أعد تشغيله إذا كنت لا تزال تريده.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "أثناء النوم";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "ما يحدث للشحن عند إغلاق الغطاء.";
 "settings.battery.legacyChargeLimit.sleepPause" = "إيقاف الشحن مؤقتًا";

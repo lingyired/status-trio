@@ -25,4 +25,5 @@
 - A new experimental charge limit holds an 80–100% ceiling through the power helper: `BCLM` on Intel, `CH0B`/`CH0C`/`CHTE` on Apple Silicon, or the `bfD0`/`bfE0`/`bfF0` firmware band on macOS 15.7 and later.
 - Choose whether closing the lid pauses charging or keeps the Mac awake until the ceiling is reached.
 - “Charge to Full Now” ends at 100% and restores the ceiling.
+- After a macOS update the limit turns off automatically; turn it on again if you still want it.
 - This is a beta: real-hardware behaviour is still being validated. Turn off macOS Optimized Battery Charging so it does not fight the limit, and use the restore action in Settings if a write is interrupted.

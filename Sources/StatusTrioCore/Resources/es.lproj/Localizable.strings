@@ -1192,6 +1192,7 @@
 "settings.battery.legacyChargeLimit.target" = "Carga máxima";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "Arrastra 80–100 %; 100 % significa sin límite.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "Recomendado: desactiva «Carga optimizada de la batería» en Ajustes del Sistema → Batería → Salud de la batería para que no interfiera con este límite.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "Tras una actualización de macOS, el límite se desactiva automáticamente; vuelve a activarlo si lo sigues queriendo.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "Al dormir";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "Qué ocurre con la carga al cerrar la tapa.";
 "settings.battery.legacyChargeLimit.sleepPause" = "Pausar carga";

@@ -25,4 +25,5 @@
 - Ein neues experimentelles Ladelimit hält über den Energie-Helfer eine Obergrenze von 80–100 %: `BCLM` auf Intel, `CH0B`/`CH0C`/`CHTE` auf Apple Silicon oder das Firmware-Band `bfD0`/`bfE0`/`bfF0` ab macOS 15.7.
 - Wähle, ob das Schließen des Deckels das Laden pausiert oder den Mac bis zum Erreichen der Grenze wach hält.
 - „Jetzt voll laden“ endet bei 100 % und stellt die Obergrenze wieder her.
+- Nach einem macOS-Update wird das Limit automatisch ausgeschaltet; schalte es wieder ein, wenn du es weiterhin möchtest.
 - Dies ist eine Beta: Das Verhalten auf echter Hardware wird noch geprüft. Schalte das optimierte Batterieladen von macOS aus, damit es nicht gegen das Limit arbeitet, und nutze die Wiederherstellung in den Einstellungen, wenn ein Schreibvorgang unterbrochen wurde.

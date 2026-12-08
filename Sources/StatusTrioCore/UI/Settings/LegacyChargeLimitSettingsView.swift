@@ -149,6 +149,10 @@ struct LegacyChargeLimitSettingsView: View {
                 }
                 .controlSize(.small)
             }
+
+            SettingsHintRow(
+                text: localization.string(.settingsBatteryLegacyChargeLimitAutoOffAfterUpdate)
+            )
         }
         // After the user approves the daemon in Login Items and returns, re-probe
         // so the group stops showing "helper required" without a relaunch.

@@ -79,13 +79,15 @@ final class LegacyChargeLimitControllerTests: XCTestCase {
         client: FakeLegacyClient = FakeLegacyClient(),
         store: any LegacyChargeLimitSessionStoring = VolatileLegacyChargeLimitSessionStore(),
         architecture: LegacyRuntimeArchitecture = .intel,
-        osBand: LegacyOSBand = .thirteenToFourteen
+        osBand: LegacyOSBand = .thirteenToFourteen,
+        osBuild: String? = "TEST-BUILD"
     ) -> LegacyChargeLimitController {
         LegacyChargeLimitController(
             client: client,
             sessionStore: store,
             architecture: architecture,
-            osBand: osBand
+            osBand: osBand,
+            osBuildProvider: { osBuild }
         )
     }
 
@@ -172,6 +174,88 @@ final class LegacyChargeLimitControllerTests: XCTestCase {
         XCTAssertEqual(client.reconcileCalls, [80])
         XCTAssertEqual(controller.status, .holding(at: 80))
         XCTAssertTrue(client.setLimitCalls.isEmpty)
+    }
+
+    func testDifferentOSBuildTurnsTheLimitOffInsteadOfReapplying() async {
+        let store = VolatileLegacyChargeLimitSessionStore()
+        store.save(LegacyChargeLimitSession(
+            requestedLimit: 80, originalLimit: 100, osBuild: "22G100"
+        ))
+        let client = FakeLegacyClient()
+        let controller = makeController(client: client, store: store, osBuild: "23A344")
+
+        await controller.refresh()
+
+        XCTAssertEqual(client.disableCalls, [nil], "The helper restores the stock value")
+        XCTAssertTrue(client.reconcileCalls.isEmpty, "An intent from the old build is not carried forward")
+        XCTAssertNil(store.load())
+        XCTAssertNil(controller.selectedLimit)
+        XCTAssertEqual(controller.status, .notEnabled)
+        XCTAssertGreaterThan(client.releaseCalls, 0)
+    }
+
+    func testDifferentOSBuildReportsAFailedRestoreAndKeepsTheIntent() async {
+        let store = VolatileLegacyChargeLimitSessionStore()
+        store.save(LegacyChargeLimitSession(
+            requestedLimit: 80, originalLimit: 100, osBuild: "22G100"
+        ))
+        let client = FakeLegacyClient()
+        client.disableResult = .success(LegacyChargeLimitWriteOutcome(
+            succeeded: false, verified: false, observedLimit: nil, error: .restoreFailed
+        ))
+        let controller = makeController(client: client, store: store, osBuild: "23A344")
+
+        await controller.refresh()
+
+        XCTAssertEqual(controller.status, .restoreFailed)
+        XCTAssertEqual(controller.selectedLimit, 80)
+        XCTAssertNotNil(store.load(), "A failed restore keeps the visible recovery path")
+    }
+
+    func testDifferentOSBuildTreatsAnAlreadyRestoredJournalAsOff() async {
+        let store = VolatileLegacyChargeLimitSessionStore()
+        store.save(LegacyChargeLimitSession(
+            requestedLimit: 80, originalLimit: 100, osBuild: "22G100"
+        ))
+        let client = FakeLegacyClient()
+        client.disableResult = .success(LegacyChargeLimitWriteOutcome(
+            succeeded: false, verified: false, observedLimit: nil, error: .cancelled
+        ))
+        let controller = makeController(client: client, store: store, osBuild: "23A344")
+
+        await controller.refresh()
+
+        XCTAssertNil(store.load())
+        XCTAssertEqual(controller.status, .notEnabled)
+    }
+
+    func testSessionWithoutABuildStartsTrackingWithoutTurningOff() async {
+        let store = VolatileLegacyChargeLimitSessionStore()
+        store.save(LegacyChargeLimitSession(requestedLimit: 80, originalLimit: 100))
+        let client = FakeLegacyClient()
+        let controller = makeController(client: client, store: store, osBuild: "23A344")
+
+        await controller.refresh()
+
+        XCTAssertTrue(client.disableCalls.isEmpty, "A pre-stamp session is not an update")
+        XCTAssertEqual(client.reconcileCalls, [80])
+        XCTAssertEqual(store.load()?.osBuild, "23A344")
+        XCTAssertEqual(controller.status, .holding(at: 80))
+    }
+
+    func testSameOSBuildReconcilesTheSavedCeiling() async {
+        let store = VolatileLegacyChargeLimitSessionStore()
+        store.save(LegacyChargeLimitSession(
+            requestedLimit: 80, originalLimit: 100, osBuild: "23A344"
+        ))
+        let client = FakeLegacyClient()
+        let controller = makeController(client: client, store: store, osBuild: "23A344")
+
+        await controller.refresh()
+
+        XCTAssertTrue(client.disableCalls.isEmpty)
+        XCTAssertEqual(client.reconcileCalls, [80])
+        XCTAssertEqual(controller.status, .holding(at: 80))
     }
 
     func testSetLimitPersistsIntentAndHolds() async {

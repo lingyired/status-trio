@@ -1192,6 +1192,7 @@
 "settings.battery.legacyChargeLimit.target" = "最高充电量";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "拖动选择 80–100%；100% 表示不限制。";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "建议在「系统设置 → 电池 → 电池健康」中关闭「优化电池充电」，以免和限充冲突。";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "macOS 更新后会自动关闭上限；如仍需要，请重新开启。";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "睡眠时";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "合盖后充电怎么处理。";
 "settings.battery.legacyChargeLimit.sleepPause" = "暂停充电";

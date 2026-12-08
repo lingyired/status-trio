@@ -1192,6 +1192,7 @@
 "settings.battery.legacyChargeLimit.target" = "Максимальный заряд";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "Перетащите 80–100%; 100% означает без ограничения.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "Рекомендуется отключить «Оптимизированную зарядку аккумулятора» в Системных настройках → Аккумулятор → Состояние аккумулятора.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "После обновления macOS предел автоматически отключается; включите его снова, если он ещё нужен.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "Во сне";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "Что делать с зарядкой при закрытии крышки.";
 "settings.battery.legacyChargeLimit.sleepPause" = "Приостановить зарядку";

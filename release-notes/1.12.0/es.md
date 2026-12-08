@@ -25,4 +25,5 @@
 - Un nuevo límite de carga experimental mantiene un tope del 80–100 % mediante el ayudante de energía: `BCLM` en Intel, `CH0B`/`CH0C`/`CHTE` en Apple Silicon, o la banda de firmware `bfD0`/`bfE0`/`bfF0` en macOS 15.7 y posterior.
 - Elige si cerrar la tapa pausa la carga o mantiene el Mac despierto hasta alcanzar el tope.
 - «Cargar al 100 % ahora» termina al 100 % y restaura el tope.
+- Tras una actualización de macOS, el límite se desactiva automáticamente; vuelve a activarlo si lo sigues queriendo.
 - Es una beta: el comportamiento en hardware real aún se está validando. Desactiva la Carga optimizada de la batería de macOS para que no compita con el límite y usa la acción de restauración en Ajustes si se interrumpe una escritura.

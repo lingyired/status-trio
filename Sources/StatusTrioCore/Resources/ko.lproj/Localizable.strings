@@ -1192,6 +1192,7 @@
 "settings.battery.legacyChargeLimit.target" = "최대 충전량";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "80~100%를 드래그하세요. 100%는 제한 없음입니다.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "시스템 설정 → 배터리 → 배터리 상태에서 ‘최적화된 배터리 충전’을 끄는 것을 권장합니다.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "macOS를 업데이트하면 상한이 자동으로 꺼집니다. 계속 필요하면 다시 켜세요.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "잠자기 중";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "뚜껑을 닫을 때 충전 처리 방식.";
 "settings.battery.legacyChargeLimit.sleepPause" = "충전 일시 중지";

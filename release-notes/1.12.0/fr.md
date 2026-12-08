@@ -25,4 +25,5 @@
 - Une nouvelle limite de charge expérimentale maintient un plafond de 80 à 100 % via l'assistant d'alimentation : `BCLM` sur Intel, `CH0B`/`CH0C`/`CHTE` sur Apple Silicon, ou la bande firmware `bfD0`/`bfE0`/`bfF0` sur macOS 15.7 et ultérieur.
 - Choisissez si fermer le capot met la charge en pause ou garde le Mac éveillé jusqu'au plafond.
 - « Charger à 100 % maintenant » s'arrête à 100 % et restaure le plafond.
+- Après une mise à jour de macOS, la limite se désactive automatiquement ; réactivez-la si vous la souhaitez toujours.
 - Il s'agit d'une bêta : le comportement sur matériel réel est encore en cours de validation. Désactivez la charge optimisée de macOS pour qu'elle n'entre pas en conflit avec la limite, et utilisez l'action de restauration dans Réglages si une écriture est interrompue.
