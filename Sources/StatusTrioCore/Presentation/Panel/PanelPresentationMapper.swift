@@ -396,16 +396,14 @@ enum PanelPresentationMapper {
         // so never let it keep claiming a charging state on battery.
         if battery.isConnectedToPower {
             switch chargeToFullNow {
-            case .applying, .chargingToFull, .cancelling:
+            case .applying, .chargingToFull, .chargingToFullWithoutCancel,
+                 .cancelling:
                 return localization.string(.batteryStateCalculatingTimeToFull)
             case .hidden,
                  .available,
                  .failed,
                  .unavailable,
-                 .cancelConfirmationRequired,
-                 .cancelPending,
-                 .cancelFailed,
-                 .cancelLimitChangedConfirmation:
+                 .cancelFailed:
                 break
             }
         }

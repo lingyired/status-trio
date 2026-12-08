@@ -19,6 +19,7 @@ struct QuickActionsCardView: View {
     @ObservedObject var appearance: SystemAppearanceController
     @ObservedObject var nightShift: NightShiftController
     @ObservedObject var sessionActions: SessionActionController
+    @ObservedObject var personal = PersonalActions.shared
     /// The enabled actions in the user's order (`SettingsStore.quickActionIDs`).
     let actions: [QuickActionID]
     /// Tiles per row (`SettingsStore.quickActionColumns`). The count changes
@@ -105,7 +106,8 @@ struct QuickActionsCardView: View {
                 nightShiftController: nightShift,
                 sessionActions: sessionActions,
                 localization: localization,
-                now: now
+                now: now,
+                personal: personal
             )
         }
     }
@@ -133,6 +135,7 @@ struct QuickActionsCardView: View {
     }
 
     private func activate(_ action: QuickActionID) {
+        personal.clearMessage()
         switch action {
         case .keepScreenAwake:
             control.setDisplaySleep(!control.isPreventingDisplaySleep)
@@ -152,6 +155,8 @@ struct QuickActionsCardView: View {
             sessionActions.lockScreen()
         case .screenSaver:
             sessionActions.startScreenSaver()
+        case .cleanScreen:
+            personal.toggle(action, localization: localization)
         }
     }
 
@@ -196,6 +201,9 @@ struct QuickActionsCardView: View {
     /// notice. Per-tile subtitles carry the per-action state, so this never
     /// grows into a paragraph.
     private var statusLine: (text: String, color: Color)? {
+        if let message = personal.message {
+            return (localization.string(message), .secondary)
+        }
         if let error = control.lastError {
             return (
                 String(
@@ -436,6 +444,7 @@ extension QuickActionID {
         case .nightShift: .orange
         case .lockScreen: .teal
         case .screenSaver: .purple
+        case .cleanScreen: .teal
         }
     }
 }

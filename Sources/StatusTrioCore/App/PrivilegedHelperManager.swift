@@ -124,6 +124,12 @@ final class PrivilegedHelperManager: ObservableObject {
     /// is still shown as on.
     @Published private(set) var isEnabled: Bool
 
+    /// True when another feature (the legacy charge limiter) needs the shared
+    /// daemon registered even though the Low Power Mode control intent is off.
+    /// Registration and health polling follow `wantsHelper`; the Low Power Mode
+    /// switch and its bindings keep following `isEnabled`.
+    @Published private(set) var sharedHelperDemand = false
+
     /// Base delay for the bounded approval and registration retry window.
     private let pollInterval: Duration
     private var needsBackgroundRecovery = false
@@ -233,6 +239,42 @@ final class PrivilegedHelperManager: ObservableObject {
     /// The running bundle and signing identity determine support once.
     let isAvailable: Bool
 
+    /// Whether any feature needs the shared daemon registered and probed.
+    var wantsHelper: Bool { isEnabled || sharedHelperDemand }
+
+    /// Readiness for features that do not own the Low Power Mode intent.
+    var isSharedHelperReady: Bool {
+        wantsHelper && status != .notRegistered && isHelperResponsive
+    }
+
+    var sharedHelperRequiresApproval: Bool {
+        wantsHelper && (status == .requiresApproval || registrationNeedsApproval)
+    }
+
+    /// Readiness of the feature that is actually asking for the helper.
+    private var intentReady: Bool { isEnabled ? isReady : isSharedHelperReady }
+
+    /// Registers the shared daemon for a non-Low-Power-Mode feature without
+    /// flipping the Low Power Mode control intent.
+    func ensureSharedHelperRegistered() {
+        guard isAvailable, !sharedHelperDemand else { return }
+        sharedHelperDemand = true
+        publishSystemState()
+        if status == .notRegistered {
+            do { try service.register() } catch { recordRegistrationError(error) }
+        }
+        startRegistrationRetryWindow()
+        checkHelperIfNeeded(forceRead: true, userInitiated: true)
+        scheduleHealthCheck()
+    }
+
+    /// Releases the shared-helper demand; polling stops once nothing needs it.
+    func releaseSharedHelperDemand() {
+        guard sharedHelperDemand else { return }
+        sharedHelperDemand = false
+        scheduleHealthCheck()
+    }
+
     var isEnabledBinding: Binding<Bool> {
         Binding(
             get: { self.isEnabled },
@@ -295,7 +337,7 @@ final class PrivilegedHelperManager: ObservableObject {
     }
 
     func refreshForUse() {
-        guard isAvailable, isEnabled, recoveringGeneration != generation else { return }
+        guard isAvailable, wantsHelper, recoveringGeneration != generation else { return }
         if status == .notRegistered { publishSystemState() }
         checkHelperIfNeeded(forceRead: true)
     }
@@ -308,14 +350,14 @@ final class PrivilegedHelperManager: ObservableObject {
     }
 
     func refreshForApprovalSettings() {
-        guard isAvailable, isEnabled, recoveringGeneration != generation else { return }
+        guard isAvailable, wantsHelper, recoveringGeneration != generation else { return }
         let now = ContinuousClock.now
         // The approval pane and return from Login Items may arrive together.
         if let lastApprovalStatusRead,
            now - lastApprovalStatusRead < .milliseconds(250) { return }
         lastApprovalStatusRead = now
         publishSystemState()
-        checkHelperIfNeeded(forceRead: !isReady, userInitiated: !isReady)
+        checkHelperIfNeeded(forceRead: !intentReady, userInitiated: !intentReady)
     }
 
     /// Returning from approval can precede the system's permission update.
@@ -323,7 +365,7 @@ final class PrivilegedHelperManager: ObservableObject {
     /// `activationStatusRefreshInterval`, so switching apps cannot turn into a
     /// tight query loop.
     func refreshAfterActivation() {
-        guard isAvailable, isEnabled, recoveringGeneration != generation else { return }
+        guard isAvailable, wantsHelper, recoveringGeneration != generation else { return }
         let now = ContinuousClock.now
         if awaitsApprovalReturn {
             awaitsApprovalReturn = false
@@ -337,7 +379,7 @@ final class PrivilegedHelperManager: ObservableObject {
            now - lastApprovalStatusRead < activationStatusRefreshInterval { return }
         lastApprovalStatusRead = now
         publishSystemState()
-        checkHelperIfNeeded(forceRead: !isReady, userInitiated: !isReady)
+        checkHelperIfNeeded(forceRead: !intentReady, userInitiated: !intentReady)
     }
 
     /// Every probe of a pending helper starts the root daemon, which then
@@ -388,7 +430,7 @@ final class PrivilegedHelperManager: ObservableObject {
     /// A pending approval is an expected intermediate state, including when
     /// macOS reports EPERM from register(). Leave its registration intact.
     private func registerIfNeeded() {
-        guard isEnabled, isAvailable, status != .enabled, !isReady else { return }
+        guard wantsHelper, isAvailable, status != .enabled, !intentReady else { return }
         do {
             try service.register()
         } catch {
@@ -427,7 +469,7 @@ final class PrivilegedHelperManager: ObservableObject {
     /// Recheck approval at 2, 6, 14, 30 and 60 seconds by default. Startup
     /// observes only; explicit opt-in and recovery may also retry registration.
     private func startRegistrationRetryWindow(allowRegistration: Bool = true) {
-        guard isAvailable, isEnabled, status != .enabled, !isReady else { return }
+        guard isAvailable, wantsHelper, status != .enabled, !intentReady else { return }
         registrationRetryMayRegister = registrationRetryMayRegister || allowRegistration
         guard registrationRetryTask == nil else { return }
         let retryGeneration = registrationRetryGeneration
@@ -438,7 +480,7 @@ final class PrivilegedHelperManager: ObservableObject {
                 guard !Task.isCancelled, let self,
                       self.registrationRetryGeneration == retryGeneration else { return }
                 self.refresh()
-                guard self.isEnabled, self.isAvailable else { break }
+                guard self.wantsHelper, self.isAvailable else { break }
                 if self.status == .enabled || self.isReady { break }
                 if self.registrationRetryMayRegister {
                     self.registerIfNeeded()
@@ -452,7 +494,7 @@ final class PrivilegedHelperManager: ObservableObject {
             self.scheduleHealthCheck()
             // EPERM alone is not proof of pending consent. If the service
             // never registered, retire the provisional hint and expose why.
-            if self.isEnabled, self.status == .notRegistered,
+            if self.wantsHelper, self.status == .notRegistered,
                let error = self.provisionalRegistrationError {
                 self.registrationNeedsApproval = false
                 self.provisionalRegistrationError = nil
@@ -507,7 +549,7 @@ final class PrivilegedHelperManager: ObservableObject {
         userInitiated: Bool = false,
         confirmStartupApproval: Bool = false
     ) {
-        guard isEnabled, isAvailable, status != .notRegistered,
+        guard wantsHelper, isAvailable, status != .notRegistered,
               verificationTask == nil else { return }
         switch status {
         case .enabled:
@@ -521,7 +563,7 @@ final class PrivilegedHelperManager: ObservableObject {
         let requestGeneration = generation
         if userInitiated { pendingProbeAttempts = 0 }
         verificationTask = Task { [weak self] in
-            guard let self, !Task.isCancelled, self.isEnabled,
+            guard let self, !Task.isCancelled, self.wantsHelper,
                   self.generation == requestGeneration else { return }
             var finalStatus = self.status
             defer {
@@ -537,7 +579,7 @@ final class PrivilegedHelperManager: ObservableObject {
                 try await self.service.verifyConnection()
             } catch {
                 guard !Task.isCancelled, self.generation == requestGeneration,
-                      self.isEnabled else { return }
+                      self.wantsHelper else { return }
                 let wasResponsive = self.isHelperResponsive
                 self.isHelperResponsive = false
                 // A pending helper that cannot be read is expected on a machine
@@ -573,6 +615,13 @@ final class PrivilegedHelperManager: ObservableObject {
                     self.nextEnabledHealthCheck = ContinuousClock.now.advanced(by: interval)
                 }
                 guard observed == .enabled else { return }
+                // Unregistering a shared helper can kill the daemon while it
+                // owns a charge gate or recovery journal. Preserve registration
+                // and surface the failure instead.
+                guard !self.sharedHelperDemand else {
+                    self.recordRegistrationError(error, observed: observed)
+                    return
+                }
                 guard self.recoveryAttempts < Self.maximumRecoveryAttempts else {
                     self.recordRegistrationError(error, observed: observed)
                     return
@@ -587,7 +636,7 @@ final class PrivilegedHelperManager: ObservableObject {
                     self.recoveringGeneration = requestGeneration
                     try await self.service.unregisterForRecovery()
                     guard !Task.isCancelled, self.generation == requestGeneration,
-                          self.isEnabled else { return }
+                          self.wantsHelper else { return }
                     try self.service.register()
                     self.recoveringGeneration = nil
                     finalStatus = self.service.status
@@ -607,7 +656,7 @@ final class PrivilegedHelperManager: ObservableObject {
                     return
                 }
             }
-            guard !Task.isCancelled, self.generation == requestGeneration, self.isEnabled else { return }
+            guard !Task.isCancelled, self.generation == requestGeneration, self.wantsHelper else { return }
             // An older session may have left approval in progress. Check once
             // after the startup probe before retiring the observation window.
             if confirmStartupApproval {
@@ -655,7 +704,7 @@ final class PrivilegedHelperManager: ObservableObject {
     private func scheduleHealthCheck() {
         healthCheckTask?.cancel()
         healthCheckTask = nil
-        guard isAvailable, isEnabled, verificationTask == nil else { return }
+        guard isAvailable, wantsHelper, verificationTask == nil else { return }
         let now = ContinuousClock.now
         let canRetryCleanup = needsBackgroundRecovery && remainingBackgroundProbes > 0
         let due: ContinuousClock.Instant?
@@ -684,7 +733,7 @@ final class PrivilegedHelperManager: ObservableObject {
     }
 
     func openLoginItemsSettings() {
-        awaitsApprovalReturn = isAvailable && isEnabled
+        awaitsApprovalReturn = isAvailable && wantsHelper
         service.openLoginItemsSettings()
         cancelRegistrationRetry()
         startRegistrationRetryWindow()

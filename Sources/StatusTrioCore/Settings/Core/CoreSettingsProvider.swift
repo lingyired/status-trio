@@ -31,6 +31,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.bluetoothPowerControl.enabled",
         "battery.bottomIndicatorStyle",
         "battery.chargeToFullButton.enabled",
+        "battery.chargeToFullCancel.enabled",
         "battery.chargeToFullRestoreLimit",
         "battery.charging.boltHeartbeat",
         "battery.charging.dockEffect",
@@ -38,6 +39,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.confirmWiFiPowerOff",
         "battery.highEnergyApps.enabled",
         "battery.highEnergyApps.refreshIntervalSeconds",
+        "battery.legacyChargeLimit.panelButton",
+        "battery.legacyChargeLimit.sleepPolicy",
         "battery.marker.charging",
         "battery.marker.connected",
         "battery.marker.noBattery",
@@ -355,6 +358,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.volumeDisplayStyle.rawValue)
         case "battery.bottomIndicatorStyle":
             return .string(store.batteryBottomIndicatorStyle.rawValue)
+        case "battery.legacyChargeLimit.panelButton":
+            return .bool(store.showsLegacyChargeToFullButton)
+        case "battery.legacyChargeLimit.sleepPolicy":
+            return .string(store.legacySleepPolicy.rawValue)
         case "hardware.metricBottomIndicatorStyle":
             return .string(store.metricBottomIndicatorStyle.rawValue)
         case "network.wifiBottomIndicatorStyle":
@@ -389,6 +396,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsBluetoothPowerControl)
         case "battery.chargeToFullButton.enabled":
             return .bool(store.showsChargeToFullNowButton)
+        case "battery.chargeToFullCancel.enabled":
+            return .bool(store.enablesChargeToFullCancel)
         case "battery.chargeToFullRestoreLimit":
             return .number(store.chargeToFullRestoreLimit)
         case "battery.charging.boltHeartbeat":
@@ -702,6 +711,12 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.volumeDisplayStyle = parsed }
         case "battery.bottomIndicatorStyle":
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.batteryBottomIndicatorStyle = parsed }
+        case "battery.legacyChargeLimit.panelButton":
+            if case .bool(let flag) = value { store.showsLegacyChargeToFullButton = flag }
+        case "battery.legacyChargeLimit.sleepPolicy":
+            if case .string(let raw) = value, let parsed = LegacySleepPolicy(rawValue: raw) {
+                store.legacySleepPolicy = parsed
+            }
         case "hardware.metricBottomIndicatorStyle":
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.metricBottomIndicatorStyle = parsed }
         case "network.wifiBottomIndicatorStyle":
@@ -740,6 +755,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsBluetoothPowerControl = flag }
         case "battery.chargeToFullButton.enabled":
             if case .bool(let flag) = value { store.showsChargeToFullNowButton = flag }
+        case "battery.chargeToFullCancel.enabled":
+            if case .bool(let flag) = value { store.enablesChargeToFullCancel = flag }
         case "battery.chargeToFullRestoreLimit":
             if let number = Self.number(value) { store.chargeToFullRestoreLimit = number }
         case "battery.charging.boltHeartbeat":

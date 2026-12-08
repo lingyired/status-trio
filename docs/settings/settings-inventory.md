@@ -151,6 +151,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `batteryStatusColors` | `BatteryStatusColors` | `init` | `batteryStatusColors.discharging` | SettingsStore.swift:813 | `publicPreference` | ✅ |
 | `batterySymbolScale` | `Double` | `init` | `batterySymbolScale` | SettingsStore.swift:839 | `publicPreference` | ✅ |
 | `chargeToFullRestoreLimit` | `Double` | `init` | `chargeToFullRestoreLimit` | SettingsStore.swift:897 | `publicPreference` | ✅ |
+| `enablesChargeToFullCancel` | `Bool` | `init` | `enablesChargeToFullCancel` | SettingsStore.swift:818 | `publicPreference` | ✅ |
 | `confirmsWiFiPowerOff` | `Bool` | `init` | `confirmsWiFiPowerOff` | SettingsStore.swift:1088 | `publicPreference` | ✅ |
 | `controlsLowPowerMode` | `Bool` | `init` | `controlsLowPowerMode` | SettingsStore.swift:1111 | `publicPreference` | ✅ |
 | `highEnergyAppsRefreshIntervalSeconds` | `Double` | `init` | `highEnergyAppsRefreshIntervalSeconds` | SettingsStore.swift:649 | `publicPreference` | ✅ |

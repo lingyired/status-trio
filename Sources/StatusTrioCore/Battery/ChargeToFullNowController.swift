@@ -29,15 +29,13 @@ enum ChargeToFullNowPresentation: Equatable, Sendable {
     case available
     case applying
     case chargingToFull
+    /// Charging to full while the user has not enabled the cancel feature.
+    /// The row stays visible as a status, but it is not interactive.
+    case chargingToFullWithoutCancel
     case failed
     case unavailable
-    case cancelConfirmationRequired(limit: Int)
-    case cancelPending
     case cancelling
     case cancelFailed(reason: ChargeToFullNowFailure)
-    /// An intermediate charge limit that differs from the configured target
-    /// was read while cancelling. The user confirms before it is replaced.
-    case cancelLimitChangedConfirmation(current: Int, target: Int)
 
     var showsButton: Bool {
         switch self {
@@ -46,12 +44,10 @@ enum ChargeToFullNowPresentation: Equatable, Sendable {
         case .available,
              .applying,
              .chargingToFull,
+             .chargingToFullWithoutCancel,
              .failed,
-             .cancelConfirmationRequired,
-             .cancelPending,
              .cancelling,
-             .cancelFailed,
-             .cancelLimitChangedConfirmation:
+             .cancelFailed:
             true
         }
     }
@@ -61,7 +57,7 @@ enum ChargeToFullNowPresentation: Equatable, Sendable {
     }
 
     var isChargingToFull: Bool {
-        self == .chargingToFull
+        self == .chargingToFull || self == .chargingToFullWithoutCancel
     }
 
     var isCancelling: Bool {
@@ -73,17 +69,15 @@ extension ChargeToFullNowPresentation {
     /// The panel hides the charge-to-full action once the displayed battery
     /// reaches 100%. The controller may still hold a session and macOS may
     /// keep finishing the charge in the background, so the session and its
-    /// stop/restore logic must stay intact; only the rendered row is hidden.
-    /// User-driven cancellation states stay visible so a confirmation or an
-    /// in-flight cancel is never hidden from the user.
+    /// cancel/restore logic must stay intact; only the rendered row is hidden.
+    /// Cancellation states stay visible so a failure is never hidden from the
+    /// user.
     func hidingPanelActionAtFullCharge(percentage: Int) -> ChargeToFullNowPresentation {
         guard percentage >= 100 else { return self }
         switch self {
-        case .available, .chargingToFull, .applying:
+        case .available, .chargingToFull, .chargingToFullWithoutCancel, .applying:
             return .hidden
-        case .hidden, .unavailable, .failed,
-             .cancelConfirmationRequired, .cancelPending, .cancelling,
-             .cancelFailed, .cancelLimitChangedConfirmation:
+        case .hidden, .unavailable, .failed, .cancelling, .cancelFailed:
             return self
         }
     }
@@ -103,46 +97,39 @@ final class ChargeToFullNowController: ObservableObject {
 
     private let backend: any BatteryChargeControlling
     private let sessionStore: any ChargeToFullNowSessionStoring
-    /// The limit the user configured in Settings → Battery; 100 means "no
-    /// limit". Cancel always restores this value instead of guessing a limit
-    /// macOS may have removed from the persisted plist.
+    /// The user's charge limit (80–95), set in Settings → Battery. Cancelling
+    /// Charge to Full Now writes this value back explicitly; macOS does not
+    /// report the pre-override limit while its own temporary override runs.
     private let restoreLimit: () -> Int
+    /// Whether the user enabled the separate cancel feature. Off by default:
+    /// cancelling writes the system charge limit, so the panel must not offer
+    /// it until the user opts in.
+    private let cancelEnabled: () -> Bool
     private let now: () -> Date
     private var currentDemand: ChargeToFullNowDemand?
     private var session: ChargeToFullNowSession?
-    private var sessionNeedsConfirmation = false
     private var isApplying = false
     private var isCancelling = false
     private var hasObservedTemporaryOverride = false
-    private var pendingLimitChange: PendingLimitChange?
-    /// Set after an Optimized-Battery-Charging override is accepted. macOS can
-    /// take up to a minute to actually start charging, so keep the action hidden
-    /// until charging begins instead of letting the user fire duplicates.
-    private var optimizedChargingStartedAt: Date?
-    private static let optimizedChargingGrace: TimeInterval = 150
     /// After a request is accepted, powerd can take up to ~10s to reflect the
     /// temporary override. Keep the session (and its cancel row) for this long
     /// before treating a missing override as an ended/never-engaged session.
     private static let sessionEngageGrace: TimeInterval = 20
-
-    private struct PendingLimitChange {
-        let currentLimit: Int
-        let targetLimit: Int
-    }
 
     init(
         backend: any BatteryChargeControlling,
         sessionStore: any ChargeToFullNowSessionStoring =
             VolatileChargeToFullNowSessionStore(),
         restoreLimit: @escaping () -> Int = { 80 },
+        cancelEnabled: @escaping () -> Bool = { true },
         now: @escaping () -> Date = Date.init
     ) {
         self.backend = backend
         self.sessionStore = sessionStore
         self.restoreLimit = restoreLimit
+        self.cancelEnabled = cancelEnabled
         self.now = now
         session = sessionStore.load()
-        sessionNeedsConfirmation = session != nil
     }
 
     func update(_ demand: ChargeToFullNowDemand) {
@@ -167,30 +154,9 @@ final class ChargeToFullNowController: ObservableObject {
         }
 
         let state = backend.readState()
-        if let startedAt = optimizedChargingStartedAt {
-            if demand.battery.isCharging {
-                optimizedChargingStartedAt = nil
-            } else if now().timeIntervalSince(startedAt) < Self.optimizedChargingGrace {
-                // A request was accepted but charging has not begun yet.
-                publish(.hidden)
-                return
-            } else {
-                optimizedChargingStartedAt = nil
-            }
-        }
-
-        // A confirmation is an explicit user step. Keep it across live battery
-        // ticks; the next tap re-reads the state before any write anyway.
-        switch presentation {
-        case .cancelConfirmationRequired, .cancelLimitChangedConfirmation:
-            return
-        default:
-            break
-        }
 
         if state.errorMessage != nil {
             if session != nil {
-                sessionNeedsConfirmation = true
                 publish(.cancelFailed(reason: .unavailable))
             } else {
                 publish(.unavailable)
@@ -200,11 +166,12 @@ final class ChargeToFullNowController: ObservableObject {
 
         if session != nil, state.hasActiveChargeLimit {
             if mayBeStaleActiveLimit(state) {
-                publish(.chargingToFull)
+                publishCharging()
                 return
             }
             // A later valid active limit means the override was ended or
-            // replaced, including by the user or another app. Never overwrite it.
+            // replaced, including by the user or another app. End the stale
+            // session; an explicit Cancel still writes the configured target.
             clearSession()
         }
 
@@ -220,23 +187,22 @@ final class ChargeToFullNowController: ObservableObject {
             if state.indicatesTemporaryOverride
                 || demand.battery.isCharging
                 || (withinEngageGrace && !hasObservedTemporaryOverride) {
-                publish(.chargingToFull)
+                publishCharging()
                 return
             }
-            // The override is gone, nothing is charging, and there is no active
-            // charge limit to cancel back to (e.g. the limit was 100% / none, or
-            // the request never actually engaged). End the stale session so the
-            // panel cannot get stuck on "Charging to 100%".
+            // The override is gone and nothing is charging: the request never
+            // engaged or the system already finished. End the stale session so
+            // the panel cannot get stuck on "Charging to 100%".
             clearSession()
         }
 
         // macOS can start the same temporary override from its own battery
         // menu. There is no session, but the configured restore limit makes the
         // same cancellation available. Once the battery is full, unplugged, or
-        // already charged there is nothing left to charge to, so the row
+        // already charged there is nothing left to cancel, so the row
         // disappears like it does for the native action.
         if demand.canStartChargeToFull, state.indicatesTemporaryOverride {
-            publish(.chargingToFull)
+            publishCharging()
             return
         }
 
@@ -313,9 +279,6 @@ final class ChargeToFullNowController: ObservableObject {
         // An operation already in flight is not a hidden reason; a transient
         // missing limit during the write must not be misreported.
         if isApplying || isCancelling { return [] }
-        // A request that was accepted but has not started charging yet must not
-        // flash a "not overridable" notice before the system catches up.
-        if optimizedChargingStartedAt != nil { return [] }
 
         let state = backend.readState()
 
@@ -376,7 +339,6 @@ final class ChargeToFullNowController: ObservableObject {
 
     func clearDemand() {
         currentDemand = nil
-        pendingLimitChange = nil
         if !isApplying, !isCancelling {
             publish(.hidden)
         }
@@ -384,12 +346,12 @@ final class ChargeToFullNowController: ObservableObject {
 
     func performPrimaryAction() {
         switch presentation {
-        case .chargingToFull, .cancelConfirmationRequired, .cancelPending,
-             .cancelFailed, .cancelLimitChangedConfirmation:
+        case .chargingToFull, .cancelFailed:
             requestCancelChargeToFullNow()
         case .available, .failed:
             requestChargeToFullNow()
-        case .hidden, .applying, .cancelling, .unavailable:
+        case .hidden, .applying, .cancelling, .unavailable,
+             .chargingToFullWithoutCancel:
             break
         }
     }
@@ -419,9 +381,9 @@ final class ChargeToFullNowController: ObservableObject {
             performPrimaryAction()
             return true
         case .hidden, .applying, .cancelling, .unavailable, .chargingToFull,
-             .cancelConfirmationRequired, .cancelPending, .cancelFailed,
-             .cancelLimitChangedConfirmation:
-            // Cancel removed: the quick action never cancels a running charge.
+             .chargingToFullWithoutCancel, .cancelFailed:
+            // The quick action only starts charging; cancelling stays an
+            // explicit panel button so a menu shortcut cannot stop a charge.
             return false
         }
     }
@@ -446,13 +408,9 @@ final class ChargeToFullNowController: ObservableObject {
             return
         }
 
-        // Cancelling restores a charge limit, so only a genuine limit – not an
-        // overridable pause such as Optimized Battery Charging – creates the
-        // cancellable session. A 100% user limit paused by optimized charging
-        // must never be turned into a sub-100% limit by "Cancel".
-        let usesNativeLimit = state.hasActiveChargeLimit
-            && state.chargingOverrideAllowed != true
-        let originalLimit = state.reportedChargeLimit
+        // Every accepted request gets a session: the user's configured limit
+        // is the cancel target whether macOS was holding a charge limit or an
+        // Optimized Battery Charging pause. No extra precondition is needed.
         isApplying = true
         publish(.applying)
         Task { @MainActor [weak self] in
@@ -460,22 +418,13 @@ final class ChargeToFullNowController: ObservableObject {
             let result = await backend.chargeToFullNow()
             isApplying = false
             if result.succeeded {
-                if usesNativeLimit {
-                    let accepted = ChargeToFullNowSession(
-                        originalLimit: originalLimit,
-                        acceptedAt: now()
-                    )
-                    session = accepted
-                    sessionNeedsConfirmation = false
-                    hasObservedTemporaryOverride = false
-                    sessionStore.save(accepted)
-                } else {
-                    // No native limit to cancel back to: the system override
-                    // simply resumes charging. Suppress the action until the
-                    // battery reports charging so a duplicate request cannot
-                    // fire during the system's startup delay.
-                    optimizedChargingStartedAt = now()
-                }
+                let accepted = ChargeToFullNowSession(
+                    originalLimit: state.reportedChargeLimit,
+                    acceptedAt: now()
+                )
+                session = accepted
+                hasObservedTemporaryOverride = false
+                sessionStore.save(accepted)
             }
 
             guard let currentDemand,
@@ -483,90 +432,38 @@ final class ChargeToFullNowController: ObservableObject {
                 publish(.hidden)
                 return
             }
-            if usesNativeLimit {
-                publish(result.succeeded ? .chargingToFull : .failed)
+            if result.succeeded {
+                publishCharging()
             } else {
-                publish(result.succeeded ? .hidden : .failed)
+                publish(.failed)
             }
         }
     }
 
+    /// Cancelling Charge to Full Now writes the user's configured limit back.
+    ///
+    /// The configured value is the only target: macOS does not report the
+    /// pre-override limit while its temporary override runs, and the user
+    /// chooses the restore value in Settings. No session, recorded original
+    /// limit or second confirmation is required.
     func requestCancelChargeToFullNow() {
         guard !isApplying,
               !isCancelling,
-              let requestedDemand = currentDemand,
-              requestedDemand.showsSurface,
+              cancelEnabled(),
+              currentDemand?.showsSurface == true,
               capability.isAvailable else {
             return
         }
 
-        let state = backend.readState()
-        let limit = clampedRestoreLimit()
-
-        if let pending = pendingLimitChange {
-            pendingLimitChange = nil
-            beginRestore(
-                limit: pending.targetLimit,
-                expectedLimit: pending.currentLimit
-            )
-            return
-        }
-
-        if session != nil {
-            if state.hasActiveChargeLimit {
-                if mayBeStaleActiveLimit(state) {
-                    publish(.cancelPending)
-                    return
-                }
-                clearSession()
-                publish(
-                    requestedDemand.canStartChargeToFull
-                        ? .available
-                        : .hidden
-                )
-                return
-            }
-
-            let needsConfirmation = sessionNeedsConfirmation
-                || state.errorMessage != nil
-                || (state.errorMessage == nil
-                    && !state.indicatesTemporaryOverride)
-
-            if needsConfirmation,
-               presentation != .cancelConfirmationRequired(limit: limit) {
-                publish(.cancelConfirmationRequired(limit: limit))
-                return
-            }
-
-            beginRestore(limit: limit, expectedLimit: session?.originalLimit)
-            return
-        }
-
-        // No session: the temporary override was started by macOS itself, for
-        // example from the system battery menu. The configured limit is the
-        // restore target, so no guessed-value confirmation is needed.
-        guard state.errorMessage == nil,
-              state.indicatesTemporaryOverride else {
-            publish(
-                requestedDemand.canStartChargeToFull
-                    && state.hasActiveChargeLimit
-                    ? .available
-                    : .hidden
-            )
-            return
-        }
-        beginRestore(limit: limit, expectedLimit: nil)
+        beginRestore(limit: clampedRestoreLimit())
     }
 
-    private func beginRestore(limit: Int, expectedLimit: Int?) {
+    private func beginRestore(limit: Int) {
         isCancelling = true
         publish(.cancelling)
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let result = await backend.restoreChargeLimit(
-                to: limit,
-                expectedLimit: expectedLimit
-            )
+            let result = await backend.restoreChargeLimit(to: limit)
             isCancelling = false
             let verification = backend.readState()
             let verified = result.succeeded
@@ -574,7 +471,6 @@ final class ChargeToFullNowController: ObservableObject {
 
             if verified {
                 clearSession()
-                pendingLimitChange = nil
             }
 
             guard let currentDemand,
@@ -584,9 +480,6 @@ final class ChargeToFullNowController: ObservableObject {
             }
 
             if verified {
-                // The restore-limit feature is off: after a successful restore
-                // the action simply follows the live state again instead of
-                // entering a "limit restored" holding state that hid the button.
                 publish(
                     Self.offersChargeToFull(
                         demand: currentDemand,
@@ -594,26 +487,6 @@ final class ChargeToFullNowController: ObservableObject {
                     )
                     ? .available
                     : .hidden
-                )
-                return
-            }
-
-            // With no recorded original limit, a different sub-100 limit was
-            // read after the enable step. Ask once before replacing it with the
-            // configured target instead of dead-ending on a value that rarely
-            // matches.
-            if expectedLimit == nil,
-               result.failure == .limitChanged,
-               let currentLimit = verification.reportedChargeLimit {
-                pendingLimitChange = PendingLimitChange(
-                    currentLimit: currentLimit,
-                    targetLimit: limit
-                )
-                publish(
-                    .cancelLimitChangedConfirmation(
-                        current: currentLimit,
-                        target: limit
-                    )
                 )
                 return
             }
@@ -648,7 +521,6 @@ final class ChargeToFullNowController: ObservableObject {
 
     private func clearSession() {
         session = nil
-        sessionNeedsConfirmation = false
         hasObservedTemporaryOverride = false
         sessionStore.clear()
     }
@@ -667,10 +539,14 @@ final class ChargeToFullNowController: ObservableObject {
         return (0..<15).contains(elapsed)
     }
 
+    private func publishCharging() {
+        publish(cancelEnabled() ? .chargingToFull : .chargingToFullWithoutCancel)
+    }
+
     private func publish(_ next: ChargeToFullNowPresentation) {
         // A write can finish after an unplug tick updated the demand. Its
         // completion must not resurrect a charging label on battery power.
-        let next = next == .chargingToFull
+        let next = (next == .chargingToFull || next == .chargingToFullWithoutCancel)
             && currentDemand?.battery.isConnectedToPower == false ? .hidden : next
         guard presentation != next else { return }
         presentation = next

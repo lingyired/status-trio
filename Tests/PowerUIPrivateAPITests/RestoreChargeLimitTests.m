@@ -108,28 +108,6 @@ static void *STForbiddenLoad(const char *path, int mode) {
 static int failures;
 static int cases;
 
-static void CheckExpected(
-    NSString *name,
-    FakeChargeClient *client,
-    NSInteger target,
-    NSInteger expectedLimit,
-    BOOL success,
-    NSArray<NSString *> *writes,
-    STPowerUIChargeWriteFailure failure
-) {
-    cases++;
-    STPowerUIChargeWriteResult *result =
-        STRestoreChargeLimit(client, target, expectedLimit);
-    if (result.didSucceed != success
-        || result.failure != failure
-        || ![client.writes isEqual:writes]) {
-        failures++;
-        fprintf(stderr, "%s: success=%d, failure=%ld, writes=%s\n",
-            name.UTF8String, result.didSucceed, (long)result.failure,
-            client.writes.description.UTF8String);
-    }
-}
-
 static void Check(
     NSString *name,
     FakeChargeClient *client,
@@ -138,8 +116,7 @@ static void Check(
     NSArray<NSString *> *writes
 ) {
     cases++;
-    STPowerUIChargeWriteResult *result =
-        STRestoreChargeLimit(client, target, 0);
+    STPowerUIChargeWriteResult *result = STRestoreChargeLimit(client, target);
     if (result.didSucceed != success || ![client.writes isEqual:writes]) {
         failures++;
         fprintf(stderr, "%s: success=%d, writes=%s\n",
@@ -174,12 +151,13 @@ int main(void) {
         FakeChargeClient *external = [FakeChargeClient new];
         external.enabled = 1;
         external.limit = 90;
-        Check(@"external active limit is preserved", external, 80, NO, @[]);
+        Check(@"external active limit is replaced", external, 80, YES,
+            @[@"enable", @"set:80"]);
 
         FakeChargeClient *duringEnable = [FakeChargeClient new];
         duringEnable.restoredByEnable = 90;
-        Check(@"different limit after enable is preserved", duringEnable,
-            80, NO, @[@"enable"]);
+        Check(@"different limit after enable is replaced", duringEnable,
+            80, YES, @[@"enable", @"set:80"]);
 
         FakeChargeClient *enableError = [FakeChargeClient new];
         enableError.limit = 80;
@@ -210,69 +188,45 @@ int main(void) {
         noMCL.supported = NO;
         Check(@"unsupported hardware never writes", noMCL, 80, NO, @[]);
 
-        // The system restores its own persisted limit first; when that value
-        // matches the session's original limit it is an intermediate state.
+        // The system restores its own persisted limit first; the configured
+        // target is written afterwards no matter what value was reported.
         FakeChargeClient *sessionTarget = [FakeChargeClient new];
         sessionTarget.restoredByEnable = 80;
-        CheckExpected(@"session original then different target",
-            sessionTarget, 90, 80, YES,
-            @[@"enable", @"set:90"],
-            STPowerUIChargeWriteFailureNone);
-
-        FakeChargeClient *sessionExternal = [FakeChargeClient new];
-        sessionExternal.restoredByEnable = 85;
-        CheckExpected(@"session external limit after enable is preserved",
-            sessionExternal, 90, 80, NO, @[@"enable"],
-            STPowerUIChargeWriteFailureLimitChanged);
+        Check(@"session original then different target", sessionTarget, 90, YES,
+            @[@"enable", @"set:90"]);
 
         FakeChargeClient *noSessionMismatch = [FakeChargeClient new];
         noSessionMismatch.restoredByEnable = 90;
-        CheckExpected(@"no session restores a different limit without writing",
-            noSessionMismatch, 80, 0, NO, @[@"enable"],
-            STPowerUIChargeWriteFailureLimitChanged);
+        Check(@"no session applies the target", noSessionMismatch, 80, YES,
+            @[@"enable", @"set:80"]);
 
         FakeChargeClient *unsupportedHundred = [FakeChargeClient new];
-        CheckExpected(@"100 is outside the supported restore range",
-            unsupportedHundred, 100, 0, NO, @[],
-            STPowerUIChargeWriteFailureUnsupportedLimit);
+        Check(@"100 is outside the supported restore range",
+            unsupportedHundred, 100, NO, @[]);
 
         FakeChargeClient *disengagedAfterSet = [FakeChargeClient new];
         disengagedAfterSet.restoredByEnable = 95;
         disengagedAfterSet.disengagesAfterSet = YES;
-        CheckExpected(@"a disengaged MCL right after the write still verifies",
-            disengagedAfterSet, 80, 95, YES,
-            @[@"enable", @"set:80"],
-            STPowerUIChargeWriteFailureNone);
+        Check(@"a disengaged MCL right after the write still verifies",
+            disengagedAfterSet, 80, YES, @[@"enable", @"set:80"]);
 
         FakeChargeClient *primedAfterSet = [FakeChargeClient new];
         primedAfterSet.restoredByEnable = 95;
         primedAfterSet.primedAfterSet = YES;
-        CheckExpected(@"a primed MCL right after the write still verifies",
-            primedAfterSet, 80, 95, YES,
-            @[@"enable", @"set:80"],
-            STPowerUIChargeWriteFailureNone);
+        Check(@"a primed MCL right after the write still verifies",
+            primedAfterSet, 80, YES, @[@"enable", @"set:80"]);
 
         FakeChargeClient *readAfterSet = [FakeChargeClient new];
         readAfterSet.restoredByEnable = 95;
         readAfterSet.failsReadAfterSet = YES;
-        CheckExpected(@"a transient read failure after the write is re-read",
-            readAfterSet, 80, 95, YES,
-            @[@"enable", @"set:80"],
-            STPowerUIChargeWriteFailureNone);
-
-        FakeChargeClient *noSessionConfirmed = [FakeChargeClient new];
-        noSessionConfirmed.restoredByEnable = 90;
-        CheckExpected(@"no session applies the target after confirmation",
-            noSessionConfirmed, 80, 90, YES,
-            @[@"enable", @"set:80"],
-            STPowerUIChargeWriteFailureNone);
+        Check(@"a transient read failure after the write is re-read",
+            readAfterSet, 80, YES, @[@"enable", @"set:80"]);
 
         FakeChargeClient *unsupportedAfterEnable = [FakeChargeClient new];
         unsupportedAfterEnable.restoredByEnable = 80;
         unsupportedAfterEnable.limits = @[@80, @90, @95, @100];
-        CheckExpected(@"unsupported target reports its own failure",
-            unsupportedAfterEnable, 85, 80, NO, @[],
-            STPowerUIChargeWriteFailureUnsupportedLimit);
+        Check(@"unsupported target reports its own failure",
+            unsupportedAfterEnable, 85, NO, @[]);
 
         // The restore target is 80...99; 100 ("no limit") is not a target.
         cases++;
@@ -286,7 +240,7 @@ int main(void) {
 
         STPowerUIChargeBridge *bridge = [STPowerUIChargeBridge new];
         STPowerUIChargeWriteResult *outOfRange =
-            [bridge restoreChargeLimit:101 expectedLimit:0];
+            [bridge restoreChargeLimit:101];
         cases++;
         if (outOfRange.didSucceed
             || outOfRange.failure != STPowerUIChargeWriteFailureUnsupportedLimit) {

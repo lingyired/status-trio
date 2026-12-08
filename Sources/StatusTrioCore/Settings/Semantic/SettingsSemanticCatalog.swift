@@ -894,6 +894,23 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 立即充满按钮"
             d.storageKey = "showsChargeToFullNowButton"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("battery.chargeToFullCancel.enabled", "启用取消立即充满", "battery", .boolean, "取消时把系统充电上限改回设定值。使用取消功能会修改电池充电上限。") { d in
+            d.uiPath = "设置 › 电池 › 取消立即充满"
+            d.storageKey = "enablesChargeToFullCancel"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("battery.legacyChargeLimit.panelButton", "面板显示立即充满按钮（13–15）", "battery", .boolean, "macOS 13–15 的充电上限限制组：是否在电池面板显示“立即充满电”按钮。") { d in
+            d.uiPath = "设置 › 电池 › 充电上限限制 › 在面板中显示按钮"
+            d.storageKey = "showsLegacyChargeToFullButton"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("battery.legacyChargeLimit.sleepPolicy", "睡眠充电策略（13–15）", "battery", .enumeration, "macOS 13–15 持有上限时的睡眠行为：暂停充电，或充到上限前不睡眠。") { d in
+            d.uiPath = "设置 › 电池 › 充电上限限制 › 睡眠时"
+            d.storageKey = "legacySleepPolicy"
+            d.options = [
+                opt("pauseCharging", "暂停充电"),
+                opt("keepAwakeUntilLimit", "充到上限前不睡眠"),
+            ]
+            d.accessPolicy = .profileSafe; d.provider = "core"
+        },
         pref("battery.automation.controlsLowPowerMode", "允许控制低电量模式", "battery", .boolean, "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。") { d in
             d.uiPath = "设置 › 电池 › 低电量模式控制"
             d.storageKey = "controlsLowPowerMode"; d.accessPolicy = systemRestricted; d.provider = "core"
@@ -926,9 +943,9 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 电池 › 符号缩放"
             d.storageKey = "batterySymbolScale"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("battery.chargeToFullRestoreLimit", "充满后恢复的充电上限", "battery", .number, "立即充满电后恢复到该充电上限百分比。") { d in
-            d.uiPath = "设置 › 电池 › 充满后恢复上限"
-            d.range = SettingsNumericRange(min: 0, max: 100); d.unit = "%"
+        pref("battery.chargeToFullRestoreLimit", "取消后恢复的充电上限", "battery", .number, "取消“立即充满电”时，把系统充电上限设回这个百分比（80–95）。") { d in
+            d.uiPath = "设置 › 电池 › 取消后恢复的充电上限"
+            d.range = SettingsNumericRange(min: 80, max: 95); d.unit = "%"
             d.storageKey = "chargeToFullRestoreLimit"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("battery.highEnergyApps.refreshIntervalSeconds", "高耗能 App 刷新间隔", "battery", .number, "高耗能 App 列表的刷新间隔。") { d in

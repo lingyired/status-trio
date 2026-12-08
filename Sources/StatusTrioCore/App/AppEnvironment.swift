@@ -21,6 +21,7 @@ final class AppEnvironment {
     let dockChargingAnimationPresenter: (any DockChargingAnimationPresenting)?
     let dockVisibilityMonitor: (any DockVisibilityMonitoring)?
     let telemetryReporter: any TelemetryReporting
+    let legacyChargeLimit: LegacyChargeLimitController?
     let bluetoothAudioIconOverrideSynchronizer = BluetoothAudioIconOverrideSynchronizer()
     private let bluetoothProfilerCache: BluetoothProfilerReportCache
     private let bluetoothNearbyBatteryOptOutSynchronizer = BluetoothNearbyBatteryOptOutSynchronizer()
@@ -72,7 +73,8 @@ final class AppEnvironment {
         bluetoothProfilerCache: BluetoothProfilerReportCache = .shared,
         previewResourceLifecycle: PreviewResourceLifecycle? = nil,
         backgroundUITesting: BackgroundUITestingConfiguration = .disabled,
-        localIconPluginRuntime: LocalIconPluginRuntime = LocalIconPluginRuntime(directories: { [] })
+        localIconPluginRuntime: LocalIconPluginRuntime = LocalIconPluginRuntime(directories: { [] }),
+        legacyChargeLimit: LegacyChargeLimitController? = nil
     ) {
         self.store = store
         self.settings = settings
@@ -91,6 +93,7 @@ final class AppEnvironment {
         self.dockChargingAnimationPresenter = dockChargingAnimationPresenter
         self.dockVisibilityMonitor = dockVisibilityMonitor
         self.telemetryReporter = telemetryReporter
+        self.legacyChargeLimit = legacyChargeLimit
         self.memoryPressureMonitor = memoryPressureMonitor ?? MemoryPressureMonitor()
         self.bluetoothProfilerCache = bluetoothProfilerCache
         self.previewResourceLifecycle = previewResourceLifecycle ?? PreviewResourceLifecycle()
@@ -176,6 +179,23 @@ final class AppEnvironment {
         store.bindExternalVolumeSettings(settings)
         store.bindExternalBrightnessSettings(settings)
         store.start()
+        legacyChargeLimit?.onHelperDemandChanged = { required in
+            if required {
+                PrivilegedHelperManager.shared.ensureSharedHelperRegistered()
+            } else {
+                PrivilegedHelperManager.shared.releaseSharedHelperDemand()
+            }
+        }
+        // A legacy charge command can change the charging state without an IOPS
+        // notification; refresh the battery snapshot so the panel subtitle
+        // (charging vs "已连接电源") updates promptly.
+        legacyChargeLimit?.onCommandCompleted = { [weak self] in
+            self?.store.refreshBatteryBurst()
+        }
+        legacyChargeLimit?.start(
+            batteries: store.$snapshot.dropFirst().map { $0.battery }
+                .removeDuplicates().eraseToAnyPublisher()
+        )
         let menuBarRuntime = MenuBarInstancesRuntime(
             store: store,
             settings: settings,
@@ -194,6 +214,7 @@ final class AppEnvironment {
     }
 
     func stop() {
+        legacyChargeLimit?.stop()
         menuBarInstancesRuntime?.stop()
         settings.flushPendingPersists()
         memoryPressureMonitor.stop()
@@ -634,8 +655,9 @@ final class AppEnvironment {
             let run = DevelopmentProfileBootstrap.runAtLaunch(service: profileService)
             NSLog("StatusTrio development profile: %@", run.log.joined(separator: " | "))
         }
+        let batteryMonitor = BatteryMonitor()
         let store = makeStore(
-            batteryMonitor: BatteryMonitor(),
+            batteryMonitor: batteryMonitor,
             wifiMonitor: WiFiMonitor(),
             connectionMonitor: NetworkConnectionMonitor(),
             vpnMonitor: VPNMonitor(),
@@ -744,6 +766,17 @@ final class AppEnvironment {
         )
         let chargingEffectClock = ChargingEffectClock()
         let chargingEffectMotionMonitor = ChargingEffectMotionMonitor()
+        // Legacy backend is independent of the native 26.4+ controller: it
+        // only becomes visible on macOS 13–15 with an internal battery.
+        let legacyChargeLimit = LegacyChargeLimitController()
+        legacyChargeLimit.sleepPolicyProvider = { [settings] in settings.legacySleepPolicy }
+        // Let the battery panel's "time to full" copy target the live legacy
+        // limit (e.g. "58 min to 80%") instead of 100% while it is held.
+        batteryMonitor.setLegacyChargeLimitPercentProvider { [weak legacyChargeLimit] in
+            guard let legacyChargeLimit else { return nil }
+            if case let .holding(limit) = legacyChargeLimit.status { return limit }
+            return nil
+        }
         let chargeToFullNow = ChargeToFullNowController(
             backend: PowerUIChargeController(),
             sessionStore: UserDefaultsChargeToFullNowSessionStore(
@@ -751,7 +784,8 @@ final class AppEnvironment {
             ),
             restoreLimit: {
                 Int(settings.chargeToFullRestoreLimit.rounded())
-            }
+            },
+            cancelEnabled: { settings.enablesChargeToFullCancel }
         )
         let dockChargingAnimationPresenter: any DockChargingAnimationPresenting =
             DockChargingAnimationRendererMode.usesApplicationIconFrames()
@@ -781,7 +815,8 @@ final class AppEnvironment {
             chargingEffectClock: chargingEffectClock,
             backgroundUITesting: backgroundUITesting,
             inputSourceController: inputSourceController,
-            chargeToFullNow: chargeToFullNow
+            chargeToFullNow: chargeToFullNow,
+            legacyChargeLimit: legacyChargeLimit
         )
         let globalShortcutController = GlobalShortcutController(
             settings: settings,
@@ -802,6 +837,7 @@ final class AppEnvironment {
             inputSourceController: inputSourceController,
             globalShortcutController: globalShortcutController,
             chargeToFullNow: chargeToFullNow,
+            legacyChargeLimit: legacyChargeLimit,
             backgroundUITesting: backgroundUITesting
         )
         settingsWindowController = resolvedSettingsWindowController
@@ -877,7 +913,8 @@ final class AppEnvironment {
             dockVisibilityMonitor: dockVisibilityMonitor,
             telemetryReporter: telemetryReporter,
             backgroundUITesting: backgroundUITesting,
-            localIconPluginRuntime: localIconPluginRuntime
+            localIconPluginRuntime: localIconPluginRuntime,
+            legacyChargeLimit: legacyChargeLimit
         )
     }
 

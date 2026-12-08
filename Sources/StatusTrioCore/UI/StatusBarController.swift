@@ -98,6 +98,11 @@ final class StatusBarController: NSObject {
     /// reopen is short; starting from this height keeps the side window from
     /// growing beside a summary that has already settled.
     private var detailHeightMemory = StatusPanelDetailHeightMemory()
+    /// The route whose content the attached detail window currently shows.
+    /// A route change reaches the window before its new content has been
+    /// measured, so the frame at that instant still belongs to the previous
+    /// route and must not be recorded as the new route's height.
+    private var detailPresentedRoute: StatusPanelRoute?
     private var detailCoordinator = StatusPanelDetailCoordinator()
     private var detailCancellables = Set<AnyCancellable>()
     private var isDetailPanelClosing = false
@@ -110,6 +115,7 @@ final class StatusBarController: NSObject {
     /// Retained so the right-click quick action can reuse the same
     /// charge-to-full start/cancel path the panel button uses.
     private let chargeToFullNow: ChargeToFullNowController?
+    private let legacyChargeLimit: LegacyChargeLimitController?
     private let panelViewModel: StatusPanelViewModel
     private let iconPresentation: IconPresentationViewModel
     private let localization: Localization
@@ -352,12 +358,14 @@ final class StatusBarController: NSObject {
         },
         inputSourceController: InputSourceController? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
         appearanceProvider: (@MainActor () -> NSAppearance)? = nil
     ) {
         self.appearanceProvider = appearanceProvider
         self.store = store
         self.settings = settings
         self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
         let resolvedInputSourceController = inputSourceController ?? InputSourceController()
         self.inputSourceController = resolvedInputSourceController
         let panelActions = StatusPanelActions(
@@ -1181,11 +1189,9 @@ final class StatusBarController: NSObject {
             .sink { [weak self] _ in
                 guard let self,
                       self.detailPanel.isShown,
-                      self.panelViewModel.route != .summary else { return }
-                self.detailHeightMemory.record(
-                    route: self.panelViewModel.route,
-                    height: self.detailPanel.frame.height
-                )
+                      let route = self.detailPresentedRoute,
+                      route != .summary else { return }
+                self.detailHeightMemory.record(route: route, height: self.detailPanel.frame.height)
             }
             .store(in: &detailCancellables)
     }
@@ -1200,22 +1206,26 @@ final class StatusBarController: NSObject {
     /// route it belongs to. Reopening that route then starts at this height
     /// instead of growing from a short first measurement.
     private func rememberDetailHeight() {
-        guard detailPanel.isShown, panelViewModel.route != .summary else { return }
+        guard detailPanel.isShown,
+              let route = detailPresentedRoute,
+              route != .summary else { return }
         let height = detailPanel.frame.height
         guard height > 0 else { return }
-        detailHeightMemory.record(route: panelViewModel.route, height: height)
+        detailHeightMemory.record(route: route, height: height)
     }
 
     /// Places, moves or hides the attached detail window for the current route
     /// and geometry. The panel's summary stays visible in alongside mode.
     private func syncDetailPresentation(enabled delivered: Bool? = nil) {
         guard popover.isShown else {
+            detailPresentedRoute = nil
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
             return
         }
         if panelViewModel.isInstanceDetailOnly {
             panelViewModel.setDetailPresentation(.inline)
+            detailPresentedRoute = nil
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
             return
@@ -1235,6 +1245,7 @@ final class StatusBarController: NSObject {
         switch decision {
         case .hidden, .inline:
             rememberDetailHeight()
+            detailPresentedRoute = nil
             panelViewModel.setDetailPresentation(.inline)
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
@@ -1242,12 +1253,13 @@ final class StatusBarController: NSObject {
             panelViewModel.setDetailPresentation(.alongside)
             // While the group is open, a sync caused by the summary's own
             // resize is the moment the side window has reached its real
-            // height; keep that as the floor for the next open.
-            if detailPanel.isShown, panelViewModel.route != .summary {
-                detailHeightMemory.record(
-                    route: panelViewModel.route,
-                    height: detailPanel.frame.height
-                )
+            // height; keep that as the floor for the next open. A route switch
+            // also reaches this branch, but the window still carries the
+            // previous route's frame until its new content is measured.
+            if detailPanel.isShown,
+               let presented = detailPresentedRoute,
+               presented == panelViewModel.route {
+                detailHeightMemory.record(route: presented, height: detailPanel.frame.height)
             }
             installDetailContentIfNeeded()
             detailPanel.disablesDismissOnResignForTesting = popover.disablesDismissOnResignForTesting
@@ -1257,6 +1269,7 @@ final class StatusBarController: NSObject {
             // the summary and the detail settle together instead of the detail
             // growing beside a finished summary while its data arrives.
             detailPanel.detailHeightFloor = detailHeightMemory.floor(for: panelViewModel.route)
+            detailPresentedRoute = panelViewModel.route
             detailPanel.showAsDetail(
                 in: placement,
                 revealingWithSummary: popover.alphaValue < 1
@@ -1290,6 +1303,7 @@ final class StatusBarController: NSObject {
         return LocalizedRootView(localization: localization) {
             StatusPopoverView(
                 panel: panelViewModel,
+                legacyChargeLimit: legacyChargeLimit,
                 scrollTargets: popoverScrollTargets,
                 layoutMetrics: metrics,
                 requestWiFiNameAccess: { self.handleRequestWiFiNameAccess() },

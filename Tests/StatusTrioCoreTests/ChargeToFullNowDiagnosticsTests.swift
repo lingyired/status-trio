@@ -142,17 +142,12 @@ final class ChargeToFullNowDiagnosticsTests: XCTestCase {
         XCTAssertEqual(controller.presentation, .chargingToFull)
 
         controller.performPrimaryAction()
-        XCTAssertEqual(
-            controller.presentation,
-            .cancelConfirmationRequired(limit: 90)
-        )
-        controller.performPrimaryAction()
         for _ in 0..<100 {
             if controller.presentation == .available { break }
             await Task.yield()
         }
-        // The restore-limit feature is off: after a verified restore the action
-        // follows the live state again, so Settings has nothing to explain.
+        // A verified restore follows the live state again, so Settings has
+        // nothing to explain.
         XCTAssertEqual(controller.presentation, .available)
         XCTAssertEqual(
             controller.hiddenReasons(battery: battery(), batterySectionVisible: true),
@@ -275,10 +270,7 @@ private final class DiagnosticsStubChargeController: BatteryChargeControlling {
         writeContinuation = nil
     }
 
-    func restoreChargeLimit(
-        to limit: Int,
-        expectedLimit: Int?
-    ) async -> ChargeToFullNowWriteResult {
+    func restoreChargeLimit(to limit: Int) async -> ChargeToFullNowWriteResult {
         restoreCount += 1
         if let restoreState {
             deviceState = restoreState
