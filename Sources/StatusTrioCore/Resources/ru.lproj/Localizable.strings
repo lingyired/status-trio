@@ -1274,6 +1274,8 @@
 "hardware.monitor.gpu" = "Загрузка GPU";
 "hardware.monitor.temperature" = "Темп. CPU";
 "hardware.monitor.gpuTemperature" = "Темп. GPU";
+"hardware.monitor.hottestCPU" = "Макс. температура";
+"hardware.monitor.hottestGPU" = "Макс. температура";
 "hardware.monitor.fan" = "Вент.";
 "hardware.monitor.collecting" = "Сбор данных";
 "hardware.monitor.unsupported" = "Не поддерживается";
@@ -1468,7 +1470,7 @@
 "app.forceQuit.confirmAction" = "Завершить принудительно";
 "app.forceQuit.failed" = "Не удалось завершить %@ (возможно, принадлежит другому пользователю или системному процессу).";
 "hardware.detail.totalUsage" = "Общая загрузка";
-"hardware.detail.temperature" = "Температура";
+"hardware.detail.temperature" = "Средняя температура";
 "hardware.detail.logicalCores" = "Логические ядра";
 "hardware.detail.efficiencyCores" = "Ядра эффективности";
 "hardware.detail.performanceCores" = "Ядра производительности";

@@ -138,6 +138,10 @@ struct HardwareDetailView: View {
                         topMetric(localization.string(.hardwareDetailTemperature),
                                   HardwareDetailFormat.temperature(temperature))
                         verticalDivider
+                        topMetric(localization.string(.hardwareMonitorHottestCPU),
+                                  HardwareDetailFormat.temperature(
+                                    snapshot[.cpuTemperature].metadata.hottest))
+                        verticalDivider
                         topMetric(localization.string(.hardwareDetailLogicalCores),
                                   HardwareDetailFormat.integer(detail?.coreCount))
                     }
@@ -288,6 +292,10 @@ struct HardwareDetailView: View {
                     HStack(spacing: 0) {
                         topMetric(localization.string(.hardwareDetailTemperature),
                                   HardwareDetailFormat.temperature(temperature))
+                        verticalDivider
+                        topMetric(localization.string(.hardwareMonitorHottestGPU),
+                                  HardwareDetailFormat.temperature(
+                                    snapshot[.gpuTemperature].metadata.hottest))
                         verticalDivider
                         topMetric(localization.string(.hardwareDetailDevice),
                                   detail?.deviceName ?? snapshot[.gpuUsage].sensorLabel ?? HardwareDetailFormat.dash)
@@ -510,9 +518,13 @@ struct HardwareDetailView: View {
                     .foregroundStyle(.secondary)
                 HardwareDetailRow(label: localization.string(.hardwareMonitorTemperature),
                                   value: HardwareDetailFormat.temperature(snapshot[.cpuTemperature].value))
+                HardwareDetailRow(label: localization.string(.hardwareMonitorHottestCPU),
+                                  value: HardwareDetailFormat.temperature(snapshot[.cpuTemperature].metadata.hottest))
                 divider
                 HardwareDetailRow(label: localization.string(.hardwareMonitorGPUTemperature),
                                   value: HardwareDetailFormat.temperature(snapshot[.gpuTemperature].value))
+                HardwareDetailRow(label: localization.string(.hardwareMonitorHottestGPU),
+                                  value: HardwareDetailFormat.temperature(snapshot[.gpuTemperature].metadata.hottest))
                 divider
                 HardwareDetailRow(label: localization.string(.hardwareMonitorBatteryTemperature),
                                   value: HardwareDetailFormat.temperature(snapshot[.batteryTemperature].value))

@@ -1274,6 +1274,8 @@
 "hardware.monitor.gpu" = "GPU 占用";
 "hardware.monitor.temperature" = "CPU 温度";
 "hardware.monitor.gpuTemperature" = "GPU 温度";
+"hardware.monitor.hottestCPU" = "最高温度";
+"hardware.monitor.hottestGPU" = "最高温度";
 "hardware.monitor.fan" = "风扇";
 "hardware.monitor.collecting" = "正在采集";
 "hardware.monitor.unsupported" = "不支持";
@@ -1468,7 +1470,7 @@
 "app.forceQuit.confirmAction" = "强制退出";
 "app.forceQuit.failed" = "未能退出 %@（可能属于其他用户或系统进程）。";
 "hardware.detail.totalUsage" = "总使用率";
-"hardware.detail.temperature" = "温度";
+"hardware.detail.temperature" = "平均温度";
 "hardware.detail.logicalCores" = "逻辑核心";
 "hardware.detail.efficiencyCores" = "能效核心";
 "hardware.detail.performanceCores" = "性能核心";
