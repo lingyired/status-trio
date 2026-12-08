@@ -77,7 +77,11 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         }
     }
 
-    private func makeRuntime() {
+    private func makeRuntime(
+        chargingClock: ChargingEffectClock? = nil,
+        readReduceMotion: @escaping () -> Bool = { false },
+        forcesStaticChargingFrames: Bool = false
+    ) {
         purged = []
         runtime = MenuBarInstancesRuntime(
             store: store,
@@ -91,23 +95,41 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
                 key: "ringRuntime.diskCapacity"
             ),
             purgeAutosaveState: { [weak self] id in self?.purged.append(id) },
-            sceneNow: { [unowned self] in self.sceneClock }
+            sceneNow: { [unowned self] in self.sceneClock },
+            chargingEffectClock: chargingClock,
+            readReduceMotion: readReduceMotion,
+            forcesStaticChargingFrames: forcesStaticChargingFrames
         )
     }
 
     private func startRuntime(
         instances: [MenuBarInstance],
-        appearance: NSAppearance = NSAppearance(named: .aqua)!
+        appearance: NSAppearance = NSAppearance(named: .aqua)!,
+        chargingClock: ChargingEffectClock? = nil,
+        readReduceMotion: @escaping () -> Bool = { false },
+        forcesStaticChargingFrames: Bool = false
     ) {
         settings.menuBarInstances = MenuBarInstancesConfiguration(instances: instances)
         bar = RingRuntimeFakeBar(appearance: appearance)
-        makeRuntimeIfNeeded()
+        makeRuntimeIfNeeded(
+            chargingClock: chargingClock,
+            readReduceMotion: readReduceMotion,
+            forcesStaticChargingFrames: forcesStaticChargingFrames
+        )
         runtime.start(statusBar: bar, seedPresets: false)
     }
 
-    private func makeRuntimeIfNeeded() {
+    private func makeRuntimeIfNeeded(
+        chargingClock: ChargingEffectClock? = nil,
+        readReduceMotion: @escaping () -> Bool = { false },
+        forcesStaticChargingFrames: Bool = false
+    ) {
         if runtime == nil {
-            makeRuntime()
+            makeRuntime(
+                chargingClock: chargingClock,
+                readReduceMotion: readReduceMotion,
+                forcesStaticChargingFrames: forcesStaticChargingFrames
+            )
         }
     }
 
@@ -505,13 +527,234 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertTrue(handle.isVisible, "the text path keeps its existing visibility behaviour")
     }
 
+    // MARK: - Charging effect clock
+
+    /// Two charging instances must share the one injected clock: a single
+    /// claim, a single 20 Hz loop, and one repaint per instance per frame.
+    func testClockStartsOnceForTwoChargingInstances() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        let a = ringInstance(name: "A")
+        let b = ringInstance(name: "B")
+        startRuntime(instances: [a, b], chargingClock: clock)
+
+        XCTAssertTrue(clock.isRunning, "a visible charging ring claims the shared clock")
+        XCTAssertTrue(clock.hasAnimationSurface, "one claim, not one per instance")
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertEqual(ticker.sleepCallCount, 1, "two instances must not add a second tick loop")
+
+        let handleA = try XCTUnwrap(bar.made.first)
+        let handleB = try XCTUnwrap(bar.made.last)
+        let baselineA = handleA.imageAssignmentCount
+        let baselineB = handleB.imageAssignmentCount
+        XCTAssertGreaterThanOrEqual(baselineA, 1)
+        XCTAssertGreaterThanOrEqual(baselineB, 1)
+
+        clockDate.value = now.addingTimeInterval(0.1)
+        ticker.releaseNextTick()
+        await settleClockTask {
+            handleA.imageAssignmentCount >= baselineA + 1 && ticker.sleepCallCount >= 2
+        }
+
+        XCTAssertEqual(handleA.imageAssignmentCount, baselineA + 1, "one phase frame per item")
+        XCTAssertEqual(handleB.imageAssignmentCount, baselineB + 1, "both items ride the same tick")
+        XCTAssertEqual(ticker.sleepCallCount, 2)
+    }
+
+    /// Removing the last charging instance releases the claim and stops the
+    /// shared clock; a still-charging sibling keeps it alive.
+    func testClockStopsWhenLastChargingInstanceRemoved() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        let a = ringInstance(name: "A")
+        let b = ringInstance(name: "B")
+        startRuntime(instances: [a, b], chargingClock: clock)
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertTrue(clock.isRunning)
+
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [b])
+        XCTAssertTrue(clock.isRunning, "the charging sibling keeps the one shared claim")
+        XCTAssertTrue(clock.hasAnimationSurface)
+
+        let sleepsWhileRunning = ticker.sleepCallCount
+        settings.menuBarInstances = .empty
+        XCTAssertFalse(clock.hasAnimationSurface, "the last instance releases the claim")
+        XCTAssertFalse(clock.isRunning, "nothing left to drive the 20 Hz loop")
+
+        await settleClockTask(yields: 20)
+        XCTAssertEqual(
+            ticker.sleepCallCount,
+            sleepsWhileRunning,
+            "the cancelled loop stops sleeping"
+        )
+    }
+
+    /// Reduce Motion keeps ring instances on the static charging frame: the
+    /// runtime never claims the clock, and once the setting clears it draws
+    /// phase frames again.
+    func testReduceMotionSkipsClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+        let reduceMotion = RingRuntimeFlag(true)
+
+        startRuntime(
+            instances: [ringInstance()],
+            chargingClock: clock,
+            readReduceMotion: { reduceMotion.value }
+        )
+        await settleClockTask(yields: 20)
+
+        XCTAssertFalse(clock.hasAnimationSurface, "Reduce Motion must not claim the clock")
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(ticker.sleepCallCount, 0)
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertEqual(handle.imageAssignmentCount, 1, "the static charging frame is still drawn")
+        XCTAssertNotNil(handle.image)
+
+        reduceMotion.value = false
+        runtime.renderAll()
+        await settleClockTask { handle.imageAssignmentCount >= 2 }
+
+        XCTAssertTrue(clock.isRunning, "clearing Reduce Motion re-claims the clock")
+        XCTAssertEqual(handle.imageAssignmentCount, 2, "the first phase frame follows the re-claim")
+    }
+
+    /// A phase frame only re-resolves the instance that can draw it. The
+    /// hardware-ring sibling keeps its raster untouched.
+    func testNonChargingInstanceDoesNotRepaintOnPhaseFrames() async throws {
+        installChargingFixture()
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        startRuntime(
+            instances: [
+                ringInstance(name: "Charging"),
+                ringInstance(fields: fields, name: "Hardware"),
+            ],
+            chargingClock: clock
+        )
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+
+        let chargingHandle = try XCTUnwrap(bar.made.first)
+        let hardwareHandle = try XCTUnwrap(bar.made.last)
+        let chargingBaseline = chargingHandle.imageAssignmentCount
+        let hardwareBaseline = hardwareHandle.imageAssignmentCount
+        let hardwarePixels = try pixels(of: XCTUnwrap(hardwareHandle.image))
+
+        clockDate.value = now.addingTimeInterval(0.1)
+        ticker.releaseNextTick()
+        await settleClockTask { ticker.sleepCallCount >= 2 }
+
+        XCTAssertEqual(
+            chargingHandle.imageAssignmentCount,
+            chargingBaseline + 1,
+            "the charging ring draws the phase frame"
+        )
+        XCTAssertEqual(
+            hardwareHandle.imageAssignmentCount,
+            hardwareBaseline,
+            "the hardware ring is not charging and must not repaint"
+        )
+        XCTAssertEqual(
+            try pixels(of: XCTUnwrap(hardwareHandle.image)).bytes,
+            hardwarePixels.bytes
+        )
+    }
+
+    /// The over-budget fallback is a switch, and it is off by default: the
+    /// tests above animate. Switched on, a charging instance keeps the static
+    /// frame and the shared clock is never claimed.
+    func testStaticFrameFallbackSkipsClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        startRuntime(
+            instances: [ringInstance()],
+            chargingClock: clock,
+            forcesStaticChargingFrames: true
+        )
+        await settleClockTask(yields: 20)
+
+        XCTAssertFalse(clock.hasAnimationSurface, "the fallback must not claim the clock")
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(ticker.sleepCallCount, 0)
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertEqual(handle.imageAssignmentCount, 1, "the static charging frame is drawn")
+        XCTAssertNotNil(handle.image)
+    }
+
+    // MARK: - Charging effect fixtures
+
+    private func makeClock(
+        ticker: RingRuntimeClockTicker,
+        date: RingRuntimeDateBox
+    ) -> ChargingEffectClock {
+        ChargingEffectClock(
+            now: { date.value },
+            sleep: { try await ticker.sleep($0) }
+        )
+    }
+
+    /// The app feeds the shared clock from the live battery. The test does the
+    /// same but hides the main bar, so `isRunning` proves the runtime's claim
+    /// instead of the main icon's own surface.
+    private func primeChargingClock(_ clock: ChargingEffectClock) {
+        clock.update(
+            battery: ringRuntimeCharging,
+            enabled: true,
+            reduceMotion: false,
+            displayAsleep: false,
+            menuBarVisible: false
+        )
+    }
+
+    /// Lets the clock's tick task reach its next sleep without real time
+    /// passing. Bounded so a stuck clock fails the next assertion instead of
+    /// hanging the run.
+    private func settleClockTask(
+        yields: Int = 200,
+        until condition: () -> Bool = { false }
+    ) async {
+        for _ in 0..<yields {
+            if condition() { return }
+            await Task.yield()
+        }
+    }
+
     // MARK: - Fixtures
 
     private func makeCoordinator() -> MenuBarInstanceDemandCoordinator {
         MenuBarInstanceDemandCoordinator(register: { _, _ in }, unregister: { _ in })
     }
 
-    private static func liveInputs(now: Date) -> IconInstanceLiveInputs {
+    private static func liveInputs(
+        now: Date,
+        battery: BatteryStatus = ringRuntimeOnBattery
+    ) -> IconInstanceLiveInputs {
         var hardware = HardwareMetricsSnapshot()
         hardware.samples = [
             .cpuUsage: HardwareMetricSample(
@@ -531,13 +774,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         ]
         return IconInstanceLiveInputs(
             snapshot: StatusSnapshot(
-                battery: BatteryStatus(
-                    rawPercentage: 68,
-                    isPresent: true,
-                    isCharging: false,
-                    isLowPowerMode: false,
-                    isConnectedToPower: false
-                ),
+                battery: battery,
                 wifi: WiFiStatus(state: .connected, rssi: -56),
                 connection: .wifi,
                 volume: VolumeStatus(scalar: 0.6, isMuted: false, deviceName: nil)
@@ -547,6 +784,11 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             batteryLevelsUpdatedAt: nil,
             hardwareSnapshot: hardware
         )
+    }
+
+    /// Swaps the installed live fixture for one whose battery is charging.
+    private func installChargingFixture() {
+        InstallFixture.install(live: Self.liveInputs(now: now, battery: ringRuntimeCharging))
     }
 
     private func pixels(of image: NSImage) throws -> PixelBuffer {
@@ -651,3 +893,104 @@ private final class RingRuntimeVolumeMonitor: VolumeMonitoring {
     func refresh() {}
     func recover() {}
 }
+
+/// Deterministic stand-in for the clock's 20 Hz sleep: every tick suspends
+/// until the test releases it, so start/stop can be asserted without waiting on
+/// real time. Cancellation resumes its own continuation so a stopped clock's
+/// task exits instead of leaking a suspended tick.
+private final class RingRuntimeClockTicker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending: [UUID: CheckedContinuation<Void, Never>] = [:]
+    private var cancelled: Set<UUID> = []
+    private var sleeps = 0
+
+    var sleepCallCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return sleeps
+    }
+
+    func sleep(_ duration: Duration) async throws {
+        let id = UUID()
+        noteSleep()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                if register(continuation, id: id) {
+                    continuation.resume()
+                }
+            }
+        } onCancel: {
+            cancelSleep(id)
+        }
+        try Task.checkCancellation()
+    }
+
+    /// Resumes the clock's one suspended tick.
+    func releaseNextTick() {
+        lock.lock()
+        let key = pending.keys.first
+        let continuation = key.flatMap { pending.removeValue(forKey: $0) }
+        lock.unlock()
+        continuation?.resume()
+    }
+
+    private func noteSleep() {
+        lock.lock()
+        sleeps += 1
+        lock.unlock()
+    }
+
+    /// `true` when the task was already cancelled, so the caller resumes the
+    /// continuation immediately instead of leaving it suspended.
+    private func register(_ continuation: CheckedContinuation<Void, Never>, id: UUID) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if cancelled.remove(id) != nil { return true }
+        pending[id] = continuation
+        return false
+    }
+
+    private func cancelSleep(_ id: UUID) {
+        lock.lock()
+        let continuation = pending.removeValue(forKey: id)
+        if continuation == nil {
+            cancelled.insert(id)
+        }
+        lock.unlock()
+        continuation?.resume()
+    }
+}
+
+/// Time box for the injected clock; only touched on the main actor.
+private final class RingRuntimeDateBox {
+    var value: Date
+
+    init(_ value: Date) {
+        self.value = value
+    }
+}
+
+/// A mutable read used by the injected Reduce Motion closure.
+private final class RingRuntimeFlag {
+    var value: Bool
+
+    init(_ value: Bool) {
+        self.value = value
+    }
+}
+
+private let ringRuntimeOnBattery = BatteryStatus(
+    rawPercentage: 68,
+    isPresent: true,
+    isCharging: false,
+    isLowPowerMode: false,
+    isConnectedToPower: false
+)
+
+private let ringRuntimeCharging = BatteryStatus(
+    rawPercentage: 68,
+    isPresent: true,
+    isCharging: true,
+    isLowPowerMode: false,
+    isConnectedToPower: true
+)

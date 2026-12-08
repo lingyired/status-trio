@@ -58,7 +58,7 @@ final class MenuBarInstancesRuntime: NSObject {
             var scene: IconSceneState
             var size: CGFloat
             var theme: SystemIconAppearanceTheme
-            /// Reserved for Task 6's clock; `nil` is the static frame.
+            /// The shared charging clock's frame; `nil` is the static frame.
             var phase: ChargingEffectPhase?
         }
         case lines(Lines)
@@ -99,9 +99,27 @@ final class MenuBarInstancesRuntime: NSObject {
     private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
     private let purgeAutosaveState: (UUID) -> Void
     /// Wall clock for ring scenes. One closure for the whole runtime keeps two
-    /// instances in a frame on the same instant; Task 6 replaces it with the
-    /// shared charging clock's time source (still injected, never global).
+    /// instances in a frame on the same instant. The charging phase comes from
+    /// the injected clock below, never from this timestamp.
     private let sceneNow: () -> Date
+    /// The shared 20 Hz charging clock (R4: injected, defaulting to the clock
+    /// the running environment already animates the main icon from, so ring
+    /// instances add no tick source of their own).
+    private let chargingEffectClock: ChargingEffectClock
+    /// The system Reduce Motion setting, read on demand. Injected so tests can
+    /// decide it without touching the machine's accessibility preferences.
+    private let readReduceMotion: () -> Bool
+    /// The over-budget fallback from the design's performance gate: when on,
+    /// ring instances draw the static charging frame and never claim the clock.
+    /// Off by default; the gate is measured, not guessed (see the design doc).
+    private let forcesStaticChargingFrames: Bool
+    /// The one consumer token this runtime holds while a visible ring instance
+    /// resolves to the charging effect. Presence is the claim.
+    private var chargingClockToken: AnyHashable?
+    private var chargingPhaseCancellable: AnyCancellable?
+    /// Ring instances whose last resolved scene carries the charging effect.
+    /// Only these are re-resolved for a phase frame.
+    private var chargingRingInstanceIDs: Set<UUID> = []
 
     init(
         store: SystemStatusStore,
@@ -112,7 +130,12 @@ final class MenuBarInstancesRuntime: NSObject {
         openMenuBarInstanceSettings: @escaping (UUID) -> Void,
         diskCapacityCache: DiskCapacityCacheStore = .standard,
         purgeAutosaveState: ((UUID) -> Void)? = nil,
-        sceneNow: @escaping () -> Date = Date.init
+        sceneNow: @escaping () -> Date = Date.init,
+        chargingEffectClock: ChargingEffectClock? = nil,
+        readReduceMotion: @escaping () -> Bool = {
+            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        },
+        forcesStaticChargingFrames: Bool = false
     ) {
         self.store = store
         self.settings = settings
@@ -128,6 +151,9 @@ final class MenuBarInstancesRuntime: NSObject {
             )
         }
         self.sceneNow = sceneNow
+        self.chargingEffectClock = chargingEffectClock ?? statusBarController.chargingEffectClock
+        self.readReduceMotion = readReduceMotion
+        self.forcesStaticChargingFrames = forcesStaticChargingFrames
         self.provider = MenuBarMetricValueProvider(
             localize: { localization.string($0) },
             externalVolumePaths: { settings.hardwareSSDExternalVolumePaths },
@@ -173,6 +199,22 @@ final class MenuBarInstancesRuntime: NSObject {
         settings.$menuBarInstances
             .removeDuplicates()
             .sink { [weak self] config in self?.apply(config) }
+            .store(in: &cancellables)
+
+        // One phase frame repaints only the instances that resolved the
+        // charging effect; a stopped clock (nil phase) is also how Reduce
+        // Motion and an unplugged battery reach this runtime, so the claim is
+        // re-checked after each frame.
+        chargingPhaseCancellable = chargingEffectClock.$phase
+            .removeDuplicates()
+            .sink { [weak self] phase in self?.handleChargingPhase(phase) }
+
+        settings.$showsMenuBarChargingEffect
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                self?.refreshChargingClockClaim()
+                self?.scheduleRender()
+            }
             .store(in: &cancellables)
 
         // Read every sample and gate the redraw here instead of on the hardware
@@ -271,6 +313,7 @@ final class MenuBarInstancesRuntime: NSObject {
         ringRenderFailureLoggedAt = ringRenderFailureLoggedAt.filter {
             currentIDs.contains($0.key)
         }
+        chargingRingInstanceIDs.formIntersection(currentIDs)
         for id in items.itemIDs {
             guard let button = items.item(for: id)?.button else { continue }
             button.target = self
@@ -373,6 +416,9 @@ final class MenuBarInstancesRuntime: NSObject {
         guard items != nil else { return }
         lastRenderAt = Date()
         let frameNow = sceneNow()
+        // A data tick that lands mid-animation must keep the live phase, or the
+        // item drops back to the static frame until the next tick.
+        let livePhase = chargingEffectClock.phase
         for instance in configuration.instances where instance.hasVisibleContent && instance.isEnabled {
             guard let item = items.item(for: instance.id) else { continue }
             // The menu bar's own appearance can differ from the app's (a
@@ -385,7 +431,8 @@ final class MenuBarInstancesRuntime: NSObject {
                     instance,
                     fields: fields,
                     appearance: appearance,
-                    now: frameNow
+                    now: frameNow,
+                    phase: livePhase
                 )
                 continue
             }
@@ -428,6 +475,7 @@ final class MenuBarInstancesRuntime: NSObject {
             presentLayerImages(layers, in: item.button, id: instance.id)
             renderedFingerprints[instance.id] = fingerprint
         }
+        refreshChargingClockClaim()
     }
 
     /// Draws one ring instance into its status item.
@@ -445,15 +493,19 @@ final class MenuBarInstancesRuntime: NSObject {
     /// baked into a mixed chromatic raster. See
     /// `RingIconInstancesRuntimeTests.testDarkAppearanceRendersLightInk`.
     ///
-    /// `phase` is `nil` in this task's static frame; Task 6 supplies the shared
-    /// charging clock's phase through this argument and it joins the
-    /// fingerprint, so one animation frame changes neither size nor theme.
+    /// `phase` is the shared clock's current frame. Only an instance whose
+    /// scene carries the charging effect draws it, and only while this surface
+    /// may animate: `chargingEffectEnabled` on the builder is the test
+    /// force-enable switch and does not remove the effect, so the menu-bar
+    /// preference, Reduce Motion and the over-budget fallback are checked here.
+    /// The phase joins the fingerprint, so an animation frame changes neither
+    /// size nor theme.
     private func renderRingInstance(
         _ instance: MenuBarInstance,
         fields: IconLayerFields,
         appearance: NSAppearance,
         now: Date,
-        phase: ChargingEffectPhase? = nil
+        phase: ChargingEffectPhase?
     ) {
         let theme = Self.menuBarInkTheme(for: appearance)
         let size = CGFloat(settings.iconSize)
@@ -468,11 +520,20 @@ final class MenuBarInstancesRuntime: NSObject {
             now: now,
             tracker: tracker
         )
+        // The scene's own effect is the same signal the renderer uses, so a
+        // text instance or a hardware/AirPods ring never claims the clock.
+        let animatesCharging = scene.outerRing?.effect != nil
+        if animatesCharging {
+            chargingRingInstanceIDs.insert(instance.id)
+        } else {
+            chargingRingInstanceIDs.remove(instance.id)
+        }
+        let effectivePhase = animatesCharging && isChargingAnimationAllowed ? phase : nil
         let fingerprint = RenderFingerprint.ring(.init(
             scene: scene,
             size: size,
             theme: theme,
-            phase: phase
+            phase: effectivePhase
         ))
         guard renderedFingerprints[instance.id] != fingerprint else { return }
         // The status-item image carries all ring ink; drop the text path's
@@ -483,7 +544,7 @@ final class MenuBarInstancesRuntime: NSObject {
             size: size,
             scale: 2,
             appearance: theme,
-            phase: phase
+            phase: effectivePhase
         ) else {
             // Do not cache a failed raster: the next pass retries. The
             // controller hides a zero-image state instead of leaving a blank
@@ -501,6 +562,81 @@ final class MenuBarInstancesRuntime: NSObject {
             renderState: MenuBarRenderState(image: render.image, width: render.width)
         )
         renderedFingerprints[instance.id] = fingerprint
+    }
+
+    // MARK: - Charging effect
+
+    /// One frame from the shared clock. Only instances whose last resolved
+    /// scene draws the charging effect are re-resolved, so an idle text item or
+    /// a hardware/AirPods ring never rasterizes for a phase it cannot use.
+    private func handleChargingPhase(_ phase: ChargingEffectPhase?) {
+        guard items != nil else { return }
+        defer { refreshChargingClockClaim() }
+        // A surface that may not animate never draws a live frame; its static
+        // frame is already current. The stop frame (`nil`) still runs, so an
+        // item that was mid-animation repaints once when the clock stops.
+        guard phase == nil || isChargingAnimationAllowed else { return }
+        // Nothing on screen can show the frame while every display is asleep.
+        guard !isDisplayAsleep else { return }
+        let ids = visibleChargingRingInstanceIDs
+        guard !ids.isEmpty else { return }
+        let frameNow = sceneNow()
+        for instance in configuration.instances where ids.contains(instance.id) {
+            guard case .ring(let fields) = instance.content,
+                  let item = items.item(for: instance.id) else { continue }
+            renderRingInstance(
+                instance,
+                fields: fields,
+                appearance: item.button?.effectiveAppearance ?? NSApp.effectiveAppearance,
+                now: frameNow,
+                phase: phase
+            )
+        }
+    }
+
+    /// Owns this runtime's single consumer claim: present exactly while a
+    /// visible ring instance resolves the charging effect and this surface may
+    /// animate. Removing the last charging instance, disabling it, switching
+    /// the menu-bar effect off, turning Reduce Motion on or the over-budget
+    /// fallback releases the claim, so the shared clock stops when nothing is
+    /// left to drive. Idempotent: a repeated refresh never adds a second claim.
+    private func refreshChargingClockClaim() {
+        let shouldClaim = isChargingAnimationAllowed && !visibleChargingRingInstanceIDs.isEmpty
+        guard shouldClaim != (chargingClockToken != nil) else { return }
+        if shouldClaim {
+            let token = UUID()
+            chargingClockToken = token
+            chargingEffectClock.beginAnimationPreview(token)
+        } else if let token = chargingClockToken {
+            // Clear first: releasing the last surface stops the clock, whose
+            // `phase = nil` re-enters this runtime through the phase sink.
+            chargingClockToken = nil
+            chargingEffectClock.endAnimationPreview(token)
+        }
+    }
+
+    /// Whether a ring instance may draw live phase frames at all. The shared
+    /// clock gates its own input on Reduce Motion and display sleep; checking
+    /// the surface here keeps the claim honest and lets a switched-off surface
+    /// draw static frames without a needless 20 Hz loop.
+    private var isChargingAnimationAllowed: Bool {
+        settings.showsMenuBarChargingEffect
+            && !forcesStaticChargingFrames
+            && !readReduceMotion()
+    }
+
+    /// Enabled, visible ring instances whose last resolved scene carries the
+    /// charging effect. Text instances and non-battery rings never match.
+    private var visibleChargingRingInstanceIDs: Set<UUID> {
+        var ids: Set<UUID> = []
+        for instance in configuration.instances
+        where instance.isEnabled && instance.hasVisibleContent {
+            guard case .ring = instance.content else { continue }
+            if chargingRingInstanceIDs.contains(instance.id) {
+                ids.insert(instance.id)
+            }
+        }
+        return ids
     }
 
     /// Reports a persistent ring raster failure at most once per minute per
@@ -571,6 +707,12 @@ final class MenuBarInstancesRuntime: NSObject {
 
 
     func stop() {
+        // Drop the phase sink before releasing the claim: stopping the last
+        // surface also stops the clock, and a stopped clock must not paint one
+        // more frame into a runtime that is going away.
+        chargingPhaseCancellable = nil
+        releaseChargingClockClaim()
+        chargingRingInstanceIDs.removeAll()
         trailingRenderTask?.cancel()
         trailingRenderTask = nil
         cancelableRemoveAll()
@@ -579,6 +721,14 @@ final class MenuBarInstancesRuntime: NSObject {
         systemLayerPresenters.removeAll()
         ringTrackers.removeAll()
         ringRenderFailureLoggedAt.removeAll()
+    }
+
+    /// Drops this runtime's claim without evaluating whether another one is
+    /// warranted; `stop` is teardown, not a state change.
+    private func releaseChargingClockClaim() {
+        guard let token = chargingClockToken else { return }
+        chargingClockToken = nil
+        chargingEffectClock.endAnimationPreview(token)
     }
 
     private func cancelableRemoveAll() {

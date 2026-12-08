@@ -176,6 +176,17 @@ enum MenuBarInstanceContent: Equatable, Sendable {
    性能门：按 `.agents/rules/performance.md` 用现有菜单栏充电 CPU 脚本实测；
    若实例数 ≥3 且充电中超出既有预算，降级路径是「只有主图标播动效，实例画静态帧」，
    并写进文档作为菜单栏实例的限制。
+   **实施备注（T6，2026-12-08）**：按裁定 R10 落地，不新增状态项子层动画 ——
+   runtime 只向共享 `ChargingEffectClock` 申请一个 consumer token，相位帧沿用
+   `RingIconInstanceRenderer.render(scene:size:scale:appearance:phase:)` 重画，
+   `phase` 进指纹缓存键，每帧只重算「圆弧是电池 + 正在充电 + 状态项可见」的实例。
+   降级开关 `forcesStaticChargingFrames` 默认关（开时实例只画静态帧、不申请时钟），
+   由 T12 实测决定是否打开。聚焦实测（本机 Debug 测试）：两个充电实例共用一个时钟、
+   每帧各重画 1 次，非充电实例 0 次；`RingIconInstancesRuntimeTests` 23 条全绿
+   （含 4 条时钟用例、1 条降级开关用例）。T12 复核脚本：
+   `bash scripts/test.sh 'RingIconInstancesRuntimeTests'` 应为 23 条通过，
+   且 `MenuBarInstancesRuntime.swift` 中 `ChargingEffectClock(` 的构造次数为 0
+   （时钟只作为注入参数出现）。
 8. **激活/交互**：圆环实例的点击、悬浮、右键与文字实例同一套字段
    （`clickAction` / `hoverAction` / `rightClick`），默认值也一致，
    在编辑器「交互」段里配。
