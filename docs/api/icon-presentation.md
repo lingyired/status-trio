@@ -277,7 +277,7 @@ size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(siz
 | 步骤 | 入口 | 说明 |
 | --- | --- | --- |
 | 字段 → 外观 | `IconInstanceSceneBuilder.appearance(fields:store:)` | 三层取实例字段；`iconSize`、描边、指标颜色、网络上限、插件绑定等全局值取 store |
-| 外观 → 配置 | `IconInstanceSceneBuilder.presentationSettings(fields:store:)` | 走主图标同一份 `SettingsStore.iconPresentationSettings`；`testsChargingEffect` 只透传字段值，实例不使用测试充电合成态（该合成态只在主图标/Dock 预览生效），外部插件绑定仍按全局解析 |
+| 外观 → 配置 | `IconInstanceSceneBuilder.presentationSettings(fields:store:)` | 走主图标同一份 `SettingsStore.iconPresentationSettings`；`testsChargingEffect` 只透传字段值，实例不使用测试充电合成态（该合成态只作用于主图标：菜单栏与 Dock 都消费 `menuBarTestScene`；实例既不读也不生成它），外部插件绑定仍按全局解析 |
 | 输入 → 场景 | `IconInstanceSceneBuilder.scene(fields:store:now:environment:tracker:)` | 与 `AppEnvironment.mapScene` 相同的 `IconCompositionResolver` 调用；`HardwareRingStatusTracker` 必须由渲染表面跨帧持有，否则硬件阈值永远 normal。scene 是共享数据场景，充电效果由渲染表面用 `withChargingEffectEnabled(_:)` 应用，入口不再接受效果开关参数 |
 | 场景 → 位图 | `RingIconInstanceRenderer.render(scene:size:scale:appearance:phase:)` | 复用 `StatusIconRenderer.menuBarImage`，返回 `RingIconInstanceRender(image:width:)`；非法尺寸/缩放返回 nil |
 
