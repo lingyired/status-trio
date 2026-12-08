@@ -1810,6 +1810,14 @@
 "quickActions.action.screenSaver" = "Protetor de tela";
 "quickActions.action.screenSaver.short" = "Protetor";
 "quickActions.action.screenSaver.description" = "Inicia o protetor de tela do sistema.";
+"quickActions.personal.cleanScreen" = "Limpar tela";
+"quickActions.personal.cleanScreenHelp" = "Cubra a tela atual para limpá-la.";
+"quickActions.personal.exit" = "Encerrar limpeza";
+"quickActions.personal.cleaningTitle" = "Limpeza da tela em andamento";
+"quickActions.personal.cleaningExitHint" = "Pressione %@ para sair";
+"quickActions.personal.cleaningLyricsTitle" = "《Beat It》 Michael Jackson";
+"quickActions.personal.cleaningLyricsBody" = "It doesn't matter who's wrong or right\nJust beat it";
+"quickActions.personal.unavailable" = "Não foi possível iniciar a ação.";
 "quickActions.tile.helpMomentary" = "Clique esquerdo executa na hora.";
 "quickActions.tile.momentary" = "Clique para executar";
 "settings.battery.powerModeButtons" = "Mostrar dois ícones de alternância ao lado da linha da bateria";

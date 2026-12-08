@@ -217,6 +217,16 @@ final class QuickActionsConfigurationTests: XCTestCase {
         XCTAssertEqual(store.quickActionOrder, QuickActionID.catalogOrder)
     }
 
+    func testCleanScreenIsOptionalAndOffByDefault() {
+        let suite = makeSuite()
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(QuickActionID.optionalOrder.contains(.cleanScreen))
+        XCTAssertFalse(QuickActionID.defaultEnabledOrder.contains(.cleanScreen))
+        XCTAssertFalse(store.quickActionIDs.contains(.cleanScreen))
+        store.setQuickAction(.cleanScreen, enabled: true)
+        XCTAssertTrue(store.quickActionIDs.contains(.cleanScreen))
+    }
+
     func testReorderingMovesTheWholeListAndKeepsTheEnabledSubsetInOrder() {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
@@ -225,7 +235,8 @@ final class QuickActionsConfigurationTests: XCTestCase {
             store.quickActionOrder,
             [
                 .keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode,
-                .highPowerMode, .appearanceMode, .nightShift, .lockScreen, .screenSaver
+                .highPowerMode, .appearanceMode, .nightShift, .lockScreen, .screenSaver,
+                .cleanScreen
             ]
         )
         XCTAssertEqual(

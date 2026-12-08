@@ -1810,6 +1810,14 @@
 "quickActions.action.screenSaver" = "Salvaschermo";
 "quickActions.action.screenSaver.short" = "Salvaschermo";
 "quickActions.action.screenSaver.description" = "Avvia il salvaschermo di sistema.";
+"quickActions.personal.cleanScreen" = "Pulisci schermo";
+"quickActions.personal.cleanScreenHelp" = "Oscura lo schermo attuale per pulirlo.";
+"quickActions.personal.exit" = "Termina pulizia";
+"quickActions.personal.cleaningTitle" = "Pulizia dello schermo in corso";
+"quickActions.personal.cleaningExitHint" = "Premi %@ per uscire";
+"quickActions.personal.cleaningLyricsTitle" = "《Beat It》 Michael Jackson";
+"quickActions.personal.cleaningLyricsBody" = "It doesn't matter who's wrong or right\nJust beat it";
+"quickActions.personal.unavailable" = "Impossibile avviare l’azione.";
 "quickActions.tile.helpMomentary" = "Il clic sinistro esegue subito.";
 "quickActions.tile.momentary" = "Clic per eseguire";
 "settings.battery.powerModeButtons" = "Mostra due icone di commutazione accanto alla riga batteria";
