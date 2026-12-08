@@ -458,12 +458,14 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertFalse(page.rowAnchors.contains("appIcon.chargingEffects"))
     }
 
-    /// The notice has to name every global control the instance editor hides,
-    /// including the plugin sources gated behind the same flag. The two
+    /// The notice names the main shared controls the instance editor hides,
+    /// including the plugin sources gated behind the same flag. It deliberately
+    /// does not enumerate every global setting (network caps live in the main
+    /// icon editor and are listed in `docs/settings/settings-inventory.md`), so
+    /// this test pins the named items rather than claiming completeness. The two
     /// shipped-primary languages are the ones a text regression would most
-    /// likely touch; the other locales are covered by the localization parity
-    /// tests.
-    func testSharedAppearanceNoticeNamesEveryGlobalControl() {
+    /// likely touch; the other locales are covered by the localization tests.
+    func testSharedAppearanceNoticeNamesTheMainSharedControls() {
         let suite = makeSuite()
         defer { clear(suite) }
 

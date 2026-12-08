@@ -73,7 +73,10 @@ struct LocalIconPluginSlotPicker: View {
     /// Whether this editor may change the global `iconSlotBindings`. The three
     /// leaf pages pass their `IconEditorContext` flag, so the main icon gets the
     /// row and a ring instance does not.
-    var showsSharedAppearanceControls: Bool = true
+    ///
+    /// Deliberately has no default: a new call site must decide whether it edits
+    /// the main icon or an instance, instead of silently showing the global row.
+    let showsSharedAppearanceControls: Bool
     @EnvironmentObject private var localization: Localization
     @StateObject private var model = LocalIconPluginCatalogModel()
 

@@ -1034,8 +1034,6 @@
 "power.infoBar.notCharging" = "未在充电";
 "battery.power.display" = "显示器";
 "battery.power.usb" = "USB 供电";
-"battery.power.soc" = "SoC";
-"battery.power.other" = "其他";
 "battery.energy.apps" = "应用能耗影响";
 "battery.energy.appsTitle" = "应用能耗 · 最近 1 分钟";
 "battery.energy.cpuAppsTitle" = "CPU 能耗 · 最近 1 分钟";

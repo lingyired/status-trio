@@ -1033,8 +1033,6 @@
 "power.infoBar.notCharging" = "Not charging";
 "battery.power.display" = "Display";
 "battery.power.usb" = "USB out";
-"battery.power.soc" = "SoC";
-"battery.power.other" = "Other";
 "battery.energy.apps" = "App Energy Impact";
 "battery.energy.appsTitle" = "App Energy · Last 1 Minute";
 "battery.energy.cpuAppsTitle" = "CPU Energy · Last 1 Minute";

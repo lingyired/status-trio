@@ -1,7 +1,7 @@
 # 图标实例：菜单栏上的多个圆环图标
 
 - 日期：2026-12-08
-- 状态：**待用户确认**（设计稿；未进入实现）
+- 状态：**已实现，待人工验收**
 - 范围：Status Trio 主 App —— 图标渲染管线、菜单栏实例模型、设置界面、导入导出与文档。
   不涉及 Dock 多实例、Helper、发布流程。
 
@@ -31,7 +31,7 @@
 4. 实例可启用/禁用、改名、删除；点击、悬浮、右键沿用现有菜单栏实例语义。
 5. 采样不重复、不新增轮询：所有实例共享同一份系统快照。
 6. 设置页面一屏说清「有哪几个图标、正在编辑哪个」。
-7. 导出导入、语义目录、开发 profile、文档同步更新。
+7. 导出导入、语义目录裁定、开发 profile、文档同步更新。
 
 ## 3. 非目标
 
@@ -291,9 +291,12 @@ enum MenuBarInstanceContent: Equatable, Sendable {
   导入时随该条目解码并走 `MenuBarInstancesConfiguration.validated()` 的边界检查；
   主图标的扁平设置、目录条目与顺序都不变。往返测试
   `MenuBarInstancesTransferTests.testRingInstanceRoundTripKeepsFieldsAndRenders`
-  同时断言三层字段相等、导入后还能生成场景与位图、主图标
-  `outerRingContent` / `bottomIndicatorSource` 不变。
-- **语义目录**：新增/补充图标实例的 feature 与字段描述。
+  同时断言三层字段与硬件环配置相等、导入后还能生成带外环/中间/底部的场景与位图、
+  主图标 `outerRingContent` / `bottomIndicatorSource` 不变。
+- **语义目录：裁定不纳入**。菜单栏实例（文字与圆环）都不进
+  `SettingsSemanticCatalog` —— 既有文字实例今天也不在，它是集合型 blob 而不是
+  单值设置；一个分类里只有圆环进、文字不进会更不一致；开发 profile 也不提供
+  逐实例开关。
 - **开发 profile**：打开图标实例的 feature 与父层，用于开发验收。
 - **文档**：本设计、`docs/settings/settings-inventory.md`、
   `docs/api/icon-presentation.md` 增补「每实例场景」说明；尺寸标准不变。
@@ -307,7 +310,6 @@ enum MenuBarInstanceContent: Equatable, Sendable {
   只重绘变化实例、Dock 不受实例影响（菜单栏独有决策的显式测试）。
 - 充电动效：多实例共用同一个时钟；不需要的实例不挂 overlay；
   全部释放后时钟停止（注入时钟断言 start/stop）；降级路径可切换。
-- 交互：实例的点击/悬浮/右键按配置路由，未配置时与默认一致。
 - 编辑器：context 两种实现写入互不串值；实例改动不碰全局设置。
 - 视图：页面 4 段/3 段切换、列表增删选中、空态/满态、深链接。
 - 回归：`Issue30WiFiAlignmentTests`、`IconSurfaceIntegrationTests`、
@@ -335,7 +337,7 @@ enum MenuBarInstanceContent: Equatable, Sendable {
 1. **模型与迁移**：`IconLayerFields`、`MenuBarInstanceContent`、v3 编解码、校验与单测。
 2. **渲染与运行时**：`IconSceneBuilder`、多状态项渲染、缓存、需求协调与单测。
 3. **设置界面**：侧边栏收敛、列表 + 三段/四段编辑器、context 抽象与页面改造、视图测试。
-4. **收尾**：预览条、文案、导出导入、语义目录、文档、`full` 验证与人工验收。
+4. **收尾**：预览条、文案、导出导入、语义目录裁定、文档、`full` 验证与人工验收。
 
 ## 15. 留给实现者的决定
 

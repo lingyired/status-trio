@@ -368,7 +368,7 @@ These keys are still read for migration/data continuity but are **not** the auth
 
 | Setting | Storage key | Type | Semantic id | Transfer | Notes |
 |---|---|---|---|---|---|
-| `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | `menubar.instances` | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). |
+| `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | — (not in catalog) | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). Intentionally excluded from `SettingsSemanticCatalog`: it is a collection-shaped blob, not a single-value preference, and the development profile has no per-instance switch. |
 
 ## 图标实例 / Ring Icon Instances (2026-12-08)
 
@@ -377,6 +377,13 @@ A ring instance is one `MenuBarInstance` whose `content` is `.ring(IconLayerFiel
 `SettingsPreferenceCatalog` entry of its own**: the instance and its three-layer
 payload travel inside the existing `menuBarInstances` / `menuBarInstances.v1`
 blob described above.
+
+**Semantic catalog: intentionally not included.** Menu-bar instances — text and
+ring alike — have no `SettingsSemanticCatalog` descriptor. The value is a
+collection-shaped blob rather than a single-value setting, the existing text
+instances were already absent, and adding only ring instances would make one
+category inconsistent. The development profile therefore exposes no per-instance
+switch; enabling the feature (and its parent pages) is the only profile control.
 
 | Surface | Owner | Notes |
 |---|---|---|

@@ -260,7 +260,11 @@ struct IconInstancesSectionView: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(!listModel.canAdd)
-                .help(L(.settingsAppIconAddRing))
+                .help(
+                    listModel.canAdd
+                        ? L(.settingsAppIconAddRing)
+                        : localization.format(.settingsAppIconLimit, IconInstancesListModel.limit)
+                )
                 .accessibilityLabel(L(.settingsAppIconAddRing))
             }
             .padding(.horizontal, 12)
