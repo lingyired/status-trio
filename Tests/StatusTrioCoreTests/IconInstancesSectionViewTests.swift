@@ -58,6 +58,20 @@ final class IconInstancesSectionViewTests: XCTestCase {
         MenuBarInstance(name: name, content: .lines(MenuBarLineContent()))
     }
 
+    private func previewItem(
+        id: UUID,
+        isEnabled: Bool,
+        isSelected: Bool = false
+    ) -> IconPreviewItem {
+        IconPreviewItem(
+            id: id,
+            scene: IconSceneState(),
+            isSelected: isSelected,
+            isEnabled: isEnabled,
+            name: "Ring"
+        )
+    }
+
     private func model(
         _ store: SettingsStore,
         _ localization: Localization
@@ -454,6 +468,135 @@ final class IconInstancesSectionViewTests: XCTestCase {
             listWidths.contains { $0 <= 252 },
             "expected the list column between 200 and 252 pt, found \(listWidths)"
         )
+    }
+
+    // MARK: - Preview strip
+
+    func testPreviewStripShowsTheMainIconAndEveryRingInstance() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let enabled = ringInstance(name: "Enabled", store: store)
+        let disabled = ringInstance(name: "Disabled", enabled: false, store: store)
+        let text = lineInstance()
+        for instance in [enabled, disabled, text] {
+            store.updateMenuBarInstance(instance)
+        }
+
+        let page = renderPage(store: store, localization: localization, pendingRingID: nil)
+        let anchors = page.rowAnchors
+        let itemAnchors = anchors.filter { $0.hasPrefix("appIcon.preview.item.") }
+
+        XCTAssertEqual(itemAnchors.count, 3, "the main icon plus both ring instances")
+        XCTAssertTrue(
+            anchors.contains("appIcon.preview.item.\(IconPreviewItem.mainIconID.uuidString)")
+        )
+        XCTAssertTrue(anchors.contains("appIcon.preview.item.\(enabled.id.uuidString)"))
+        XCTAssertTrue(anchors.contains("appIcon.preview.item.\(disabled.id.uuidString)"))
+        XCTAssertFalse(
+            anchors.contains("appIcon.preview.item.\(text.id.uuidString)"),
+            "text instances keep their own Menu Bar Layout page"
+        )
+        XCTAssertTrue(
+            anchors.contains("appIcon.preview.selected.\(IconPreviewItem.mainIconID.uuidString)"),
+            "the page opens on the main icon"
+        )
+        XCTAssertTrue(
+            anchors.contains("appIcon.preview.disabled.\(disabled.id.uuidString)"),
+            "a disabled instance stays in the strip, faded"
+        )
+        XCTAssertFalse(anchors.contains("appIcon.preview.disabled.\(enabled.id.uuidString)"))
+
+        XCTAssertEqual(IconPreviewStrip.disabledOpacity, 0.4)
+        XCTAssertEqual(IconPreviewStrip.opacity(for: previewItem(id: enabled.id, isEnabled: true)), 1)
+        XCTAssertEqual(
+            IconPreviewStrip.opacity(for: previewItem(id: disabled.id, isEnabled: false)),
+            0.4
+        )
+        XCTAssertEqual(IconPreviewStrip.spacing, 8)
+        XCTAssertGreaterThanOrEqual(IconPreviewStrip.defaultItemSize, 24)
+        XCTAssertLessThanOrEqual(IconPreviewStrip.defaultItemSize, 28)
+    }
+
+    func testPreviewStripShowsOnlyTheMainIconWhenThereAreNoInstances() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+
+        let page = renderPage(store: store, localization: localization, pendingRingID: nil)
+        let itemAnchors = page.rowAnchors.filter { $0.hasPrefix("appIcon.preview.item.") }
+
+        XCTAssertEqual(
+            itemAnchors,
+            ["appIcon.preview.item.\(IconPreviewItem.mainIconID.uuidString)"]
+        )
+    }
+
+    func testThumbnailClicksSelectTheMatchingRowAndSelectionDrivesTheHighlight() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let first = ringInstance(name: "First", store: store)
+        let second = ringInstance(name: "Second", store: store)
+        store.updateMenuBarInstance(first)
+        store.updateMenuBarInstance(second)
+
+        let list = model(store, localization)
+        XCTAssertEqual(list.selection, .main, "the page opens on the main icon")
+        list.selectPreviewIcon(id: second.id)
+        XCTAssertEqual(
+            list.selection,
+            .instance(second.id),
+            "tapping the second thumbnail selects the second row"
+        )
+        list.selectPreviewIcon(id: IconPreviewItem.mainIconID)
+        XCTAssertEqual(list.selection, .main, "the main thumbnail selects the main row")
+
+        let page = renderPage(
+            store: store,
+            localization: localization,
+            pendingRingID: second.id
+        )
+        let anchors = page.rowAnchors
+        XCTAssertTrue(
+            anchors.contains("appIcon.preview.selected.\(second.id.uuidString)"),
+            "the strip follows the list selection"
+        )
+        XCTAssertFalse(anchors.contains("appIcon.preview.selected.\(first.id.uuidString)"))
+        XCTAssertFalse(
+            anchors.contains("appIcon.preview.selected.\(IconPreviewItem.mainIconID.uuidString)"),
+            "only one thumbnail carries the selection outline"
+        )
+    }
+
+    func testPreviewStripKeepsAPlaceholderWhenTheRasterCannotBeDrawn() throws {
+        let main = previewItem(id: IconPreviewItem.mainIconID, isEnabled: true, isSelected: true)
+        let ring = previewItem(id: UUID(), isEnabled: true)
+        let strip = IconPreviewStrip(
+            items: [main, ring],
+            isDarkBackground: true,
+            phase: nil,
+            itemSize: 0,
+            onSelect: { _ in }
+        )
+        let hostingView = NSHostingView(rootView: AnyView(strip))
+        hostingView.frame = NSRect(x: 0, y: 0, width: 320, height: 40)
+        hostingView.layoutSubtreeIfNeeded()
+        let anchors = Set(hostingView.descendants().map { $0.accessibilityIdentifier() })
+
+        XCTAssertTrue(
+            anchors.contains("appIcon.preview.item.\(main.id.uuidString)"),
+            "a failed raster must not drop the row"
+        )
+        XCTAssertTrue(
+            anchors.contains("appIcon.preview.placeholder.\(main.id.uuidString)"),
+            "an invalid size draws a placeholder instead of vanishing"
+        )
+        XCTAssertTrue(anchors.contains("appIcon.preview.placeholder.\(ring.id.uuidString)"))
+        XCTAssertTrue(anchors.contains("appIcon.preview.selected.\(main.id.uuidString)"))
     }
 
     // MARK: - Menu bar instances page

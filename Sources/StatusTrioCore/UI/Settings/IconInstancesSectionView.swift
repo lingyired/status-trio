@@ -129,8 +129,10 @@ struct IconInstancesSectionView: View {
                 store: store,
                 statusStore: statusStore,
                 inputSourceController: inputSourceController,
-                leadingAccessory: previewLeadingAccessory,
-                isDarkBackground: $previewIsDark
+                isDarkBackground: $previewIsDark,
+                previewRingInstances: previewRingInstances,
+                selectedPreviewIconID: selectedPreviewIconID,
+                onSelectPreviewIcon: { listModel.selectPreviewIcon(id: $0) }
             )
             .padding(.horizontal, SettingsMetrics.pageMargin)
             .padding(.top, SettingsMetrics.pageTopMargin)
@@ -210,16 +212,25 @@ struct IconInstancesSectionView: View {
 
     // MARK: - Preview
 
-    private var previewLeadingAccessory: (() -> AnyView)? {
-        guard let instance = listModel.selectedInstance,
-              let fields = instance.content.ring else {
-            return nil
-        }
-        return {
-            AnyView(
-                IconInstancePreviewImage(fields: fields, store: store)
-                    .padding(.trailing, -8)
+    /// Every `.ring` row in list order, so the preview strip can draw the whole
+    /// menu bar. The card resolves the scenes; the page only says what the rows
+    /// are and which one is selected.
+    private var previewRingInstances: [IconPreviewInstance] {
+        listModel.ringInstances.compactMap { instance in
+            guard let fields = instance.content.ring else { return nil }
+            return IconPreviewInstance(
+                id: instance.id,
+                name: instance.name,
+                fields: fields,
+                isEnabled: instance.isEnabled
             )
+        }
+    }
+
+    private var selectedPreviewIconID: UUID {
+        switch listModel.selection {
+        case .main: return IconPreviewItem.mainIconID
+        case .instance(let id): return id
         }
     }
 

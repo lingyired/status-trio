@@ -174,43 +174,7 @@ struct IconInstanceRingThumbnail: View {
     }
 }
 
-/// The selected ring drawn beside the app's own icon in the page preview.
-struct IconInstancePreviewImage: View {
-    let fields: IconLayerFields
-    @ObservedObject var store: SettingsStore
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var image: NSImage?
-
-    var body: some View {
-        Group {
-            if let image, image.size.width > 1 {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(height: CGFloat(store.iconSize))
-            }
-        }
-        .fixedSize()
-        .onAppear { render() }
-        .onChange(of: fields) { _ in render() }
-        .onChange(of: store.iconSize) { _ in render() }
-        .onChange(of: store.ringStrokeStyle) { _ in render() }
-        .onChange(of: colorScheme) { _ in render() }
-        .accessibilityHidden(true)
-    }
-
-    private func render() {
-        image = IconInstanceThumbnailRenderer.image(
-            fields: fields,
-            store: store,
-            colorScheme: colorScheme,
-            size: CGFloat(store.iconSize)
-        )
-    }
-}
-
-/// Shared one-frame rendering for the list thumbnail and the page preview.
+/// One-frame rendering for the list thumbnail.
 ///
 /// The environment check keeps a view hosted outside the app (Xcode previews,
 /// a layout test that did not install a scene fixture) from tripping the scene

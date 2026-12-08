@@ -94,6 +94,16 @@ final class IconInstancesListModel: ObservableObject {
         }
     }
 
+    /// Selects the row a preview-strip thumbnail stands for.
+    ///
+    /// The strip identifies the synthesized main icon with
+    /// `IconPreviewItem.mainIconID`; every other identity is a ring instance
+    /// id. The strip's tap action routes through here, so the mapping between
+    /// a thumbnail and a list row is one testable step.
+    func selectPreviewIcon(id: UUID) {
+        selection = id == IconPreviewItem.mainIconID ? .main : .instance(id)
+    }
+
     // MARK: - Mutations
 
     /// Creates a ring from the current main icon's layers, selects it, and

@@ -87,6 +87,10 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
     /// Optional content placed immediately before the live status icon, e.g. a
     /// custom menu-bar instance preview.
     var leadingAccessory: (() -> AnyView)?
+    /// Replaces the single live status icon when set, e.g. the App Icon page's
+    /// multi-icon strip. The closure receives the scene this bar resolved, so a
+    /// caller that draws the main icon itself keeps one scene source.
+    var statusIconContent: ((IconSceneState) -> AnyView)?
     /// Rendered after `rightContext` inside the same `HStack`, so a caller's
     /// control takes part in the bar's standard 14 pt element spacing instead of
     /// needing a reserved trailing inset that its localized width cannot match.
@@ -151,6 +155,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         bottomIndicatorPressureColors: HardwareRingColorConfiguration = HardwareRingColorConfiguration(),
         bottomIndicatorStyle: VolumeDisplayStyle? = nil,
         leadingAccessory: (() -> AnyView)? = nil,
+        statusIconContent: ((IconSceneState) -> AnyView)? = nil,
         @ViewBuilder trailingAccessory: @escaping () -> TrailingAccessory
     ) {
         self.status = status
@@ -172,6 +177,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         self.bottomIndicatorPressureColors = bottomIndicatorPressureColors
         self.bottomIndicatorStyle = bottomIndicatorStyle
         self.leadingAccessory = leadingAccessory
+        self.statusIconContent = statusIconContent
         self.trailingAccessory = trailingAccessory
     }
 
@@ -188,29 +194,33 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
                     leadingAccessory()
                 }
 
-                ZStack {
-                    Image(nsImage: StatusIconPreviewCache.shared.image(
-                        scene: scene,
-                        size: iconSize,
-                        scale: NSScreen.main?.backingScaleFactor ?? 2,
-                        appearance: NSAppearance(
-                            named: isDarkBackground ? .darkAqua : .aqua
-                        ),
-                        phase: phase
-                    ) ?? NSImage(size: NSSize(width: iconSize, height: iconSize)))
+                if let statusIconContent {
+                    statusIconContent(scene)
+                } else {
+                    ZStack {
+                        Image(nsImage: StatusIconPreviewCache.shared.image(
+                            scene: scene,
+                            size: iconSize,
+                            scale: NSScreen.main?.backingScaleFactor ?? 2,
+                            appearance: NSAppearance(
+                                named: isDarkBackground ? .darkAqua : .aqua
+                            ),
+                            phase: phase
+                        ) ?? NSImage(size: NSSize(width: iconSize, height: iconSize)))
 
-                    if let highlightedPart {
-                        StatusIconPartHighlight(
-                            part: highlightedPart,
-                            volumeDisplayStyle: volumeOptions.displayStyle,
-                            lineWidth: max(2.5, iconSize * 0.075)
-                        )
-                        .frame(width: iconSize, height: iconSize)
-                        .opacity(highlightOpacity)
+                        if let highlightedPart {
+                            StatusIconPartHighlight(
+                                part: highlightedPart,
+                                volumeDisplayStyle: volumeOptions.displayStyle,
+                                lineWidth: max(2.5, iconSize * 0.075)
+                            )
+                            .frame(width: iconSize, height: iconSize)
+                            .opacity(highlightOpacity)
+                        }
                     }
+                    .frame(width: iconSize, height: iconSize)
+                    .accessibilityHidden(true)
                 }
-                .frame(width: iconSize, height: iconSize)
-                .accessibilityHidden(true)
 
                 rightContext
 
