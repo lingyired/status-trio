@@ -1251,10 +1251,6 @@
 "wifi.power.offConfirmMessage" = "目前網路將中斷連線。你可以從此面板或系統設定重新開啟 Wi-Fi。";
 "wifi.power.offConfirmAction" = "關閉";
 // Settings subpage labels
-"settings.subtopic.appIcon.appearance" = "整體外觀";
-"settings.subtopic.appIcon.ring" = "頂部圓弧";
-"settings.subtopic.appIcon.bottomIndicator" = "底部指示器";
-"settings.subtopic.appIcon.middleIcon" = "中間圖示";
 "settings.subtopic.battery.charging" = "充電";
 "settings.subtopic.battery.powerMode" = "電源模式";
 "settings.subtopic.battery.energy" = "能耗資訊";
@@ -1611,6 +1607,7 @@
 "menubar.editor.importSummary" = "匯入完成";
 "menubar.editor.importSummaryDetail" = "已匯入 %d 個實例；%d 個檔案解析失敗；%d 個因數量上限被略過。";
 "menubar.editor.importUnreadableEntries" = "已跳過 %d 個無法讀取的條目（可能來自較新的應用程式版本）。";
+"menubar.editor.importRingHint" = "已匯入 %d 個圓環圖示，可在「應用程式圖示」頁查看。";
 "menubar.editor.importInstance" = "匯入實例…";
 "menubar.editor.imported" = "（匯入）";
 "menubar.editor.importFailed" = "無法匯入實例";
@@ -1838,7 +1835,7 @@
 "settings.appIcon.ringName" = "圓環 %d";
 "settings.appIcon.rowDisabled" = "已停用";
 "settings.appIcon.addRing" = "新增圓環";
-"settings.appIcon.limit" = "最多可新增 %d 個圖示。";
+"settings.appIcon.limit" = "已達到 %d 個圖示上限";
 "settings.appIcon.sharedAppearanceHint" = "尺寸、描邊、充電效果、指標顏色對所有圖示共用，到「主圖示」修改。";
 "settings.appIcon.empty" = "還沒有圓環圖示。";
 "settings.appIcon.dockBadge" = "Dock";

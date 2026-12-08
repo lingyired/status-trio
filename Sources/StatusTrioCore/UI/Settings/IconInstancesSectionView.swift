@@ -76,7 +76,9 @@ struct IconInstancesSectionView: View {
     @Binding var previewIsDark: Bool
     let onShowIconGuide: () -> Void
     /// Deep links that target one ring instance. The window controller routes a
-    /// ring instance here instead of the text-instance page.
+    /// ring instance here instead of the text-instance page. The id is peeked
+    /// first so a text-instance link stays queued for the other page.
+    var peekPendingMenuBarInstanceID: () -> UUID? = { nil }
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
 
     @StateObject private var listModel: IconInstancesListModel
@@ -95,6 +97,7 @@ struct IconInstancesSectionView: View {
         previewIsDark: Binding<Bool>,
         onShowIconGuide: @escaping () -> Void,
         inputSourceController: InputSourceController? = nil,
+        peekPendingMenuBarInstanceID: @escaping () -> UUID? = { nil },
         consumePendingMenuBarInstance: @escaping () -> UUID? = { nil }
     ) {
         self.store = store
@@ -103,6 +106,7 @@ struct IconInstancesSectionView: View {
         self.inputSourceController = inputSourceController
         self._previewIsDark = previewIsDark
         self.onShowIconGuide = onShowIconGuide
+        self.peekPendingMenuBarInstanceID = peekPendingMenuBarInstanceID
         self.consumePendingMenuBarInstance = consumePendingMenuBarInstance
         _listModel = StateObject(wrappedValue: IconInstancesListModel(
             store: store,
@@ -297,8 +301,9 @@ struct IconInstancesSectionView: View {
         }
     }
 
+    @ViewBuilder
     private func rowView(_ row: IconInstanceRow) -> some View {
-        IconInstanceListRow(
+        let base = IconInstanceListRow(
             row: row,
             store: store,
             localization: localization,
@@ -325,10 +330,15 @@ struct IconInstancesSectionView: View {
                 .help(L(.settingsAppIconRowMenu))
             }
         }
-        .contextMenu {
-            if row.instance != nil {
+
+        // The main-icon row has no actions at all; attaching an empty
+        // `contextMenu` would still claim a right-click and show a blank menu.
+        if row.instance != nil {
+            base.contextMenu {
                 instanceMenu(for: row.id)
             }
+        } else {
+            base
         }
     }
 
@@ -376,6 +386,7 @@ struct IconInstancesSectionView: View {
                 Text(selectedName)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
+                    .settingsRowAnchor(editorAnchorID)
 
                 Picker("", selection: $segment) {
                     ForEach(availableSegments) { item in
@@ -402,7 +413,24 @@ struct IconInstancesSectionView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, SettingsMetrics.groupSpacing)
             }
+            // A new row or segment opens at the top. Without a fresh identity
+            // the scroll view keeps the previous page's offset, so switching
+            // from a long segment lands halfway down the next one.
+            .id(editorScrollPosition)
         }
+    }
+
+    /// The current identifier of the editor header, for the rendered-layout
+    /// tests that need to prove which row the page selected.
+    private var editorAnchorID: String {
+        switch listModel.selection {
+        case .main: return "appIcon.editor.main"
+        case .instance(let id): return "appIcon.editor.instance.\(id.uuidString)"
+        }
+    }
+
+    private var editorScrollPosition: IconEditorScrollPosition {
+        IconEditorScrollPosition(selection: listModel.selection, segment: segment)
     }
 
     private var sharedAppearanceNotice: some View {
@@ -472,10 +500,14 @@ struct IconInstancesSectionView: View {
     // MARK: - Selection
 
     private func applyPendingInstance() {
-        guard let id = consumePendingMenuBarInstance(),
+        // Only a ring row belongs to this page. Peek first: the text-instance
+        // page owns every other link, and taking it here would clear its
+        // request before that page appears.
+        guard let id = peekPendingMenuBarInstanceID(),
               listModel.instance(for: .instance(id)) != nil else {
             return
         }
+        _ = consumePendingMenuBarInstance()
         listModel.selection = .instance(id)
         rebuildEditorForSelection()
     }
@@ -516,4 +548,11 @@ struct IconInstancesSectionView: View {
             segment = segments.first ?? .appearance
         }
     }
+}
+
+/// The identity that resets the editor's scroll offset when the row or segment
+/// changes.
+private struct IconEditorScrollPosition: Hashable {
+    let selection: IconInstanceRowID
+    let segment: IconEditorSegment
 }

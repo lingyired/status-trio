@@ -41,6 +41,7 @@ final class MenuBarInstancesListModelTests: XCTestCase {
             store.updateMenuBarInstance(ordinary(.cpu))
         }
         XCTAssertFalse(model.canAdd)
+        XCTAssertEqual(model.totalCount, 20)
         XCTAssertEqual(store.menuBarInstances.instances.count, 20)
     }
 
@@ -139,12 +140,38 @@ final class MenuBarInstancesListModelTests: XCTestCase {
 
         XCTAssertEqual(model.instances.map(\.id), [first.id, second.id])
         XCTAssertTrue(model.canAdd, "a hidden ring still counts only toward the shared ceiling")
+        XCTAssertEqual(model.totalCount, 3, "the header count includes the hidden ring row")
 
         model.move(from: 0, to: 2)
         XCTAssertEqual(
             store.menuBarInstances.instances.map(\.id),
             [ring.id, second.id, first.id],
             "moving the first text row past the last one keeps the ring in place"
+        )
+    }
+
+    func testMoveDownByOneUsesThePreRemovalDestination() {
+        let store = scratchStore()
+        let model = MenuBarInstancesListModel(store: store)
+        let first = ordinary(.cpu)
+        let second = ordinary(.memory)
+        let third = ordinary(.disk)
+        for instance in [first, second, third] {
+            store.updateMenuBarInstance(instance)
+        }
+
+        // `onMove` reports the insertion index before the item is removed, so
+        // one step down from the first row is destination 2, not 1.
+        model.move(from: 0, to: 2)
+        XCTAssertEqual(
+            store.menuBarInstances.instances.map(\.id),
+            [second.id, first.id, third.id]
+        )
+
+        model.move(from: 1, to: 3)
+        XCTAssertEqual(
+            store.menuBarInstances.instances.map(\.id),
+            [second.id, third.id, first.id]
         )
     }
 
@@ -156,7 +183,7 @@ final class MenuBarInstancesListModelTests: XCTestCase {
         store.updateMenuBarInstance(a)
         store.updateMenuBarInstance(b)
         let firstID = store.menuBarInstances.instances[0].id
-        model.move(from: 0, to: 1)
+        model.move(from: 0, to: 2)
         XCTAssertEqual(store.menuBarInstances.instances[1].id, firstID)
         model.delete(id: a.id)
         XCTAssertEqual(store.menuBarInstances.instances.count, 1)

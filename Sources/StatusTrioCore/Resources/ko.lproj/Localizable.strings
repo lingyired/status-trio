@@ -1250,10 +1250,6 @@
 "wifi.power.offConfirmMessage" = "현재 네트워크 연결이 해제됩니다. 이 패널이나 시스템 설정에서 Wi-Fi를 다시 켤 수 있습니다.";
 "wifi.power.offConfirmAction" = "끄기";
 // Settings subpage labels
-"settings.subtopic.appIcon.appearance" = "전체 모양";
-"settings.subtopic.appIcon.ring" = "상단 아크";
-"settings.subtopic.appIcon.bottomIndicator" = "하단 표시기";
-"settings.subtopic.appIcon.middleIcon" = "중앙 아이콘";
 "settings.subtopic.battery.charging" = "충전";
 "settings.subtopic.battery.powerMode" = "전원 모드";
 "settings.subtopic.battery.energy" = "에너지 정보";
@@ -1611,6 +1607,7 @@
 "menubar.editor.importSummary" = "가져오기 완료";
 "menubar.editor.importSummaryDetail" = "인스턴스 %d개를 가져왔고 파일 %d개가 실패했으며 %d개가 한도로 건너뛰었습니다.";
 "menubar.editor.importUnreadableEntries" = "읽을 수 없는 항목 %d개를 건너뛰었습니다(최신 앱 버전에서 온 것일 수 있음).";
+"menubar.editor.importRingHint" = "%d ring icons were added to the App Icon page.";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";
@@ -1838,7 +1835,7 @@
 "settings.appIcon.ringName" = "Ring %d";
 "settings.appIcon.rowDisabled" = "Disabled";
 "settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "You can add up to %d icons.";
+"settings.appIcon.limit" = "The %d-icon limit has been reached.";
 "settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
 "settings.appIcon.empty" = "No ring icons yet.";
 "settings.appIcon.dockBadge" = "Dock";

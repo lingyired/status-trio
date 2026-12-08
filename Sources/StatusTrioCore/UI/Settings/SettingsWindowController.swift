@@ -214,6 +214,16 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    /// Reads the queued instance without clearing it.
+    ///
+    /// Both instance pages receive the same section notification, including the
+    /// page that is about to be replaced. Each page checks this id against its
+    /// own rows first and only then calls `takePendingMenuBarInstanceID()`, so a
+    /// link meant for one page cannot be swallowed by the other.
+    func peekPendingMenuBarInstanceID() -> UUID? {
+        pendingMenuBarInstanceID
+    }
+
     /// Called by `SettingsView` on appear and when the tab notification fires.
     func takePendingMenuBarInstanceID() -> UUID? {
         defer { pendingMenuBarInstanceID = nil }
@@ -326,6 +336,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 legacyChargeLimit: legacyChargeLimit,
                 onShowIconGuide: showIconGuide,
                 consumePendingSection: { [weak self] in self?.takePendingSection() },
+                peekPendingMenuBarInstanceID: { [weak self] in self?.peekPendingMenuBarInstanceID() },
                 consumePendingMenuBarInstance: { [weak self] in self?.takePendingMenuBarInstanceID() },
                 onResetWindowSize: { [weak self] in self?.resetWindowSize() }
             )

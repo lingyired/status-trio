@@ -41,8 +41,15 @@ struct AppIconBottomIndicatorView: View {
                 metricPicker
                 if let metric = editor.bottomIndicatorMetric.hardwareMetric {
                     metricColorRows(for: metric)
-                    SettingsDivider()
-                    HardwareMetricAdvancedRow(store: store, context: context, metric: metric)
+                    // The speed cap is shared appearance, not an instance
+                    // field. Other metrics keep their layered thresholds and
+                    // range, so only the shared row and its divider are
+                    // omitted here.
+                    if editor.showsSharedAppearanceControls || !metric.isSpeedMetric {
+                        SettingsDivider()
+                        HardwareMetricAdvancedRow(store: store, context: context, metric: metric)
+                            .settingsRowAnchor("appIcon.bottomAdvanced")
+                    }
                 } else {
                     SettingsDivider()
                     memoryPressureLegend
@@ -243,7 +250,11 @@ struct AppIconBottomIndicatorView: View {
             )
         )
         .disabled(editor.hardwareRingConfiguration.color.monochrome)
-        if !editor.hardwareRingConfiguration.color.monochrome {
+        // The per-metric colour well writes the shared hardware palette, so an
+        // instance editor omits it instead of quietly changing the main icon's
+        // colours. The switches above are layered fields and stay.
+        if editor.showsSharedAppearanceControls,
+           !editor.hardwareRingConfiguration.color.monochrome {
             SettingsDivider()
             SettingsRow(
                 title: localization.string(metric.titleKey),
@@ -269,6 +280,7 @@ struct AppIconBottomIndicatorView: View {
                     .frame(width: 44, height: 22)
                 }
             )
+            .settingsRowAnchor("appIcon.bottomMetricColor")
         }
     }
 

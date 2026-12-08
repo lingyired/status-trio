@@ -32,8 +32,17 @@ struct HardwareMetricAdvancedRow: View {
         }
     }
 
+    /// Speed caps are one stored value shared by every icon. An instance editor
+    /// must not expose a control that would rewrite the main icon's cap; the
+    /// page's shared-appearance notice says where it lives.
+    private var showsSharedSpeedCap: Bool {
+        context?.context.showsSharedAppearanceControls ?? true
+    }
+
     var body: some View {
-        if collapsible {
+        if metric.isSpeedMetric && !showsSharedSpeedCap {
+            EmptyView()
+        } else if collapsible {
             VStack(spacing: 0) {
                 SettingsDisclosureRow(
                     metric.systemImage,

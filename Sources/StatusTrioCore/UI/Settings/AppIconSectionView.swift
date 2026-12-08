@@ -12,7 +12,9 @@ struct AppIconSectionView: View {
     var inputSourceController: InputSourceController? = nil
     @Binding var previewIsDark: Bool
     let onShowIconGuide: () -> Void
-    /// A deep link that targets one ring instance.
+    /// A deep link that targets one ring instance. The page checks ownership
+    /// with the peeked id before consuming it.
+    var peekPendingMenuBarInstanceID: () -> UUID? = { nil }
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
 
     @EnvironmentObject private var localization: Localization
@@ -25,6 +27,7 @@ struct AppIconSectionView: View {
             previewIsDark: $previewIsDark,
             onShowIconGuide: onShowIconGuide,
             inputSourceController: inputSourceController,
+            peekPendingMenuBarInstanceID: peekPendingMenuBarInstanceID,
             consumePendingMenuBarInstance: consumePendingMenuBarInstance
         )
     }

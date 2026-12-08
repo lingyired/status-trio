@@ -382,6 +382,10 @@ final class IconInstancesSectionViewTests: XCTestCase {
         let page = renderPage(store: store, localization: localization, pendingRingID: ring.id)
         XCTAssertEqual(page.segmentLabels, ["Arc", "Middle Icon", "Bottom"])
         XCTAssertTrue(page.rowAnchors.contains("appIcon.row.instance.\(ring.id.uuidString)"))
+        XCTAssertTrue(
+            page.rowAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
+            "the deep link selects the ring's editor row"
+        )
         XCTAssertTrue(page.rowAnchors.contains("appIcon.sharedAppearanceHint"))
         XCTAssertFalse(page.rowAnchors.contains("appIcon.appearanceGroup"))
         XCTAssertFalse(page.rowAnchors.contains("appIcon.chargingEffects"))
@@ -541,6 +545,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
             localization: localization,
             previewIsDark: .constant(true),
             onShowIconGuide: {},
+            peekPendingMenuBarInstanceID: { pendingRingID },
             consumePendingMenuBarInstance: { pendingRingID }
         )
         .environmentObject(localization)

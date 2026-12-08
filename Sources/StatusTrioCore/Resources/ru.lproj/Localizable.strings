@@ -1251,10 +1251,6 @@
 "wifi.power.offConfirmMessage" = "Текущая сеть будет отключена. Вы можете снова включить Wi-Fi в этой панели или в Системных настройках.";
 "wifi.power.offConfirmAction" = "Выключить";
 // Settings subpage labels
-"settings.subtopic.appIcon.appearance" = "Общий вид";
-"settings.subtopic.appIcon.ring" = "Верхняя дуга";
-"settings.subtopic.appIcon.bottomIndicator" = "Нижний индикатор";
-"settings.subtopic.appIcon.middleIcon" = "Центральный значок";
 "settings.subtopic.battery.charging" = "Зарядка";
 "settings.subtopic.battery.powerMode" = "Режим питания";
 "settings.subtopic.battery.energy" = "Данные об энергии";
@@ -1611,6 +1607,7 @@
 "menubar.editor.importSummary" = "Импорт завершён";
 "menubar.editor.importSummaryDetail" = "Импортировано экземпляров: %d; ошибок файлов: %d; пропущено из-за лимита: %d.";
 "menubar.editor.importUnreadableEntries" = "Пропущено нечитаемых записей: %d (возможно, они из более новой версии приложения).";
+"menubar.editor.importRingHint" = "%d ring icons were added to the App Icon page.";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";
@@ -1838,7 +1835,7 @@
 "settings.appIcon.ringName" = "Ring %d";
 "settings.appIcon.rowDisabled" = "Disabled";
 "settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "You can add up to %d icons.";
+"settings.appIcon.limit" = "The %d-icon limit has been reached.";
 "settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
 "settings.appIcon.empty" = "No ring icons yet.";
 "settings.appIcon.dockBadge" = "Dock";

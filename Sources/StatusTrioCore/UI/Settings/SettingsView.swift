@@ -25,6 +25,9 @@ struct SettingsView: View {
     /// controller stores the request because the first presentation can post
     /// its notification before SwiftUI has subscribed.
     var consumePendingSection: () -> Section? = { nil }
+    /// Returns the queued instance without clearing it, so the page that owns
+    /// the id can consume it and the other instance page leaves it alone.
+    var peekPendingMenuBarInstanceID: () -> UUID? = { nil }
     /// The instance to select when the menu-bar instances tab opens.
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
     /// Development-only helper that snaps the Settings window back to its
@@ -45,6 +48,7 @@ struct SettingsView: View {
         legacyChargeLimit: LegacyChargeLimitController? = nil,
         onShowIconGuide: @escaping () -> Void,
         consumePendingSection: @escaping () -> Section? = { nil },
+        peekPendingMenuBarInstanceID: @escaping () -> UUID? = { nil },
         consumePendingMenuBarInstance: @escaping () -> UUID? = { nil },
         onResetWindowSize: @escaping () -> Void = {}
     ) {
@@ -57,6 +61,7 @@ struct SettingsView: View {
         self.legacyChargeLimit = legacyChargeLimit
         self.onShowIconGuide = onShowIconGuide
         self.consumePendingSection = consumePendingSection
+        self.peekPendingMenuBarInstanceID = peekPendingMenuBarInstanceID
         self.consumePendingMenuBarInstance = consumePendingMenuBarInstance
         self.onResetWindowSize = onResetWindowSize
         _transferSession = StateObject(wrappedValue: SettingsTransferSession(store: store, localization: localization))
@@ -504,6 +509,7 @@ struct SettingsView: View {
                 inputSourceController: inputSourceController,
                 previewIsDark: previewIsDarkBinding,
                 onShowIconGuide: onShowIconGuide,
+                peekPendingMenuBarInstanceID: peekPendingMenuBarInstanceID,
                 consumePendingMenuBarInstance: consumePendingMenuBarInstance
             )
         case .battery:
@@ -565,6 +571,7 @@ struct SettingsView: View {
                 statusStore: statusStore,
                 localization: localization,
                 previewIsDark: previewIsDarkBinding,
+                peekPendingMenuBarInstanceID: peekPendingMenuBarInstanceID,
                 consumePendingMenuBarInstance: consumePendingMenuBarInstance
             )
         case .about:

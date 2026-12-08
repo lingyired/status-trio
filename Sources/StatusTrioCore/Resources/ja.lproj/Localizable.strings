@@ -1251,10 +1251,6 @@
 "wifi.power.offConfirmMessage" = "現在のネットワークが切断されます。このパネルまたはシステム設定からWi-Fiを再度オンにできます。";
 "wifi.power.offConfirmAction" = "オフにする";
 // Settings subpage labels
-"settings.subtopic.appIcon.appearance" = "全体の外観";
-"settings.subtopic.appIcon.ring" = "上部アーク";
-"settings.subtopic.appIcon.bottomIndicator" = "下部インジケーター";
-"settings.subtopic.appIcon.middleIcon" = "中央アイコン";
 "settings.subtopic.battery.charging" = "充電";
 "settings.subtopic.battery.powerMode" = "電源モード";
 "settings.subtopic.battery.energy" = "エネルギー情報";
@@ -1611,6 +1607,7 @@
 "menubar.editor.importSummary" = "読み込み完了";
 "menubar.editor.importSummaryDetail" = "%d 個のインスタンスを読み込み、%d 個のファイルが失敗し、%d 個が上限のためスキップされました。";
 "menubar.editor.importUnreadableEntries" = "読み取れないエントリ %d 個をスキップしました（新しいバージョンのアプリ由来の可能性があります）。";
+"menubar.editor.importRingHint" = "%d ring icons were added to the App Icon page.";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";
@@ -1838,7 +1835,7 @@
 "settings.appIcon.ringName" = "Ring %d";
 "settings.appIcon.rowDisabled" = "Disabled";
 "settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "You can add up to %d icons.";
+"settings.appIcon.limit" = "The %d-icon limit has been reached.";
 "settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
 "settings.appIcon.empty" = "No ring icons yet.";
 "settings.appIcon.dockBadge" = "Dock";

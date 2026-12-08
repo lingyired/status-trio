@@ -14,9 +14,14 @@ struct MenuBarInstancesListModel {
     }
 
     /// The ceiling is shared by every instance kind, so hidden ring rows still
-    /// count even though they are not listed.
+    /// count even though they are not listed. The header shows this same total
+    /// so the count and the disabled `+` agree.
+    var totalCount: Int {
+        store.menuBarInstances.instances.count
+    }
+
     var canAdd: Bool {
-        store.menuBarInstances.instances.count < Self.limit
+        totalCount < Self.limit
     }
 
     /// Inserts a decoded/shared instance as a new item, assigning a fresh id so
@@ -47,10 +52,13 @@ struct MenuBarInstancesListModel {
     }
 
     func move(from source: Int, to destination: Int) {
-        // `onMove` reports the insertion index in the list as it was before the
-        // removal, but `SettingsStore.moveMenuBarInstance` takes an index in the
-        // array after the item was removed. Map one to the other through the
-        // visible rows, so hidden ring rows cannot shift a text row.
+        // `destination` is the `onMove` insertion index in the list as it was
+        // before the removal, but the mapping below needs the index after the
+        // item was removed. Moving down therefore shifts by one; moving up
+        // already names the surviving row above.
+        let insertion = destination > source ? destination - 1 : destination
+        // Map the visible rows to the store's full array, so hidden ring rows
+        // cannot shift a text row.
         var visible = instances
         guard visible.indices.contains(source) else { return }
         let moved = visible.remove(at: source)
@@ -58,7 +66,7 @@ struct MenuBarInstancesListModel {
         guard let sourceIndex = all.firstIndex(where: { $0.id == moved.id }) else { return }
         all.remove(at: sourceIndex)
 
-        let target = min(max(0, destination), visible.count)
+        let target = min(max(0, insertion), visible.count)
         let destinationIndex: Int
         if target < visible.count {
             let anchor = visible[target]

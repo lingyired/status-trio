@@ -118,12 +118,10 @@ extension SettingsViewTests {
 
         // MARK: Bottom indicator page
 
-        // The bottom indicator's only shared-appearance control is the metric
-        // speed cap inside `HardwareMetricAdvancedRow`, which reads the store for
-        // both icons; the pressure metric below does not render it. Every row
-        // here is a layered field or a preview, so an instance page must render
-        // the same controls as the main one — after the pressure wells follow the
-        // context, only their values differ.
+        // The pressure metric does not reach `HardwareMetricAdvancedRow` or the
+        // per-metric colour well, so every row here is a layered field or a
+        // preview. An instance page must render the same controls as the main
+        // one; only their values differ.
         store.bottomIndicatorSource = .metric
         store.bottomIndicatorMetric = .memoryPressure
         let bottomInstanceBox = instanceEditorBox(store: store)
@@ -143,7 +141,7 @@ extension SettingsViewTests {
         )
         XCTAssertEqual(
             bottomMain.rowAnchors, bottomInstance.rowAnchors,
-            "the bottom indicator has no main-icon-only rows"
+            "the pressure metric has no main-icon-only rows"
         )
         XCTAssertGreaterThan(
             bottomMain.colorWellCount, 0,
@@ -153,6 +151,69 @@ extension SettingsViewTests {
             bottomMain.colorWellCount, bottomInstance.colorWellCount,
             "the pressure colour wells must stay editable for an instance"
         )
+    }
+
+    /// The hardware-metric bottom source mixes layered controls with two that
+    /// are shared appearance: the per-metric colour well (writes the store's
+    /// palette) and a speed metric's cap. An instance editor must hide both; its
+    /// monochrome/threshold switches and threshold/range steppers stay.
+    func testInstanceBottomMetricSegmentHidesSharedColorWellAndSpeedCap() {
+        let suite = makeEditorSuite()
+        defer { clearEditorSuite(suite) }
+
+        let localization = Localization(defaults: suite.defaults, preferredLanguages: ["en"])
+        let store = SettingsStore(defaults: suite.defaults)
+        let statusStore = makeEditorStatusStore()
+        let isDark = Binding.constant(true)
+        store.bottomIndicatorSource = .metric
+
+        let mainBox = IconEditorContextBox(SettingsIconEditorContext(store: store))
+        let bottom: (IconEditorContextBox) -> AnyView = { box in
+            AnyView(AppIconBottomIndicatorView(
+                store: store,
+                context: box,
+                statusStore: statusStore,
+                previewIsDark: isDark
+            ))
+        }
+
+        // Speed metric: the colour well and the cap are main-icon rows.
+        store.bottomIndicatorMetric = .downloadSpeed
+        let speedInstanceBox = instanceEditorBox(store: store)
+        let speedMain = renderEditorPage(bottom(mainBox), localization: localization)
+        let speedInstance = renderEditorPage(bottom(speedInstanceBox), localization: localization)
+        XCTAssertTrue(
+            speedMain.rowAnchors.contains("appIcon.bottomMetricColor"),
+            "the main icon owns the shared per-metric colour well"
+        )
+        XCTAssertFalse(
+            speedInstance.rowAnchors.contains("appIcon.bottomMetricColor"),
+            "an instance must not rewrite the shared hardware palette"
+        )
+        XCTAssertTrue(
+            speedMain.rowAnchors.contains("appIcon.bottomAdvanced"),
+            "the main icon owns the shared speed cap"
+        )
+        XCTAssertFalse(
+            speedInstance.rowAnchors.contains("appIcon.bottomAdvanced"),
+            "a speed cap is shared appearance, not an instance field"
+        )
+        XCTAssertGreaterThan(
+            speedInstance.switchCount, 0,
+            "the layered monochrome/threshold switches stay editable for an instance"
+        )
+
+        // A non-speed metric still shows its layered thresholds and range.
+        store.bottomIndicatorMetric = .memoryUsage
+        let usageInstanceBox = instanceEditorBox(store: store)
+        let usageMain = renderEditorPage(bottom(mainBox), localization: localization)
+        let usageInstance = renderEditorPage(bottom(usageInstanceBox), localization: localization)
+        XCTAssertTrue(usageMain.rowAnchors.contains("appIcon.bottomAdvanced"))
+        XCTAssertTrue(
+            usageInstance.rowAnchors.contains("appIcon.bottomAdvanced"),
+            "thresholds and display range belong to the edited instance"
+        )
+        XCTAssertFalse(usageInstance.rowAnchors.contains("appIcon.bottomMetricColor"))
     }
 
     /// A pressure colour well on an instance page writes that instance's layered

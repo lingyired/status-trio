@@ -396,6 +396,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarEditorImportSummary = "menubar.editor.importSummary"
     case menuBarEditorImportSummaryDetail = "menubar.editor.importSummaryDetail"
     case menuBarEditorImportUnreadableEntries = "menubar.editor.importUnreadableEntries"
+    case menuBarEditorImportRingHint = "menubar.editor.importRingHint"
     case menuBarEditorImportInstance = "menubar.editor.importInstance"
     case menuBarEditorImported = "menubar.editor.imported"
     case menuBarEditorImportFailed = "menubar.editor.importFailed"
@@ -1761,12 +1762,6 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case powerModeHigh = "battery.powerMode.high"
     case powerModeHighRequiresPower = "battery.powerMode.highRequiresPower"
 
-    // Settings subpage labels
-    case settingsSubtopicAppIconAppearance = "settings.subtopic.appIcon.appearance"
-    case settingsSubtopicAppIconRing = "settings.subtopic.appIcon.ring"
-    case settingsSubtopicAppIconMiddleIcon = "settings.subtopic.appIcon.middleIcon"
-    case settingsSubtopicAppIconBottomIndicator = "settings.subtopic.appIcon.bottomIndicator"
-
     // MARK: - App Icon instances page
 
     case settingsAppIconMainIcon = "settings.appIcon.mainIcon"
@@ -1786,6 +1781,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsAppIconSegmentMiddle = "settings.appIcon.segment.middle"
     case settingsAppIconSegmentBottom = "settings.appIcon.segment.bottom"
 
+    // Settings subpage labels
     case settingsSubtopicBatteryCharging = "settings.subtopic.battery.charging"
     case settingsSubtopicBatteryPowerMode = "settings.subtopic.battery.powerMode"
     case settingsSubtopicBatteryEnergy = "settings.subtopic.battery.energy"

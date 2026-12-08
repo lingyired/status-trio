@@ -1251,10 +1251,6 @@
 "wifi.power.offConfirmMessage" = "Das aktuelle Netzwerk wird getrennt. Du kannst Wi-Fi in diesem Fenster oder in den Systemeinstellungen wieder einschalten.";
 "wifi.power.offConfirmAction" = "Ausschalten";
 // Settings subpage labels
-"settings.subtopic.appIcon.appearance" = "Allgemeines Erscheinungsbild";
-"settings.subtopic.appIcon.ring" = "Oberer Bogen";
-"settings.subtopic.appIcon.bottomIndicator" = "Untere Anzeige";
-"settings.subtopic.appIcon.middleIcon" = "Mittleres Symbol";
 "settings.subtopic.battery.charging" = "Laden";
 "settings.subtopic.battery.powerMode" = "Energiemodus";
 "settings.subtopic.battery.energy" = "Energieinfos";
@@ -1611,6 +1607,7 @@
 "menubar.editor.importSummary" = "Import abgeschlossen";
 "menubar.editor.importSummaryDetail" = "%d Instanzen importiert; %d Dateien fehlgeschlagen; %d wegen des Limits übersprungen.";
 "menubar.editor.importUnreadableEntries" = "%d unlesbare Einträge wurden übersprungen (möglicherweise aus einer neueren App-Version).";
+"menubar.editor.importRingHint" = "%d ring icons were added to the App Icon page.";
 "menubar.editor.importInstance" = "Import Instance…";
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";
@@ -1838,7 +1835,7 @@
 "settings.appIcon.ringName" = "Ring %d";
 "settings.appIcon.rowDisabled" = "Disabled";
 "settings.appIcon.addRing" = "New Ring";
-"settings.appIcon.limit" = "You can add up to %d icons.";
+"settings.appIcon.limit" = "The %d-icon limit has been reached.";
 "settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect and metric colors are shared by all icons. Change them in Main Icon.";
 "settings.appIcon.empty" = "No ring icons yet.";
 "settings.appIcon.dockBadge" = "Dock";
