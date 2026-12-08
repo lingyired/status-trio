@@ -104,6 +104,44 @@ final class LegacyChargeLimitControllerTests: XCTestCase {
         let controller = makeController(client: client)
         await controller.refresh()
         XCTAssertEqual(controller.availability, .unavailable(.helperUnavailable))
+        XCTAssertNil(controller.selectedLimit)
+        XCTAssertEqual(controller.status, .notEnabled)
+    }
+
+    func testProbeFailureKeepsASavedCapVisibleAndRequestsTheHelper() async {
+        let store = VolatileLegacyChargeLimitSessionStore()
+        store.save(LegacyChargeLimitSession(requestedLimit: 80, originalLimit: 100))
+        let client = FakeLegacyClient()
+        client.probeResult = .failure(LegacyChargeLimitClientError.helperUnavailable)
+        let controller = makeController(client: client, store: store)
+        var demands: [Bool] = []
+        controller.onHelperDemandChanged = { demands.append($0) }
+
+        await controller.refresh()
+
+        XCTAssertEqual(controller.availability, .unavailable(.helperUnavailable))
+        XCTAssertEqual(controller.selectedLimit, 80, "A held cap must stay visible while the helper is down")
+        XCTAssertEqual(controller.status, .helperApprovalRequired)
+        XCTAssertEqual(demands, [true], "The approval callback needs the shared helper to recover")
+        XCTAssertEqual(client.releaseCalls, 0, "Do not release a connection that may own the cap")
+    }
+
+    func testProbeFailureKeepsATemporaryFullChargeVisible() async {
+        let store = VolatileLegacyChargeLimitSessionStore()
+        store.save(LegacyChargeLimitSession(
+            requestedLimit: 80,
+            originalLimit: 100,
+            isTemporarilyOverridden: true,
+            temporaryFullUntil: Date().addingTimeInterval(3600)
+        ))
+        let client = FakeLegacyClient()
+        client.probeResult = .failure(LegacyChargeLimitClientError.helperUnavailable)
+        let controller = makeController(client: client, store: store)
+
+        await controller.refresh()
+
+        XCTAssertEqual(controller.status, .temporarilyChargingToFull)
+        XCTAssertEqual(controller.selectedLimit, 80)
     }
 
     func testNoSavedSessionShowsNotEnabled() async {

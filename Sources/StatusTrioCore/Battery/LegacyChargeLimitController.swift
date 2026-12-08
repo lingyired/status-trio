@@ -275,7 +275,27 @@ final class LegacyChargeLimitController: ObservableObject {
             probe = try await client.probe()
         } catch {
             availability = .unavailable(.helperUnavailable)
-            status = .notEnabled
+            // A saved cap outlives a temporarily unreachable helper (approval
+            // revoked, helper restarting, or an old helper build). Never show
+            // "not enabled" while the firmware may still be capped: keep the
+            // intent visible, ask for the shared helper, and let the approval
+            // callback re-probe and reconcile once it answers.
+            if let loaded = sessionStore.load() {
+                session = loaded
+                selectedLimit = loaded.requestedLimit
+                if loaded.isTemporarilyOverridden,
+                   let until = loaded.temporaryFullUntil,
+                   Date() < until {
+                    status = .temporarilyChargingToFull
+                } else {
+                    status = .helperApprovalRequired
+                }
+                onHelperDemandChanged?(true)
+            } else {
+                session = nil
+                selectedLimit = nil
+                status = .notEnabled
+            }
             return
         }
         availability = LegacyChargeLimitAvailability.resolve(
