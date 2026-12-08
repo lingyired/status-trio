@@ -1809,6 +1809,12 @@
 "quickActions.action.screenSaver" = "Salvapantallas";
 "quickActions.action.screenSaver.short" = "Salvapantallas";
 "quickActions.action.screenSaver.description" = "Inicia el salvapantallas del sistema.";
+"quickActions.personal.cleanScreen" = "Limpiar pantalla";
+"quickActions.personal.cleanScreenHelp" = "Cubre la pantalla actual para limpiarla.";
+"quickActions.personal.exit" = "Terminar limpieza";
+"quickActions.personal.cleaningTitle" = "Limpieza de pantalla activa";
+"quickActions.personal.cleaningExitHint" = "Pulsa %@ para salir";
+"quickActions.personal.unavailable" = "No se pudo iniciar la acción.";
 "quickActions.tile.helpMomentary" = "El clic izquierdo ejecuta de inmediato.";
 "quickActions.tile.momentary" = "Clic para ejecutar";
 "settings.battery.powerModeButtons" = "Mostrar dos iconos de alternancia junto a la fila de batería";

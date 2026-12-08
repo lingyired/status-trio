@@ -1808,6 +1808,12 @@
 "quickActions.action.screenSaver" = "Screen Saver";
 "quickActions.action.screenSaver.short" = "Screen Saver";
 "quickActions.action.screenSaver.description" = "Start the system screen saver.";
+"quickActions.personal.cleanScreen" = "Screen Clean";
+"quickActions.personal.cleanScreenHelp" = "Cover the current display for cleaning.";
+"quickActions.personal.exit" = "End Cleaning";
+"quickActions.personal.cleaningTitle" = "Screen Cleaning";
+"quickActions.personal.cleaningExitHint" = "Press %@ to exit";
+"quickActions.personal.unavailable" = "This action could not start.";
 "quickActions.tile.helpMomentary" = "Left-click runs immediately.";
 "quickActions.tile.momentary" = "Click to run";
 "settings.battery.powerModeButtons" = "Show two toggle icons beside the battery row";

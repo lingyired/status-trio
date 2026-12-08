@@ -1809,6 +1809,12 @@
 "quickActions.action.screenSaver" = "Économiseur d’écran";
 "quickActions.action.screenSaver.short" = "Économiseur";
 "quickActions.action.screenSaver.description" = "Lance l’économiseur d’écran du système.";
+"quickActions.personal.cleanScreen" = "Nettoyer l’écran";
+"quickActions.personal.cleanScreenHelp" = "Masquez l’écran actuel pour le nettoyer.";
+"quickActions.personal.exit" = "Terminer le nettoyage";
+"quickActions.personal.cleaningTitle" = "Nettoyage de l’écran en cours";
+"quickActions.personal.cleaningExitHint" = "Appuyez sur %@ pour quitter";
+"quickActions.personal.unavailable" = "Impossible de démarrer cette action.";
 "quickActions.tile.helpMomentary" = "Clic gauche exécute immédiatement.";
 "quickActions.tile.momentary" = "Cliquer pour exécuter";
 "settings.battery.powerModeButtons" = "Afficher deux icônes de bascule à droite de la ligne batterie";

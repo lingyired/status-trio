@@ -1809,6 +1809,12 @@
 "quickActions.action.screenSaver" = "螢幕保護程式";
 "quickActions.action.screenSaver.short" = "螢保";
 "quickActions.action.screenSaver.description" = "啟動系統螢幕保護程式。";
+"quickActions.personal.cleanScreen" = "清潔螢幕";
+"quickActions.personal.cleanScreenHelp" = "遮住目前顯示器以便清潔。";
+"quickActions.personal.exit" = "結束清潔";
+"quickActions.personal.cleaningTitle" = "螢幕清潔中";
+"quickActions.personal.cleaningExitHint" = "按 %@ 退出";
+"quickActions.personal.unavailable" = "無法啟動此操作。";
 "quickActions.tile.helpMomentary" = "左鍵立即執行。";
 "quickActions.tile.momentary" = "點按執行";
 "settings.battery.powerModeButtons" = "電池列右側顯示兩個切換圖示";

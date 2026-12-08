@@ -791,6 +791,7 @@ final class SettingsStore: ObservableObject {
                 quickActionIDs.map(\.rawValue),
                 forKey: Self.quickActionIDsDefaultsKey
             )
+            PersonalActions.shared.stopHiddenActions(keeping: quickActionIDs)
         }
     }
     /// How many quick-action tiles share one row in the status panel. Four is
@@ -2639,6 +2640,9 @@ final class SettingsStore: ObservableObject {
                 enabledPopupSections.map(\.rawValue).sorted(),
                 forKey: Self.enabledPopupSectionsDefaultsKey
             )
+            if !enabledPopupSections.contains(.quickActions) {
+                PersonalActions.shared.stopHiddenActions(keeping: [])
+            }
         }
     }
 

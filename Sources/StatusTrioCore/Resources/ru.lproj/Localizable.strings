@@ -1809,6 +1809,12 @@
 "quickActions.action.screenSaver" = "Хранитель экрана";
 "quickActions.action.screenSaver.short" = "Хранитель";
 "quickActions.action.screenSaver.description" = "Запускает системный хранитель экрана.";
+"quickActions.personal.cleanScreen" = "Экран";
+"quickActions.personal.cleanScreenHelp" = "Затемнить текущий дисплей для очистки.";
+"quickActions.personal.exit" = "Завершить очистку";
+"quickActions.personal.cleaningTitle" = "Режим очистки экрана";
+"quickActions.personal.cleaningExitHint" = "Нажмите %@ для выхода";
+"quickActions.personal.unavailable" = "Не удалось начать действие.";
 "quickActions.tile.helpMomentary" = "Левый клик выполняет сразу.";
 "quickActions.tile.momentary" = "Нажмите для выполнения";
 "settings.battery.powerModeButtons" = "Показывать два значка переключения справа от строки батареи";

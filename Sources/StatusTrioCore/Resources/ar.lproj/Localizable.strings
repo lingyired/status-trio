@@ -1809,6 +1809,12 @@
 "quickActions.action.screenSaver" = "شاشة التوقف";
 "quickActions.action.screenSaver.short" = "شاشة التوقف";
 "quickActions.action.screenSaver.description" = "يشغّل شاشة التوقف في النظام.";
+"quickActions.personal.cleanScreen" = "تنظيف الشاشة";
+"quickActions.personal.cleanScreenHelp" = "غطِّ الشاشة الحالية لتنظيفها.";
+"quickActions.personal.exit" = "إنهاء التنظيف";
+"quickActions.personal.cleaningTitle" = "جارٍ تنظيف الشاشة";
+"quickActions.personal.cleaningExitHint" = "اضغط على %@ للإنهاء";
+"quickActions.personal.unavailable" = "تعذر بدء العملية.";
 "quickActions.tile.helpMomentary" = "النقر الأيسر ينفّذ فورًا.";
 "quickActions.tile.momentary" = "انقر للتنفيذ";
 "settings.battery.powerModeButtons" = "عرض أيقونتي تبديل على يمين صف البطارية";
