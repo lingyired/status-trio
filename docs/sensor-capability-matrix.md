@@ -23,7 +23,7 @@ CPU/GPU 温度在进入平均前必须落在 **10–120 °C**。正数但落在�
 
 依据：Apple Silicon 停核/电源门控的核不返回真实结温，而是返回占位值——`-4`、`0`、约 `1.5–5 °C`，或整组统一的 `40 °C`。在 M4 Pro（`Mac16,8`）上把 `~1.5–5 °C` 的占位值一起平均，会让 CPU 温度掉到约 15 °C，负载上来又跳回 40–60 °C。上游 Stats 在 CPU 模块用 `10 ≤ v ≤ 120` 过滤掉这些值（`exelban/stats` #3271、#3692，修复 commit `5de11712`）。
 
-注意：统一的 `40 °C` 占位值落在区间内，无法只靠区间过滤识别；本项目的取舍是宁可显示 40 °C 附近的中性值，也不让十几度的假读数出现。真正剔除它需要在所有探针读数完全一致时判定为停核，目前尚未做。
+注意：统一的 `40 °C` 停核占位值落在区间内，无法只靠区间过滤识别。Stats #3271 和独立项目 Fanny 都确认了它（Fanny 直接剔除 40.0，并在全核停核时回退 `TCMb/TCMz` die 传感器）；本仓库目前接受 40 °C 附近的中性值，全核停核时返回空值。把 40.0 当哨兵并加 die 回退是后续可做的改进。
 
 ### 影响到的型号
 
@@ -53,7 +53,7 @@ CPU/GPU 温度在进入平均前必须落在 **10–120 °C**。正数但落在�
 | M1 Pro/Max/Ultra | 同上 | 同上 | `communityMapped` | Ultra die-2 Key 未纳入，避免把另一 die 的探针混入平均 |
 | M2 Base/Pro/Max/Ultra | 保留现有 12 个 `Tp*` | `Tg0f/Tg0j` | `candidate` | 现有生产表未改动，避免回归；base 与 Pro/Max 布局差异仍需负载 dump 才能定论 |
 | M3 Base（Mac15,12/13） | 暂保留 Stats 表（待改）；`Tf*` 是 Fabric Block，Mac15,12 上大多不可读 | **12 个 `Tg*`，按六对分组**：`Tg0O/P`、`Tg0C/D`、`Tg0W/X`、`Tg0a/b`、`Tg0i/j`、`Tg0u/v` | `communityMapped`（GPU Key 可读性实测，pair 代表值未负载验证） / `candidate`（CPU） | 原 `Tf14/Tf18/Tf19/Tf1A/Tf24/Tf28/Tf29/Tf2A` 在 Mac15,12 全部 `KEY_INFO_FAILED`，已不再探测；六对中每个 pair 作为一个 GPU 区，避免 12 个探针被当成 12 个核心 |
-| M3 Pro/Max/Ultra | iSMC 的 E 三元组 + 12 个 `Tp*` 三元组（每组取 `max`）；Pro 3 个 E 组，Max/Ultra 2 个 | 优先 `Tf14/Tf18/Tf19/Tf1A/Tf24/Tf28/Tf29/Tf2A`；无读数时回退 iSMC 的 `Tg*` 对 | `communityMapped`（iSMC + 本机 Mac15,9 空载/负载：`Tf*` +5–8 °C，`Tp*` +12–20 °C） | `4ee18c46` 时已知 `Tf0*/Tf4*` 是 Fabric、但无负载验证的替代而保留；本次按 iSMC 换成 P 三元组。GPU 仍待按 `Tg*` 重建，见交叉对照文档 |
+| M3 Pro/Max/Ultra | iSMC 的 E 三元组 + 12 个 `Tp*` 三元组（每组取 `max`）；Pro 3 个 E 组，Max/Ultra 2 个 | 优先 `Tf14/Tf18/Tf19/Tf1A/Tf24/Tf28/Tf29/Tf2A`；无读数时回退 iSMC 的 `Tg*` 对 | `communityMapped`（iSMC + 本机 Mac15,9 空载/负载：`Tf*` +5–8 °C，`Tp*` +12–20 °C） | `4ee18c46` 时已知 `Tf0*/Tf4*` 是 Fabric、但无负载验证的替代而保留；本次按 iSMC 换成 P 三元组。GPU 待按 `Tg*` 重建（iSMC/smctemp/Fanny 一致，仍缺 GPU 负载验证），见交叉对照文档 |
 | M4 Base/Pro/Max | 暂保留 Stats 的 12 个 Key（待按 SKU 重做） | 暂保留 Stats 的 12 个 Key | `candidate` | Stats 单表混用 base/Pro/Max 的三元组成员：Pro 实际缺 P5–8，`Tp0V` 是 base 组、`Tp0e` 是 Fabric；#3270 的 `Te09/Te0H` 不是“改名”，而是 Pro 只有 2 个 E 簇（`Te04–06`、`Te0R–T`）。详见交叉对照文档 |
 | M5 Base | 4 个 Super 核 `Tp00/Tp04/Tp0C/Tp0G` + 4 个 E 核 `Te04/Te08/Te0C/Te0R` | `Tg04/Tg0G/Tg0K/Tg0m/Tg0p/Tg1A/Tg1g/Tg1s` | `communityMapped`（CPU）/ `candidate`（GPU） | iSMC 的 MacBook Air/Pro 负载显示 `Tp0O…Tp1E` 跟随 GPU 负载，不是 CPU 核心，已从 CPU 平均中移除 |
 | M5 Pro/Max | 6 组 Super 三探针（`Tp00…Tp0y`）+ 2 个 P-cluster（`Tm*` 子集） | `Tg08/Tg0C/Tg0O/Tg0R/Tg0U/Tg0X/Tg0a/Tg0d` | `candidate` | `Tp1E…1g` 是 P-cluster 聚合值，不作为 Super 核心；`Tm*` 的 probe→core 关系未解，按 cluster 聚合 |
@@ -66,10 +66,13 @@ CPU/GPU 温度在进入平均前必须落在 **10–120 °C**。正数但落在�
 - Stats：<https://github.com/exelban/stats>，`Modules/Sensors/values.swift` 的 CPU/GPU Key 表，作为 `communityMapped` 交叉参考。
 - iSMC：<https://github.com/dkorunic/iSMC>，`src/temp.txt` 的分组/探针语义与 M3/M5/M6/A18 段；本仓库只根据其事实重新编写实现，未复制 GPL 代码。
 - macmon：<https://github.com/vladkens/macmon>，动态能力发现与按需读取思路。
+- smctemp：<https://github.com/narugit/smctemp>，CPU `Tp*` / GPU `Tg*` 分类与 Apple Silicon 10–120 °C 有效区间。
+- Fanny：<https://github.com/DanielStormApps/Fanny>，`Tp/Te/Tm` CPU、`Tg` GPU 家族，`Tf*` 仅作 fallback，40.0 哨兵与 die 回退。
+- mectrics：<https://github.com/farukkamcici/mectrics>，按 `Tp/Te/TC` 与 `Tg` 前缀分类的通用实现。
 - macos-smc：<https://github.com/sebhildebrandt/macos-smc>，SMC 数据类型与解码交叉参考。
 - macpow：<https://github.com/k06a/macpow>，仅作为 SMC 背光轨道语义的交叉参考；其 `AppleARMBacklight` 估算模型在 XDR 与 Air 上都未达到可用精度，本项目已移除该估算路径。
 - 本仓库实测/回放：`docs/research/data/m3-max-macos27/`（Mac15,9）与用户提供的 Mac15,12 M3 Air 诊断数据。
-- 温度 Key 的 Stats/iSMC/本机三方交叉对照：[`docs/research/sensor-key-cross-check-stats-vs-ismc.md`](research/sensor-key-cross-check-stats-vs-ismc.md)。
+- 温度 Key 的 Stats/iSMC/smctemp/Fanny/mectrics + 本机交叉对照：[`docs/research/sensor-key-cross-check-stats-vs-ismc.md`](research/sensor-key-cross-check-stats-vs-ismc.md)。
 
 ## 4. 尚需真实设备验证的型号与风险
 

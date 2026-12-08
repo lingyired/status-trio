@@ -24,9 +24,20 @@
 
 ## 1. 方法
 
-1. **Stats**：`Modules/Sensors/values.swift`（以及 CPU 模块的 10–120 °C 过滤修复）。
-2. **iSMC**：`src/temp.txt`。它按 SKU 标注三元组（probe A / probe B / max），注释里带负载对比和 dump 来源，是本次的主要对照源。
-3. **本机实测**：Mac15,9（M3 Max，macOS 27），用 `SMCReadOnlyClient` 直接读 Key，分别记录空载和 8 个 `yes` 满载时的值。
+除了 Stats 和 iSMC，又对照了这些项目（都能独立回答“某个 Key 属于哪一类传感器”）：
+
+| 项目 | 语言 | 对本次问题的作用 |
+| --- | --- | --- |
+| [exelban/stats](https://github.com/exelban/stats) | Swift | 我们旧表的来源；按代际一张表，把热区当核心 |
+| [dkorunic/iSMC](https://github.com/dkorunic/iSMC) | Go | 按 SKU 标注三元组和负载对比，最细 |
+| [narugit/smctemp](https://github.com/narugit/smctemp) | C++ | CPU 只用 `Tp*`、GPU 只用 `Tg*`；Apple Silicon 有效区间 10–120 °C |
+| [DanielStormApps/Fanny](https://github.com/DanielStormApps/Fanny) | Swift | CPU 用 `Tp/Te/Tm`、GPU 用 `Tg`；`Tf*` 只作 fallback；把 40.0 当停核哨兵 |
+| [farukkamcici/mectrics](https://github.com/farukkamcici/mectrics) | Swift | 通用分类：`Tp/Te/TC`=CPU、`Tg`=GPU、`Tm`=内存；不按 SKU 硬编码 |
+| [vladkens/macmon](https://github.com/vladkens/macmon) | Rust | 走 IOHID 传感器名（`pACC/eACC/GPU MTR`），只用于校验数值，不提供 SMC Key |
+| [context-labs/mactop](https://github.com/context-labs/mactop) | Go + C | 同上，走 IOHID；CPU/GPU 平均值可作数值对照 |
+| [NorbuZhang/Mac-Unseen](https://github.com/NorbuZhang/Mac-Unseen) | Swift | 直接打包 iSMC 依赖，不算独立来源，未采用 |
+
+下面的“本机实测”仍用 Mac15,9，用 `SMCReadOnlyClient` 直接读 Key，分别记录空载和 8 个 `yes` 满载时的值。
 
 关键概念：Apple Silicon 的温度 Key 是**三元组**，不是单 Key。
 
@@ -56,7 +67,24 @@
 
 第二 bank 的哨兵（`Tp1g` 等）也说明：10–120 °C 过滤是必要的，但这些 Key 本来就不该进平均，否则停核时会被过滤、满载时又被计入，造成另一种跳变。
 
-## 3. 各型号结论
+## 3. 多项目交叉结果
+
+| 问题 | Stats | iSMC | smctemp | Fanny | mectrics | 结论 |
+| --- | --- | --- | --- | --- | --- | --- |
+| CPU 核心 Key 家族 | M3 用 `Tf*` | `Tp/Te` 三元组 | `Tp*` | `Tp/Te/Tm` | `Tp/Te/TC` | `Tf*` 只有 Stats 当 CPU |
+| GPU 簇 Key 家族 | M3 用 `Tf*`，M4 用 `Tg*` | `Tg*` 成对 | `Tg*` | `Tg` | `Tg` | `Tf*` 不是 GPU 簇 |
+| Apple Silicon 温度下限 | 10 °C | 未给数值 | 10 °C | 15 °C | 1 °C（通用） | 10–15 °C 是共识区间 |
+| 40.0 °C 停核哨兵 | #3271 报告 | 注释记录 | 未处理 | 明确按占位值剔除 | 未处理 | 独立确认 |
+| 全核停核时 | 保留上一次值 | 不适用 | 平均可能为空 | 回退 `TCMb/TCMz` die 传感器 | 取最大值 | 可借鉴 Fanny 的 die 回退 |
+
+要点：
+
+1. **`Tf*` 当 CPU/GPU 是 Stats 的单家做法**。iSMC、smctemp、Fanny、mectrics 都把 CPU 归到 `Tp/Te`、GPU 归到 `Tg`；Fanny 明确写 `Tf*` 只在缺少 `Tp/Tg` 时兜底。这和本机空载/满载数据（`Tf*` +5–8 °C，`Tp*` +12–20 °C）一致。
+2. **下限 10 °C 有旁证**。Stats 的 CPU 模块和 smctemp 都用 10–120 °C；Fanny 用 15–120 °C。我们的 10–120 落在共识范围内。
+3. **40 °C 哨兵不是 Stats 的显示 bug**。Fanny 独立把 40.0 当“clock gated”占位值剔除，并给出替代方案：全部核心都停核时改读 `TCMb/TCMz` die 传感器，而不是显示空值。我们目前全停核会返回 nil，可以后续借鉴。
+4. **M2 的 E 核标签仍只有 iSMC 一个强来源**。smctemp 的 M2 列表照抄了 Stats（`Tp1h/Tp1t/Tp1p/Tp1l` 当 E 核），不能当独立证据；M2 继续留在 `candidate`。
+
+## 4. 各型号结论
 
 | 型号 | 原表来源 | 对照结论 | 处理 |
 | --- | --- | --- | --- |
@@ -71,7 +99,7 @@
 | M1–M4 GPU | Stats | 除 M3 Base（本机 dump）外，GPU 用 `Tf*` 或单 Key；iSMC 的 GPU 簇是 `Tg*` 成对 | 待改 |
 | M5/M6/A18 | iSMC | 本次对照未发现同类问题 | 保留 |
 
-## 4. Stats 的问题出在哪
+## 5. Stats 的问题出在哪
 
 1. **把热区当核心**：Stats 的 Sensors 页列的是 thermal zone，数量与核心数无关；`Tf*` 只是随 CPU 负载上升，就被标成 “CPU performance core”。
 2. **一张表套所有 SKU**：`m2Gen`/`m3Gen`/`m4Gen` 不区分 base / Pro / Max，三元组成员和缺失 Key 混在一起。
@@ -79,27 +107,33 @@
 
 iSMC 的注释里有逐型号的 dump 和负载对比，这也是这次能把 M3 的问题坐实的原因。
 
-## 5. 本次已改
+## 6. 本次已改
 
 - `SensorCapabilityCatalog.m3ProMax`：CPU 改为 iSMC 的 E 三元组 + 12 个 P 三元组，每组取 `.maximum`（等价于 iSMC 的 “max” Key），不再平均 `Tf*` Fabric Block。
 - M3 Pro 用 3 个 E 三元组，M3 Max/Ultra 用 2 个。
 - 新增/更新测试：M3 Pro/Max 计划结构、42 个 CPU Key 的探测、占位值过滤在每组三元组上仍生效。
 - 本机 Mac15,9 空载/满载对照：`Tf*` +5–8 °C，`Tp*` +12–20 °C，确认新表跟随 P 核负载。
 
-## 6. 待改（需要真机 dump 或决策）
+## 7. 待改（需要真机 dump 或决策）
 
 1. **M2 Base / Pro / Max**：按 iSMC SKU 标签拆表；E 用 `Te04–06` 聚合，P 用各自三元组。
 2. **M3 Base**：换 16 个 P 三元组 + 2 个 E 三元组；需要 Mac15,12/13 的负载 dump 确认 Key 可读性。
 3. **M4 Base / Pro / Max**：按 iSMC 的三元组拆 base/Pro/Max；Pro 的 `Tp0` 与 `Tp1i` 两个 bank “never both”，需要用 fallback 组覆盖。
-4. **GPU（M1–M4）**：按 iSMC 的 `Tg*` 成对列表重建；M3 Pro/Max 目前仍用 `Tf1*/Tf2*` Fabric，需要 GPU 负载 dump 确认。
+4. **GPU（M1–M4）**：按 iSMC 的 `Tg*` 成对列表重建；M3 Pro/Max 目前仍用 `Tf1*/Tf2*` Fabric。iSMC、smctemp、Fanny、mectrics 都把 GPU 归到 `Tg*`，方向已经清楚，仍缺 GPU 负载 dump 确认数值。
+5. **40 °C 哨兵与 die 回退**：Fanny 的做法是直接剔除 40.0，并在全核停核时回退 `TCMb/TCMz`。我们目前接受 40.0、全停核返回 nil；如果要做，需要先在 M3 Max/M4 Pro 上验证 die 传感器的可读性和数值。
 
 这些改动会改变用户看到的温度数值，建议各自单独验证/验收，不和 #422 的修复混在一起发布。
 
-## 7. 参考
+## 8. 参考
 
 - Stats 温度表：<https://github.com/exelban/stats/blob/master/Modules/Sensors/values.swift>
 - Stats CPU 模块 10–120 °C 修复：<https://github.com/exelban/stats/commit/5de11712ca182d134e28c2db0b543dca0c17a407>
 - Stats 停核占位值：#3271、#3692
 - Stats M4 Pro Key 讨论：#3270
 - iSMC 温度映射：<https://github.com/dkorunic/iSMC/blob/master/src/temp.txt>
+- smctemp：<https://github.com/narugit/smctemp>
+- Fanny：<https://github.com/DanielStormApps/Fanny>
+- mectrics：<https://github.com/farukkamcici/mectrics>
+- macmon（IOHID 温度）：<https://github.com/vladkens/macmon>
+- mactop（IOHID 温度）：<https://github.com/context-labs/mactop>
 - 本仓库能力矩阵：[`docs/sensor-capability-matrix.md`](../sensor-capability-matrix.md)
