@@ -1,0 +1,218 @@
+import Foundation
+
+/// One ring icon instance's three-layer configuration.
+///
+/// The main menu-bar icon keeps its flat, global `SettingsStore` settings. A
+/// ring instance needs its own outer arc, middle icon and bottom indicator so
+/// several rings can live side by side in the menu bar. The fields are the
+/// settings' own types, read and written unchanged, so the existing icon
+/// pipeline can be fed from either source.
+///
+/// Global-only settings deliberately stay on `SettingsStore` and apply to every
+/// icon surface: `iconSize`, `ringStrokeStyle`, `batterySymbolScale` /
+/// `wifiSymbolScale` (one shared size and stroke scale, per
+/// `docs/icon-sizing-standard.md`), `hardwareMonitorMetricColors`, the network
+/// caps, `iconSlotBindings` and local icon plugins, the charging-effect
+/// switches, and the Dock appearance settings.
+struct IconLayerFields: Codable, Equatable, Sendable {
+    // MARK: - Outer ring
+
+    var outerRingContent: OuterRingContent
+    var airPodsRingUsesDualRing: Bool
+    var showsAirPodsTopSymbolInRing: Bool
+    var airPodsRingFallback: AirPodsRingFallback
+    var airPodsLeftArcColor: BluetoothIconColorSelection
+    var airPodsRightArcColor: BluetoothIconColorSelection
+    var airPodsSingleArcColor: BluetoothIconColorSelection
+    var hardwareRingConfiguration: HardwareRingConfiguration
+
+    // MARK: - Battery arc
+
+    var batteryOnBatteryMarker: BatteryTopMarker
+    var batteryChargingMarker: BatteryTopMarker
+    var batteryConnectedMarker: BatteryTopMarker
+    var batteryNoBatteryMarker: BatteryTopMarker
+    var batterySplitGapProgress: Bool
+    var usesBatteryStatusColors: Bool
+    var batteryCriticalThreshold: Double
+    var batteryFullThreshold: Double
+    var batteryStatusColors: BatteryStatusColors
+    var monochromeChargingRing: Bool?
+
+    // MARK: - Middle icon
+
+    var connectionCenterSource: ConnectionCenterSource
+    var showsWiFiIconForEthernet: Bool
+    var showsWiFiIconForHotspot: Bool
+    var showsWiFiIconForTemporaryConnection: Bool
+    var showsWiFiIconForInternetSharing: Bool
+    var prioritizesNetworkErrors: Bool
+    var bluetoothAudioIconChoice: BluetoothAudioIconChoice
+    var inputSourceMarkerStyle: InputSourceMarkerStyle
+
+    // MARK: - Bottom indicator
+
+    var bottomIndicatorSource: BottomIndicatorSource
+    var bottomIndicatorMetric: BottomIndicatorMetric
+    var wifiBottomIndicatorStyle: VolumeDisplayStyle
+    var batteryBottomIndicatorStyle: VolumeDisplayStyle
+    var metricBottomIndicatorStyle: VolumeDisplayStyle
+    var volumeDisplayStyle: VolumeDisplayStyle
+    var bluetoothVolumeColor: BluetoothVolumeColorSelection
+
+    /// What the single, global icon shows today: a `SettingsStore` created in an
+    /// empty defaults domain, field for field. A new ring instance and the
+    /// editor's "reset to main icon" both start here, which keeps the classic
+    /// ring looking exactly like the current menu-bar icon.
+    static let classic = Self(
+        outerRingContent: .systemBattery,
+        airPodsRingUsesDualRing: true,
+        showsAirPodsTopSymbolInRing: true,
+        airPodsRingFallback: .battery,
+        airPodsLeftArcColor: .systemBlue,
+        airPodsRightArcColor: .primary,
+        airPodsSingleArcColor: .primary,
+        // The store migrates the pre-#315 "automatic" top content to an explicit
+        // metric, so the classic ring must carry the migrated shape.
+        hardwareRingConfiguration: HardwareRingConfiguration.default.migratingLegacyTopIcon(),
+        batteryOnBatteryMarker: .percentage,
+        batteryChargingMarker: .bolt,
+        batteryConnectedMarker: .plug,
+        batteryNoBatteryMarker: .plug,
+        batterySplitGapProgress: false,
+        usesBatteryStatusColors: true,
+        // `SettingsStore.defaultBatteryCriticalThreshold` (20) and
+        // `BatteryIconOptions.defaultFullThreshold` (100); the store's statics
+        // are main-actor isolated, so the literals are repeated here and pinned
+        // by `IconLayerFieldsTests.testSnapshotMatchesFreshStore`.
+        batteryCriticalThreshold: 20,
+        batteryFullThreshold: 100,
+        batteryStatusColors: BatteryStatusColors(),
+        monochromeChargingRing: nil,
+        connectionCenterSource: .network,
+        showsWiFiIconForEthernet: false,
+        showsWiFiIconForHotspot: false,
+        showsWiFiIconForTemporaryConnection: false,
+        showsWiFiIconForInternetSharing: false,
+        prioritizesNetworkErrors: true,
+        bluetoothAudioIconChoice: .automatic,
+        inputSourceMarkerStyle: .systemIcon,
+        bottomIndicatorSource: .volume,
+        bottomIndicatorMetric: .cpuUsage,
+        wifiBottomIndicatorStyle: .dots,
+        batteryBottomIndicatorStyle: .dots,
+        metricBottomIndicatorStyle: .arc,
+        volumeDisplayStyle: .dots,
+        bluetoothVolumeColor: .automatic
+    )
+
+    /// Clamps the only free-form numbers in this value type: the two battery
+    /// thresholds are percentages. Deliberately does no business reasoning —
+    /// combos such as "critical above full" are the editor's and renderer's
+    /// concern, not the stored shape's.
+    func validated() -> Self {
+        var copy = self
+        copy.batteryCriticalThreshold = Self.clampedPercentage(batteryCriticalThreshold)
+        copy.batteryFullThreshold = Self.clampedPercentage(batteryFullThreshold)
+        return copy
+    }
+
+    private static func clampedPercentage(_ value: Double) -> Double {
+        guard value.isFinite else { return 0 }
+        return min(100, max(0, value))
+    }
+}
+
+extension IconLayerFields {
+    /// Snapshots the main icon's current configuration. `SettingsStore` is main
+    /// actor isolated, so this read is too; a ring instance's own fields are a
+    /// plain value type and stay nonisolated.
+    @MainActor
+    init(settings store: SettingsStore) {
+        self.init(
+            outerRingContent: store.outerRingContent,
+            airPodsRingUsesDualRing: store.airPodsRingUsesDualRing,
+            showsAirPodsTopSymbolInRing: store.showsAirPodsTopSymbolInRing,
+            airPodsRingFallback: store.airPodsRingFallback,
+            airPodsLeftArcColor: store.airPodsLeftArcColor,
+            airPodsRightArcColor: store.airPodsRightArcColor,
+            airPodsSingleArcColor: store.airPodsSingleArcColor,
+            hardwareRingConfiguration: store.hardwareRingConfiguration,
+            batteryOnBatteryMarker: store.batteryOnBatteryMarker,
+            batteryChargingMarker: store.batteryChargingMarker,
+            batteryConnectedMarker: store.batteryConnectedMarker,
+            batteryNoBatteryMarker: store.batteryNoBatteryMarker,
+            batterySplitGapProgress: store.batterySplitGapProgress,
+            usesBatteryStatusColors: store.usesBatteryStatusColors,
+            batteryCriticalThreshold: store.batteryCriticalThreshold,
+            batteryFullThreshold: store.batteryFullThreshold,
+            batteryStatusColors: store.batteryStatusColors,
+            monochromeChargingRing: store.monochromeChargingRing,
+            connectionCenterSource: store.connectionCenterSource,
+            showsWiFiIconForEthernet: store.showsWiFiIconForEthernet,
+            showsWiFiIconForHotspot: store.showsWiFiIconForHotspot,
+            showsWiFiIconForTemporaryConnection: store.showsWiFiIconForTemporaryConnection,
+            showsWiFiIconForInternetSharing: store.showsWiFiIconForInternetSharing,
+            prioritizesNetworkErrors: store.prioritizesNetworkErrors,
+            bluetoothAudioIconChoice: store.bluetoothAudioIconChoice,
+            inputSourceMarkerStyle: store.inputSourceMarkerStyle,
+            bottomIndicatorSource: store.bottomIndicatorSource,
+            bottomIndicatorMetric: store.bottomIndicatorMetric,
+            wifiBottomIndicatorStyle: store.wifiBottomIndicatorStyle,
+            batteryBottomIndicatorStyle: store.batteryBottomIndicatorStyle,
+            metricBottomIndicatorStyle: store.metricBottomIndicatorStyle,
+            volumeDisplayStyle: store.volumeDisplayStyle,
+            bluetoothVolumeColor: store.bluetoothVolumeColor
+        )
+    }
+}
+
+// MARK: - Codable support
+
+// The layer fields include value types that predate this payload and are not
+// codable on their own: the flat settings store persists them as raw strings or
+// through a settings-shaped wrapper. The instance blob reuses those exact
+// textual shapes so a stored ring stays hand-parseable and reads the same way as
+// the global preference it came from.
+
+extension OuterRingContent: Codable {}
+
+extension ConnectionCenterSource: Codable {}
+
+extension BluetoothAudioIconChoice: Codable {}
+
+extension BottomIndicatorMetric: Codable {}
+
+extension BluetoothIconColorSelection: Codable {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self.init(storageValue: try container.decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(storageValue)
+    }
+}
+
+extension BluetoothVolumeColorSelection: Codable {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self.init(storageValue: try container.decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(storageValue)
+    }
+}
+
+extension BatteryStatusColors: Codable {
+    init(from decoder: Decoder) throws {
+        self = try BatteryStatusColorsConfiguration(from: decoder).colors
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try BatteryStatusColorsConfiguration(self).encode(to: encoder)
+    }
+}
