@@ -413,7 +413,10 @@ final class HardwareSampler: @unchecked Sendable {
                     availability: value != nil ? .measured : .temporarilyUnavailable,
                     sensorLabel: id == .cpuTemperature ? sensors?.cpuTemperatureLabel
                         : (id == .gpuTemperature ? (sensors?.gpuTemperatureLabel ?? "GPU area") : "Battery"),
-                    metadata: HardwareMetricMetadata(sourceCount: id == .cpuTemperature ? sensors?.cpuTemperatureCount : nil))
+                    metadata: HardwareMetricMetadata(
+                        sourceCount: id == .cpuTemperature ? sensors?.cpuTemperatureCount : nil,
+                        hottest: id == .cpuTemperature ? sensors?.hottestCPUTemperature
+                            : (id == .gpuTemperature ? sensors?.hottestGPUTemperature : nil)))
             case .fanRPM:
                 // Fill requested slots even when FNum or a fan read failed.
                 snapshot.samples[id] = HardwareMetricSample(

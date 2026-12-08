@@ -84,14 +84,18 @@ struct HardwareMetricMetadata: Equatable, Sendable {
     var minimum: Double?
     /// Number of sensor readings averaged into a temperature sample.
     var sourceCount: Int?
+    /// Hottest valid group representative, for the detail-page companion row.
+    var hottest: Double?
     /// `true` for a machine with no fan sensor at all; distinguishes "no fan"
     /// from "fan temporarily unreadable".
     var isFanless: Bool
 
-    init(maximum: Double? = nil, minimum: Double? = nil, sourceCount: Int? = nil, isFanless: Bool = false) {
+    init(maximum: Double? = nil, minimum: Double? = nil, sourceCount: Int? = nil,
+         hottest: Double? = nil, isFanless: Bool = false) {
         self.maximum = maximum
         self.minimum = minimum
         self.sourceCount = sourceCount
+        self.hottest = hottest
         self.isFanless = isFanless
     }
 }

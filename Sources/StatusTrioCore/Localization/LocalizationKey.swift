@@ -328,6 +328,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareMonitorRingCenterFrequency = "hardware.monitor.ringCenter.frequency"
     case hardwareMonitorTemperature = "hardware.monitor.temperature"
     case hardwareMonitorGPUTemperature = "hardware.monitor.gpuTemperature"
+    case hardwareMonitorHottestCPU = "hardware.monitor.hottestCPU"
+    case hardwareMonitorHottestGPU = "hardware.monitor.hottestGPU"
     case hardwareMonitorBatteryTemperature = "hardware.monitor.batteryTemperature"
     case hardwareMonitorBattery = "hardware.monitor.battery"
     case hardwareMonitorFan = "hardware.monitor.fan"

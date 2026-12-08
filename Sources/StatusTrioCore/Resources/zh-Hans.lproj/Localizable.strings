@@ -1225,6 +1225,8 @@
 "hardware.monitor.gpu" = "GPU 占用";
 "hardware.monitor.temperature" = "CPU 温度";
 "hardware.monitor.gpuTemperature" = "GPU 温度";
+"hardware.monitor.hottestCPU" = "CPU 最高温度";
+"hardware.monitor.hottestGPU" = "GPU 最高温度";
 "hardware.monitor.fan" = "风扇";
 "hardware.monitor.collecting" = "正在采集";
 "hardware.monitor.unsupported" = "不支持";

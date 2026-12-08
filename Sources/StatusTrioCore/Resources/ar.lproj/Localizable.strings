@@ -1225,6 +1225,8 @@
 "hardware.monitor.gpu" = "استخدام GPU";
 "hardware.monitor.temperature" = "حرارة CPU";
 "hardware.monitor.gpuTemperature" = "حرارة GPU";
+"hardware.monitor.hottestCPU" = "أعلى حرارة CPU";
+"hardware.monitor.hottestGPU" = "أعلى حرارة GPU";
 "hardware.monitor.fan" = "المروحة";
 "hardware.monitor.collecting" = "جارٍ الجمع";
 "hardware.monitor.unsupported" = "غير مدعوم";

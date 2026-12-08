@@ -1225,6 +1225,8 @@
 "hardware.monitor.gpu" = "Uso GPU";
 "hardware.monitor.temperature" = "Temp. CPU";
 "hardware.monitor.gpuTemperature" = "Temp. GPU";
+"hardware.monitor.hottestCPU" = "CPU più calda";
+"hardware.monitor.hottestGPU" = "GPU più calda";
 "hardware.monitor.fan" = "Vent.";
 "hardware.monitor.collecting" = "Raccolta in corso";
 "hardware.monitor.unsupported" = "Non supportato";

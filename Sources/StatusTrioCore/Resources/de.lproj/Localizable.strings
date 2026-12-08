@@ -1225,6 +1225,8 @@
 "hardware.monitor.gpu" = "GPU-Auslastung";
 "hardware.monitor.temperature" = "CPU-Temp.";
 "hardware.monitor.gpuTemperature" = "GPU-Temp.";
+"hardware.monitor.hottestCPU" = "CPU-Höchsttemperatur";
+"hardware.monitor.hottestGPU" = "GPU-Höchsttemperatur";
 "hardware.monitor.fan" = "Lüfter";
 "hardware.monitor.collecting" = "Wird erfasst";
 "hardware.monitor.unsupported" = "Nicht unterstützt";

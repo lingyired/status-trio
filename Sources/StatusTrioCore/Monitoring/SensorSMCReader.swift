@@ -18,6 +18,10 @@ struct SensorReading: Equatable, Sendable {
     var cpuTemperature: Double?
     var cpuTemperatureSource: CPUTemperatureSource?
     var gpuTemperature: Double?
+    /// Hottest valid group representative for CPU/GPU. The average stays the
+    /// primary metric; this is the detail-page "Hottest" companion.
+    var hottestCPUTemperature: Double? = nil
+    var hottestGPUTemperature: Double? = nil
     /// Battery pack temperature (°C) from the TB*T keys, when present.
     var batteryTemperature: Double? = nil
     var fans: [FanReading]
@@ -219,6 +223,8 @@ struct SensorSMCReader: Sendable {
         }
         return SensorReading(cpuTemperature: average(cpuValues), cpuTemperatureSource: source,
                              gpuTemperature: average(gpuValues),
+                             hottestCPUTemperature: cpuValues.max(),
+                             hottestGPUTemperature: gpuValues.max(),
                              batteryTemperature: average(batteryValues), fans: fans,
                              fanCount: fanCount, sampledAt: date)
     }

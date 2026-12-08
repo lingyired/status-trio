@@ -97,13 +97,15 @@ final class HardwareReaderTests: XCTestCase {
         var keys: [String] = []
         let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M3 Max"), includeTemperature: true, includeGPUTemperature: true, includeFans: true, at: start) { key in
             keys.append(key)
-            return ["Te05": 60, "Tp04": 80, "Tg0C": 90, "Tg0D": 100, "FNum": 2,
+            return ["Te05": 60, "Tf04": 80, "Tf14": 100, "FNum": 2,
                     "F0Ac": 3_000, "F0Mn": 1_000, "F0Mx": 5_349,
                     "F1Ac": 3_500, "F1Mn": 1_000, "F1Mx": 6_000][key]
         }
         XCTAssertEqual(reading.cpuTemperature, 70)
         XCTAssertEqual(reading.cpuTemperatureSource, .average(2))
+        XCTAssertEqual(reading.hottestCPUTemperature, 80)
         XCTAssertEqual(reading.gpuTemperature, 100)
+        XCTAssertEqual(reading.hottestGPUTemperature, 100)
         XCTAssertEqual(reading.fanCount, 2)
         XCTAssertEqual(reading.fans.map(\.rpm), [3_000, 3_500])
         XCTAssertEqual(reading.fans.map(\.maxRPM), [5_349, 6_000])
@@ -244,10 +246,8 @@ final class HardwareReaderTests: XCTestCase {
         }
         XCTAssertEqual(reading.cpuTemperature, 60)
         XCTAssertNil(reading.gpuTemperature)
-        XCTAssertEqual(keys.count, 42, "two E triplets + twelve P triplets are probed")
-        XCTAssertTrue(keys.contains("Tp06"), "P-core triplet probes are CPU keys")
-        XCTAssertTrue(keys.contains("Te06"), "E-core triplet probes are CPU keys")
-        XCTAssertFalse(keys.contains("Tf04"), "Tf* fabric blocks are not CPU cores")
+        XCTAssertEqual(keys.count, 16, "only the 16 Fabric/Based CPU sensors are probed")
+        XCTAssertTrue(keys.contains("Tf04"), "Fabric table is the default")
         XCTAssertFalse(keys.contains("Tf14"))
         XCTAssertFalse(keys.contains("Tf18"))
     }
@@ -256,11 +256,11 @@ final class HardwareReaderTests: XCTestCase {
         var keys: [String] = []
         let reading = SensorSMCReader.read(platform: .appleSilicon("Apple M3 Max"), includeTemperature: false, includeGPUTemperature: true, includeFans: false, at: start) { key in
             keys.append(key)
-            return key == "Tg04" ? 55 : nil
+            return key == "Tf14" ? 55 : nil
         }
         XCTAssertNil(reading.cpuTemperature)
         XCTAssertEqual(reading.gpuTemperature, 55)
-        XCTAssertEqual(keys.count, 42, "21 Tg* pairs are probed as 42 keys")
+        XCTAssertEqual(keys.count, 8, "eight Tf* GPU keys are probed")
         XCTAssertFalse(keys.contains("Te05"))
         XCTAssertFalse(keys.contains("Tf04"))
         XCTAssertFalse(keys.contains("FNum"))
@@ -390,7 +390,7 @@ final class HardwareReaderTests: XCTestCase {
             if tg.contains(key) { return 44.1 }
             return nil
         }
-        XCTAssertEqual(first.count, 66, "first tick probes 54 CPU + 12 GPU candidates")
+        XCTAssertEqual(first.count, 28, "first tick probes 16 CPU + 12 GPU candidates")
         XCTAssertEqual(second.count, 13, "later ticks read only Te05 + 12 readable Tg keys")
         XCTAssertFalse(second.contains("Tf14"))
     }

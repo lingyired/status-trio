@@ -5,7 +5,7 @@
 > 主要依据：iSMC `src/temp.txt`；旁证：smctemp、Fanny、mectrics、本机 Mac15,9 空载/满载。
 > 置信度：**高** = 多项目一致或本机实测；**中** = iSMC 单家详细 dump；**待验证** = 需要对应真机。
 >
-> **状态（2026-12-08 最终）**：M3 Pro/Max/Ultra CPU、M3 Base CPU、M3 Pro/Max/Ultra GPU、M3 Base GPU pair 归约（max）已修；M2 / M4 Base/Pro/Max 按 iSMC 修复（candidate）；M5/M6/Intel 保留 #358 / 1.10.3 已验证的覆盖表；组级 40.0 过滤保留。
+> **状态（2026-12-08 最终）**：M3 默认改为 **Fabric/Stats 兼容口径**（CPU `Tf*`、GPU `Tf*`，M3 Base GPU 保留六对 `Tg*`）；iSMC 核心布局保留在文档里但不默认启用。M2 / M4 Base/Pro/Max 按 iSMC（candidate）；M5/M6/Intel 保留 #358 / 1.10.3 覆盖表；组级 40.0 过滤保留；CPU/GPU 详情页新增 Hottest。
 
 ## 0. 总表
 
@@ -14,8 +14,8 @@
 | M1 / Pro / Max / Ultra | 可用（probe B），可选升级 | 单键，可升级成对 | 低 |
 | M2 Base | **已修**（iSMC E 聚合 + 4 P 组） | **已修**（3 对） | 中 |
 | M2 Pro / Max / Ultra | **已修**（E 聚合 + 8 P 组） | **已修**（5/8 对） | 中 |
-| M3 Base | **已修**（iSMC Tp/Te；待真机复核） | 已对（pair 改 max） | — |
-| M3 Pro / Max / Ultra | **已修**（iSMC 三元组） | **已修**（`Tg*` 成对；待 GPU 负载复核） | — |
+| M3 Base | 默认 Fabric/Stats 表 | 已对（pair max） | — |
+| M3 Pro / Max / Ultra | 默认 Fabric/Stats 表 | 默认 Fabric/Stats 表（`Tg*` 仅 fallback） | — |
 | M4 Base / Pro / Max | **已修**（iSMC 分 SKU；Pro/Max 合并双 bank） | **已修**（Base 9 对；Pro 22 组；Max 33 组） | 中 |
 | M5 Base / Pro / Max | 保持 #358 表（已验证） | 保持 #358 表 | — |
 | M6 | 保持 #358 表（已验证） | 保持 #358 表 | — |

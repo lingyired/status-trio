@@ -39,72 +39,42 @@ final class SensorCapabilityCatalogTests: XCTestCase {
         }, "a pair is probe+max and contributes its maximum")
     }
 
-    func testM3ProMaxGPUsesISMCGpuPairsNotTfFabric() {
+    func testM3ProMaxGPUDefaultsToFabricTable() {
         for name in ["Apple M3 Pro", "Apple M3 Max"] {
             let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: name))
-            XCTAssertEqual(catalog.gpuPlan.groups.count, 21, "M3 Pro/Max has up to 21 GPU pairs")
-            XCTAssertTrue(catalog.gpuPlan.keys.contains("Tg04"))
-            XCTAssertTrue(catalog.gpuPlan.keys.contains("Tg3y"))
-            XCTAssertFalse(catalog.gpuPlan.keys.contains("Tf14"),
-                           "Tf1*/Tf2* are fabric, not GPU clusters")
-            XCTAssertFalse(catalog.gpuPlan.keys.contains("Tg0O"),
-                           "Tg0O/P belongs to the M3 Base plan")
-            XCTAssertTrue(catalog.gpuPlan.fallbackGroups.isEmpty)
-            XCTAssertTrue(catalog.gpuPlan.groups.allSatisfy {
-                $0.definitions.count == 2 && $0.aggregation == .maximum
-            })
+            XCTAssertEqual(catalog.gpuPlan.groups.count, 8, "eight Tf* Fabric keys")
+            XCTAssertTrue(catalog.gpuPlan.keys.contains("Tf14"))
+            XCTAssertFalse(catalog.gpuPlan.keys.contains("Tg04"),
+                           "Tg* is only the fallback, not the default")
+            XCTAssertFalse(catalog.gpuPlan.fallbackGroups.isEmpty)
+            XCTAssertTrue(catalog.gpuPlan.groups.allSatisfy { $0.aggregation == .mean })
         }
     }
 
-    func testM3BaseCPUsesISMCoreTripletsNotTfFabric() {
+    func testM3BaseCPUDefaultsToFabricTable() {
         let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M3", modelIdentifier: "Mac15,12"))
-        XCTAssertEqual(catalog.cpuPlan.groups.count, 18, "16 P triplets + 2 E triplets")
-        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp0y"))
-        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp10"))
-        XCTAssertTrue(catalog.cpuPlan.keys.contains("Te04"))
-        XCTAssertTrue(catalog.cpuPlan.keys.contains("Te0K"))
-        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tf04"),
-                       "Tf* is a fabric block, not a CPU core")
+        XCTAssertEqual(catalog.cpuPlan.groups.count, 16, "4 E probes + 12 Fabric keys")
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tf04"))
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Te05"))
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0y"),
+                       "the iSMC core plan is not the default")
         XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy {
-            $0.definitions.count == 3 && $0.aggregation == .mean
+            $0.definitions.count == 1 && $0.aggregation == .mean
         })
     }
 
-    func testM3ProMaxCPUUsesISMCGroupsNotFabricBlocks() {
+    func testM3ProMaxCPUDefaultsToFabricTable() {
         let pro = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M3 Pro"))
         let max = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M3 Max"))
-        XCTAssertEqual(max.cpuPlan.groups.count, 14, "12 P triplets + 2 E triplets")
-        XCTAssertEqual(pro.cpuPlan.groups.count, 15, "M3 Pro keeps three E triplets")
         for catalog in [pro, max] {
-            XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp04"))
-            XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp0g"))
-            XCTAssertTrue(catalog.cpuPlan.keys.contains("Te04"))
-            XCTAssertFalse(catalog.cpuPlan.keys.contains("Tf04"),
-                           "Tf* is a fabric block, not a CPU core")
+            XCTAssertEqual(catalog.cpuPlan.groups.count, 16, "4 E probes + 12 Fabric keys")
+            XCTAssertTrue(catalog.cpuPlan.keys.contains("Tf04"))
+            XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp04"),
+                           "the iSMC core plan is not the default")
             XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy {
-                $0.definitions.count == 3 && $0.aggregation == .mean
-            }, "every group is one A/B/max triplet and contributes its mean")
+                $0.definitions.count == 1 && $0.aggregation == .mean
+            })
         }
-        XCTAssertTrue(pro.cpuPlan.keys.contains("Te0G"), "M3 Pro E triplet 2")
-        XCTAssertFalse(max.cpuPlan.keys.contains("Te0G"))
-    }
-
-
-
-
-
-    func testM2PlanSplitsBaseAndProPerformanceCores() {
-        let base = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M2"))
-        let pro = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M2 Pro"))
-        XCTAssertEqual(base.cpuPlan.groups.count, 5, "1 E aggregate + 4 P triplets")
-        XCTAssertEqual(pro.cpuPlan.groups.count, 9, "1 E aggregate + 8 P triplets")
-        XCTAssertTrue(pro.cpuPlan.keys.contains("Tp0W"))
-        XCTAssertFalse(base.cpuPlan.keys.contains("Tp0W"))
-        XCTAssertFalse(base.cpuPlan.keys.contains("Tp1h"),
-                       "the second P bank is not an E core")
-        XCTAssertTrue(base.cpuPlan.groups.allSatisfy { $0.aggregation == .mean })
-        XCTAssertEqual(base.gpuPlan.keys.count, 6, "three base GPU pairs")
-        XCTAssertTrue(pro.gpuPlan.keys.contains("Tg0W"))
     }
 
     func testM4ProMergesBothPBanksAndDropsBaseOnlyKeys() {

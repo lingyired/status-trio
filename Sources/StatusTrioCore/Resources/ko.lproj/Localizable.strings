@@ -1224,6 +1224,8 @@
 "hardware.monitor.gpu" = "GPU 사용량";
 "hardware.monitor.temperature" = "CPU 온도";
 "hardware.monitor.gpuTemperature" = "GPU 온도";
+"hardware.monitor.hottestCPU" = "CPU 최고 온도";
+"hardware.monitor.hottestGPU" = "GPU 최고 온도";
 "hardware.monitor.fan" = "팬";
 "hardware.monitor.collecting" = "수집 중";
 "hardware.monitor.unsupported" = "지원하지 않음";

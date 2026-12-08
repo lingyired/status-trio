@@ -109,20 +109,16 @@ iSMC 的注释里有逐型号的 dump 和负载对比，这也是这次能把 M3
 
 ## 6. 本次已改
 
-- `SensorCapabilityCatalog.m3ProMax`：CPU 改为 iSMC 的 E 三元组 + 12 个 P 三元组，CPU 每组取 `.mean`（不取 hottest，避免平均值被 max 探针抬高），不再平均 `Tf*` Fabric Block。
-- M3 Pro 用 3 个 E 三元组，M3 Max/Ultra 用 2 个；CPU 平均值用组内 mean，GPU pair 仍取 max。
-- `m3ProMax` GPU：从 `Tf1*/Tf2*` Fabric 改为 iSMC 的 21 对 `Tg*`（同 GPU 编号成对），每组取 `.maximum`；`Tf*` 不再探测。
-- `m3Base` CPU：从 Stats 的 4 E 探针 + 12 `Tf*` 改为 iSMC 的 2 个 E 三元组 + 16 个 P 三元组，每组取 `.maximum`。
-- `m3Base` GPU：六对 `Tg*` 从 `.mean` 改为 `.maximum`（pair = probe+max）。
-- 组级 40.0 处理（所有 SKU）：同组有真实值时丢 40.0，整组都是 40.0 时保留（iSMC `keepReading` 语义）。
-- M2 / M4 按 iSMC 分 SKU 表实现（candidate）；M5 / M6 / Intel 保留 #358 / 1.10.3 的已验证覆盖表。
-- 新增/更新测试：M3 Pro/Max 计划结构、M3 Base CPU 结构、21 对 GPU 的 max 归约、M3 Air 回放/第二拍计数、占位值过滤在每组三元组上仍生效。
-- 本机 Mac15,9 空载/满载对照：`Tf*` +5–8 °C，`Tp*` +12–20 °C，确认新表跟随 P 核负载；M3 Max 上 21 对 `Tg*` 可读。
+- M3 默认改为 **Fabric/Stats 兼容口径**：CPU 用 4 个 E 探针 + 12 个 `Tf*`，GPU 用 8 个 `Tf*`；M3 Base GPU 保留六对 `Tg*`。iSMC 的核心布局（`Tp/Te` + `Tg*`）保留在文档中，不默认启用。
+- M2 / M4 按 iSMC 分 SKU 表实现（candidate）；M4 Pro/Max 合并双 bank，停核 40.0 由组级规则丢弃。
+- 组级 40.0 处理（所有 SKU）：同组有真实值时丢 40.0，整组都是 40.0 时保留。
+- CPU/GPU 详情页新增 Hottest 行，取同一组样本的最大值。
+- M5 / M6 / Intel 保留 #358 / 1.10.3 已验证的覆盖表。
 
 ## 7. 待改（需要真机 dump 或决策）
 
 1. **M2 Base / Pro / Max**：已按 iSMC 拆表（E 聚合 + P 三元组，GPU 成对）；仍是 `candidate`，需要目标机型 dump 复核。
-2. **M3 Base**：已换 16 个 P 三元组 + 2 个 E 三元组；仍需要 Mac15,12/13 的负载 dump 确认 Key 可读性。
+2. **M3**：默认已回到 Fabric/Stats 口径；iSMC 的核心布局（M3 Base 16 P 三元组、M3 Pro/Max 12 P 三元组、`Tg*` 成对）保留在文档中，未默认启用。
 3. **M4 Base / Pro / Max**：已按 iSMC 拆表；Pro/Max 合并双 bank，Base 8 个 P 三元组；仍是 `candidate`，需要对应真机验收。
 4. **M5 / M6 / Intel**：保留 #358 已验证覆盖表；M5/M6 是核心 Key，不是 Fabric，暂不改成未发布的 iSMC 布局。
 5. **40 °C 哨兵与 die 回退**：组级规则已做（同组有真实值丢 40，整组 40 保留 40）；Fanny 的 `TCMb/TCMz` die 回退仍未做，需要先在 M3 Max/M4 Pro 上验证。
