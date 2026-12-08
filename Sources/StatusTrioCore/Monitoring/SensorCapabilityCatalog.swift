@@ -407,7 +407,7 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
         let cpuGroups = (efficiency + performance).enumerated().map { index, keys in
             group("m2-\(index)", .cpuCore, keys: keys, evidence: .candidate,
                   reference: "iSMC M2 triplet; E is a cluster aggregate, P bank 2 intentionally omitted",
-                  aggregation: .maximum)
+                  aggregation: .mean)
         }
         let baseGPU = [["Tg0e", "Tg0f"], ["Tg0m", "Tg0n"], ["Tg0q", "Tg0r"]]
         let proGPU = [["Tg0e", "Tg0f"], ["Tg0W", "Tg0X"], ["Tg0i", "Tg0j"],
@@ -468,7 +468,7 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
         let cpuGroups = (efficiencyTriplets + performanceTriplets).enumerated().map { index, keys in
             group("m3-base-\(index)", .cpuCore, keys: keys, evidence: .candidate,
                   reference: "iSMC M3 Base (Mac15,13 dump): E triplets + 16 P triplets; target SKU not loaded-tested here",
-                  aggregation: .maximum)
+                  aggregation: .mean)
         }
         return SensorCapabilityCatalog(
             identity: identity,
@@ -501,7 +501,7 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
         let cpuGroups = (efficiencyTriplets + performanceTriplets).enumerated().map { index, keys in
             group("m3-pm-\(index)", .cpuCore, keys: keys, evidence: .communityMapped,
                   reference: "iSMC M3 Pro/Max triplet (probe A/B/max); Mac15,9 idle+load measurement",
-                  aggregation: .maximum)
+                  aggregation: .mean)
         }
         // iSMC's M3 GPU clusters are Tg* pairs; Tf1*/Tf2* are Fabric blocks that
         // also react to CPU load. Mac15,9 validated the Tg pairs as readable.
@@ -588,12 +588,12 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
         ]
         let cpuGroups = (efficiencyTriplets.enumerated().map { index, keys in
             group("e-\(index)", .cpuCore, keys: keys, evidence: .communityMapped,
-                  reference: "iSMC M4 Pro E-core triplet; max per group",
-                  aggregation: .maximum)
+                  reference: "iSMC M4 Pro E-core triplet; mean per group",
+                  aggregation: .mean)
         } + performancePairs.map { id, keys in
             group(id, .cpuCore, keys: keys, evidence: .communityMapped,
                   reference: "iSMC M4 Pro core: bank A + bank B triplet; 40.0 parked bank is dropped",
-                  aggregation: .maximum)
+                  aggregation: .mean)
         })
         // iSMC numbers these as separate GPU groups (GPU 3–8, 11–26), not as
         // probe+max pairs. Keep one group per key until a dump proves a pair.
@@ -627,8 +627,8 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
         ]
         let cpuGroups = (efficiency + performance).enumerated().map { index, keys in
             group("m4-base-\(index)", .cpuCore, keys: keys, evidence: .candidate,
-                  reference: "iSMC M4 base report (Mac16,12/10); triplet max",
-                  aggregation: .maximum)
+                  reference: "iSMC M4 base report (Mac16,12/10); triplet mean",
+                  aggregation: .mean)
         }
         let gpuPairs = [["Tg0C", "Tg0D"], ["Tg0G", "Tg0H"], ["Tg0K", "Tg0L"],
                         ["Tg0O", "Tg0P"], ["Tg0U", "Tg0V"], ["Tg0X", "Tg0Y"],
@@ -669,12 +669,12 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
         ]
         let cpuGroups = (efficiency.enumerated().map { index, keys in
             group("m4-max-e-\(index)", .cpuCore, keys: keys, evidence: .candidate,
-                  reference: "iSMC M4 Max E triplet; max per group",
-                  aggregation: .maximum)
+                  reference: "iSMC M4 Max E triplet; mean per group",
+                  aggregation: .mean)
         } + performance.enumerated().map { index, keys in
             group("m4-max-p-\(index)", .cpuCore, keys: keys, evidence: .candidate,
                   reference: "iSMC M4 Max bank A+B triplet; parked 40.0 dropped per group",
-                  aggregation: .maximum)
+                  aggregation: .mean)
         })
         let gpuSingles = ["Tg04", "Tg05", "Tg0K", "Tg0L", "Tg0R", "Tg0S",
                           "Tg0X", "Tg0Y", "Tg0d", "Tg0e", "Tg0j", "Tg0k",

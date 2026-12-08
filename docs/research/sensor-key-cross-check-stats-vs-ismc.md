@@ -109,8 +109,8 @@ iSMC 的注释里有逐型号的 dump 和负载对比，这也是这次能把 M3
 
 ## 6. 本次已改
 
-- `SensorCapabilityCatalog.m3ProMax`：CPU 改为 iSMC 的 E 三元组 + 12 个 P 三元组，每组取 `.maximum`（等价于 iSMC 的 “max” Key），不再平均 `Tf*` Fabric Block。
-- M3 Pro 用 3 个 E 三元组，M3 Max/Ultra 用 2 个。
+- `SensorCapabilityCatalog.m3ProMax`：CPU 改为 iSMC 的 E 三元组 + 12 个 P 三元组，CPU 每组取 `.mean`（不取 hottest，避免平均值被 max 探针抬高），不再平均 `Tf*` Fabric Block。
+- M3 Pro 用 3 个 E 三元组，M3 Max/Ultra 用 2 个；CPU 平均值用组内 mean，GPU pair 仍取 max。
 - `m3ProMax` GPU：从 `Tf1*/Tf2*` Fabric 改为 iSMC 的 21 对 `Tg*`（同 GPU 编号成对），每组取 `.maximum`；`Tf*` 不再探测。
 - `m3Base` CPU：从 Stats 的 4 E 探针 + 12 `Tf*` 改为 iSMC 的 2 个 E 三元组 + 16 个 P 三元组，每组取 `.maximum`。
 - `m3Base` GPU：六对 `Tg*` 从 `.mean` 改为 `.maximum`（pair = probe+max）。

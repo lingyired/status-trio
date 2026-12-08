@@ -220,7 +220,7 @@ final class HardwareReaderTests: XCTestCase {
             default: return nil
             }
         }
-        XCTAssertEqual(reading.cpuTemperature, 62)
+        XCTAssertEqual(reading.cpuTemperature, 61)
         XCTAssertEqual(reading.cpuTemperatureSource, .single)
     }
 

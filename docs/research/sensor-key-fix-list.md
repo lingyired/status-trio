@@ -1,7 +1,7 @@
 # 温度 Key 待修清单（按型号）
 
 > 基线：worktree `dsh-ed57ef3d-9220`，`37b03f23`。
-> 记号：`A/B/C` 是一个三元组（probe A、probe B、max），组内取 `max`；`A/B` 是一对（probe、max），组内取 `max`。
+> 记号：`A/B/C` 是 CPU 三元组，组内取 `mean`（平均，不是 hottest）；`A/B` 是 GPU 成对，组内取 `max`（probe+max）。
 > 主要依据：iSMC `src/temp.txt`；旁证：smctemp、Fanny、mectrics、本机 Mac15,9 空载/满载。
 > 置信度：**高** = 多项目一致或本机实测；**中** = iSMC 单家详细 dump；**待验证** = 需要对应真机。
 >
@@ -32,7 +32,7 @@ Tf04, Tf09, Tf0A, Tf0B, Tf0D, Tf0E,
 Tf44, Tf49, Tf4A, Tf4B, Tf4D, Tf4E
 ```
 
-新表（iSMC，每组取 max）：
+新表（iSMC，CPU 每组取 mean）：
 
 ```text
 E（Max/Ultra）: Te04/05/06, Te0K/0L/0M

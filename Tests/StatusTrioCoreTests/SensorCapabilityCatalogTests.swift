@@ -66,7 +66,7 @@ final class SensorCapabilityCatalogTests: XCTestCase {
         XCTAssertFalse(catalog.cpuPlan.keys.contains("Tf04"),
                        "Tf* is a fabric block, not a CPU core")
         XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy {
-            $0.definitions.count == 3 && $0.aggregation == .maximum
+            $0.definitions.count == 3 && $0.aggregation == .mean
         })
     }
 
@@ -82,8 +82,8 @@ final class SensorCapabilityCatalogTests: XCTestCase {
             XCTAssertFalse(catalog.cpuPlan.keys.contains("Tf04"),
                            "Tf* is a fabric block, not a CPU core")
             XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy {
-                $0.definitions.count == 3 && $0.aggregation == .maximum
-            }, "every group is one A/B/max triplet and contributes its maximum")
+                $0.definitions.count == 3 && $0.aggregation == .mean
+            }, "every group is one A/B/max triplet and contributes its mean")
         }
         XCTAssertTrue(pro.cpuPlan.keys.contains("Te0G"), "M3 Pro E triplet 2")
         XCTAssertFalse(max.cpuPlan.keys.contains("Te0G"))
@@ -102,7 +102,7 @@ final class SensorCapabilityCatalogTests: XCTestCase {
         XCTAssertFalse(base.cpuPlan.keys.contains("Tp0W"))
         XCTAssertFalse(base.cpuPlan.keys.contains("Tp1h"),
                        "the second P bank is not an E core")
-        XCTAssertTrue(base.cpuPlan.groups.allSatisfy { $0.aggregation == .maximum })
+        XCTAssertTrue(base.cpuPlan.groups.allSatisfy { $0.aggregation == .mean })
         XCTAssertEqual(base.gpuPlan.keys.count, 6, "three base GPU pairs")
         XCTAssertTrue(pro.gpuPlan.keys.contains("Tg0W"))
     }
@@ -116,7 +116,7 @@ final class SensorCapabilityCatalogTests: XCTestCase {
         XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0V"))
         XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0e"))
         XCTAssertFalse(catalog.cpuPlan.keys.contains("Te09"))
-        XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy { $0.aggregation == .maximum })
+        XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy { $0.aggregation == .mean })
         XCTAssertEqual(catalog.gpuPlan.groups.count, 22)
         XCTAssertFalse(catalog.gpuPlan.keys.contains("Tf14"))
     }
