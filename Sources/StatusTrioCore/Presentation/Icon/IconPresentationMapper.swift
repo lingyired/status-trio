@@ -171,8 +171,20 @@ enum IconPresentationMapper {
             return .text(IconTextState(text: "--", color: .primary, scale: textScale))
         }
 
-        if connectionOptions.centerSource == .chargingStatus {
-            // The charging status replaces the middle glyph (#253): the level
+        // The numeric hardware centre is normally drawn by the hardware-monitor
+        // plugin, which owns the metric samples. This legacy projection has no
+        // hardware snapshot, so it keeps the slot's shape with the same "no
+        // reading" placeholder the plugin draws and never substitutes the network
+        // glyph for a reading it cannot produce.
+        if connectionOptions.centerSource == .hardwareMetric {
+            return .text(IconTextState(
+                text: "--",
+                color: .primary,
+                scale: connectionOptions.wifiScale
+            ))
+        }
+
+        if connectionOptions.centerSource == .chargingStatus {            // The charging status replaces the middle glyph (#253): the level
             // percentage while on battery, the bolt while charging, and the plug
             // whenever the machine is on power (including charged / held). A Mac
             // with no battery has no status to show, so it falls through to the

@@ -215,6 +215,11 @@ final class SettingsStore: ObservableObject {
     /// to `.network`, so a downgrade or corrupted default never changes the
     /// shipped icon behaviour.
     static let connectionCenterSourceDefaultsKey = "connectionCenterSource"
+    /// Which hardware-monitor metric the `.hardwareMetric` centre source draws.
+    /// Kept beside `connectionCenterSource` so the concrete metric can change
+    /// without touching the source enum, mirroring `bottomIndicatorMetric`.
+    static let defaultConnectionCenterMetric: HardwareMonitorMetric = .cpuUsage
+    static let connectionCenterMetricDefaultsKey = "connectionCenterMetric"
     /// Raw value of `InputSourceMarkerStyle`. Missing or unknown values decode
     /// to `.systemIcon`, so the Apple Pinyin 简/繁 marker stays opt-in and a
     /// downgrade never changes the shipped icon behaviour.
@@ -1250,6 +1255,24 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// The hardware-monitor reading the centre slot draws when
+    /// `connectionCenterSource` is `.hardwareMetric`. Turned into a sample by
+    /// the hardware-monitor plugin; changing it never rewrites the slot binding.
+    @Published var connectionCenterMetric: HardwareMonitorMetric = SettingsStore.defaultConnectionCenterMetric {
+        didSet {
+            // A temperature reading has no source while monitoring is off; keep
+            // the slot on the usage fallback instead of showing a permanent
+            // placeholder. Same rule as `bottomIndicatorMetric`.
+            let metric = hardwareTemperatureMonitoringEnabled
+                ? connectionCenterMetric
+                : connectionCenterMetric.withoutCPUGPUTemperature
+            if metric != connectionCenterMetric {
+                connectionCenterMetric = metric
+            }
+            defaults.set(metric.rawValue, forKey: Self.connectionCenterMetricDefaultsKey)
+        }
+    }
+
     /// How Apple's two Pinyin input sources draw their middle marker: the
     /// system image (default, pre-#297), 简/繁, or 中. See
     /// `InputSourceMarkerStyle`.
@@ -2244,6 +2267,10 @@ final class SettingsStore: ObservableObject {
         let metric = bottomIndicatorMetric.withoutCPUGPUTemperature
         if bottomIndicatorMetric != metric {
             bottomIndicatorMetric = metric
+        }
+        let centerMetric = connectionCenterMetric.withoutCPUGPUTemperature
+        if connectionCenterMetric != centerMetric {
+            connectionCenterMetric = centerMetric
         }
     }
 
@@ -3309,6 +3336,7 @@ final class SettingsStore: ObservableObject {
             showsWiFiIconForTemporaryConnection: showsWiFiIconForTemporaryConnection,
             showsWiFiIconForInternetSharing: showsWiFiIconForInternetSharing,
             centerSource: connectionCenterSource,
+            centerMetric: connectionCenterMetric,
             prioritizesNetworkErrors: prioritizesNetworkErrors,
             wifiScale: wifiSymbolScale
         )
@@ -3876,6 +3904,10 @@ final class SettingsStore: ObservableObject {
             source = .network
         }
         self.connectionCenterSource = source
+        self.connectionCenterMetric = defaults
+            .string(forKey: Self.connectionCenterMetricDefaultsKey)
+            .flatMap(HardwareMonitorMetric.init(rawValue:))
+            ?? Self.defaultConnectionCenterMetric
         let storedMarkerStyle = defaults.string(
             forKey: Self.inputSourceMarkerStyleDefaultsKey
         )

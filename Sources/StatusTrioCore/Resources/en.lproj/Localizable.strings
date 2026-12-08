@@ -75,6 +75,9 @@
 "settings.appIcon.middleIcon.power" = "Power (Watts)";
 "settings.appIcon.middleIcon.chargingStatus" = "Charging status";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Uses charging state instead of the percentage. The top arc's charging indicator turns off to avoid a duplicate.";
+"settings.appIcon.middleIcon.hardwareMetric" = "Hardware Metric";
+"settings.appIcon.middleIcon.metric" = "Metric";
+"settings.appIcon.middleIcon.metric.description" = "The number shown in the middle: CPU or GPU usage, memory, temperature, fan speed, network speed, volume, Wi-Fi signal or battery level.";
 "settings.appIcon.middleIcon.size" = "Middle Icon Size";
 "settings.appIcon.middleIcon.size.description" = "One size for every middle content: Wi-Fi, Bluetooth, input source, and numbers.";
 "settings.appIcon.middleIcon.networkWarnings" = "Show network problems instead";

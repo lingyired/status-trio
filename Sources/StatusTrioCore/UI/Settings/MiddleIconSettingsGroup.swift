@@ -37,6 +37,11 @@ struct MiddleIconSettingsGroup: View {
                 inputSourceMarkerRow
             }
 
+            if store.connectionCenterSource == .hardwareMetric {
+                SettingsDivider()
+                centerMetricPicker
+            }
+
             if store.connectionCenterSource != .network {
                 SettingsDivider()
                 SettingsToggleRow(
@@ -153,8 +158,42 @@ struct MiddleIconSettingsGroup: View {
         case .batteryPercentage: .settingsMiddleIconBatteryPercentage
         case .power: .settingsMiddleIconPower
         case .chargingStatus: .settingsMiddleIconChargingStatus
+        case .hardwareMetric: .settingsMiddleIconHardwareMetric
         }
         return localization.string(key)
+    }
+
+    /// The reading the slot draws when the source is `.hardwareMetric`.
+    ///
+    /// The groups mirror the ring's top-marker menu, including the readings
+    /// backed by the general status snapshot (volume, Wi-Fi signal, battery
+    /// level), so every numeric reading is reachable from this page.
+    private var centerMetricPicker: some View {
+        SettingsGroupedMenuRow(
+            symbol: store.connectionCenterMetric.systemImage,
+            tint: .purple,
+            title: localization.string(.settingsMiddleIconMetric),
+            subtitle: localization.string(.settingsMiddleIconMetricDescription),
+            selection: $store.connectionCenterMetric,
+            groups: centerMetricGroups,
+            label: { localization.string($0.titleKey) }
+        )
+        .accessibilityIdentifier("appIcon.centerMetric")
+    }
+
+    private var centerMetricGroups: [(title: String, options: [HardwareMonitorMetric])] {
+        let cpu: [HardwareMonitorMetric] = store.hardwareTemperatureMonitoringEnabled
+            ? [.cpuUsage, .cpuTemperature] : [.cpuUsage]
+        let gpu: [HardwareMonitorMetric] = store.hardwareTemperatureMonitoringEnabled
+            ? [.gpuUsage, .gpuTemperature] : [.gpuUsage]
+        return [
+            ("CPU", cpu),
+            ("GPU", gpu),
+            (localization.string(.hardwareDetailTitleMemory), [.memoryUsage, .memoryPressure]),
+            (localization.string(.settingsHardwareRingGroupOther),
+             [.batteryTemperature, .fan, .downloadSpeed, .uploadSpeed,
+              .volume, .wifiSignal, .batteryLevel])
+        ]
     }
 
     /// How Apple's two Pinyin input sources draw their middle marker. Defaults
@@ -419,6 +458,35 @@ private enum MiddleIconPreviewScene {
     )
 
     static func image(for source: ConnectionCenterSource, isDarkBackground: Bool) -> NSImage? {
+        let design = designAppearance(for: source)
+        return StatusIconPreviewCache.shared.image(
+            scene: design,
+            size: 28,
+            scale: 2,
+            appearance: MenuBarPreviewBackdrop.appearance(isDarkBackground: isDarkBackground)
+        )
+    }
+
+    /// The scene one source card draws. The hardware-metric card resolves
+    /// through the same plugin the live icon uses, with the deterministic
+    /// preview sample, so the card shows a real number instead of an empty slot.
+    private static func designAppearance(for source: ConnectionCenterSource) -> IconSceneState {
+        if source == .hardwareMetric {
+            var configuration = IconConfigurationV1.classic
+            configuration.composition.center = SlotSelection(primary: .hardwareMetric, fallback: nil)
+            var inputs = IconPreviewInputBuilder.simulated(
+                samples: IconPreviewSampleValues(),
+                configuration: configuration,
+                target: .currentAudioOutput,
+                now: now
+            )
+            inputs.system.centerMetric = .cpuUsage
+            return IconCompositionResolver.resolve(
+                inputs: inputs,
+                configuration: configuration,
+                now: now
+            ).scene
+        }
         let connection = ConnectionIconOptions(
             centerSource: source,
             prioritizesNetworkErrors: true,
@@ -438,16 +506,10 @@ private enum MiddleIconPreviewScene {
                 ? SystemPowerSample(watts: 24, readAt: now)
                 : nil
         )
-        let scene = IconPresentationMapper.scene(
+        return IconPresentationMapper.scene(
             inputs: inputs,
             configuration: configuration,
             now: now
-        )
-        return StatusIconPreviewCache.shared.image(
-            scene: scene,
-            size: 28,
-            scale: 2,
-            appearance: MenuBarPreviewBackdrop.appearance(isDarkBackground: isDarkBackground)
         )
     }
 }

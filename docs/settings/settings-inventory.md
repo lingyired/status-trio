@@ -101,7 +101,8 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `bluetoothNetworkIconDeviceAddress` | `String?` | `init` | `bluetoothNetworkIconDeviceAddress` | SettingsStore.swift:1902 | `publicPreference` | ✅ |
 | `bluetoothNetworkIconSymbolName` | `String?` | `init` | `bluetoothNetworkIconSymbolName` | SettingsStore.swift:1916 | `publicPreference` | — |
 | `bottomIndicatorSource` | `BottomIndicatorSource` | `init` | `bottomIndicatorSource` | SettingsStore.swift:1619 | `publicPreference` | ✅ |
-| `connectionCenterSource` | `ConnectionCenterSource` | `init` | `connectionCenterSource` | SettingsStore.swift:1000 | `publicPreference` | ✅ |
+| `connectionCenterSource` | `ConnectionCenterSource` | `init` | `connectionCenterSource` | SettingsStore.swift:1248 | `publicPreference` | ✅ |
+| `connectionCenterMetric` | `HardwareMonitorMetric` | `.cpuUsage` | `connectionCenterMetric` | SettingsStore.swift:1261 | `publicPreference` | ✅ |
 | `cpuRingCenterContent` | `HardwareRingCenterContent` | `.temperature` | `cpuRingCenterContentV1` | SettingsStore.swift:1524 | `publicPreference` | ✅ |
 | `dockIconBackgroundPreference` | `DockIconBackgroundPreference` | `init` | `dockIconBackgroundPreference` | SettingsStore.swift:482 | `publicPreference` | ✅ |
 | `enabledHardwareRingSlots` | `Set<HardwareRingSlot>` | `init` | `enabledHardwareRingSlotsV1` | SettingsStore.swift:1435 | `publicPreference` | ✅ |

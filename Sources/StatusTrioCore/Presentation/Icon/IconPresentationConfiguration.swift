@@ -17,6 +17,10 @@ struct IconPresentationConfiguration: Equatable, Sendable {
 /// projection; V1 source and appearance choices remain authoritative.
 struct IconPresentationRuntimeOptions: Equatable, Sendable {
     let connectionCenterSource: ConnectionCenterSource
+    /// The hardware-monitor metric the `.hardwareMetric` centre source draws.
+    /// Runtime-only like the bottom-indicator metric, so changing it never
+    /// rewrites the persisted slot binding.
+    var connectionCenterMetric: HardwareMonitorMetric = .cpuUsage
     let prioritizesNetworkErrorsOverInputSource: Bool
     let batteryFullThreshold: Int
     let bluetoothAudioIconChoice: BluetoothAudioIconChoice
@@ -65,6 +69,7 @@ struct IconPresentationRuntimeOptions: Equatable, Sendable {
                 showsWiFiIconForTemporaryConnection: connection.showsWiFiIconForTemporaryConnection,
                 showsWiFiIconForInternetSharing: connection.showsWiFiIconForInternetSharing,
                 centerSource: connectionCenterSource,
+                centerMetric: connectionCenterMetric,
                 prioritizesNetworkErrors: prioritizesNetworkErrorsOverInputSource,
                 wifiScale: connection.wifiScale
             ),
@@ -112,6 +117,11 @@ struct IconPresentationInputs: Equatable, Sendable {
     var bottomIndicatorSource: BottomIndicatorSource = .volume
     /// The hardware-monitor metric used when `bottomIndicatorSource == .metric`.
     var bottomIndicatorMetric: BottomIndicatorMetric = .cpuUsage
+    /// The hardware-monitor metric used when the centre source is
+    /// `.hardwareMetric`. Part of the input value (not the V1 schema) so the
+    /// hardware-monitor plugin reads the same selection for the live scene, the
+    /// settings previews and the demand resolver.
+    var centerMetric: HardwareMonitorMetric = .cpuUsage
     /// The dot/arc style the bottom indicator draws with right now.
     var bottomIndicatorStyle: VolumeDisplayStyle = .dots
 
@@ -125,6 +135,7 @@ struct IconPresentationInputs: Equatable, Sendable {
         sources: IconSourceSnapshot = .empty,
         bottomIndicatorSource: BottomIndicatorSource = .volume,
         bottomIndicatorMetric: BottomIndicatorMetric = .cpuUsage,
+        centerMetric: HardwareMonitorMetric = .cpuUsage,
         bottomIndicatorStyle: VolumeDisplayStyle = .dots
     ) {
         self.snapshot = snapshot
@@ -136,6 +147,7 @@ struct IconPresentationInputs: Equatable, Sendable {
         self.sources = sources
         self.bottomIndicatorSource = bottomIndicatorSource
         self.bottomIndicatorMetric = bottomIndicatorMetric
+        self.centerMetric = centerMetric
         self.bottomIndicatorStyle = bottomIndicatorStyle
     }
 }

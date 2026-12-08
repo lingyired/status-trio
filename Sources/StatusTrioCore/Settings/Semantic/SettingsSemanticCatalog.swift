@@ -339,9 +339,18 @@ enum SettingsSemanticCatalog {
                 opt("batteryPercentage", "电池电量"),
                 opt("power", "功率"),
                 opt("chargingStatus", "充电状态"),
+                opt("hardwareMetric", "硬件指标"),
             ]
             d.storageKey = "connectionCenterSource"
             d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("icon.center.metric", "中间指标的具体指标", "icon", .enumeration, "中间来源选择“硬件指标”时，具体显示哪个指标。") { d in
+            d.uiPath = "设置 › 图标 › 中间来源 › 指标"
+            d.optionsProvider = "hardware.ringMetrics"
+            d.effectiveWhen = .equals(preference: "icon.center.source", value: s("hardwareMetric"))
+            d.storageKey = "connectionCenterMetric"
+            d.accessPolicy = .profileSafe
             d.provider = "core"
         },
         pref("icon.footer.source", "底部指标来源", "icon", .enumeration, "图标下方指示条报告的数量来源。") { d in

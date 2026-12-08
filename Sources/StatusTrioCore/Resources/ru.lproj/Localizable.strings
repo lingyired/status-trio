@@ -75,6 +75,9 @@
 "settings.appIcon.middleIcon.power" = "Мощность (Вт)";
 "settings.appIcon.middleIcon.chargingStatus" = "Состояние зарядки";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Показывает состояние зарядки вместо процента. Индикатор зарядки верхней дуги отключается, чтобы не дублировать его.";
+"settings.appIcon.middleIcon.hardwareMetric" = "Метрика оборудования";
+"settings.appIcon.middleIcon.metric" = "Метрика";
+"settings.appIcon.middleIcon.metric.description" = "Значение, отображаемое в центре: загрузка CPU/GPU, память, температура, вентилятор, скорость сети, громкость, сигнал Wi-Fi или уровень батареи.";
 "settings.appIcon.middleIcon.size" = "Размер центрального значка";
 "settings.appIcon.middleIcon.size.description" = "Единый размер для всего содержимого в центре: Wi-Fi, Bluetooth, источник ввода и числа.";
 "settings.appIcon.middleIcon.networkWarnings" = "Сначала проблемы сети";

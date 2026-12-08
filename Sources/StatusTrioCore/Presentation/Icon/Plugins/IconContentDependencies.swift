@@ -4,6 +4,10 @@ struct IconContentDependencyContext: Sendable {
     /// Which hardware-monitor metric the `.metric` bottom source draws, so the
     /// footer hardware presentation can demand exactly that sample.
     var bottomIndicatorMetric: BottomIndicatorMetric = .cpuUsage
+    /// Which hardware-monitor metric the `.hardwareMetric` centre source draws.
+    /// Only the hardware-monitor centre presentation reads it; every other slot
+    /// ignores it.
+    var centerMetric: HardwareMonitorMetric = .cpuUsage
 }
 
 struct IconContentDependencies: Equatable, Sendable {
@@ -38,10 +42,12 @@ enum IconDesignerBehaviorCapability: Hashable, Sendable {
 enum IconContentDependencyResolver {
     static func dependencies(configuration rawConfiguration: IconConfigurationV1, targetIsAudio: Bool,
                              bottomIndicatorSource: BottomIndicatorSource = .volume,
+                             centerMetric: HardwareMonitorMetric = .cpuUsage,
                              bindings: IconSlotBindingsV1? = nil,
                              registry: IconContentPluginRegistry = BuiltinIconPlugins.makeRegistry()) -> IconContentDependencies {
         let configuration = rawConfiguration.normalized()
-        let context = IconContentDependencyContext(configuration: configuration, targetIsAudio: targetIsAudio)
+        let context = IconContentDependencyContext(configuration: configuration, targetIsAudio: targetIsAudio,
+                                                   centerMetric: centerMetric)
         let effective = (bindings ?? IconSlotBindingsV1.migrated(
             from: configuration
         )).normalized()

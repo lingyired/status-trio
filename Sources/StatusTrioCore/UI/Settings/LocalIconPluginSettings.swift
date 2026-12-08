@@ -155,6 +155,7 @@ struct LocalIconPluginSlotPicker: View {
             case .batteryPercentage: source = .systemBatteryPercentage
             case .power: source = .power
             case .chargingStatus: source = .chargingStatus
+            case .hardwareMetric: source = .hardwareMetric
             }
             return IconContentLegacyAdapter.binding(for: source)
         }

@@ -75,6 +75,9 @@
 "settings.appIcon.middleIcon.power" = "功耗（瓦）";
 "settings.appIcon.middleIcon.chargingStatus" = "充電狀態";
 "settings.appIcon.middleIcon.chargingStatus.description" = "以充電狀態取代電量百分比。頂部圓弧的充電指示會自動關閉，避免重複。";
+"settings.appIcon.middleIcon.hardwareMetric" = "硬體指標";
+"settings.appIcon.middleIcon.metric" = "指標";
+"settings.appIcon.middleIcon.metric.description" = "中間顯示的具體數值：CPU/GPU 使用率、記憶體、溫度、風扇、網路速度、音量、Wi-Fi 訊號或電池電量。";
 "settings.appIcon.middleIcon.size" = "中間圖示大小";
 "settings.appIcon.middleIcon.size.description" = "中間顯示的所有內容（Wi‑Fi、藍牙、輸入法、數字）共用這個大小。";
 "settings.appIcon.middleIcon.networkWarnings" = "優先顯示網路異常";

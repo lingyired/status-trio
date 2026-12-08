@@ -56,6 +56,10 @@ extension SettingsStore {
             configuration.composition.center = SlotSelection(primary: .connectedBluetoothDevice, fallback: .network)
         case .network:
             configuration.composition.center = SlotSelection(primary: .automaticLegacy, fallback: .network)
+        case .hardwareMetric:
+            // The hardware-monitor plugin draws this centre, so the binding is
+            // explicit rather than folded through the legacy scene.
+            configuration.composition.center = SlotSelection(primary: .hardwareMetric, fallback: .network)
         }
 
         // Outer ring: the Mac battery by default, or the AirPods battery with a
@@ -165,6 +169,7 @@ extension SettingsStore {
     var iconRuntimePresentationOptions: IconPresentationRuntimeOptions {
         IconPresentationRuntimeOptions(
             connectionCenterSource: connectionIconOptions.centerSource,
+            connectionCenterMetric: connectionIconOptions.centerMetric,
             prioritizesNetworkErrorsOverInputSource: connectionIconOptions.prioritizesNetworkErrors,
             batteryFullThreshold: batteryIconOptions.fullThreshold,
             bluetoothAudioIconChoice: bluetoothAudioIconOptions.iconChoice,
@@ -312,6 +317,8 @@ extension SettingsStore {
             connectionCenterSource = .chargingStatus
         case .power:
             connectionCenterSource = .power
+        case .hardwareMetric:
+            connectionCenterSource = .hardwareMetric
         case .bluetoothAudioOutput, .pinnedBluetoothGlyph, .connectedBluetoothDevice:
             connectionCenterSource = .bluetoothDevice
         case .network, .automaticLegacy, .none:
@@ -534,6 +541,8 @@ extension SettingsStore {
                 connectionCenterSource = .chargingStatus
             case .power:
                 connectionCenterSource = .power
+            case .hardwareMetric:
+                connectionCenterSource = .hardwareMetric
             case .none:
                 break
             }

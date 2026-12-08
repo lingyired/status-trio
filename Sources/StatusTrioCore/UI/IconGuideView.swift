@@ -202,6 +202,7 @@ enum IconGuideState: String, CaseIterable, Identifiable, Sendable {
             showsWiFiIconForTemporaryConnection: configured.showsWiFiIconForTemporaryConnection,
             showsWiFiIconForInternetSharing: configured.showsWiFiIconForInternetSharing,
             centerSource: source,
+            centerMetric: configured.centerMetric,
             prioritizesNetworkErrors: configured.prioritizesNetworkErrors,
             wifiScale: configured.wifiScale
         )

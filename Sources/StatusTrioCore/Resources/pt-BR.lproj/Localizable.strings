@@ -75,6 +75,9 @@
 "settings.appIcon.middleIcon.power" = "Potência (watts)";
 "settings.appIcon.middleIcon.chargingStatus" = "Status de carga";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Mostra o estado de carga em vez da porcentagem. O indicador de carga do arco superior é desativado para evitar duplicação.";
+"settings.appIcon.middleIcon.hardwareMetric" = "Métrica de hardware";
+"settings.appIcon.middleIcon.metric" = "Métrica";
+"settings.appIcon.middleIcon.metric.description" = "O valor exibido no centro: uso de CPU/GPU, memória, temperatura, ventoinha, velocidade da rede, volume, sinal de Wi-Fi ou nível da bateria.";
 "settings.appIcon.middleIcon.size" = "Tamanho do ícone central";
 "settings.appIcon.middleIcon.size.description" = "Um único tamanho para todo o conteúdo central: Wi-Fi, Bluetooth, fonte de entrada e números.";
 "settings.appIcon.middleIcon.networkWarnings" = "Priorizar problemas de rede";

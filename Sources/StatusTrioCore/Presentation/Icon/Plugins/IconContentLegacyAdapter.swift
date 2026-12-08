@@ -25,6 +25,8 @@ enum IconContentLegacyAdapter {
             .init(pluginID: "builtin.legacy", presentationID: "charging-status")
         case .power:
             .init(pluginID: "builtin.legacy", presentationID: "power")
+        case .hardwareMetric:
+            .init(pluginID: "builtin.hardware-monitor", presentationID: "center")
         case .none: nil
         }
     }

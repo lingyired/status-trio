@@ -28,7 +28,7 @@ enum IconDesignerSourceSelection {
             .macBatteryPercentage
         case .none:
             IconDesignerCenterChoice.none
-        case .automaticLegacy, .pinnedBluetoothGlyph, .chargingStatus, .power:
+        case .automaticLegacy, .pinnedBluetoothGlyph, .chargingStatus, .power, .hardwareMetric:
             nil
         }
     }

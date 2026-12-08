@@ -122,7 +122,9 @@ enum IconPreviewInputBuilder {
                 snapshot: snapshot,
                 audioIcon: audioIcon,
                 inputSource: inputSourceDescriptor,
-                runtimeOptions: runtimeOptions
+                runtimeOptions: runtimeOptions,
+                bottomIndicatorMetric: runtimeOptions?.bottomIndicatorMetric ?? .cpuUsage,
+                centerMetric: runtimeOptions?.connectionCenterMetric ?? .cpuUsage
             ),
             sources: IconSourceSnapshot(
                 availability: availability,

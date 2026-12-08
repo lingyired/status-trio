@@ -32,6 +32,11 @@ enum CenterSource: String, Codable, CaseIterable, Sendable {
     case chargingStatus
     /// Whole-machine watts (falls back to the battery level / placeholder).
     case power
+    /// A hardware-monitor reading (CPU/GPU usage, memory, temperature, fan,
+    /// network speed, volume, Wi-Fi signal or battery level) drawn as a number.
+    /// The concrete metric is a runtime setting
+    /// (`SettingsStore.connectionCenterMetric`), not part of the V1 schema.
+    case hardwareMetric
     case none
 }
 

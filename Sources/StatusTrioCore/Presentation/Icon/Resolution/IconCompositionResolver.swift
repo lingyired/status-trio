@@ -105,6 +105,7 @@ enum IconCompositionResolver {
                 for: [ring.trace, center.trace, footer.trace],
                 configuration: configuration,
                 bottomIndicatorMetric: inputs.system.bottomIndicatorMetric,
+                centerMetric: inputs.system.centerMetric,
                 registry: registry
             ),
             demand: demand(
@@ -112,6 +113,7 @@ enum IconCompositionResolver {
                 traces: [ring.trace, center.trace, footer.trace],
                 configuration: configuration,
                 bottomIndicatorMetric: inputs.system.bottomIndicatorMetric,
+                centerMetric: inputs.system.centerMetric,
                 registry: registry
             )
         )
@@ -121,11 +123,13 @@ enum IconCompositionResolver {
         for traces: [SlotResolutionTrace],
         configuration: IconConfigurationV1,
         bottomIndicatorMetric: BottomIndicatorMetric,
+        centerMetric: HardwareMonitorMetric,
         registry: IconContentPluginRegistry
     ) -> IconContentDependencies {
         let context = IconContentDependencyContext(
             configuration: configuration, targetIsAudio: false,
-            bottomIndicatorMetric: bottomIndicatorMetric)
+            bottomIndicatorMetric: bottomIndicatorMetric,
+            centerMetric: centerMetric)
         var result = IconContentDependencies()
         for trace in traces {
             guard let binding = trace.binding else { continue }
@@ -139,6 +143,7 @@ enum IconCompositionResolver {
         traces: [SlotResolutionTrace],
         configuration: IconConfigurationV1,
         bottomIndicatorMetric: BottomIndicatorMetric,
+        centerMetric: HardwareMonitorMetric,
         registry: IconContentPluginRegistry
     ) -> IconPresentationDemand {
         var selected = Set<IconContentBinding>()
@@ -167,7 +172,8 @@ enum IconCompositionResolver {
             subscribedBindings: subscribed,
             dependencies: dependencies(
                 for: traces, configuration: configuration,
-                bottomIndicatorMetric: bottomIndicatorMetric, registry: registry)
+                bottomIndicatorMetric: bottomIndicatorMetric,
+                centerMetric: centerMetric, registry: registry)
         )
     }
 
@@ -212,6 +218,7 @@ enum IconCompositionResolver {
                 showsWiFiIconForTemporaryConnection: connection.showsWiFiIconForTemporaryConnection,
                 showsWiFiIconForInternetSharing: connection.showsWiFiIconForInternetSharing,
                 centerSource: connection.centerSource,
+                centerMetric: connection.centerMetric,
                 prioritizesNetworkErrors: false,
                 wifiScale: connection.wifiScale
             ),

@@ -122,6 +122,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.airPodsRingFallback",
         "icon.appIconPlacement",
         "icon.center.source",
+        "icon.center.metric",
         "icon.cpuRingCenterContent",
         "icon.dockIconBackground",
         "icon.footer.metric",
@@ -220,6 +221,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .array(values)
         case "icon.center.source":
             return .string(store.connectionCenterSource.rawValue)
+        case "icon.center.metric":
+            return .string(store.connectionCenterMetric.rawValue)
         case "icon.footer.source":
             return .string(store.bottomIndicatorSource.rawValue)
         case "icon.footer.metric":
@@ -568,6 +571,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
         case "icon.center.source":
             if case .string(let raw) = value, let parsed = ConnectionCenterSource(rawValue: raw) {
                 store.connectionCenterSource = parsed
+            }
+        case "icon.center.metric":
+            if case .string(let raw) = value, let parsed = HardwareMonitorMetric(rawValue: raw) {
+                store.connectionCenterMetric = parsed
             }
         case "icon.footer.source":
             if case .string(let raw) = value, let parsed = BottomIndicatorSource(rawValue: raw) {

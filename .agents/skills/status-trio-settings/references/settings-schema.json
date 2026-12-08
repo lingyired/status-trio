@@ -3099,6 +3099,32 @@
         "externalWrite" : false,
         "requiresConfirmation" : false,
         "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "中间来源选择“硬件指标”时，具体显示哪个指标。",
+      "effectiveWhen" : {
+        "preference" : "icon.center.source",
+        "type" : "equals",
+        "value" : "hardwareMetric"
+      },
+      "id" : "icon.center.metric",
+      "optionsProvider" : "hardware.ringMetrics",
+      "provider" : "core",
+      "storageKey" : "connectionCenterMetric",
+      "title" : "中间指标的具体指标",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 图标 › 中间来源 › 指标"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
         "transferable" : true,
         "uiAccessible" : true
       },
@@ -3135,6 +3161,11 @@
           "id" : "chargingStatus",
           "title" : "充电状态",
           "value" : "chargingStatus"
+        },
+        {
+          "id" : "hardwareMetric",
+          "title" : "硬件指标",
+          "value" : "hardwareMetric"
         }
       ],
       "provider" : "core",

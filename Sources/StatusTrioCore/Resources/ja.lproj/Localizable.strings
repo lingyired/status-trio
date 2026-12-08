@@ -75,6 +75,9 @@
 "settings.appIcon.middleIcon.power" = "消費電力（W）";
 "settings.appIcon.middleIcon.chargingStatus" = "充電状態";
 "settings.appIcon.middleIcon.chargingStatus.description" = "パーセントの代わりに充電状態を表示します。重複を避けるため、上部アークの充電インジケータはオフになります。";
+"settings.appIcon.middleIcon.hardwareMetric" = "ハードウェア指標";
+"settings.appIcon.middleIcon.metric" = "指標";
+"settings.appIcon.middleIcon.metric.description" = "中央に表示する数値：CPU/GPU 使用率、メモリ、温度、ファン、ネットワーク速度、音量、Wi-Fi 信号、バッテリー残量。";
 "settings.appIcon.middleIcon.size" = "中央アイコンのサイズ";
 "settings.appIcon.middleIcon.size.description" = "中央に表示するすべての内容（Wi-Fi、Bluetooth、入力ソース、数字）で共通のサイズです。";
 "settings.appIcon.middleIcon.networkWarnings" = "ネットワークの問題を優先";

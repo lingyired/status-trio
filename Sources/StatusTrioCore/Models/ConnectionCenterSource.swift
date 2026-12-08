@@ -11,6 +11,12 @@ enum ConnectionCenterSource: String, CaseIterable, Identifiable, Sendable {
     /// The battery/charging status drawn inside the ring: the level percentage
     /// while on battery, the bolt while charging, and the plug while connected.
     case chargingStatus
+    /// A hardware-monitor reading (CPU/GPU usage, memory, temperature, fan,
+    /// network speed, volume, Wi-Fi signal or battery level) drawn as a number
+    /// in the centre. The concrete metric lives in
+    /// `SettingsStore.connectionCenterMetric`, mirroring
+    /// `bottomIndicatorSource == .metric`; the case only says "draw that metric".
+    case hardwareMetric
 
     var id: Self { self }
     var needsPowerSampling: Bool { self == .power }
