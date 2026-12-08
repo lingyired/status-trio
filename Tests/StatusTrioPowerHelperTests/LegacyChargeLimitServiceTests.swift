@@ -522,8 +522,46 @@ final class LegacyChargeLimitServiceTests: XCTestCase {
         XCTAssertNil(journal.saved)
     }
 
-    func testJournalFromADifferentOSBuildIsRejectedWithoutWriting() throws {
-        let executor = intelExecutor(90)
+    func testJournalFromADifferentOSBuildCanBeRestored() throws {
+        let executor = intelExecutor(80)
+        let journal = MemoryJournal()
+        try journal.save(LegacyChargeLimitJournal(
+            backend: .intelBCLM, hardwareModel: "Mac15,9", osBuild: "22G100",
+            requestedLimit: 80, originalRaw: ["BCLM": Data([90])],
+            lastWrittenRaw: ["BCLM": Data([80])]
+        ))
+        let service = LegacyChargeLimitService(
+            executor: executor, journal: journal, battery: FakeBatterySource(level: 50),
+            hardware: LegacyHardwareFacts(isIntel: true, allowsLegacyLimiter: true, hasInternalBattery: true),
+            hardwareModel: "Mac15,9", osBuild: "23A344"
+        )
+        var reply: SMLegacyChargeLimitWriteReply?
+        service.disableLegacyChargeLimit(expectedLimit: nil, ownerID: testOwner) { reply = $0 }
+        XCTAssertEqual(reply?.succeeded, true, "A macOS update must not block restoring the stock value")
+        XCTAssertEqual(executor.readKey("BCLM"), Data([90]))
+        XCTAssertNil(journal.saved)
+    }
+
+    func testStartupRestoresAJournalFromADifferentOSBuild() throws {
+        let executor = intelExecutor(80)
+        let journal = MemoryJournal()
+        try journal.save(LegacyChargeLimitJournal(
+            backend: .intelBCLM, hardwareModel: "Mac15,9", osBuild: "22G100",
+            requestedLimit: 80, originalRaw: ["BCLM": Data([90])],
+            lastWrittenRaw: ["BCLM": Data([80])]
+        ))
+        let service = LegacyChargeLimitService(
+            executor: executor, journal: journal, battery: FakeBatterySource(level: 50),
+            hardware: LegacyHardwareFacts(isIntel: true, allowsLegacyLimiter: true, hasInternalBattery: true),
+            hardwareModel: "Mac15,9", osBuild: "23A344"
+        )
+        XCTAssertTrue(service.reconcileAtStartup())
+        XCTAssertEqual(executor.readKey("BCLM"), Data([90]))
+        XCTAssertNil(journal.saved)
+    }
+
+    func testDifferentBuildStillRefusesAForeignCurrentValue() throws {
+        let executor = intelExecutor(70)
         let journal = MemoryJournal()
         try journal.save(LegacyChargeLimitJournal(
             backend: .intelBCLM, hardwareModel: "Mac15,9", osBuild: "22G100",
@@ -538,7 +576,7 @@ final class LegacyChargeLimitServiceTests: XCTestCase {
         var reply: SMLegacyChargeLimitWriteReply?
         service.disableLegacyChargeLimit(expectedLimit: nil, ownerID: testOwner) { reply = $0 }
         XCTAssertEqual(reply?.errorCode, .ownershipConflict)
-        XCTAssertTrue(executor.writes.isEmpty)
+        XCTAssertEqual(executor.readKey("BCLM"), Data([70]))
         XCTAssertNotNil(journal.saved)
     }
 

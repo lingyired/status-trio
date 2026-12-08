@@ -363,12 +363,12 @@ final class LegacyChargeLimitControllerTests: XCTestCase {
         await controller.handleBattery(level: 90, isOnAC: true)
         XCTAssertEqual(client.setLimitCalls.count, baseline + 1, "At/above the limit must write the gate")
 
-        // 79 sits inside the 4% band: hold, do not flap.
+        // 79 sits inside the 2% band: hold, do not flap.
         await controller.handleBattery(level: 79, isOnAC: true)
         XCTAssertEqual(client.setLimitCalls.count, baseline + 1)
 
-        // 76 is the lower band edge: allow charging.
-        await controller.handleBattery(level: 76, isOnAC: true)
+        // 78 is the lower band edge: allow charging.
+        await controller.handleBattery(level: 78, isOnAC: true)
         XCTAssertEqual(client.setLimitCalls.count, baseline + 2)
     }
 

@@ -166,7 +166,7 @@ final class LegacyChargeLimitValidatorTests: XCTestCase {
     }
 
     func testHysteresis() {
-        XCTAssertEqual(LegacyChargeLimitValidator.hysteresis, 4)
+        XCTAssertEqual(LegacyChargeLimitValidator.hysteresis, 2)
     }
 }
 

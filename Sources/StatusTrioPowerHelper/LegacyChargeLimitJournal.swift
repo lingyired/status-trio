@@ -15,10 +15,10 @@ struct LegacyChargeLimitJournal: Codable, Equatable, Sendable {
     }
     var backend: Backend
     var hardwareModel: String
-    /// OS build (`kern.osversion`) when the record was written. A journal from
-    /// a different firmware/OS build is not trusted to describe this machine.
-    /// Optional so a record written by an earlier development build still
-    /// decodes; a present-but-different value is rejected.
+    /// OS build (`kern.osversion`) when the record was last written. Diagnostic
+    /// only: a macOS update changes the build without invalidating the stock
+    /// values, so an older record is still restorable after revalidating its
+    /// keys. Optional so a record from an earlier development build decodes.
     var osBuild: String? = nil
     var requestedLimit: Int
     var originalRaw: [String: Data]

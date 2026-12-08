@@ -553,9 +553,11 @@ final class LegacyChargeLimitService: NSObject, @unchecked Sendable {
 
     private func loadOwnedJournal() throws -> Session? {
         guard let session = try journalStore.load() else { return nil }
-        if let recordedBuild = session.osBuild, recordedBuild != osBuild {
-            throw Failure(.ownershipConflict, "The recovery record belongs to a different system build.")
-        }
+        // The OS build is recorded for diagnostics but is not an identity gate:
+        // a macOS update changes kern.osversion while the same model and stock
+        // values remain. Refusing here stranded a cap with no working in-app
+        // restore, so every key is revalidated against the recorded backend
+        // instead, and a foreign current value is still rejected by readOwned.
         guard session.hardwareModel == hardwareModel,
               (session.backend == .intelBCLM) == hardware.isIntel,
               (80...100).contains(session.requestedLimit) else {
@@ -673,7 +675,11 @@ final class LegacyChargeLimitService: NSObject, @unchecked Sendable {
     }
 
     private func persist(_ session: Session) throws {
-        try journalStore.save(session)
+        // Keep the diagnostic build stamp current with the process that wrote
+        // this record, including after a macOS update adopted an older journal.
+        var current = session
+        current.osBuild = osBuild
+        try journalStore.save(current)
     }
 
     private func validRead(_ key: String) -> Data? {
