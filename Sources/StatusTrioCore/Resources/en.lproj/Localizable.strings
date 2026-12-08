@@ -1224,8 +1224,8 @@
 "hardware.monitor.gpu" = "GPU usage";
 "hardware.monitor.temperature" = "CPU temp.";
 "hardware.monitor.gpuTemperature" = "GPU temp.";
-"hardware.monitor.hottestCPU" = "Hottest CPU";
-"hardware.monitor.hottestGPU" = "Hottest GPU";
+"hardware.monitor.hottestCPU" = "Hottest temperature";
+"hardware.monitor.hottestGPU" = "Hottest temperature";
 "hardware.monitor.fan" = "Fan";
 "hardware.monitor.collecting" = "Collecting";
 "hardware.monitor.unsupported" = "Unsupported";

@@ -1225,8 +1225,8 @@
 "hardware.monitor.gpu" = "Загрузка GPU";
 "hardware.monitor.temperature" = "Темп. CPU";
 "hardware.monitor.gpuTemperature" = "Темп. GPU";
-"hardware.monitor.hottestCPU" = "Макс. температура CPU";
-"hardware.monitor.hottestGPU" = "Макс. температура GPU";
+"hardware.monitor.hottestCPU" = "Макс. температура";
+"hardware.monitor.hottestGPU" = "Макс. температура";
 "hardware.monitor.fan" = "Вент.";
 "hardware.monitor.collecting" = "Сбор данных";
 "hardware.monitor.unsupported" = "Не поддерживается";
