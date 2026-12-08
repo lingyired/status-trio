@@ -277,9 +277,17 @@ size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(siz
 | 步骤 | 入口 | 说明 |
 | --- | --- | --- |
 | 字段 → 外观 | `IconInstanceSceneBuilder.appearance(fields:store:)` | 三层取实例字段；`iconSize`、描边、指标颜色、网络上限、插件绑定等全局值取 store |
-| 外观 → 配置 | `IconInstanceSceneBuilder.presentationSettings(fields:store:chargingEffectEnabled:)` | 走主图标同一份 `SettingsStore.iconPresentationSettings`；外部插件绑定仍按全局解析 |
-| 输入 → 场景 | `IconInstanceSceneBuilder.scene(fields:store:now:environment:tracker:chargingEffectEnabled:)` | 与 `AppEnvironment.mapScene` 相同的 `IconCompositionResolver` 调用；`HardwareRingStatusTracker` 必须由渲染表面跨帧持有，否则硬件阈值永远 normal |
+| 外观 → 配置 | `IconInstanceSceneBuilder.presentationSettings(fields:store:)` | 走主图标同一份 `SettingsStore.iconPresentationSettings`；`testsChargingEffect` 取 store（与主图标同义），外部插件绑定仍按全局解析 |
+| 输入 → 场景 | `IconInstanceSceneBuilder.scene(fields:store:now:environment:tracker:)` | 与 `AppEnvironment.mapScene` 相同的 `IconCompositionResolver` 调用；`HardwareRingStatusTracker` 必须由渲染表面跨帧持有，否则硬件阈值永远 normal。scene 是共享数据场景，充电效果由渲染表面用 `withChargingEffectEnabled(_:)` 应用，入口不再接受效果开关参数 |
 | 场景 → 位图 | `RingIconInstanceRenderer.render(scene:size:scale:appearance:phase:)` | 复用 `StatusIconRenderer.menuBarImage`，返回 `RingIconInstanceRender(image:width:)`；非法尺寸/缩放返回 nil |
+
+实例与主图标消费同一份 `IconInstanceLiveInputs`：`inputSourceState`、
+`systemPower`、`isHighPowerMode` 与状态快照一起由
+`AppEnvironment.installIconInstanceEnvironment()` 安装，并原样经
+`IconPresentationResourceResolver.menuBarInputs` 交给
+`IconCompositionResolver`。因此实例的 `.power` 中槽画瓦数而不是电池百分比，
+`.inputSource` 中槽画输入法标记而不是回退到网络图标，电池弧颜色也随 High Power
+Mode 变化；实例页不配置插件绑定，绑定按全局值解析。
 
 预览可调用单帧的 `previewScene(fields:store:now:)`（内部新建 tracker）；生产运行时
 必须用带 tracker 的 `scene(...)`，每个实例持有一个 tracker，并在实例移除时释放。

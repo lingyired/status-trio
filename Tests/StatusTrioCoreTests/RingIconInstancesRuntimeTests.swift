@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import XCTest
 @testable import StatusTrioCore
 
@@ -36,6 +37,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             batteryMonitor: RingRuntimeBatteryMonitor(),
             wifiMonitor: RingRuntimeWiFiMonitor(),
             volumeMonitor: RingRuntimeVolumeMonitor(),
+            powerSampling: PowerSamplingService(reader: { _ in .empty }),
             hardwareMetrics: HardwareMetricsService(
                 automaticScheduling: false,
                 reader: { _, _ in .empty }
@@ -100,6 +102,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         chargingClock: ChargingEffectClock? = nil,
         readReduceMotion: @escaping () -> Bool = { false },
         reduceMotionNotificationCenter: NotificationCenter = NotificationCenter(),
+        inputSourceChanges: AnyPublisher<InputSourceState, Never> =
+            Empty<InputSourceState, Never>().eraseToAnyPublisher(),
         maxAnimatedInstances: Int = 1
     ) {
         purged = []
@@ -119,6 +123,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             chargingEffectClock: chargingClock,
             readReduceMotion: readReduceMotion,
             reduceMotionNotificationCenter: reduceMotionNotificationCenter,
+            inputSourceChanges: inputSourceChanges,
             maxAnimatedInstances: maxAnimatedInstances
         )
     }
@@ -129,6 +134,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         chargingClock: ChargingEffectClock? = nil,
         readReduceMotion: @escaping () -> Bool = { false },
         reduceMotionNotificationCenter: NotificationCenter = NotificationCenter(),
+        inputSourceChanges: AnyPublisher<InputSourceState, Never> =
+            Empty<InputSourceState, Never>().eraseToAnyPublisher(),
         maxAnimatedInstances: Int = 1
     ) {
         settings.menuBarInstances = MenuBarInstancesConfiguration(instances: instances)
@@ -137,6 +144,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             chargingClock: chargingClock,
             readReduceMotion: readReduceMotion,
             reduceMotionNotificationCenter: reduceMotionNotificationCenter,
+            inputSourceChanges: inputSourceChanges,
             maxAnimatedInstances: maxAnimatedInstances
         )
         runtime.start(statusBar: bar, seedPresets: false)
@@ -146,6 +154,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         chargingClock: ChargingEffectClock? = nil,
         readReduceMotion: @escaping () -> Bool = { false },
         reduceMotionNotificationCenter: NotificationCenter = NotificationCenter(),
+        inputSourceChanges: AnyPublisher<InputSourceState, Never> =
+            Empty<InputSourceState, Never>().eraseToAnyPublisher(),
         maxAnimatedInstances: Int = 1
     ) {
         if runtime == nil {
@@ -153,6 +163,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
                 chargingClock: chargingClock,
                 readReduceMotion: readReduceMotion,
                 reduceMotionNotificationCenter: reduceMotionNotificationCenter,
+                inputSourceChanges: inputSourceChanges,
                 maxAnimatedInstances: maxAnimatedInstances
             )
         }
@@ -312,25 +323,59 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertNil(runtime.ringTrackers[instance.id])
     }
 
-    // MARK: - Demand
-
-    /// `setInstances` has no production caller (the runtime merges demand into
-    /// one `.menuBarCenter` owner); this pins the mapping contract it exists to
-    /// verify: one union per instance, released on disable.
-    func testPerInstanceMappingContractIsUnionAndReleased() {
-        final class Recorder {
-            var registered: [String: Set<HardwareMetricID>] = [:]
-            var unregistered: [String] = []
+    /// Switching input source is a user action that the main icon repaints
+    /// immediately. The instance reads the same controller state through its
+    /// live inputs, so it must repaint on that event too instead of waiting for
+    /// an unrelated status/hardware change.
+    func testInputSourceChangeRepaintsTheInstanceScene() throws {
+        final class LiveBox {
+            var live: IconInstanceLiveInputs
+            init(_ live: IconInstanceLiveInputs) { self.live = live }
         }
-        let recorder = Recorder()
-        let coordinator = MenuBarInstanceDemandCoordinator(
-            register: { id, metrics in recorder.registered[id] = metrics },
-            unregister: { id in
-                recorder.unregistered.append(id)
-                recorder.registered[id] = nil
-            }
+        let box = LiveBox(Self.liveInputs(now: now))
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
+            liveInputs: { box.live },
+            registry: { BuiltinIconPlugins.makeRegistry() }
+        )
+        let changes = PassthroughSubject<InputSourceState, Never>()
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .inputSource
+        let instance = ringInstance(fields: fields)
+        startRuntime(
+            instances: [instance],
+            inputSourceChanges: changes.eraseToAnyPublisher()
         )
 
+        let handle = try XCTUnwrap(bar.made.first)
+        let baseline = handle.imageAssignmentCount
+
+        let descriptor = InputSourceDescriptor(
+            id: "com.example.inputmethod.test",
+            localizedName: "Test IME",
+            primaryLanguage: "zh",
+            iconURL: nil,
+            shortLabel: "拼"
+        )
+        let state = InputSourceState(selectedID: descriptor.id, sources: [descriptor])
+        box.live.inputSourceState = state
+        changes.send(state)
+
+        XCTAssertEqual(
+            handle.imageAssignmentCount,
+            baseline + 1,
+            "an input-source switch must repaint the instance like the main icon"
+        )
+        XCTAssertNotNil(handle.image)
+    }
+
+    // MARK: - Demand
+
+    /// The production seam: the runtime recomputes one merged
+    /// `.menuBarCenter` demand from the enabled instances. Two instances →
+    /// disable one → the union shrinks → delete the last → the demand ends.
+    /// This drives the same store the runtime writes, not a coordinator-only
+    /// contract with no production caller.
+    func testEnabledInstancesMergeIntoOneDemandAndReleaseIt() {
         var cpuFields = IconLayerFields.classic
         cpuFields.outerRingContent = .hardwareMonitor
         cpuFields.hardwareRingConfiguration = HardwareRingConfiguration(
@@ -345,25 +390,98 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         )
         let a = ringInstance(fields: cpuFields, name: "A")
         let b = ringInstance(fields: gpuFields, name: "B")
-        coordinator.setInstances([a, b])
+        startRuntime(instances: [a, b])
 
-        let ownerA = MenuBarInstanceDemandCoordinator.ownerID(for: a.id)
-        let ownerB = MenuBarInstanceDemandCoordinator.ownerID(for: b.id)
-        XCTAssertEqual(recorder.registered[ownerA], [.cpuUsage])
-        XCTAssertEqual(recorder.registered[ownerB], [.gpuUsage])
-        XCTAssertEqual(coordinator.mergedMetrics, [.cpuUsage, .gpuUsage])
+        XCTAssertEqual(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            [.cpuUsage, .gpuUsage],
+            "two enabled instances share one merged demand"
+        )
 
         var disabledA = a
         disabledA.isEnabled = false
-        coordinator.setInstances([disabledA, b])
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [disabledA, b])
+        XCTAssertEqual(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            [.gpuUsage],
+            "disabling one instance must drop only its samples"
+        )
 
-        XCTAssertEqual(recorder.unregistered, [ownerA])
-        XCTAssertNil(coordinator.registeredOwners[ownerA])
-        XCTAssertEqual(coordinator.mergedMetrics, [.gpuUsage])
+        settings.menuBarInstances = .empty
+        XCTAssertNil(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            "deleting the last instance must end the merged demand"
+        )
+    }
+
+    /// The `.power` centre is part of `IconLayerFields`, not of
+    /// `demandedMetrics`; the runtime must still register the shared power
+    /// sampler for it and release it when the instance goes away.
+    func testPowerCentreRegistersAndReleasesPowerSamplingDemand() {
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .power
+        let instance = ringInstance(fields: fields)
+        startRuntime(instances: [instance])
+
+        XCTAssertTrue(
+            store.powerSampling.demands.contains(.menuBarInstance),
+            "an instance showing watts must keep the shared power sampler alive"
+        )
+
+        settings.menuBarInstances = .empty
+        XCTAssertFalse(
+            store.powerSampling.demands.contains(.menuBarInstance),
+            "deleting the last power instance must release the sampler"
+        )
+    }
+
+    /// The menu-bar instances are a menu-bar-only decision. Adding, disabling
+    /// and deleting them must not touch the main icon's appearance or the Dock
+    /// render input (the scene plus the cache key that carries it).
+    func testRingInstanceLifecycleLeavesTheDockSourceUntouched() {
+        let appearanceBefore = StatusIconAppearance(settings: settings)
+        let keyBefore = dockRenderKey(appearance: appearanceBefore)
+
+        let a = ringInstance(fields: .classic, name: "A")
+        startRuntime(instances: [a])
+
+        let b = ringInstance(fields: .classic, name: "B")
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [a, b])
+
+        var disabledB = b
+        disabledB.isEnabled = false
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [a, disabledB])
+
+        settings.menuBarInstances = .empty
+
+        let appearanceAfter = StatusIconAppearance(settings: settings)
+        XCTAssertEqual(
+            appearanceAfter,
+            appearanceBefore,
+            "the main icon's appearance is the instance-independent source"
+        )
+        XCTAssertEqual(
+            dockRenderKey(appearance: appearanceAfter),
+            keyBefore,
+            "the Dock renders the main icon scene only"
+        )
+    }
+
+    private func dockRenderKey(appearance: StatusIconAppearance) -> DockIconRenderKey {
+        DockIconRenderKey(
+            scene: makeIconPresentationScene(
+                status: MenuBarStatus(snapshot: store.snapshot),
+                battery: appearance.batteryOptions,
+                connection: appearance.connectionOptions,
+                volume: appearance.volumeOptions,
+                bluetooth: appearance.bluetoothAudioOptions
+            ),
+            backgroundStyle: .dark,
+            pixelLength: DockIconRenderer.pixelSize
+        )
     }
 
     func testHardwareRingSlotsDemandTheirArcMetrics() {
-        let coordinator = makeCoordinator()
         var fields = IconLayerFields.classic
         fields.outerRingContent = .hardwareMonitor
         fields.hardwareRingConfiguration = HardwareRingConfiguration(
@@ -372,40 +490,38 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             secondaryMetric: .fan
         )
         XCTAssertEqual(
-            coordinator.metricSet(for: ringInstance(fields: fields)),
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
             [.cpuUsage, .fanRPM(index: 0)]
         )
 
         fields.hardwareRingConfiguration.layout = .single
         XCTAssertEqual(
-            coordinator.metricSet(for: ringInstance(fields: fields)),
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
             [.cpuUsage],
             "a single ring must not demand its unused secondary slot"
         )
 
         fields.outerRingContent = .systemBattery
         XCTAssertTrue(
-            coordinator.metricSet(for: ringInstance(fields: fields)).isEmpty,
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty,
             "battery rings read the snapshot, not the hardware sampler"
         )
     }
 
     func testBottomIndicatorMetricDemandsItsSample() {
-        let coordinator = makeCoordinator()
         var fields = IconLayerFields.classic
         fields.bottomIndicatorSource = .metric
         fields.bottomIndicatorMetric = .gpuTemperature
         XCTAssertEqual(
-            coordinator.metricSet(for: ringInstance(fields: fields)),
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
             [.gpuTemperature]
         )
 
         fields.bottomIndicatorSource = .hidden
-        XCTAssertTrue(coordinator.metricSet(for: ringInstance(fields: fields)).isEmpty)
+        XCTAssertTrue(MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty)
     }
 
     func testTopMarkerMetricDemandsItsSample() {
-        let coordinator = makeCoordinator()
         var fields = IconLayerFields.classic
         fields.outerRingContent = .hardwareMonitor
         fields.hardwareRingConfiguration = HardwareRingConfiguration(
@@ -414,20 +530,19 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             topContent: .value(.cpuTemperature)
         )
         XCTAssertEqual(
-            coordinator.metricSet(for: ringInstance(fields: fields)),
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
             [.cpuUsage, .cpuTemperature]
         )
 
         fields.hardwareRingConfiguration.topContent = .value(.batteryLevel)
         XCTAssertEqual(
-            coordinator.metricSet(for: ringInstance(fields: fields)),
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
             [.cpuUsage],
             "the battery top marker reads the snapshot"
         )
     }
 
     func testTopMemoryPressureDemandsThePressureSample() {
-        let coordinator = makeCoordinator()
         var fields = IconLayerFields.classic
         fields.outerRingContent = .hardwareMonitor
         fields.hardwareRingConfiguration = HardwareRingConfiguration(
@@ -436,14 +551,13 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             topContent: .memoryPressure
         )
         XCTAssertEqual(
-            coordinator.metricSet(for: ringInstance(fields: fields)),
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
             [.cpuUsage, .memoryPressure],
             "the top pressure percentage must never fall back to a static value"
         )
     }
 
     func testDualFallsBackToAnotherMetricWhenSecondaryIsUnset() {
-        let coordinator = makeCoordinator()
         var fields = IconLayerFields.classic
         fields.outerRingContent = .hardwareMonitor
         fields.hardwareRingConfiguration = HardwareRingConfiguration(
@@ -452,14 +566,13 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             secondaryMetric: nil
         )
         XCTAssertEqual(
-            coordinator.metricSet(for: ringInstance(fields: fields)),
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
             [.cpuUsage, .gpuUsage],
             "the fallback arc the renderer draws still needs its sample"
         )
     }
 
     func testDualFallsBackWhenSecondaryRepeatsPrimary() {
-        let coordinator = makeCoordinator()
         var fields = IconLayerFields.classic
         fields.outerRingContent = .hardwareMonitor
         fields.hardwareRingConfiguration = HardwareRingConfiguration(
@@ -468,7 +581,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             secondaryMetric: .cpuUsage
         )
         XCTAssertEqual(
-            coordinator.metricSet(for: ringInstance(fields: fields)),
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
             [.cpuUsage, .gpuUsage],
             "a repeated secondary is normalised to the fallback before drawing"
         )
@@ -1039,10 +1152,6 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     }
 
     // MARK: - Fixtures
-
-    private func makeCoordinator() -> MenuBarInstanceDemandCoordinator {
-        MenuBarInstanceDemandCoordinator(register: { _, _ in }, unregister: { _ in })
-    }
 
     private static func liveInputs(
         now: Date,

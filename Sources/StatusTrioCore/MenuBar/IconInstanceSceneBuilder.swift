@@ -12,6 +12,17 @@ struct IconInstanceLiveInputs: Equatable, Sendable {
     var batteryLevels: [String: BluetoothBatteryLevel]
     var batteryLevelsUpdatedAt: Date?
     var hardwareSnapshot: HardwareMetricsSnapshot
+    /// The selected input source, kept as the whole state so the instance can
+    /// bake its own marker style (and the caps/shift modifier label) in. The
+    /// main icon receives the same state through `inputSourceController.$state`.
+    var inputSourceState: InputSourceState?
+    /// The shared whole-machine power sample read by `PowerSamplingService`.
+    /// Without it a centre set to `.power` falls back to the battery
+    /// percentage, which is the one value that slot must never fake.
+    var systemPower: SystemPowerSample?
+    /// The system Power Mode switch (#235), which drives the battery ring
+    /// colour on both the menu bar and the Dock.
+    var isHighPowerMode: Bool
 
     static let empty = Self(
         snapshot: .placeholder,
@@ -21,31 +32,49 @@ struct IconInstanceLiveInputs: Equatable, Sendable {
         hardwareSnapshot: .empty
     )
 
-    /// Reads the live half a menu-bar icon renders from. Used by
-    /// `AppEnvironment` after launch; tests inject a fixture value instead.
-    @MainActor
-    init(systemStore: SystemStatusStore) {
-        self.init(
-            snapshot: systemStore.snapshot,
-            bluetoothDevices: systemStore.bluetoothDevices.devices,
-            batteryLevels: systemStore.bluetoothDevices.batteryLevels,
-            batteryLevelsUpdatedAt: systemStore.bluetoothDevices.batteryLevelsUpdatedAt,
-            hardwareSnapshot: systemStore.hardwareMetrics.observable.snapshot
-        )
-    }
-
     init(
         snapshot: StatusSnapshot,
         bluetoothDevices: [BluetoothDevice],
         batteryLevels: [String: BluetoothBatteryLevel],
         batteryLevelsUpdatedAt: Date?,
-        hardwareSnapshot: HardwareMetricsSnapshot
+        hardwareSnapshot: HardwareMetricsSnapshot,
+        inputSourceState: InputSourceState? = nil,
+        systemPower: SystemPowerSample? = nil,
+        isHighPowerMode: Bool = false
     ) {
         self.snapshot = snapshot
         self.bluetoothDevices = bluetoothDevices
         self.batteryLevels = batteryLevels
         self.batteryLevelsUpdatedAt = batteryLevelsUpdatedAt
         self.hardwareSnapshot = hardwareSnapshot
+        self.inputSourceState = inputSourceState
+        self.systemPower = systemPower
+        self.isHighPowerMode = isHighPowerMode
+    }
+
+    /// Reads the live half a menu-bar icon renders from. Used by
+    /// `AppEnvironment` after launch; tests inject a fixture value instead.
+    ///
+    /// The caller passes the input-source and power halves because they live
+    /// outside `SystemStatusStore`'s snapshot: `InputSourceController` owns the
+    /// source state and `PowerSamplingService` owns the power rails.
+    @MainActor
+    init(
+        systemStore: SystemStatusStore,
+        inputSourceState: InputSourceState? = nil,
+        systemPower: SystemPowerSample? = nil,
+        isHighPowerMode: Bool = false
+    ) {
+        self.init(
+            snapshot: systemStore.snapshot,
+            bluetoothDevices: systemStore.bluetoothDevices.devices,
+            batteryLevels: systemStore.bluetoothDevices.batteryLevels,
+            batteryLevelsUpdatedAt: systemStore.bluetoothDevices.batteryLevelsUpdatedAt,
+            hardwareSnapshot: systemStore.hardwareMetrics.observable.snapshot,
+            inputSourceState: inputSourceState,
+            systemPower: systemPower,
+            isHighPowerMode: isHighPowerMode
+        )
     }
 }
 
@@ -166,10 +195,16 @@ enum IconInstanceSceneBuilder {
     }
 
     /// The runtime settings snapshot the instance renders from.
+    ///
+    /// `testsChargingEffect` comes from the store exactly as it does for the
+    /// main icon (`AppEnvironment`'s `IconPresentationSettings`). It is the
+    /// dev/test force-enable flag, not the per-surface switch: the menu-bar
+    /// preference is applied by the render surface through
+    /// `IconSceneState.withChargingEffectEnabled(_:)`, so a scene built here is
+    /// always the shared data scene for both surfaces.
     static func presentationSettings(
         fields: IconLayerFields,
-        store: SettingsStore,
-        chargingEffectEnabled: Bool
+        store: SettingsStore
     ) -> IconPresentationSettings {
         let appearance = appearance(fields: fields, store: store)
         // Plugin bindings themselves stay global, but the builtin selections
@@ -182,7 +217,7 @@ enum IconInstanceSceneBuilder {
         )
         return SettingsStore.iconPresentationSettings(
             appearance: appearance,
-            testsChargingEffect: chargingEffectEnabled,
+            testsChargingEffect: store.testsChargingEffect,
             inputSourceMarkerStyle: fields.inputSourceMarkerStyle,
             bottomIndicatorSource: fields.bottomIndicatorSource,
             bottomIndicatorMetric: fields.bottomIndicatorMetric,
@@ -267,6 +302,14 @@ enum IconInstanceSceneBuilder {
             hardwareRingConfiguration: fields.hardwareRingConfiguration,
             holdsAirPodsBattery: fields.outerRingContent == .airPodsBattery,
             hardwareRingTracker: tracker,
+            // The same live half the main icon gets, resolved through the same
+            // `menuBarInputs` function; an instance must not assemble its own
+            // copy of these mappings.
+            inputSource: live.inputSourceState?.iconDescriptor(
+                markerStyle: fields.inputSourceMarkerStyle
+            ),
+            systemPower: live.systemPower,
+            isHighPowerMode: live.isHighPowerMode,
             runtimeOptions: runtimeOptions,
             now: now
         )
@@ -280,7 +323,7 @@ enum IconInstanceSceneBuilder {
     /// `HardwareRingStatusTracker`, so the hardware ring thresholds stay at
     /// `.normal` and never escalate. Production installs the environment through
     /// `AppEnvironment` and passes the tracker it owns (one per rendered surface)
-    /// to `scene(fields:store:now:tracker:chargingEffectEnabled:)`.
+    /// to `scene(fields:store:now:tracker:)`.
     ///
     /// The environment must be installed: `AppEnvironment` does that in the app,
     /// and tests must install an explicit fixture.
@@ -298,8 +341,7 @@ enum IconInstanceSceneBuilder {
             store: store,
             now: now,
             environment: installedEnvironment,
-            tracker: HardwareRingStatusTracker(),
-            chargingEffectEnabled: nil
+            tracker: HardwareRingStatusTracker()
         )
     }
 
@@ -314,8 +356,7 @@ enum IconInstanceSceneBuilder {
         fields: IconLayerFields,
         store: SettingsStore,
         now: Date,
-        tracker: HardwareRingStatusTracker,
-        chargingEffectEnabled: Bool? = nil
+        tracker: HardwareRingStatusTracker
     ) -> IconSceneState {
         assert(
             installedEnvironment.isInstalled,
@@ -326,8 +367,7 @@ enum IconInstanceSceneBuilder {
             store: store,
             now: now,
             environment: installedEnvironment,
-            tracker: tracker,
-            chargingEffectEnabled: chargingEffectEnabled
+            tracker: tracker
         )
     }
 
@@ -335,22 +375,17 @@ enum IconInstanceSceneBuilder {
     ///
     /// The passed `now` makes an instance scene comparable with a main-icon
     /// scene resolved at the same instant; the live app resolves both with
-    /// `Date.now`. `chargingEffectEnabled` lets the caller decide whether this
-    /// instance paints the charging effect; `nil` uses the store's charging test
-    /// switch, exactly like the main icon.
+    /// `Date.now`. The scene is the shared data scene: whether this instance
+    /// paints the charging effect is decided by the render surface through
+    /// `withChargingEffectEnabled(_:)`, never by a builder parameter.
     static func scene(
         fields: IconLayerFields,
         store: SettingsStore,
         now: Date,
         environment: IconInstanceSceneEnvironment,
-        tracker: HardwareRingStatusTracker,
-        chargingEffectEnabled: Bool? = nil
+        tracker: HardwareRingStatusTracker
     ) -> IconSceneState {
-        let settings = presentationSettings(
-            fields: fields,
-            store: store,
-            chargingEffectEnabled: chargingEffectEnabled ?? store.testsChargingEffect
-        )
+        let settings = presentationSettings(fields: fields, store: store)
         let resolution = IconCompositionResolver.resolve(
             inputs: resolutionInputs(
                 fields: fields,

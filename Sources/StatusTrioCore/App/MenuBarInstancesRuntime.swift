@@ -22,6 +22,11 @@ final class MenuBarInstancesRuntime: NSObject {
 
     private var items: MenuBarInstancesController!
     private let provider: MenuBarMetricValueProvider
+    /// The main icon's input-source publisher. The instance scene reads the
+    /// controller's current state through `IconInstanceLiveInputs`, so this is
+    /// only the repaint trigger; without it an IME switch would wait for an
+    /// unrelated status/hardware change.
+    private let inputSourceChanges: AnyPublisher<InputSourceState, Never>
     private var cancellables = Set<AnyCancellable>()
     private var configuration = MenuBarInstancesConfiguration.empty
     private var latestHardware = HardwareMetricsSnapshot()
@@ -189,6 +194,8 @@ final class MenuBarInstancesRuntime: NSObject {
             NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         },
         reduceMotionNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        inputSourceChanges: AnyPublisher<InputSourceState, Never> =
+            Empty<InputSourceState, Never>().eraseToAnyPublisher(),
         maxAnimatedInstances: Int = 1
     ) {
         self.store = store
@@ -208,6 +215,7 @@ final class MenuBarInstancesRuntime: NSObject {
         self.chargingEffectClock = chargingEffectClock ?? statusBarController.chargingEffectClock
         self.readReduceMotion = readReduceMotion
         self.reduceMotionNotificationCenter = reduceMotionNotificationCenter
+        self.inputSourceChanges = inputSourceChanges
         self.maxAnimatedInstances = max(0, maxAnimatedInstances)
         self.menuBarChargingEffectEnabled = settings.showsMenuBarChargingEffect
         self.provider = MenuBarMetricValueProvider(
@@ -338,6 +346,19 @@ final class MenuBarInstancesRuntime: NSObject {
         store.powerSampling.$systemPower
             .sink { [weak self] _ in self?.scheduleRender() }
             .store(in: &cancellables)
+        // High Power Mode changes the battery ring colour; repaint the
+        // instances with the main icon instead of waiting for the next data
+        // frame. `prepareRingScenes` sees the new value in its live-input key.
+        store.highPowerMode.$isHighPowerMode
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+        // Input-source switches are user actions: repaint on the same run-loop
+        // turn like the main icon instead of waiting for the next data frame.
+        inputSourceChanges
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.renderAll() }
+            .store(in: &cancellables)
         store.powerSampling.$inputPower
             .sink { [weak self] _ in self?.scheduleRender() }
             .store(in: &cancellables)
@@ -445,7 +466,17 @@ final class MenuBarInstancesRuntime: NSObject {
             store.hardwareMetrics.begin(.menuBarCenter, metrics: ids)
         }
 
-        let wantsPower = metrics.contains { $0 == .systemPower || $0 == .inputPower || $0 == .batteryPower }
+        // A ring instance's centre can show whole-machine watts without any
+        // menu-bar line metric: `.power` is part of `IconLayerFields`, not of
+        // `demandedMetrics` (which only describes the `.lines` content). Without
+        // this the instance scene would resolve while the sampler stayed off and
+        // silently fall back to the battery percentage.
+        let wantsRingPower = displayable.contains { instance in
+            guard case let .ring(fields) = instance.content else { return false }
+            return fields.connectionCenterSource.needsPowerSampling
+        }
+        let wantsPower = wantsRingPower
+            || metrics.contains { $0 == .systemPower || $0 == .inputPower || $0 == .batteryPower }
         if wantsPower {
             store.powerSampling.begin(.menuBarInstance)
         } else {
@@ -673,11 +704,10 @@ final class MenuBarInstancesRuntime: NSObject {
     ///
     /// `phase` is the shared clock's current frame. Only an instance whose
     /// scene carries the charging effect draws it, and only while this surface
-    /// may animate: `chargingEffectEnabled` on the builder is the test
-    /// force-enable switch and does not remove the effect, so the menu-bar
-    /// preference, Reduce Motion and the animation budget are checked here.
-    /// The phase joins the fingerprint, so an animation frame changes neither
-    /// size nor theme.
+    /// may animate: the builder always returns the shared data scene, so the
+    /// menu-bar preference, Reduce Motion and the animation budget are applied
+    /// here. The phase joins the fingerprint, so an animation frame changes
+    /// neither size nor theme.
     private func renderRingInstance(
         _ instance: MenuBarInstance,
         fields: IconLayerFields,

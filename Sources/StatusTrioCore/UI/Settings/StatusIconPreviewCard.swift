@@ -683,8 +683,7 @@ struct StatusIconPreviewCard: View {
                     environment: environment,
                     // One-shot tracker: this is a one-frame preview, so the
                     // hardware thresholds never escalate over samples.
-                    tracker: HardwareRingStatusTracker(),
-                    chargingEffectEnabled: store.showsMenuBarChargingEffect
+                    tracker: HardwareRingStatusTracker()
                 )
             }
         )
@@ -742,7 +741,7 @@ struct StatusIconPreviewCard: View {
         let inputs = IconPresentationViewModel.resolvedInputs(
             snapshot: snapshot,
             inputSource: inputSource,
-            systemPower: nil,
+            systemPower: liveInputs.systemPower,
             isHighPowerMode: isHighPowerMode,
             settingsRuntimeOptions: runtimeOptions,
             hardwareMetricColors: store.hardwareMonitorMetricColors,

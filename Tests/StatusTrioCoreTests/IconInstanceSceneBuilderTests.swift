@@ -199,11 +199,119 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
 
         let settings = IconInstanceSceneBuilder.presentationSettings(
             fields: fields,
-            store: store,
-            chargingEffectEnabled: false
+            store: store
         )
         let options = try XCTUnwrap(settings.runtimeOptions)
         XCTAssertEqual(options.bottomIndicatorStyle, .arc)
+    }
+
+    // MARK: - Hidden live half
+
+    /// `.power` must draw whole-machine watts, never the battery percentage.
+    /// Before the live half was wired, the instance resolved with
+    /// `systemPower == nil` and fell back to the level.
+    func testPowerCentreDrawsWattsNotBatteryPercentage() {
+        var live = Self.liveFixture(now: now)
+        live.systemPower = SystemPowerSample(watts: 23, readAt: Date())
+        install(live: live)
+
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .power
+        let scene = IconInstanceSceneBuilder.previewScene(fields: fields, store: store, now: now)
+
+        guard case let .text(text)? = scene.center else {
+            return XCTFail("a power centre must draw a text marker")
+        }
+        XCTAssertEqual(text.text, "23", "the centre is watts, not the 68% battery level")
+        XCTAssertNotEqual(text.text, "68")
+    }
+
+    /// `.inputSource` must draw the selected input-source marker; before the
+    /// live input was wired the plugin was unavailable and the centre fell back
+    /// to the network glyph.
+    func testInputSourceCentreDrawsTheMarkerNotTheNetworkFallback() {
+        let descriptor = InputSourceDescriptor(
+            id: "com.example.inputmethod.test",
+            localizedName: "Test IME",
+            primaryLanguage: "zh",
+            iconURL: nil,
+            shortLabel: "拼"
+        )
+        var live = Self.liveFixture(now: now)
+        live.inputSourceState = InputSourceState(
+            selectedID: descriptor.id,
+            sources: [descriptor]
+        )
+        install(live: live)
+
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .inputSource
+        let scene = IconInstanceSceneBuilder.previewScene(fields: fields, store: store, now: now)
+
+        guard case let .text(text)? = scene.center else {
+            return XCTFail("an input-source centre must draw the IME marker, not the network fallback")
+        }
+        XCTAssertEqual(text.text, "拼")
+    }
+
+    /// The battery ring colour must follow High Power Mode on an instance
+    /// exactly as it does on the main icon.
+    func testHighPowerModeBatteryRingMatchesMainIcon() throws {
+        var live = Self.liveFixture(now: now)
+        live.isHighPowerMode = true
+        install(live: live)
+
+        let instanceScene = IconInstanceSceneBuilder.previewScene(
+            fields: .classic, store: store, now: now
+        )
+        let mainScene = try mainIconScene()
+
+        XCTAssertEqual(instanceScene, mainScene)
+        XCTAssertNotNil(instanceScene.outerRing?.segments.first?.color)
+
+        var normal = live
+        normal.isHighPowerMode = false
+        install(live: normal)
+        let normalScene = IconInstanceSceneBuilder.previewScene(
+            fields: .classic, store: store, now: now
+        )
+        XCTAssertNotEqual(
+            instanceScene.outerRing?.segments.first?.color,
+            normalScene.outerRing?.segments.first?.color,
+            "the fixture must actually change the battery ring colour"
+        )
+    }
+
+    /// The seam the runtime applies: the scene carries the effect when either
+    /// surface can animate, and the menu-bar surface switch removes it.
+    func testChargingFixtureDropsEffectWhenMenuBarSurfaceIsOff() {
+        var live = Self.liveFixture(now: now)
+        live.snapshot = live.snapshot.replacingBattery(
+            BatteryStatus(
+                rawPercentage: 42,
+                isPresent: true,
+                isCharging: true,
+                isLowPowerMode: false,
+                isConnectedToPower: true
+            )
+        )
+        install(live: live)
+        store.showsMenuBarChargingEffect = true
+        store.showsDockChargingEffect = true
+
+        let scene = IconInstanceSceneBuilder.previewScene(
+            fields: .classic, store: store, now: now
+        )
+        XCTAssertNotNil(scene.outerRing?.effect, "the charging fixture must carry the effect")
+
+        store.showsMenuBarChargingEffect = false
+        let surfaceScene = scene.withChargingEffectEnabled(
+            store.showsMenuBarChargingEffect
+        )
+        XCTAssertNil(
+            surfaceScene.outerRing?.effect,
+            "menu-bar effect off must drop the instance effect like the main icon"
+        )
     }
 
     // MARK: - Hardware threshold tracking
@@ -240,8 +348,7 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
                 store: store,
                 now: date,
                 environment: fixtureEnvironment(live: live),
-                tracker: tracker,
-                chargingEffectEnabled: false
+                tracker: tracker
             )
         }
 
@@ -280,11 +387,24 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         let settings = try XCTUnwrap(seed)
         let live = IconInstanceSceneBuilder.installedEnvironment.liveInputs()
         let snapshot = live.snapshot
+        // The same three live publishers `AppEnvironment` feeds the main icon.
+        // Seeding them here is what makes parity meaningful: an instance that
+        // forgets input source, power or High Power Mode now differs instead of
+        // matching a main icon assembled from the same incomplete inputs.
+        let inputSource = live.inputSourceState?.iconDescriptor(
+            markerStyle: store.inputSourceMarkerStyle
+        )
         let main = IconPresentationViewModel(
             snapshot: snapshot,
             settings: settings,
             snapshots: CurrentValueSubject(snapshot).eraseToAnyPublisher(),
             preferences: store.iconPresentationPublisher,
+            inputSources: CurrentValueSubject<InputSourceDescriptor?, Never>(inputSource)
+                .eraseToAnyPublisher(),
+            systemPowers: CurrentValueSubject<SystemPowerSample?, Never>(live.systemPower)
+                .eraseToAnyPublisher(),
+            highPowerModes: CurrentValueSubject<Bool, Never>(live.isHighPowerMode)
+                .eraseToAnyPublisher(),
             resolveInputs: { snapshot in
                 IconPresentationResourceResolver.menuBarInputs(
                     snapshot: snapshot,
@@ -296,6 +416,9 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
                     hardwareRingConfiguration: store.hardwareRingConfiguration,
                     holdsAirPodsBattery: store.outerRingContent == .airPodsBattery,
                     hardwareRingTracker: HardwareRingStatusTracker(),
+                    inputSource: inputSource,
+                    systemPower: live.systemPower,
+                    isHighPowerMode: live.isHighPowerMode,
                     runtimeOptions: store.iconRuntimePresentationOptions,
                     now: now
                 ).system
@@ -310,10 +433,10 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
             },
             snapshotScheduler: ManualIconPresentationScheduler()
         )
+        main.start()
+        defer { main.stop() }
         return main.output.scene
     }
-
-    // MARK: - Fixtures
 
     private func fixtureEnvironment(
         live: IconInstanceLiveInputs

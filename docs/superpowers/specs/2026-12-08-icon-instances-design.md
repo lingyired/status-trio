@@ -37,7 +37,7 @@
 
 - Dock 上显示多个图标（Dock 只能一个，仍由主图标驱动）。
 - 每个实例独立的外观（尺寸/线宽/主题）。
-- 圆环实例的第三方/插件内容（`iconSlotBindings` 仍只作用主图标）。
+- 圆环实例的第三方/插件内容（`iconSlotBindings` 不可在实例页配置，实例场景按全局绑定渲染）。
 - 设置页里拖拽调整实例在菜单栏的顺序（位置仍由用户直接拖动状态项，系统记住）。
 - 面板（popover）按实例分叉内容。
 
@@ -175,8 +175,8 @@ enum MenuBarInstanceContent: Equatable, Sendable {
    立刻摘掉，全部摘掉后时钟停止（owner + stop path 明确）。静态重绘仍走现有
    UI refresh interval。
    性能门：按 `.agents/rules/performance.md` 用现有菜单栏充电 CPU 脚本实测；
-   若实例数 ≥3 且充电中超出既有预算，降级路径是「只有主图标播动效，实例画静态帧」，
-   并写进文档作为菜单栏实例的限制。
+   若同时充电的实例 ≥2，降级路径是「只有主图标播动效，实例全部画静态帧」，
+   并写进文档作为菜单栏实例的限制；实测数字与上限见 §12.1。
    **实施备注（T6，2026-12-08）**：按裁定 R10 落地，不新增状态项子层动画 ——
    runtime 只向共享 `ChargingEffectClock` 申请一个 consumer token，相位帧沿用
    `RingIconInstanceRenderer.render(scene:size:scale:appearance:phase:)` 重画，
@@ -195,8 +195,9 @@ enum MenuBarInstanceContent: Equatable, Sendable {
    （主图标不受影响）；配置为 0 等价于「实例永不播动效」。
    **T12 实测（T6 不伪造数字）**：最终树上跑 `bash scripts/verify-local.sh full`，
    并用 `bash scripts/measure-menu-bar-charging-cpu.sh on|off <prefix>` 采
-   「单实例充电」与「两实例充电（降级）」两组 CPU，和 §12 的性能门对比；
-   超预算就调 `maxAnimatedInstances` 默认值并同步本表与报告。
+   「单实例充电」与「两实例充电（降级）」两组 CPU；实测数字与明确上限见 §12.1
+   （mean CPU ≤ 2.0%，双实例实测 1.09% / 0.92%）。超上限就调
+   `maxAnimatedInstances` 默认值并同步本表与报告。
 
    **已知限制（T6 修复轮）**：
    - 实例与主图标共用「菜单栏充电效果」这一个开关（菜单栏独有决策）；Dock 效果开、
@@ -206,7 +207,7 @@ enum MenuBarInstanceContent: Equatable, Sendable {
    - 相位帧省的是 scene 构建，整张 composite 仍按 20 Hz 栅格化；≥2 个充电实例
      走降级静态帧，真实成本由 T12 实测确认。
 
-   T12 复核脚本：`bash scripts/test.sh 'RingIconInstancesRuntimeTests'` 应为 31 条
+   T12 复核脚本：`bash scripts/test.sh 'RingIconInstancesRuntimeTests'` 应为 34 条
    通过，且 `MenuBarInstancesRuntime.swift` 中 `ChargingEffectClock(` 的构造次数为 0
    （时钟只作为注入参数出现）。
 8. **激活/交互**：圆环实例与文字实例共用 `clickAction` / `hoverAction` /
@@ -308,7 +309,10 @@ enum MenuBarInstanceContent: Equatable, Sendable {
 - 等价性（关键）：同一组字段分别走「主图标扁平设置」和「实例配置」，
   生成的 `IconSceneState` 必须完全相同 —— 证明「全量复用」没走样。
 - 运行时：多状态项创建/隐藏/删除、拖出检测、禁用即释放采样、
-  只重绘变化实例、Dock 不受实例影响（菜单栏独有决策的显式测试）。
+  只重绘变化实例、Dock 不受实例影响。Dock 的显式测试命名为
+  `testRingInstanceLifecycleLeavesTheDockSourceUntouched`：加/删/禁用实例后，
+  主图标 `StatusIconAppearance` 与 Dock 渲染输入（`DockIconRenderKey` 的
+  scene/背景/像素长度）保持不变。
 - 充电动效：多实例共用同一个时钟；不需要的实例不挂 overlay；
   全部释放后时钟停止（注入时钟断言 start/stop）；降级路径可切换。
 - 编辑器：context 两种实现写入互不串值；实例改动不碰全局设置。
@@ -319,6 +323,29 @@ enum MenuBarInstanceContent: Equatable, Sendable {
   `SettingsPreferenceCatalogTests`。
 - 验证档位：改动到状态 schema 与渲染，交付前跑 `full`；迭代期用
   `bash scripts/test.sh 'IconInstance*|MenuBarInstance*|SettingsViewTests'` 聚焦。
+
+### 12.1 充电 CPU 实测与上限（T12，2026-12-08）
+
+测量对象是 `verify-local full` 产出的 `dist/StatusTrio.app`（Release、
+非 Universal、dev bundle ID），用 `scripts/measure-menu-bar-charging-cpu.sh`
+采样 60 s（settle 15 s）；单/双实例通过临时 fixture 写入，测量条件与限制见
+`task-12-report.md` §6。
+
+| 配置 | mean CPU（两次） | median | peak |
+| --- | --- | --- | --- |
+| 单实例，菜单栏动效开 | 0.58% / 0.69% | 0.40% / 0.40% | 1.40% / 4.90% |
+| 双实例，菜单栏动效开 | 1.09% / 0.92% | 1.10% / 0.50% | 5.40% / 5.40% |
+| 双实例，菜单栏动效关（静态） | 0.04% | 0.00% | 1.00% |
+
+- **明确上限：菜单栏圆环实例在 1–2 个实例的充电场景下，mean CPU 必须
+  ≤ 2.0%。** 超过即视为超出本期预算，须先降级（停实例动效/调
+  `maxAnimatedInstances`）再交付。
+- 实测均在限内；静态实例几乎不耗 CPU（0.04%），成本主要来自菜单栏合成与
+  主图标 20 Hz 相位重绘。
+- 降级口径：同时充电的实例 **≥2 时全部画静态帧**，只有主图标播动效
+  （默认 `maxAnimatedInstances = 1`），不是「最多一个实例动」。
+- **3–5 个实例未实测**；本上限只覆盖已测的 1–2 实例配置，更多实例需重新测量
+  后再定。
 
 ## 13. 风险与回滚
 

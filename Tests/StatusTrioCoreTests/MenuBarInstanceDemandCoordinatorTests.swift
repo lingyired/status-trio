@@ -1,71 +1,63 @@
 import XCTest
 @testable import StatusTrioCore
 
+/// The mapping is a pure function now: the runtime merges every enabled
+/// instance into one `.menuBarCenter` demand, so these tests only pin which
+/// sampler IDs each instance shape contributes. The production
+/// register/release seam lives in `RingIconInstancesRuntimeTests`.
 @MainActor
 final class MenuBarInstanceDemandCoordinatorTests: XCTestCase {
-    final class Recorder {
-        var registered: [String: Set<HardwareMetricID>] = [:]
-        var unregistered: [String] = []
-    }
-
-    private func makeCoordinator() -> (MenuBarInstanceDemandCoordinator, Recorder) {
-        let recorder = Recorder()
-        let coordinator = MenuBarInstanceDemandCoordinator(
-            register: { id, metrics in recorder.registered[id] = metrics },
-            unregister: { id in recorder.unregistered.append(id); recorder.registered[id] = nil }
-        )
-        return (coordinator, recorder)
-    }
-
     private func instance(_ metric: MenuBarMetricID, enabled: Bool = true) -> MenuBarInstance {
         MenuBarInstance(isEnabled: enabled, top: MenuBarLine(segments: [.metric(metric)]))
     }
 
     func testDisabledInstanceHasNoDemand() {
-        let (coordinator, recorder) = makeCoordinator()
-        coordinator.setInstances([instance(.cpuUsage, enabled: false)])
-        XCTAssertTrue(coordinator.registeredOwners.isEmpty)
-        XCTAssertTrue(recorder.registered.isEmpty)
+        // The runtime filters disabled instances before calling the mapping;
+        // this pins the union's contribution, not a registry side effect.
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: instance(.cpuUsage)),
+            [.cpuUsage]
+        )
+        XCTAssertTrue(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(
+                for: instance(.cpuUsage, enabled: false)
+            ).isEmpty,
+            "a disabled instance must not contribute a demand even if its fields do"
+        )
     }
 
-    func testOwnerIDFormat() {
-        let (coordinator, _) = makeCoordinator()
-        let a = instance(.cpuUsage)
-        coordinator.setInstances([a])
-        XCTAssertEqual(MenuBarInstanceDemandCoordinator.ownerID(for: a.id), "menuBarInstance:\(a.id.uuidString)")
-        XCTAssertNotNil(coordinator.registeredOwners[MenuBarInstanceDemandCoordinator.ownerID(for: a.id)])
+    func testSharedMetricNeedsOneSample() {
+        let ids = [instance(.cpuUsage), instance(.cpuUsage)].flatMap {
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: $0)
+        }
+        XCTAssertEqual(ids.filter { $0 == .cpuUsage }.count, 2)
+        XCTAssertEqual(Set(ids), [.cpuUsage], "the merged demand samples it once")
     }
 
-    func testSharedMetricRegisteredOnce() {
-        let (coordinator, _) = makeCoordinator()
-        coordinator.setInstances([instance(.cpuUsage), instance(.cpuUsage)])
-        XCTAssertEqual(coordinator.mergedMetrics.filter { $0 == .cpuUsage }.count, 1)
-        XCTAssertEqual(coordinator.mergedMetrics, [.cpuUsage])
-    }
-
-    func testRemovingInstanceUnregistersOnlyItsOwner() {
-        let (coordinator, recorder) = makeCoordinator()
-        let a = instance(.cpuUsage)
-        let b = instance(.gpuUsage)
-        coordinator.setInstances([a, b])
-        let aID = MenuBarInstanceDemandCoordinator.ownerID(for: a.id)
-        coordinator.setInstances([b])
-        XCTAssertEqual(recorder.unregistered, [aID])
-        XCTAssertNil(coordinator.registeredOwners[aID])
-        XCTAssertNotNil(coordinator.registeredOwners[MenuBarInstanceDemandCoordinator.ownerID(for: b.id)])
-    }
-
-    func testDerivedDiskMetricsRegisterEveryCapacitySample() {
-        let (coordinator, _) = makeCoordinator()
+    func testDerivedDiskMetricsMapEveryCapacitySample() {
         let combined = instance(.diskCombinedUsagePercent)
-        XCTAssertEqual(coordinator.metricSet(for: combined),
-                       [.diskUsedBytes, .diskFreeBytes,
-                        .diskExternalTotalBytes, .diskExternalFreeBytes])
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: combined),
+            [.diskUsedBytes, .diskFreeBytes, .diskExternalTotalBytes, .diskExternalFreeBytes]
+        )
+    }
+
+    func testExternalVolumePathsNarrowTheDiskDemand() {
+        let combined = instance(.diskCombinedUsagePercent)
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(
+                for: combined,
+                externalVolumePaths: []
+            ),
+            [.diskUsedBytes, .diskFreeBytes],
+            "no selected external volume must not request external reads"
+        )
     }
 
     func testWiFiStatusNeedsNoHardwareDemand() {
-        let (coordinator, _) = makeCoordinator()
         let wifi = instance(.wifiConnectionStatus)
-        XCTAssertTrue(coordinator.metricSet(for: wifi).isEmpty)
+        XCTAssertTrue(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: wifi).isEmpty
+        )
     }
 }

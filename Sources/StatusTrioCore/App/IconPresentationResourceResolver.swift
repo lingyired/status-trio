@@ -73,10 +73,25 @@ enum IconPresentationResourceResolver {
         hardwareRingConfiguration: HardwareRingConfiguration,
         holdsAirPodsBattery: Bool,
         hardwareRingTracker: HardwareRingStatusTracker,
+        /// The selected input source, already drawn for this surface's marker
+        /// style. `nil` keeps the centre on its fallback (the pre-fix
+        /// behaviour for instances, which is why it must be passed).
+        inputSource: InputSourceDescriptor? = nil,
+        /// The shared whole-machine power sample; without it a `.power` centre
+        /// draws the battery percentage instead of watts.
+        systemPower: SystemPowerSample? = nil,
+        /// Drives the battery ring colour (#235) on both surfaces.
+        isHighPowerMode: Bool = false,
         runtimeOptions: IconPresentationRuntimeOptions?,
         now: Date = .now
     ) -> IconResolutionInputs {
-        var inputs = inputs(snapshot: snapshot, runtimeOptions: runtimeOptions)
+        var inputs = inputs(
+            snapshot: snapshot,
+            inputSource: inputSource,
+            systemPower: systemPower,
+            isHighPowerMode: isHighPowerMode,
+            runtimeOptions: runtimeOptions
+        )
         inputs.sources = sourceSnapshot(
             snapshot: snapshot,
             bluetoothDevices: bluetoothDevices,
@@ -126,6 +141,11 @@ enum IconPresentationResourceResolver {
             hardwareRingConfiguration: settings.hardwareRingConfiguration,
             holdsAirPodsBattery: settings.outerRingContent == .airPodsBattery,
             hardwareRingTracker: hardwareRingTracker,
+            inputSource: liveInputs.inputSourceState?.iconDescriptor(
+                markerStyle: settings.inputSourceMarkerStyle
+            ),
+            systemPower: liveInputs.systemPower,
+            isHighPowerMode: liveInputs.isHighPowerMode,
             runtimeOptions: settings.iconRuntimePresentationOptions,
             now: now
         ).system

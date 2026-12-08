@@ -207,7 +207,10 @@ final class AppEnvironment {
             },
             openMenuBarInstanceSettings: { [weak self] id in
                 self?.settingsWindowController.show(section: .menuBarInstances, menuBarInstanceID: id)
-            }
+            },
+            inputSourceChanges: inputSourceController.$state
+                .removeDuplicates()
+                .eraseToAnyPublisher()
         )
         menuBarRuntime.start()
         menuBarInstancesRuntime = menuBarRuntime
@@ -275,11 +278,17 @@ final class AppEnvironment {
     /// `AppEnvironment` itself goes away.
     private func installIconInstanceEnvironment() {
         let store = self.store
+        let inputSourceController = self.inputSourceController
         let pluginRuntime = self.localIconPluginRuntime
         IconInstanceSceneBuilder.installedEnvironment = .installed(
-            liveInputs: { [weak store] in
+            liveInputs: { [weak store, weak inputSourceController] in
                 guard let store else { return .empty }
-                return IconInstanceLiveInputs(systemStore: store)
+                return IconInstanceLiveInputs(
+                    systemStore: store,
+                    inputSourceState: inputSourceController?.state,
+                    systemPower: store.powerSampling.systemPower,
+                    isHighPowerMode: store.highPowerMode.isHighPowerMode
+                )
             },
             registry: { [weak pluginRuntime] in
                 pluginRuntime?.registry ?? BuiltinIconPlugins.makeRegistry()
