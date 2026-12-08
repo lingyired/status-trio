@@ -53,16 +53,32 @@ struct IconInstanceLiveInputs: Equatable, Sendable {
 ///
 /// `SettingsStore` only holds settings; the live status half and the plugin
 /// registry live in the running app. `AppEnvironment` installs the production
-/// value, and previews/tests install a fixture instead.
+/// value, and previews/tests install a fixture instead. `.builtin` is the inert
+/// placeholder, never a real environment, and `isInstalled` records that.
 @MainActor
 struct IconInstanceSceneEnvironment {
     var liveInputs: @MainActor () -> IconInstanceLiveInputs
     var registry: @MainActor () -> IconContentPluginRegistry
+    /// `false` for the inert `.builtin` default; `true` for an environment
+    /// installed by `AppEnvironment` or by an explicit test fixture.
+    var isInstalled: Bool
 
     static let builtin = Self(
         liveInputs: { .empty },
-        registry: { BuiltinIconPlugins.makeRegistry() }
+        registry: { BuiltinIconPlugins.makeRegistry() },
+        isInstalled: false
     )
+
+    /// Builds an environment that actually carries live inputs and a registry.
+    ///
+    /// Production installs it through `AppEnvironment`; tests must install a
+    /// deterministic fixture the same way instead of relying on `.builtin`.
+    static func installed(
+        liveInputs: @escaping @MainActor () -> IconInstanceLiveInputs,
+        registry: @escaping @MainActor () -> IconContentPluginRegistry
+    ) -> Self {
+        Self(liveInputs: liveInputs, registry: registry, isInstalled: true)
+    }
 }
 
 /// Builds one ring instance's scene from its three-layer fields.
@@ -70,14 +86,16 @@ struct IconInstanceSceneEnvironment {
 /// This is the instance counterpart of the main icon's pipeline: the same
 /// `StatusIconAppearance` projection, the same `SettingsStore` V1 mapping, the
 /// same resolution-input assembly and the same `IconCompositionResolver` call.
-/// Only the three layers come from the instance's ``IconLayerFields``; size,
-/// stroke scales, metric colours, caps, plugin bindings and the live status stay
-/// global.
+/// The three layers come from the instance's ``IconLayerFields``, and the
+/// runtime options are rebuilt from those layers. Size, stroke scales, metric
+/// colours, caps, plugin bindings and the live status stay global.
 @MainActor
 enum IconInstanceSceneBuilder {
-    /// The live inputs and registry the signature-fixed entry points resolve
-    /// against. `AppEnvironment` installs the real values at launch; tests
-    /// install a deterministic fixture.
+    /// The live inputs and registry the installed entry points resolve against.
+    /// `AppEnvironment` installs the real values at launch; tests install an
+    /// explicit deterministic fixture. Until then this is the inert `.builtin`,
+    /// whose `isInstalled == false` makes the preview entry points assert in
+    /// debug instead of drawing a silent empty scene.
     static var installedEnvironment = IconInstanceSceneEnvironment.builtin
 
     // MARK: - Settings
@@ -176,30 +194,60 @@ enum IconInstanceSceneBuilder {
 
     // MARK: - Live inputs
 
-    static func resolutionInputs(fields: IconLayerFields, store: SettingsStore) -> IconResolutionInputs {
-        resolutionInputs(
+    /// A one-frame preview of the instance resolution inputs.
+    ///
+    /// Not for production rendering: every call creates a fresh
+    /// `HardwareRingStatusTracker`, so `hardwareRingLevels` can never leave
+    /// `.normal` — the threshold engine needs
+    /// `HardwareRingThresholdEngine.requiredConsecutiveSamples` samples from one
+    /// tracker owned by the rendered surface. Production passes its own tracker
+    /// to `resolutionInputs(fields:store:environment:tracker:)`; this entry
+    /// exists for previews and one-off diagnostics.
+    ///
+    /// The environment must be installed: `AppEnvironment` does that in the app,
+    /// and tests must install an explicit fixture.
+    static func previewResolutionInputs(
+        fields: IconLayerFields,
+        store: SettingsStore,
+        now: Date = .now
+    ) -> IconResolutionInputs {
+        assert(
+            installedEnvironment.isInstalled,
+            "previewResolutionInputs needs an installed environment; AppEnvironment installs it in the app and tests must install a fixture"
+        )
+        return resolutionInputs(
             fields: fields,
             store: store,
             environment: installedEnvironment,
-            hardwareRingTracker: HardwareRingStatusTracker()
+            tracker: HardwareRingStatusTracker(),
+            now: now
         )
     }
 
-    /// The shared live-input assembly with the instance's two per-layer
+    /// The shared live-input assembly with the instance's three per-layer
     /// overrides:
     ///
     /// - `holdsAirPodsBattery` follows the instance's outer ring, so an instance
     ///   whose ring is not AirPods cannot keep a stale AirPods reading alive.
     /// - `hardwareRingLevels` is recomputed from the instance's hardware ring
     ///   thresholds instead of the global configuration.
+    /// - `runtimeOptions` is rebuilt from the instance's middle/footer fields:
+    ///   the options describe the layers this scene draws, so they cannot be the
+    ///   main icon's global value.
     ///
-    /// Everything else — device addresses, device batteries, colours, caps,
-    /// runtime options — is the global value.
+    /// Everything else — device addresses, device batteries, colours, caps — is
+    /// the global value.
+    ///
+    /// `now` is the same instant the scene resolves at: the tracker uses it to
+    /// tell fresh hardware samples from stale ones, so a deterministic scene
+    /// must pass its `now` through instead of letting the tracker read the wall
+    /// clock.
     static func resolutionInputs(
         fields: IconLayerFields,
         store: SettingsStore,
         environment: IconInstanceSceneEnvironment,
-        hardwareRingTracker: HardwareRingStatusTracker
+        tracker: HardwareRingStatusTracker,
+        now: Date = .now
     ) -> IconResolutionInputs {
         let live = environment.liveInputs()
         let runtimeOptions = SettingsStore.iconRuntimePresentationOptions(
@@ -218,20 +266,68 @@ enum IconInstanceSceneBuilder {
             hardwareSnapshot: live.hardwareSnapshot,
             hardwareRingConfiguration: fields.hardwareRingConfiguration,
             holdsAirPodsBattery: fields.outerRingContent == .airPodsBattery,
-            hardwareRingTracker: hardwareRingTracker,
-            runtimeOptions: runtimeOptions
+            hardwareRingTracker: tracker,
+            runtimeOptions: runtimeOptions,
+            now: now
         )
     }
 
     // MARK: - Scene
 
-    static func scene(fields: IconLayerFields, store: SettingsStore, now: Date) -> IconSceneState {
-        scene(
+    /// A one-frame preview of the instance scene.
+    ///
+    /// Not for production rendering: every call creates a fresh
+    /// `HardwareRingStatusTracker`, so the hardware ring thresholds stay at
+    /// `.normal` and never escalate. Production installs the environment through
+    /// `AppEnvironment` and passes the tracker it owns (one per rendered surface)
+    /// to `scene(fields:store:now:tracker:chargingEffectEnabled:)`.
+    ///
+    /// The environment must be installed: `AppEnvironment` does that in the app,
+    /// and tests must install an explicit fixture.
+    static func previewScene(
+        fields: IconLayerFields,
+        store: SettingsStore,
+        now: Date
+    ) -> IconSceneState {
+        assert(
+            installedEnvironment.isInstalled,
+            "previewScene needs an installed environment; AppEnvironment installs it in the app and tests must install a fixture"
+        )
+        return scene(
             fields: fields,
             store: store,
             now: now,
             environment: installedEnvironment,
-            hardwareRingTracker: HardwareRingStatusTracker()
+            tracker: HardwareRingStatusTracker(),
+            chargingEffectEnabled: nil
+        )
+    }
+
+    /// The main icon's resolution call for one instance, with a tracker the
+    /// caller owns.
+    ///
+    /// The tracker must live as long as the rendered surface: warning/critical
+    /// colours only escalate after `requiredConsecutiveSamples` from the same
+    /// tracker. Uses the installed environment, which production installs
+    /// through `AppEnvironment`.
+    static func scene(
+        fields: IconLayerFields,
+        store: SettingsStore,
+        now: Date,
+        tracker: HardwareRingStatusTracker,
+        chargingEffectEnabled: Bool? = nil
+    ) -> IconSceneState {
+        assert(
+            installedEnvironment.isInstalled,
+            "scene needs an installed environment; AppEnvironment installs it in the app and tests must install a fixture"
+        )
+        return scene(
+            fields: fields,
+            store: store,
+            now: now,
+            environment: installedEnvironment,
+            tracker: tracker,
+            chargingEffectEnabled: chargingEffectEnabled
         )
     }
 
@@ -239,25 +335,29 @@ enum IconInstanceSceneBuilder {
     ///
     /// The passed `now` makes an instance scene comparable with a main-icon
     /// scene resolved at the same instant; the live app resolves both with
-    /// `Date.now`.
+    /// `Date.now`. `chargingEffectEnabled` lets the caller decide whether this
+    /// instance paints the charging effect; `nil` uses the store's charging test
+    /// switch, exactly like the main icon.
     static func scene(
         fields: IconLayerFields,
         store: SettingsStore,
         now: Date,
         environment: IconInstanceSceneEnvironment,
-        hardwareRingTracker: HardwareRingStatusTracker
+        tracker: HardwareRingStatusTracker,
+        chargingEffectEnabled: Bool? = nil
     ) -> IconSceneState {
         let settings = presentationSettings(
             fields: fields,
             store: store,
-            chargingEffectEnabled: store.testsChargingEffect
+            chargingEffectEnabled: chargingEffectEnabled ?? store.testsChargingEffect
         )
         let resolution = IconCompositionResolver.resolve(
             inputs: resolutionInputs(
                 fields: fields,
                 store: store,
                 environment: environment,
-                hardwareRingTracker: hardwareRingTracker
+                tracker: tracker,
+                now: now
             ),
             configuration: settings.iconConfiguration,
             now: now,

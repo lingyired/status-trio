@@ -36,7 +36,7 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
     func testClassicParityWithMainIcon() throws {
         let fields = IconLayerFields.classic
 
-        let instanceScene = IconInstanceSceneBuilder.scene(fields: fields, store: store, now: now)
+        let instanceScene = IconInstanceSceneBuilder.previewScene(fields: fields, store: store, now: now)
         let mainScene = try mainIconScene()
 
         XCTAssertEqual(instanceScene, mainScene)
@@ -58,7 +58,7 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         fields.outerRingContent = .hardwareMonitor
         fields.hardwareRingConfiguration = store.hardwareRingConfiguration
 
-        let instanceScene = IconInstanceSceneBuilder.scene(fields: fields, store: store, now: now)
+        let instanceScene = IconInstanceSceneBuilder.previewScene(fields: fields, store: store, now: now)
         let mainScene = try mainIconScene()
 
         XCTAssertEqual(instanceScene, mainScene)
@@ -91,7 +91,7 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         var fields = IconLayerFields.classic
         fields.outerRingContent = .airPodsBattery
 
-        let instanceScene = IconInstanceSceneBuilder.scene(fields: fields, store: store, now: now)
+        let instanceScene = IconInstanceSceneBuilder.previewScene(fields: fields, store: store, now: now)
         let mainScene = try mainIconScene()
 
         XCTAssertEqual(instanceScene, mainScene)
@@ -104,10 +104,10 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         var wifiFooter = IconLayerFields.classic
         wifiFooter.bottomIndicatorSource = .wifi
 
-        let classic = IconInstanceSceneBuilder.scene(
+        let classic = IconInstanceSceneBuilder.previewScene(
             fields: .classic, store: store, now: now
         )
-        let isolated = IconInstanceSceneBuilder.scene(
+        let isolated = IconInstanceSceneBuilder.previewScene(
             fields: wifiFooter, store: store, now: now
         )
 
@@ -117,6 +117,152 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         XCTAssertEqual(isolated.bottomIndicatorSource, .wifi)
         XCTAssertEqual(isolated.statusColors, classic.statusColors)
         XCTAssertEqual(isolated.bluetoothIconColor, classic.bluetoothIconColor)
+    }
+
+    // MARK: - Instance overrides that differ from the store
+
+    /// The instance's own outer ring decides whether a stale AirPods reading is
+    /// held; the store's battery ring must not leak that decision into it.
+    func testInstanceAirPodsRingHoldsStaleReadingWhileStoreShowsBattery() {
+        let airPods = BluetoothDevice(
+            id: airPodsAddress,
+            name: "AirPods Pro",
+            kind: .audio,
+            isConnected: true,
+            airPodsModel: .airPodsPro
+        )
+        var live = Self.liveFixture(now: now)
+        live.bluetoothDevices = [airPods]
+        live.batteryLevels = [
+            BluetoothBatteryReader.normalizedAddress(airPodsAddress): BluetoothBatteryLevel(
+                deviceAddress: airPodsAddress,
+                main: 82,
+                left: 81,
+                right: 83,
+                caseLevel: 90
+            )
+        ]
+        // Older than the freshness window: only a surface that holds the AirPods
+        // battery keeps drawing the last reading.
+        live.batteryLevelsUpdatedAt = now.addingTimeInterval(
+            -2 * AirPodsBatteryIconSnapshot.freshnessInterval
+        )
+        install(live: live)
+        store.outerRingContent = .systemBattery
+
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .airPodsBattery
+
+        let instanceScene = IconInstanceSceneBuilder.previewScene(
+            fields: fields, store: store, now: now
+        )
+
+        XCTAssertEqual(instanceScene.outerRing?.segments.count, 2)
+    }
+
+    /// The instance's hardware ring configuration drives its own arcs; the
+    /// store's single-slot configuration must not clamp a dual instance.
+    func testInstanceDualHardwareRingOverridesStoreSingleSlot() throws {
+        store.outerRingContent = .hardwareMonitor
+        store.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .dual,
+            primaryMetric: .cpuUsage,
+            secondaryMetric: .memoryUsage
+        )
+
+        let instanceScene = IconInstanceSceneBuilder.previewScene(
+            fields: fields, store: store, now: now
+        )
+        let mainScene = try mainIconScene()
+
+        XCTAssertEqual(instanceScene.outerRing?.segments.count, 2)
+        XCTAssertEqual(mainScene.outerRing?.segments.count, 1)
+    }
+
+    /// The footer style is one of the three runtime options rebuilt from the
+    /// instance's layers; it must follow the instance, not the store's global
+    /// style.
+    func testInstanceFooterStyleOverridesStoreStyle() throws {
+        store.bottomIndicatorSource = .wifi
+        store.wifiBottomIndicatorStyle = .dots
+
+        var fields = IconLayerFields.classic
+        fields.bottomIndicatorSource = .wifi
+        fields.wifiBottomIndicatorStyle = .arc
+
+        let settings = IconInstanceSceneBuilder.presentationSettings(
+            fields: fields,
+            store: store,
+            chargingEffectEnabled: false
+        )
+        let options = try XCTUnwrap(settings.runtimeOptions)
+        XCTAssertEqual(options.bottomIndicatorStyle, .arc)
+    }
+
+    // MARK: - Hardware threshold tracking
+
+    /// One tracker owned by the instance turns two consecutive high-load samples
+    /// into warning, and two critical samples into critical. A tracker created
+    /// per call would stay normal forever, which is why the preview entry is not
+    /// production.
+    func testTrackerEscalatesInstanceHardwareRingAcrossSamples() {
+        var configuration = IconLayerFields.classic.hardwareRingConfiguration
+        configuration.layout = .single
+        configuration.primaryMetric = .cpuUsage
+        configuration.color.thresholdColors = true
+        store.outerRingContent = .hardwareMonitor
+        store.hardwareRingConfiguration = configuration
+
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = configuration
+
+        let tracker = HardwareRingStatusTracker()
+
+        func scene(cpuUsage: Double, at date: Date) -> IconSceneState {
+            var live = Self.liveFixture(now: date)
+            live.hardwareSnapshot.samples[.cpuUsage] = HardwareMetricSample(
+                value: cpuUsage,
+                unit: .percent,
+                sampledAt: date,
+                source: .mach,
+                availability: .measured
+            )
+            return IconInstanceSceneBuilder.scene(
+                fields: fields,
+                store: store,
+                now: date,
+                environment: fixtureEnvironment(live: live),
+                tracker: tracker,
+                chargingEffectEnabled: false
+            )
+        }
+
+        let normalColor = IconColorRole.custom(
+            HardwareRingColorConfiguration.recommendedBaseColor(for: .cpuUsage)
+        )
+        XCTAssertEqual(HardwareRingThresholdEngine.requiredConsecutiveSamples, 2)
+        XCTAssertEqual(
+            scene(cpuUsage: 76, at: now).outerRing?.segments.first?.color,
+            normalColor
+        )
+        XCTAssertEqual(
+            scene(cpuUsage: 76, at: now.addingTimeInterval(1)).outerRing?.segments.first?.color,
+            .custom(HardwareRingColorConfiguration.warningColor)
+        )
+        // Entering critical also needs two consecutive samples.
+        _ = scene(cpuUsage: 95, at: now.addingTimeInterval(2))
+        XCTAssertEqual(
+            scene(cpuUsage: 95, at: now.addingTimeInterval(3)).outerRing?.segments.first?.color,
+            .custom(HardwareRingColorConfiguration.criticalColor)
+        )
     }
 
     // MARK: - Main-icon harness
@@ -169,11 +315,17 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
 
     // MARK: - Fixtures
 
-    private func install(live: IconInstanceLiveInputs) {
-        IconInstanceSceneBuilder.installedEnvironment = IconInstanceSceneEnvironment(
+    private func fixtureEnvironment(
+        live: IconInstanceLiveInputs
+    ) -> IconInstanceSceneEnvironment {
+        .installed(
             liveInputs: { live },
             registry: { BuiltinIconPlugins.makeRegistry() }
         )
+    }
+
+    private func install(live: IconInstanceLiveInputs) {
+        IconInstanceSceneBuilder.installedEnvironment = fixtureEnvironment(live: live)
     }
 
     private static func liveFixture(now: Date) -> IconInstanceLiveInputs {

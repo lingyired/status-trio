@@ -215,9 +215,12 @@ final class AppEnvironment {
     }
 
     func stop() {
-        IconInstanceSceneBuilder.installedEnvironment = .builtin
         legacyChargeLimit?.stop()
         menuBarInstancesRuntime?.stop()
+        // Reset the installed environment only after the runtime has stopped,
+        // so a scene rebuilt during stop still resolves the real live inputs
+        // instead of the inert `.builtin` placeholder.
+        IconInstanceSceneBuilder.installedEnvironment = .builtin
         settings.flushPendingPersists()
         memoryPressureMonitor.stop()
         memoryPressureMonitor.onPressure = nil
@@ -273,7 +276,7 @@ final class AppEnvironment {
     private func installIconInstanceEnvironment() {
         let store = self.store
         let pluginRuntime = self.localIconPluginRuntime
-        IconInstanceSceneBuilder.installedEnvironment = IconInstanceSceneEnvironment(
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
             liveInputs: { [weak store] in
                 guard let store else { return .empty }
                 return IconInstanceLiveInputs(systemStore: store)

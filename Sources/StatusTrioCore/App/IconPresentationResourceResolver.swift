@@ -58,9 +58,11 @@ enum IconPresentationResourceResolver {
     /// `AppEnvironment`'s main-icon closure used to assemble this inline; the
     /// ring instances need the same assembly with their own three-layer choices.
     /// Both call this one function, so the per-instance overrides stay exactly
-    /// two — `holdsAirPodsBattery` and `hardwareRingLevels`' configuration —
-    /// and everything else (device addresses, device batteries, caps, colours,
-    /// runtime options) is the same value the main icon resolves from.
+    /// three — `holdsAirPodsBattery`, `hardwareRingLevels`' configuration, and
+    /// `runtimeOptions` (the caller rebuilds them from the instance's middle and
+    /// footer fields, because the options describe the layers that surface
+    /// draws) — and everything else (device addresses, device batteries, caps,
+    /// colours) is the same value the main icon resolves from.
     static func menuBarInputs(
         snapshot: StatusSnapshot,
         settings: SettingsStore,
