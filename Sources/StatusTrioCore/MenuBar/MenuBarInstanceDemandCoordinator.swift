@@ -61,32 +61,33 @@ final class MenuBarInstanceDemandCoordinator {
         }
     }
 
-    /// A ring instance samples at most three kinds of hardware metrics: the
-    /// enabled hardware-ring slots (the primary arc and, for `dual`, the
-    /// secondary one), the top marker when it pins a hardware metric, and the
-    /// footer when `bottomIndicatorSource` is `.metric`. Values that come from
-    /// the status snapshot (battery, volume, Wi-Fi signal) add no sampler
-    /// demand. Memory pressure is the one footer choice without a
-    /// `HardwareMonitorMetric` case, so it registers its sampler ID directly,
-    /// matching the main icon's footer presentation.
+    /// A ring instance samples the hardware metrics its three layers read: the
+    /// hardware-ring arcs (both sides of `dual`, including the fallback the
+    /// configuration draws when `secondaryMetric` is nil or repeats the
+    /// primary), the top marker when it pins a hardware metric, and the footer
+    /// when `bottomIndicatorSource` is `.metric`.
+    ///
+    /// `configuration.normalized()` is the single source for the ring's own
+    /// metrics, so a fallback arc can never render without its sample. The top
+    /// `.memoryPressure` mode is the one marker that cannot report itself
+    /// (`referencedMetric` is nil because it has no `HardwareMonitorMetric`
+    /// counterpart), so it registers its sampler ID directly, exactly like the
+    /// footer's memory-pressure choice. Values that come from the status
+    /// snapshot (battery, volume, Wi-Fi signal) add no sampler demand.
     static func ringMetricSet(for fields: IconLayerFields) -> Set<HardwareMetricID> {
         var metrics: [HardwareMonitorMetric] = []
         var ids: Set<HardwareMetricID> = []
         if fields.outerRingContent == .hardwareMonitor {
-            let configuration = fields.hardwareRingConfiguration
-            metrics.append(configuration.primaryMetric)
-            if configuration.layout == .dual, let secondary = configuration.secondaryMetric {
-                metrics.append(secondary)
-            }
-            if let top = configuration.topContent.referencedMetric {
-                metrics.append(top)
+            let configuration = fields.hardwareRingConfiguration.normalized()
+            metrics.append(contentsOf: configuration.referencedMetrics)
+            if configuration.topContent == .memoryPressure {
+                ids.insert(.memoryPressure)
             }
         }
         if fields.bottomIndicatorSource == .metric {
             if fields.bottomIndicatorMetric == .memoryPressure {
                 ids.insert(.memoryPressure)
-            } else if let metric = fields.bottomIndicatorMetric.hardwareMetric,
-                      !metric.usesStatusSnapshot {
+            } else if let metric = fields.bottomIndicatorMetric.hardwareMetric {
                 metrics.append(metric)
             }
         }
@@ -124,6 +125,11 @@ final class MenuBarInstanceDemandCoordinator {
         }
     }
 
+    /// Per-instance registration used by the mapping-contract tests. The
+    /// runtime deliberately registers one merged `.menuBarCenter` demand for
+    /// all instances instead of one sampler owner per instance, so production
+    /// has no caller here; this method still pins the owner-ID, union and
+    /// unregister-on-disable contract that the merged mapping relies on.
     func setInstances(_ instances: [MenuBarInstance]) {
         var next: [String: Set<HardwareMetricID>] = [:]
         for instance in instances where instance.isEnabled && instance.hasVisibleContent {

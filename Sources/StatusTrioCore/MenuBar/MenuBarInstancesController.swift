@@ -178,8 +178,18 @@ final class MenuBarInstancesController {
     }
 
     /// Test/integration hook: feed a KVO-reported visibility change.
+    ///
+    /// The live handle's KVO bridge hops to the main actor before reporting, so
+    /// a report can land after a later programmatic write already settled the
+    /// item. Ring instances do exactly that on their first raster: `sync` hides
+    /// the item, the same pass shows it again once the image exists, and the
+    /// delayed `false` arrives when the item is already visible. Comparing the
+    /// reported value with the handle's current value discards that stale echo;
+    /// without it the tracker would read our own hide-then-show as a user
+    /// drag-out and disable the instance.
     func notifyExternalVisibilityChange(id: UUID, newVisible: Bool) {
-        guard items[id] != nil else { return }
+        guard let handle = items[id] else { return }
+        guard handle.isVisible == newVisible else { return }
         let previous = lastVisible[id] ?? true
         let decision = tracker.evaluate(
             previousVisible: previous,

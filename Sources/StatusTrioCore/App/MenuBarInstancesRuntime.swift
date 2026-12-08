@@ -1,5 +1,11 @@
 import AppKit
 import Combine
+import OSLog
+
+private let menuBarInstancesRuntimeLogger = Logger(
+    subsystem: "com.lingsmbp.StatusTrio",
+    category: "menu-bar-instances"
+)
 
 /// Bridges persisted menu-bar instances to real `NSStatusItem`s: creates/updates
 /// items, renders their two lines from live snapshots, registers sampling demand
@@ -30,6 +36,12 @@ final class MenuBarInstancesRuntime: NSObject {
     /// ring at `.normal`, because escalation needs consecutive samples from the
     /// same tracker.
     private(set) var ringTrackers: [UUID: HardwareRingStatusTracker] = [:]
+    /// Last diagnostic line per ring instance. A raster that keeps failing is
+    /// retried on every UI tick; logging each attempt would flood the console,
+    /// so a persistent failure is reported once per interval. Owned here and
+    /// pruned with the instance set (see `apply`/`stop`).
+    private var ringRenderFailureLoggedAt: [UUID: Date] = [:]
+    private static let ringRenderFailureLogInterval: TimeInterval = 60
     private enum RenderFingerprint: Equatable {
         struct Lines: Equatable {
             var instance: MenuBarInstance
@@ -256,6 +268,9 @@ final class MenuBarInstancesRuntime: NSObject {
         }
         systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
         ringTrackers = ringTrackers.filter { currentIDs.contains($0.key) }
+        ringRenderFailureLoggedAt = ringRenderFailureLoggedAt.filter {
+            currentIDs.contains($0.key)
+        }
         for id in items.itemIDs {
             guard let button = items.item(for: id)?.button else { continue }
             button.target = self
@@ -474,6 +489,7 @@ final class MenuBarInstancesRuntime: NSObject {
             // controller hides a zero-image state instead of leaving a blank
             // zero-width slot.
             renderedFingerprints[instance.id] = nil
+            logRingRenderFailure(id: instance.id)
             items.update(
                 id: instance.id,
                 renderState: MenuBarRenderState(image: nil, width: 0)
@@ -487,24 +503,31 @@ final class MenuBarInstancesRuntime: NSObject {
         renderedFingerprints[instance.id] = fingerprint
     }
 
+    /// Reports a persistent ring raster failure at most once per minute per
+    /// instance. The runtime keeps retrying (and keeps the item hidden), so the
+    /// log is the only way to tell "no data yet" apart from a broken renderer.
+    private func logRingRenderFailure(id: UUID) {
+        let failureNow = Date()
+        if let last = ringRenderFailureLoggedAt[id],
+           failureNow.timeIntervalSince(last) < Self.ringRenderFailureLogInterval {
+            return
+        }
+        ringRenderFailureLoggedAt[id] = failureNow
+        menuBarInstancesRuntimeLogger.error(
+            "Ring instance raster failed; staying hidden and retrying. id=\(id.uuidString, privacy: .public)"
+        )
+    }
+
     /// Light/dark half of the icon theme taken from the menu bar's own
     /// appearance, never from the system icon-style preference. The style half
     /// belongs to the Dock icon background and is irrelevant for menu-bar ink,
     /// so `.defaultStyle` is honest here.
     private static func menuBarInkTheme(for appearance: NSAppearance) -> SystemIconAppearanceTheme {
-        let isDark: Bool
-        if let match = appearance.bestMatch(from: [.aqua, .darkAqua]) {
-            isDark = match == .darkAqua
-        } else {
-            // A vibrant appearance has no aqua/darkAqua match. Follow the
-            // label colour it actually draws with, like the shared renderer.
-            var labelBrightness: CGFloat = 0
-            appearance.performAsCurrentDrawingAppearance {
-                labelBrightness = NSColor.labelColor
-                    .usingColorSpace(.deviceRGB)?.brightnessComponent ?? 0
-            }
-            isDark = labelBrightness > 0.5
-        }
+        // `bestMatch` always resolves one of the two base appearances for a
+        // status-bar button (vibrant variants match their base), so there is no
+        // nil fallback to handle; a wrong guess here would show black ink on a
+        // dark bar, which the appearance observation re-renders on.
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         return SystemIconAppearanceTheme(
             style: .defaultStyle,
             appearance: isDark ? .dark : .light
@@ -555,6 +578,7 @@ final class MenuBarInstancesRuntime: NSObject {
         for presenter in systemLayerPresenters.values { presenter.clear() }
         systemLayerPresenters.removeAll()
         ringTrackers.removeAll()
+        ringRenderFailureLoggedAt.removeAll()
     }
 
     private func cancelableRemoveAll() {

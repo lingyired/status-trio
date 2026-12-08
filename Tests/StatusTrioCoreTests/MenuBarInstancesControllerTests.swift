@@ -113,8 +113,22 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         let (controller, _) = makeController()
         let a = instance(.cpuUsage)
         controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        // A user drag flips the item before KVO reports it; the report then
+        // matches the handle's current value and is judged normally.
+        controller.item(for: a.id)?.isVisible = false
         controller.notifyExternalVisibilityChange(id: a.id, newVisible: false)
         XCTAssertEqual(removed, [a.id])
+    }
+
+    func testStaleExternalReportIsIgnored() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        XCTAssertTrue(controller.item(for: a.id)?.isVisible == true)
+        // A delayed report that no longer matches the handle describes a state
+        // the item already left (our own hide-then-show); it is not a removal.
+        controller.notifyExternalVisibilityChange(id: a.id, newVisible: false)
+        XCTAssertTrue(removed.isEmpty)
     }
 
     func testDeletingInstanceRemovesItem() {

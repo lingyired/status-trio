@@ -10,6 +10,9 @@ import XCTest
 @MainActor
 final class RingIconInstancesRuntimeTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_790_000_000)
+    /// The runtime reads this once per frame. Tests move it forward to prove
+    /// the render fingerprint does not include the wall clock.
+    private var sceneClock = Date(timeIntervalSince1970: 1_790_000_000)
 
     private var suiteName = ""
     private var defaults: UserDefaults!
@@ -88,7 +91,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
                 key: "ringRuntime.diskCapacity"
             ),
             purgeAutosaveState: { [weak self] id in self?.purged.append(id) },
-            sceneNow: { [now] in now }
+            sceneNow: { [unowned self] in self.sceneClock }
         )
     }
 
@@ -182,6 +185,42 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         )
     }
 
+    func testUnchangedDataWithLaterClockStillNotRerendered() throws {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+        let instance = ringInstance(fields: fields)
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertEqual(handle.imageAssignmentCount, 1)
+
+        sceneClock = sceneClock.addingTimeInterval(1)
+        runtime.renderAll()
+
+        XCTAssertEqual(
+            handle.imageAssignmentCount,
+            1,
+            "a later clock with unchanged samples must not invalidate the cache"
+        )
+    }
+
+    func testLinesInstanceStillRendersImageAndWidth() throws {
+        let instance = MenuBarInstance(
+            top: MenuBarLine(segments: [.metric(.cpuUsage)])
+        )
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertGreaterThan(handle.length, 0)
+        let image = try XCTUnwrap(handle.image, "the text path still writes a footprint image")
+        XCTAssertGreaterThan(image.size.width, 0)
+    }
+
     /// The status-item button's own appearance decides the ink. The icon-style
     /// preference is irrelevant here, and a dark bar must burn white ink rather
     /// than the black a light fallback would leave.
@@ -228,7 +267,10 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
     // MARK: - Demand
 
-    func testDemandIsUnionAndReleased() {
+    /// `setInstances` has no production caller (the runtime merges demand into
+    /// one `.menuBarCenter` owner); this pins the mapping contract it exists to
+    /// verify: one union per instance, released on disable.
+    func testPerInstanceMappingContractIsUnionAndReleased() {
         final class Recorder {
             var registered: [String: Set<HardwareMetricID>] = [:]
             var unregistered: [String] = []
@@ -337,6 +379,54 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         )
     }
 
+    func testTopMemoryPressureDemandsThePressureSample() {
+        let coordinator = makeCoordinator()
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage,
+            topContent: .memoryPressure
+        )
+        XCTAssertEqual(
+            coordinator.metricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage, .memoryPressure],
+            "the top pressure percentage must never fall back to a static value"
+        )
+    }
+
+    func testDualFallsBackToAnotherMetricWhenSecondaryIsUnset() {
+        let coordinator = makeCoordinator()
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .dual,
+            primaryMetric: .cpuUsage,
+            secondaryMetric: nil
+        )
+        XCTAssertEqual(
+            coordinator.metricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage, .gpuUsage],
+            "the fallback arc the renderer draws still needs its sample"
+        )
+    }
+
+    func testDualFallsBackWhenSecondaryRepeatsPrimary() {
+        let coordinator = makeCoordinator()
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .dual,
+            primaryMetric: .cpuUsage,
+            secondaryMetric: .cpuUsage
+        )
+        XCTAssertEqual(
+            coordinator.metricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage, .gpuUsage],
+            "a repeated secondary is normalised to the fallback before drawing"
+        )
+    }
+
     // MARK: - Pre-first-frame state
 
     func testRingInstanceStaysHiddenUntilFirstSuccessfulRender() throws {
@@ -367,6 +457,37 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             renderState: MenuBarRenderState(image: nil, width: 0)
         )
         XCTAssertFalse(handle.isVisible, "a failed raster hides instead of leaving a blank slot")
+    }
+
+    /// A ring's first frame writes hide-then-show in one pass. The live handle
+    /// reports KVO changes asynchronously, so the hide arrives after the show.
+    /// It is our own echo, not a drag-out, and must not disable the instance.
+    func testDelayedFirstFrameHideReportIsNotAUserRemoval() throws {
+        let bar = RingRuntimeFakeBar(appearance: NSAppearance(named: .aqua)!)
+        var removed: [UUID] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { removed.append($0) }
+        )
+        let instance = ringInstance()
+        controller.sync(MenuBarInstancesConfiguration(instances: [instance]))
+
+        let handle = try XCTUnwrap(controller.item(for: instance.id) as? RingRuntimeFakeHandle)
+        XCTAssertFalse(handle.isVisible)
+        XCTAssertEqual(handle.pendingVisibilityReports, [false])
+
+        let image = NSImage(size: NSSize(width: 24, height: 24))
+        controller.update(
+            id: instance.id,
+            renderState: MenuBarRenderState(image: image, width: 24)
+        )
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertEqual(handle.pendingVisibilityReports, [false, true])
+
+        handle.deliverPendingVisibilityReports()
+
+        XCTAssertTrue(removed.isEmpty, "the delayed false belongs to our own first-frame hide")
+        XCTAssertTrue(handle.isVisible, "the instance keeps its slot after the delayed report")
     }
 
     func testTextInstanceStillShowsWithoutWaitingForRaster() throws {
@@ -452,7 +573,17 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 private final class RingRuntimeFakeHandle: MenuBarStatusItemHandle {
     let button: NSStatusBarButton?
     var length: CGFloat = 0
-    var isVisible = true
+    /// Models the live handle's KVO bridge: the write happens synchronously,
+    /// the report hops to the main actor before it is delivered. A programmatic
+    /// hide-then-show leaves a delayed `false` behind, exactly like the real
+    /// status item on a ring's first frame.
+    var isVisible = true {
+        didSet {
+            guard oldValue != isVisible else { return }
+            pendingVisibilityReports.append(isVisible)
+        }
+    }
+    private(set) var pendingVisibilityReports: [Bool] = []
     var autosaveName: String?
     var hasRemovalBehavior = false
     var image: NSImage? {
@@ -467,6 +598,16 @@ private final class RingRuntimeFakeHandle: MenuBarStatusItemHandle {
         let button = NSStatusBarButton()
         button.appearance = appearance
         self.button = button
+    }
+
+    /// Replays the queued reports in write order, like the main actor draining
+    /// the KVO bridge's tasks.
+    func deliverPendingVisibilityReports() {
+        let reports = pendingVisibilityReports
+        pendingVisibilityReports.removeAll()
+        for visible in reports {
+            onVisibilityChange?(visible)
+        }
     }
 }
 
