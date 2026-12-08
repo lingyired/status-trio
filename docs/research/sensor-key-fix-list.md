@@ -5,7 +5,7 @@
 > 主要依据：iSMC `src/temp.txt`；旁证：smctemp、Fanny、mectrics、本机 Mac15,9 空载/满载。
 > 置信度：**高** = 多项目一致或本机实测；**中** = iSMC 单家详细 dump；**待验证** = 需要对应真机。
 >
-> **状态（2026-12-08 实施）**：M3 Pro/Max/Ultra CPU 之前已修；本轮又修了 **M3 Base CPU**、**M3 Pro/Max/Ultra GPU**、**M3 Base GPU 的 pair 归约（max）**。其余条目仍待目标机型 dump 或产品决策。
+> **状态（2026-12-08 实施）**：M3 Pro/Max/Ultra CPU 之前已修；本轮又修了 **M3 Base CPU**、**M3 Pro/Max/Ultra GPU**、**M3 Base GPU 的 pair 归约（max）**、**M4 Pro CPU/GPU**，并加入 **组级 40.0 停核过滤**。其余条目仍待目标机型 dump 或产品决策。
 
 ## 0. 总表
 
@@ -17,7 +17,7 @@
 | M3 Base | **已修**（iSMC Tp/Te；待真机复核） | 已对（pair 改 max） | — |
 | M3 Pro / Max / Ultra | **已修**（iSMC 三元组） | **已修**（`Tg*` 成对；待 GPU 负载复核） | — |
 | M4 Base | **取错**（Stats 混用 SKU） | **取错**（12 个单键） | 中 |
-| M4 Pro | **取错**（缺 P5–8、含 Fabric） | **取错**（混用 SKU） | 高 |
+| M4 Pro | **已修**（双 bank 合并 + 40 组级过滤） | **已修**（22 个独立 `Tg*` 组） | — |
 | M4 Max | **取错**（缺 P11–12） | **取错**（缺 Max 簇） | 中 |
 | M5 Base / Pro / Max | 保持 | 保持 | — |
 | M6 / A18 Pro | 保持 | 保持 | — |
@@ -126,9 +126,9 @@ P: Tp00/01/02, Tp04/05/06, Tp08/09/0A, Tp0C/0D/0E,
 
 依据：iSMC M4 Base（6 个 m4* dump）。置信度：中。
 
-### M4 Pro
+### M4 Pro（已修，待 Mac16,8 负载验收）
 
-现在：同 M4 Base。
+原实现：同 M4 Base。
 
 问题：Pro 只有 2 个 E 簇（`Te04–06`、`Te0R–T`），Stats 的 `Te09/Te0H` 在 Pro 上不存在；`Tp0V` 是 base 组；`Tp0e` 是 Fabric；缺 P5–8。
 
@@ -257,7 +257,7 @@ Tg0C/0D, Tg0G/0H, Tg0K/0L, Tg0O/0P, Tg0U/0V,
 Tg0X/0Y, Tg0d/0e, Tg0j/0k, Tg0m/0n
 ```
 
-### M4 Pro
+### M4 Pro（已修）
 
 改为（iSMC 的 Pro 簇；部分 SKU 缺 Key 会自动跳过）：
 
@@ -284,7 +284,7 @@ Tg2n/2o, Tg33/34, Tg3J/3K, Tg3Z/3a, Tg3h/3i, Tg3p/3q
 ## 4. 跨型号行为
 
 - **10–120 °C 过滤**：已完成（`755881ec`）。
-- **40.0 °C 停核哨兵**：未处理。stats #3271 和 Fanny 都确认；Fanny 直接剔除 40.0，并在全核停核时回退 `TCMb/TCMz`。要做需要先验证 `TCMb/TCMz` 在 M3 Max/M4 Pro 上的可读性和数值。
+- **40.0 °C 停核哨兵**：已做**组级**规则（iSMC 的 `keepReading` 语义）：同组有真实值就丢 40.0，整组都是 40.0 才保留。全组 40.0 时的 `TCMb/TCMz` die 回退仍未做，需要先在 M3 Max/M4 Pro 上验证 die key。
 - **全核停核**：当前返回 nil；Fanny 的方案是回退 die 传感器。可作为后续改进。
 
 ## 5. 不需要改

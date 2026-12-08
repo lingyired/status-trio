@@ -253,8 +253,19 @@ struct SensorSMCReader: Sendable {
                 values.append(value)
                 if group.aggregation == .firstReadable { break }
             }
-            return group.representative(from: values)
+            return group.representative(from: Self.dropGatedPlaceholder(from: values))
         }
+    }
+
+    /// iSMC's row rule for the 40.0 °C parked slot: when another probe in the
+    /// same description already has a real reading, the 40.0 must not win the
+    /// max or drag the mean. If every probe in the group is parked, the group
+    /// keeps its 40.0 instead of disappearing (a die fallback is a separate,
+    /// not-yet-validated step). Applied per group, never globally.
+    static func dropGatedPlaceholder(from values: [Double]) -> [Double] {
+        guard values.count > 1, values.contains(40.0) else { return values }
+        let live = values.filter { $0 != 40.0 }
+        return live.isEmpty ? values : live
     }
 
     private static func average(_ values: [Double]) -> Double? {

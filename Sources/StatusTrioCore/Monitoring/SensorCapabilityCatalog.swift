@@ -512,6 +512,9 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
     // MARK: - M4
 
     private static func m4(_ identity: MachineIdentity) -> SensorCapabilityCatalog {
+        if identity.chipVariant == .pro {
+            return m4Pro(identity)
+        }
         // Exact production set carried over from the pre-catalog reader. Changing
         // it would risk a regression on working M4 Macs without a loaded dump.
         let cpuKeys = ["Te05", "Te0S", "Te09", "Te0H",
@@ -530,6 +533,53 @@ struct SensorCapabilityCatalog: Equatable, Sendable {
                                           reference: "Existing M4 GPU table"),
                           evidence: .candidate,
                           notes: "Twelve GPU probes; base M4 may expose fewer, which the capability cache records."),
+            batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
+        )
+    }
+
+    /// M4 Pro (Mac16,8) from iSMC report-m4-pro-4 + issue #28: the P cores are
+    /// exposed through two alternating banks (Tp00–0c and Tp1i–2G). Only one
+    /// bank is live at a time; the parked bank reads exactly 40.0. Merge both
+    /// banks into one group per core so the group can drop the parked 40.0 and
+    /// keep the live bank, instead of averaging the same core twice.
+    private static func m4Pro(_ identity: MachineIdentity) -> SensorCapabilityCatalog {
+        let efficiencyTriplets = [["Te04", "Te05", "Te06"], ["Te0R", "Te0S", "Te0T"]]
+        let performancePairs: [(String, [String])] = [
+            ("p-1", ["Tp00", "Tp01", "Tp02", "Tp1i", "Tp1j", "Tp1k"]),
+            ("p-2", ["Tp04", "Tp05", "Tp06", "Tp1m", "Tp1n", "Tp1o"]),
+            ("p-3", ["Tp08", "Tp09", "Tp0A", "Tp1q", "Tp1t", "Tp1u"]),
+            ("p-4", ["Tp0C", "Tp0D", "Tp0E", "Tp1v", "Tp1w", "Tp1x"]),
+            ("p-5", ["Tp0G", "Tp0H", "Tp0I", "Tp1y", "Tp1z", "Tp20"]),
+            ("p-6", ["Tp0K", "Tp0L", "Tp0M", "Tp21", "Tp22", "Tp23"]),
+            ("p-7", ["Tp0O", "Tp0P", "Tp0Q", "Tp24", "Tp25", "Tp26"]),
+            ("p-8", ["Tp0S", "Tp0T", "Tp0U", "Tp27", "Tp28", "Tp29"]),
+            ("p-9", ["Tp0W", "Tp0X", "Tp0Y", "Tp2A", "Tp2B", "Tp2C"]),
+            ("p-10", ["Tp0a", "Tp0b", "Tp0c", "Tp2D", "Tp2E", "Tp2G"])
+        ]
+        let cpuGroups = (efficiencyTriplets.enumerated().map { index, keys in
+            group("e-\(index)", .cpuCore, keys: keys, evidence: .communityMapped,
+                  reference: "iSMC M4 Pro E-core triplet; max per group",
+                  aggregation: .maximum)
+        } + performancePairs.map { id, keys in
+            group(id, .cpuCore, keys: keys, evidence: .communityMapped,
+                  reference: "iSMC M4 Pro core: bank A + bank B triplet; 40.0 parked bank is dropped",
+                  aggregation: .maximum)
+        })
+        // iSMC numbers these as separate GPU groups (GPU 3–8, 11–26), not as
+        // probe+max pairs. Keep one group per key until a dump proves a pair.
+        let gpuKeys = ["Tg04", "Tg05", "Tg0K", "Tg0L", "Tg0R", "Tg0S",
+                       "Tg0X", "Tg0Y", "Tg0d", "Tg0e", "Tg0j", "Tg0k",
+                       "Tg0y", "Tg0z", "Tg1E", "Tg1F", "Tg1U", "Tg1V",
+                       "Tg1c", "Tg1d", "Tg1k", "Tg1l"]
+        return SensorCapabilityCatalog(
+            identity: identity,
+            cpuPlan: plan(.cpuCore, cpuGroups, evidence: .communityMapped,
+                          notes: "M4 Pro two-bank P cores merged per core; E cores are Te04–06 and Te0R–T. The parked bank's 40.0 is dropped per group. Still needs a Mac16,8 load dump for final acceptance."),
+            gpuPlan: plan(.gpuCluster,
+                          singleKeyGroups(.gpuCluster, keys: gpuKeys, evidence: .communityMapped,
+                                          reference: "iSMC report-m4-pro-4 (Mac16,8) GPU groups"),
+                          evidence: .communityMapped,
+                          notes: "iSMC numbers these as separate GPU groups; Tf* and the Stats base-only keys are not used."),
             batteryTemperatureKeys: ["TB0T", "TB1T", "TB2T"]
         )
     }

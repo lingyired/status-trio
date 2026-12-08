@@ -90,6 +90,23 @@ final class SensorCapabilityCatalogTests: XCTestCase {
     }
 
 
+    func testM4ProMergesBothPBanksAndDropsBaseOnlyKeys() {
+        let catalog = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M4 Pro"))
+        XCTAssertEqual(catalog.cpuPlan.groups.count, 12, "2 E triplets + 10 merged P groups")
+        XCTAssertEqual(catalog.cpuPlan.groups.filter { $0.id.hasPrefix("p-") }.count, 10)
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp1i"))
+        XCTAssertTrue(catalog.cpuPlan.keys.contains("Tp2G"))
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0V"),
+                       "Tp0V is a base-M4 group, not a Pro core")
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Tp0e"),
+                       "Tp0e is fabric on the Pro")
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Te09"))
+        XCTAssertFalse(catalog.cpuPlan.keys.contains("Te0H"))
+        XCTAssertTrue(catalog.cpuPlan.groups.allSatisfy { $0.aggregation == .maximum })
+        XCTAssertEqual(catalog.gpuPlan.groups.count, 22)
+        XCTAssertFalse(catalog.gpuPlan.keys.contains("Tf14"))
+    }
+
     func testM5BaseAndProUseDisjointCPULayouts() {
         let base = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M5"))
         let pro = SensorCapabilityCatalog.catalog(for: MachineIdentity(chipName: "Apple M5 Pro"))
