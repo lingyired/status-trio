@@ -1631,8 +1631,8 @@
 "menubar.editor.bottomRow" = "Bottom row";
 "menubar.editor.emptyRow" = "No elements yet — use Add.";
 "menubar.editor.add" = "Add";
-"menubar.editor.moveUp" = "Move Up";
-"menubar.editor.moveDown" = "Move Down";
+"menubar.editor.moveUp" = "Mover arriba";
+"menubar.editor.moveDown" = "Mover abajo";
 "menubar.editor.showInMenuBar" = "Show in menu bar";
 "menubar.editor.applyTo" = "Apply to";
 "menubar.editor.rowStyle" = "Row style";
@@ -1658,7 +1658,7 @@
 "menubar.editor.fixedGreen" = "Fixed green";
 "menubar.editor.fixedRed" = "Fixed red";
 "menubar.editor.spacing" = "Spacing & interaction";
-"menubar.editor.innerPadding" = "Inner padding";
+"menubar.editor.innerPadding" = "Relleno interior";
 "menubar.editor.outerMargin" = "Outer margin";
 "menubar.editor.click" = "Clic";
 "menubar.editor.hover" = "Pasar el cursor";

@@ -440,7 +440,7 @@
 
 **文件：**
 - `Sources/StatusTrioCore/Settings/SettingsPreferenceCatalog.swift`（评估后大概率不改）
-- `Sources/StatusTrioCore/Settings/Semantic/SettingsSemanticCatalog.swift`
+- `Sources/StatusTrioCore/Settings/Semantic/SettingsSemanticCatalog.swift`：不涉及（裁定不纳入，见步骤 2）
 - `Sources/StatusTrioCore/Resources/*.lproj`（en、zh-Hans 先落，其余 10 种补齐）
 - `docs/settings/settings-inventory.md`、`docs/api/icon-presentation.md`
 - `Tests/StatusTrioCoreTests/SettingsTransferTests.swift`（或同名文件的扩展）

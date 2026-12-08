@@ -383,7 +383,8 @@ ring alike — have no `SettingsSemanticCatalog` descriptor. The value is a
 collection-shaped blob rather than a single-value setting, the existing text
 instances were already absent, and adding only ring instances would make one
 category inconsistent. The development profile therefore exposes no per-instance
-switch; enabling the feature (and its parent pages) is the only profile control.
+switch, and there is no icon-instance feature to enable either: a profile entry for
+it would be rejected as `unknownFeature`. Open the page manually for acceptance.
 
 | Surface | Owner | Notes |
 |---|---|---|

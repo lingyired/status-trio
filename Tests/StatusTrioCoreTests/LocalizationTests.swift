@@ -500,18 +500,28 @@ final class LocalizationTests: XCTestCase {
             .settingsAppIconMainIcon,
             .settingsAppIconRename,
             .settingsAppIconRenameDescription,
+            .settingsAppIconRingName,
             .settingsAppIconRowDisabled,
             .settingsAppIconRowMenu,
             .settingsAppIconSharedAppearanceHint,
+            .settingsAppIconSegmentArc,
             .settingsAppIconSegmentAppearance,
+            .settingsAppIconSegmentInteraction,
             .settingsAppIconSegmentMiddle,
             .settingsAppIconSegmentBottom
         ]
 
         // Words that are legitimately identical in the two languages.
         let allowedIdentical: [AppLanguage: Set<String>] = [
-            .german: ["menubar.editor.name"],      // German "Name" is the same noun.
-            .french: ["menubar.editor.instances"]  // French "Instances" is the same noun.
+            .german: [
+                "menubar.editor.name",      // German "Name" is the same noun.
+                "settings.appIcon.ringName" // "Ring %d" is also the German word.
+            ],
+            .french: [
+                "menubar.editor.instances",            // French "Instances" is the same noun.
+                "settings.appIcon.segment.arc",        // French "Arc" is the same noun.
+                "settings.appIcon.segment.interaction" // French "Interaction" is the same noun.
+            ]
         ]
 
         let english = try XCTUnwrap(Localization.resourceBundle(for: .english))

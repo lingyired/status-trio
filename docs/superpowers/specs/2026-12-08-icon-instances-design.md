@@ -297,7 +297,8 @@ enum MenuBarInstanceContent: Equatable, Sendable {
   `SettingsSemanticCatalog` —— 既有文字实例今天也不在，它是集合型 blob 而不是
   单值设置；一个分类里只有圆环进、文字不进会更不一致；开发 profile 也不提供
   逐实例开关。
-- **开发 profile**：打开图标实例的 feature 与父层，用于开发验收。
+- **开发 profile**：该页不进语义目录，dev profile 没有实例级开关（也没有可写的
+  图标实例 feature，写进去会被判为 `unknownFeature`）；验收请手动开启页面。
 - **文档**：本设计、`docs/settings/settings-inventory.md`、
   `docs/api/icon-presentation.md` 增补「每实例场景」说明；尺寸标准不变。
 
@@ -311,7 +312,8 @@ enum MenuBarInstanceContent: Equatable, Sendable {
 - 充电动效：多实例共用同一个时钟；不需要的实例不挂 overlay；
   全部释放后时钟停止（注入时钟断言 start/stop）；降级路径可切换。
 - 编辑器：context 两种实现写入互不串值；实例改动不碰全局设置。
-- 视图：页面 4 段/3 段切换、列表增删选中、空态/满态、深链接。
+- 视图：主图标 4 段（外观/圆弧/中间/底部）与实例 4 段（圆弧/中间/底部/交互）
+  切换、列表增删选中、空态/满态、深链接。
 - 回归：`Issue30WiFiAlignmentTests`、`IconSurfaceIntegrationTests`、
   菜单栏/Dock 一致性、`SettingsViewTests`、`SettingsTransfer*`、
   `SettingsPreferenceCatalogTests`。
