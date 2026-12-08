@@ -1,0 +1,276 @@
+# 图标实例：菜单栏上的多个圆环图标
+
+- 日期：2026-12-08
+- 状态：**待用户确认**（设计稿；未进入实现）
+- 范围：Status Trio 主 App —— 图标渲染管线、菜单栏实例模型、设置界面、导入导出与文档。
+  不涉及 Dock 多实例、Helper、发布流程。
+
+## 1. 背景与意图
+
+现在菜单栏只有一个圆环图标，圆弧、中间图标、底部显示是**一份全局配置**。
+需求是让菜单栏同时出现多个圆环图标，每个图标各自决定这三层显示什么。
+对应 issue #413（「支持多个独立的动态圆环菜单栏实例」），作者已回复「已排期」。
+
+2026-12-08 与作者讨论定下的四条：
+
+1. **布局走 B**：设置里「应用图标」收成一页 —— 左边实例列表，右边四段编辑器。
+2. **主图标进列表第一项**，不可删除，继续驱动 Dock 和面板锚点。
+3. **圆弧能力全量保留**：电池（含充电动效、阈值、状态色）、硬件监控（多槽多个环）、
+   AirPods 都保留，不是简化成「一条弧一个指标」。
+4. **外观共享**：尺寸、描边宽度、中间/底部字号缩放这类「多大」的设置全实例共用一份；
+   Dock 相关设置只在主图标下出现。
+
+意图：让「圆弧 + 中间图标 + 底部」这套已经很完整的表达，从一份变成多份，
+并且不改变现有主图标的任何行为和存储。
+
+## 2. 目标
+
+1. 菜单栏可同时存在主图标 + N 个圆环实例，各自独立渲染，互不影响。
+2. 每个圆环实例独立配置圆弧、中间图标、底部显示；能力与主图标一致。
+3. 主图标保持原配置、原存储、原 Dock 行为；升级后视觉零变化、配置零迁移。
+4. 实例可启用/禁用、改名、删除；点击、悬浮、右键沿用现有菜单栏实例语义。
+5. 采样不重复、不新增轮询：所有实例共享同一份系统快照。
+6. 设置页面一屏说清「有哪几个图标、正在编辑哪个」。
+7. 导出导入、语义目录、开发 profile、文档同步更新。
+
+## 3. 非目标
+
+- Dock 上显示多个图标（Dock 只能一个，仍由主图标驱动）。
+- 每个实例独立的外观（尺寸/线宽/主题）。
+- 圆环实例的第三方/插件内容（`iconSlotBindings` 仍只作用主图标）。
+- 设置页里拖拽调整实例在菜单栏的顺序（位置仍由用户直接拖动状态项，系统记住）。
+- 面板（popover）按实例分叉内容。
+
+## 4. 反目标（技术上「能用」也算失败）
+
+- 多一个实例导致主图标位置漂移、宽度抖动或消失。
+- 多个实例对同一指标重复采样，或禁用/删除后仍在采样。
+- 升级后老用户的图标外观发生变化。
+- 编辑实例时把值写到主图标，或串到另一个实例。
+- 隐藏的实例仍占用采样或耗电。
+
+## 5. 现状（代码调查结论）
+
+1. **渲染管线**：扁平设置 → `StatusIconAppearance` → `IconConfigurationV1` →
+   `IconPresentationSettings` → `IconPresentationViewModel` → `IconSceneState` + 需求 →
+   `StatusIconRenderer` → `NSImage`。菜单栏由 `StatusBarController` 用、
+   Dock 由 `AppIconController` 用**同一个 scene**。
+2. **场景映射是纯函数**：`IconPresentationMapper.scene(inputs:configuration:now:)`。
+   `StatusIconAppearance` 的 17 个字段就是图标三层的完整投影，这是「实例化」的天然边界。
+3. **每实例快照所需输入已存在**：`IconPresentationSettings` 已把
+   `configuration`（电池/网络/音量/蓝牙选项）、`menuBarSize`、`iconConfiguration`、
+   `runtimeOptions`、`slotBindings`、`hardwareMetricColors`、caps 打包在一起。
+4. **菜单栏实例的机器已经现成**：`MenuBarInstancesController` 已为每个实例管独立
+   `NSStatusItem`（显示/隐藏、autosave、拖出检测）；`MenuBarInstancesRuntime` 负责渲染；
+   `MenuBarInstanceDemandCoordinator` 按 owner 注册硬件指标；右键菜单、激活路由、
+   `MenuBarInstanceTransfer` 都在。模型 v2 = lines/elements + 激活；上限 20；
+   整体存在 `menuBarInstances.v1` 一个 JSON blob 里，并且**已经在导出目录里整体导出**。
+5. **设置界面**：窗口 940×650，侧边栏 196；「应用图标」有 4 个子页；
+   「菜单栏实例」页是「列表 200–252 + 编辑器」主从，分组用 `SettingsGroup` /
+   `SettingsRow` / `SettingsMetrics`。
+6. **采样需求**：主图标用 `IconPresentationDemand`（`requiresHardwareMonitor` +
+   `hardwareMetricIDs`）；实例用 `MenuBarInstanceDemandCoordinator`，禁用/删除只释放自己。
+   Wi‑Fi、电池、音量、蓝牙等快照本来就全局采样，实例不需要新订阅。
+7. **存储真相**：扁平 `@Published` 图标设置是渲染真相；`iconConfigurationV1` 只是投影。
+   导出目录已收录 `wifiSymbolScale`、`ringStrokeStyle`、`bottomIndicatorMetric` 等扁平项。
+8. **硬约束**：菜单栏与 Dock 必须同源（`.agents/rules/rendering.md`）；菜单栏独有的图标选项
+   必须有明确产品决策 + 文档 + 测试；尺寸遵循 `docs/icon-sizing-standard.md`。
+
+## 6. 方案取舍
+
+### 6.1 设置界面布局
+
+| 方案 | 说明 | 取舍 |
+| --- | --- | --- |
+| A 列表页 + 保留四子页 | 新增「图标实例」子页做增删，四页顶部加实例切换条 | 编辑器保全宽 744；但一个分类里出现两个「实例」页，选中态要跨页记住 |
+| **B 单页主从（选中）** | 「应用图标」一页：左列表 + 右四段编辑器 | 一屏说清编辑谁；编辑器变窄约 540（和现有 chip 编辑器同宽）；侧边栏少四个直达入口 |
+| C 并入「菜单栏实例」 | 主图标、圆环、文字实例同一条列表，按类型渲染编辑器 | 概念最统一；但主图标要和文字实例混排、导航改动最大 |
+
+选 B。**底层模型仍按 C 的统一方式做**（实例带内容类型），只是设置界面拆成两个过滤视图
+（「应用图标」只看圆环，「菜单栏实例」只看文字），避免两套生命周期。
+
+### 6.2 圆弧粒度
+
+「全量复用」入选：每个实例仍可落在电池 / 硬件监控（多槽）/ AirPods 三类圆弧上。
+「简化成单指标」被否：会丢掉充电动效、多槽环、AirPods，且以后补回还要再改模型。
+
+### 6.3 主图标的数据归属
+
+不进实例存储，不改现有扁平设置 —— 主图标在列表里是一条**合成行**，
+编辑时直接读写现有扁平设置。这样零迁移，Dock/面板/导入导出全部不受影响。
+「把主图标迁进实例 blob」被否：迁移面太大，收益只是模型更整齐。
+
+### 6.4 编辑器实现
+
+旧页面全部依赖具体的 `SettingsStore`，无法直接编辑实例。做法是抽一个
+`IconEditorContext`，三页（圆弧/中间/底部）改成依赖 context，两个实现：
+主图标转发 store，实例读写实例配置。另写一套实例专用页面被否（双份 UI，必然漂移）。
+
+## 7. 数据模型
+
+### 7.1 `IconLayerFields`（新增）
+
+实例级三层配置，`Codable, Equatable, Sendable`，`classic` 默认值与今天完全一致。
+
+| 层 | 字段 | 对应现有设置 |
+| --- | --- | --- |
+| 圆弧 | `outerRingContent` | `outerRingContent` |
+| 圆弧 | AirPods 行为与三色 | `airPodsRingUsesDualRing` / `showsAirPodsTopSymbolInRing` / `airPodsRingFallback` / `airPodsLeftArcColor` / `airPodsRightArcColor` / `airPodsSingleArcColor` |
+| 圆弧 | `hardwareRingConfiguration`（槽位、环样式、环颜色） | `hardwareRingConfiguration` |
+| 电池弧 | 四个顶部标识、缺口进度、是否用状态色、临界/满阈值、状态色、单色充电 | `batteryOnBatteryMarker` … `monochromeChargingRing` |
+| 中间 | 中心内容源与相关开关 | `connectionCenterSource`、`showsWiFiIconFor*`、`prioritizesNetworkErrors`、`bluetoothAudioIconChoice`、`inputSourceMarkerStyle` |
+| 底部 | 来源、指标、三种来源各自的样式、音量显示样式 | `bottomIndicatorSource`、`bottomIndicatorMetric`、`wifiBottomIndicatorStyle`、`batteryBottomIndicatorStyle`、`metricBottomIndicatorStyle`、`volumeDisplayStyle`、`bluetoothVolumeColor` |
+
+**留在全局（不实例化）**：`iconSize`、`ringStrokeStyle`（共用描边缩放）、
+`batterySymbolScale` / `wifiSymbolScale`（共用中心字号缩放）、`hardwareMonitorMetricColors`、
+下载/上传 cap、`iconSlotBindings` 与本地图标插件、菜单栏/Dock 充电效果开关、
+Dock 背景与显示面开关、`bluetoothDeviceOrder`、`testsChargingEffect`。
+
+理由是 `docs/icon-sizing-standard.md` 要求所有图标共用一套尺寸与描边缩放，
+而插件绑定与设备身份属于「数据来源」而不是「这一层的显示」。
+
+### 7.2 实例内容类型（schema v3）
+
+```swift
+enum MenuBarInstanceContent: Equatable, Sendable {
+    case lines(MenuBarLineContent)   // 今天的 lines/elements
+    case ring(IconLayerFields)
+}
+```
+
+- `MenuBarInstance` 增加 `content`，`layoutMode/top/bottom/leadingIcon` 收进 `.lines` 载荷。
+- 解码：v2 无 `content` → `.lines`（现有数据零迁移）；写回时 `schemaVersion = 3`。
+- `validated()` 增加 ring 分支：`hasVisibleContent` = 三层至少一层非空；
+  其余数值 clamp 不变。
+- 上限仍 20；默认名「圆环 1/2/…」，可改名。
+- 删除时继续调 `MenuBarInstanceAutosaveCleaner`。
+
+### 7.3 主图标行
+
+列表模型是 `[.mainIcon] + instances.filter { $0.content.isRing }`。
+主图标行不持久化，固定 id；编辑写现有扁平设置；不可删、不可禁用（可见性仍由
+现有「显示在菜单栏」控制）；带 Dock 标记。
+
+## 8. 渲染与运行时
+
+1. **每实例快照**：`IconLayerFields` + 全局外观字段 → `StatusIconAppearance`
+   → 现有 `SettingsStore.iconConfiguration(from:appearance:inputSourceMarkerStyle:)`
+   （抽成静态/纯函数）→ `IconPresentationSettings`。
+2. **场景构建**：把 `IconPresentationViewModel` 里的纯计算部分抽成
+   `IconSceneBuilder`（快照 + 状态 + 配置 → scene + 需求），主图标与实例共用。
+   实例运行时只订阅一份合并发布者，谁变了只重算谁。
+3. **渲染**：`StatusIconRenderer` 原样复用；宽度取自渲染结果；
+   缓存键 = 实例 id + scene + 尺寸 + 主题；只在 scene / 主题 / 尺寸变化时重绘。
+4. **状态项生命周期**：泛化 `MenuBarInstancesController` 的渲染注入，
+   由 runtime 按 `content` 选择「文字渲染器」或「圆环渲染器」，
+   不再写第二套 controller。
+5. **采样需求**：`MenuBarInstanceDemandCoordinator` 支持 ring 内容 ——
+   从 `IconLayerFields` 推导 `HardwareMetricID`（硬件环槽、顶部/底部指标），
+   owner 仍为 `menuBarInstance:<uuid>`；禁用/删除只释放自己；无新增轮询。
+6. **Dock**：完全不读实例。主图标仍是 Dock 场景源。
+7. **充电动效**（「全量保留」的一部分）：实例与主图标共用现有的充电动画时钟 ——
+   不新建时钟、不新建逐帧循环。只有「圆弧是电池 + 正在充电 + 状态项可见」的实例
+   把自己的 overlay layer 挂到同一个 `ChargingEffectClock` 上；不需要的实例
+   立刻摘掉，全部摘掉后时钟停止（owner + stop path 明确）。静态重绘仍走现有
+   UI refresh interval。
+   性能门：按 `.agents/rules/performance.md` 用现有菜单栏充电 CPU 脚本实测；
+   若实例数 ≥3 且充电中超出既有预算，降级路径是「只有主图标播动效，实例画静态帧」，
+   并写进文档作为菜单栏实例的限制。
+8. **激活/交互**：圆环实例的点击、悬浮、右键与文字实例同一套字段
+   （`clickAction` / `hoverAction` / `rightClick`），默认值也一致，
+   在编辑器「交互」段里配。
+
+## 9. 设置界面（B 布局细化）
+
+- **侧边栏**：「图标与菜单栏」里的「应用图标」由 4 个子页收成 1 页（标题不变）；
+  「菜单栏实例」页保留，两类实例互不混排。
+- **页面结构**：顶部固定预览条（模拟菜单栏，画出主图标 + 所有圆环实例，选中项高亮）；
+  下方 `HStack`：实例列表（200–252，随宽度 34%）＋ 编辑器。
+- **列表行**：32pt 缩略图、名称、一行摘要（圆弧内容 / 已禁用）、启用开关、
+  右键菜单（重命名 / 复制 / 删除）。主图标行固定第一、无开关、带 Dock 标记。
+- **编辑器**：分段控件 —— 主图标 4 段（外观 / 圆弧 / 中间图标 / 底部），
+  实例 4 段（圆弧 / 中间图标 / 底部 / 交互）。「外观」段只在主图标出现，
+  内容沿用今天的引导 / 放置 / 尺寸 / Dock 分组；「交互」段复用现有文字实例的
+  点击 / 悬浮 / 右键分组。
+- **全局控件在实例编辑器里不出现**：顶部标识大小、中间图标大小、描边缩放、
+  充电效果开关与测试按钮都是全局的，今天长在层页面里。实例编辑器隐藏这些行，
+  并在分段控件下方放一行常驻说明「尺寸、描边缩放、充电效果对所有图标共用，
+  去『主图标』修改」，避免出现「看着只改了这个，其实改了全部」的控件。
+- **添加**：列表底部「＋ 添加图标实例」，插入后自动选中；满 20 时按钮禁用并提示。
+- **删除**：沿用现有实例删除交互；删完选中相邻项。
+- **预览**：现有 `StatusIconPreviewCard` 扩成多条图标；选中项描边高亮；
+  禁用实例淡出。
+- **空/满状态**：没有实例时列表只有主图标 + 添加入口；达到上限有说明。
+- **深链接**：设置窗口从菜单栏实例入口进来的路由保留；
+  「应用图标」四个子页的深链接移除（`SettingsSubtopic`、`SettingsNavigationModel`、
+  `SettingsWindowController` 与相关测试同步改）。
+- **文案**：新增页面副标题、添加按钮、空态、删除确认、Dock 标记、
+  外观共享说明、上限提示、摘要模板等约 12 条，中英同步。
+
+## 10. 编辑器抽象
+
+- `IconEditorContext`：以与现有设置同名的属性暴露三层字段（get/set），
+  外加少量方法（`setHardwareColor`、阈值换算等）。
+- 实现一：`StoreIconEditorContext` 转发 `SettingsStore`（主图标）。
+- 实现二：`InstanceIconEditorContext` 读写 `IconLayerFields`，改动即时写回
+  `menuBarInstances` 并发布（沿用现有实例编辑的写回策略）。
+- 改造面：`AppIconRingView`、`MiddleIconSettingsGroup`、`AppIconBottomIndicatorView`
+  及其子视图（约 2000 行）从 `store` 改为 `context`；外观页与预览仍用 store。
+- 只有主图标才有的控件（外观、Dock、插件绑定）不进 context；
+  全局外观控件（顶部标识大小、中间图标大小、描边缩放、充电效果开关）也不进
+  context —— 实例编辑器直接不渲染这几行。
+
+## 11. 导出导入、语义目录、开发 profile、文档
+
+- **导出**：实例自动随 `menuBarInstances` blob 导出；主图标扁平设置保持现状。
+  新增「ring 内容」的导入校验（坏数据按 `.lines` 外的默认值丢弃并记录警告）。
+- **语义目录**：新增/补充图标实例的 feature 与字段描述。
+- **开发 profile**：打开图标实例的 feature 与父层，用于开发验收。
+- **文档**：本设计、`docs/settings/settings-inventory.md`、
+  `docs/api/icon-presentation.md` 增补「每实例场景」说明；尺寸标准不变。
+
+## 12. 测试与验证
+
+- 模型：v2→v3 迁移、ring 载荷编解码、`validated()` 边界、上限 20。
+- 等价性（关键）：同一组字段分别走「主图标扁平设置」和「实例配置」，
+  生成的 `IconSceneState` 必须完全相同 —— 证明「全量复用」没走样。
+- 运行时：多状态项创建/隐藏/删除、拖出检测、禁用即释放采样、
+  只重绘变化实例、Dock 不受实例影响（菜单栏独有决策的显式测试）。
+- 充电动效：多实例共用同一个时钟；不需要的实例不挂 overlay；
+  全部释放后时钟停止（注入时钟断言 start/stop）；降级路径可切换。
+- 交互：实例的点击/悬浮/右键按配置路由，未配置时与默认一致。
+- 编辑器：context 两种实现写入互不串值；实例改动不碰全局设置。
+- 视图：页面 4 段/3 段切换、列表增删选中、空态/满态、深链接。
+- 回归：`Issue30WiFiAlignmentTests`、`IconSurfaceIntegrationTests`、
+  菜单栏/Dock 一致性、`SettingsViewTests`、`SettingsTransfer*`、
+  `SettingsPreferenceCatalogTests`。
+- 验证档位：改动到状态 schema 与渲染，交付前跑 `full`；迭代期用
+  `bash scripts/test.sh 'IconInstance*|MenuBarInstance*|SettingsViewTests'` 聚焦。
+
+## 13. 风险与回滚
+
+| 风险 | 应对 |
+| --- | --- |
+| 三页编辑器改造（约 2000 行）引入绑定串值 | context 两种实现同一份测试；先落地 context 再改页面 |
+| 540pt 编辑器宽度让圆弧页拥挤 | 只做必要的换行/紧凑化，不重排信息层级；先在窄宽下截图验收 |
+| N 个状态项重绘开销 | 场景级缓存 + 只重绘变化实例 + 上限 20（文档建议 3–5） |
+| 充电中多个实例同时播动效的 CPU 成本 | 共用现有 `ChargingEffectClock`（不新建循环）+ 实测门；超标则只主图标播、实例静态帧 |
+| 导航重构破坏深链接/测试 | `SettingsSubtopic` 收敛与路由改动同批完成，补视图测试 |
+| 实例 JSON 结构变化影响导入 | v2 解码兜底 + 坏数据丢弃告警 + 导出/导入往返测试 |
+
+回滚：功能整体在「应用图标」页与实例内容类型后面，删除实例即隐藏；
+最坏情况回退到「只有主图标」，不牵动主图标存储。
+
+## 14. 分期
+
+1. **模型与迁移**：`IconLayerFields`、`MenuBarInstanceContent`、v3 编解码、校验与单测。
+2. **渲染与运行时**：`IconSceneBuilder`、多状态项渲染、缓存、需求协调与单测。
+3. **设置界面**：侧边栏收敛、列表 + 三段/四段编辑器、context 抽象与页面改造、视图测试。
+4. **收尾**：预览条、文案、导出导入、语义目录、文档、`full` 验证与人工验收。
+
+## 15. 留给实现者的决定
+
+- `IconLayerFields` 字段的最终排列与默认值（以 `StatusIconAppearance` 与现有默认值为准）。
+- 缓存淘汰策略与重绘合并的实现细节。
+- 列表缩略图的渲染尺寸与取样频率。
+- 摘要文案的具体措辞（走本地化 key）。
