@@ -161,7 +161,7 @@
   enum IconInstanceSceneBuilder {
       @MainActor static func appearance(fields: IconLayerFields, store: SettingsStore) -> StatusIconAppearance
       @MainActor static func presentationSettings(
-          fields: IconLayerFields, store: SettingsStore, chargingEffectEnabled: Bool
+          fields: IconLayerFields, store: SettingsStore
       ) -> IconPresentationSettings
       @MainActor static func resolutionInputs(
           fields: IconLayerFields, store: SettingsStore,
@@ -170,16 +170,16 @@
       ) -> IconResolutionInputs
       /// 单帧预览：内部新建 tracker，硬件阈值不会升级，运行时不得使用。
       @MainActor static func previewScene(fields: IconLayerFields, store: SettingsStore, now: Date) -> IconSceneState
-      /// 生产入口：调用方跨帧持有 tracker。
+      /// 生产入口：调用方跨帧持有 tracker；testsChargingEffect 取 store 字段值，
+      /// 是否绘制充电动效由渲染面在运行时调用 withChargingEffectEnabled 决定。
       @MainActor static func scene(
           fields: IconLayerFields, store: SettingsStore, now: Date,
-          tracker: HardwareRingStatusTracker, chargingEffectEnabled: Bool? = nil
+          tracker: HardwareRingStatusTracker
       ) -> IconSceneState
       /// 测试/可注入入口（环境也显式传入）。
       @MainActor static func scene(
           fields: IconLayerFields, store: SettingsStore, now: Date,
-          environment: IconInstanceSceneEnvironment, tracker: HardwareRingStatusTracker,
-          chargingEffectEnabled: Bool? = nil
+          environment: IconInstanceSceneEnvironment, tracker: HardwareRingStatusTracker
       ) -> IconSceneState
   }
   ```
@@ -274,7 +274,7 @@
   - `testUnchangedInstanceNotRerendered`：同输入二次 `renderAll` 不重绘。
 - [ ] **步骤 2：跑到失败**：`bash scripts/test.sh 'RingIconInstancesRuntimeTests'`。
 - [ ] **步骤 3：实现**分派、指纹、指标映射。**T3 实际接口**：
-  生产用 `IconInstanceSceneBuilder.scene(fields:store:now:tracker:chargingEffectEnabled:)`，
+  生产用 `IconInstanceSceneBuilder.scene(fields:store:now:tracker:)`，
   每个实例跨帧持有一个 `HardwareRingStatusTracker`（否则阈值永远 normal）；
   `previewScene` 只用于单帧预览，运行时不得调用。
 - [ ] **步骤 4：跑到通过**：`bash scripts/test.sh 'RingIconInstancesRuntimeTests|MenuBarInstances'`。
@@ -290,8 +290,8 @@
 - 复用共享 `ChargingEffectClock`（不新建时钟）。需要时申请 consumer token，
   条件消失或实例删除即释放；`accessibilityReduceMotion` 时不申请，画静态帧。
 - 每帧只重算「正在充电且可见」的 ring 实例，缓存键含 `phase`。
-- 注意：`chargingEffectEnabled` 不影响 scene 是否画充电效果（只影响测试强开路径），
-  实例动画靠渲染时的 `phase`；T6 不要以为传 false 就能关掉动效。
+- 注意：`testsChargingEffect` 只是透传字段值，实例不生成测试充电合成态（该合成态只在主图标/Dock 生效），
+  实例动效由渲染面按 `showsMenuBarChargingEffect` 经 `withChargingEffectEnabled` 决定，再靠渲染时的 `phase` 播放。
 
 - [ ] **步骤 1：写测试**（注入时钟）
   - `testClockStartsOnceForTwoChargingInstances`

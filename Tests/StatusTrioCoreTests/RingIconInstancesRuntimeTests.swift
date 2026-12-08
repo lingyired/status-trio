@@ -19,6 +19,9 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     private var defaults: UserDefaults!
     private var settings: SettingsStore!
     private var store: SystemStatusStore!
+    /// High Power Mode is driven through its real controller/publisher; this
+    /// fake keeps the helper off the machine.
+    private var highPowerClient: RingRuntimeHighPowerClient!
     private var localization: Localization!
     private var statusBarController: StatusBarController!
     private var runtime: MenuBarInstancesRuntime!
@@ -33,6 +36,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         settings = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        highPowerClient = RingRuntimeHighPowerClient()
         store = SystemStatusStore(
             batteryMonitor: RingRuntimeBatteryMonitor(),
             wifiMonitor: RingRuntimeWiFiMonitor(),
@@ -41,6 +45,10 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             hardwareMetrics: HardwareMetricsService(
                 automaticScheduling: false,
                 reader: { _, _ in .empty }
+            ),
+            highPowerMode: HighPowerModeController(
+                client: highPowerClient,
+                platformSupported: true
             )
         )
         localization = Localization(defaults: defaults, preferredLanguages: ["en"])
@@ -77,11 +85,15 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         }
         testClock = nil
         runtime = nil
+        // Cancel a probe a High Power Mode test may have left running; stopping
+        // the controller also drops its helper state.
+        store?.highPowerMode.setEnabled(false)
         IconInstanceSceneBuilder.installedEnvironment = .builtin
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         settings = nil
         store = nil
+        highPowerClient = nil
         localization = nil
         statusBarController = nil
         bar = nil
@@ -327,45 +339,107 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     /// immediately. The instance reads the same controller state through its
     /// live inputs, so it must repaint on that event too instead of waiting for
     /// an unrelated status/hardware change.
+    ///
+    /// The trigger is the production `InputSourceController.$state` publisher,
+    /// not a fixture value written before `send`: `@Published` emits in
+    /// `willSet`, so the live inputs still read the old selection inside the
+    /// sink. The assertion is the resolved centre (the IME character), not an
+    /// image-assignment count, so a repaint that reused the cached scene fails.
     func testInputSourceChangeRepaintsTheInstanceScene() throws {
-        final class LiveBox {
-            var live: IconInstanceLiveInputs
-            init(_ live: IconInstanceLiveInputs) { self.live = live }
-        }
-        let box = LiveBox(Self.liveInputs(now: now))
+        let reader = RingRuntimeInputSourceReader()
+        let controller = InputSourceController(reader: reader)
+        let fixture = Self.liveInputs(now: now)
         IconInstanceSceneBuilder.installedEnvironment = .installed(
-            liveInputs: { box.live },
+            liveInputs: { [weak controller] in
+                var live = fixture
+                live.inputSourceState = controller?.state
+                return live
+            },
             registry: { BuiltinIconPlugins.makeRegistry() }
         )
-        let changes = PassthroughSubject<InputSourceState, Never>()
         var fields = IconLayerFields.classic
         fields.connectionCenterSource = .inputSource
         let instance = ringInstance(fields: fields)
         startRuntime(
             instances: [instance],
-            inputSourceChanges: changes.eraseToAnyPublisher()
+            inputSourceChanges: controller.$state
+                .removeDuplicates()
+                .eraseToAnyPublisher()
         )
 
-        let handle = try XCTUnwrap(bar.made.first)
-        let baseline = handle.imageAssignmentCount
+        let baselineScene = try XCTUnwrap(runtime.cachedRingScene(for: instance.id))
+        guard case .symbol = baselineScene.center else {
+            return XCTFail("with no selected input source the centre falls back to the network glyph")
+        }
 
-        let descriptor = InputSourceDescriptor(
-            id: "com.example.inputmethod.test",
-            localizedName: "Test IME",
-            primaryLanguage: "zh",
-            iconURL: nil,
-            shortLabel: "拼"
+        reader.select("com.apple.inputmethod.scim.itabc")
+        controller.refresh()
+
+        let repainted = try XCTUnwrap(runtime.cachedRingScene(for: instance.id))
+        guard case let .text(text)? = repainted.center else {
+            return XCTFail("the input-source centre must draw the source's marker text")
+        }
+        XCTAssertEqual(text.text, "简", "the centre shows the selected IME, not the old scene")
+    }
+
+    /// High Power Mode reaches the instance through the same `@Published`
+    /// `willSet` path as the input source. This drives the real controller
+    /// (fake helper client) and asserts the resolved ring colour, so a repaint
+    /// that kept the cached scene cannot pass.
+    func testHighPowerModeChangeRepaintsRingSceneColor() async throws {
+        store.highPowerMode.setEnabled(true)
+        await waitUntil {
+            store.highPowerMode.hasProbed && store.highPowerMode.isSupported
+        }
+
+        // Same live-input shape as production: the environment reads the
+        // controller, so the repaint only sees the new mode through the
+        // publisher payload mirror.
+        let fixture = Self.liveInputs(now: now)
+        let statusStore = store!
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
+            liveInputs: {
+                var live = fixture
+                live.isHighPowerMode = statusStore.highPowerMode.isHighPowerMode
+                return live
+            },
+            registry: { BuiltinIconPlugins.makeRegistry() }
         )
-        let state = InputSourceState(selectedID: descriptor.id, sources: [descriptor])
-        box.live.inputSourceState = state
-        changes.send(state)
+        let instance = ringInstance(fields: .classic)
+        startRuntime(instances: [instance])
 
+        let baseline = try XCTUnwrap(runtime.cachedRingScene(for: instance.id))
+        let baselineSegment = try XCTUnwrap(baseline.outerRing?.segments.first)
+        XCTAssertNotEqual(
+            baselineSegment.color,
+            .highPower,
+            "the fixture starts on battery, not in High Power Mode"
+        )
+
+        store.highPowerMode.setHighPowerMode(true)
+
+        let repainted = try XCTUnwrap(runtime.cachedRingScene(for: instance.id))
+        let repaintedSegment = try XCTUnwrap(repainted.outerRing?.segments.first)
         XCTAssertEqual(
-            handle.imageAssignmentCount,
-            baseline + 1,
-            "an input-source switch must repaint the instance like the main icon"
+            repaintedSegment.color,
+            .highPower,
+            "High Power Mode recolours the battery ring on the repaint"
         )
-        XCTAssertNotNil(handle.image)
+    }
+
+    /// Polls a condition across main-actor turns. The High Power probe and write
+    /// settle on their own tasks; bounded iterations turn a stuck one into a
+    /// failed assertion instead of a hang.
+    private func waitUntil(
+        iterations: Int = 400,
+        _ condition: () -> Bool
+    ) async {
+        for _ in 0..<iterations {
+            if condition() { return }
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        XCTFail("condition did not become true within \(iterations) turns")
     }
 
     // MARK: - Demand
@@ -436,11 +510,15 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     }
 
     /// The menu-bar instances are a menu-bar-only decision. Adding, disabling
-    /// and deleting them must not touch the main icon's appearance or the Dock
-    /// render input (the scene plus the cache key that carries it).
+    /// and deleting them must not touch the main icon's resolved scene or the
+    /// Dock render input (that scene plus the cache key that carries it).
+    ///
+    /// The before/after scene comes from the same `IconPresentationViewModel`
+    /// the Dock consumes, so this compares the main icon's real scene — settings
+    /// plus live snapshot — instead of only re-deriving appearance fields.
     func testRingInstanceLifecycleLeavesTheDockSourceUntouched() {
-        let appearanceBefore = StatusIconAppearance(settings: settings)
-        let keyBefore = dockRenderKey(appearance: appearanceBefore)
+        let sceneBefore = mainIconScene()
+        let keyBefore = dockRenderKey(scene: sceneBefore)
 
         let a = ringInstance(fields: .classic, name: "A")
         startRuntime(instances: [a])
@@ -454,28 +532,28 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
         settings.menuBarInstances = .empty
 
-        let appearanceAfter = StatusIconAppearance(settings: settings)
+        let sceneAfter = mainIconScene()
         XCTAssertEqual(
-            appearanceAfter,
-            appearanceBefore,
-            "the main icon's appearance is the instance-independent source"
+            sceneAfter,
+            sceneBefore,
+            "instance lifecycle must not alter the main icon's scene"
         )
         XCTAssertEqual(
-            dockRenderKey(appearance: appearanceAfter),
+            dockRenderKey(scene: sceneAfter),
             keyBefore,
             "the Dock renders the main icon scene only"
         )
     }
 
-    private func dockRenderKey(appearance: StatusIconAppearance) -> DockIconRenderKey {
+    /// The main icon scene the Dock path consumes: the same presentation view
+    /// model and settings→input mapping `AppEnvironment` uses.
+    private func mainIconScene() -> IconSceneState {
+        makeTestIconPresentation(store: store, settings: settings).output.scene
+    }
+
+    private func dockRenderKey(scene: IconSceneState) -> DockIconRenderKey {
         DockIconRenderKey(
-            scene: makeIconPresentationScene(
-                status: MenuBarStatus(snapshot: store.snapshot),
-                battery: appearance.batteryOptions,
-                connection: appearance.connectionOptions,
-                volume: appearance.volumeOptions,
-                bluetooth: appearance.bluetoothAudioOptions
-            ),
+            scene: scene,
             backgroundStyle: .dark,
             pixelLength: DockIconRenderer.pixelSize
         )
@@ -1294,6 +1372,42 @@ private final class RingRuntimeVolumeMonitor: VolumeMonitoring {
     func stop() {}
     func refresh() {}
     func recover() {}
+}
+
+/// Mutable input-source reader so a test can drive the real
+/// `InputSourceController.$state` publisher without touching the system's
+/// selected source.
+private final class RingRuntimeInputSourceReader: InputSourceReading {
+    private(set) var selectedID: String?
+    let sources: [RawInputSource] = [
+        RawInputSource(
+            id: "com.apple.inputmethod.scim.itabc",
+            localizedName: "简体拼音",
+            languages: ["zh-Hans"],
+            iconImageURL: nil,
+            isEnabled: true,
+            isSelectCapable: true
+        )
+    ]
+
+    func select(_ id: String?) {
+        selectedID = id
+    }
+
+    func currentKeyboardInputSourceID() -> String? { selectedID }
+    func keyboardInputSources() -> [RawInputSource] { sources }
+}
+
+/// Keeps the privileged helper off the machine while still exercising the real
+/// `HighPowerModeController` publisher.
+private final class RingRuntimeHighPowerClient: HighPowerModeClienting, @unchecked Sendable {
+    var reads = false
+
+    func protocolVersion() async throws -> Int { 2 }
+    func highPowerModeSupported() async throws -> Bool { true }
+    func readHighPowerMode() async throws -> Bool { reads }
+    func setHighPowerMode(_ enabled: Bool) async throws -> Bool { enabled }
+    func canReadLowPowerMode() async -> Bool { true }
 }
 
 /// Deterministic stand-in for the clock's 20 Hz sleep: every tick suspends

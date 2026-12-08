@@ -129,6 +129,10 @@ Dock 背景与显示面开关、`bluetoothDeviceOrder`、`testsChargingEffect`�
 理由是 `docs/icon-sizing-standard.md` 要求所有图标共用一套尺寸与描边缩放，
 而插件绑定与设备身份属于「数据来源」而不是「这一层的显示」。
 
+其中 `testsChargingEffect` 对实例只是透传字段值：实例不使用测试充电合成态，
+该合成态只作用于主图标/Dock 的预览与测试路径；实例的真实充电动效仍由渲染面
+通过 `IconSceneState.withChargingEffectEnabled(_:)` 决定。
+
 ### 7.2 实例内容类型（schema v3）
 
 ```swift

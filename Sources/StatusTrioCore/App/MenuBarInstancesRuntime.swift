@@ -154,6 +154,17 @@ final class MenuBarInstancesRuntime: NSObject {
     /// rebuilding every ring (a panel open or a settings-driven repaint must not
     /// cost one mapper + resolver pass per ring).
     private var ringSceneDataKey: RingSceneDataKey?
+    /// The input-source state mirrored from its publisher payload.
+    ///
+    /// `@Published` emits inside `willSet`, so a sink that re-resolved from
+    /// `InputSourceController.state` would still read the previous selection.
+    /// The payload is the only correct source; `prepareRingScenes` overrides the
+    /// environment's live inputs with this mirror before resolving.
+    private var latestInputSourceState: InputSourceState?
+    /// The High Power Mode state mirrored from its publisher payload, for the
+    /// same `willSet` reason. Without it an HP switch would recompute the data
+    /// key from the old value and take the cached-scene early return.
+    private var latestHighPowerMode = false
     /// Bumped on every settings write. A cached scene older than this revision
     /// is rebuilt even on a phase frame, so the cache can never outlive the
     /// settings it was derived from.
@@ -259,6 +270,12 @@ final class MenuBarInstancesRuntime: NSObject {
         }
         latestHardware = store.hardwareMetrics.observable.snapshot
         latestStatus = store.snapshot
+        // The mirrors start from whatever the installed environment can read
+        // now, so the first data frame resolves the same answer as the main icon
+        // instead of overwriting a live selection with a default.
+        let initialLiveInputs = IconInstanceSceneBuilder.installedEnvironment.liveInputs()
+        latestInputSourceState = initialLiveInputs.inputSourceState
+        latestHighPowerMode = initialLiveInputs.isHighPowerMode
 
         settings.$menuBarInstances
             .removeDuplicates()
@@ -348,16 +365,28 @@ final class MenuBarInstancesRuntime: NSObject {
             .store(in: &cancellables)
         // High Power Mode changes the battery ring colour; repaint the
         // instances with the main icon instead of waiting for the next data
-        // frame. `prepareRingScenes` sees the new value in its live-input key.
+        // frame. The payload is written to the mirror before rendering:
+        // `@Published` emits in `willSet`, so re-resolving from the store here
+        // would still see the old mode and hit the cached-scene early return.
         store.highPowerMode.$isHighPowerMode
             .removeDuplicates()
-            .sink { [weak self] _ in self?.scheduleRender() }
+            .sink { [weak self] isHighPowerMode in
+                guard let self, isHighPowerMode != latestHighPowerMode else { return }
+                latestHighPowerMode = isHighPowerMode
+                renderAll()
+            }
             .store(in: &cancellables)
         // Input-source switches are user actions: repaint on the same run-loop
-        // turn like the main icon instead of waiting for the next data frame.
+        // turn like the main icon. The payload is mirrored for the same
+        // `willSet` reason — reading `InputSourceController.state` inside the
+        // sink would still return the previous selection.
         inputSourceChanges
             .removeDuplicates()
-            .sink { [weak self] _ in self?.renderAll() }
+            .sink { [weak self] state in
+                guard let self, state != latestInputSourceState else { return }
+                latestInputSourceState = state
+                renderAll()
+            }
             .store(in: &cancellables)
         store.powerSampling.$inputPower
             .sink { [weak self] _ in self?.scheduleRender() }
@@ -616,7 +645,7 @@ final class MenuBarInstancesRuntime: NSObject {
     private func prepareRingScenes(now: Date) {
         let dataKey = RingSceneDataKey(
             configuration: configuration,
-            liveInputs: IconInstanceSceneBuilder.installedEnvironment.liveInputs(),
+            liveInputs: sceneLiveInputs(),
             settingsVersion: ringSceneInputsVersion
         )
         // Same data and same settings: the cached scenes are already the answer,
@@ -644,6 +673,43 @@ final class MenuBarInstancesRuntime: NSObject {
         // keeps the runtime from claiming the clock while the main icon is
         // static.
         chargingRingInstanceIDs = menuBarChargingEffectEnabled ? liveIDs : []
+    }
+
+    /// The live inputs this runtime resolves ring scenes from.
+    ///
+    /// The installed environment reads the controllers directly, which is wrong
+    /// for a `@Published` `willSet` sink: the state has not moved yet. The two
+    /// payload mirrors overwrite those fields, so one input-source/HP write
+    /// renders the new value on the same turn.
+    ///
+    /// `systemPower` is kept only while an enabled, visible ring centre reads
+    /// it. Leaving the shared watts rail in the key would rebuild every ring
+    /// scene on each power sample even when no instance draws it.
+    private func sceneLiveInputs() -> IconInstanceLiveInputs {
+        var live = IconInstanceSceneBuilder.installedEnvironment.liveInputs()
+        live.inputSourceState = latestInputSourceState
+        live.isHighPowerMode = latestHighPowerMode
+        if !usesSystemPowerSample {
+            live.systemPower = nil
+        }
+        return live
+    }
+
+    /// Whether any enabled, visible ring instance's centre shows whole-machine
+    /// watts. Only then does the shared power sample belong in the scene key.
+    private var usesSystemPowerSample: Bool {
+        configuration.instances.contains { instance in
+            guard instance.isEnabled, instance.hasVisibleContent,
+                  case .ring(let fields) = instance.content else { return false }
+            return fields.connectionCenterSource.needsPowerSampling
+        }
+    }
+
+    /// The cached scene for one ring instance, resolved by the last data frame.
+    /// Internal for runtime tests: it lets them assert the actual centre/colour
+    /// a repaint produced instead of only counting image assignments.
+    func cachedRingScene(for id: UUID) -> IconSceneState? {
+        ringSceneCache[id]?.scene
     }
 
     /// The cached scene for one ring instance, rebuilt when the settings moved
@@ -677,6 +743,8 @@ final class MenuBarInstancesRuntime: NSObject {
             fields: fields,
             store: settings,
             now: now,
+            environment: IconInstanceSceneBuilder.installedEnvironment
+                .withLiveInputs(sceneLiveInputs()),
             tracker: tracker
         )
         ringSceneCache[id] = RingSceneCacheEntry(

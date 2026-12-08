@@ -108,6 +108,18 @@ struct IconInstanceSceneEnvironment {
     ) -> Self {
         Self(liveInputs: liveInputs, registry: registry, isInstalled: true)
     }
+
+    /// The same environment with its live half replaced.
+    ///
+    /// `MenuBarInstancesRuntime` uses this to resolve from a publisher payload
+    /// mirrored on the turn the write landed: `@Published` emits inside
+    /// `willSet`, so re-reading the controller here would still see the old
+    /// value.
+    func withLiveInputs(_ liveInputs: IconInstanceLiveInputs) -> Self {
+        var copy = self
+        copy.liveInputs = { liveInputs }
+        return copy
+    }
 }
 
 /// Builds one ring instance's scene from its three-layer fields.
@@ -196,12 +208,13 @@ enum IconInstanceSceneBuilder {
 
     /// The runtime settings snapshot the instance renders from.
     ///
-    /// `testsChargingEffect` comes from the store exactly as it does for the
-    /// main icon (`AppEnvironment`'s `IconPresentationSettings`). It is the
-    /// dev/test force-enable flag, not the per-surface switch: the menu-bar
-    /// preference is applied by the render surface through
-    /// `IconSceneState.withChargingEffectEnabled(_:)`, so a scene built here is
-    /// always the shared data scene for both surfaces.
+    /// `testsChargingEffect` is carried with the store's value so this snapshot
+    /// has the same shape as the main icon's, but instances only read that
+    /// field; they never build the synthetic charging-test scene. That
+    /// synthesized state stays a main-icon/Dock preview concern, while an
+    /// instance always resolves the shared live data scene and gets the real
+    /// charging effect from the render surface through
+    /// `IconSceneState.withChargingEffectEnabled(_:)`.
     static func presentationSettings(
         fields: IconLayerFields,
         store: SettingsStore

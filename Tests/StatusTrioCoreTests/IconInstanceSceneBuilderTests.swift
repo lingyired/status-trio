@@ -212,7 +212,9 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
     /// `systemPower == nil` and fell back to the level.
     func testPowerCentreDrawsWattsNotBatteryPercentage() {
         var live = Self.liveFixture(now: now)
-        live.systemPower = SystemPowerSample(watts: 23, readAt: Date())
+        // Fixed and clearly inside the freshness window: `Date()` tied the test
+        // to the wall clock, and the scene now resolves at `now`.
+        live.systemPower = SystemPowerSample(watts: 23, readAt: now.addingTimeInterval(-30))
         install(live: live)
 
         var fields = IconLayerFields.classic

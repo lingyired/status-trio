@@ -7,7 +7,14 @@ struct LegacyIconPlugin: IconContentPlugin {
     ])
 
     func resolve(presentationID: String, context: IconContentContext) -> SourceResult<IconContentPayload> {
-        let scene = IconPresentationMapper.scene(inputs: context.inputs.system, configuration: context.legacy)
+        // Resolve at the scene's instant, not the wall clock: freshness checks
+        // (system watts, hardware samples) must follow the `now` the caller
+        // passed so a deterministic scene stays deterministic.
+        let scene = IconPresentationMapper.scene(
+            inputs: context.inputs.system,
+            configuration: context.legacy,
+            now: context.now
+        )
         switch presentationID {
         case "ring": return .available(.outerRing(scene.outerRing))
         case "center", "charging-status", "power":
