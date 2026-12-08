@@ -122,7 +122,7 @@ iSMC 的注释里有逐型号的 dump 和负载对比，这也是这次能把 M3
 4. **GPU（M1–M4）**：按 iSMC 的 `Tg*` 成对列表重建；M3 Pro/Max 目前仍用 `Tf1*/Tf2*` Fabric。iSMC、smctemp、Fanny、mectrics 都把 GPU 归到 `Tg*`，方向已经清楚，仍缺 GPU 负载 dump 确认数值。
 5. **40 °C 哨兵与 die 回退**：Fanny 的做法是直接剔除 40.0，并在全核停核时回退 `TCMb/TCMz`。我们目前接受 40.0、全停核返回 nil；如果要做，需要先在 M3 Max/M4 Pro 上验证 die 传感器的可读性和数值。
 
-这些改动会改变用户看到的温度数值，建议各自单独验证/验收，不和 #422 的修复混在一起发布。
+这些改动会改变用户看到的温度数值，建议各自单独验证/验收，不和 #422 的修复混在一起发布。逐型号的“现在 Key / 应改为 Key”完整清单见 [`sensor-key-fix-list.md`](sensor-key-fix-list.md)。
 
 ## 8. 参考
 
