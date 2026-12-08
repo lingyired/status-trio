@@ -21,8 +21,8 @@ struct BatterySectionView: View {
     /// keeps volume and Wi-Fi publishes from re-rendering the whole pane.
     @State private var batterySlice: BatteryStatus?
     /// The icon this page's shared battery groups edit. The battery page always
-    /// edits the main icon; the parameter exists so an instance editor can reuse
-    /// the same groups without them reaching for the store.
+    /// edits the main icon, so the box is built from the observed store and
+    /// cannot be injected.
     @StateObject private var iconEditor: IconEditorContextBox
 
     init(
@@ -31,8 +31,7 @@ struct BatterySectionView: View {
         previewIsDark: Binding<Bool>,
         chargeToFullNow: ChargeToFullNowController? = nil,
         legacyChargeLimit: LegacyChargeLimitController? = nil,
-        subtopic: SettingsSubtopic? = nil,
-        iconEditor: IconEditorContextBox? = nil
+        subtopic: SettingsSubtopic? = nil
     ) {
         self.store = store
         self.statusStore = statusStore
@@ -41,7 +40,7 @@ struct BatterySectionView: View {
         self.legacyChargeLimit = legacyChargeLimit
         self.subtopic = subtopic
         _iconEditor = StateObject(
-            wrappedValue: iconEditor ?? IconEditorContextBox(SettingsIconEditorContext(store: store))
+            wrappedValue: IconEditorContextBox(SettingsIconEditorContext(store: store))
         )
     }
 

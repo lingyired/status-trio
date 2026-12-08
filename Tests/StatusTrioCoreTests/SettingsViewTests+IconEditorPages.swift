@@ -15,6 +15,8 @@ extension SettingsViewTests {
     /// The shared appearance rows are the main icon's: top-marker size, middle
     /// icon size, the charging-effect switches and the effect test toggle. An
     /// instance owns none of those values, so its pages must not render them.
+    /// The rows carry their own anchors, so this asserts the row itself is gone
+    /// instead of inferring it from a shorter page.
     func testInstanceContextPagesHideSharedAppearanceRows() {
         let suite = makeEditorSuite()
         defer { clearEditorSuite(suite) }
@@ -42,17 +44,42 @@ extension SettingsViewTests {
         let ringMain = renderEditorPage(ring(mainBox), localization: localization)
         let ringInstance = renderEditorPage(ring(instanceBox), localization: localization)
 
-        XCTAssertGreaterThan(
-            ringMain.height, ringInstance.height,
-            "an instance ring page must be shorter: the shared top-marker size row and the charging-effect group are gone"
+        XCTAssertTrue(
+            ringMain.rowAnchors.contains("appIcon.topMarkerScale"),
+            "the main icon owns the shared top-marker size row"
         )
+        XCTAssertFalse(
+            ringInstance.rowAnchors.contains("appIcon.topMarkerScale"),
+            "an instance does not own the shared top-marker size: its row must not render"
+        )
+        XCTAssertTrue(
+            ringMain.rowAnchors.contains("appIcon.chargingEffects"),
+            "the main icon shows the charging-effect group"
+        )
+        XCTAssertFalse(
+            ringInstance.rowAnchors.contains("appIcon.chargingEffects"),
+            "the charging-effect switches are shared appearance and must not render for an instance"
+        )
+        XCTAssertTrue(
+            ringInstance.rowAnchors.contains("appIcon.batteryFullThreshold"),
+            "the full-ring threshold is a layered field and must stay editable for an instance"
+        )
+
         // The charging-effect group is bridged to AppKit switches, so the
         // difference is countable: menu-bar effect, Dock effect, bolt heartbeat,
         // plus the development-only test toggle where that is available.
         let hiddenEffectSwitches = 3 + (ChargingEffectTestMode.isAvailable() ? 1 : 0)
+        XCTAssertGreaterThan(
+            ringMain.switchCount, 0,
+            "no switch was counted: SwiftUI's private switch class name may have changed"
+        )
         XCTAssertEqual(
             ringMain.switchCount - ringInstance.switchCount, hiddenEffectSwitches,
             "the instance page must drop exactly the charging-effect switches"
+        )
+        XCTAssertGreaterThan(
+            ringMain.colorWellCount, 0,
+            "no colour well was counted: SwiftUI's private colour-well bridge may have changed"
         )
         XCTAssertEqual(
             ringMain.colorWellCount, ringInstance.colorWellCount,
@@ -61,27 +88,6 @@ extension SettingsViewTests {
         XCTAssertGreaterThan(
             ringInstance.switchCount, 0,
             "the per-state battery switches are layered fields and must stay"
-        )
-
-        // Isolate the shared size row from everything else: a main icon whose
-        // top markers are all hidden drops the same row for the same reason
-        // (there is nothing to size), so the difference is that row alone.
-        let markersHiddenStore = SettingsStore(defaults: suite.defaults)
-        markersHiddenStore.batteryOnBatteryMarker = .hidden
-        markersHiddenStore.batteryChargingMarker = .hidden
-        markersHiddenStore.batteryConnectedMarker = .hidden
-        markersHiddenStore.batteryNoBatteryMarker = .hidden
-        let markersHiddenMain = renderEditorPage(
-            ring(IconEditorContextBox(SettingsIconEditorContext(store: markersHiddenStore))),
-            localization: localization
-        )
-        XCTAssertGreaterThan(
-            ringMain.height, markersHiddenMain.height,
-            "the shared top-marker size row is the row that disappears with no visible marker"
-        )
-        XCTAssertGreaterThan(
-            markersHiddenMain.height, ringInstance.height,
-            "the instance page must also hide the charging-effect group"
         )
 
         // MARK: Middle icon page
@@ -97,23 +103,30 @@ extension SettingsViewTests {
         let middleMain = renderEditorPage(middle(mainBox), localization: localization)
         let middleInstance = renderEditorPage(middle(instanceBox), localization: localization)
 
-        XCTAssertGreaterThan(
-            middleMain.height, middleInstance.height,
+        XCTAssertTrue(
+            middleMain.rowAnchors.contains("appIcon.middleIconSize"),
+            "the main icon owns the middle-icon size row"
+        )
+        XCTAssertFalse(
+            middleInstance.rowAnchors.contains("appIcon.middleIconSize"),
             "the middle-icon size row is shared appearance and must not render for an instance"
         )
-        XCTAssertLessThan(
-            middleMain.height - middleInstance.height, middleInstance.height,
-            "only the size row (and its divider) may disappear; the rest of the page stays"
-        )
-        XCTAssertEqual(
-            middleMain.switchCount, middleInstance.switchCount,
-            "no other middle-icon control may disappear for an instance"
+        XCTAssertTrue(
+            middleInstance.rowAnchors.contains("appIcon.middleSource"),
+            "the source picker is a layered field and must stay for an instance"
         )
 
         // MARK: Bottom indicator page
 
-        // Nothing on this page is shared appearance: every control is a layered
-        // field or a preview, so an instance page must render identically.
+        // The bottom indicator's only shared-appearance control is the metric
+        // speed cap inside `HardwareMetricAdvancedRow`, which reads the store for
+        // both icons; the pressure metric below does not render it. Every row
+        // here is a layered field or a preview, so an instance page must render
+        // the same controls as the main one — after the pressure wells follow the
+        // context, only their values differ.
+        store.bottomIndicatorSource = .metric
+        store.bottomIndicatorMetric = .memoryPressure
+        let bottomInstanceBox = instanceEditorBox(store: store)
         let bottom: (IconEditorContextBox) -> AnyView = { box in
             AnyView(AppIconBottomIndicatorView(
                 store: store,
@@ -123,14 +136,86 @@ extension SettingsViewTests {
             ))
         }
         let bottomMain = renderEditorPage(bottom(mainBox), localization: localization)
-        let bottomInstance = renderEditorPage(bottom(instanceBox), localization: localization)
-        XCTAssertEqual(
-            bottomMain.height, bottomInstance.height,
-            "the bottom indicator has no shared appearance rows, so an instance page must match"
+        let bottomInstance = renderEditorPage(bottom(bottomInstanceBox), localization: localization)
+        XCTAssertTrue(
+            bottomMain.rowAnchors.contains("appIcon.memoryPressureColors"),
+            "the pressure colours must be editable on the bottom indicator"
         )
-        XCTAssertEqual(bottomMain.switchCount, bottomInstance.switchCount)
-        XCTAssertEqual(bottomMain.colorWellCount, bottomInstance.colorWellCount)
-        XCTAssertGreaterThan(bottomInstance.colorWellCount, 0, "the layer colour wells must stay")
+        XCTAssertEqual(
+            bottomMain.rowAnchors, bottomInstance.rowAnchors,
+            "the bottom indicator has no main-icon-only rows"
+        )
+        XCTAssertGreaterThan(
+            bottomMain.colorWellCount, 0,
+            "no colour well was counted: SwiftUI's private colour-well bridge may have changed"
+        )
+        XCTAssertEqual(
+            bottomMain.colorWellCount, bottomInstance.colorWellCount,
+            "the pressure colour wells must stay editable for an instance"
+        )
+    }
+
+    /// A pressure colour well on an instance page writes that instance's layered
+    /// fields, never the main icon's stored colours, even though the page still
+    /// reads status snapshots and previews from the store.
+    func testInstancePressureColourWellsWriteTheInstanceNotTheMainIcon() {
+        let suite = makeEditorSuite()
+        defer { clearEditorSuite(suite) }
+
+        let localization = Localization(defaults: suite.defaults, preferredLanguages: ["en"])
+        let store = SettingsStore(defaults: suite.defaults)
+        let statusStore = makeEditorStatusStore()
+
+        // The main icon and the instance disagree, so a write is attributable.
+        let mainNormal = IconRGBA(red: 0.1, green: 0.2, blue: 0.3, alpha: 1)
+        store.hardwareRingConfiguration.color.memoryPressureNormalColor = mainNormal
+        var fields = IconLayerFields(settings: store)
+        let instanceNormal = IconRGBA(red: 0.8, green: 0.1, blue: 0.1, alpha: 1)
+        fields.hardwareRingConfiguration.color.memoryPressureNormalColor = instanceNormal
+        fields.bottomIndicatorSource = .metric
+        fields.bottomIndicatorMetric = .memoryPressure
+        let instanceBox = IconEditorContextBox(InstanceIconEditorContext(initial: fields) { _ in })
+
+        let storedBefore = store.hardwareRingConfiguration
+        let page = AppIconBottomIndicatorView(
+            store: store,
+            context: instanceBox,
+            statusStore: statusStore,
+            previewIsDark: .constant(true)
+        )
+        let rendered = renderEditorPage(AnyView(page), localization: localization)
+        let wells = rendered.colorWells
+        XCTAssertEqual(
+            wells.count, 3,
+            "the pressure section renders three colour wells; a different count means the private class name changed"
+        )
+        guard let normalWell = wells.first else { return XCTFail("no pressure colour well rendered") }
+
+        // The well reads the instance, not the store.
+        assertColour(normalWell.color, equals: instanceNormal, accuracy: 0.02)
+
+        let written = NSColor(srgbRed: 0.2, green: 0.4, blue: 0.9, alpha: 1)
+        normalWell.color = written
+        XCTAssertTrue(
+            normalWell.sendAction(normalWell.action, to: normalWell.target),
+            "the colour well must deliver its edit through its binding"
+        )
+
+        XCTAssertEqual(
+            store.hardwareRingConfiguration, storedBefore,
+            "writing an instance pressure colour must not touch the main icon"
+        )
+        let expected = IconAppearanceColorConversion.iconRGBA(from: Color(nsColor: written))
+        assertColour(
+            instanceBox.context.fields.hardwareRingConfiguration.color.memoryPressureNormalColor,
+            equals: expected,
+            accuracy: 0.02
+        )
+        XCTAssertNotEqual(
+            instanceBox.context.fields.hardwareRingConfiguration.color.memoryPressureNormalColor,
+            instanceNormal,
+            "the instance snapshot must take the write"
+        )
     }
 
     /// One binding, two destinations: through a store-backed box it persists to
@@ -260,25 +345,156 @@ extension SettingsViewTests {
         )
         XCTAssertTrue(store.isBatterySymbolSizeEnabled, "the store's markers are untouched")
     }
+
+    /// The instance tests compare two renderings of one page, so a row that is
+    /// added or lost on *both* sides still passes. Freeze what the main icon
+    /// renders: each page's AppKit switch and colour-well counts plus the key
+    /// row anchors it emits. These are exact constants on purpose: changing one
+    /// is a deliberate change to the main-icon pages, and the update belongs in
+    /// that change.
+    func testMainIconPagesMatchTheirStructuralBaseline() {
+        let suite = makeEditorSuite()
+        defer { clearEditorSuite(suite) }
+
+        let localization = Localization(defaults: suite.defaults, preferredLanguages: ["en"])
+        let store = SettingsStore(defaults: suite.defaults)
+        let statusStore = makeEditorStatusStore()
+        store.bottomIndicatorSource = .metric
+        store.bottomIndicatorMetric = .memoryPressure
+        let mainBox = IconEditorContextBox(SettingsIconEditorContext(store: store))
+
+        let ring = renderEditorPage(AnyView(AppIconRingView(
+            store: store,
+            context: mainBox,
+            statusStore: statusStore,
+            bluetoothDevices: statusStore.bluetoothDevices,
+            hasBattery: true,
+            showsRingContentTitle: false
+        )), localization: localization)
+        // The development-only charging-effect test toggle adds a fourth
+        // switch where the test host is a development bundle.
+        let ringSwitches = 6 + (ChargingEffectTestMode.isAvailable() ? 1 : 0)
+        XCTAssertEqual(
+            ring.switchCount, ringSwitches,
+            "the main ring page's switches changed: a charging-effect or battery-state row was added or lost (a zero count also means SwiftUI's private switch class name changed)"
+        )
+        XCTAssertEqual(
+            ring.colorWellCount, 6,
+            "the main ring page's colour wells changed: a colour row was added or lost"
+        )
+        XCTAssertEqual(
+            ring.rowAnchors,
+            ["appIcon.batteryFullThreshold", "appIcon.chargingEffects", "appIcon.topMarkerScale"],
+            "the main ring page's shared-appearance rows changed"
+        )
+
+        let middle = renderEditorPage(AnyView(MiddleIconSettingsGroup(
+            store: store,
+            context: mainBox,
+            statusStore: statusStore,
+            showsGroupTitle: false
+        )), localization: localization)
+        XCTAssertEqual(
+            middle.switchCount, 0,
+            "the middle-icon page gained a toggle: update this baseline with the row that owns it"
+        )
+        XCTAssertEqual(
+            middle.colorWellCount, 0,
+            "the middle-icon page gained a colour well: update this baseline with the row that owns it"
+        )
+        XCTAssertEqual(
+            middle.rowAnchors, ["appIcon.middleIconSize", "appIcon.middleSource"],
+            "the main middle-icon page's key rows changed"
+        )
+
+        let bottom = renderEditorPage(AnyView(AppIconBottomIndicatorView(
+            store: store,
+            context: mainBox,
+            statusStore: statusStore,
+            previewIsDark: .constant(true)
+        )), localization: localization)
+        XCTAssertEqual(
+            bottom.switchCount, 0,
+            "the bottom-indicator page gained a toggle: update this baseline with the row that owns it"
+        )
+        XCTAssertEqual(
+            bottom.colorWellCount, 3,
+            "the pressure section must keep exactly three colour wells"
+        )
+        XCTAssertEqual(
+            bottom.rowAnchors, ["appIcon.memoryPressureColors"],
+            "the main bottom-indicator page's key rows changed"
+        )
+    }
+}
+
+// MARK: - Colour assertions
+
+private func assertColour(
+    _ color: NSColor,
+    equals expected: IconRGBA,
+    accuracy: CGFloat,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) {
+    guard let srgb = color.usingColorSpace(.sRGB) else {
+        return XCTFail("the colour well did not expose an sRGB colour", file: file, line: line)
+    }
+    XCTAssertEqual(Double(srgb.redComponent), expected.red, accuracy: Double(accuracy), file: file, line: line)
+    XCTAssertEqual(Double(srgb.greenComponent), expected.green, accuracy: Double(accuracy), file: file, line: line)
+    XCTAssertEqual(Double(srgb.blueComponent), expected.blue, accuracy: Double(accuracy), file: file, line: line)
+    XCTAssertEqual(Double(srgb.alphaComponent), expected.alpha, accuracy: Double(accuracy), file: file, line: line)
+}
+
+private func assertColour(
+    _ value: IconRGBA,
+    equals expected: IconRGBA,
+    accuracy: Double,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) {
+    XCTAssertEqual(value.red, expected.red, accuracy: accuracy, file: file, line: line)
+    XCTAssertEqual(value.green, expected.green, accuracy: accuracy, file: file, line: line)
+    XCTAssertEqual(value.blue, expected.blue, accuracy: accuracy, file: file, line: line)
+    XCTAssertEqual(value.alpha, expected.alpha, accuracy: accuracy, file: file, line: line)
 }
 
 // MARK: - Rendering helpers
 
+@MainActor
 private struct RenderedEditorPage {
     let hostingView: NSHostingView<AnyView>
 
     var height: CGFloat { hostingView.fittingSize.height }
 
     /// SwiftUI bridges its switches and colour wells to AppKit views, so the
-    /// rendered page exposes exactly one of each per control.
+    /// rendered page exposes exactly one of each per control. The switch class
+    /// name is private to SwiftUI; a zero count means the name changed, not
+    /// that the page has no switches.
     var switchCount: Int {
         hostingView.iconEditorDescendants()
             .filter { String(describing: type(of: $0)) == "PlatformSwitch" }
             .count
     }
 
-    var colorWellCount: Int {
-        hostingView.iconEditorDescendants().filter { String(describing: type(of: $0)) == "PlatformColorWell" }.count
+    /// A colour well is an `NSColorWell` whichever bridge drew it (SwiftUI's
+    /// picker or `IconDesignerColorWell`), so this does not depend on a private
+    /// class name.
+    var colorWells: [NSColorWell] {
+        hostingView.iconEditorDescendants().compactMap { $0 as? NSColorWell }
+    }
+
+    var colorWellCount: Int { colorWells.count }
+
+    /// The stable row anchors the page rendered. SwiftUI's own accessibility
+    /// identifiers are not readable from a headless hosting view, so the rows
+    /// under test carry zero-size AppKit anchors with these identifiers.
+    var rowAnchors: Set<String> {
+        Set(
+            hostingView.iconEditorDescendants()
+                .map { $0.accessibilityIdentifier() }
+                .filter { !$0.isEmpty }
+        )
     }
 }
 

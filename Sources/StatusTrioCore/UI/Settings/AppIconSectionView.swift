@@ -17,8 +17,8 @@ struct AppIconSectionView: View {
     /// or volume publish just because its child controls take `statusStore`.
     @State private var hasBatterySlice: Bool?
     /// The icon the three editor leaves edit. This pane always edits the main
-    /// icon; a caller that edits one instance passes its context in, and the
-    /// box keeps the pages observing whichever context they were given.
+    /// icon, so the box is built from the observed store and cannot be injected:
+    /// an instance editor is assembled by its own container instead.
     @StateObject private var iconEditor: IconEditorContextBox
 
     init(
@@ -27,8 +27,7 @@ struct AppIconSectionView: View {
         inputSourceController: InputSourceController? = nil,
         previewIsDark: Binding<Bool>,
         onShowIconGuide: @escaping () -> Void,
-        subtopic: SettingsSubtopic? = nil,
-        iconEditor: IconEditorContextBox? = nil
+        subtopic: SettingsSubtopic? = nil
     ) {
         self.store = store
         self.statusStore = statusStore
@@ -37,7 +36,7 @@ struct AppIconSectionView: View {
         self.onShowIconGuide = onShowIconGuide
         self.subtopic = subtopic
         _iconEditor = StateObject(
-            wrappedValue: iconEditor ?? IconEditorContextBox(SettingsIconEditorContext(store: store))
+            wrappedValue: IconEditorContextBox(SettingsIconEditorContext(store: store))
         )
     }
 

@@ -50,7 +50,8 @@ struct AppIconBottomIndicatorView: View {
                     // the footer is configurable even when the outer ring is not
                     // the hardware monitor.
                     SettingsDivider()
-                    MemoryPressureColorRows(store: store)
+                    MemoryPressureColorRows(store: store, context: context)
+                        .settingsRowAnchor("appIcon.memoryPressureColors")
                 }
             }
 

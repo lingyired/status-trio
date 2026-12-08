@@ -27,6 +27,7 @@ struct MiddleIconSettingsGroup: View {
                 // the icon-row inset that would leave a gap on the left.
                 SettingsDivider(inset: SettingsMetrics.rowPaddingH)
                 middleIconSizeRow
+                    .settingsRowAnchor("appIcon.middleIconSize")
             }
 
             if editor.connectionCenterSource == .network {
@@ -157,6 +158,7 @@ struct MiddleIconSettingsGroup: View {
             caption: { sourceLabel($0) },
             preview: { MiddleIconSourcePreview(source: $0) }
         )
+        .settingsRowAnchor("appIcon.middleSource")
     }
 
     private func sourceLabel(_ source: ConnectionCenterSource) -> String {

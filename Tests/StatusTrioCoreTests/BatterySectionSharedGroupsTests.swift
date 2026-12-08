@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import XCTest
 @testable import StatusTrioCore
@@ -36,6 +37,10 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
             "the store-backed copy shows the inactive caption"
         )
         XCTAssertGreaterThan(storeRendered.height, 0)
+        XCTAssertGreaterThan(
+            storeRendered.colorWellCount, 0,
+            "no colour well was counted: SwiftUI's private colour-well bridge may have changed"
+        )
         XCTAssertEqual(
             storeRendered.colorWellCount, BatteryStatusColorRole.allCases.count,
             "every per-state colour keeps its picker in the store-backed mirror"
@@ -45,6 +50,12 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
         // Flip both sides: the rendering follows the context each one edits.
         store.usesBatteryStatusColors = true
         instanceFields.usesBatteryStatusColors = false
+        // Sentinel values and a change count, so "rendering never writes the
+        // store" is evidence instead of a restatement of the last assignment.
+        let storedBefore = IconLayerFields(settings: store)
+        var storeWrites = 0
+        let storeObservation = store.objectWillChange.sink { _ in storeWrites += 1 }
+        defer { storeObservation.cancel() }
         let flippedStore = renderColourControls(
             IconEditorContextBox(SettingsIconEditorContext(store: store)),
             localization: localization
@@ -57,7 +68,11 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
             flippedStore.height, flippedInstance.height,
             "the flipped store copy no longer needs the inactive caption"
         )
-        XCTAssertTrue(store.usesBatteryStatusColors, "rendering never writes the store")
+        XCTAssertEqual(storeWrites, 0, "rendering must not publish a store change")
+        XCTAssertEqual(
+            IconLayerFields(settings: store), storedBefore,
+            "rendering must not write any layered field back to the store"
+        )
     }
 
     /// The battery page keeps the top-marker rows and the status-colour card of
@@ -92,7 +107,7 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
         XCTAssertGreaterThan(markers.fittingSize.height, 0)
         XCTAssertGreaterThan(colours.fittingSize.height, 0)
         XCTAssertGreaterThan(
-            colours.iconEditorDescendants().filter { String(describing: type(of: $0)) == "PlatformColorWell" }.count,
+            colours.iconEditorDescendants().compactMap { $0 as? NSColorWell }.count,
             0,
             "the status-colour card still renders its colour wells for the battery page"
         )
@@ -110,9 +125,9 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
         )
         hosting.frame = NSRect(x: 0, y: 0, width: 560, height: 800)
         hosting.layoutSubtreeIfNeeded()
-        let wells = hosting.iconEditorDescendants()
-            .filter { String(describing: type(of: $0)) == "PlatformColorWell" }
-            .count
+        // The SwiftUI colour picker bridges to an `NSColorWell` subclass, so
+        // counting the public class stays independent of its private name.
+        let wells = hosting.iconEditorDescendants().compactMap { $0 as? NSColorWell }.count
         return (hosting.fittingSize.height, wells)
     }
 }

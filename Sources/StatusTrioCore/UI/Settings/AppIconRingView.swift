@@ -307,7 +307,7 @@ struct AppIconRingView: View {
         // #398: pressure colours are a shared status palette for the top marker
         // and the bottom indicator, so they sit beside the other ring colours.
         SettingsGroup(localization.string(.hardwareDetailPressure)) {
-            MemoryPressureColorRows(store: store)
+            MemoryPressureColorRows(store: store, context: context)
         }
         hardwareAdvancedGroup
     }
@@ -430,6 +430,7 @@ struct AppIconRingView: View {
     private var sharedTopMarkerSizeRow: some View {
         if editor.showsSharedAppearanceControls {
             topMarkerSizeRow
+                .settingsRowAnchor("appIcon.topMarkerScale")
             SettingsDivider()
         }
     }
@@ -931,13 +932,16 @@ struct AppIconRingView: View {
                 }
             }
         )
+        .settingsRowAnchor("appIcon.batteryFullThreshold")
     }
 
     @ViewBuilder
     private var systemChargeLimitUnavailableNote: some View {
         // Shown only after the user pressed “使用充电上限” and the private plist
-        // could not be read. Not proactive: an idle page stays quiet.
-        if store.batteryFullThresholdReadFailed {
+        // could not be read. Not proactive: an idle page stays quiet. The
+        // shortcut is main-icon-only, so the failure note is too: an instance
+        // page never offers the action that produces this state.
+        if editor.showsSharedAppearanceControls, store.batteryFullThresholdReadFailed {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(.secondary)
@@ -1035,6 +1039,7 @@ struct AppIconRingView: View {
                 .disabled(!store.showsChargingEffect)
             }
         }
+        .settingsRowAnchor("appIcon.chargingEffects")
     }
 }
 
