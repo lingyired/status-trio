@@ -582,6 +582,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case personalExit = "quickActions.personal.exit"
     case personalCleaningTitle = "quickActions.personal.cleaningTitle"
     case personalCleaningExitHint = "quickActions.personal.cleaningExitHint"
+    case personalCleaningLyricsTitle = "quickActions.personal.cleaningLyricsTitle"
+    case personalCleaningLyricsBody = "quickActions.personal.cleaningLyricsBody"
     case personalUnavailable = "quickActions.personal.unavailable"
     case quickActionsAppearanceLight = "quickActions.appearance.light"
     case quickActionsAppearanceDark = "quickActions.appearance.dark"

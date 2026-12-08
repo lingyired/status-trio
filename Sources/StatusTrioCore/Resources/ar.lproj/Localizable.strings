@@ -1814,6 +1814,8 @@
 "quickActions.personal.exit" = "إنهاء التنظيف";
 "quickActions.personal.cleaningTitle" = "جارٍ تنظيف الشاشة";
 "quickActions.personal.cleaningExitHint" = "اضغط على %@ للإنهاء";
+"quickActions.personal.cleaningLyricsTitle" = "《Beat It》 Michael Jackson";
+"quickActions.personal.cleaningLyricsBody" = "It doesn't matter who's wrong or right\nJust beat it";
 "quickActions.personal.unavailable" = "تعذر بدء العملية.";
 "quickActions.tile.helpMomentary" = "النقر الأيسر ينفّذ فورًا.";
 "quickActions.tile.momentary" = "انقر للتنفيذ";

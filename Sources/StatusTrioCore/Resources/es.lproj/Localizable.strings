@@ -1814,6 +1814,8 @@
 "quickActions.personal.exit" = "Terminar limpieza";
 "quickActions.personal.cleaningTitle" = "Limpieza de pantalla activa";
 "quickActions.personal.cleaningExitHint" = "Pulsa %@ para salir";
+"quickActions.personal.cleaningLyricsTitle" = "《Beat It》 Michael Jackson";
+"quickActions.personal.cleaningLyricsBody" = "It doesn't matter who's wrong or right\nJust beat it";
 "quickActions.personal.unavailable" = "No se pudo iniciar la acción.";
 "quickActions.tile.helpMomentary" = "El clic izquierdo ejecuta de inmediato.";
 "quickActions.tile.momentary" = "Clic para ejecutar";

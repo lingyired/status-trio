@@ -1814,6 +1814,8 @@
 "quickActions.personal.exit" = "结束清洁";
 "quickActions.personal.cleaningTitle" = "屏幕清洁中";
 "quickActions.personal.cleaningExitHint" = "按 %@ 退出";
+"quickActions.personal.cleaningLyricsTitle" = "《郑成功》后弦";
+"quickActions.personal.cleaningLyricsBody" = "倒背如流 你的历史考卷\n高谈阔论里面 模糊了视线\n民族精神 回答接近精确\n印刷机的见解";
 "quickActions.personal.unavailable" = "暂时无法开启此操作。";
 "quickActions.tile.helpMomentary" = "左键立即执行。";
 "quickActions.tile.momentary" = "点按执行";

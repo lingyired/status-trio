@@ -1814,6 +1814,8 @@
 "quickActions.personal.exit" = "結束清潔";
 "quickActions.personal.cleaningTitle" = "螢幕清潔中";
 "quickActions.personal.cleaningExitHint" = "按 %@ 退出";
+"quickActions.personal.cleaningLyricsTitle" = "《鄭成功》後弦";
+"quickActions.personal.cleaningLyricsBody" = "倒背如流 你的歷史考卷\n高談闊論裡面 模糊了視線\n民族精神 回答接近精確\n印刷機的見解";
 "quickActions.personal.unavailable" = "無法啟動此操作。";
 "quickActions.tile.helpMomentary" = "左鍵立即執行。";
 "quickActions.tile.momentary" = "點按執行";

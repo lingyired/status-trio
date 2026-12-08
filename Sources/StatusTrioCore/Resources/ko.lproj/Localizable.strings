@@ -1814,6 +1814,8 @@
 "quickActions.personal.exit" = "청소 종료";
 "quickActions.personal.cleaningTitle" = "화면 청소 중";
 "quickActions.personal.cleaningExitHint" = "%@ 키를 눌러 종료";
+"quickActions.personal.cleaningLyricsTitle" = "《Beat It》 Michael Jackson";
+"quickActions.personal.cleaningLyricsBody" = "It doesn't matter who's wrong or right\nJust beat it";
 "quickActions.personal.unavailable" = "작업을 시작할 수 없습니다.";
 "quickActions.tile.helpMomentary" = "왼쪽 클릭으로 즉시 실행합니다.";
 "quickActions.tile.momentary" = "클릭하여 실행";

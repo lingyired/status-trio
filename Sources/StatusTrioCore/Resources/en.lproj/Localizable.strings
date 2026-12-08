@@ -1813,6 +1813,8 @@
 "quickActions.personal.exit" = "End Cleaning";
 "quickActions.personal.cleaningTitle" = "Screen Cleaning";
 "quickActions.personal.cleaningExitHint" = "Press %@ to exit";
+"quickActions.personal.cleaningLyricsTitle" = "《Beat It》 Michael Jackson";
+"quickActions.personal.cleaningLyricsBody" = "It doesn't matter who's wrong or right\nJust beat it";
 "quickActions.personal.unavailable" = "This action could not start.";
 "quickActions.tile.helpMomentary" = "Left-click runs immediately.";
 "quickActions.tile.momentary" = "Click to run";

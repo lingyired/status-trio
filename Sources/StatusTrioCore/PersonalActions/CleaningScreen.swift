@@ -97,6 +97,16 @@ struct CleaningScreenView: View {
                 Text(localization.string(.personalCleaningTitle))
                     .font(.system(size: 32, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 6) {
+                    Text(localization.string(.personalCleaningLyricsTitle))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color(white: 0.58))
+                    Text(localization.string(.personalCleaningLyricsBody))
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color(white: 0.42))
+                        .lineSpacing(5)
+                }
+                .accessibilityHidden(true)
                 Text(localization.format(.personalCleaningExitHint, "⌘W"))
                     .font(.system(size: 16))
                     .foregroundStyle(.secondary)

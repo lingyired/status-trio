@@ -1814,6 +1814,8 @@
 "quickActions.personal.exit" = "Завершить очистку";
 "quickActions.personal.cleaningTitle" = "Режим очистки экрана";
 "quickActions.personal.cleaningExitHint" = "Нажмите %@ для выхода";
+"quickActions.personal.cleaningLyricsTitle" = "《Beat It》 Michael Jackson";
+"quickActions.personal.cleaningLyricsBody" = "It doesn't matter who's wrong or right\nJust beat it";
 "quickActions.personal.unavailable" = "Не удалось начать действие.";
 "quickActions.tile.helpMomentary" = "Левый клик выполняет сразу.";
 "quickActions.tile.momentary" = "Нажмите для выполнения";
