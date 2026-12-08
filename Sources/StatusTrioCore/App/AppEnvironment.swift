@@ -105,6 +105,7 @@ final class AppEnvironment {
     }
 
     func start() {
+        installIconInstanceEnvironment()
         startPreviewResourceLifecycleIfNeeded()
         memoryPressureMonitor.onPressure = { [weak self] in
             self?.releaseRebuildableResources()
@@ -214,6 +215,7 @@ final class AppEnvironment {
     }
 
     func stop() {
+        IconInstanceSceneBuilder.installedEnvironment = .builtin
         legacyChargeLimit?.stop()
         menuBarInstancesRuntime?.stop()
         settings.flushPendingPersists()
@@ -261,6 +263,25 @@ final class AppEnvironment {
         bluetoothProfilerCache.resetIfUnused()
         iconPresentation.stop()
         releaseRebuildableResources()
+    }
+
+    /// Gives the menu-bar ring instances the same live status and plugin
+    /// registry the main icon resolves from. The scene builder takes only the
+    /// instance fields and the settings store, so the live half is installed
+    /// once here; weak captures keep the app's stores out of the global until
+    /// `AppEnvironment` itself goes away.
+    private func installIconInstanceEnvironment() {
+        let store = self.store
+        let pluginRuntime = self.localIconPluginRuntime
+        IconInstanceSceneBuilder.installedEnvironment = IconInstanceSceneEnvironment(
+            liveInputs: { [weak store] in
+                guard let store else { return .empty }
+                return IconInstanceLiveInputs(systemStore: store)
+            },
+            registry: { [weak pluginRuntime] in
+                pluginRuntime?.registry ?? BuiltinIconPlugins.makeRegistry()
+            }
+        )
     }
 
     /// Starts the local package runtime and keeps it in step with the resolved
@@ -727,32 +748,18 @@ final class AppEnvironment {
             // data.
             hardwareMetrics: store.hardwareMetrics.observable.displayPublisher,
             resolveInputs: { [store, settings, hardwareRingTracker] snapshot in
-                var inputs = IconPresentationResourceResolver.inputs(
+                IconPresentationResourceResolver.menuBarInputs(
                     snapshot: snapshot,
-                    runtimeOptions: settings.iconRuntimePresentationOptions
-                )
-                inputs.sources = IconPresentationResourceResolver.sourceSnapshot(
-                    snapshot: snapshot,
+                    settings: settings,
                     bluetoothDevices: store.bluetoothDevices.devices,
                     batteryLevels: store.bluetoothDevices.batteryLevels,
                     batteryLevelsUpdatedAt: store.bluetoothDevices.batteryLevelsUpdatedAt,
-                    selectedAirPodsAddress: settings.airPodsIconDeviceAddress,
-                    selectedConnectedDeviceAddress: settings.bluetoothNetworkIconDeviceAddress,
-                    holdsAirPodsBattery: settings.outerRingContent == .airPodsBattery
-                )
-                let hardwareSnapshot = store.hardwareMetrics.observable.snapshot
-                inputs.sources.hardwareMetrics = hardwareSnapshot
-                inputs.sources.hardwareMetricColors = settings.hardwareMonitorMetricColors
-                inputs.sources.hardwareSpeedCapsMbps = [
-                    .downloadSpeed: settings.hardwareDownloadCapMbps,
-                    .uploadSpeed: settings.hardwareUploadCapMbps
-                ]
-                inputs.sources.hardwareRingLevels = hardwareRingTracker.levels(
-                    snapshot: hardwareSnapshot,
-                    configuration: settings.hardwareRingConfiguration,
-                    now: .now
-                )
-                return inputs
+                    hardwareSnapshot: store.hardwareMetrics.observable.snapshot,
+                    hardwareRingConfiguration: settings.hardwareRingConfiguration,
+                    holdsAirPodsBattery: settings.outerRingContent == .airPodsBattery,
+                    hardwareRingTracker: hardwareRingTracker,
+                    runtimeOptions: settings.iconRuntimePresentationOptions
+                ).system
             },
             mapScene: { inputs, _, iconConfiguration, slotBindings in
                 let resolution = IconCompositionResolver.resolve(

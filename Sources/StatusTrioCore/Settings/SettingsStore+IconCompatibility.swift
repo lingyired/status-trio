@@ -163,15 +163,12 @@ extension SettingsStore {
 
     /// Runtime-only options that have no V1 schema field.
     var iconRuntimePresentationOptions: IconPresentationRuntimeOptions {
-        IconPresentationRuntimeOptions(
-            connectionCenterSource: connectionIconOptions.centerSource,
-            prioritizesNetworkErrorsOverInputSource: connectionIconOptions.prioritizesNetworkErrors,
-            batteryFullThreshold: batteryIconOptions.fullThreshold,
-            bluetoothAudioIconChoice: bluetoothAudioIconOptions.iconChoice,
+        Self.iconRuntimePresentationOptions(
+            appearance: StatusIconAppearance(settings: self),
             bottomIndicatorSource: bottomIndicatorSource,
             bottomIndicatorMetric: bottomIndicatorMetric,
             bottomIndicatorStyle: effectiveBottomIndicatorStyle,
-            bluetoothVolumeColorRole: bluetoothVolumeColorRole
+            bluetoothVolumeColor: bluetoothVolumeColor
         )
     }
 

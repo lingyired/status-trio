@@ -32,57 +32,126 @@ extension SettingsStore {
         .map { appearanceAndFlags, metricAndBindings in
             let (appearance, testsChargingEffect, markerStyle, bottomIndicatorSource) = appearanceAndFlags
             let (bottomIndicatorMetric, styles, _, _) = metricAndBindings
-            let bottomIndicatorStyle: VolumeDisplayStyle
-            switch bottomIndicatorSource {
-            case .volume, .hidden: bottomIndicatorStyle = appearance.volumeOptions.displayStyle
-            case .wifi: bottomIndicatorStyle = styles.0
-            case .battery: bottomIndicatorStyle = styles.1
-            case .metric: bottomIndicatorStyle = styles.2
-            }
-            // `styles.3` is the publisher's NEW Bluetooth volume colour, so this
-            // avoids the `@Published` willSet lag of reading the live store.
-            let bluetoothVolumeColorRole: IconColorRole? = {
-                switch styles.3 {
-                case .automatic: return nil
-                case let .custom(color): return .custom(color)
-                }
-            }()
             let slotBindings = self.effectiveIconSlotBindings(
                 appearance: appearance,
                 inputSourceMarkerStyle: markerStyle,
                 bottomIndicatorSource: bottomIndicatorSource,
                 bottomIndicatorMetric: bottomIndicatorMetric
             )
-            return IconPresentationSettings(
-                configuration: IconPresentationConfiguration(
-                    battery: appearance.batteryOptions,
-                    connection: appearance.connectionOptions,
-                    volume: appearance.volumeOptions,
-                    bluetooth: appearance.bluetoothAudioOptions
-                ),
-                menuBarSize: appearance.iconSize,
+            // `styles.3` is the publisher's NEW Bluetooth volume colour, so this
+            // avoids the `@Published` willSet lag of reading the live store.
+            return Self.iconPresentationSettings(
+                appearance: appearance,
                 testsChargingEffect: testsChargingEffect,
-                iconConfiguration: SettingsStore.iconConfiguration(
-                    from: appearance,
-                    inputSourceMarkerStyle: markerStyle
+                inputSourceMarkerStyle: markerStyle,
+                bottomIndicatorSource: bottomIndicatorSource,
+                bottomIndicatorMetric: bottomIndicatorMetric,
+                bottomIndicatorStyle: Self.iconBottomIndicatorStyle(
+                    for: bottomIndicatorSource,
+                    volume: appearance.volumeOptions.displayStyle,
+                    wifi: styles.0,
+                    battery: styles.1,
+                    metric: styles.2
                 ),
-                runtimeOptions: IconPresentationRuntimeOptions(
-                    connectionCenterSource: appearance.connectionOptions.centerSource,
-                    prioritizesNetworkErrorsOverInputSource: appearance.connectionOptions.prioritizesNetworkErrors,
-                    batteryFullThreshold: appearance.batteryOptions.fullThreshold,
-                    bluetoothAudioIconChoice: appearance.bluetoothAudioOptions.iconChoice,
-                    bottomIndicatorSource: bottomIndicatorSource,
-                    bottomIndicatorMetric: bottomIndicatorMetric,
-                    bottomIndicatorStyle: bottomIndicatorStyle,
-                    bluetoothVolumeColorRole: bluetoothVolumeColorRole
-                ),
-                slotBindings: slotBindings,
-                hardwareMetricColors: appearance.hardwareMetricColors,
-                hardwareDownloadCapMbps: appearance.hardwareDownloadCapMbps,
-                hardwareUploadCapMbps: appearance.hardwareUploadCapMbps
+                bluetoothVolumeColor: styles.3,
+                slotBindings: slotBindings
             )
         }
         .removeDuplicates()
         .eraseToAnyPublisher()
+    }
+
+    // MARK: - Shared construction
+
+    /// The dot/arc style one bottom source draws with.
+    ///
+    /// Shared by the main icon's publisher and the ring instances so a source
+    /// selection resolves to the same style on every surface.
+    static func iconBottomIndicatorStyle(
+        for source: BottomIndicatorSource,
+        volume: VolumeDisplayStyle,
+        wifi: VolumeDisplayStyle,
+        battery: VolumeDisplayStyle,
+        metric: VolumeDisplayStyle
+    ) -> VolumeDisplayStyle {
+        switch source {
+        case .volume, .hidden: volume
+        case .wifi: wifi
+        case .battery: battery
+        case .metric: metric
+        }
+    }
+
+    /// The footer colour role a Bluetooth volume colour selection resolves to.
+    static func iconColorRole(
+        for selection: BluetoothVolumeColorSelection
+    ) -> IconColorRole? {
+        switch selection {
+        case .automatic: nil
+        case let .custom(color): .custom(color)
+        }
+    }
+
+    /// The runtime-only options missing from the V1 schema, built from one
+    /// appearance and the three-layer selections in effect for that surface.
+    static func iconRuntimePresentationOptions(
+        appearance: StatusIconAppearance,
+        bottomIndicatorSource: BottomIndicatorSource,
+        bottomIndicatorMetric: BottomIndicatorMetric,
+        bottomIndicatorStyle: VolumeDisplayStyle,
+        bluetoothVolumeColor: BluetoothVolumeColorSelection
+    ) -> IconPresentationRuntimeOptions {
+        IconPresentationRuntimeOptions(
+            connectionCenterSource: appearance.connectionOptions.centerSource,
+            prioritizesNetworkErrorsOverInputSource: appearance.connectionOptions.prioritizesNetworkErrors,
+            batteryFullThreshold: appearance.batteryOptions.fullThreshold,
+            bluetoothAudioIconChoice: appearance.bluetoothAudioOptions.iconChoice,
+            bottomIndicatorSource: bottomIndicatorSource,
+            bottomIndicatorMetric: bottomIndicatorMetric,
+            bottomIndicatorStyle: bottomIndicatorStyle,
+            bluetoothVolumeColorRole: iconColorRole(for: bluetoothVolumeColor)
+        )
+    }
+
+    /// One runtime settings snapshot, from an appearance plus the layer
+    /// selections derived from it.
+    ///
+    /// The main icon's publisher and every ring instance call this, so a new
+    /// icon setting cannot reach one surface without reaching the other.
+    static func iconPresentationSettings(
+        appearance: StatusIconAppearance,
+        testsChargingEffect: Bool,
+        inputSourceMarkerStyle: InputSourceMarkerStyle,
+        bottomIndicatorSource: BottomIndicatorSource,
+        bottomIndicatorMetric: BottomIndicatorMetric,
+        bottomIndicatorStyle: VolumeDisplayStyle,
+        bluetoothVolumeColor: BluetoothVolumeColorSelection,
+        slotBindings: IconSlotBindingsV1
+    ) -> IconPresentationSettings {
+        IconPresentationSettings(
+            configuration: IconPresentationConfiguration(
+                battery: appearance.batteryOptions,
+                connection: appearance.connectionOptions,
+                volume: appearance.volumeOptions,
+                bluetooth: appearance.bluetoothAudioOptions
+            ),
+            menuBarSize: appearance.iconSize,
+            testsChargingEffect: testsChargingEffect,
+            iconConfiguration: iconConfiguration(
+                from: appearance,
+                inputSourceMarkerStyle: inputSourceMarkerStyle
+            ),
+            runtimeOptions: iconRuntimePresentationOptions(
+                appearance: appearance,
+                bottomIndicatorSource: bottomIndicatorSource,
+                bottomIndicatorMetric: bottomIndicatorMetric,
+                bottomIndicatorStyle: bottomIndicatorStyle,
+                bluetoothVolumeColor: bluetoothVolumeColor
+            ),
+            slotBindings: slotBindings,
+            hardwareMetricColors: appearance.hardwareMetricColors,
+            hardwareDownloadCapMbps: appearance.hardwareDownloadCapMbps,
+            hardwareUploadCapMbps: appearance.hardwareUploadCapMbps
+        )
     }
 }

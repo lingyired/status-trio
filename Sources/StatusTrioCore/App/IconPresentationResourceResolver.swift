@@ -52,4 +52,50 @@ enum IconPresentationResourceResolver {
             bottomIndicatorStyle: runtimeOptions?.bottomIndicatorStyle ?? .dots
         )
     }
+
+    /// The complete live resolution input for one icon surface.
+    ///
+    /// `AppEnvironment`'s main-icon closure used to assemble this inline; the
+    /// ring instances need the same assembly with their own three-layer choices.
+    /// Both call this one function, so the per-instance overrides stay exactly
+    /// two — `holdsAirPodsBattery` and `hardwareRingLevels`' configuration —
+    /// and everything else (device addresses, device batteries, caps, colours,
+    /// runtime options) is the same value the main icon resolves from.
+    static func menuBarInputs(
+        snapshot: StatusSnapshot,
+        settings: SettingsStore,
+        bluetoothDevices: [BluetoothDevice] = [],
+        batteryLevels: [String: BluetoothBatteryLevel] = [:],
+        batteryLevelsUpdatedAt: Date? = nil,
+        hardwareSnapshot: HardwareMetricsSnapshot = .empty,
+        hardwareRingConfiguration: HardwareRingConfiguration,
+        holdsAirPodsBattery: Bool,
+        hardwareRingTracker: HardwareRingStatusTracker,
+        runtimeOptions: IconPresentationRuntimeOptions?,
+        now: Date = .now
+    ) -> IconResolutionInputs {
+        var inputs = inputs(snapshot: snapshot, runtimeOptions: runtimeOptions)
+        inputs.sources = sourceSnapshot(
+            snapshot: snapshot,
+            bluetoothDevices: bluetoothDevices,
+            batteryLevels: batteryLevels,
+            batteryLevelsUpdatedAt: batteryLevelsUpdatedAt,
+            selectedAirPodsAddress: settings.airPodsIconDeviceAddress,
+            selectedConnectedDeviceAddress: settings.bluetoothNetworkIconDeviceAddress,
+            holdsAirPodsBattery: holdsAirPodsBattery,
+            now: now
+        )
+        inputs.sources.hardwareMetrics = hardwareSnapshot
+        inputs.sources.hardwareMetricColors = settings.hardwareMonitorMetricColors
+        inputs.sources.hardwareSpeedCapsMbps = [
+            .downloadSpeed: settings.hardwareDownloadCapMbps,
+            .uploadSpeed: settings.hardwareUploadCapMbps
+        ]
+        inputs.sources.hardwareRingLevels = hardwareRingTracker.levels(
+            snapshot: hardwareSnapshot,
+            configuration: hardwareRingConfiguration,
+            now: now
+        )
+        return IconResolutionInputs(system: inputs, sources: inputs.sources)
+    }
 }

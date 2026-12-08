@@ -1304,10 +1304,7 @@ final class SettingsStore: ObservableObject {
     /// The colour role the volume footer uses for Bluetooth audio output.
     /// `nil` keeps the normal primary colour.
     var bluetoothVolumeColorRole: IconColorRole? {
-        switch bluetoothVolumeColor {
-        case .automatic: return nil
-        case let .custom(color): return .custom(color)
-        }
+        Self.iconColorRole(for: bluetoothVolumeColor)
     }
 
     @Published var showsBluetoothBatteryLevels: Bool {
@@ -2368,12 +2365,13 @@ final class SettingsStore: ObservableObject {
     /// The dot/arc style one bottom source draws with. Every source is
     /// independent; `.volume` keeps the original `volumeDisplayStyle` key.
     func bottomIndicatorStyle(for source: BottomIndicatorSource) -> VolumeDisplayStyle {
-        switch source {
-        case .volume, .hidden: return volumeDisplayStyle
-        case .wifi: return wifiBottomIndicatorStyle
-        case .battery: return batteryBottomIndicatorStyle
-        case .metric: return metricBottomIndicatorStyle
-        }
+        Self.iconBottomIndicatorStyle(
+            for: source,
+            volume: volumeDisplayStyle,
+            wifi: wifiBottomIndicatorStyle,
+            battery: batteryBottomIndicatorStyle,
+            metric: metricBottomIndicatorStyle
+        )
     }
 
     /// The dot/arc style the currently selected bottom source draws with.
