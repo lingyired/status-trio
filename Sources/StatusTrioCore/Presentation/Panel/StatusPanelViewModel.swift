@@ -1304,12 +1304,13 @@ final class StatusPanelViewModel: ObservableObject {
         if metrics.isEmpty {
             store.hardwareMetrics.end(.panel)
         } else {
+            // Opening a page only registers its demand; it never forces a read.
+            // The summary snapshot already backs the page's primary values and
+            // the structured payload arrives with the next scheduled sample.
+            // Forcing one here re-read temperatures off-cadence and queried
+            // IOAccelerator twice within a frame, which reports GPU usage as 0%
+            // because utilisation covers the interval since the previous query.
             store.hardwareMetrics.begin(.panel, metrics: metrics)
-            if detailVisible {
-                // Read immediately so the page's structured payload appears on
-                // open instead of waiting for the next scheduled interval.
-                store.hardwareMetrics.forceRefresh()
-            }
         }
     }
 

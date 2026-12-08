@@ -77,6 +77,25 @@ final class HardwareDetailTests: XCTestCase {
         XCTAssertNil(GPUReader.selectDetail(sources, at: start))
     }
 
+    /// Reopening a detail page restores the payload cache, which can be up to
+    /// five minutes old. The summary keeps sampling the same primary metric, so
+    /// the cached payload must never drag the hero value or the chart point back
+    /// (a cached 0% would otherwise look like a live 0%).
+    func testRestoredDetailPayloadDoesNotRollBackLivePrimaryValues() {
+        var snapshot = HardwareMetricsSnapshot.empty
+        snapshot.gpuDetail = GPUDetailReading(deviceName: "GPU", usage: 0,
+                                              rendererUtilization: 0, tilerUtilization: 0,
+                                              inUseSystemMemoryBytes: 1, sampledAt: start)
+        snapshot.samples[.gpuUsage] = HardwareMetricSample(
+            value: 41, unit: .percent,
+            sampledAt: start.addingTimeInterval(30),
+            source: .ioAccelerator, availability: .measured)
+
+        XCTAssertEqual(HardwareDetailKind.gpu.sampleValues(snapshot), [41])
+        XCTAssertEqual(HardwareDetailKind.gpu.sampleDate(snapshot),
+                       start.addingTimeInterval(30))
+    }
+
     // MARK: - CPU grouping (from CPUReader)
 
     func testCPUCoreGroupingExcludesUnknownFromPerformance() {

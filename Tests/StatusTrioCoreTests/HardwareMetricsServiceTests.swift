@@ -989,4 +989,34 @@ final class HardwareMetricsServiceTests: XCTestCase {
                           "a payload older than the cache lifetime must not be restored")
     }
 
+    /// Opening a detail page used to force a read of every demanded metric.
+    /// That re-read temperatures off-cadence and queried IOAccelerator again
+    /// right after a scheduled read, which reports GPU utilisation as 0%
+    /// because the counter covers the interval since the previous query.
+    func testOpeningDetailDoesNotRereadScheduledMetrics() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date },
+                                             reader: recorder.waitingReader())
+        service.begin(.panel, metrics: [.gpuUsage, .gpuTemperature, .cpuUsage])
+        await awaitReadingStarted(recorder)
+        recorder.continuations[0].resume(returning: .empty)
+        await drain()
+
+        service.setDetailDemand(.gpu)
+        await drain(40)
+        XCTAssertEqual(recorder.calls.count, 1,
+                       "opening the GPU page must not re-read temperature or GPU utilisation")
+
+        // The page still receives its structured payload on the next scheduled
+        // tick; only the out-of-cadence read is gone.
+        clock.advance(service.intervalForTesting(.gpuUsage))
+        service.refreshIfNeeded(forceFamilies: [])
+        await awaitReadingStarted(recorder, count: 2)
+        XCTAssertEqual(recorder.calls.count, 2)
+        recorder.continuations[1].resume(returning: .empty)
+        await drain()
+        service.stopAll()
+    }
+
 }

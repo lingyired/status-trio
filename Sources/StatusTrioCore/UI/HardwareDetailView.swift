@@ -120,7 +120,7 @@ struct HardwareDetailView: View {
 
     private var cpuContent: some View {
         let detail = snapshot.cpuDetail
-        let usage = detail?.usage ?? snapshot[.cpuUsage].value
+        let usage = snapshot[.cpuUsage].value ?? detail?.usage
         let temperature = snapshot[.cpuTemperature].value
         return VStack(alignment: .leading, spacing: 12) {
             HardwareDetailCard {
@@ -271,7 +271,7 @@ struct HardwareDetailView: View {
 
     private var gpuContent: some View {
         let detail = snapshot.gpuDetail
-        let usage = detail?.usage ?? snapshot[.gpuUsage].value
+        let usage = snapshot[.gpuUsage].value ?? detail?.usage
         let temperature = snapshot[.gpuTemperature].value
         return VStack(alignment: .leading, spacing: 12) {
             HardwareDetailCard {
@@ -316,7 +316,7 @@ struct HardwareDetailView: View {
 
     private var memoryContent: some View {
         let detail = snapshot.memoryDetail
-        let percent = detail?.percent ?? snapshot[.memoryUsage].value
+        let percent = snapshot[.memoryUsage].value ?? detail?.percent
         return VStack(alignment: .leading, spacing: 12) {
             HardwareDetailCard {
                 VStack(alignment: .leading, spacing: 8) {
@@ -377,8 +377,8 @@ struct HardwareDetailView: View {
 
     private var networkContent: some View {
         let detail = snapshot.networkDetail
-        let download = detail?.downloadBytesPerSecond ?? snapshot[.networkDownload].value
-        let upload = detail?.uploadBytesPerSecond ?? snapshot[.networkUpload].value
+        let download = snapshot[.networkDownload].value ?? detail?.downloadBytesPerSecond
+        let upload = snapshot[.networkUpload].value ?? detail?.uploadBytesPerSecond
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 8) {
                 coloredMetricCard(title: localization.string(.hardwareDetailDownload),
@@ -760,18 +760,26 @@ extension HardwareDetailKind {
         }
     }
 
+    /// A restored payload was captured when the page was last open and can be
+    /// up to five minutes old. The live sample is the value the summary keeps
+    /// refreshing, so it always wins; the cached payload only fills gaps the
+    /// live sample cannot (structured breakdown, per-core, volumes).
+    private func liveDate(_ sample: HardwareMetricSample, cached: Date?) -> Date? {
+        sample.value == nil ? cached : sample.sampledAt
+    }
+
     func sampleDate(_ snapshot: HardwareMetricsSnapshot) -> Date? {
         switch self {
         case .cpu:
-            return snapshot.cpuDetail?.sampledAt ?? snapshot[.cpuUsage].sampledAt
+            return liveDate(snapshot[.cpuUsage], cached: snapshot.cpuDetail?.sampledAt)
         case .gpu:
-            return snapshot.gpuDetail?.sampledAt ?? snapshot[.gpuUsage].sampledAt
+            return liveDate(snapshot[.gpuUsage], cached: snapshot.gpuDetail?.sampledAt)
         case .memory:
-            return snapshot.memoryDetail?.sampledAt ?? snapshot[.memoryUsage].sampledAt
+            return liveDate(snapshot[.memoryUsage], cached: snapshot.memoryDetail?.sampledAt)
         case .network:
-            return snapshot.networkDetail?.sampledAt ?? snapshot[.networkDownload].sampledAt
+            return liveDate(snapshot[.networkDownload], cached: snapshot.networkDetail?.sampledAt)
         case .disk:
-            return snapshot.diskDetail?.sampledAt ?? snapshot[.diskRead].sampledAt
+            return liveDate(snapshot[.diskRead], cached: snapshot.diskDetail?.sampledAt)
         case .fan:
             return snapshot[.cpuTemperature].sampledAt
         }
@@ -780,17 +788,17 @@ extension HardwareDetailKind {
     func sampleValues(_ snapshot: HardwareMetricsSnapshot) -> [Double?] {
         switch self {
         case .cpu:
-            return [snapshot.cpuDetail?.usage ?? snapshot[.cpuUsage].value]
+            return [snapshot[.cpuUsage].value ?? snapshot.cpuDetail?.usage]
         case .gpu:
-            return [snapshot.gpuDetail?.usage ?? snapshot[.gpuUsage].value]
+            return [snapshot[.gpuUsage].value ?? snapshot.gpuDetail?.usage]
         case .memory:
-            return [snapshot.memoryDetail?.percent ?? snapshot[.memoryUsage].value]
+            return [snapshot[.memoryUsage].value ?? snapshot.memoryDetail?.percent]
         case .network:
-            return [snapshot.networkDetail?.downloadBytesPerSecond ?? snapshot[.networkDownload].value,
-                    snapshot.networkDetail?.uploadBytesPerSecond ?? snapshot[.networkUpload].value]
+            return [snapshot[.networkDownload].value ?? snapshot.networkDetail?.downloadBytesPerSecond,
+                    snapshot[.networkUpload].value ?? snapshot.networkDetail?.uploadBytesPerSecond]
         case .disk:
-            return [snapshot.diskDetail?.readBytesPerSecond ?? snapshot[.diskRead].value,
-                    snapshot.diskDetail?.writeBytesPerSecond ?? snapshot[.diskWrite].value]
+            return [snapshot[.diskRead].value ?? snapshot.diskDetail?.readBytesPerSecond,
+                    snapshot[.diskWrite].value ?? snapshot.diskDetail?.writeBytesPerSecond]
         case .fan:
             return [snapshot[.cpuTemperature].value]
         }
