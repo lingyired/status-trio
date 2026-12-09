@@ -14,9 +14,6 @@ struct MiddleIconSettingsGroup: View {
     var body: some View {
         SettingsGroup(showsGroupTitle ? localization.string(.settingsMiddleIconTitle) : nil) {
             sourcePicker
-            if store.connectionCenterSource == .customIcon {
-                customIconEditRow
-            }
             LocalIconPluginSlotPicker(slot: .center, store: store)
 
             // This divider follows the full-width picker (no leading icon
@@ -24,6 +21,11 @@ struct MiddleIconSettingsGroup: View {
             // icon-row inset that would leave a gap on the left.
             SettingsDivider(inset: SettingsMetrics.rowPaddingH)
             middleIconSizeRow
+
+            if store.connectionCenterSource == .customIcon {
+                SettingsDivider()
+                customIconEditRow
+            }
 
             if store.connectionCenterSource == .network {
                 SettingsDivider()
