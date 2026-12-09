@@ -261,7 +261,7 @@ struct IconInstancesSectionView: View {
                 LazyVStack(spacing: 1) {
                     ForEach(listModel.rows) { row in
                         rowView(row)
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, SettingsMetrics.listRowInsetH)
                             .background(
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .fill(

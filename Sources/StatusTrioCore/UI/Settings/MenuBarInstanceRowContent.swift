@@ -47,7 +47,7 @@ struct MenuBarInstanceRowContent<Actions: View>: View {
 
             actions()
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, SettingsMetrics.listRowPaddingV)
     }
 
     private var displayName: String {
