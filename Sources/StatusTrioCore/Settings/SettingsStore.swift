@@ -833,8 +833,8 @@ final class SettingsStore: ObservableObject {
         }
     }
     /// How tall a quick-action tile is, the same for every column count. The
-    /// default matches the height the old four-column square had.
-    @Published var quickActionTileHeight: QuickActionTileHeight = .loose {
+    /// default is the middle height.
+    @Published var quickActionTileHeight: QuickActionTileHeight = .standard {
         didSet {
             guard quickActionTileHeight != oldValue else { return }
             defaults.set(
@@ -4226,7 +4226,7 @@ final class SettingsStore: ObservableObject {
             ?? .four
         self.quickActionTileHeight = storedQuickActionTileHeight
             .flatMap(QuickActionTileHeight.init(rawValue:))
-            ?? .loose
+            ?? .standard
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),

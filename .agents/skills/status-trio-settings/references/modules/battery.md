@@ -49,4 +49,4 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `quickActions.columns` | 每行快捷操作数量 | `enumeration` | `four` | quickActionColumns |
 | `quickActions.enabledIDs` | 显示的快捷操作 | `orderedList` | — | quickActionIDs |
 | `quickActions.order` | 快捷操作列表顺序 | `orderedList` | — | quickActionOrder |
-| `quickActions.tileHeight` | 快捷操作方块高度 | `enumeration` | `loose` | quickActionTileHeight |
+| `quickActions.tileHeight` | 快捷操作方块高度 | `enumeration` | `standard` | quickActionTileHeight |

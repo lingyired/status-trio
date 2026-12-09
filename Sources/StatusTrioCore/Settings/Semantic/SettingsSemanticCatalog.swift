@@ -806,12 +806,12 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
-        pref("quickActions.tileHeight", "快捷操作方块高度", "battery", .enumeration, "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中。") { d in
+        pref("quickActions.tileHeight", "快捷操作方块高度", "battery", .enumeration, "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中，默认为标准。") { d in
             d.uiPath = "设置 › 快捷操作 › 面板"
             d.options = [
                 opt("compact", "紧凑"), opt("standard", "标准"), opt("loose", "宽松")
             ]
-            d.defaultValue = s("loose")
+            d.defaultValue = s("standard")
             d.storageKey = "quickActionTileHeight"
             d.accessPolicy = .transferable
             d.provider = "core"

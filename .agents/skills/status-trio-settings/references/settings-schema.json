@@ -4617,8 +4617,8 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "defaultValue" : "loose",
-      "description" : "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中。",
+      "defaultValue" : "standard",
+      "description" : "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中，默认为标准。",
       "id" : "quickActions.tileHeight",
       "options" : [
         {

@@ -27,7 +27,7 @@ struct QuickActionsCardView: View {
     var columns: QuickActionColumns = .four
     /// The shared tile height (`SettingsStore.quickActionTileHeight`), the same
     /// at every column count.
-    var tileHeight: QuickActionTileHeight = .loose
+    var tileHeight: QuickActionTileHeight = .standard
     /// Settings → Battery power-mode authorization and helper readiness, used
     /// to present (not hide) an action that cannot act right now.
     let controlsLowPowerMode: Bool
