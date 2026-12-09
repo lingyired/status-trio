@@ -1852,3 +1852,5 @@
 "settings.appIcon.exportRings" = "Esporta tutte le istanze icone…";
 "settings.tab.dock" = "Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "L’icona principale è solo nel Dock. Le %d istanze della barra dei menu restano visibili e non dipendono da questa impostazione.";
+"settings.appIconPlacement.dockOnly" = "Solo Dock";
+"settings.appIcon.dockOnlyHiddenHint" = "Anche la barra dei menu viene nascosta: l’icona principale e le %d istanze mantengono le impostazioni ma non mostrano elementi.";

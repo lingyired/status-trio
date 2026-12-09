@@ -142,7 +142,7 @@ struct AppIconPlacementPreview: View {
                             .fill(Color.accentColor)
                             .frame(width: 14, height: 3.5)
                             .padding(.trailing, 3.5)
-                    } else {
+                    } else if placement != .dockOnly {
                         RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                             .fill(Color.primary.opacity(0.18))
                             .frame(width: 9, height: 2.5)

@@ -1852,3 +1852,5 @@
 "settings.appIcon.exportRings" = "Exportar todas las instancias de icono…";
 "settings.tab.dock" = "Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "El icono principal solo aparece en el Dock. Las %d instancias de la barra de menús siguen visibles y no dependen de este ajuste.";
+"settings.appIconPlacement.dockOnly" = "Solo Dock";
+"settings.appIcon.dockOnlyHiddenHint" = "La barra de menús también se oculta: el icono principal y tus %d instancias conservan sus ajustes pero no muestran elementos.";

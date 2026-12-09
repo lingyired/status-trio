@@ -49,6 +49,10 @@ final class MenuBarInstancesController {
     private let purgeAutosaveState: (UUID) -> Void
     private var items: [UUID: MenuBarStatusItemHandle] = [:]
     private var lastVisible: [UUID: Bool] = [:]
+    /// Whether the menu bar may show the instances at all. `false` while the
+    /// App Icon placement is "Dock Only": items stay alive (and keep their
+    /// saved positions) but draw nothing.
+    private var isSurfaceVisible = true
     private var enabled: [UUID: Bool] = [:]
     /// Last image object handed to each status item. AppKit may copy the image
     /// when assigning it, so reading `button.image` back cannot prove the
@@ -83,7 +87,8 @@ final class MenuBarInstancesController {
 
     func item(for id: UUID) -> MenuBarStatusItemHandle? { items[id] }
 
-    func sync(_ configuration: MenuBarInstancesConfiguration) {
+    func sync(_ configuration: MenuBarInstancesConfiguration, menuBarVisible: Bool = true) {
+        isSurfaceVisible = menuBarVisible
         let displayable = configuration.instances.filter { $0.hasVisibleContent }
         let keep = Set(displayable.map(\.id))
         // An instance that merely lost its content stays in the configuration;
@@ -132,7 +137,7 @@ final class MenuBarInstancesController {
             }
             setVisible(
                 handle,
-                instance.isEnabled && !awaitingFirstRender.contains(instance.id),
+                isSurfaceVisible && instance.isEnabled && !awaitingFirstRender.contains(instance.id),
                 id: instance.id
             )
         }
@@ -154,7 +159,7 @@ final class MenuBarInstancesController {
             }
             renderedIDs.insert(id)
             if awaitingFirstRender.remove(id) != nil {
-                setVisible(handle, enabled[id] ?? true, id: id)
+                setVisible(handle, isSurfaceVisible && (enabled[id] ?? true), id: id)
             }
             if abs(handle.length - renderState.width) > 0.5 {
                 handle.length = renderState.width

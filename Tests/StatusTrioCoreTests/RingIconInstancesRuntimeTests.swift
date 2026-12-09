@@ -253,6 +253,31 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(secondHandle.length, 20, accuracy: 0.5)
     }
 
+
+    /// "Dock Only" empties the menu bar: every custom instance is hidden and
+    /// its sampling stops, without deleting anything. Leaving it restores both.
+    func testDockOnlyPlacementHidesInstancesAndReleasesDemand() throws {
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .power
+        let instance = ringInstance(fields: fields)
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertTrue(store.powerSampling.demands.contains(.menuBarInstance))
+
+        settings.appIconPlacement = .dockOnly
+        XCTAssertFalse(handle.isVisible, "Dock Only hides the instance's status item")
+        XCTAssertFalse(
+            store.powerSampling.demands.contains(.menuBarInstance),
+            "a hidden surface must not keep sampling power"
+        )
+
+        settings.appIconPlacement = .both
+        XCTAssertTrue(handle.isVisible, "leaving Dock Only restores the saved status item")
+        XCTAssertTrue(store.powerSampling.demands.contains(.menuBarInstance))
+    }
+
     // MARK: - Runtime dispatch
 
     func testRingInstanceGetsImage() throws {

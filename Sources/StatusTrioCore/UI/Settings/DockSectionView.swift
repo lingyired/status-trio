@@ -28,12 +28,13 @@ struct DockSectionView: View {
                 title: localization.string(.settingsAppIconPlacement),
                 subtitle: localization.string(.settingsAppIconPlacementDescription),
                 selection: $store.appIconPlacement,
-                options: [AppIconPlacement.menuBar, .dock, .both],
+                options: [AppIconPlacement.menuBar, .dock, .dockOnly, .both],
                 previewSize: SettingsMetrics.appIconPictureOptionPreviewSize,
                 caption: { placement in
                     switch placement {
                     case .menuBar: return localization.string(.settingsAppIconPlacementMenuBar)
                     case .dock: return localization.string(.settingsAppIconPlacementDock)
+                    case .dockOnly: return localization.string(.settingsAppIconPlacementDockOnly)
                     case .both: return localization.string(.settingsAppIconPlacementBoth)
                     }
                 },
@@ -54,17 +55,28 @@ struct DockSectionView: View {
             // A Dock-only main icon does not empty the menu bar: instances are
             // their own status items. Say so, so the choice does not read as a
             // promise to clear the bar.
-            if store.appIconPlacement == .dock {
-                if visibleMenuBarInstanceCount > 0 {
-                    SettingsDivider()
-                    SettingsHintRow(
-                        text: localization.format(
-                            .settingsAppIconDockOnlyInstancesHint,
-                            visibleMenuBarInstanceCount
-                        )
+            if store.appIconPlacement == .dock, visibleMenuBarInstanceCount > 0 {
+                SettingsDivider()
+                SettingsHintRow(
+                    text: localization.format(
+                        .settingsAppIconDockOnlyInstancesHint,
+                        visibleMenuBarInstanceCount
                     )
-                    .settingsRowAnchor("dock.dockOnlyInstancesHint")
-                }
+                )
+                .settingsRowAnchor("dock.dockOnlyInstancesHint")
+            }
+
+            // "Dock Only" is the one that empties the bar: it hides the
+            // instances too, without deleting them.
+            if store.appIconPlacement == .dockOnly, visibleMenuBarInstanceCount > 0 {
+                SettingsDivider()
+                SettingsHintRow(
+                    text: localization.format(
+                        .settingsAppIconDockOnlyHiddenHint,
+                        visibleMenuBarInstanceCount
+                    )
+                )
+                .settingsRowAnchor("dock.dockOnlyHiddenHint")
             }
         }
     }

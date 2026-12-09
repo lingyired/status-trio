@@ -11,13 +11,20 @@ struct AppIconPlacementTests {
         case .dock:
             #expect(placement.showsMenuBarIcon == false)
             #expect(placement.showsDockIcon)
+        case .dockOnly:
+            #expect(placement.showsMenuBarIcon == false)
+            #expect(placement.showsDockIcon)
+            #expect(placement.showsMenuBarInstances == false)
         case .both:
             #expect(placement.showsMenuBarIcon)
             #expect(placement.showsDockIcon)
         }
+        if placement != .dockOnly {
+            #expect(placement.showsMenuBarInstances)
+        }
     }
 
-    @Test func exposesOnlyThreePlacements() {
-        #expect(AppIconPlacement.allCases == [.menuBar, .dock, .both])
+    @Test func exposesTheFourPlacements() {
+        #expect(AppIconPlacement.allCases == [.menuBar, .dock, .dockOnly, .both])
     }
 }

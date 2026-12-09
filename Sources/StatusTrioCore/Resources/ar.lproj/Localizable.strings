@@ -1852,3 +1852,5 @@
 "settings.appIcon.exportRings" = "تصدير كل نسخ الأيقونات…";
 "settings.tab.dock" = "Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "تظهر الأيقونة الرئيسية في Dock فقط. تبقى %d من نسخ شريط القوائم ظاهرة ولا تتأثر بهذا الإعداد.";
+"settings.appIconPlacement.dockOnly" = "Dock فقط";
+"settings.appIcon.dockOnlyHiddenHint" = "شريط القوائم مخفي أيضًا: تحتفظ الأيقونة الرئيسية و%d من النسخ بإعداداتها لكنها لا تعرض عناصر.";

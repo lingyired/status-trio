@@ -1105,7 +1105,7 @@ enum SettingsSemanticCatalog {
         // ---- Enumerated appearance & placement (scalar, provider-wired) ----
         pref("icon.appIconPlacement", "图标显示位置", "icon", .enumeration, "图标显示在菜单栏、Dock 或两者（Menu Bar 与 Dock 渲染同源）。") { d in
             d.uiPath = "设置 › 图标 › 位置"
-            d.options = [opt("menuBar", "菜单栏"), opt("dock", "Dock"), opt("both", "两者")]
+            d.options = [opt("menuBar", "菜单栏"), opt("dock", "Dock"), opt("dockOnly", "仅程序坞"), opt("both", "两者")]
             d.storageKey = "appIconPlacement"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
         pref("icon.dockIconBackground", "Dock 图标背景", "icon", .enumeration, "Dock 图标背景明暗。") { d in

@@ -1852,3 +1852,5 @@
 "settings.appIcon.exportRings" = "匯出所有圖示實例…";
 "settings.tab.dock" = "程式塢";
 "settings.appIcon.dockOnlyInstancesHint" = "主圖示只在程式塢顯示；你在選單列設定的 %d 個實例仍會顯示，它們不受此設定影響。";
+"settings.appIconPlacement.dockOnly" = "僅程式塢";
+"settings.appIcon.dockOnlyHiddenHint" = "選單列也一起隱藏：主圖示和你設定的 %d 個實例仍保留設定，但不再顯示。";

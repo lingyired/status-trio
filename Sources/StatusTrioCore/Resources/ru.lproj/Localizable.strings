@@ -1852,3 +1852,5 @@
 "settings.appIcon.exportRings" = "Экспортировать все экземпляры значка…";
 "settings.tab.dock" = "Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "Основной значок отображается только в Dock. %d экземпляров в строке меню остаются видимыми и не зависят от этой настройки.";
+"settings.appIconPlacement.dockOnly" = "Только Dock";
+"settings.appIcon.dockOnlyHiddenHint" = "Строка меню тоже скрыта: основной значок и %d экземпляров сохраняют настройки, но не показывают элементы.";

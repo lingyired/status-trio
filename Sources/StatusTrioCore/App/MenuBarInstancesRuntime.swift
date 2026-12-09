@@ -310,6 +310,26 @@ final class MenuBarInstancesRuntime: NSObject {
         // this surface draws the effect at all, so both menu-bar rendering
         // paths flip on the same run-loop turn instead of the instance waiting
         // out the trailing data-frame floor.
+        // "Dock Only" hides the whole surface and "Both"/"Menu Bar" bring it
+        // back. Re-sync so items keep their saved positions while hidden.
+        lastMenuBarVisibleState = settings.appIconPlacement.showsMenuBarInstances
+        latestAppIconPlacement = settings.appIconPlacement
+        settings.$appIconPlacement
+            .removeDuplicates()
+            .sink { [weak self] placement in
+                guard let self else { return }
+                let visible = placement.showsMenuBarInstances
+                // The first delivery is the current value; only a real change
+                // may re-sync (and repaint) the surface.
+                guard visible != self.lastMenuBarVisibleState else { return }
+                self.lastMenuBarVisibleState = visible
+                // The payload is the new value: `@Published` emits from
+                // `willSet`, so the store still reports the old placement here.
+                self.latestAppIconPlacement = placement
+                self.apply(self.configuration)
+            }
+            .store(in: &cancellables)
+
         settings.$showsMenuBarChargingEffect
             .removeDuplicates()
             .sink { [weak self] enabled in
@@ -427,7 +447,7 @@ final class MenuBarInstancesRuntime: NSObject {
 
     private func apply(_ config: MenuBarInstancesConfiguration) {
         configuration = config
-        items.sync(config)
+        items.sync(config, menuBarVisible: menuBarItemsVisible)
         renderedFingerprints.removeAll()
         let currentIDs = Set(items.itemIDs)
         // Buttons of removed instances are not reused (ids are UUIDs); drop
@@ -477,7 +497,11 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     private func updateDemand(_ config: MenuBarInstancesConfiguration) {
-        let displayable = config.instances.filter { $0.isEnabled && $0.hasVisibleContent }
+        // "Dock Only" hides the whole surface: nothing samples for items that
+        // draw no status bar.
+        let displayable = menuBarItemsVisible
+            ? config.instances.filter { $0.isEnabled && $0.hasVisibleContent }
+            : []
         let metrics = displayable.flatMap { $0.demandedMetrics }
         let externalPaths = settings.hardwareSSDExternalVolumePaths
         // Ring instances add their arc/top/footer samples through the
@@ -563,6 +587,14 @@ final class MenuBarInstancesRuntime: NSObject {
     func renderAll() {
         guard items != nil else { return }
         lastRenderAt = Date()
+        // A hidden menu bar still owns its instances, but nothing samples or
+        // animates for them. `apply` restores the surface and calls back in.
+        guard menuBarItemsVisible else {
+            chargingRingInstanceIDs = []
+            refreshChargingClockClaim()
+            updateDemand(MenuBarInstancesConfiguration(instances: []))
+            return
+        }
         let frameNow = sceneNow()
         // Resolve every ring scene once for this data frame, then render. The
         // charging claim is decided from the complete set instead of from a
@@ -685,6 +717,19 @@ final class MenuBarInstancesRuntime: NSObject {
     /// `systemPower` is kept only while an enabled, visible ring centre reads
     /// it. Leaving the shared watts rail in the key would rebuild every ring
     /// scene on each power sample even when no instance draws it.
+    /// Whether the menu bar may show custom instances. "Dock Only" is the one
+    /// placement that empties the bar, including the instances.
+    /// Mirrors the last applied placement so a redundant publisher delivery
+    /// cannot trigger a second render pass.
+    private var lastMenuBarVisibleState = true
+    /// Mirrors the placement delivered by the publisher, because the sink runs
+    /// inside `willSet` where the store still holds the old value.
+    private var latestAppIconPlacement: AppIconPlacement?
+
+    private var menuBarItemsVisible: Bool {
+        (latestAppIconPlacement ?? settings.appIconPlacement).showsMenuBarInstances
+    }
+
     private func sceneLiveInputs() -> IconInstanceLiveInputs {
         var live = IconInstanceSceneBuilder.installedEnvironment.liveInputs()
         live.inputSourceState = latestInputSourceState

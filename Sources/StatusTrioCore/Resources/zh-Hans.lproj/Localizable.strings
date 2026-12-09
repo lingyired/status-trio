@@ -1852,3 +1852,5 @@
 "settings.appIcon.exportRings" = "导出全部图标实例…";
 "settings.tab.dock" = "程序坞";
 "settings.appIcon.dockOnlyInstancesHint" = "主图标只在程序坞显示；你在菜单栏配置的 %d 个实例仍会显示，它们不受此设置影响。";
+"settings.appIconPlacement.dockOnly" = "仅程序坞";
+"settings.appIcon.dockOnlyHiddenHint" = "菜单栏也一起隐藏：主图标和你配置的 %d 个实例仍保留设置，但不再显示。";
