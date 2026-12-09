@@ -189,6 +189,52 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         MenuBarInstance(name: name, isEnabled: enabled, content: .ring(fields))
     }
 
+
+    /// Each ring instance owns its middle icon; the second instance must not
+    /// inherit the first one's (or the main icon's) centre source.
+    func testEachRingInstanceResolvesItsOwnCentreSource() throws {
+        var percentageFields = IconLayerFields.classic
+        percentageFields.connectionCenterSource = .batteryPercentage
+        var networkFields = IconLayerFields.classic
+        networkFields.connectionCenterSource = .network
+
+        let percentage = ringInstance(fields: percentageFields, name: "First")
+        let network = ringInstance(fields: networkFields, name: "Second")
+        startRuntime(instances: [percentage, network])
+
+        guard case let .text(text)? = try XCTUnwrap(runtime.cachedRingScene(for: percentage.id)).center else {
+            return XCTFail("the battery-percentage instance must draw text, not the network glyph")
+        }
+        XCTAssertEqual(text.text, "68")
+        guard case .symbol? = try XCTUnwrap(runtime.cachedRingScene(for: network.id)).center else {
+            return XCTFail("the network instance keeps its glyph")
+        }
+    }
+
+    /// Editing one instance's middle icon after the runtime started must
+    /// repaint that instance only.
+    func testEditingARingInstancesCentreRepaintsIt() throws {
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .network
+        let instance = ringInstance(fields: fields, name: "Second")
+        startRuntime(instances: [instance])
+
+        guard case .symbol? = try XCTUnwrap(runtime.cachedRingScene(for: instance.id)).center else {
+            return XCTFail("starts on the network glyph")
+        }
+
+        var edited = instance
+        var updatedFields = fields
+        updatedFields.connectionCenterSource = .batteryPercentage
+        edited.content = .ring(updatedFields)
+        settings.updateMenuBarInstance(edited)
+
+        guard case let .text(text)? = try XCTUnwrap(runtime.cachedRingScene(for: instance.id)).center else {
+            return XCTFail("the edited centre must repaint as text")
+        }
+        XCTAssertEqual(text.text, "68")
+    }
+
     // MARK: - Runtime dispatch
 
     func testRingInstanceGetsImage() throws {
