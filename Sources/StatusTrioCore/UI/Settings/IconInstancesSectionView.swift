@@ -541,6 +541,11 @@ struct IconInstancesSectionView: View {
                     sharedAppearanceNotice
                 }
             }
+            // Fill the column: a narrow header (title + four segments) would
+            // otherwise be centred by the enclosing stack, while the instance
+            // header looks left aligned only because its shared-appearance
+            // notice happens to carry a Spacer.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
 
@@ -550,6 +555,7 @@ struct IconInstancesSectionView: View {
                 VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
                     editorContent
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, SettingsMetrics.groupSpacing)
             }
