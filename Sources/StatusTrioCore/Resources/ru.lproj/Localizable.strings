@@ -84,7 +84,7 @@
 "settings.appIcon.middleIcon.metric" = "Метрика";
 "settings.appIcon.middleIcon.metric.description" = "Значение, отображаемое в центре: загрузка CPU/GPU, память, температура, вентилятор, скорость сети, громкость, сигнал Wi-Fi или уровень батареи.";
 "settings.appIcon.middleIcon.size" = "Размер центрального значка";
-"settings.appIcon.middleIcon.size.description" = "Единый размер для всего содержимого в центре: Wi-Fi, Bluetooth, источник ввода и числа.";
+"settings.appIcon.middleIcon.size.description" = "Единый размер для всего содержимого в центре: Wi-Fi, Bluetooth, источник ввода, числа и свои значки.";
 "settings.appIcon.middleIcon.networkWarnings" = "Сначала проблемы сети";
 "settings.appIcon.middleIcon.networkWarnings.description" = "Когда Mac действительно офлайн, в центре показывается состояние сети вместо выбранного источника.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "Значок пиньиня";

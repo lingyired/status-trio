@@ -67,7 +67,7 @@
 "settings.appIcon.middleIcon.metric" = "المقياس";
 "settings.appIcon.middleIcon.metric.description" = "القيمة المعروضة في الوسط: استخدام CPU/GPU، الذاكرة، الحرارة، المروحة، سرعة الشبكة، مستوى الصوت، إشارة Wi-Fi أو مستوى البطارية.";
 "settings.appIcon.middleIcon.size" = "حجم الأيقونة الوسطى";
-"settings.appIcon.middleIcon.size.description" = "حجم واحد لكل محتوى المنتصف: Wi-Fi وBluetooth ومصدر الإدخال والأرقام.";
+"settings.appIcon.middleIcon.size.description" = "حجم واحد لكل محتوى المنتصف: Wi-Fi وBluetooth ومصدر الإدخال والأرقام والأيقونات المخصصة.";
 "settings.appIcon.middleIcon.networkWarnings" = "إعطاء أولوية لمشاكل الشبكة";
 "settings.appIcon.middleIcon.networkWarnings.description" = "عندما يكون Mac غير متصل فعليًا، يعرض المنتصف حالة الشبكة بدلًا من المصدر المحدد.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "أيقونة البينيين";

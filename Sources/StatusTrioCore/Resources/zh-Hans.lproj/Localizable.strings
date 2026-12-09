@@ -84,7 +84,7 @@
 "settings.appIcon.middleIcon.metric" = "指标";
 "settings.appIcon.middleIcon.metric.description" = "中间显示的具体数值：CPU/GPU 使用率、内存、温度、风扇、网速、音量、Wi-Fi 信号或电池电量。";
 "settings.appIcon.middleIcon.size" = "中间图标大小";
-"settings.appIcon.middleIcon.size.description" = "中间显示的所有内容（Wi‑Fi、蓝牙、输入法、数字）共用这个大小。";
+"settings.appIcon.middleIcon.size.description" = "中间显示的所有内容（Wi‑Fi、蓝牙、输入法、数字、自定义图标）共用这个大小。";
 "settings.appIcon.middleIcon.networkWarnings" = "优先显示网络异常";
 "settings.appIcon.middleIcon.networkWarnings.description" = "当 Mac 确实离线时，中间位置改为显示网络状态，而不是所选来源。";
 "settings.appIcon.middleIcon.inputSourceMarker" = "拼音图标";

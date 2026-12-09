@@ -84,7 +84,7 @@
 "settings.appIcon.middleIcon.metric" = "Métrique";
 "settings.appIcon.middleIcon.metric.description" = "La valeur affichée au centre : utilisation du CPU/GPU, mémoire, température, ventilateur, débit réseau, volume, signal Wi-Fi ou niveau de batterie.";
 "settings.appIcon.middleIcon.size" = "Taille de l’icône centrale";
-"settings.appIcon.middleIcon.size.description" = "Une seule taille pour tout le contenu central : Wi-Fi, Bluetooth, source de saisie et nombres.";
+"settings.appIcon.middleIcon.size.description" = "Une seule taille pour tout le contenu central : Wi-Fi, Bluetooth, source de saisie, nombres et icônes personnalisées.";
 "settings.appIcon.middleIcon.networkWarnings" = "Prioriser les problèmes réseau";
 "settings.appIcon.middleIcon.networkWarnings.description" = "Quand le Mac est réellement hors ligne, le centre affiche l’état du réseau plutôt que la source choisie.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "Icône pinyin";

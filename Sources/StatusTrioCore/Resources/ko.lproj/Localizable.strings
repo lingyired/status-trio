@@ -84,7 +84,7 @@
 "settings.appIcon.middleIcon.metric" = "지표";
 "settings.appIcon.middleIcon.metric.description" = "가운데에 표시할 값: CPU/GPU 사용률, 메모리, 온도, 팬, 네트워크 속도, 음량, Wi-Fi 신호 또는 배터리 잔량.";
 "settings.appIcon.middleIcon.size" = "중앙 아이콘 크기";
-"settings.appIcon.middleIcon.size.description" = "중앙에 표시되는 모든 내용(Wi-Fi, Bluetooth, 입력 소스, 숫자)에 공통으로 적용되는 크기입니다.";
+"settings.appIcon.middleIcon.size.description" = "중앙에 표시되는 모든 내용(Wi-Fi, Bluetooth, 입력 소스, 숫자, 사용자 지정 아이콘)에 공통으로 적용되는 크기입니다.";
 "settings.appIcon.middleIcon.networkWarnings" = "네트워크 문제 우선 표시";
 "settings.appIcon.middleIcon.networkWarnings.description" = "Mac이 실제로 오프라인일 때 중앙에 선택한 소스 대신 네트워크 상태를 표시합니다.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "병음 아이콘";

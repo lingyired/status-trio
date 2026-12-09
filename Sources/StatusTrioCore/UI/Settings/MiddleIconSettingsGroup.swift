@@ -67,41 +67,12 @@ struct MiddleIconSettingsGroup: View {
         }
     }
 
-    /// Selecting the custom tile asks for the glyph first: until one is picked
-    /// the source stays where it was, so a cancelled sheet never leaves the
-    /// centre on an empty option. Re-opening the sheet from the edit row edits
-    /// the current glyph.
-    private var sourceSelection: Binding<ConnectionCenterSource> {
-        Binding(
-            get: { store.connectionCenterSource },
-            set: { source in
-                guard source != store.connectionCenterSource else {
-                    if source == .customIcon { showsCustomIconPicker = true }
-                    return
-                }
-                if source == .customIcon {
-                    showsCustomIconPicker = true
-                } else {
-                    store.connectionCenterSource = source
-                }
-            }
-        )
-    }
-
-    /// Keeps the glyph and the selected source in step. Removing the glyph (the
-    /// picker's trash button) returns the centre to the network source instead
-    /// of drawing an empty slot.
+    /// Stores the picked glyph. The tile selects the source like every other
+    /// option; the picker is only opened from the edit row, so choosing Custom
+    /// does not force a modal. Removing the glyph keeps Custom selected and the
+    /// centre falls back to the network glyph until another icon is picked.
     private func applyCustomIcon(_ icon: MenuBarIconSpec?) {
-        guard let icon,
-              let drawable = SettingsStore.drawableCenterCustomIcon(icon) else {
-            store.connectionCenterCustomIcon = nil
-            if store.connectionCenterSource == .customIcon {
-                store.connectionCenterSource = .network
-            }
-            return
-        }
-        store.connectionCenterCustomIcon = drawable
-        store.connectionCenterSource = .customIcon
+        store.connectionCenterCustomIcon = icon.flatMap { SettingsStore.drawableCenterCustomIcon($0) }
     }
 
     private var customIconEditRow: some View {
@@ -242,7 +213,7 @@ struct MiddleIconSettingsGroup: View {
             footnoteText: store.connectionCenterSource == .chargingStatus
                 ? localization.string(.settingsMiddleIconChargingStatusDescription)
                 : nil,
-            selection: sourceSelection,
+            selection: $store.connectionCenterSource,
             options: ConnectionCenterSource.allCases,
             caption: { sourceLabel($0) },
             preview: {
