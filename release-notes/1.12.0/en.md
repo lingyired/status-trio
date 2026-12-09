@@ -1,5 +1,7 @@
 # Version %VERSION% (Build %BUILD%)
 
+Built with ❤️ my clever wife.
+
 ## New Features & Improvements
 
 ### Panel and Menu Bar
