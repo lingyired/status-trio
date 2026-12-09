@@ -3,7 +3,7 @@ import XCTest
 
 final class MenuBarMetricRegistryTests: XCTestCase {
     func testAllIdsHaveTitleAndKind() {
-        XCTAssertEqual(MenuBarMetricID.allCases.count, 30)
+        XCTAssertEqual(MenuBarMetricID.allCases.count, 31)
         for metric in MenuBarMetricID.allCases {
             _ = MenuBarMetricRegistry.titleKey(for: metric)
         }
@@ -84,5 +84,48 @@ final class MenuBarMetricRegistryTests: XCTestCase {
         XCTAssertNil(MenuBarMetricRegistry.hardwareMonitorMetric(for: .batteryPower))
         XCTAssertNil(MenuBarMetricRegistry.hardwareMetricID(for: .wifiConnectionStatus))
         XCTAssertNil(MenuBarMetricRegistry.hardwareMetricID(for: .screenBrightness))
+        XCTAssertEqual(MenuBarMetricRegistry.hardwareMetricID(for: .batteryTemperature),
+                       .batteryTemperature)
+        XCTAssertEqual(MenuBarMetricRegistry.hardwareMonitorMetric(for: .batteryTemperature),
+                       .batteryTemperature)
+    }
+
+    /// Issue #426: a metric's name and the unit of the value it prints must
+    /// agree. Battery level is a percentage, so it must not be labelled with the
+    /// battery-temperature name; a temperature readout must carry a temperature
+    /// name in every language.
+    func testTitlesMatchTheUnitEachMetricPrints() {
+        let temperatureTitles: Set<LocalizationKey> = [
+            .hardwareMonitorTemperature, .hardwareMonitorGPUTemperature,
+            .hardwareMonitorBatteryTemperature,
+        ]
+        for metric in MenuBarMetricID.allCases {
+            let title = MenuBarMetricRegistry.titleKey(for: metric)
+            let text = MenuBarPreviewReadings.reading(for: metric, temperatureStyle: .full).text
+            XCTAssertEqual(text.contains("°"), temperatureTitles.contains(title),
+                           "name/value unit mismatch for \(metric): \(title.rawValue) -> \(text)")
+        }
+    }
+
+    func testBatteryMetricsAreDistinct() {
+        XCTAssertEqual(MenuBarMetricRegistry.titleKey(for: .batteryLevel),
+                       .settingsHardwareRingTopBatteryPercentage)
+        XCTAssertEqual(MenuBarMetricRegistry.titleKey(for: .batteryTemperature),
+                       .hardwareMonitorBatteryTemperature)
+        XCTAssertNotEqual(MenuBarMetricRegistry.titleKey(for: .batteryLevel),
+                          MenuBarMetricRegistry.titleKey(for: .batteryTemperature))
+        XCTAssertEqual(MenuBarMetricRegistry.format(82, for: .batteryLevel), "82%")
+        XCTAssertEqual(MenuBarMetricRegistry.format(34.2, for: .batteryTemperature), "34°")
+        XCTAssertEqual(MenuBarMetricRegistry.format(34.2, for: .batteryTemperature,
+                                                    temperatureStyle: .full), "34°C")
+    }
+
+    /// The Wi-Fi element's library name is what the metric measures, not the
+    /// state it currently reports.
+    func testWifiElementIsNamedByMetricNotByState() {
+        XCTAssertEqual(MenuBarMetricRegistry.titleKey(for: .wifiConnectionStatus),
+                       .menuBarMetricWifiStatus)
+        XCTAssertNotEqual(MenuBarMetricRegistry.titleKey(for: .wifiConnectionStatus),
+                          .menuBarMetricWifiConnected)
     }
 }

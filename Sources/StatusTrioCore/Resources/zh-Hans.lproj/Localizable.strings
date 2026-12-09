@@ -1322,7 +1322,6 @@
 "hardware.monitor.settings.showInPanel.description" = "将硬件监控卡片加入状态面板。";
 "hardware.monitor.settings.metrics" = "指标";
 "hardware.monitor.settings.metrics.description" = "选择要显示的指标，拖动可排序；最后一项不能关闭。";
-"hardware.monitor.battery" = "电池温度";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "自定义";
@@ -1581,6 +1580,7 @@
 "menubar.metric.diskCombinedUsagePercent" = "全部磁盘占用率";
 "menubar.metric.diskCombinedFree" = "全部磁盘可用";
 "menubar.metric.diskFree" = "可用磁盘";
+"menubar.metric.wifiStatus" = "Wi-Fi 状态";
 "menubar.metric.wifiConnected" = "已连接";
 "menubar.metric.wifiDisconnected" = "未连接";
 "menubar.instance.disable" = "禁用此实例";

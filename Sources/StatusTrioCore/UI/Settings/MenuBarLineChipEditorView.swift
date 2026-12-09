@@ -1029,6 +1029,7 @@ extension MenuBarMetricID {
         case .cpuTemperature: return "thermometer.medium"
         case .gpuUsage: return "cpu.fill"
         case .gpuTemperature: return "thermometer.high"
+        case .batteryTemperature: return "thermometer.low"
         case .memoryUsage, .memoryUsed, .memoryFree, .memoryPressurePercent:
             return "memorychip"
         case .diskReadSpeed, .diskWriteSpeed, .diskTotalSpeed,

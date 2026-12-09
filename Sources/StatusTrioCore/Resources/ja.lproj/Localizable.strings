@@ -1322,7 +1322,6 @@
 "hardware.monitor.settings.showInPanel.description" = "ハードウェアモニターカードをステータスパネルに追加します。";
 "hardware.monitor.settings.metrics" = "項目";
 "hardware.monitor.settings.metrics.description" = "表示する項目を選択し、ドラッグで並べ替えます。最後の1つはオフにできません。";
-"hardware.monitor.battery" = "バッテリー";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "カスタム";
@@ -1581,8 +1580,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "全ディスク使用率";
 "menubar.metric.diskCombinedFree" = "全ディスク空き容量";
 "menubar.metric.diskFree" = "ディスク空き";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "Wi-Fi ステータス";
+"menubar.metric.wifiConnected" = "接続済み";
+"menubar.metric.wifiDisconnected" = "未接続";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "メニューバーのレイアウト";

@@ -1321,7 +1321,6 @@
 "hardware.monitor.settings.showInPanel.description" = "Adds the hardware monitor card to the status panel.";
 "hardware.monitor.settings.metrics" = "Metrics";
 "hardware.monitor.settings.metrics.description" = "Choose which metrics to show and drag to reorder. The last enabled metric can’t be turned off.";
-"hardware.monitor.battery" = "Battery";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "Custom";
@@ -1580,6 +1579,7 @@
 "menubar.metric.diskCombinedUsagePercent" = "All Disks Usage";
 "menubar.metric.diskCombinedFree" = "All Disks Free";
 "menubar.metric.diskFree" = "Disk Free";
+"menubar.metric.wifiStatus" = "Wi-Fi Status";
 "menubar.metric.wifiConnected" = "Connected";
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";

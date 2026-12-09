@@ -1322,7 +1322,6 @@
 "hardware.monitor.settings.showInPanel.description" = "將硬體監控卡片加入狀態面板。";
 "hardware.monitor.settings.metrics" = "指標";
 "hardware.monitor.settings.metrics.description" = "選擇要顯示的指標，拖曳可排序；最後一項不能關閉。";
-"hardware.monitor.battery" = "電池溫度";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "自訂";
@@ -1581,6 +1580,7 @@
 "menubar.metric.diskCombinedUsagePercent" = "全部磁碟佔用率";
 "menubar.metric.diskCombinedFree" = "全部磁碟可用";
 "menubar.metric.diskFree" = "可用磁碟";
+"menubar.metric.wifiStatus" = "Wi-Fi 狀態";
 "menubar.metric.wifiConnected" = "已連線";
 "menubar.metric.wifiDisconnected" = "未連線";
 "menubar.instance.disable" = "停用此執行個體";

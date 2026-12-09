@@ -1322,7 +1322,6 @@
 "hardware.monitor.settings.showInPanel.description" = "Añade la tarjeta de monitor de hardware al panel de estado.";
 "hardware.monitor.settings.metrics" = "Métricas";
 "hardware.monitor.settings.metrics.description" = "Elige las métricas y arrastra para ordenarlas. La última no se puede desactivar.";
-"hardware.monitor.battery" = "Batería";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "Personalizado";
@@ -1581,8 +1580,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "Uso de todos los discos";
 "menubar.metric.diskCombinedFree" = "Espacio libre total";
 "menubar.metric.diskFree" = "Disco libre";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "Estado de Wi-Fi";
+"menubar.metric.wifiConnected" = "Conectado";
+"menubar.metric.wifiDisconnected" = "Desconectado";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "Distribución de la barra de menús";

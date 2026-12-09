@@ -1322,7 +1322,6 @@
 "hardware.monitor.settings.showInPanel.description" = "يضيف بطاقة مراقبة العتاد إلى لوحة الحالة.";
 "hardware.monitor.settings.metrics" = "المؤشرات";
 "hardware.monitor.settings.metrics.description" = "اختر المؤشرات واسحب لإعادة الترتيب. لا يمكن إيقاف الأخير.";
-"hardware.monitor.battery" = "البطارية";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "مخصص";
@@ -1581,8 +1580,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "استخدام جميع الأقراص";
 "menubar.metric.diskCombinedFree" = "إجمالي المساحة الحرة";
 "menubar.metric.diskFree" = "مساحة القرص الحرة";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "حالة Wi-Fi";
+"menubar.metric.wifiConnected" = "متصل";
+"menubar.metric.wifiDisconnected" = "غير متصل";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "تخطيط شريط القوائم";

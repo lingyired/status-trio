@@ -72,6 +72,7 @@ enum MenuBarMetricID: String, Codable, CaseIterable, Identifiable, Sendable {
     case cpuTemperature
     case gpuUsage
     case gpuTemperature
+    case batteryTemperature
     case memoryUsage
     case memoryUsed
     case memoryFree

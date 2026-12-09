@@ -331,7 +331,6 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareMonitorHottestCPU = "hardware.monitor.hottestCPU"
     case hardwareMonitorHottestGPU = "hardware.monitor.hottestGPU"
     case hardwareMonitorBatteryTemperature = "hardware.monitor.batteryTemperature"
-    case hardwareMonitorBattery = "hardware.monitor.battery"
     case hardwareMonitorFan = "hardware.monitor.fan"
     case hardwareMonitorDownload = "hardware.monitor.download"
     case hardwareMonitorUpload = "hardware.monitor.upload"
@@ -353,6 +352,10 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarMetricDiskExternalUsagePercent = "menubar.metric.diskExternalUsagePercent"
     case menuBarMetricDiskCombinedUsagePercent = "menubar.metric.diskCombinedUsagePercent"
     case menuBarMetricDiskCombinedFree = "menubar.metric.diskCombinedFree"
+    /// Library/inspector name of the Wi-Fi element. Kept apart from the
+    /// connected/disconnected values the element renders, so the picker can say
+    /// what the metric is instead of showing its current state as a name.
+    case menuBarMetricWifiStatus = "menubar.metric.wifiStatus"
     case menuBarMetricWifiConnected = "menubar.metric.wifiConnected"
     case menuBarMetricWifiDisconnected = "menubar.metric.wifiDisconnected"
     case menuBarInstanceDisable = "menubar.instance.disable"

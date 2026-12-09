@@ -1322,7 +1322,6 @@
 "hardware.monitor.settings.showInPanel.description" = "Добавляет карточку монитора оборудования в панель состояния.";
 "hardware.monitor.settings.metrics" = "Метрики";
 "hardware.monitor.settings.metrics.description" = "Выберите метрики и перетащите для сортировки. Последнюю нельзя отключить.";
-"hardware.monitor.battery" = "Батарея";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "Настраиваемый";
@@ -1581,8 +1580,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "Использование всех дисков";
 "menubar.metric.diskCombinedFree" = "Всего свободно";
 "menubar.metric.diskFree" = "Свободно диска";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "Состояние Wi-Fi";
+"menubar.metric.wifiConnected" = "Подключено";
+"menubar.metric.wifiDisconnected" = "Не подключено";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "Раскладка строки меню";

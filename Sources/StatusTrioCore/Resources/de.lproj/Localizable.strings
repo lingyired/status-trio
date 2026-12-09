@@ -1322,7 +1322,6 @@
 "hardware.monitor.settings.showInPanel.description" = "Fügt die Hardware-Monitor-Karte zum Statusfenster hinzu.";
 "hardware.monitor.settings.metrics" = "Messwerte";
 "hardware.monitor.settings.metrics.description" = "Wähle die Messwerte und ziehe zum Sortieren. Der letzte aktive Wert kann nicht deaktiviert werden.";
-"hardware.monitor.battery" = "Akku";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "Benutzerdefiniert";
@@ -1581,8 +1580,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "Gesamte Datenträgerauslastung";
 "menubar.metric.diskCombinedFree" = "Gesamter freier Speicher";
 "menubar.metric.diskFree" = "Datenträger frei";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "Wi-Fi-Status";
+"menubar.metric.wifiConnected" = "Verbunden";
+"menubar.metric.wifiDisconnected" = "Nicht verbunden";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "Menüleisten-Layout";
