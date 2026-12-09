@@ -283,7 +283,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
 
     // MARK: - Segments and editor context
 
-    func testMainIconHasFourSegmentsAndAnInstanceHasFour() {
+    func testMainIconHasFourSegmentsAndAnInstanceHasFive() {
         XCTAssertEqual(
             IconEditorSegment.mainIconSegments,
             [.appearance, .ring, .middle, .bottom],
@@ -291,8 +291,8 @@ final class IconInstancesSectionViewTests: XCTestCase {
         )
         XCTAssertEqual(
             IconEditorSegment.instanceSegments,
-            [.ring, .middle, .bottom, .interaction],
-            "an instance has no appearance segment; interaction comes last"
+            [.appearance, .ring, .middle, .bottom, .interaction],
+            "an instance owns its appearance; interaction comes last"
         )
         XCTAssertEqual(IconEditorSegment.segments(forMainIcon: true), IconEditorSegment.mainIconSegments)
         XCTAssertEqual(IconEditorSegment.segments(forMainIcon: false), IconEditorSegment.instanceSegments)
@@ -444,7 +444,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertFalse(large.rowAnchors.contains("appIcon.sizePreview.20"))
     }
 
-    func testInstancePageHasFourSegmentsHidesAppearanceAndShowsTheSharedNotice() throws {
+    func testInstancePageHasFiveSegmentsAndShowsItsOwnAppearance() throws {
         let suite = makeSuite()
         defer { clear(suite) }
         let localization = makeLocalization(suite.defaults)
@@ -453,13 +453,19 @@ final class IconInstancesSectionViewTests: XCTestCase {
         store.updateMenuBarInstance(ring)
 
         let page = renderPage(store: store, localization: localization, pendingRingID: ring.id)
-        XCTAssertEqual(page.segmentLabels, ["Arc", "Middle Icon", "Bottom", "Interaction"])
+        XCTAssertEqual(
+            page.segmentLabels,
+            ["Appearance", "Arc", "Middle Icon", "Bottom", "Interaction"]
+        )
         XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
             "the deep link selects the ring's editor row"
         )
         XCTAssertTrue(page.rowAnchors.contains("appIcon.sharedAppearanceHint"))
-        XCTAssertFalse(page.rowAnchors.contains("appIcon.appearanceGroup"))
+        XCTAssertTrue(
+            page.rowAnchors.contains("appIcon.appearanceGroup"),
+            "an instance edits its own size, stroke and symbol scales"
+        )
         XCTAssertFalse(page.rowAnchors.contains("appIcon.chargingEffects"))
     }
 
@@ -475,13 +481,16 @@ final class IconInstancesSectionViewTests: XCTestCase {
         defer { clear(suite) }
 
         for (language, required) in [
-            ("en", ["Size", "stroke", "charging effect", "metric colors", "plugin sources"]),
-            ("zh-Hans", ["尺寸", "描边", "充电效果", "指标颜色", "插件来源"]),
+            ("en", ["charging effect", "metric colors", "plugin sources"]),
+            ("zh-Hans", ["充电效果", "指标颜色", "插件来源"]),
         ] {
             let localization = makeLocalization(suite.defaults, language)
             let hint = localization.string(.settingsAppIconSharedAppearanceHint)
             for needle in required {
-                XCTAssertTrue(hint.contains(needle), "\(language) notice is missing “\(needle)”: \(hint)")
+                XCTAssertTrue(
+                    hint.lowercased().contains(needle.lowercased()),
+                    "\(language) notice is missing “\(needle)”: \(hint)"
+                )
             }
         }
     }
@@ -582,9 +591,9 @@ final class IconInstancesSectionViewTests: XCTestCase {
         let control = try XCTUnwrap(
             page.hostingView.descendants().compactMap { $0 as? NSSegmentedControl }.first
         )
-        XCTAssertEqual(control.segmentCount, 4)
+        XCTAssertEqual(control.segmentCount, 5)
 
-        control.selectedSegment = 3
+        control.selectedSegment = 4
         control.sendAction(control.action, to: control.target)
         page.hostingView.layoutSubtreeIfNeeded()
 

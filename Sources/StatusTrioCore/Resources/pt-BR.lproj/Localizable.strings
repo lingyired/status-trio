@@ -1834,7 +1834,7 @@
 "settings.appIcon.rowDisabled" = "Desativado";
 "settings.appIcon.addRing" = "Novo anel";
 "settings.appIcon.limit" = "O limite de %d ícones foi atingido.";
-"settings.appIcon.sharedAppearanceHint" = "Tamanho, espessura da linha, efeito de carregamento, cores dos indicadores e fontes de plugins são comuns a todos os ícones. Altere-os em “Ícone principal”.";
+"settings.appIcon.sharedAppearanceHint" = "O efeito de carregamento, as cores das métricas e as fontes de plugins são comuns a todos os ícones. Altere-os no ícone principal.";
 "settings.appIcon.empty" = "Ainda não há anéis.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Renomear";
@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRing" = "Importar instâncias de ícone…";
 "settings.appIcon.importRingEmpty" = "Nenhuma instância de ícone importável no documento selecionado.";
 "settings.appIcon.exportRings" = "Exportar todas as instâncias de ícone…";
+"settings.tab.dock" = "Dock";

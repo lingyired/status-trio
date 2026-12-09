@@ -38,6 +38,18 @@ final class IconLayerFieldsTests: XCTestCase {
 
         let store = SettingsStore(defaults: defaults)
 
-        XCTAssertEqual(IconLayerFields(settings: store), IconLayerFields.classic)
+        // The snapshot materializes the appearance fields (size, stroke and both
+        // symbol scales) because they are per-instance now; every other field is
+        // still the classic default.
+        var snapshot = IconLayerFields(settings: store)
+        XCTAssertEqual(snapshot.iconSize, store.iconSize)
+        XCTAssertEqual(snapshot.ringStrokeStyle, store.ringStrokeStyle)
+        XCTAssertEqual(snapshot.batterySymbolScale, store.batterySymbolScale)
+        XCTAssertEqual(snapshot.wifiSymbolScale, store.wifiSymbolScale)
+        snapshot.iconSize = nil
+        snapshot.ringStrokeStyle = nil
+        snapshot.batterySymbolScale = nil
+        snapshot.wifiSymbolScale = nil
+        XCTAssertEqual(snapshot, IconLayerFields.classic)
     }
 }

@@ -38,7 +38,7 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testSettingsViewDimensionsAndSections() {
-        XCTAssertEqual(SettingsView.Section.allCases.count, 13)
+        XCTAssertEqual(SettingsView.Section.allCases.count, 14)
         XCTAssertEqual(SettingsView.sidebarWidth, 196)
         XCTAssertEqual(SettingsView.width, 940)
         XCTAssertEqual(SettingsView.height, 650)
@@ -481,7 +481,7 @@ final class SettingsViewTests: XCTestCase {
     func testAppIconIsASinglePageLikeEveryOtherSection() {
         XCTAssertEqual(
             SettingsSidebarGroup.iconAndMenuBar.items.map(\.section),
-            [.appIcon, .menuBarInstances]
+            [.appIcon, .dock, .menuBarInstances]
         )
         for section in SettingsView.Section.allCases {
             let rows = SettingsSidebarGroup.allCases
@@ -496,8 +496,8 @@ final class SettingsViewTests: XCTestCase {
         )
         XCTAssertEqual(
             IconEditorSegment.segments(forMainIcon: false),
-            [.ring, .middle, .bottom, .interaction],
-            "a ring instance starts at its arc, ends at the interaction segment, and has no appearance segment"
+            [.appearance, .ring, .middle, .bottom, .interaction],
+            "a ring instance owns its own appearance and keeps the three layer segments plus interaction"
         )
     }
 
@@ -540,9 +540,11 @@ final class SettingsViewTests: XCTestCase {
         let box = IconEditorContextBox(SettingsIconEditorContext(store: store))
 
         var panes: [(String, AnyView)] = [
-            ("appearance", AnyView(AppIconSharedAppearanceSettingsGroup(
+            ("appearance", AnyView(IconAppearanceSettingsGroup(
                 store: store,
+                context: box,
                 statusStore: statusStore,
+                isMainIcon: true,
                 onShowIconGuide: {},
                 previewIsDark: isDark
             ))),

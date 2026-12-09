@@ -1834,7 +1834,7 @@
 "settings.appIcon.rowDisabled" = "Deaktiviert";
 "settings.appIcon.addRing" = "Neuer Ring";
 "settings.appIcon.limit" = "Das Limit von %d Symbolen ist erreicht.";
-"settings.appIcon.sharedAppearanceHint" = "Größe, Ringstärke, Ladeeffekt, Messwertfarben und Plugin-Quellen gelten für alle Symbole. Ändern Sie sie unter „Hauptsymbol“.";
+"settings.appIcon.sharedAppearanceHint" = "Ladeeffekt, Messwertfarben und Plugin-Quellen gelten für alle Symbole. Ändern Sie sie im Hauptsymbol.";
 "settings.appIcon.empty" = "Noch keine Ring-Symbole.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Umbenennen";
@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRing" = "Symbol-Instanzen importieren…";
 "settings.appIcon.importRingEmpty" = "Keine importierbaren Symbol-Instanzen im ausgewählten Dokument.";
 "settings.appIcon.exportRings" = "Alle Symbol-Instanzen exportieren…";
+"settings.tab.dock" = "Dock";

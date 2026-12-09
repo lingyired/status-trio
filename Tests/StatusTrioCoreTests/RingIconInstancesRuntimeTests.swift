@@ -235,6 +235,24 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(text.text, "68")
     }
 
+
+    /// Each ring instance renders at its own size.
+    func testEachRingInstanceRendersAtItsOwnSize() throws {
+        var large = IconLayerFields.classic
+        large.iconSize = 32
+        var small = IconLayerFields.classic
+        small.iconSize = 20
+
+        let first = ringInstance(fields: large, name: "Large")
+        let second = ringInstance(fields: small, name: "Small")
+        startRuntime(instances: [first, second])
+
+        let firstHandle = try XCTUnwrap(bar.made.first)
+        let secondHandle = try XCTUnwrap(bar.made.dropFirst().first)
+        XCTAssertEqual(firstHandle.length, 32, accuracy: 0.5)
+        XCTAssertEqual(secondHandle.length, 20, accuracy: 0.5)
+    }
+
     // MARK: - Runtime dispatch
 
     func testRingInstanceGetsImage() throws {

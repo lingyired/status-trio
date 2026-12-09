@@ -49,6 +49,13 @@ protocol IconEditorContext: ObservableObject {
     var batteryStatusColors: BatteryStatusColors { get set }
     var monochromeChargingRing: Bool? { get set }
 
+    // MARK: - Appearance
+
+    var iconSize: Double { get set }
+    var ringStrokeStyle: RingStrokeStyle { get set }
+    var batterySymbolScale: Double { get set }
+    var wifiSymbolScale: Double { get set }
+
     // MARK: - Middle icon
 
     var connectionCenterSource: ConnectionCenterSource { get set }
@@ -296,6 +303,28 @@ final class SettingsIconEditorContext: IconEditorContext {
         set { store.monochromeChargingRing = newValue }
     }
 
+    // MARK: - Appearance
+
+    var iconSize: Double {
+        get { store.iconSize }
+        set { store.setIconSizeFromSlider(newValue) }
+    }
+
+    var ringStrokeStyle: RingStrokeStyle {
+        get { store.ringStrokeStyle }
+        set { store.ringStrokeStyle = newValue }
+    }
+
+    var batterySymbolScale: Double {
+        get { store.batterySymbolScale }
+        set { store.setBatterySymbolScaleFromSlider(newValue) }
+    }
+
+    var wifiSymbolScale: Double {
+        get { store.wifiSymbolScale }
+        set { store.setWiFiSymbolScaleFromSlider(newValue) }
+    }
+
     // MARK: - Middle icon
 
     var connectionCenterSource: ConnectionCenterSource {
@@ -376,6 +405,30 @@ final class SettingsIconEditorContext: IconEditorContext {
     }
 }
 
+/// Values an instance editor shows for appearance fields the instance has not
+/// materialized yet.
+///
+/// A `nil` field means "keep the main icon's value"; the editor needs a
+/// concrete number to draw a slider, so it captures the main icon's values when
+/// the instance is selected. Editing one of them materializes that field in the
+/// instance from then on.
+struct IconAppearanceFallbacks: Equatable, Sendable {
+    var iconSize: Double = 24
+    var ringStrokeStyle: RingStrokeStyle = .regular
+    var batterySymbolScale: Double = 1
+    var wifiSymbolScale: Double = 1.6
+
+    @MainActor
+    static func current(_ store: SettingsStore) -> Self {
+        Self(
+            iconSize: store.iconSize,
+            ringStrokeStyle: store.ringStrokeStyle,
+            batterySymbolScale: store.batterySymbolScale,
+            wifiSymbolScale: store.wifiSymbolScale
+        )
+    }
+}
+
 /// One ring instance's editor context: the fields live in memory and every
 /// write reports the new snapshot to the owner, which persists it through
 /// `SettingsStore.updateMenuBarInstance(_:)`. This type deliberately never
@@ -384,10 +437,16 @@ final class SettingsIconEditorContext: IconEditorContext {
 @MainActor
 final class InstanceIconEditorContext: IconEditorContext {
     @Published private var current: IconLayerFields
+    private let fallbacks: IconAppearanceFallbacks
     private let onChange: (IconLayerFields) -> Void
 
-    init(initial: IconLayerFields, onChange: @escaping (IconLayerFields) -> Void) {
+    init(
+        initial: IconLayerFields,
+        fallbacks: IconAppearanceFallbacks = IconAppearanceFallbacks(),
+        onChange: @escaping (IconLayerFields) -> Void
+    ) {
         current = initial
+        self.fallbacks = fallbacks
         self.onChange = onChange
     }
 
@@ -403,6 +462,28 @@ final class InstanceIconEditorContext: IconEditorContext {
         guard next != current else { return }
         current = next
         onChange(current)
+    }
+
+    // MARK: - Appearance
+
+    var iconSize: Double {
+        get { current.iconSize ?? fallbacks.iconSize }
+        set { update { $0.iconSize = newValue } }
+    }
+
+    var ringStrokeStyle: RingStrokeStyle {
+        get { current.ringStrokeStyle ?? fallbacks.ringStrokeStyle }
+        set { update { $0.ringStrokeStyle = newValue } }
+    }
+
+    var batterySymbolScale: Double {
+        get { current.batterySymbolScale ?? fallbacks.batterySymbolScale }
+        set { update { $0.batterySymbolScale = newValue } }
+    }
+
+    var wifiSymbolScale: Double {
+        get { current.wifiSymbolScale ?? fallbacks.wifiSymbolScale }
+        set { update { $0.wifiSymbolScale = newValue } }
     }
 
     // MARK: - Outer ring

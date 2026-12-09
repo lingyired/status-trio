@@ -158,6 +158,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareMonitorDiskTotal = "hardware.monitor.disk.total"
     case hardwareMonitorFanSampleCount = "hardware.monitor.fan.sampleCount"
     case settingsTabPanel = "settings.tab.panel"
+    case settingsTabDock = "settings.tab.dock"
     case settingsTabAppIcon = "settings.tab.appIcon"
     case settingsTabBattery = "settings.tab.battery"
     case settingsTabNetwork = "settings.tab.network"

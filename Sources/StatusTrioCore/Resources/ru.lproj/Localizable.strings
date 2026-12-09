@@ -1834,7 +1834,7 @@
 "settings.appIcon.rowDisabled" = "Отключено";
 "settings.appIcon.addRing" = "Новое кольцо";
 "settings.appIcon.limit" = "Достигнут предел: %d значков.";
-"settings.appIcon.sharedAppearanceHint" = "Размер, толщина линий, эффект зарядки, цвета показателей и источники плагинов общие для всех значков. Измените их в разделе «Основной значок».";
+"settings.appIcon.sharedAppearanceHint" = "Эффект зарядки, цвета метрик и источники плагинов общие для всех значков. Изменяйте их у основного значка.";
 "settings.appIcon.empty" = "Колец пока нет.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Переименовать";
@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRing" = "Импортировать экземпляры значка…";
 "settings.appIcon.importRingEmpty" = "В выбранном документе нет экземпляров значка для импорта.";
 "settings.appIcon.exportRings" = "Экспортировать все экземпляры значка…";
+"settings.tab.dock" = "Dock";

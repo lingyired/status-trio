@@ -32,7 +32,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
     var items: [SettingsSidebarItem] {
         switch self {
         case .iconAndMenuBar:
-            return [.page(.appIcon), .page(.menuBarInstances)]
+            return [.page(.appIcon), .page(.dock), .page(.menuBarInstances)]
         case .systemAndDevices:
             return [
                 .page(.battery),
@@ -52,7 +52,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
     /// The folder that owns a page route.
     static func group(for section: SettingsView.Section) -> SettingsSidebarGroup {
         switch section {
-        case .appIcon, .menuBarInstances:
+        case .appIcon, .dock, .menuBarInstances:
             return .iconAndMenuBar
         case .battery, .network, .bluetooth, .audio, .brightness, .keepAwake:
             return .systemAndDevices

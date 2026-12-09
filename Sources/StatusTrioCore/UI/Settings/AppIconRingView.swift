@@ -164,9 +164,6 @@ struct AppIconRingView: View {
     /// first row, then the per-power-state marker choices.
     private var batteryTopMarkerGroup: some View {
         SettingsGroup(localization.string(.settingsTopMarkerGroup)) {
-            if editor.isBatterySymbolSizeEnabled {
-                sharedTopMarkerSizeRow
-            }
             BatteryTopMarkersGroup(
                 context: context,
                 hasBattery: effectiveHasBattery,
@@ -190,9 +187,6 @@ struct AppIconRingView: View {
     /// starts with a「顶部标识」group.
     private var airPodsTopMarkerGroup: some View {
         SettingsGroup(localization.string(.settingsTopMarkerGroup)) {
-            if editor.showsAirPodsTopSymbolInRing {
-                sharedTopMarkerSizeRow
-            }
             SettingsToggleRow(
                 symbol: "airpods",
                 tint: .blue,
@@ -390,9 +384,6 @@ struct AppIconRingView: View {
 
     private var hardwareTopGroup: some View {
         SettingsGroup(localization.string(.settingsTopMarkerGroup)) {
-            if hardwareTopMode != .hidden {
-                sharedTopMarkerSizeRow
-            }
             SettingsMenuRow(
                 symbol: "textformat",
                 tint: .gray,
@@ -427,49 +418,6 @@ struct AppIconRingView: View {
                 )
             }
         }
-    }
-
-    /// The shared size row and the divider that follows it. It appears wherever
-    /// a top marker can be configured, but the value is shared appearance: the
-    /// main icon owns it, an instance does not, so an instance editor shows
-    /// neither the row nor the divider.
-    @ViewBuilder
-    private var sharedTopMarkerSizeRow: some View {
-        if editor.showsSharedAppearanceControls {
-            topMarkerSizeRow
-                .settingsRowAnchor("appIcon.topMarkerScale")
-            SettingsDivider()
-        }
-    }
-
-    /// One shared "top marker size" standard: the same value drives the Mac
-    /// battery percentage/bolt, the AirPods top symbol and the hardware top
-    /// marker, editing any of them writes this single setting.
-    private var topMarkerSizeRow: some View {
-        SettingsRow(
-            title: localization.string(.settingsTopMarkerScale),
-            subtitle: localization.string(.settingsTopMarkerScaleDescription),
-            leading: { SettingsIcon(symbol: "arrow.up.left.and.arrow.down.right", tint: .gray) },
-            trailing: {
-                HStack(spacing: 8) {
-                    Slider(
-                        value: Binding(
-                            get: { store.batterySymbolScale },
-                            set: { store.setBatterySymbolScaleFromSlider(($0 * 20).rounded() / 20) }
-                        ),
-                        in: SettingsStore.batterySymbolScaleRange
-                    )
-                    .frame(width: 130)
-                    .controlSize(.small)
-                    .accessibilityLabel(localization.string(.settingsTopMarkerScale))
-                    .accessibilityValue("\(Int(store.batterySymbolScale * 100))%")
-                    Text("\(Int(store.batterySymbolScale * 100))%")
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, alignment: .trailing)
-                }
-            }
-        )
     }
 
     private var hardwareColorGroup: some View {

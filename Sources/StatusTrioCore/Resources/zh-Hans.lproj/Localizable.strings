@@ -1834,7 +1834,7 @@
 "settings.appIcon.rowDisabled" = "已禁用";
 "settings.appIcon.addRing" = "新增圆环";
 "settings.appIcon.limit" = "已达到 %d 个图标上限";
-"settings.appIcon.sharedAppearanceHint" = "尺寸、描边、充电效果、指标颜色和插件来源对所有图标共用，请到「主图标」中修改。";
+"settings.appIcon.sharedAppearanceHint" = "充电效果、指标颜色和插件来源对所有图标共用，请到「主图标」中修改。";
 "settings.appIcon.empty" = "还没有圆环图标。";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "重命名";
@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRing" = "导入图标实例…";
 "settings.appIcon.importRingEmpty" = "所选文件中没有可导入的图标实例。";
 "settings.appIcon.exportRings" = "导出全部图标实例…";
+"settings.tab.dock" = "程序坞";

@@ -1834,7 +1834,7 @@
 "settings.appIcon.rowDisabled" = "معطّل";
 "settings.appIcon.addRing" = "حلقة جديدة";
 "settings.appIcon.limit" = "تم الوصول إلى الحد الأقصى: %d أيقونات.";
-"settings.appIcon.sharedAppearanceHint" = "الحجم وسمك الخط وتأثير الشحن وألوان المؤشرات ومصادر الإضافات مشتركة بين جميع الأيقونات. غيّرها من «الأيقونة الرئيسية».";
+"settings.appIcon.sharedAppearanceHint" = "تأثير الشحن وألوان المقاييس ومصادر الإضافات مشتركة بين كل الأيقونات. غيّرها من الأيقونة الرئيسية.";
 "settings.appIcon.empty" = "لا توجد حلقات بعد.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "إعادة تسمية";
@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRing" = "استيراد نسخ الأيقونات…";
 "settings.appIcon.importRingEmpty" = "لا توجد نسخ أيقونات قابلة للاستيراد في المستند المحدد.";
 "settings.appIcon.exportRings" = "تصدير كل نسخ الأيقونات…";
+"settings.tab.dock" = "Dock";

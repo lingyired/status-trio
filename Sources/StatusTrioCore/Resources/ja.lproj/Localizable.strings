@@ -1834,7 +1834,7 @@
 "settings.appIcon.rowDisabled" = "無効";
 "settings.appIcon.addRing" = "リングを追加";
 "settings.appIcon.limit" = "アイコンは最大 %d 個までです。";
-"settings.appIcon.sharedAppearanceHint" = "サイズ、線の太さ、充電エフェクト、指標の色、プラグインのソースはすべてのアイコンで共通です。「メインアイコン」で変更してください。";
+"settings.appIcon.sharedAppearanceHint" = "充電エフェクト、指標の色、プラグインのソースはすべてのアイコンで共通です。「メインアイコン」で変更してください。";
 "settings.appIcon.empty" = "リングアイコンはまだありません。";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "名前を変更";
@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRing" = "アイコンインスタンスを読み込む…";
 "settings.appIcon.importRingEmpty" = "選択した書類に読み込めるアイコンインスタンスがありません。";
 "settings.appIcon.exportRings" = "すべてのアイコンインスタンスを書き出す…";
+"settings.tab.dock" = "Dock";

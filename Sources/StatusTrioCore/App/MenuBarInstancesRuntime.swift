@@ -784,7 +784,7 @@ final class MenuBarInstancesRuntime: NSObject {
         phase: ChargingEffectPhase?
     ) {
         let theme = Self.menuBarInkTheme(for: appearance)
-        let size = CGFloat(settings.iconSize)
+        let size = CGFloat(fields.iconSize ?? settings.iconSize)
         // The data scene is phase-independent and cached by `renderAll`; the
         // menu-bar preference is applied on top of it exactly like
         // `StatusBarController.presentMenuBar` applies it to the main icon, so

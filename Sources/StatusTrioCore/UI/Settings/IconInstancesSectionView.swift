@@ -17,7 +17,9 @@ enum IconEditorSegment: String, CaseIterable, Identifiable, Hashable {
     var id: Self { self }
 
     static let mainIconSegments: [IconEditorSegment] = [.appearance, .ring, .middle, .bottom]
-    static let instanceSegments: [IconEditorSegment] = [.ring, .middle, .bottom, .interaction]
+    static let instanceSegments: [IconEditorSegment] = [
+        .appearance, .ring, .middle, .bottom, .interaction
+    ]
 
     static func segments(forMainIcon isMain: Bool) -> [IconEditorSegment] {
         isMain ? mainIconSegments : instanceSegments
@@ -602,13 +604,14 @@ struct IconInstancesSectionView: View {
     private func editor(for box: IconEditorContextBox) -> some View {
         switch segment {
         case .appearance:
-            AppIconSharedAppearanceSettingsGroup(
+            IconAppearanceSettingsGroup(
                 store: store,
+                context: box,
                 statusStore: statusStore,
+                isMainIcon: selectedIsMain,
                 onShowIconGuide: onShowIconGuide,
                 previewIsDark: $previewIsDark
             )
-            .settingsRowAnchor("appIcon.appearanceGroup")
         case .ring:
             AppIconRingView(
                 store: store,

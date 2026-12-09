@@ -76,6 +76,7 @@ struct SettingsView: View {
 
     enum Section: String, CaseIterable, Identifiable {
         case appIcon
+        case dock
         case battery
         case keepAwake
         case network
@@ -99,6 +100,7 @@ struct SettingsView: View {
         var glyph: SettingsGlyph {
             switch self {
             case .appIcon: return .symbol("macwindow.on.rectangle")
+            case .dock: return .symbol("dock.rectangle")
             case .battery: return .symbol(SymbolFallback.name("battery.100percent", "battery.100"))
             case .keepAwake: return .symbol("square.grid.2x2.fill")
             case .network: return .symbol("wifi")
@@ -119,6 +121,7 @@ struct SettingsView: View {
         var tint: Color {
             switch self {
             case .appIcon: return .indigo
+            case .dock: return .blue
             case .battery: return .green
             case .keepAwake: return .indigo
             case .network: return .blue
@@ -138,6 +141,7 @@ struct SettingsView: View {
         func title(_ localization: Localization) -> String {
             switch self {
             case .appIcon: return localization.string(.settingsTabAppIcon)
+            case .dock: return localization.string(.settingsTabDock)
             case .battery: return localization.string(.settingsTabBattery)
             case .keepAwake: return localization.string(.settingsPopupOrderQuickActions)
             case .network: return localization.string(.settingsTabNetwork)
@@ -511,6 +515,11 @@ struct SettingsView: View {
                 onShowIconGuide: onShowIconGuide,
                 peekPendingMenuBarInstanceID: peekPendingMenuBarInstanceID,
                 consumePendingMenuBarInstance: consumePendingMenuBarInstance
+            )
+        case .dock:
+            DockSectionView(
+                store: store,
+                statusStore: statusStore
             )
         case .battery:
             BatterySectionView(

@@ -145,6 +145,15 @@ enum IconInstanceSceneBuilder {
     static func appearance(fields: IconLayerFields, store: SettingsStore) -> StatusIconAppearance {
         var appearance = StatusIconAppearance(settings: store)
 
+        // Appearance is per instance now. A `nil` field keeps the main icon's
+        // current value, which is how blobs written before this change keep the
+        // look they had.
+        let iconSize = fields.iconSize ?? store.iconSize
+        let strokeStyle = fields.ringStrokeStyle ?? store.ringStrokeStyle
+        let batteryScale = fields.batterySymbolScale ?? store.batterySymbolScale
+        let centerScale = fields.wifiSymbolScale ?? store.wifiSymbolScale
+        appearance.iconSize = iconSize
+
         // Outer ring.
         appearance.outerRingContent = fields.outerRingContent
         appearance.airPodsRingUsesDualRing = fields.airPodsRingUsesDualRing
@@ -163,8 +172,8 @@ enum IconInstanceSceneBuilder {
             usesStatusColors: fields.usesBatteryStatusColors,
             criticalThreshold: Int(fields.batteryCriticalThreshold.rounded()),
             fullThreshold: Int(fields.batteryFullThreshold.rounded()),
-            textScale: store.batterySymbolScale * BatteryIconOptions.defaultTextScale,
-            ringStrokeScale: store.ringStrokeStyle.scale,
+            textScale: batteryScale * BatteryIconOptions.defaultTextScale,
+            ringStrokeScale: strokeStyle.scale,
             batteryStatusColors: fields.batteryStatusColors,
             onBatteryMarker: fields.batteryOnBatteryMarker,
             chargingMarker: fields.batteryChargingMarker,
@@ -181,14 +190,14 @@ enum IconInstanceSceneBuilder {
             showsWiFiIconForInternetSharing: fields.showsWiFiIconForInternetSharing,
             centerSource: fields.connectionCenterSource,
             prioritizesNetworkErrors: fields.prioritizesNetworkErrors,
-            wifiScale: store.wifiSymbolScale
+            wifiScale: centerScale
         )
 
         // Bottom indicator. Its dot/arc style belongs to the footer layer; it
         // reaches the scene through the runtime options below.
         appearance.volumeOptions = VolumeIconOptions(
             displayStyle: fields.volumeDisplayStyle,
-            ringStrokeScale: store.ringStrokeStyle.scale
+            ringStrokeScale: strokeStyle.scale
         )
 
         // Bluetooth glyph colour, symbol scale and the picked network-device
@@ -197,7 +206,7 @@ enum IconInstanceSceneBuilder {
         appearance.bluetoothAudioOptions = BluetoothAudioIconOptions(
             iconColor: store.bluetoothIconColor,
             usesVolumeColor: store.usesBluetoothAudioVolumeColor,
-            symbolScale: store.wifiSymbolScale,
+            symbolScale: centerScale,
             networkIconSymbolOverride: store.bluetoothNetworkIconSymbolName,
             iconChoice: fields.bluetoothAudioIconChoice,
             volumeColorRole: SettingsStore.iconColorRole(for: fields.bluetoothVolumeColor)

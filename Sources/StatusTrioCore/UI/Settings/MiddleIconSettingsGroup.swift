@@ -25,15 +25,6 @@ struct MiddleIconSettingsGroup: View {
                 showsSharedAppearanceControls: editor.showsSharedAppearanceControls
             )
 
-            if editor.showsSharedAppearanceControls {
-                // This divider follows the full-width picker (no leading icon
-                // column), so align it with the picker's content edge instead of
-                // the icon-row inset that would leave a gap on the left.
-                SettingsDivider(inset: SettingsMetrics.rowPaddingH)
-                middleIconSizeRow
-                    .settingsRowAnchor("appIcon.middleIconSize")
-            }
-
             if editor.connectionCenterSource == .network {
                 SettingsDivider()
                 connectionStyleDisclosure
@@ -66,34 +57,6 @@ struct MiddleIconSettingsGroup: View {
 
     /// One shared size for every middle content: Wi-Fi, Bluetooth, input source
     /// and the numeric modes all follow this value.
-    private var middleIconSizeRow: some View {
-        SettingsRow(
-            "circle.inset.filled",
-            tint: .indigo,
-            title: localization.string(.settingsMiddleIconSize),
-            subtitle: localization.string(.settingsMiddleIconSizeDescription)
-        ) {
-            HStack(spacing: 8) {
-                Slider(
-                    value: Binding(
-                        get: { store.wifiSymbolScale },
-                        set: { store.setWiFiSymbolScaleFromSlider(round($0 * 20) / 20) }
-                    ),
-                    in: SettingsStore.wifiSymbolScaleRange
-                )
-                .frame(width: 130)
-                .controlSize(.small)
-                .accessibilityLabel(localization.string(.settingsMiddleIconSize))
-                .accessibilityValue("\(Int(round(store.wifiSymbolScale * 100)))%")
-
-                Text("\(Int(round(store.wifiSymbolScale * 100)))%")
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
-            }
-        }
-    }
-
     /// The network-only glyph variants; hidden for the other sources because
     /// they cannot draw a Wi-Fi state.
     private var connectionStyleDisclosure: some View {

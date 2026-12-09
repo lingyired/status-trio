@@ -1834,7 +1834,7 @@
 "settings.appIcon.rowDisabled" = "Désactivé";
 "settings.appIcon.addRing" = "Nouvel anneau";
 "settings.appIcon.limit" = "La limite de %d icônes est atteinte.";
-"settings.appIcon.sharedAppearanceHint" = "La taille, l’épaisseur du trait, l’effet de charge, les couleurs des indicateurs et les sources de plugins sont communs à toutes les icônes. Modifiez-les dans « Icône principale ».";
+"settings.appIcon.sharedAppearanceHint" = "L’effet de charge, les couleurs des métriques et les sources de plugins sont communs à toutes les icônes. Modifiez-les dans l’icône principale.";
 "settings.appIcon.empty" = "Aucun anneau pour l’instant.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Renommer";
@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRing" = "Importer des instances d’icône…";
 "settings.appIcon.importRingEmpty" = "Aucune instance d’icône importable dans le document sélectionné.";
 "settings.appIcon.exportRings" = "Exporter toutes les instances d’icône…";
+"settings.tab.dock" = "Dock";

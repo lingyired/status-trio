@@ -490,4 +490,41 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
             hardwareSnapshot: hardware
         )
     }
+    // MARK: - Per-instance appearance
+
+    func testInstanceAppearanceOverridesSizeStrokeAndScales() {
+        var fields = IconLayerFields.classic
+        fields.iconSize = 34
+        fields.ringStrokeStyle = .bold
+        fields.batterySymbolScale = 1.2
+        fields.wifiSymbolScale = 1.2
+
+        let appearance = IconInstanceSceneBuilder.appearance(fields: fields, store: store)
+
+        XCTAssertEqual(appearance.iconSize, 34)
+        XCTAssertEqual(appearance.batteryOptions.ringStrokeScale, RingStrokeStyle.bold.scale)
+        XCTAssertEqual(
+            appearance.batteryOptions.textScale,
+            1.2 * BatteryIconOptions.defaultTextScale
+        )
+        XCTAssertEqual(appearance.connectionOptions.wifiScale, 1.2)
+    }
+
+    func testInstanceAppearanceFallsBackToTheMainIconWhenUnset() {
+        store.setIconSizeFromSlider(30)
+        store.ringStrokeStyle = .light
+        store.setBatterySymbolScaleFromSlider(1.15)
+        store.setWiFiSymbolScaleFromSlider(1.4)
+
+        let appearance = IconInstanceSceneBuilder.appearance(
+            fields: IconLayerFields.classic,
+            store: store
+        )
+
+        XCTAssertEqual(appearance.iconSize, 30)
+        XCTAssertEqual(appearance.batteryOptions.ringStrokeScale, RingStrokeStyle.light.scale)
+        XCTAssertEqual(appearance.batteryOptions.textScale, 1.15 * BatteryIconOptions.defaultTextScale)
+        XCTAssertEqual(appearance.connectionOptions.wifiScale, 1.4)
+    }
+
 }

@@ -1834,7 +1834,7 @@
 "settings.appIcon.rowDisabled" = "Disattivato";
 "settings.appIcon.addRing" = "Nuovo anello";
 "settings.appIcon.limit" = "È stato raggiunto il limite di %d icone.";
-"settings.appIcon.sharedAppearanceHint" = "Dimensioni, spessore della linea, effetto di ricarica, colori degli indicatori e sorgenti dei plugin sono comuni a tutte le icone. Modificali in «Icona principale».";
+"settings.appIcon.sharedAppearanceHint" = "L’effetto di ricarica, i colori delle metriche e le sorgenti dei plugin sono comuni a tutte le icone. Modificali nell’icona principale.";
 "settings.appIcon.empty" = "Nessun anello per ora.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Rinomina";
@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRing" = "Importa istanze icone…";
 "settings.appIcon.importRingEmpty" = "Nessuna istanza icona importabile nel documento selezionato.";
 "settings.appIcon.exportRings" = "Esporta tutte le istanze icone…";
+"settings.tab.dock" = "Dock";

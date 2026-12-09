@@ -8,13 +8,24 @@ import Foundation
 /// settings' own types, read and written unchanged, so the existing icon
 /// pipeline can be fed from either source.
 ///
+/// The appearance fields (size, stroke style and both symbol scales) are
+/// per-instance too, with `nil` meaning "keep the main icon's value" so older
+/// blobs keep the look they had when those settings were global. `nil` fields
+/// are resolved against the store when the scene and the editor are built.
+///
 /// Global-only settings deliberately stay on `SettingsStore` and apply to every
-/// icon surface: `iconSize`, `ringStrokeStyle`, `batterySymbolScale` /
-/// `wifiSymbolScale` (one shared size and stroke scale, per
-/// `docs/icon-sizing-standard.md`), `hardwareMonitorMetricColors`, the network
-/// caps, `iconSlotBindings` and local icon plugins, the charging-effect
-/// switches, and the Dock appearance settings.
+/// icon surface: `hardwareMonitorMetricColors`, the network caps,
+/// `iconSlotBindings` and local icon plugins, the charging-effect switches, and
+/// the Dock appearance settings.
 struct IconLayerFields: Codable, Equatable, Sendable {
+    // MARK: - Appearance
+
+    /// Per-instance look. `nil` resolves to the main icon's current value.
+    var iconSize: Double?
+    var ringStrokeStyle: RingStrokeStyle?
+    var batterySymbolScale: Double?
+    var wifiSymbolScale: Double?
+
     // MARK: - Outer ring
 
     var outerRingContent: OuterRingContent
@@ -65,6 +76,10 @@ struct IconLayerFields: Codable, Equatable, Sendable {
     /// editor's "reset to main icon" both start here, which keeps the classic
     /// ring looking exactly like the current menu-bar icon.
     static let classic = Self(
+        iconSize: nil,
+        ringStrokeStyle: nil,
+        batterySymbolScale: nil,
+        wifiSymbolScale: nil,
         outerRingContent: .systemBattery,
         airPodsRingUsesDualRing: true,
         showsAirPodsTopSymbolInRing: true,
@@ -114,12 +129,22 @@ struct IconLayerFields: Codable, Equatable, Sendable {
         var copy = self
         copy.batteryCriticalThreshold = Self.clampedPercentage(batteryCriticalThreshold)
         copy.batteryFullThreshold = Self.clampedPercentage(batteryFullThreshold)
+        // Ranges mirror `SettingsStore`'s constants; that type is main-actor
+        // isolated, so the literals live here and are pinned by tests.
+        copy.iconSize = iconSize.map { Self.clamped($0, to: 16...36) }
+        copy.batterySymbolScale = batterySymbolScale.map { Self.clamped($0, to: 0.9...1.2) }
+        copy.wifiSymbolScale = wifiSymbolScale.map { Self.clamped($0, to: 1.0...1.8) }
         return copy
     }
 
     private static func clampedPercentage(_ value: Double) -> Double {
         guard value.isFinite else { return 0 }
         return min(100, max(0, value))
+    }
+
+    private static func clamped(_ value: Double, to range: ClosedRange<Double>) -> Double {
+        guard value.isFinite else { return range.lowerBound }
+        return min(range.upperBound, max(range.lowerBound, value))
     }
 }
 
@@ -130,6 +155,10 @@ extension IconLayerFields {
     @MainActor
     init(settings store: SettingsStore) {
         self.init(
+            iconSize: store.iconSize,
+            ringStrokeStyle: store.ringStrokeStyle,
+            batterySymbolScale: store.batterySymbolScale,
+            wifiSymbolScale: store.wifiSymbolScale,
             outerRingContent: store.outerRingContent,
             airPodsRingUsesDualRing: store.airPodsRingUsesDualRing,
             showsAirPodsTopSymbolInRing: store.showsAirPodsTopSymbolInRing,

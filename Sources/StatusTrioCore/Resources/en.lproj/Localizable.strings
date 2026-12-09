@@ -1833,7 +1833,7 @@
 "settings.appIcon.rowDisabled" = "Disabled";
 "settings.appIcon.addRing" = "New Ring";
 "settings.appIcon.limit" = "The %d-icon limit has been reached.";
-"settings.appIcon.sharedAppearanceHint" = "Size, stroke, charging effect, metric colors and plugin sources are shared by all icons. Change them in Main Icon.";
+"settings.appIcon.sharedAppearanceHint" = "Charging effect, metric colors and plugin sources are shared by all icons. Change them in Main Icon.";
 "settings.appIcon.empty" = "No ring icons yet.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Rename";
@@ -1849,3 +1849,4 @@
 "settings.appIcon.importRing" = "Import Icon Instances…";
 "settings.appIcon.importRingEmpty" = "No importable icon instances in the selected document.";
 "settings.appIcon.exportRings" = "Export All Icon Instances…";
+"settings.tab.dock" = "Dock";

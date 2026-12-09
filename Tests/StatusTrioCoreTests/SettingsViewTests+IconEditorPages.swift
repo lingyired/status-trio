@@ -45,14 +45,6 @@ extension SettingsViewTests {
         let ringInstance = renderEditorPage(ring(instanceBox), localization: localization)
 
         XCTAssertTrue(
-            ringMain.rowAnchors.contains("appIcon.topMarkerScale"),
-            "the main icon owns the shared top-marker size row"
-        )
-        XCTAssertFalse(
-            ringInstance.rowAnchors.contains("appIcon.topMarkerScale"),
-            "an instance does not own the shared top-marker size: its row must not render"
-        )
-        XCTAssertTrue(
             ringMain.rowAnchors.contains("appIcon.chargingEffects"),
             "the main icon shows the charging-effect group"
         )
@@ -103,14 +95,6 @@ extension SettingsViewTests {
         let middleMain = renderEditorPage(middle(mainBox), localization: localization)
         let middleInstance = renderEditorPage(middle(instanceBox), localization: localization)
 
-        XCTAssertTrue(
-            middleMain.rowAnchors.contains("appIcon.middleIconSize"),
-            "the main icon owns the middle-icon size row"
-        )
-        XCTAssertFalse(
-            middleInstance.rowAnchors.contains("appIcon.middleIconSize"),
-            "the middle-icon size row is shared appearance and must not render for an instance"
-        )
         XCTAssertTrue(
             middleInstance.rowAnchors.contains("appIcon.middleSource"),
             "the source picker is a layered field and must stay for an instance"
@@ -449,7 +433,6 @@ extension SettingsViewTests {
                 "appIcon.batteryFullThreshold",
                 "appIcon.chargingEffects",
                 "appIcon.ringContent",
-                "appIcon.topMarkerScale",
             ],
             "the main ring page's key rows changed"
         )
@@ -469,7 +452,7 @@ extension SettingsViewTests {
             "the middle-icon page gained a colour well: update this baseline with the row that owns it"
         )
         XCTAssertEqual(
-            middle.rowAnchors, ["appIcon.middleIconSize", "appIcon.middleSource"],
+            middle.rowAnchors, ["appIcon.middleSource"],
             "the main middle-icon page's key rows changed"
         )
 
