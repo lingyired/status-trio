@@ -1601,6 +1601,7 @@
 "menubar.editor.systemDefault" = "系统默认";
 "menubar.editor.leadingIcon" = "行首图标";
 "menubar.editor.customIcon" = "自定义图标";
+"menubar.editor.close" = "关闭";
 "menubar.editor.chooseIcon" = "选择图标";
 "menubar.editor.searchIcons" = "搜索图标";
 "menubar.editor.iconSize" = "图标大小";

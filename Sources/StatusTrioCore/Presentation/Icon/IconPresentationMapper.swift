@@ -149,8 +149,8 @@ enum IconPresentationMapper {
 
         // A custom glyph owns the centre until the user picks another source.
         // The icon spec is runtime-only, so a menu-bar icon change does not
-        // rewrite the V1 slot binding; an empty spec falls through to the
-        // network glyph below.
+        // rewrite the V1 slot binding; an empty spec draws the plus
+        // placeholder below.
         if connectionOptions.centerSource == .customIcon {
             if let icon = connectionOptions.centerCustomIcon,
                let center = customCenterState(icon, scale: connectionOptions.wifiScale) {

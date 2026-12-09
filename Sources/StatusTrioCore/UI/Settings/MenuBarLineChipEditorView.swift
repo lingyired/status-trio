@@ -520,14 +520,23 @@ struct MenuBarLeadingIconPicker: View {
 
             Divider()
 
-            Button {
-                onChange(nil)
-                dismiss()
-            } label: {
-                Label(L(.menuBarEditorRemoveIcon), systemImage: "xmark.circle")
-                    .font(.system(size: 11))
+            HStack(spacing: 8) {
+                Button {
+                    onChange(nil)
+                    dismiss()
+                } label: {
+                    Label(L(.menuBarEditorRemoveIcon), systemImage: "xmark.circle")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.borderless)
+
+                Spacer(minLength: 8)
+
+                Button(L(.menuBarEditorClose)) {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
             }
-            .buttonStyle(.borderless)
         }
         .padding(14)
         .frame(width: 380)

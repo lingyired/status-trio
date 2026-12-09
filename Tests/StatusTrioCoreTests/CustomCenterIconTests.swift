@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import XCTest
 @testable import StatusTrioCore
@@ -88,6 +89,26 @@ final class CustomCenterIconTests: XCTestCase {
         reloaded.connectionCenterCustomIcon = nil
         XCTAssertNil(defaults.object(forKey: SettingsStore.connectionCenterCustomIconDefaultsKey))
         XCTAssertNil(SettingsStore(defaults: defaults).connectionCenterCustomIcon)
+    }
+
+    /// The menu bar and Dock render from `iconPresentationPublisher`, not from
+    /// `iconRuntimePresentationOptions` read at render time. The published
+    /// snapshot must carry the glyph or the live icon stays on the plus.
+    func testLivePresentationSnapshotCarriesTheCustomIcon() throws {
+        let suite = "CustomCenterIconLive.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { TestUserDefaults.removeSuite(named: suite) }
+        let store = SettingsStore(defaults: defaults)
+        var latest: IconPresentationSettings?
+        let cancellable = store.iconPresentationPublisher.sink { latest = $0 }
+        defer { cancellable.cancel() }
+
+        let icon = MenuBarIconSpec(source: .sfSymbol("cpu"))
+        store.connectionCenterCustomIcon = icon
+        store.connectionCenterSource = .customIcon
+
+        XCTAssertEqual(latest?.runtimeOptions?.connectionCenterCustomIcon, icon)
+        XCTAssertEqual(latest?.runtimeOptions?.connectionCenterSource, .customIcon)
     }
 
     /// The live menu bar resolves the centre through the V1 plugin pipeline,
