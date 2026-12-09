@@ -485,13 +485,19 @@ final class AppEnvironment {
     /// default — means no TIS reads and no distributed observers at all.
     private func startInputSourceMonitoringIfNeeded() {
         guard inputSourceLifecycleCancellables.isEmpty else { return }
-        Publishers.CombineLatest(
+        Publishers.CombineLatest3(
             settings.$connectionCenterSource.removeDuplicates(),
-            settings.$enabledPopupSections.removeDuplicates()
+            settings.$enabledPopupSections.removeDuplicates(),
+            settings.$menuBarInstances.removeDuplicates()
         )
-        .sink { [weak self] centerSource, enabledSections in
+        .sink { [weak self] centerSource, enabledSections, instances in
             guard let self else { return }
-            let isNeeded = centerSource == .inputSource || enabledSections.contains(.inputSource)
+            // A ring instance that draws the input source is a demand owner
+            // too: without it the controller never started and the instance
+            // silently fell back to the network glyph.
+            let isNeeded = centerSource == .inputSource
+                || enabledSections.contains(.inputSource)
+                || Self.ringInstancesNeedInputSource(instances)
             if isNeeded {
                 inputSourceController.start()
             } else {
@@ -499,6 +505,14 @@ final class AppEnvironment {
             }
         }
         .store(in: &inputSourceLifecycleCancellables)
+    }
+
+    /// Whether any enabled ring instance draws the current input source.
+    nonisolated static func ringInstancesNeedInputSource(_ configuration: MenuBarInstancesConfiguration) -> Bool {
+        configuration.instances.contains { instance in
+            guard instance.isEnabled, let fields = instance.content.ring else { return false }
+            return fields.connectionCenterSource == .inputSource
+        }
     }
 
     private func subscribeToChargingEffectInputs() {

@@ -129,6 +129,28 @@ final class IconAirPodsDemandWiring {
         }
     }
 
+    /// Whether any enabled ring instance draws the AirPods battery ring.
+    nonisolated static func ringInstancesNeedAirPodsBattery(
+        _ configuration: MenuBarInstancesConfiguration
+    ) -> Bool {
+        configuration.instances.contains { instance in
+            guard instance.isEnabled, let fields = instance.content.ring else { return false }
+            return fields.outerRingContent == .airPodsBattery
+        }
+    }
+
+    /// Whether any enabled ring instance draws content that needs the shared
+    /// Bluetooth device monitor: the Bluetooth centre or the AirPods ring.
+    nonisolated static func ringInstancesNeedBluetoothMonitor(
+        _ configuration: MenuBarInstancesConfiguration
+    ) -> Bool {
+        configuration.instances.contains { instance in
+            guard instance.isEnabled, let fields = instance.content.ring else { return false }
+            return fields.connectionCenterSource == .bluetoothDevice
+                || fields.outerRingContent == .airPodsBattery
+        }
+    }
+
     private func reconcile() {
         guard let presentation = latestPresentation else { return }
         let configuration = presentation.iconConfiguration
@@ -139,9 +161,16 @@ final class IconAirPodsDemandWiring {
         // rather than the delivered snapshot so a settings write that is still
         // settling cannot be judged on half-updated bindings.
         let needsAirPods = settings.outerRingContent == .airPodsBattery
+            || Self.ringInstancesNeedAirPodsBattery(settings.menuBarInstances)
         // Keep the storage owner in step for every Bluetooth source the icon
-        // renders, so the store never tears the controller down under it.
-        onBluetoothDemandChange(IconSourceDemandPolicy.requiresBluetoothMonitor(in: configuration))
+        // renders, so the store never tears the controller down under it. Ring
+        // instances are sources of that demand too: an instance that draws the
+        // AirPods ring or a Bluetooth device needs the same background reads as
+        // the main icon, or it silently falls back.
+        onBluetoothDemandChange(
+            IconSourceDemandPolicy.requiresBluetoothMonitor(in: configuration)
+                || Self.ringInstancesNeedBluetoothMonitor(settings.menuBarInstances)
+        )
         bridge.reconcile(
             configuration: configuration,
             // A selected ring is not enough on its own: the Bluetooth battery
