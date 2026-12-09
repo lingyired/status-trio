@@ -111,6 +111,12 @@ final class SettingsStore: ObservableObject {
     /// (for example 90%) without turning the icon red at 90%.
     static let autoLowPowerThresholdRange: ClosedRange<Double> = 0...100
     static let defaultAutoLowPowerThreshold: Double = 20
+    /// The level at which the automation (#423) switches Low Power Mode back
+    /// off. Independent of the auto-enable threshold above: charging to 80%
+    /// and dropping to 20% are two different intents, and reusing one number
+    /// would let either automation undo the other the moment they crossed.
+    static let lowPowerAutoDisableThresholdRange: ClosedRange<Double> = 0...100
+    static let defaultLowPowerAutoDisableThreshold: Double = 50
     static let defaultBatteryCriticalThreshold: Double = 20
     /// The ring closes at the level the user picks. The floor keeps the arc a
     /// usable fraction of the circle instead of a hairline at 1%.
@@ -191,6 +197,7 @@ final class SettingsStore: ObservableObject {
     static let batteryStatusColorsCriticalDefaultsKey = "batteryStatusColors.critical"
     static let batteryCriticalThresholdDefaultsKey = "batteryCriticalThreshold"
     static let autoLowPowerThresholdDefaultsKey = "autoLowPowerThreshold"
+    static let lowPowerAutoDisableThresholdDefaultsKey = "lowPowerAutoDisableThreshold"
     static let batteryFullThresholdDefaultsKey = "batteryFullThreshold"
     static let batterySymbolScaleDefaultsKey = "batterySymbolScale"
     static let showsWiFiIconForEthernetDefaultsKey = "showsWiFiIconForEthernet"
@@ -269,6 +276,7 @@ final class SettingsStore: ObservableObject {
     static let showsBluetoothPowerControlDefaultsKey = "showsBluetoothPowerControl"
     static let controlsLowPowerModeDefaultsKey = "controlsLowPowerMode"
     static let autoEnablesLowPowerModeDefaultsKey = "autoEnablesLowPowerMode"
+    static let autoDisablesLowPowerModeAtThresholdDefaultsKey = "autoDisablesLowPowerModeAtThreshold"
     static let showsNearbyBluetoothBatteryDevicesDefaultsKey = "showsNearbyBluetoothBatteryDevices"
     static let showsMobileDeviceBatteryLevelsDefaultsKey = "showsMobileDeviceBatteryLevels"
     static let showsAppleDevicesAndBatteryDefaultsKey = "showsAppleDevicesAndBattery"
@@ -1133,6 +1141,18 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// The level at which #423 switches Low Power Mode off by itself.
+    @Published var lowPowerAutoDisableThreshold: Double {
+        didSet {
+            let clamped = Self.clampedLowPowerAutoDisableThreshold(lowPowerAutoDisableThreshold)
+            guard clamped == lowPowerAutoDisableThreshold else {
+                lowPowerAutoDisableThreshold = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Self.lowPowerAutoDisableThresholdDefaultsKey)
+        }
+    }
+
     /// The level at which the battery ring counts as full (#105).
     ///
     /// Charge limiting holds a plugged-in battery below 100%, so a ring scaled
@@ -1417,6 +1437,19 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 autoEnablesLowPowerMode,
                 forKey: Self.autoEnablesLowPowerModeDefaultsKey
+            )
+        }
+    }
+
+    /// Whether the app switches Low Power Mode back off once the battery
+    /// reaches `lowPowerAutoDisableThreshold` (#423). Independent of
+    /// `autoEnablesLowPowerMode`; off by default so the new automation never
+    /// changes the behaviour an existing user already sees.
+    @Published var autoDisablesLowPowerModeAtThreshold: Bool {
+        didSet {
+            defaults.set(
+                autoDisablesLowPowerModeAtThreshold,
+                forKey: Self.autoDisablesLowPowerModeAtThresholdDefaultsKey
             )
         }
     }
@@ -3883,6 +3916,10 @@ final class SettingsStore: ObservableObject {
             storedAutoThreshold ?? Self.defaultAutoLowPowerThreshold
         )
         self.batteryCriticalThreshold = clampedCritical
+        self.lowPowerAutoDisableThreshold = Self.clampedLowPowerAutoDisableThreshold(
+            (defaults.object(forKey: Self.lowPowerAutoDisableThresholdDefaultsKey) as? NSNumber)?.doubleValue
+                ?? Self.defaultLowPowerAutoDisableThreshold
+        )
         self.batteryFullThreshold = Self.clampedBatteryFullThreshold(
             storedFullThreshold ?? Self.defaultBatteryFullThreshold
         )
@@ -4008,6 +4045,9 @@ final class SettingsStore: ObservableObject {
         ) as? Bool ?? false
         self.autoEnablesLowPowerMode = defaults.object(
             forKey: Self.autoEnablesLowPowerModeDefaultsKey
+        ) as? Bool ?? false
+        self.autoDisablesLowPowerModeAtThreshold = defaults.object(
+            forKey: Self.autoDisablesLowPowerModeAtThresholdDefaultsKey
         ) as? Bool ?? false
         self.showsNearbyBluetoothBatteryDevices = defaults.object(
             forKey: Self.showsNearbyBluetoothBatteryDevicesDefaultsKey
@@ -4622,6 +4662,14 @@ final class SettingsStore: ObservableObject {
         return min(
             autoLowPowerThresholdRange.upperBound,
             max(autoLowPowerThresholdRange.lowerBound, value)
+        ).rounded()
+    }
+
+    static func clampedLowPowerAutoDisableThreshold(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultLowPowerAutoDisableThreshold }
+        return min(
+            lowPowerAutoDisableThresholdRange.upperBound,
+            max(lowPowerAutoDisableThresholdRange.lowerBound, value)
         ).rounded()
     }
 

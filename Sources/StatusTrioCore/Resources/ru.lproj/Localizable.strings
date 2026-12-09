@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "Разряд (без питания)";
 "battery.lowPowerMode.autoEnable" = "Автоматически включать режим низкого энергопотребления";
 "battery.lowPowerMode.autoEnableDescription" = "После отключения питания режим низкого энергопотребления включается автоматически, когда заряд аккумулятора опускается ниже порога низкого заряда. Один раз за цикл низкого заряда.";
+"battery.lowPowerMode.autoDisable" = "Автоматически выключать режим энергосбережения";
+"battery.lowPowerMode.autoDisableDescription" = "Режим энергосбережения автоматически выключается, когда заряд аккумулятора достигает порога выключения. Зарядка до этого уровня учитывается, одно подключение питания — нет.";
 "settings.battery.autoLowPowerThreshold" = "Порог автовключения";
 "settings.battery.autoLowPowerThresholdDescription" = "Режим энергосбережения включается при работе от аккумулятора, когда заряд достигает этого уровня.";
+"settings.battery.autoLowPowerDisableThreshold" = "Порог автоматического выключения";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "Режим энергосбережения выключается, когда заряд аккумулятора достигает этого уровня. Не зависит от порога автоматического включения.";
 "battery.highPowerMode.toggle" = "Режим высокой мощности";
 "battery.details.highPower.unsupported" = "Не поддерживается";
 "battery.highPowerMode.toggleDescription" = "Ускоряет вентиляторы для более высокой длительной производительности ценой большего шума.";

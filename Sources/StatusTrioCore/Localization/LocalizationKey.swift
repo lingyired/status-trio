@@ -1762,6 +1762,11 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case lowPowerModeAutoEnableDescription = "battery.lowPowerMode.autoEnableDescription"
     case autoLowPowerThreshold = "settings.battery.autoLowPowerThreshold"
     case autoLowPowerThresholdDescription = "settings.battery.autoLowPowerThresholdDescription"
+    case lowPowerModeAutoDisable = "battery.lowPowerMode.autoDisable"
+    case lowPowerModeAutoDisableDescription = "battery.lowPowerMode.autoDisableDescription"
+    case autoLowPowerDisableThreshold = "settings.battery.autoLowPowerDisableThreshold"
+    case autoLowPowerDisableThresholdDescription =
+        "settings.battery.autoLowPowerDisableThresholdDescription"
     case highPowerModeToggle = "battery.highPowerMode.toggle"
     case highPowerModeToggleDescription = "battery.highPowerMode.toggleDescription"
     case highPowerModeHelperNeedsUpdate = "battery.highPowerMode.helperNeedsUpdate"

@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "Scarica (senza alimentazione)";
 "battery.lowPowerMode.autoEnable" = "Attiva automaticamente la modalità risparmio energetico";
 "battery.lowPowerMode.autoEnableDescription" = "Una volta scollegato l’alimentatore, la modalità risparmio energetico si attiva automaticamente quando la batteria scende sotto la soglia di batteria scarica. Una volta per ciclo di batteria scarica.";
+"battery.lowPowerMode.autoDisable" = "Disattiva automaticamente la modalità risparmio energetico";
+"battery.lowPowerMode.autoDisableDescription" = "La modalità risparmio energetico si disattiva automaticamente quando la batteria raggiunge la soglia di disattivazione. La ricarica fino a questo livello conta; il solo collegamento dell’alimentatore no.";
 "settings.battery.autoLowPowerThreshold" = "Soglia di attivazione";
 "settings.battery.autoLowPowerThresholdDescription" = "La modalità risparmio energia si attiva a batteria quando la batteria scende a questo livello.";
+"settings.battery.autoLowPowerDisableThreshold" = "Soglia di disattivazione";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "La modalità risparmio energetico si disattiva quando la batteria raggiunge questo livello. Indipendente dalla soglia di attivazione automatica.";
 "battery.highPowerMode.toggle" = "Modalità prestazioni elevate";
 "battery.details.highPower.unsupported" = "Non supportato";
 "battery.highPowerMode.toggleDescription" = "Fa girare le ventole più velocemente per prestazioni sostenute più elevate, a costo di più rumore.";

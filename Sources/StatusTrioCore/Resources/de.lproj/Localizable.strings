@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "Entladen (ohne Netzbetrieb)";
 "battery.lowPowerMode.autoEnable" = "Niedrigenergiemodus automatisch aktivieren";
 "battery.lowPowerMode.autoEnableDescription" = "Ohne Netzteil schaltet sich der Niedrigenergiemodus automatisch ein, sobald der Akkustand unter den Schwellenwert für niedrigen Akkustand fällt. Einmal pro Niedrigakkupyklus.";
+"battery.lowPowerMode.autoDisable" = "Niedrigenergiemodus automatisch beenden";
+"battery.lowPowerMode.autoDisableDescription" = "Der Niedrigenergiemodus wird automatisch ausgeschaltet, sobald der Akku den Ausschaltwert erreicht. Das Aufladen bis zu diesem Wert zählt, das bloße Anschließen des Netzteils nicht.";
 "settings.battery.autoLowPowerThreshold" = "Schwelle für Automatik";
 "settings.battery.autoLowPowerThresholdDescription" = "Der Stromsparmodus wird im Akkubetrieb eingeschaltet, sobald der Akku diesen Wert erreicht.";
+"settings.battery.autoLowPowerDisableThreshold" = "Schwelle für automatisches Beenden";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "Der Niedrigenergiemodus wird ausgeschaltet, sobald der Akku diesen Wert erreicht. Unabhängig von der Schwelle für automatisches Aktivieren.";
 "battery.highPowerMode.toggle" = "Hochenergiemodus";
 "battery.details.highPower.unsupported" = "Nicht unterstützt";
 "battery.highPowerMode.toggleDescription" = "Lässt die Lüfter schneller laufen, um dauerhaft höhere Leistung zu erreichen – auf Kosten lauterer Lüfter.";

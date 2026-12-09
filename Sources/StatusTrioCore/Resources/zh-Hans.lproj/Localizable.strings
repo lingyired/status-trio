@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "放电（未接电源）";
 "battery.lowPowerMode.autoEnable" = "自动开启低电量模式";
 "battery.lowPowerMode.autoEnableDescription" = "拔掉电源后，电量低于低电量阈值会自动开启低电量模式；每次低电只开一次。";
+"battery.lowPowerMode.autoDisable" = "自动退出低电量模式";
+"battery.lowPowerMode.autoDisableDescription" = "电量充到自动退出阈值后自动关闭低电量模式；只插上电源不会退出。";
 "settings.battery.autoLowPowerThreshold" = "自动开启阈值";
 "settings.battery.autoLowPowerThresholdDescription" = "使用电池时，电量降到该阈值就自动开启低电量模式。";
+"settings.battery.autoLowPowerDisableThreshold" = "自动退出阈值";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "电量达到该值就自动关闭低电量模式；与自动开启阈值各自独立。";
 "battery.highPowerMode.toggle" = "高电量模式";
 "battery.details.highPower.unsupported" = "不支持";
 "battery.highPowerMode.toggleDescription" = "提高风扇转速以获得更高的持续性能，风扇噪音会增加。";

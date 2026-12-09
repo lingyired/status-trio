@@ -738,6 +738,24 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
+        pref("battery.automation.autoLowPowerDisable", "自动退出低电量模式", "battery", .boolean, "电量达到退出阈值时自动关闭系统低电量模式。具有真实系统影响。") { d in
+            d.uiPath = "设置 › 电池 › 自动退出低电量模式"
+            d.storageKey = "autoDisablesLowPowerModeAtThreshold"
+            d.constraints = [
+                SettingsConstraint(kind: .requires, other: "battery.automation.lowPowerDisableThreshold", resolution: .reject, message: "需先设置自动退出阈值。")
+            ]
+            d.accessPolicy = systemRestricted
+            d.provider = "core"
+        },
+        pref("battery.automation.lowPowerDisableThreshold", "自动退出低电量模式阈值", "battery", .number, "电量达到该百分比时自动关闭低电量模式（独立于自动开启阈值）。") { d in
+            d.uiPath = "设置 › 电池 › 自动退出低电量模式阈值"
+            d.range = SettingsNumericRange(min: 0, max: 100)
+            d.unit = "%"
+            d.defaultValue = n(50)
+            d.storageKey = "lowPowerAutoDisableThreshold"
+            d.accessPolicy = .profileSafe
+            d.provider = "core"
+        },
         pref("battery.powerFlow.enabled", "显示电量流向", "battery", .boolean, "在面板电池模块显示输入/电池/系统功率流向图。") { d in
             d.uiPath = "设置 › 电池 › 电量流向"
             d.storageKey = "showsBatteryPowerFlow"
