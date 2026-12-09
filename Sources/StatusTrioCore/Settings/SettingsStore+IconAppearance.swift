@@ -155,10 +155,11 @@ extension SettingsStore {
                 $showsWiFiIconForTemporaryConnection,
                 $showsWiFiIconForInternetSharing
             ),
-            Publishers.CombineLatest3(
+            Publishers.CombineLatest4(
                 $connectionCenterSource,
                 $prioritizesNetworkErrors,
-                $connectionCenterMetric
+                $connectionCenterMetric,
+                $connectionCenterCustomIcon
             )
         )
         .map { pair in
@@ -169,6 +170,7 @@ extension SettingsStore {
                 showsWiFiIconForInternetSharing: pair.0.3,
                 centerSource: pair.1.0,
                 centerMetric: pair.1.2,
+                centerCustomIcon: pair.1.3,
                 prioritizesNetworkErrors: pair.1.1,
                 wifiScale: 1.0
             )
@@ -259,6 +261,7 @@ private struct IconAppearanceGroups {
             showsWiFiIconForInternetSharing: connection.showsWiFiIconForInternetSharing,
             centerSource: connection.centerSource,
             centerMetric: connection.centerMetric,
+            centerCustomIcon: connection.centerCustomIcon,
             prioritizesNetworkErrors: connection.prioritizesNetworkErrors,
             wifiScale: centerScale
         )

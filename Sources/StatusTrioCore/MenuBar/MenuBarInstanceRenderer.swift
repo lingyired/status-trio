@@ -450,7 +450,7 @@ enum MenuBarInstanceRenderer {
         return result
     }
 
-    private static func characterFont(for spec: MenuBarIconSpec, size: CGFloat) -> NSFont {
+    static func characterFont(for spec: MenuBarIconSpec, size: CGFloat) -> NSFont {
         let bold = spec.isBold == true
         let system = NSFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
         guard let family = spec.fontFamily, !family.isEmpty else { return system }

@@ -17,6 +17,10 @@ enum ConnectionCenterSource: String, CaseIterable, Identifiable, Sendable {
     /// `SettingsStore.connectionCenterMetric`, mirroring
     /// `bottomIndicatorSource == .metric`; the case only says "draw that metric".
     case hardwareMetric
+    /// A user-picked glyph edited with the menu-bar icon picker. The concrete
+    /// icon lives in `SettingsStore.connectionCenterCustomIcon`; an empty pick
+    /// falls back to the network glyph so the slot is never blank.
+    case customIcon
 
     var id: Self { self }
     var needsPowerSampling: Bool { self == .power }

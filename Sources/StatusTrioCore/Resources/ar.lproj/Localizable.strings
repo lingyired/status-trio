@@ -59,6 +59,11 @@
 "settings.appIcon.middleIcon.chargingStatus" = "حالة الشحن";
 "settings.appIcon.middleIcon.chargingStatus.description" = "يعرض حالة الشحن بدل النسبة المئوية. يُطفأ مؤشر الشحن في القوس العلوي لتجنب التكرار.";
 "settings.appIcon.middleIcon.hardwareMetric" = "مقياس الأجهزة";
+"settings.appIcon.middleIcon.custom" = "مخصص";
+"settings.appIcon.middleIcon.customPicker" = "اختيار أيقونة الوسط";
+"settings.appIcon.middleIcon.customIcon" = "أيقونة مخصصة";
+"settings.appIcon.middleIcon.customIcon.choose" = "اختيار أيقونة…";
+"settings.appIcon.middleIcon.customIcon.empty" = "لم يتم اختيار أيقونة";
 "settings.appIcon.middleIcon.metric" = "المقياس";
 "settings.appIcon.middleIcon.metric.description" = "القيمة المعروضة في الوسط: استخدام CPU/GPU، الذاكرة، الحرارة، المروحة، سرعة الشبكة، مستوى الصوت، إشارة Wi-Fi أو مستوى البطارية.";
 "settings.appIcon.middleIcon.size" = "حجم الأيقونة الوسطى";

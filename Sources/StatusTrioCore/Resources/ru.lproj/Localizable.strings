@@ -76,6 +76,11 @@
 "settings.appIcon.middleIcon.chargingStatus" = "Состояние зарядки";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Показывает состояние зарядки вместо процента. Индикатор зарядки верхней дуги отключается, чтобы не дублировать его.";
 "settings.appIcon.middleIcon.hardwareMetric" = "Метрика оборудования";
+"settings.appIcon.middleIcon.custom" = "Свой";
+"settings.appIcon.middleIcon.customPicker" = "Выбрать центральный значок";
+"settings.appIcon.middleIcon.customIcon" = "Свой значок";
+"settings.appIcon.middleIcon.customIcon.choose" = "Выбрать значок…";
+"settings.appIcon.middleIcon.customIcon.empty" = "Значок не выбран";
 "settings.appIcon.middleIcon.metric" = "Метрика";
 "settings.appIcon.middleIcon.metric.description" = "Значение, отображаемое в центре: загрузка CPU/GPU, память, температура, вентилятор, скорость сети, громкость, сигнал Wi-Fi или уровень батареи.";
 "settings.appIcon.middleIcon.size" = "Размер центрального значка";

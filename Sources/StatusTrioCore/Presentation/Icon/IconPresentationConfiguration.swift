@@ -21,6 +21,10 @@ struct IconPresentationRuntimeOptions: Equatable, Sendable {
     /// Runtime-only like the bottom-indicator metric, so changing it never
     /// rewrites the persisted slot binding.
     var connectionCenterMetric: HardwareMonitorMetric = .cpuUsage
+    /// The glyph drawn while the centre source is `.customIcon`. Runtime-only
+    /// like the source itself: it supplements the persisted V1 binding rather
+    /// than rewriting it.
+    var connectionCenterCustomIcon: MenuBarIconSpec? = nil
     let prioritizesNetworkErrorsOverInputSource: Bool
     let batteryFullThreshold: Int
     let bluetoothAudioIconChoice: BluetoothAudioIconChoice
@@ -70,6 +74,7 @@ struct IconPresentationRuntimeOptions: Equatable, Sendable {
                 showsWiFiIconForInternetSharing: connection.showsWiFiIconForInternetSharing,
                 centerSource: connectionCenterSource,
                 centerMetric: connectionCenterMetric,
+                centerCustomIcon: connectionCenterCustomIcon,
                 prioritizesNetworkErrors: prioritizesNetworkErrorsOverInputSource,
                 wifiScale: connection.wifiScale
             ),

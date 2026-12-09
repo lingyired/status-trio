@@ -147,6 +147,16 @@ enum IconPresentationMapper {
             return networkState(snapshot: snapshot, options: connectionOptions)
         }
 
+        // A custom glyph owns the centre until the user picks another source.
+        // The icon spec is runtime-only, so a menu-bar icon change does not
+        // rewrite the V1 slot binding; an empty spec falls through to the
+        // network glyph below.
+        if connectionOptions.centerSource == .customIcon,
+           let icon = connectionOptions.centerCustomIcon,
+           let center = customCenterState(icon, scale: connectionOptions.wifiScale) {
+            return center
+        }
+
         // The user asked the centre slot to carry whole-machine watts. Its text
         // follows the "Wi-Fi Icon Size" centre-symbol scale so the number grows
         // and shrinks with the network glyph it replaces. A genuine outage was
@@ -258,6 +268,41 @@ enum IconPresentationMapper {
         }
 
         return networkState(snapshot: snapshot, options: connectionOptions)
+    }
+
+    /// Draws a user-picked menu-bar glyph in the centre. Symbols keep the
+    /// shared centre-symbol size; characters and emoji use the value-text size
+    /// (the same baseline as percentages) and keep the chosen face so the
+    /// picker's font controls are honoured.
+    private static func customCenterState(_ icon: MenuBarIconSpec, scale: Double) -> CenterState? {
+        switch icon.source {
+        case let .sfSymbol(name):
+            return .symbol(IconSymbolState(
+                source: .symbol(
+                    name: name,
+                    variableValue: nil,
+                    fallback: "questionmark.square.dashed"
+                ),
+                color: .primary,
+                scale: scale
+            ))
+        case let .character(value):
+            // The menu-bar picker always writes a bold flag; defaulting it keeps
+            // an imported spec on the same regular face the menu bar draws.
+            return .text(IconTextState(
+                text: String(value.prefix(1)),
+                color: .primary,
+                scale: scale,
+                fontFamily: icon.fontFamily,
+                isBold: icon.isBold ?? false
+            ))
+        case let .emoji(value):
+            return .text(IconTextState(text: value, color: .primary, scale: scale))
+        case .asset:
+            // Assets resolve through the menu bar's image catalog, which the
+            // centre renderer cannot load; fall back to the network glyph.
+            return nil
+        }
     }
 
     private static func networkState(snapshot: StatusSnapshot, options connectionOptions: ConnectionIconOptions) -> CenterState {

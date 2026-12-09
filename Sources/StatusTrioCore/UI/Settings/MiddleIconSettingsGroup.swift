@@ -9,10 +9,14 @@ struct MiddleIconSettingsGroup: View {
     var showsGroupTitle: Bool = true
     @EnvironmentObject private var localization: Localization
     @State private var showsNetworkIconOptions = false
+    @State private var showsCustomIconPicker = false
 
     var body: some View {
         SettingsGroup(showsGroupTitle ? localization.string(.settingsMiddleIconTitle) : nil) {
             sourcePicker
+            if store.connectionCenterSource == .customIcon {
+                customIconEditRow
+            }
             LocalIconPluginSlotPicker(slot: .center, store: store)
 
             // This divider follows the full-width picker (no leading icon
@@ -52,6 +56,101 @@ struct MiddleIconSettingsGroup: View {
                 )
                 .accessibilityIdentifier("appIcon.networkWarnings")
             }
+        }
+        .sheet(isPresented: $showsCustomIconPicker) {
+            MenuBarLeadingIconPicker(
+                spec: store.connectionCenterCustomIcon,
+                localization: localization,
+                onChange: { applyCustomIcon($0) },
+                titleKey: .settingsMiddleIconCustomPicker
+            )
+        }
+    }
+
+    /// Selecting the custom tile asks for the glyph first: until one is picked
+    /// the source stays where it was, so a cancelled sheet never leaves the
+    /// centre on an empty option. Re-opening the sheet from the edit row edits
+    /// the current glyph.
+    private var sourceSelection: Binding<ConnectionCenterSource> {
+        Binding(
+            get: { store.connectionCenterSource },
+            set: { source in
+                guard source != store.connectionCenterSource else {
+                    if source == .customIcon { showsCustomIconPicker = true }
+                    return
+                }
+                if source == .customIcon {
+                    showsCustomIconPicker = true
+                } else {
+                    store.connectionCenterSource = source
+                }
+            }
+        )
+    }
+
+    /// Keeps the glyph and the selected source in step. Removing the glyph (the
+    /// picker's trash button) returns the centre to the network source instead
+    /// of drawing an empty slot.
+    private func applyCustomIcon(_ icon: MenuBarIconSpec?) {
+        guard let icon,
+              let drawable = SettingsStore.drawableCenterCustomIcon(icon) else {
+            store.connectionCenterCustomIcon = nil
+            if store.connectionCenterSource == .customIcon {
+                store.connectionCenterSource = .network
+            }
+            return
+        }
+        store.connectionCenterCustomIcon = drawable
+        store.connectionCenterSource = .customIcon
+    }
+
+    private var customIconEditRow: some View {
+        SettingsRow(
+            "app.badge",
+            tint: .blue,
+            title: localization.string(.settingsMiddleIconCustomIcon),
+            subtitle: customIconSubtitle
+        ) {
+            HStack(spacing: 8) {
+                customIconGlyph
+                    .frame(width: 22, height: 22)
+                Button(localization.string(.settingsMiddleIconCustomIconChoose)) {
+                    showsCustomIconPicker = true
+                }
+                .controlSize(.small)
+            }
+        }
+        .accessibilityIdentifier("appIcon.middleCustomIcon")
+    }
+
+    @ViewBuilder
+    private var customIconGlyph: some View {
+        switch store.connectionCenterCustomIcon?.source {
+        case let .sfSymbol(name):
+            Image(systemName: name)
+                .font(.system(size: 14))
+        case let .character(value):
+            Text(String(value.prefix(1)))
+                .font(.system(size: 14, weight: .medium))
+        case let .emoji(value):
+            Text(value)
+                .font(.system(size: 14))
+        case .asset, .none:
+            Image(systemName: "plus")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var customIconSubtitle: String {
+        guard let icon = store.connectionCenterCustomIcon else {
+            return localization.string(.settingsMiddleIconCustomIconEmpty)
+        }
+        switch icon.source {
+        case let .sfSymbol(name): return name
+        case let .character(value): return value
+        case let .emoji(value): return value
+        case let .asset(name): return name
         }
     }
 
@@ -143,10 +242,15 @@ struct MiddleIconSettingsGroup: View {
             footnoteText: store.connectionCenterSource == .chargingStatus
                 ? localization.string(.settingsMiddleIconChargingStatusDescription)
                 : nil,
-            selection: $store.connectionCenterSource,
+            selection: sourceSelection,
             options: ConnectionCenterSource.allCases,
             caption: { sourceLabel($0) },
-            preview: { MiddleIconSourcePreview(source: $0) }
+            preview: {
+                MiddleIconSourcePreview(
+                    source: $0,
+                    customIcon: store.connectionCenterCustomIcon
+                )
+            }
         )
     }
 
@@ -159,6 +263,7 @@ struct MiddleIconSettingsGroup: View {
         case .power: .settingsMiddleIconPower
         case .chargingStatus: .settingsMiddleIconChargingStatus
         case .hardwareMetric: .settingsMiddleIconHardwareMetric
+        case .customIcon: .settingsMiddleIconCustom
         }
         return localization.string(key)
     }
@@ -397,13 +502,24 @@ private struct MiddleBluetoothIconOptions: View {
 /// so each tile shows exactly what the slot will draw.
 private struct MiddleIconSourcePreview: View {
     let source: ConnectionCenterSource
+    let customIcon: MenuBarIconSpec?
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let dark = colorScheme == .dark
         ZStack {
             MenuBarPreviewBackdrop(isDarkBackground: dark, cornerRadius: 6)
-            if let image = MiddleIconPreviewScene.image(for: source, isDarkBackground: dark) {
+            if source == .customIcon, customIcon == nil {
+                // No glyph picked yet: the tile invites a choice instead of
+                // showing the fallback network glyph it would actually draw.
+                Image(systemName: "plus")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
+            } else if let image = MiddleIconPreviewScene.image(
+                for: source,
+                customIcon: customIcon,
+                isDarkBackground: dark
+            ) {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
@@ -457,8 +573,12 @@ private enum MiddleIconPreviewScene {
         )
     )
 
-    static func image(for source: ConnectionCenterSource, isDarkBackground: Bool) -> NSImage? {
-        let design = designAppearance(for: source)
+    static func image(
+        for source: ConnectionCenterSource,
+        customIcon: MenuBarIconSpec?,
+        isDarkBackground: Bool
+    ) -> NSImage? {
+        let design = designAppearance(for: source, customIcon: customIcon)
         return StatusIconPreviewCache.shared.image(
             scene: design,
             size: 28,
@@ -470,7 +590,10 @@ private enum MiddleIconPreviewScene {
     /// The scene one source card draws. The hardware-metric card resolves
     /// through the same plugin the live icon uses, with the deterministic
     /// preview sample, so the card shows a real number instead of an empty slot.
-    private static func designAppearance(for source: ConnectionCenterSource) -> IconSceneState {
+    private static func designAppearance(
+        for source: ConnectionCenterSource,
+        customIcon: MenuBarIconSpec?
+    ) -> IconSceneState {
         if source == .hardwareMetric {
             var configuration = IconConfigurationV1.classic
             configuration.composition.center = SlotSelection(primary: .hardwareMetric, fallback: nil)
@@ -489,6 +612,7 @@ private enum MiddleIconPreviewScene {
         }
         let connection = ConnectionIconOptions(
             centerSource: source,
+            centerCustomIcon: customIcon,
             prioritizesNetworkErrors: true,
             wifiScale: 1.0
         )

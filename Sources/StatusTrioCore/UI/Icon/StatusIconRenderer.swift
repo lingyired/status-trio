@@ -1554,10 +1554,22 @@ extension StatusIconRenderer {
         case let .text(text):
             let fontSize = centerTextPointSize(for: centerScale(of: text.scale, normalized: text.normalizedSizePercentage))
             let color = sceneColor(for: text.color, foreground: foreground, statusPalette: statusPalette)
+            // A custom character keeps the face picked in the icon picker;
+            // every value source keeps the historical bold rounded numerals.
+            let customFont: NSFont? = text.fontFamily != nil || text.isBold != nil
+                ? MenuBarInstanceRenderer.characterFont(
+                    for: MenuBarIconSpec(
+                        source: .character(text.text),
+                        fontFamily: text.fontFamily,
+                        isBold: text.isBold
+                    ),
+                    size: fontSize
+                )
+                : nil
             if text.text.count > 1, text.text.hasSuffix("°") {
                 // Keep the number optically centred and let the degree symbol sit
                 // to its right without shifting the digits left.
-                let numberLine = sceneTextLine(String(text.text.dropLast()), color: color, fontSize: fontSize)
+                let numberLine = sceneTextLine(String(text.text.dropLast()), color: color, fontSize: fontSize, font: customFont)
                 let numberBounds = CTLineGetBoundsWithOptions(numberLine, [.useGlyphPathBounds])
                 drawSceneAccessoryText(
                     text.text,
@@ -1572,7 +1584,7 @@ extension StatusIconRenderer {
                 )
                 return
             }
-            let line = sceneTextLine(text.text, color: color, fontSize: fontSize)
+            let line = sceneTextLine(text.text, color: color, fontSize: fontSize, font: customFont)
             let bounds = CTLineGetBoundsWithOptions(line, [.useGlyphPathBounds])
             context.setFillColor(color)
             // CoreText measures ink y-up while the text matrix flips glyphs, so
@@ -1885,8 +1897,13 @@ extension StatusIconRenderer {
         CTLineDraw(unitLetterLine, context)
     }
 
-    private static func sceneTextLine(_ text: String, color: CGColor, fontSize: CGFloat) -> CTLine {
-        let font = batteryValueFont(size: fontSize)
+    private static func sceneTextLine(
+        _ text: String,
+        color: CGColor,
+        fontSize: CGFloat,
+        font resolvedFont: NSFont? = nil
+    ) -> CTLine {
+        let font = resolvedFont ?? batteryValueFont(size: fontSize)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font,
             .kern: -fontSize * 0.04,

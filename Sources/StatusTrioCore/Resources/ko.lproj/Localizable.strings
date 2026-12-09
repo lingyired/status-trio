@@ -76,6 +76,11 @@
 "settings.appIcon.middleIcon.chargingStatus" = "충전 상태";
 "settings.appIcon.middleIcon.chargingStatus.description" = "백분율 대신 충전 상태를 표시합니다. 중복을 피하기 위해 위쪽 호의 충전 표시가 꺼집니다.";
 "settings.appIcon.middleIcon.hardwareMetric" = "하드웨어 지표";
+"settings.appIcon.middleIcon.custom" = "사용자 지정";
+"settings.appIcon.middleIcon.customPicker" = "가운데 아이콘 선택";
+"settings.appIcon.middleIcon.customIcon" = "사용자 지정 아이콘";
+"settings.appIcon.middleIcon.customIcon.choose" = "아이콘 선택…";
+"settings.appIcon.middleIcon.customIcon.empty" = "선택한 아이콘 없음";
 "settings.appIcon.middleIcon.metric" = "지표";
 "settings.appIcon.middleIcon.metric.description" = "가운데에 표시할 값: CPU/GPU 사용률, 메모리, 온도, 팬, 네트워크 속도, 음량, Wi-Fi 신호 또는 배터리 잔량.";
 "settings.appIcon.middleIcon.size" = "중앙 아이콘 크기";

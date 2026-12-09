@@ -219,6 +219,7 @@ enum IconCompositionResolver {
                 showsWiFiIconForInternetSharing: connection.showsWiFiIconForInternetSharing,
                 centerSource: connection.centerSource,
                 centerMetric: connection.centerMetric,
+                centerCustomIcon: connection.centerCustomIcon,
                 prioritizesNetworkErrors: false,
                 wifiScale: connection.wifiScale
             ),

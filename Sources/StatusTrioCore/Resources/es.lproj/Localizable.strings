@@ -76,6 +76,11 @@
 "settings.appIcon.middleIcon.chargingStatus" = "Estado de carga";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Muestra el estado de carga en lugar del porcentaje. El indicador de carga del arco superior se desactiva para no duplicarlo.";
 "settings.appIcon.middleIcon.hardwareMetric" = "Métrica de hardware";
+"settings.appIcon.middleIcon.custom" = "Personalizado";
+"settings.appIcon.middleIcon.customPicker" = "Elegir icono central";
+"settings.appIcon.middleIcon.customIcon" = "Icono personalizado";
+"settings.appIcon.middleIcon.customIcon.choose" = "Elegir icono…";
+"settings.appIcon.middleIcon.customIcon.empty" = "Ningún icono elegido";
 "settings.appIcon.middleIcon.metric" = "Métrica";
 "settings.appIcon.middleIcon.metric.description" = "El valor que se muestra en el centro: uso de CPU/GPU, memoria, temperatura, ventilador, velocidad de red, volumen, señal Wi-Fi o nivel de batería.";
 "settings.appIcon.middleIcon.size" = "Tamaño del icono central";

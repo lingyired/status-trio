@@ -3094,6 +3094,31 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "中间槽来源选择“自定义”时显示的图标，保存为 JSON 编码的菜单栏图标规格。",
+      "effectiveWhen" : {
+        "preference" : "icon.center.source",
+        "type" : "equals",
+        "value" : "customIcon"
+      },
+      "id" : "icon.center.customIcon",
+      "provider" : "core",
+      "storageKey" : "connectionCenterCustomIcon",
+      "title" : "中间自定义图标",
+      "type" : "string",
+      "uiPath" : "设置 › 图标 › 中间来源 › 自定义图标"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : true,
         "externalRead" : true,
         "externalWrite" : false,
@@ -3166,6 +3191,11 @@
           "id" : "hardwareMetric",
           "title" : "硬件指标",
           "value" : "hardwareMetric"
+        },
+        {
+          "id" : "customIcon",
+          "title" : "自定义图标",
+          "value" : "customIcon"
         }
       ],
       "provider" : "core",

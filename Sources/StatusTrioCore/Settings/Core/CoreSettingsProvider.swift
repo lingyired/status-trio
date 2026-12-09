@@ -121,6 +121,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.airPods.topSymbolInRing",
         "icon.airPodsRingFallback",
         "icon.appIconPlacement",
+        "icon.center.customIcon",
         "icon.center.source",
         "icon.center.metric",
         "icon.cpuRingCenterContent",
@@ -221,6 +222,13 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .array(values)
         case "icon.center.source":
             return .string(store.connectionCenterSource.rawValue)
+        case "icon.center.customIcon":
+            guard let icon = store.connectionCenterCustomIcon,
+                  let data = try? JSONEncoder().encode(icon),
+                  let json = String(data: data, encoding: .utf8) else {
+                return .null
+            }
+            return .string(json)
         case "icon.center.metric":
             return .string(store.connectionCenterMetric.rawValue)
         case "icon.footer.source":

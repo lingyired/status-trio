@@ -76,6 +76,11 @@
 "settings.appIcon.middleIcon.chargingStatus" = "充电状态";
 "settings.appIcon.middleIcon.chargingStatus.description" = "用充电状态代替电量百分比。顶部圆弧的充电指示会自动关闭，避免重复。";
 "settings.appIcon.middleIcon.hardwareMetric" = "硬件指标";
+"settings.appIcon.middleIcon.custom" = "自定义";
+"settings.appIcon.middleIcon.customPicker" = "选择中间图标";
+"settings.appIcon.middleIcon.customIcon" = "自定义图标";
+"settings.appIcon.middleIcon.customIcon.choose" = "选择图标…";
+"settings.appIcon.middleIcon.customIcon.empty" = "尚未选择图标";
 "settings.appIcon.middleIcon.metric" = "指标";
 "settings.appIcon.middleIcon.metric.description" = "中间显示的具体数值：CPU/GPU 使用率、内存、温度、风扇、网速、音量、Wi-Fi 信号或电池电量。";
 "settings.appIcon.middleIcon.size" = "中间图标大小";

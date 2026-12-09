@@ -340,9 +340,21 @@ enum SettingsSemanticCatalog {
                 opt("power", "功率"),
                 opt("chargingStatus", "充电状态"),
                 opt("hardwareMetric", "硬件指标"),
+                opt("customIcon", "自定义图标"),
             ]
             d.storageKey = "connectionCenterSource"
             d.accessPolicy = .transferable
+            d.provider = "core"
+        },
+        pref("icon.center.customIcon", "中间自定义图标", "icon", .string, "中间槽来源选择“自定义”时显示的图标，保存为 JSON 编码的菜单栏图标规格。") { d in
+            d.uiPath = "设置 › 图标 › 中间来源 › 自定义图标"
+            d.effectiveWhen = .equals(preference: "icon.center.source", value: s("customIcon"))
+            d.storageKey = "connectionCenterCustomIcon"
+            d.accessPolicy = SettingsAccessPolicy(
+                uiAccessible: true,
+                transferable: true,
+                externalRead: true
+            )
             d.provider = "core"
         },
         pref("icon.center.metric", "中间指标的具体指标", "icon", .enumeration, "中间来源选择“硬件指标”时，具体显示哪个指标。") { d in

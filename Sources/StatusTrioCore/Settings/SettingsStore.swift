@@ -211,6 +211,16 @@ final class SettingsStore: ObservableObject {
     /// Migration-only: superseded by `connectionCenterSource`. Read once at
     /// launch, then removed so it can never override a later selection.
     static let showsBatteryPercentageInConnectionSlotDefaultsKey = "showsBatteryPercentageInConnectionSlot"
+    /// Keeps stored/imported custom centre icons limited to the kinds the icon
+    /// renderer can draw in the centre slot. Assets have no file URL there, so
+    /// they stay menu-bar-only and a stale value falls back to the network.
+    static func drawableCenterCustomIcon(_ icon: MenuBarIconSpec) -> MenuBarIconSpec? {
+        switch icon.source {
+        case .sfSymbol, .character, .emoji: icon
+        case .asset: nil
+        }
+    }
+
     /// Raw value of `ConnectionCenterSource`. Missing or unknown values decode
     /// to `.network`, so a downgrade or corrupted default never changes the
     /// shipped icon behaviour.
@@ -220,6 +230,10 @@ final class SettingsStore: ObservableObject {
     /// without touching the source enum, mirroring `bottomIndicatorMetric`.
     static let defaultConnectionCenterMetric: HardwareMonitorMetric = .cpuUsage
     static let connectionCenterMetricDefaultsKey = "connectionCenterMetric"
+    /// JSON-encoded `MenuBarIconSpec` drawn when the centre source is
+    /// `.customIcon`. Missing or undecodable values fall back to the network
+    /// glyph, so a downgrade or corruption never leaves the slot blank.
+    static let connectionCenterCustomIconDefaultsKey = "connectionCenterCustomIcon"
     /// Raw value of `InputSourceMarkerStyle`. Missing or unknown values decode
     /// to `.systemIcon`, so the Apple Pinyin 简/繁 marker stays opt-in and a
     /// downgrade never changes the shipped icon behaviour.
@@ -1252,6 +1266,21 @@ final class SettingsStore: ObservableObject {
                 forKey: Self.connectionCenterSourceDefaultsKey
             )
             synchronizeSlotBindingFromLegacySettings(for: .center)
+        }
+    }
+
+    /// The glyph the middle-icon source picker stores for `.customIcon`.
+    /// Editing it keeps `.customIcon` selected; only an explicitly empty pick
+    /// (the picker's remove button) falls back to the network glyph.
+    @Published var connectionCenterCustomIcon: MenuBarIconSpec? {
+        didSet {
+            guard connectionCenterCustomIcon != oldValue else { return }
+            if let icon = connectionCenterCustomIcon,
+               let data = try? JSONEncoder().encode(icon) {
+                defaults.set(data, forKey: Self.connectionCenterCustomIconDefaultsKey)
+            } else {
+                defaults.removeObject(forKey: Self.connectionCenterCustomIconDefaultsKey)
+            }
         }
     }
 
@@ -3337,6 +3366,7 @@ final class SettingsStore: ObservableObject {
             showsWiFiIconForInternetSharing: showsWiFiIconForInternetSharing,
             centerSource: connectionCenterSource,
             centerMetric: connectionCenterMetric,
+            centerCustomIcon: connectionCenterCustomIcon,
             prioritizesNetworkErrors: prioritizesNetworkErrors,
             wifiScale: wifiSymbolScale
         )
@@ -3908,6 +3938,14 @@ final class SettingsStore: ObservableObject {
             .string(forKey: Self.connectionCenterMetricDefaultsKey)
             .flatMap(HardwareMonitorMetric.init(rawValue:))
             ?? Self.defaultConnectionCenterMetric
+        self.connectionCenterCustomIcon = defaults
+            .data(forKey: Self.connectionCenterCustomIconDefaultsKey)
+            .flatMap { data in
+                guard let icon = try? JSONDecoder().decode(MenuBarIconSpec.self, from: data) else {
+                    return nil
+                }
+                return Self.drawableCenterCustomIcon(icon)
+            }
         let storedMarkerStyle = defaults.string(
             forKey: Self.inputSourceMarkerStyleDefaultsKey
         )

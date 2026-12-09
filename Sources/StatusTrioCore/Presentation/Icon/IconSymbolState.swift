@@ -57,13 +57,27 @@ struct IconTextState: Equatable, Hashable, Sendable {
     let color: IconColorRole
     let scale: Double
     let normalizedSizePercentage: Double?
+    /// Font face chosen for a custom centre glyph. `nil` keeps the historical
+    /// rounded bold numeral face used by every value source.
+    let fontFamily: String?
+    /// Bold face for a custom centre glyph; `nil` keeps the value face.
+    let isBold: Bool?
 
     /// Mapper supplies the relevant option value; invalid values fall back to
     /// the context-neutral text scale of 1.0.
-    init(text: String, color: IconColorRole, scale: Double, normalizedSizePercentage: Double? = nil) {
+    init(
+        text: String,
+        color: IconColorRole,
+        scale: Double,
+        normalizedSizePercentage: Double? = nil,
+        fontFamily: String? = nil,
+        isBold: Bool? = nil
+    ) {
         self.text = text
         self.color = color
         self.scale = IconSymbolState.normalizedScale(scale)
         self.normalizedSizePercentage = normalizedSizePercentage.map { IconCenterSizingPolicy.normalizedPercentage($0) }
+        self.fontFamily = fontFamily
+        self.isBold = isBold
     }
 }
