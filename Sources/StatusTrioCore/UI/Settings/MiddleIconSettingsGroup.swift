@@ -554,6 +554,20 @@ private enum MiddleIconPreviewScene {
         )
     }
 
+    /// The hardware card resolves through the V1 plugin, which owns its own
+    /// sample values. Match the shared snapshot's charging battery so its ring
+    /// uses the same green as every other tile instead of the discharging
+    /// colour, while keeping the tile's 76/45 sample numbers.
+    private static var hardwarePreviewSamples: IconPreviewSampleValues {
+        var samples = IconPreviewSampleValues()
+        samples.macBattery = MacBatteryPreviewSample(
+            isPresent: true,
+            percentage: 76,
+            isCharging: true
+        )
+        return samples
+    }
+
     /// The scene one source card draws. The hardware-metric card resolves
     /// through the same plugin the live icon uses, with the deterministic
     /// preview sample, so the card shows a real number instead of an empty slot.
@@ -565,7 +579,7 @@ private enum MiddleIconPreviewScene {
             var configuration = IconConfigurationV1.classic
             configuration.composition.center = SlotSelection(primary: .hardwareMetric, fallback: nil)
             var inputs = IconPreviewInputBuilder.simulated(
-                samples: IconPreviewSampleValues(),
+                samples: hardwarePreviewSamples,
                 configuration: configuration,
                 target: .currentAudioOutput,
                 now: now
