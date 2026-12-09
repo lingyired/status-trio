@@ -257,30 +257,8 @@ struct IconInstancesSectionView: View {
 
             Divider()
 
-            ScrollView {
-                LazyVStack(spacing: 1) {
-                    ForEach(listModel.rows) { row in
-                        rowView(row)
-                            .padding(.horizontal, SettingsMetrics.listRowInsetH)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(
-                                        listModel.selection == row.id
-                                            ? Color.accentColor.opacity(0.14)
-                                            : Color.clear
-                                    )
-                            )
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                listModel.selection = row.id
-                            }
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-
             if listModel.ringInstances.isEmpty {
-               Divider()
+                Divider()
                 Text(L(.settingsAppIconEmpty))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -300,6 +278,19 @@ struct IconInstancesSectionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .settingsRowAnchor("appIcon.limitHint")
             }
+
+            // Same list treatment as the Menu Bar Layout page: a system `List`
+            // supplies the row insets and the selected-row colour, so both
+            // pages share one look instead of two hand-tuned highlight styles.
+            List(selection: selectionBinding) {
+                ForEach(listModel.rows) { row in
+                    rowView(row)
+                        .tag(row.id)
+                }
+            }
+            .listStyle(.inset)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 44)
 
             Divider()
 
@@ -498,6 +489,17 @@ struct IconInstancesSectionView: View {
             return instance.name.isEmpty ? L(.menuBarEditorUntitled) : instance.name
         }
         return L(.settingsAppIconMainIcon)
+    }
+
+    private var selectionBinding: Binding<IconInstanceRowID?> {
+        Binding(
+            get: { listModel.selection },
+            set: { newValue in
+                if let newValue {
+                    listModel.selection = newValue
+                }
+            }
+        )
     }
 
     private var editorColumn: some View {

@@ -114,6 +114,7 @@ struct IconInstanceListRow<Actions: View>: View {
                 fields: instance.content.ring ?? IconLayerFields(settings: store),
                 store: store
             )
+            .settingsRowAnchor("appIcon.row.instance.\(instance.id.uuidString).thumbnail")
         }
     }
 }

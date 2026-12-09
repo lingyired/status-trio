@@ -279,6 +279,8 @@ enum MenuBarInstanceContent: Equatable, Sendable {
 文档格式沿用 `MenuBarInstanceTransfer`（`.statustrio-instances.json`），导出只含圆环实例、
 导入时忽略文字实例并按共享 20 上限追加、选中第一个导入项。
 主图标行改为渲染真实图标缩略图，并带一个「复制为新实例」菜单。
+图标列表改用与菜单栏实例页相同的系统 `List`（行内边距、分隔线与选中色由系统提供），
+不再手写高亮；两页的列表因此共用同一套外观。
 
 ## 10. 编辑器抽象
 

@@ -125,14 +125,6 @@ struct MenuBarInstancesSectionView: View {
                 ForEach(listModel.instances) { instance in
                     instanceRow(instance)
                         .tag(instance.id)
-                        .listRowInsets(
-                            EdgeInsets(
-                                top: 0,
-                                leading: SettingsMetrics.listRowInsetH,
-                                bottom: 0,
-                                trailing: SettingsMetrics.listRowInsetH
-                            )
-                        )
                 }
                 .onMove { offsets, destination in
                     guard let source = offsets.first else { return }

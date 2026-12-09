@@ -7,10 +7,6 @@ enum SettingsMetrics {
     static let cardCorner: CGFloat = 10
     static let rowPaddingH: CGFloat = 14
     static let rowPaddingV: CGFloat = 10
-    /// Side inset shared by the two instance lists (App Icon and Menu Bar
-    /// Layout). Keeping one value stops the rows from drifting apart now that
-    /// one list is a system `List` and the other a custom scroll view.
-    static let listRowInsetH: CGFloat = 8
     /// Vertical padding inside one list row, shared for the same reason.
     static let listRowPaddingV: CGFloat = 5
 

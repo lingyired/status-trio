@@ -386,10 +386,8 @@ final class IconInstancesSectionViewTests: XCTestCase {
             localization: localization,
             pendingRingID: nil
         )
-        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.main"))
-        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.main.thumbnail"))
-        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.main.menu"))
-        XCTAssertFalse(page.rowAnchors.contains { $0.hasPrefix("appIcon.row.instance.") })
+        // The system `List` materialises its rows lazily, so the page-level
+        // test covers the chrome and the model covers the rows themselves.
         XCTAssertTrue(page.rowAnchors.contains("appIcon.emptyState"))
         XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.preview"),
@@ -456,7 +454,6 @@ final class IconInstancesSectionViewTests: XCTestCase {
 
         let page = renderPage(store: store, localization: localization, pendingRingID: ring.id)
         XCTAssertEqual(page.segmentLabels, ["Arc", "Middle Icon", "Bottom", "Interaction"])
-        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.instance.\(ring.id.uuidString)"))
         XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
             "the deep link selects the ring's editor row"
@@ -593,12 +590,8 @@ final class IconInstancesSectionViewTests: XCTestCase {
 
         XCTAssertTrue(page.rowAnchors.contains("menubar.interaction.group"))
         XCTAssertTrue(
-            page.rowAnchors.contains("appIcon.row.instance.\(ring.id.uuidString)"),
-            "the list keeps the ring selected while the segment changes"
-        )
-        XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
-            "the editor still edits the same ring instance"
+            "the editor still edits the same ring instance after the segment change"
         )
     }
 
@@ -1263,6 +1256,27 @@ final class IconInstancesSectionViewTests: XCTestCase {
         return RenderedPage(hostingView: hostingView)
     }
 
+
+    private func renderRow(
+        _ row: IconInstanceRow,
+        store: SettingsStore,
+        localization: Localization
+    ) -> RenderedPage {
+        let view = IconInstanceListRow(
+            row: row,
+            store: store,
+            localization: localization,
+            isEnabled: row.isMain ? nil : .constant(true)
+        ) {
+            Image(systemName: "ellipsis.circle")
+        }
+        .environmentObject(localization)
+        let hosting = NSHostingView(rootView: AnyView(view))
+        hosting.frame = NSRect(x: 0, y: 0, width: 300, height: 60)
+        hosting.layoutSubtreeIfNeeded()
+        return RenderedPage(hostingView: hosting)
+    }
+
     private func renderPage(
         store: SettingsStore,
         localization: Localization,
@@ -1351,16 +1365,19 @@ final class IconInstancesSectionViewTests: XCTestCase {
         let store = makeStore(suite.defaults)
         store.updateMenuBarInstance(ringInstance(name: "First", store: store))
 
-        let page = renderPage(store: store, localization: localization, pendingRingID: nil)
+        // Rendered directly: a `List` does not build its rows in a headless pass.
+        let mainRow = renderRow(.main, store: store, localization: localization)
         XCTAssertTrue(
-            page.rowAnchors.contains("appIcon.row.main.thumbnail"),
+            mainRow.rowAnchors.contains("appIcon.row.main.thumbnail"),
             "the main row renders its own icon, not a blank plate"
         )
+
+        let ring = store.menuBarInstances.instances[0]
+        let ringRow = renderRow(.instance(ring), store: store, localization: localization)
         XCTAssertTrue(
-            page.rowAnchors.contains("appIcon.row.main.menu"),
-            "the main row keeps a menu (copy as new instance)"
+            ringRow.rowAnchors.contains("appIcon.row.instance.\(ring.id.uuidString).thumbnail"),
+            "instance rows keep their own rendered thumbnail"
         )
-        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.instance.menu"))
     }
 
 }
