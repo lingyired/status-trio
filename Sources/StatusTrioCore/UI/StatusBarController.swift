@@ -699,7 +699,7 @@ final class StatusBarController: NSObject {
     /// Resolve which custom quick action is possible right now. Each flag comes
     /// from the owning subsystem; the router falls back to the context menu for
     /// anything unavailable so the right-click never silently does nothing.
-    private var quickActionAvailability: MenuBarQuickActionAvailability {
+    var quickActionAvailability: MenuBarQuickActionAvailability {
         MenuBarQuickActionAvailability(
             lowPowerMode: settings.controlsLowPowerMode && PrivilegedHelperManager.shared.isReady,
             chargeToFullNow: chargeToFullNow?.isSettingAvailable ?? false,
@@ -715,14 +715,28 @@ final class StatusBarController: NSObject {
             for: settings.menuBarRightClickAction,
             availability: quickActionAvailability
         )
+        if !performRightClickOutcome(outcome) {
+            showMenu()
+        }
+    }
+
+    /// Runs one resolved right-click outcome.
+    ///
+    /// Returns `false` when the caller should show its own context menu: either
+    /// the outcome is `.showContextMenu`, or the chosen quick action cannot run
+    /// right now (charge-to-full on an unsupported Mac), which must never be a
+    /// silent no-op. Custom menu-bar instances share this path so both surfaces
+    /// behave the same.
+    @discardableResult
+    func performRightClickOutcome(_ outcome: MenuBarRightClickOutcome) -> Bool {
         switch outcome {
         case .showContextMenu:
-            showMenu()
+            return false
         case .toggleLowPowerMode:
             store.lowPowerMode.setLowPowerMode(!store.lowPowerMode.isLowPowerMode)
         case .toggleChargeToFullNow:
-            if chargeToFullNow?.performQuickToggle(battery: store.snapshot.battery) != true {
-                showMenu()
+            guard chargeToFullNow?.performQuickToggle(battery: store.snapshot.battery) == true else {
+                return false
             }
         case .toggleMute:
             store.toggleMute()
@@ -739,6 +753,7 @@ final class StatusBarController: NSObject {
         case .openSoundSettings:
             handleOpenSoundSettings()
         }
+        return true
     }
 
     private func configurePopover() {

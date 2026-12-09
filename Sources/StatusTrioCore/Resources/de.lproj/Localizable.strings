@@ -1854,3 +1854,5 @@
 "settings.appIcon.dockOnlyInstancesHint" = "Das Hauptsymbol ist nur im Dock sichtbar. Die %d Menüleisten-Instanzen bleiben sichtbar und sind von dieser Einstellung unabhängig.";
 "settings.appIconPlacement.dockOnly" = "Nur Dock";
 "settings.appIcon.dockOnlyHiddenHint" = "Die Menüleiste wird ebenfalls ausgeblendet: Hauptsymbol und %d Instanzen behalten ihre Einstellungen, zeigen aber keine Statusobjekte.";
+"menubar.editor.rightClick" = "Rechtsklick";
+"menubar.editor.rightClick.description" = "Was ein Rechtsklick auf diese Instanz ausführt.";

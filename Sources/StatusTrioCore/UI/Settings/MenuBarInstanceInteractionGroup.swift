@@ -8,10 +8,10 @@ import SwiftUI
 /// comes from its rendered image, so its editor hides those two rows and keeps
 /// only the activation row.
 ///
-/// Known limitation, pre-existing and not introduced by the ring editor: this
-/// group only edits the click action. The runtime resolves hover from
-/// `clickAction` (it never reads `hoverAction`), and `rightClick` is not read
-/// by the runtime either, so there are no hover/right-click rows to show.
+/// Known limitation: hover still resolves from `clickAction` (the runtime never
+/// reads `hoverAction`), so there is no hover row. The right-click row is real:
+/// the runtime resolves it per instance and falls back to the instance menu
+/// when the chosen action cannot run.
 struct MenuBarInstanceInteractionGroup: View {
     let instance: MenuBarInstance
     let localization: Localization
@@ -37,6 +37,8 @@ struct MenuBarInstanceInteractionGroup: View {
                 SettingsDivider()
             }
             activationRow
+            SettingsDivider()
+            rightClickRow
         }
         .settingsRowAnchor("menubar.interaction.group")
     }
@@ -98,6 +100,44 @@ struct MenuBarInstanceInteractionGroup: View {
             }
         }
         .settingsRowAnchor("menubar.interaction.click")
+    }
+
+    private var rightClickRow: some View {
+        SettingsRow(
+            "cursorarrow.click.2",
+            tint: .purple,
+            title: L(.menuBarEditorRightClick),
+            subtitle: L(.menuBarEditorRightClickDescription)
+        ) {
+            Menu(rightClickLabel(instance.rightClick)) {
+                Button(L(.menuBarEditorSameAsMain)) {
+                    setRightClick(.sameAsMainIcon)
+                }
+                Divider()
+                ForEach(MenuBarRightClickAction.allCases) { action in
+                    Button(localization.string(action.titleKey)) {
+                        setRightClick(.quickAction(action.rawValue))
+                    }
+                }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+        }
+        .settingsRowAnchor("menubar.interaction.rightClick")
+    }
+
+    private func setRightClick(_ value: InstanceRightClick) {
+        onChange(MenuBarInstanceInteractionEdits.rightClick(value, in: instance))
+    }
+
+    private func rightClickLabel(_ value: InstanceRightClick) -> String {
+        switch value {
+        case .sameAsMainIcon:
+            return L(.menuBarEditorSameAsMain)
+        case .quickAction(let raw):
+            let action = MenuBarRightClickAction(rawValue: raw) ?? .contextMenu
+            return localization.string(action.titleKey)
+        }
     }
 
     private func spacingSliderRow(
@@ -214,6 +254,12 @@ enum MenuBarInstanceInteractionEdits {
     static func click(_ action: InstanceActivation, in instance: MenuBarInstance) -> MenuBarInstance {
         var updated = instance
         updated.clickAction = action
+        return updated
+    }
+
+    static func rightClick(_ value: InstanceRightClick, in instance: MenuBarInstance) -> MenuBarInstance {
+        var updated = instance
+        updated.rightClick = value
         return updated
     }
 

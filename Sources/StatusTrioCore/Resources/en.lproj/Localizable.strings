@@ -1853,3 +1853,5 @@
 "settings.appIcon.dockOnlyInstancesHint" = "The main icon is Dock-only. %d menu bar instances stay visible; they are independent of this setting.";
 "settings.appIconPlacement.dockOnly" = "Dock Only";
 "settings.appIcon.dockOnlyHiddenHint" = "The menu bar is hidden too: the main icon and your %d instances keep their settings but draw no status items.";
+"menubar.editor.rightClick" = "Right Click";
+"menubar.editor.rightClick.description" = "What a right-click on this instance does.";

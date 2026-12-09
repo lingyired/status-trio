@@ -1854,3 +1854,5 @@
 "settings.appIcon.dockOnlyInstancesHint" = "メインアイコンは Dock のみに表示されます。メニューバーに設定した %d 個のインスタンスはこの設定に関係なく表示されます。";
 "settings.appIconPlacement.dockOnly" = "Dock のみ";
 "settings.appIcon.dockOnlyHiddenHint" = "メニューバーも非表示になります。メインアイコンと %d 個のインスタンスは設定を保持しますが、ステータス項目は表示されません。";
+"menubar.editor.rightClick" = "右クリック";
+"menubar.editor.rightClick.description" = "このインスタンスを右クリックしたときの動作。";

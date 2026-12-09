@@ -1131,6 +1131,22 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     private func showRightClickMenu(instance: MenuBarInstance, button: NSStatusBarButton) {
+        // The instance's own right-click choice: a concrete quick action or the
+        // main icon's current setting. Anything that cannot run right now (or
+        // that asks for a menu) falls through to the context menu below, so a
+        // right-click never silently does nothing.
+        let action = MenuBarInstanceRightClickResolver.action(
+            for: instance.rightClick,
+            mainAction: settings.menuBarRightClickAction
+        )
+        let outcome = MenuBarRightClickRouter.outcome(
+            for: action,
+            availability: statusBarController.quickActionAvailability
+        )
+        if outcome != .showContextMenu, statusBarController.performRightClickOutcome(outcome) {
+            return
+        }
+
         let menu = NSMenu()
 
         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,

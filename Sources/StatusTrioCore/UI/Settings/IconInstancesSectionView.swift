@@ -93,6 +93,9 @@ struct IconInstancesSectionView: View {
     @State private var instancePendingDeletion: IconInstanceRowID?
     @State private var renamingRowID: IconInstanceRowID?
     @State private var renameText = ""
+    /// The inline name editor in the header; committed on submit so a rename
+    /// does not write the store on every keystroke.
+    @State private var editorName = ""
 
     init(
         store: SettingsStore,
@@ -523,10 +526,31 @@ struct IconInstancesSectionView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(selectedName)
+                if let instance = listModel.selectedInstance {
+                    // Renaming lives here as well as in the row menu: the
+                    // header is where the name is read, so editing it in place
+                    // is the shortest path.
+                    TextField(
+                        L(.menuBarEditorName),
+                        text: Binding(
+                            get: { editorName },
+                            set: { editorName = $0 }
+                        )
+                    )
+                    .textFieldStyle(.plain)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
+                    .onSubmit {
+                        listModel.rename(.instance(instance.id), to: editorName)
+                    }
                     .settingsRowAnchor(editorAnchorID)
+                    .settingsRowAnchor("appIcon.editor.nameField")
+                } else {
+                    Text(selectedName)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                        .settingsRowAnchor(editorAnchorID)
+                }
 
                 Picker("", selection: $segment) {
                     ForEach(availableSegments) { item in
@@ -675,6 +699,7 @@ struct IconInstancesSectionView: View {
     /// fresh box per selection is what keeps an edit from leaking into the
     /// previously edited instance.
     private func rebuildEditorForSelection() {
+        editorName = selectedName
         normalizeSegment()
         if let instance = listModel.selectedInstance {
             instanceEditor = IconInstancesEditorContextFactory.instance(instance, store: store)
@@ -695,9 +720,11 @@ struct IconInstancesSectionView: View {
         }
         if let context = instanceEditor?.context as? InstanceIconEditorContext,
            context.fields == fields {
+            editorName = selectedName
             return
         }
         instanceEditor = IconInstancesEditorContextFactory.instance(instance, store: store)
+        editorName = selectedName
         normalizeSegment()
     }
 

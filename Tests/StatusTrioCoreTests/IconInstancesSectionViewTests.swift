@@ -389,6 +389,10 @@ final class IconInstancesSectionViewTests: XCTestCase {
         // The system `List` materialises its rows lazily, so the page-level
         // test covers the chrome and the model covers the rows themselves.
         XCTAssertTrue(page.rowAnchors.contains("appIcon.emptyState"))
+        XCTAssertFalse(
+            page.rowAnchors.contains("appIcon.editor.nameField"),
+            "the main icon has a fixed name"
+        )
         XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.preview"),
             "the live preview belongs to the editor column, like the Menu Bar Layout page"
@@ -460,6 +464,10 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
             "the deep link selects the ring's editor row"
+        )
+        XCTAssertTrue(
+            page.rowAnchors.contains("appIcon.editor.nameField"),
+            "the editor header lets the instance be renamed in place"
         )
         XCTAssertTrue(page.rowAnchors.contains("appIcon.sharedAppearanceHint"))
         XCTAssertTrue(
@@ -598,6 +606,10 @@ final class IconInstancesSectionViewTests: XCTestCase {
         page.hostingView.layoutSubtreeIfNeeded()
 
         XCTAssertTrue(page.rowAnchors.contains("menubar.interaction.group"))
+        XCTAssertTrue(
+            page.rowAnchors.contains("menubar.interaction.rightClick"),
+            "every instance can choose what a right-click does"
+        )
         XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
             "the editor still edits the same ring instance after the segment change"

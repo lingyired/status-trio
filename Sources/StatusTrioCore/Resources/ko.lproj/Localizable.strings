@@ -1854,3 +1854,5 @@
 "settings.appIcon.dockOnlyInstancesHint" = "메인 아이콘은 Dock에만 표시됩니다. 메뉴 막대에 설정한 %d개의 인스턴스는 이 설정과 관계없이 계속 표시됩니다.";
 "settings.appIconPlacement.dockOnly" = "Dock만";
 "settings.appIcon.dockOnlyHiddenHint" = "메뉴 막대도 숨겨집니다. 메인 아이콘과 %d개의 인스턴스는 설정을 유지하지만 상태 항목을 표시하지 않습니다.";
+"menubar.editor.rightClick" = "오른쪽 클릭";
+"menubar.editor.rightClick.description" = "이 인스턴스를 오른쪽 클릭할 때 실행할 동작.";

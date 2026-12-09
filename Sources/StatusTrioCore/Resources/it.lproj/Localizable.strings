@@ -1854,3 +1854,5 @@
 "settings.appIcon.dockOnlyInstancesHint" = "L’icona principale è solo nel Dock. Le %d istanze della barra dei menu restano visibili e non dipendono da questa impostazione.";
 "settings.appIconPlacement.dockOnly" = "Solo Dock";
 "settings.appIcon.dockOnlyHiddenHint" = "Anche la barra dei menu viene nascosta: l’icona principale e le %d istanze mantengono le impostazioni ma non mostrano elementi.";
+"menubar.editor.rightClick" = "Clic destro";
+"menubar.editor.rightClick.description" = "Cosa esegue un clic destro su questa istanza.";

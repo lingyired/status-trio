@@ -452,6 +452,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarEditorSpacing = "menubar.editor.spacing"
     case menuBarEditorInnerPadding = "menubar.editor.innerPadding"
     case menuBarEditorOuterMargin = "menubar.editor.outerMargin"
+    case menuBarEditorRightClick = "menubar.editor.rightClick"
+    case menuBarEditorRightClickDescription = "menubar.editor.rightClick.description"
     case menuBarEditorClick = "menubar.editor.click"
     case menuBarEditorHover = "menubar.editor.hover"
     case menuBarEditorNone = "menubar.editor.none"

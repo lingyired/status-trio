@@ -1854,3 +1854,5 @@
 "settings.appIcon.dockOnlyInstancesHint" = "主圖示只在程式塢顯示；你在選單列設定的 %d 個實例仍會顯示，它們不受此設定影響。";
 "settings.appIconPlacement.dockOnly" = "僅程式塢";
 "settings.appIcon.dockOnlyHiddenHint" = "選單列也一起隱藏：主圖示和你設定的 %d 個實例仍保留設定，但不再顯示。";
+"menubar.editor.rightClick" = "右鍵點擊";
+"menubar.editor.rightClick.description" = "右鍵這個實例時執行的操作。";
