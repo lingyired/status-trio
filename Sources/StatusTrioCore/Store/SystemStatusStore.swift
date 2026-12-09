@@ -1922,6 +1922,10 @@ final class SystemStatusStore: ObservableObject {
         readinessOverride: Bool? = nil
     ) {
         guard let settings = boundLowPowerSettings else { return }
+        // The snapshot before `start()` is the 100% placeholder. It must not
+        // consume the high-battery cycle: a launch at 70% with Low Power Mode
+        // on has to turn the mode off once the first real reading arrives.
+        guard hasStarted else { return }
         // @Published emits in willSet, so subscribers pass the incoming value
         // instead of reading the property's previous value during delivery.
         let isEnabled = (automationOverride ?? settings.autoDisablesLowPowerModeAtThreshold)

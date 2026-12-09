@@ -562,8 +562,8 @@ final class LowPowerAutoDisableWiringTests: XCTestCase {
 
         store.bindLowPowerModeSettings(settings)
         store.start()
-        // The store's pre-read placeholder counts as a high reading, so start
-        // from a real low cycle boundary before climbing to the threshold.
+        // Start from a real low cycle boundary before climbing to the
+        // threshold, so the write belongs to the climb rather than to launch.
         battery.send(batteryStatus(percent: 40, connectedToPower: false, isLowPowerMode: true))
         await settle()
         battery.send(batteryStatus(percent: 60, connectedToPower: true, isLowPowerMode: true))
@@ -729,6 +729,29 @@ final class LowPowerAutoDisableWiringTests: XCTestCase {
         await settle()
         battery.send(batteryStatus(percent: 60, connectedToPower: true, isLowPowerMode: true))
         await waitUntil { client.setCallCount == 2 }
+        XCTAssertEqual(client.lastSetValue, false)
+    }
+
+    /// The pre-`start()` snapshot is a 100% placeholder. It must not swallow
+    /// the first real high reading, otherwise the automation stays silent
+    /// after every launch until the battery dips below the threshold once.
+    func testPlaceholderSnapshotDoesNotConsumeTheFirstLiveCycle() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        settings.lowPowerAutoDisableThreshold = 50
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        await settle()
+        XCTAssertEqual(client.setCallCount, 0)
+
+        store.start()
+        defer { store.stop() }
+        battery.send(batteryStatus(percent: 70, connectedToPower: true, isLowPowerMode: true))
+        await waitUntil { client.setCallCount == 1 }
         XCTAssertEqual(client.lastSetValue, false)
     }
 
