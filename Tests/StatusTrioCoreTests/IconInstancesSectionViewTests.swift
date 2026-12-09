@@ -390,7 +390,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
         // test covers the chrome and the model covers the rows themselves.
         XCTAssertTrue(page.rowAnchors.contains("appIcon.emptyState"))
         XCTAssertFalse(
-            page.rowAnchors.contains("appIcon.editor.nameField"),
+            page.rowAnchors.contains("appIcon.editor.nameRow"),
             "the main icon has a fixed name"
         )
         XCTAssertTrue(
@@ -466,8 +466,8 @@ final class IconInstancesSectionViewTests: XCTestCase {
             "the deep link selects the ring's editor row"
         )
         XCTAssertTrue(
-            page.rowAnchors.contains("appIcon.editor.nameField"),
-            "the editor header lets the instance be renamed in place"
+            page.rowAnchors.contains("appIcon.editor.nameRow"),
+            "the instance editor owns a name row"
         )
         XCTAssertTrue(page.rowAnchors.contains("appIcon.sharedAppearanceHint"))
         XCTAssertTrue(

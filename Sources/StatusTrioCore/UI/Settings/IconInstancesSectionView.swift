@@ -96,6 +96,10 @@ struct IconInstancesSectionView: View {
     /// The inline name editor in the header; committed on submit so a rename
     /// does not write the store on every keystroke.
     @State private var editorName = ""
+    /// The instance the name field currently edits. Captured so a blur that
+    /// arrives after the selection moved cannot rename the newly selected row.
+    @State private var editorNameInstanceID: UUID?
+    @FocusState private var isNameFieldFocused: Bool
 
     init(
         store: SettingsStore,
@@ -500,7 +504,8 @@ struct IconInstancesSectionView: View {
         Binding(
             get: { listModel.selection },
             set: { newValue in
-                if let newValue {
+                if let newValue, newValue != listModel.selection {
+                    commitEditorName()
                     listModel.selection = newValue
                 }
             }
@@ -516,7 +521,10 @@ struct IconInstancesSectionView: View {
                 isDarkBackground: $previewIsDark,
                 previewRingInstances: previewRingInstances,
                 selectedPreviewIconID: selectedPreviewIconID,
-                onSelectPreviewIcon: { listModel.selectPreviewIcon(id: $0) }
+                onSelectPreviewIcon: { id in
+                    commitEditorName()
+                    listModel.selectPreviewIcon(id: id)
+                }
             )
             .padding(.horizontal, SettingsMetrics.pageMargin)
             .padding(.top, SettingsMetrics.pageTopMargin)
@@ -526,31 +534,10 @@ struct IconInstancesSectionView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
-                if let instance = listModel.selectedInstance {
-                    // Renaming lives here as well as in the row menu: the
-                    // header is where the name is read, so editing it in place
-                    // is the shortest path.
-                    TextField(
-                        L(.menuBarEditorName),
-                        text: Binding(
-                            get: { editorName },
-                            set: { editorName = $0 }
-                        )
-                    )
-                    .textFieldStyle(.plain)
+                Text(selectedName)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
-                    .onSubmit {
-                        listModel.rename(.instance(instance.id), to: editorName)
-                    }
                     .settingsRowAnchor(editorAnchorID)
-                    .settingsRowAnchor("appIcon.editor.nameField")
-                } else {
-                    Text(selectedName)
-                        .font(.system(size: 13, weight: .semibold))
-                        .lineLimit(1)
-                        .settingsRowAnchor(editorAnchorID)
-                }
 
                 Picker("", selection: $segment) {
                     ForEach(availableSegments) { item in
@@ -626,8 +613,42 @@ struct IconInstancesSectionView: View {
         if selectedIsMain {
             editor(for: mainEditor)
         } else if let instanceEditor {
+            instanceNameGroup
             editor(for: instanceEditor)
         }
+    }
+
+    /// The instance's name, as its own card at the top of the editor — the same
+    /// row the Menu Bar Layout editor uses (tag tile, label, rounded field).
+    private var instanceNameGroup: some View {
+        SettingsGroup {
+            SettingsRow("tag", tint: .blue, title: L(.menuBarEditorName)) {
+                TextField(
+                    L(.menuBarEditorUntitled),
+                    text: Binding(
+                        get: { editorName },
+                        set: { editorName = $0 }
+                    )
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 100, maxWidth: 180)
+                .focused($isNameFieldFocused)
+                .onSubmit { commitEditorName() }
+                .accessibilityLabel(L(.menuBarEditorName))
+            }
+            .settingsRowAnchor("appIcon.editor.nameRow")
+        }
+        .onChange(of: isNameFieldFocused) { focused in
+            // Commit on blur too, so a typed name is not lost by clicking away.
+            if !focused { commitEditorName() }
+        }
+    }
+
+    private func commitEditorName() {
+        guard let id = editorNameInstanceID else { return }
+        listModel.rename(.instance(id), to: editorName)
+        editorName = selectedName
+        editorNameInstanceID = listModel.selectedInstance?.id
     }
 
     @ViewBuilder
@@ -700,6 +721,7 @@ struct IconInstancesSectionView: View {
     /// previously edited instance.
     private func rebuildEditorForSelection() {
         editorName = selectedName
+        editorNameInstanceID = listModel.selectedInstance?.id
         normalizeSegment()
         if let instance = listModel.selectedInstance {
             instanceEditor = IconInstancesEditorContextFactory.instance(instance, store: store)
@@ -720,11 +742,15 @@ struct IconInstancesSectionView: View {
         }
         if let context = instanceEditor?.context as? InstanceIconEditorContext,
            context.fields == fields {
-            editorName = selectedName
+            if !isNameFieldFocused {
+                editorName = selectedName
+                editorNameInstanceID = listModel.selectedInstance?.id
+            }
             return
         }
         instanceEditor = IconInstancesEditorContextFactory.instance(instance, store: store)
         editorName = selectedName
+        editorNameInstanceID = listModel.selectedInstance?.id
         normalizeSegment()
     }
 
