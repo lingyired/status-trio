@@ -194,9 +194,10 @@ struct HardwareMonitorPresentationTests {
         // group footnote adds one more (93 → 94); the speed-unit group
         // title, picker, description and three option keys add six more; the
         // temperature-unit group title, picker, description and two option
-        // keys add five more, for a shipped total of 106. Bump this floor
-        // whenever a new key ships.
-        #expect(keys.count == 106)
+        // keys add five more, for a shipped total of 106. The hottest-CPU/GPU
+        // labels add two more (106 -> 108). Bump this floor whenever a new key
+        // ships.
+        #expect(keys.count == 108)
         for language in AppLanguage.allCases {
             let bundle = try #require(Localization.resourceBundle(for: language))
             for key in keys {
