@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "Descarga (sin alimentación)";
 "battery.lowPowerMode.autoEnable" = "Activar automáticamente el modo de bajo consumo";
 "battery.lowPowerMode.autoEnableDescription" = "Al desconectar la alimentación, el modo de bajo consumo se activa automáticamente cuando la batería baja del umbral de batería baja. Una vez por ciclo de batería baja.";
+"battery.lowPowerMode.autoDisable" = "Desactivar automáticamente el modo de bajo consumo";
+"battery.lowPowerMode.autoDisableDescription" = "El modo de bajo consumo se desactiva automáticamente cuando la batería alcanza el umbral de desactivación. Cargar hasta ese nivel cuenta; conectar la alimentación por sí solo no.";
 "settings.battery.autoLowPowerThreshold" = "Umbral de activación";
 "settings.battery.autoLowPowerThresholdDescription" = "El modo de bajo consumo se activa con batería cuando la batería baja a este nivel.";
+"settings.battery.autoLowPowerDisableThreshold" = "Umbral de desactivación";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "El modo de bajo consumo se desactiva cuando la batería alcanza este nivel. Es independiente del umbral de activación automática.";
 "battery.highPowerMode.toggle" = "Modo de alto consumo";
 "battery.details.highPower.unsupported" = "No compatible";
 "battery.highPowerMode.toggleDescription" = "Hace girar los ventiladores más rápido para lograr un rendimiento sostenido mayor, a costa de más ruido.";

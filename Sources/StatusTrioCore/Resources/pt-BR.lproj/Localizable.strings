@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "Descarregando (sem energia)";
 "battery.lowPowerMode.autoEnable" = "Ativar Modo de Baixo Consumo automaticamente";
 "battery.lowPowerMode.autoEnableDescription" = "Ao desconectar a energia, o Modo de Baixo Consumo é ativado automaticamente quando a bateria fica abaixo do limite de bateria fraca. Uma vez por ciclo de bateria fraca.";
+"battery.lowPowerMode.autoDisable" = "Desativar automaticamente o Modo de Baixo Consumo";
+"battery.lowPowerMode.autoDisableDescription" = "O Modo de Baixo Consumo é desativado automaticamente quando a bateria atinge o limite de desativação. Carregar até esse nível conta; apenas conectar a energia não.";
 "settings.battery.autoLowPowerThreshold" = "Limite de ativação";
 "settings.battery.autoLowPowerThresholdDescription" = "O modo de baixo consumo é ativado na bateria quando a bateria chega a este nível.";
+"settings.battery.autoLowPowerDisableThreshold" = "Limite de desativação";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "O modo de baixo consumo é desativado quando a bateria chega a este nível. Independente do limite de ativação automática.";
 "battery.highPowerMode.toggle" = "Modo de Alto Desempenho";
 "battery.details.highPower.unsupported" = "Não compatível";
 "battery.highPowerMode.toggleDescription" = "Aumenta a rotação das ventoinhas para obter desempenho sustentado maior, com mais ruído.";

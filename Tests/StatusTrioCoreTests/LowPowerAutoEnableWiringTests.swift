@@ -546,6 +546,288 @@ final class LowPowerAutoEnableWiringTests: XCTestCase {
     }
 }
 
+/// #423 end-to-end wiring: the store turns Low Power Mode off once the battery
+/// reaches the auto-disable threshold, and only once per high-battery cycle.
+/// The switch, threshold, and helper readiness are independent of #246.
+@MainActor
+final class LowPowerAutoDisableWiringTests: XCTestCase {
+    func testHighBatteryTurnsLowPowerModeOffOnce() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        settings.lowPowerAutoDisableThreshold = 50
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        store.start()
+        // Start from a real low cycle boundary before climbing to the
+        // threshold, so the write belongs to the climb rather than to launch.
+        battery.send(batteryStatus(percent: 40, connectedToPower: false, isLowPowerMode: true))
+        await settle()
+        battery.send(batteryStatus(percent: 60, connectedToPower: true, isLowPowerMode: true))
+
+        await waitUntil { client.setCallCount == 1 }
+        XCTAssertEqual(client.lastSetValue, false)
+
+        // A second high snapshot in the same cycle must not write again.
+        battery.send(batteryStatus(percent: 62, connectedToPower: true, isLowPowerMode: false))
+        await settle()
+        XCTAssertEqual(client.setCallCount, 1)
+
+        store.stop()
+    }
+
+    func testBatteryBelowTheThresholdLeavesLowPowerModeAlone() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        settings.lowPowerAutoDisableThreshold = 50
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        store.start()
+        battery.send(batteryStatus(percent: 49, connectedToPower: false, isLowPowerMode: true))
+        await settle()
+        XCTAssertEqual(client.setCallCount, 0)
+
+        store.stop()
+    }
+
+    func testSwitchedOffAutomationKeepsTheACPowerBehaviour() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = false
+        settings.lowPowerAutoDisableThreshold = 50
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        store.start()
+        battery.send(batteryStatus(percent: 95, connectedToPower: true, isLowPowerMode: true))
+        await settle()
+        XCTAssertEqual(client.setCallCount, 0)
+
+        store.stop()
+    }
+
+    func testUnreadyHelperWaitsForReadinessBeforeTheOneWrite() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        settings.lowPowerAutoDisableThreshold = 50
+        let readiness = FakeHelperReadiness(isReady: false)
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client, readiness: readiness)
+
+        store.bindLowPowerModeSettings(settings)
+        store.start()
+        defer { store.stop() }
+        battery.send(batteryStatus(percent: 70, connectedToPower: true, isLowPowerMode: true))
+        await settle()
+        XCTAssertEqual(client.setCallCount, 0)
+
+        // Becoming ready finishes the cycle that was left unconsumed.
+        readiness.isReady = true
+        await waitUntil { client.setCallCount == 1 }
+        XCTAssertEqual(client.lastSetValue, false)
+    }
+
+    func testUnreadableBatteryDoesNothing() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        settings.lowPowerAutoDisableThreshold = 50
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        store.start()
+        battery.send(
+            BatteryStatus(
+                rawPercentage: nil,
+                isPresent: false,
+                isCharging: false,
+                isLowPowerMode: true,
+                isConnectedToPower: true
+            )
+        )
+        await settle()
+        XCTAssertEqual(client.setCallCount, 0)
+
+        store.stop()
+    }
+
+    func testMovingTheThresholdReevaluatesTheCurrentSnapshot() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        settings.lowPowerAutoDisableThreshold = 90
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        store.start()
+        defer { store.stop() }
+        battery.send(batteryStatus(percent: 60, connectedToPower: true, isLowPowerMode: true))
+        await settle()
+        XCTAssertEqual(client.setCallCount, 0)
+
+        settings.lowPowerAutoDisableThreshold = 50
+        await waitUntil { client.setCallCount == 1 }
+        XCTAssertEqual(client.lastSetValue, false)
+    }
+
+    func testTurningTheAutomationOnActsOnTheCurrentSnapshot() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = false
+        settings.lowPowerAutoDisableThreshold = 50
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        store.start()
+        defer { store.stop() }
+        battery.send(batteryStatus(percent: 60, connectedToPower: true, isLowPowerMode: true))
+        await settle()
+        XCTAssertEqual(client.setCallCount, 0)
+
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        await waitUntil { client.setCallCount == 1 }
+        XCTAssertEqual(client.lastSetValue, false)
+    }
+
+    func testFallingBackBelowTheThresholdRearmsTheCycle() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        settings.lowPowerAutoDisableThreshold = 50
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        store.start()
+        defer { store.stop() }
+        battery.send(batteryStatus(percent: 40, connectedToPower: false, isLowPowerMode: true))
+        await settle()
+        battery.send(batteryStatus(percent: 60, connectedToPower: true, isLowPowerMode: true))
+        await waitUntil { client.setCallCount == 1 }
+
+        // Dropping below the threshold ends the cycle, so the next climb
+        // reaches the threshold with a fresh write available.
+        battery.send(batteryStatus(percent: 40, connectedToPower: false, isLowPowerMode: true))
+        await settle()
+        battery.send(batteryStatus(percent: 60, connectedToPower: true, isLowPowerMode: true))
+        await waitUntil { client.setCallCount == 2 }
+        XCTAssertEqual(client.lastSetValue, false)
+    }
+
+    /// The pre-`start()` snapshot is a 100% placeholder. It must not swallow
+    /// the first real high reading, otherwise the automation stays silent
+    /// after every launch until the battery dips below the threshold once.
+    func testPlaceholderSnapshotDoesNotConsumeTheFirstLiveCycle() async {
+        let battery = FakeBatterySource()
+        let settings = makeSettings()
+        settings.controlsLowPowerMode = true
+        settings.autoDisablesLowPowerModeAtThreshold = true
+        settings.lowPowerAutoDisableThreshold = 50
+        let client = RecordingLowPowerClient(reads: true)
+        let store = makeStore(battery: battery, client: client)
+
+        store.bindLowPowerModeSettings(settings)
+        await settle()
+        XCTAssertEqual(client.setCallCount, 0)
+
+        store.start()
+        defer { store.stop() }
+        battery.send(batteryStatus(percent: 70, connectedToPower: true, isLowPowerMode: true))
+        await waitUntil { client.setCallCount == 1 }
+        XCTAssertEqual(client.lastSetValue, false)
+    }
+
+    // MARK: - Helpers
+
+    private func makeSettings() -> SettingsStore {
+        let name = "StatusTrioCoreTests.LowPowerAutoDisable.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: name) else {
+            fatalError("could not create isolated user defaults suite")
+        }
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: name)
+        }
+        return SettingsStore(defaults: defaults)
+    }
+
+    private func makeStore(
+        battery: FakeBatterySource,
+        client: RecordingLowPowerClient,
+        readiness: FakeHelperReadiness = FakeHelperReadiness(isReady: true)
+    ) -> SystemStatusStore {
+        SystemStatusStore(
+            batteryMonitor: battery,
+            wifiMonitor: FakeWiFiSource(),
+            volumeMonitor: FakeVolumeSource(),
+            refreshInterval: .seconds(60),
+            lowPowerMode: LowPowerModeController(
+                client: client,
+                initialIsLowPowerMode: false
+            ),
+            highPowerMode: HighPowerModeController(
+                client: RecordingHighPowerClient(),
+                platformSupported: true
+            ),
+            helperReadiness: readiness,
+            powerModeNotifications: PowerModeNotificationMonitor(names: [])
+        )
+    }
+
+    private func batteryStatus(
+        percent: Int,
+        connectedToPower: Bool,
+        isLowPowerMode: Bool = false
+    ) -> BatteryStatus {
+        BatteryStatus(
+            rawPercentage: percent,
+            isPresent: true,
+            isCharging: false,
+            isLowPowerMode: isLowPowerMode,
+            isConnectedToPower: connectedToPower
+        )
+    }
+
+    private func waitUntil(
+        timeout: Duration = .seconds(2),
+        _ condition: @MainActor () -> Bool
+    ) async {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while !condition() {
+            if ContinuousClock.now >= deadline {
+                XCTFail("Timed out waiting for the store wiring to settle.")
+                return
+            }
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+    }
+
+    private func settle() async {
+        for _ in 0..<30 {
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+    }
+}
+
 // MARK: - Fakes
 
 @MainActor

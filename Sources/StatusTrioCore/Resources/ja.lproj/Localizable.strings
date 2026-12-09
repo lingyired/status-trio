@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "放電中（電源未接続）";
 "battery.lowPowerMode.autoEnable" = "低電力モードを自動でオン";
 "battery.lowPowerMode.autoEnableDescription" = "電源を外すと、バッテリー残量が低バッテリーしきい値を下回ったときに低電力モードが自動でオンになります。低バッテリーごとに 1 回だけです。";
+"battery.lowPowerMode.autoDisable" = "低電力モードを自動で解除";
+"battery.lowPowerMode.autoDisableDescription" = "バッテリー残量が自動解除のしきい値に達すると、低電力モードが自動でオフになります。この値まで充電された場合が対象で、電源をつないだだけでは解除されません。";
 "settings.battery.autoLowPowerThreshold" = "自動オンにするしきい値";
 "settings.battery.autoLowPowerThresholdDescription" = "バッテリー駆動時にバッテリー残量がこの値まで下がると、低電力モードがオンになります。";
+"settings.battery.autoLowPowerDisableThreshold" = "自動解除のしきい値";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "バッテリー残量がこの値に達すると低電力モードがオフになります。自動有効化のしきい値とは独立しています。";
 "battery.highPowerMode.toggle" = "高電力モード";
 "battery.details.highPower.unsupported" = "非対応";
 "battery.highPowerMode.toggleDescription" = "ファンの回転数を上げて高い持続性能を引き出します。ファンの騒音は大きくなります。";

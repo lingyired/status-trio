@@ -1235,8 +1235,12 @@
 "settings.battery.colors.highPower" = "고전력 모드";
 "battery.lowPowerMode.autoEnable" = "저전력 모드 자동 켜기";
 "battery.lowPowerMode.autoEnableDescription" = "전원을 분리하면 배터리 잔량이 저배터리 임계값 아래로 떨어질 때 저전력 모드가 자동으로 켜집니다. 저배터리마다 한 번만 실행됩니다.";
+"battery.lowPowerMode.autoDisable" = "저전력 모드 자동 해제";
+"battery.lowPowerMode.autoDisableDescription" = "배터리 잔량이 자동 해제 임계값에 도달하면 저전력 모드가 자동으로 꺼집니다. 이 값까지 충전된 경우가 대상이며, 전원을 연결하기만 해서는 해제되지 않습니다.";
 "settings.battery.autoLowPowerThreshold" = "자동 켜기 임계값";
 "settings.battery.autoLowPowerThresholdDescription" = "배터리 사용 중 배터리가 이 수준까지 떨어지면 저전력 모드가 켜집니다.";
+"settings.battery.autoLowPowerDisableThreshold" = "자동 해제 임계값";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "배터리 잔량이 이 값에 도달하면 저전력 모드가 꺼집니다. 자동 켜기 임계값과 별개입니다.";
 "battery.highPowerMode.toggle" = "고전력 모드";
 "battery.details.highPower.unsupported" = "지원 안 됨";
 "battery.highPowerMode.toggleDescription" = "팬 속도를 높여 지속 성능을 끌어올립니다. 팬 소음이 커집니다.";

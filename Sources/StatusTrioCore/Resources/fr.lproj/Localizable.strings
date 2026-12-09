@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "Décharge (sans secteur)";
 "battery.lowPowerMode.autoEnable" = "Activer automatiquement le mode économie d’énergie";
 "battery.lowPowerMode.autoEnableDescription" = "Une fois l’alimentation débranchée, le mode économie d’énergie s’active automatiquement dès que la batterie passe sous le seuil de batterie faible. Une fois par cycle de batterie faible.";
+"battery.lowPowerMode.autoDisable" = "Désactiver automatiquement le mode économie d’énergie";
+"battery.lowPowerMode.autoDisableDescription" = "Le mode économie d’énergie se désactive automatiquement dès que la batterie atteint le seuil de désactivation. La recharge jusqu’à ce niveau compte ; le simple branchement de l’alimentation ne suffit pas.";
 "settings.battery.autoLowPowerThreshold" = "Seuil d’activation";
 "settings.battery.autoLowPowerThresholdDescription" = "Le mode économie d’énergie s’active sur batterie lorsque la batterie atteint ce niveau.";
+"settings.battery.autoLowPowerDisableThreshold" = "Seuil de désactivation";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "Le mode économie d’énergie se désactive lorsque la batterie atteint ce niveau. Indépendant du seuil d’activation automatique.";
 "battery.highPowerMode.toggle" = "Mode haute puissance";
 "battery.details.highPower.unsupported" = "Non pris en charge";
 "battery.highPowerMode.toggleDescription" = "Fait tourner les ventilateurs plus vite pour des performances soutenues plus élevées, au prix d’un bruit plus important.";

@@ -300,6 +300,34 @@
         "uiAccessible" : true
       },
       "category" : "battery",
+      "constraints" : [
+        {
+          "kind" : "requires",
+          "message" : "需先设置自动退出阈值。",
+          "other" : "battery.automation.lowPowerDisableThreshold",
+          "resolution" : "reject"
+        }
+      ],
+      "description" : "电量达到退出阈值时自动关闭系统低电量模式。具有真实系统影响。",
+      "id" : "battery.automation.autoLowPowerDisable",
+      "provider" : "core",
+      "storageKey" : "autoDisablesLowPowerModeAtThreshold",
+      "title" : "自动退出低电量模式",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 自动退出低电量模式"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : true,
+        "systemSideEffect" : true,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
       "description" : "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。",
       "id" : "battery.automation.controlsLowPowerMode",
       "provider" : "core",
@@ -307,6 +335,32 @@
       "title" : "允许控制低电量模式",
       "type" : "boolean",
       "uiPath" : "设置 › 电池 › 低电量模式控制"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "defaultValue" : 50,
+      "description" : "电量达到该百分比时自动关闭低电量模式（独立于自动开启阈值）。",
+      "id" : "battery.automation.lowPowerDisableThreshold",
+      "provider" : "core",
+      "range" : {
+        "max" : 100,
+        "min" : 0
+      },
+      "storageKey" : "lowPowerAutoDisableThreshold",
+      "title" : "自动退出低电量模式阈值",
+      "type" : "number",
+      "uiPath" : "设置 › 电池 › 自动退出低电量模式阈值",
+      "unit" : "%"
     },
     {
       "accessPolicy" : {

@@ -26,7 +26,9 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.appleBattery.refreshIntervalMinutes",
         "battery.appleDevicesAndBattery.enabled",
         "battery.automation.autoLowPower",
+        "battery.automation.autoLowPowerDisable",
         "battery.automation.controlsLowPowerMode",
+        "battery.automation.lowPowerDisableThreshold",
         "battery.automation.lowPowerThreshold",
         "battery.bluetoothPowerControl.enabled",
         "battery.bottomIndicatorStyle",
@@ -315,6 +317,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.autoEnablesLowPowerMode)
         case "battery.automation.lowPowerThreshold":
             return .number(store.autoLowPowerThreshold)
+        case "battery.automation.autoLowPowerDisable":
+            return .bool(store.autoDisablesLowPowerModeAtThreshold)
+        case "battery.automation.lowPowerDisableThreshold":
+            return .number(store.lowPowerAutoDisableThreshold)
         case "battery.powerFlow.enabled":
             return .bool(store.showsBatteryPowerFlow)
         case "battery.powerInfoBar.enabled":
@@ -672,6 +678,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.autoEnablesLowPowerMode = flag }
         case "battery.automation.lowPowerThreshold":
             if let number = Self.number(value) { store.autoLowPowerThreshold = number }
+        case "battery.automation.autoLowPowerDisable":
+            if case .bool(let flag) = value { store.autoDisablesLowPowerModeAtThreshold = flag }
+        case "battery.automation.lowPowerDisableThreshold":
+            if let number = Self.number(value) { store.lowPowerAutoDisableThreshold = number }
         case "battery.powerFlow.enabled":
             if case .bool(let flag) = value { store.showsBatteryPowerFlow = flag }
         case "battery.powerInfoBar.enabled":

@@ -209,7 +209,10 @@ enum SettingsPreferenceCatalog {
                    default: SettingsStore.defaultAutoLowPowerThreshold, range: SettingsStore.autoLowPowerThresholdRange, step: 1),
             number("batteryFullThreshold", \.batteryFullThreshold,
                    default: SettingsStore.defaultBatteryFullThreshold, range: SettingsStore.batteryFullThresholdRange, step: 1),
-            boolean("autoEnablesLowPowerMode", \.autoEnablesLowPowerMode, default: false)
+            number("lowPowerAutoDisableThreshold", \.lowPowerAutoDisableThreshold,
+                   default: SettingsStore.defaultLowPowerAutoDisableThreshold, range: SettingsStore.lowPowerAutoDisableThresholdRange, step: 1),
+            boolean("autoEnablesLowPowerMode", \.autoEnablesLowPowerMode, default: false),
+            boolean("autoDisablesLowPowerModeAtThreshold", \.autoDisablesLowPowerModeAtThreshold, default: false)
         ]
     }
 

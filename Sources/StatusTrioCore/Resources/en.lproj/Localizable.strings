@@ -1235,8 +1235,12 @@
 "settings.battery.colors.discharging" = "Discharging (not on power)";
 "battery.lowPowerMode.autoEnable" = "Auto-enable Low Power Mode";
 "battery.lowPowerMode.autoEnableDescription" = "When unplugged, Low Power Mode turns on automatically once the battery drops below the low-battery threshold. Once per low-battery cycle.";
+"battery.lowPowerMode.autoDisable" = "Auto-disable Low Power Mode";
+"battery.lowPowerMode.autoDisableDescription" = "Low Power Mode turns off automatically once the battery reaches the auto-disable level. Charging to that level counts; connecting power alone does not.";
 "settings.battery.autoLowPowerThreshold" = "Auto-enable threshold";
 "settings.battery.autoLowPowerThresholdDescription" = "Low Power Mode turns on when the battery drops to this level while on battery.";
+"settings.battery.autoLowPowerDisableThreshold" = "Auto-disable threshold";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "Low Power Mode turns off when the battery reaches this level. Independent of the auto-enable threshold.";
 "battery.highPowerMode.toggle" = "High Power Mode";
 "battery.details.highPower.unsupported" = "Not supported";
 "battery.highPowerMode.toggleDescription" = "Runs the fans faster for higher sustained performance, at the cost of more fan noise.";

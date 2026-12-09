@@ -1236,8 +1236,12 @@
 "settings.battery.colors.discharging" = "التفريغ (بدون طاقة)";
 "battery.lowPowerMode.autoEnable" = "تشغيل وضع الطاقة المنخفضة تلقائيًا";
 "battery.lowPowerMode.autoEnableDescription" = "بعد فصل الطاقة، يتم تشغيل وضع الطاقة المنخفضة تلقائيًا عندما ينخفض مستوى البطارية إلى ما دون حد البطارية المنخفضة. مرة واحدة لكل دورة بطارية منخفضة.";
+"battery.lowPowerMode.autoDisable" = "إيقاف وضع الطاقة المنخفضة تلقائيًا";
+"battery.lowPowerMode.autoDisableDescription" = "يتم إيقاف وضع الطاقة المنخفضة تلقائيًا عند وصول البطارية إلى مستوى الإيقاف. يُحتسب الشحن حتى هذا المستوى، أما توصيل الطاقة وحده فلا يكفي.";
 "settings.battery.autoLowPowerThreshold" = "عتبة التفعيل التلقائي";
 "settings.battery.autoLowPowerThresholdDescription" = "يُفعّل وضع الطاقة المنخفضة عند العمل على البطارية عندما ينخفض مستوى البطارية إلى هذه القيمة.";
+"settings.battery.autoLowPowerDisableThreshold" = "عتبة الإيقاف التلقائي";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "يُوقف وضع الطاقة المنخفضة عند وصول البطارية إلى هذه القيمة. مستقل عن عتبة التفعيل التلقائي.";
 "battery.highPowerMode.toggle" = "وضع الطاقة العالية";
 "battery.details.highPower.unsupported" = "غير مدعوم";
 "battery.highPowerMode.toggleDescription" = "يزيد سرعة المراوح لتحقيق أداء مستمر أعلى، مقابل ضجيج أكبر.";
