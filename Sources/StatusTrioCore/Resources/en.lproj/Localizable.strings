@@ -1846,3 +1846,6 @@
 "settings.appIcon.segment.bottom" = "Bottom";
 "settings.appIcon.segment.interaction" = "Interaction";
 "common.save" = "Save";
+"settings.appIcon.importRing" = "Import Icon Instances…";
+"settings.appIcon.importRingEmpty" = "No importable icon instances in the selected document.";
+"settings.appIcon.exportRings" = "Export All Icon Instances…";

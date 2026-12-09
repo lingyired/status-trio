@@ -1847,3 +1847,6 @@
 "settings.appIcon.segment.bottom" = "下部";
 "settings.appIcon.segment.interaction" = "操作";
 "common.save" = "保存";
+"settings.appIcon.importRing" = "アイコンインスタンスを読み込む…";
+"settings.appIcon.importRingEmpty" = "選択した書類に読み込めるアイコンインスタンスがありません。";
+"settings.appIcon.exportRings" = "すべてのアイコンインスタンスを書き出す…";

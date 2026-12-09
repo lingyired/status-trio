@@ -1847,3 +1847,6 @@
 "settings.appIcon.segment.bottom" = "الأسفل";
 "settings.appIcon.segment.interaction" = "التفاعل";
 "common.save" = "حفظ";
+"settings.appIcon.importRing" = "استيراد نسخ الأيقونات…";
+"settings.appIcon.importRingEmpty" = "لا توجد نسخ أيقونات قابلة للاستيراد في المستند المحدد.";
+"settings.appIcon.exportRings" = "تصدير كل نسخ الأيقونات…";

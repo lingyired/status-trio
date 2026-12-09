@@ -391,6 +391,12 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertTrue(page.rowAnchors.contains("appIcon.row.main.menu"))
         XCTAssertFalse(page.rowAnchors.contains { $0.hasPrefix("appIcon.row.instance.") })
         XCTAssertTrue(page.rowAnchors.contains("appIcon.emptyState"))
+        XCTAssertTrue(
+            page.rowAnchors.contains("appIcon.editor.preview"),
+            "the live preview belongs to the editor column, like the Menu Bar Layout page"
+        )
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.importRings"))
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.exportRings"))
         XCTAssertFalse(page.rowAnchors.contains("appIcon.limitHint"))
     }
 
@@ -1286,6 +1292,58 @@ final class IconInstancesSectionViewTests: XCTestCase {
         hostingView.layoutSubtreeIfNeeded()
         return RenderedPage(hostingView: hostingView)
     }
+
+    func testExportCarriesOnlyRingInstances() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(name: "Ring", store: store)
+        store.updateMenuBarInstance(ring)
+        store.updateMenuBarInstance(lineInstance())
+
+        let list = model(store, localization)
+        XCTAssertEqual(list.ringInstancesForExport.map(\.id), [ring.id])
+
+        let data = try MenuBarInstanceTransfer.encodeAll(list.ringInstancesForExport)
+        let decoded = try MenuBarInstanceTransfer.decodeAllLenient(data).instances
+        XCTAssertEqual(decoded.count, 1)
+        XCTAssertTrue(decoded.allSatisfy { $0.content.isRing })
+    }
+
+    func testImportKeepsOnlyRingInstancesAndSelectsTheFirstOne() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let list = model(store, localization)
+
+        let incomingRing = ringInstance(name: "Imported", store: store)
+        let outgoing = list.importRingInstances([lineInstance(), incomingRing])
+
+        XCTAssertEqual(outgoing.importedIDs, [incomingRing.id])
+        XCTAssertEqual(outgoing.rejectedKindCount, 1)
+        XCTAssertEqual(list.ringInstances.map(\.id), [incomingRing.id])
+        XCTAssertEqual(list.selection, .instance(incomingRing.id))
+    }
+
+    func testImportSkipsDuplicatesAndRespectsTheSharedCeiling() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        for index in 0..<MenuBarInstancesConfiguration.maximumInstances {
+            store.updateMenuBarInstance(ringInstance(name: "Ring \(index)", store: store))
+        }
+        let existing = store.menuBarInstances.instances[0]
+        let list = model(store, localization)
+
+        let outcome = list.importRingInstances([existing, ringInstance(name: "Extra", store: store)])
+        XCTAssertTrue(outcome.importedIDs.isEmpty)
+        XCTAssertEqual(outcome.duplicateCount, 1)
+        XCTAssertEqual(outcome.overLimitCount, 1)
+    }
+
     func testMainAndInstanceRowsRenderThumbnailAndMenuAnchors() throws {
         let suite = makeSuite()
         defer { clear(suite) }

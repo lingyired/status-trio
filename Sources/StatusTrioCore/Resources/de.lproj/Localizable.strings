@@ -1847,3 +1847,6 @@
 "settings.appIcon.segment.bottom" = "Unten";
 "settings.appIcon.segment.interaction" = "Interaktion";
 "common.save" = "Speichern";
+"settings.appIcon.importRing" = "Symbol-Instanzen importieren…";
+"settings.appIcon.importRingEmpty" = "Keine importierbaren Symbol-Instanzen im ausgewählten Dokument.";
+"settings.appIcon.exportRings" = "Alle Symbol-Instanzen exportieren…";

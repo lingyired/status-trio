@@ -126,31 +126,16 @@ struct IconInstancesSectionView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            StatusIconPreviewCard(
-                store: store,
-                statusStore: statusStore,
-                inputSourceController: inputSourceController,
-                isDarkBackground: $previewIsDark,
-                previewRingInstances: previewRingInstances,
-                selectedPreviewIconID: selectedPreviewIconID,
-                onSelectPreviewIcon: { listModel.selectPreviewIcon(id: $0) }
-            )
-            .padding(.horizontal, SettingsMetrics.pageMargin)
-            .padding(.top, SettingsMetrics.pageTopMargin)
-            .padding(.bottom, SettingsMetrics.groupSpacing)
-
-            Divider()
-
-            GeometryReader { geometry in
-                // The list never disappears at the minimum window width: it
-                // gives up width first, leaving the editor a usable column.
-                HStack(spacing: 0) {
-                    listColumn
-                        .frame(width: min(252, max(200, geometry.size.width * 0.34)))
-                    Divider()
-                    editorColumn
-                }
+        GeometryReader { geometry in
+            // Same master-detail shape as the Menu Bar Layout page: the list on
+            // the left, and the live preview pinned above the editor on the
+            // right. The list never disappears at the minimum window width: it
+            // gives up width first, leaving the editor a usable column.
+            HStack(spacing: 0) {
+                listColumn
+                    .frame(width: min(252, max(200, geometry.size.width * 0.34)))
+                Divider()
+                editorColumn
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
@@ -245,7 +230,7 @@ struct IconInstancesSectionView: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
 
-                Text("\(listModel.ringInstances.count)")
+                Text("\(listModel.ringInstances.count) / \(IconInstancesListModel.limit)")
                     .font(.system(size: 10.5))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
@@ -315,6 +300,36 @@ struct IconInstancesSectionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .settingsRowAnchor("appIcon.limitHint")
             }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 4) {
+                Button {
+                    importIconInstances()
+                } label: {
+                    Label(L(.settingsAppIconImportRing), systemImage: "square.and.arrow.down")
+                        .font(.system(size: 11.5))
+                }
+                .buttonStyle(.borderless)
+                .disabled(!listModel.canAdd)
+                .settingsRowAnchor("appIcon.importRings")
+
+                Button {
+                    exportIconInstances()
+                } label: {
+                    Label(
+                        L(.settingsAppIconExportRings),
+                        systemImage: "square.and.arrow.up.on.square"
+                    )
+                    .font(.system(size: 11.5))
+                }
+                .buttonStyle(.borderless)
+                .disabled(listModel.ringInstancesForExport.isEmpty)
+                .settingsRowAnchor("appIcon.exportRings")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
         }
     }
 
@@ -398,6 +413,76 @@ struct IconInstancesSectionView: View {
         renamingRowID = id
     }
 
+    // MARK: - Import / export
+
+    private func exportIconInstances() {
+        let instances = listModel.ringInstancesForExport
+        guard !instances.isEmpty else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = "Status Trio Icon Instances.statustrio-instances.json"
+        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let data = try MenuBarInstanceTransfer.encodeAll(instances)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            presentTransferError(title: L(.menuBarEditorExportFailed), error: error)
+        }
+    }
+
+    private func importIconInstances() {
+        guard listModel.canAdd else {
+            let alert = NSAlert()
+            alert.messageText = L(.menuBarEditorImportFailed)
+            alert.informativeText = L(.menuBarEditorInstanceLimit)
+            alert.alertStyle = .warning
+            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
+            return
+        }
+
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+
+        var decoded: [MenuBarInstance] = []
+        var failures = 0
+        for url in panel.urls {
+            do {
+                let data = try Data(contentsOf: url)
+                let result = try MenuBarInstanceTransfer.decodeAllLenient(data)
+                decoded.append(contentsOf: result.instances)
+            } catch {
+                failures += 1
+            }
+        }
+
+        // The App Icon page only owns ring instances; a document that also holds
+        // text instances still imports the ring ones.
+        let outcome = listModel.importRingInstances(decoded)
+        if outcome.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = L(.menuBarEditorImportFailed)
+            alert.informativeText = failures == panel.urls.count
+                ? L(.menuBarEditorImportInvalidFiles)
+                : L(.settingsAppIconImportRingEmpty)
+            alert.alertStyle = .warning
+            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
+        }
+    }
+
+    private func presentTransferError(title: String, error: Error) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = error.localizedDescription
+        alert.alertStyle = .warning
+        alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
+    }
+
     // MARK: - Editor column
 
     private var selectedIsMain: Bool {
@@ -417,6 +502,22 @@ struct IconInstancesSectionView: View {
 
     private var editorColumn: some View {
         VStack(spacing: 0) {
+            StatusIconPreviewCard(
+                store: store,
+                statusStore: statusStore,
+                inputSourceController: inputSourceController,
+                isDarkBackground: $previewIsDark,
+                previewRingInstances: previewRingInstances,
+                selectedPreviewIconID: selectedPreviewIconID,
+                onSelectPreviewIcon: { listModel.selectPreviewIcon(id: $0) }
+            )
+            .padding(.horizontal, SettingsMetrics.pageMargin)
+            .padding(.top, SettingsMetrics.pageTopMargin)
+            .padding(.bottom, SettingsMetrics.groupSpacing)
+            .settingsRowAnchor("appIcon.editor.preview")
+
+            Divider()
+
             VStack(alignment: .leading, spacing: 8) {
                 Text(selectedName)
                     .font(.system(size: 13, weight: .semibold))

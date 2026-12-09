@@ -1847,3 +1847,6 @@
 "settings.appIcon.segment.bottom" = "Низ";
 "settings.appIcon.segment.interaction" = "Взаимодействие";
 "common.save" = "Сохранить";
+"settings.appIcon.importRing" = "Импортировать экземпляры значка…";
+"settings.appIcon.importRingEmpty" = "В выбранном документе нет экземпляров значка для импорта.";
+"settings.appIcon.exportRings" = "Экспортировать все экземпляры значка…";

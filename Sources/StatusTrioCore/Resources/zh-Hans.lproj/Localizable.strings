@@ -1847,3 +1847,6 @@
 "settings.appIcon.segment.bottom" = "底部";
 "settings.appIcon.segment.interaction" = "交互";
 "common.save" = "保存";
+"settings.appIcon.importRing" = "导入图标实例…";
+"settings.appIcon.importRingEmpty" = "所选文件中没有可导入的图标实例。";
+"settings.appIcon.exportRings" = "导出全部图标实例…";

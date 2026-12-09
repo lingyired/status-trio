@@ -1847,3 +1847,6 @@
 "settings.appIcon.segment.bottom" = "하단";
 "settings.appIcon.segment.interaction" = "상호 작용";
 "common.save" = "저장";
+"settings.appIcon.importRing" = "아이콘 인스턴스 가져오기…";
+"settings.appIcon.importRingEmpty" = "선택한 문서에 가져올 수 있는 아이콘 인스턴스가 없습니다.";
+"settings.appIcon.exportRings" = "모든 아이콘 인스턴스 내보내기…";

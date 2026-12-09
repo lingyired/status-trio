@@ -59,6 +59,57 @@ final class IconInstancesListModel: ObservableObject {
         self.localization = localization
     }
 
+    // MARK: - Import / export
+
+    /// Only ring instances travel through the App Icon page; text instances
+    /// keep their own document on the Menu Bar Layout page.
+    var ringInstancesForExport: [MenuBarInstance] {
+        store.menuBarInstances.instances.filter { $0.content.isRing }
+    }
+
+    struct ImportOutcome: Equatable {
+        var importedIDs: [UUID] = []
+        var rejectedKindCount = 0
+        var overLimitCount = 0
+        var duplicateCount = 0
+
+        var isEmpty: Bool { importedIDs.isEmpty }
+    }
+
+    /// Appends the ring instances of a decoded document.
+    ///
+    /// Text instances are rejected: this page never owns them. Duplicate ids are
+    /// skipped, the shared 20-instance ceiling still applies, and the first
+    /// accepted instance becomes the selected row so the import is visible.
+    func importRingInstances(_ decoded: [MenuBarInstance]) -> ImportOutcome {
+        var outcome = ImportOutcome()
+        var remaining = max(0, Self.limit - store.menuBarInstances.instances.count)
+        var knownIDs = Set(store.menuBarInstances.instances.map(\.id))
+
+        for instance in decoded {
+            guard instance.content.isRing else {
+                outcome.rejectedKindCount += 1
+                continue
+            }
+            guard knownIDs.insert(instance.id).inserted else {
+                outcome.duplicateCount += 1
+                continue
+            }
+            guard remaining > 0 else {
+                outcome.overLimitCount += 1
+                continue
+            }
+            store.updateMenuBarInstance(instance)
+            outcome.importedIDs.append(instance.id)
+            remaining -= 1
+        }
+
+        if let first = outcome.importedIDs.first {
+            selection = .instance(first)
+        }
+        return outcome
+    }
+
     /// Adopts a new interface language for the default "Ring N" name. The list
     /// itself re-renders through the page's observed localization; this keeps
     /// the next added instance in step with it.
