@@ -1277,6 +1277,8 @@
 "hardware.monitor.gpu" = "GPU 使用率";
 "hardware.monitor.temperature" = "CPU 温度";
 "hardware.monitor.gpuTemperature" = "GPU 温度";
+"hardware.monitor.hottestCPU" = "最高温度";
+"hardware.monitor.hottestGPU" = "最高温度";
 "hardware.monitor.fan" = "ファン";
 "hardware.monitor.collecting" = "取得中";
 "hardware.monitor.unsupported" = "非対応";
@@ -1471,7 +1473,7 @@
 "app.forceQuit.confirmAction" = "強制終了";
 "app.forceQuit.failed" = "%@ を終了できませんでした（別のユーザーまたはシステムプロセスの可能性があります）。";
 "hardware.detail.totalUsage" = "合計使用率";
-"hardware.detail.temperature" = "温度";
+"hardware.detail.temperature" = "平均温度";
 "hardware.detail.logicalCores" = "論理コア";
 "hardware.detail.efficiencyCores" = "効率コア";
 "hardware.detail.performanceCores" = "高性能コア";

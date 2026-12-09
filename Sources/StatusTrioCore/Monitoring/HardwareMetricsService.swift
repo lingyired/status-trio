@@ -482,9 +482,19 @@ final class HardwareMetricsService: ObservableObject {
 
     /// Sets which detail payload the sampler should build. Clears the other
     /// payloads immediately and stops the expensive per-page work it owned.
+    ///
+    /// Opening a page deliberately does not schedule a read: the summary keeps
+    /// sampling the primary metrics on its cadence, and the structured payload
+    /// arrives on the next scheduled tick (or immediately from the retained
+    /// cache below). A forced read here would re-read a temperature early and,
+    /// worse, query IOAccelerator twice within one frame — GPU utilisation is
+    /// measured over the interval since the previous query, so the second read
+    /// sees an almost empty interval and reports 0%.
     func setDetailDemand(_ kind: HardwareDetailKind?) {
         guard kind != detailKind else {
-            if let kind { observable.restoreDetailPayload(kind, at: now()) }
+            // Same page is already open; its live payload is the freshest one.
+            // Re-applying the retained cache here would paint a stale payload
+            // over newer samples every time the demand resolver runs.
             return
         }
         let previous = detailKind
@@ -498,13 +508,11 @@ final class HardwareMetricsService: ObservableObject {
         if let kind {
             observable.restoreDetailPayload(kind, at: now())
         }
-        if kind != nil, isRunning, !isAsleep {
-            forcedIDs.formUnion(requestedIDs)
-        }
     }
 
-    /// Forces the next tick to read every currently demanded ID (used when a
-    /// detail page opens, so its first payload is not delayed behind an interval).
+    /// Forces the next tick to read every currently demanded ID. Explicit
+    /// refresh only (diagnostics and tests); opening a detail page must not
+    /// call this — see `setDetailDemand`.
     func forceRefresh() {
         guard isRunning, !isAsleep else { return }
         forcedIDs.formUnion(requestedIDs)

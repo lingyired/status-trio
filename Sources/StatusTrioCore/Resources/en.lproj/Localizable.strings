@@ -1276,6 +1276,8 @@
 "hardware.monitor.gpu" = "GPU usage";
 "hardware.monitor.temperature" = "CPU temp.";
 "hardware.monitor.gpuTemperature" = "GPU temp.";
+"hardware.monitor.hottestCPU" = "Hottest temperature";
+"hardware.monitor.hottestGPU" = "Hottest temperature";
 "hardware.monitor.fan" = "Fan";
 "hardware.monitor.collecting" = "Collecting";
 "hardware.monitor.unsupported" = "Unsupported";
@@ -1470,7 +1472,7 @@
 "app.forceQuit.confirmAction" = "Force Quit";
 "app.forceQuit.failed" = "Couldn't quit %@ (it may belong to another user or a system process).";
 "hardware.detail.totalUsage" = "Total usage";
-"hardware.detail.temperature" = "Temperature";
+"hardware.detail.temperature" = "Average temperature";
 "hardware.detail.logicalCores" = "Logical cores";
 "hardware.detail.efficiencyCores" = "Efficiency cores";
 "hardware.detail.performanceCores" = "Performance cores";
