@@ -387,6 +387,8 @@ final class IconInstancesSectionViewTests: XCTestCase {
             pendingRingID: nil
         )
         XCTAssertTrue(page.rowAnchors.contains("appIcon.row.main"))
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.main.thumbnail"))
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.main.menu"))
         XCTAssertFalse(page.rowAnchors.contains { $0.hasPrefix("appIcon.row.instance.") })
         XCTAssertTrue(page.rowAnchors.contains("appIcon.emptyState"))
         XCTAssertFalse(page.rowAnchors.contains("appIcon.limitHint"))
@@ -1284,6 +1286,25 @@ final class IconInstancesSectionViewTests: XCTestCase {
         hostingView.layoutSubtreeIfNeeded()
         return RenderedPage(hostingView: hostingView)
     }
+    func testMainAndInstanceRowsRenderThumbnailAndMenuAnchors() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        store.updateMenuBarInstance(ringInstance(name: "First", store: store))
+
+        let page = renderPage(store: store, localization: localization, pendingRingID: nil)
+        XCTAssertTrue(
+            page.rowAnchors.contains("appIcon.row.main.thumbnail"),
+            "the main row renders its own icon, not a blank plate"
+        )
+        XCTAssertTrue(
+            page.rowAnchors.contains("appIcon.row.main.menu"),
+            "the main row keeps a menu (copy as new instance)"
+        )
+        XCTAssertTrue(page.rowAnchors.contains("appIcon.row.instance.menu"))
+    }
+
 }
 
 private extension NSSegmentedControl {
@@ -1343,4 +1364,5 @@ private final class IconInstancesVolumeMonitorStub: VolumeMonitoring {
     func refresh() {}
     func recover() {}
     func setDetailsVisible(_ visible: Bool) {}
+
 }

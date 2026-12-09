@@ -333,23 +333,33 @@ struct IconInstancesSectionView: View {
                 )
             }
         ) {
-            if row.instance != nil {
-                Menu {
+            Menu {
+                if row.instance == nil {
+                    mainIconMenu()
+                } else {
                     instanceMenu(for: row.id)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .frame(width: 18)
-                .help(L(.settingsAppIconRowMenu))
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .frame(width: 18)
+            .settingsRowAnchor(
+                row.isMain ? "appIcon.row.main.menu" : "appIcon.row.instance.menu"
+            )
+            .help(L(.settingsAppIconRowMenu))
+            .accessibilityIdentifier(
+                row.isMain ? "appIcon.row.main.menu" : "appIcon.row.instance.menu"
+            )
         }
 
-        // The main-icon row has no actions at all; attaching an empty
-        // `contextMenu` would still claim a right-click and show a blank menu.
+        // The main-icon row keeps a menu: it cannot be renamed, duplicated into
+        // another identity or deleted, but its configuration can be copied into a
+        // new ring instance. Attaching an empty `contextMenu` would claim a
+        // right-click and show a blank menu, so the menu lives on the button.
         if row.instance != nil {
             base.contextMenu {
                 instanceMenu(for: row.id)
@@ -357,6 +367,14 @@ struct IconInstancesSectionView: View {
         } else {
             base
         }
+    }
+
+    @ViewBuilder
+    private func mainIconMenu() -> some View {
+        Button(L(.menuBarEditorDuplicate)) {
+            _ = listModel.addRingInstance()
+        }
+        .disabled(!listModel.canAdd)
     }
 
     @ViewBuilder

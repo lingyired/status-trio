@@ -101,34 +101,20 @@ struct IconInstanceListRow<Actions: View>: View {
     private var thumbnail: some View {
         switch row {
         case .main:
-            IconInstanceMainRowThumbnail()
+            // The main row is the icon's own entry: render the real artwork from
+            // the same fields the editor edits, so the list never shows a blank
+            // plate where every instance row shows its icon.
+            IconInstanceRingThumbnail(
+                fields: IconLayerFields(settings: store),
+                store: store
+            )
+            .settingsRowAnchor("appIcon.row.main.thumbnail")
         case .instance(let instance):
             IconInstanceRingThumbnail(
                 fields: instance.content.ring ?? IconLayerFields(settings: store),
                 store: store
             )
         }
-    }
-}
-
-/// A quiet glyph plate for the main row.
-///
-/// The main icon itself is drawn by the live preview bar above the list; using
-/// a symbol here keeps the row from duplicating that renderer state while
-/// still marking the row as the icon's own entry.
-private struct IconInstanceMainRowThumbnail: View {
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(Color(nsColor: .textBackgroundColor).opacity(0.55))
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-            Image(systemName: "macwindow.on.rectangle")
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.secondary)
-        }
-        .frame(width: 64, height: 22)
-        .accessibilityHidden(true)
     }
 }
 
