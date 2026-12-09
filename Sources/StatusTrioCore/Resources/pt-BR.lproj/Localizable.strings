@@ -1851,3 +1851,4 @@
 "settings.appIcon.importRingEmpty" = "Nenhuma instância de ícone importável no documento selecionado.";
 "settings.appIcon.exportRings" = "Exportar todas as instâncias de ícone…";
 "settings.tab.dock" = "Dock";
+"settings.appIcon.dockOnlyInstancesHint" = "O ícone principal aparece apenas no Dock. As %d instâncias da barra de menus continuam visíveis e não dependem deste ajuste.";

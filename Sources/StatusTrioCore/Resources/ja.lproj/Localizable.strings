@@ -1851,3 +1851,4 @@
 "settings.appIcon.importRingEmpty" = "選択した書類に読み込めるアイコンインスタンスがありません。";
 "settings.appIcon.exportRings" = "すべてのアイコンインスタンスを書き出す…";
 "settings.tab.dock" = "Dock";
+"settings.appIcon.dockOnlyInstancesHint" = "メインアイコンは Dock のみに表示されます。メニューバーに設定した %d 個のインスタンスはこの設定に関係なく表示されます。";

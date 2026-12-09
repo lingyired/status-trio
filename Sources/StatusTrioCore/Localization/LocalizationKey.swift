@@ -726,6 +726,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsAppIconPlacementMenuBar = "settings.appIconPlacement.menuBar"
     case settingsAppIconPlacementDock = "settings.appIconPlacement.dock"
     case settingsAppIconPlacementBoth = "settings.appIconPlacement.both"
+    case settingsAppIconDockOnlyInstancesHint = "settings.appIcon.dockOnlyInstancesHint"
     case settingsAppIconDockExitHint = "settings.appIconPlacement.dockExitHint"
     case settingsAppIconDockGroup = "settings.appIcon.dockGroup"
     case settingsDockIconBackground = "settings.dockIconBackground"

@@ -50,7 +50,29 @@ struct DockSectionView: View {
                 )
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
+
+            // A Dock-only main icon does not empty the menu bar: instances are
+            // their own status items. Say so, so the choice does not read as a
+            // promise to clear the bar.
+            if store.appIconPlacement == .dock {
+                if visibleMenuBarInstanceCount > 0 {
+                    SettingsDivider()
+                    SettingsHintRow(
+                        text: localization.format(
+                            .settingsAppIconDockOnlyInstancesHint,
+                            visibleMenuBarInstanceCount
+                        )
+                    )
+                    .settingsRowAnchor("dock.dockOnlyInstancesHint")
+                }
+            }
         }
+    }
+
+    /// Enabled instances that still draw a status item while the main icon is
+    /// Dock-only. Both ring instances and Menu Bar Layout instances count.
+    private var visibleMenuBarInstanceCount: Int {
+        store.menuBarInstances.instances.filter { $0.isEnabled && $0.hasVisibleContent }.count
     }
 
     private var dockGroup: some View {

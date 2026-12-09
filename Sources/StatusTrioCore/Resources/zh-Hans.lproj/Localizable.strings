@@ -1851,3 +1851,4 @@
 "settings.appIcon.importRingEmpty" = "所选文件中没有可导入的图标实例。";
 "settings.appIcon.exportRings" = "导出全部图标实例…";
 "settings.tab.dock" = "程序坞";
+"settings.appIcon.dockOnlyInstancesHint" = "主图标只在程序坞显示；你在菜单栏配置的 %d 个实例仍会显示，它们不受此设置影响。";

@@ -1851,3 +1851,4 @@
 "settings.appIcon.importRingEmpty" = "لا توجد نسخ أيقونات قابلة للاستيراد في المستند المحدد.";
 "settings.appIcon.exportRings" = "تصدير كل نسخ الأيقونات…";
 "settings.tab.dock" = "Dock";
+"settings.appIcon.dockOnlyInstancesHint" = "تظهر الأيقونة الرئيسية في Dock فقط. تبقى %d من نسخ شريط القوائم ظاهرة ولا تتأثر بهذا الإعداد.";

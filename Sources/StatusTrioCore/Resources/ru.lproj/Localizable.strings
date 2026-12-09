@@ -1851,3 +1851,4 @@
 "settings.appIcon.importRingEmpty" = "В выбранном документе нет экземпляров значка для импорта.";
 "settings.appIcon.exportRings" = "Экспортировать все экземпляры значка…";
 "settings.tab.dock" = "Dock";
+"settings.appIcon.dockOnlyInstancesHint" = "Основной значок отображается только в Dock. %d экземпляров в строке меню остаются видимыми и не зависят от этой настройки.";

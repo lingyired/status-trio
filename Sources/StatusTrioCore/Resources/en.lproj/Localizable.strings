@@ -1850,3 +1850,4 @@
 "settings.appIcon.importRingEmpty" = "No importable icon instances in the selected document.";
 "settings.appIcon.exportRings" = "Export All Icon Instances…";
 "settings.tab.dock" = "Dock";
+"settings.appIcon.dockOnlyInstancesHint" = "The main icon is Dock-only. %d menu bar instances stay visible; they are independent of this setting.";
