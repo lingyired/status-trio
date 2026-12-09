@@ -480,13 +480,7 @@ private struct MiddleIconSourcePreview: View {
         let dark = colorScheme == .dark
         ZStack {
             MenuBarPreviewBackdrop(isDarkBackground: dark, cornerRadius: 6)
-            if source == .customIcon, customIcon == nil {
-                // No glyph picked yet: the tile invites a choice instead of
-                // showing the fallback network glyph it would actually draw.
-                Image(systemName: "plus")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-            } else if let image = MiddleIconPreviewScene.image(
+            if let image = MiddleIconPreviewScene.image(
                 for: source,
                 customIcon: customIcon,
                 isDarkBackground: dark

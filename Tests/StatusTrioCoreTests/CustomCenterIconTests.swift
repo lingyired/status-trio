@@ -54,10 +54,15 @@ final class CustomCenterIconTests: XCTestCase {
         XCTAssertEqual(text.isBold, true)
     }
 
-    func testEmptyOrAssetIconFallsBackToTheNetworkGlyph() {
-        let fallback = scene(configuration(source: .network, icon: nil))
-        XCTAssertEqual(scene(configuration(icon: nil)), fallback)
-        XCTAssertEqual(scene(configuration(icon: MenuBarIconSpec(source: .asset("Logo")))), fallback)
+    func testEmptyOrAssetIconDrawsThePlusPlaceholder() {
+        for icon in [nil, MenuBarIconSpec(source: .asset("Logo"))] {
+            let scene = scene(configuration(icon: icon))
+            guard case let .symbol(symbol)? = scene.center,
+                  case let .symbol(name, _, _) = symbol.source else {
+                return XCTFail("expected a plus placeholder, got \(String(describing: scene.center))")
+            }
+            XCTAssertEqual(name, "plus")
+        }
     }
 
     func testStorePersistsAndReloadsThePickedIcon() throws {

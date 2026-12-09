@@ -151,10 +151,15 @@ enum IconPresentationMapper {
         // The icon spec is runtime-only, so a menu-bar icon change does not
         // rewrite the V1 slot binding; an empty spec falls through to the
         // network glyph below.
-        if connectionOptions.centerSource == .customIcon,
-           let icon = connectionOptions.centerCustomIcon,
-           let center = customCenterState(icon, scale: connectionOptions.wifiScale) {
-            return center
+        if connectionOptions.centerSource == .customIcon {
+            if let icon = connectionOptions.centerCustomIcon,
+               let center = customCenterState(icon, scale: connectionOptions.wifiScale) {
+                return center
+            }
+            // Custom is selected but no drawable glyph is stored yet: draw a
+            // plus in the centre so the slot, its tile preview and the live
+            // menu bar all show the same "pick an icon" placeholder.
+            return customCenterPlaceholder(scale: connectionOptions.wifiScale)
         }
 
         // The user asked the centre slot to carry whole-machine watts. Its text
@@ -303,6 +308,14 @@ enum IconPresentationMapper {
             // centre renderer cannot load; fall back to the network glyph.
             return nil
         }
+    }
+
+    private static func customCenterPlaceholder(scale: Double) -> CenterState {
+        .symbol(IconSymbolState(
+            source: .symbol(name: "plus", variableValue: nil, fallback: "plus"),
+            color: .primary,
+            scale: scale
+        ))
     }
 
     private static func networkState(snapshot: StatusSnapshot, options connectionOptions: ConnectionIconOptions) -> CenterState {
