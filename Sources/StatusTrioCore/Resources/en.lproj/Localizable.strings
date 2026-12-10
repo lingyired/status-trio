@@ -1834,7 +1834,7 @@
 "settings.appIcon.addRing" = "New Ring";
 "settings.appIcon.limit" = "The %d-icon limit has been reached.";
 "settings.appIcon.sharedAppearanceHint" = "Charging effect, metric colors and plugin sources are shared by all icons. Change them in Main Icon.";
-"settings.appIcon.empty" = "No ring icons yet.";
+"settings.appIcon.empty" = "No ring icons yet. Use + to add one.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Rename";
 "settings.appIcon.renameDescription" = "Enter a new name for this icon.";

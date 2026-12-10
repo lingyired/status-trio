@@ -388,7 +388,17 @@ final class IconInstancesSectionViewTests: XCTestCase {
         )
         // The system `List` materialises its rows lazily, so the page-level
         // test covers the chrome and the model covers the rows themselves.
-        XCTAssertTrue(page.rowAnchors.contains("appIcon.emptyState"))
+        // The empty placeholder is a row inside the system `List`, which is not
+        // materialised in a headless pass; render that row directly instead.
+        let emptyRow = NSHostingView(
+            rootView: AnyView(
+                IconInstancesEmptyRow()
+                    .environmentObject(localization)
+            )
+        )
+        emptyRow.frame = NSRect(x: 0, y: 0, width: 240, height: 40)
+        emptyRow.layoutSubtreeIfNeeded()
+        XCTAssertTrue(RenderedPage(hostingView: emptyRow).rowAnchors.contains("appIcon.emptyState"))
         XCTAssertFalse(
             page.rowAnchors.contains("appIcon.editor.nameRow"),
             "the main icon has a fixed name"

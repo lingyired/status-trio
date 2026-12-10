@@ -66,3 +66,20 @@ enum IconInstancesEditorContextFactory {
         )
     }
 }
+
+/// The placeholder row shown under the main icon while the page has no ring
+/// instances. Kept as its own view so the empty state can be rendered and
+/// tested without a materialised `List`.
+struct IconInstancesEmptyRow: View {
+    @EnvironmentObject private var localization: Localization
+
+    var body: some View {
+        Text(localization.string(.settingsAppIconEmpty))
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .settingsRowAnchor("appIcon.emptyState")
+    }
+}

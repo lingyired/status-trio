@@ -202,17 +202,6 @@ struct IconInstancesSectionView: View {
 
             Divider()
 
-            if listModel.ringInstances.isEmpty {
-                Divider()
-                Text(L(.settingsAppIconEmpty))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .settingsRowAnchor("appIcon.emptyState")
-            }
-
             if !listModel.canAdd {
                 Divider()
                 Text(localization.format(.settingsAppIconLimit, IconInstancesListModel.limit))
@@ -231,6 +220,12 @@ struct IconInstancesSectionView: View {
                 ForEach(listModel.rows) { row in
                     rowView(row)
                         .tag(row.id)
+                }
+                if listModel.ringInstances.isEmpty {
+                    // The list always has the main icon row, so an empty state
+                    // belongs after it rather than as a stray line above the
+                    // list: this is the slot where the first ring will appear.
+                    IconInstancesEmptyRow()
                 }
             }
             .listStyle(.inset)

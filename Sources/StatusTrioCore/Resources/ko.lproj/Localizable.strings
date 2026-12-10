@@ -1835,7 +1835,7 @@
 "settings.appIcon.addRing" = "링 추가";
 "settings.appIcon.limit" = "아이콘은 최대 %d개까지입니다.";
 "settings.appIcon.sharedAppearanceHint" = "충전 효과, 지표 색상, 플러그인 소스는 모든 아이콘에서 공통입니다. 「메인 아이콘」에서 변경하세요.";
-"settings.appIcon.empty" = "아직 링 아이콘이 없습니다.";
+"settings.appIcon.empty" = "아직 링 아이콘이 없습니다. 오른쪽 위 +로 추가하세요.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "이름 변경";
 "settings.appIcon.renameDescription" = "이 아이콘의 새 이름을 입력하세요.";

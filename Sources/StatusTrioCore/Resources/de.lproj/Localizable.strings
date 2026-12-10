@@ -1835,7 +1835,7 @@
 "settings.appIcon.addRing" = "Neuer Ring";
 "settings.appIcon.limit" = "Das Limit von %d Symbolen ist erreicht.";
 "settings.appIcon.sharedAppearanceHint" = "Ladeeffekt, Messwertfarben und Plugin-Quellen gelten für alle Symbole. Ändern Sie sie im Hauptsymbol.";
-"settings.appIcon.empty" = "Noch keine Ring-Symbole.";
+"settings.appIcon.empty" = "Noch keine Ring-Symbole. Mit + oben rechts hinzufügen.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Umbenennen";
 "settings.appIcon.renameDescription" = "Geben Sie einen neuen Namen für dieses Symbol ein.";

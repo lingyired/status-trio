@@ -1835,7 +1835,7 @@
 "settings.appIcon.addRing" = "Nuovo anello";
 "settings.appIcon.limit" = "È stato raggiunto il limite di %d icone.";
 "settings.appIcon.sharedAppearanceHint" = "L’effetto di ricarica, i colori delle metriche e le sorgenti dei plugin sono comuni a tutte le icone. Modificali nell’icona principale.";
-"settings.appIcon.empty" = "Nessun anello per ora.";
+"settings.appIcon.empty" = "Nessuna icona ad anello. Usa + in alto a destra.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Rinomina";
 "settings.appIcon.renameDescription" = "Inserisci un nuovo nome per questa icona.";
