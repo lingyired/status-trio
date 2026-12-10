@@ -655,6 +655,15 @@ final class StatusIconGeometryTests: XCTestCase {
             XCTAssertEqual(pip.maxY, bottom, accuracy: 0.001, "pips sit on the bottom edge")
             XCTAssertTrue(StatusIconGeometry.canvas.contains(pip))
         }
+        // The pips line up with the bottom border's OUTER edge: their bottom
+        // is below the square's geometric bottom by half the stroke width
+        // (4 * scale).
+        let track = StatusIconGeometry.batteryTrack(shape: .square)
+        XCTAssertEqual(
+            pips[0].maxY,
+            track.boundingBoxOfPath.maxY + 4 * 1.25,
+            accuracy: 0.001
+        )
         XCTAssertEqual(pips[0].width, StatusIconGeometry.volumeDotRadius * 2 * 1.125, accuracy: 0.001)
     }
 

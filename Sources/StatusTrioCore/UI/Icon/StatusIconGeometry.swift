@@ -1112,12 +1112,12 @@ private extension StatusIconGeometry {
 }
 
 extension StatusIconGeometry {
-    /// The y coordinate of the ring's inner bottom edge: the top of the bottom
-    /// stroke. The sharp square's footer pips sit on this line so they read as
-    /// part of the border without merging into the stroke.
+    /// The y coordinate of the ring's outer bottom edge: the lower side of the
+    /// bottom stroke. The sharp square's footer pips sit on it so the pip row
+    /// lines up with the bottom border's outer edge.
     static func ringBottomEdgeY(strokeScale: CGFloat) -> CGFloat {
         let scale = OuterRingState.normalizedStrokeScale(Double(strokeScale))
-        return batteryCenterY + batteryRadius - 4 * CGFloat(scale)
+        return batteryCenterY + batteryRadius + 4 * CGFloat(scale)
     }
 
     /// The sharp square's footer pips: the circle's four footer positions turned
