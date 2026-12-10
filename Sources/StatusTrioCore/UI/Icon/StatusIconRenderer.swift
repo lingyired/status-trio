@@ -1860,14 +1860,21 @@ extension StatusIconRenderer {
                 context.setLineWidth(7 * CGFloat(arc.strokeScale))
                 context.setLineCap(shape == .square ? .butt : .round)
                 context.setStrokeColor(hidden)
-                context.addPath(StatusIconGeometry.volumeArcTrack(shape: shape))
+                context.addPath(StatusIconGeometry.volumeArcTrack(
+                    shape: shape,
+                    strokeScale: CGFloat(arc.strokeScale)
+                ))
                 context.strokePath()
             }
             guard regions.contains(.footerFill), arc.progress > 0 else { return }
             context.setLineWidth(7 * CGFloat(arc.strokeScale))
             context.setLineCap(shape == .square ? .butt : .round)
             context.setStrokeColor(active)
-            context.addPath(StatusIconGeometry.volumeArcFill(progress: arc.progress, shape: shape))
+            context.addPath(StatusIconGeometry.volumeArcFill(
+                progress: arc.progress,
+                shape: shape,
+                strokeScale: CGFloat(arc.strokeScale)
+            ))
             context.strokePath()
         }
     }

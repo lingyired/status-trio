@@ -655,6 +655,24 @@ final class StatusIconGeometryTests: XCTestCase {
         XCTAssertTrue(StatusIconGeometry.volumeArcFill(progress: 0, shape: .roundedSquare).isEmpty)
     }
 
+    func testSquareVolumeBarSitsOnTheBottomEdge() {
+        for shape in [IconRingShape.roundedSquare, .square] {
+            for strokeScale in [1.0, 1.25, 2.0] as [CGFloat] {
+                let track = StatusIconGeometry.volumeArcTrack(
+                    shape: shape,
+                    strokeScale: strokeScale
+                )
+                let bottom = track.boundingBoxOfPath.maxY + 7 * strokeScale / 2
+                XCTAssertEqual(
+                    bottom,
+                    StatusIconGeometry.ringBottomEdgeY(strokeScale: strokeScale),
+                    accuracy: 0.01,
+                    "the straight volume bar's lower edge aligns with the ring bottom"
+                )
+            }
+        }
+    }
+
     func testRoundedSquareFooterDotsSitOnTheBottomEdge() {
         let centers = StatusIconGeometry.volumeFooterDotCenters(strokeScale: 1.25)
         let dots = StatusIconGeometry.volumeDots(shape: .roundedSquare)

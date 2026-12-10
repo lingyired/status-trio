@@ -614,7 +614,7 @@ enum StatusIconGeometry {
             // The circle's dot row follows the bottom arc. The square footer is
             // a straight bar, so the dots flatten onto its centre line; the row
             // then reads as one horizontal indicator instead of a smile.
-            let midY = volumeStraightBar.left.y
+            let midY = volumeStraightBar(strokeScale: 1.25).left.y
             return circleDots.map { CGPoint(x: $0.x, y: midY) }
         }
     }
@@ -624,7 +624,7 @@ enum StatusIconGeometry {
     static let volumeArcStartAngle: CGFloat = 121.82 * .pi / 180
     static let volumeArcEndAngle: CGFloat = 59.12 * .pi / 180
 
-    static func volumeArcTrack(shape: IconRingShape = .circle) -> CGPath {
+    static func volumeArcTrack(shape: IconRingShape = .circle, strokeScale: CGFloat = 1.25) -> CGPath {
         switch shape {
         case .circle:
             let path = CGMutablePath()
@@ -637,7 +637,7 @@ enum StatusIconGeometry {
             )
             return path
         case .roundedSquare, .square:
-            let bar = volumeStraightBar
+            let bar = volumeStraightBar(strokeScale: strokeScale)
             let path = CGMutablePath()
             path.move(to: bar.left)
             path.addLine(to: bar.right)
@@ -645,7 +645,7 @@ enum StatusIconGeometry {
         }
     }
 
-    static func volumeArcFill(progress: Double, shape: IconRingShape = .circle) -> CGPath {
+    static func volumeArcFill(progress: Double, shape: IconRingShape = .circle, strokeScale: CGFloat = 1.25) -> CGPath {
         let clamped = min(1, max(0, progress))
         guard clamped > 0 else { return CGMutablePath() }
         switch shape {
@@ -662,7 +662,7 @@ enum StatusIconGeometry {
             )
             return path
         case .roundedSquare, .square:
-            let bar = volumeStraightBar
+            let bar = volumeStraightBar(strokeScale: strokeScale)
             let path = CGMutablePath()
             path.move(to: bar.left)
             path.addLine(to: CGPoint(
@@ -674,9 +674,10 @@ enum StatusIconGeometry {
     }
 
     /// The straight-bottom-indicator replacement for the circular volume arc:
-    /// the chord of the same two arc endpoints. The bar keeps the arc's span and
-    /// vertical band, so the footer reads at the same size in both outlines.
-    private static var volumeStraightBar: (left: CGPoint, right: CGPoint) {
+    /// the chord of the same two arc endpoints. The bar keeps the arc's span but
+    /// its bottom edge sits on the ring's outer bottom edge, so it lines up with
+    /// the footer dots and pips instead of floating above them.
+    private static func volumeStraightBar(strokeScale: CGFloat) -> (left: CGPoint, right: CGPoint) {
         let left = CGPoint(
             x: batteryCenter.x + batteryRadius * cos(volumeArcStartAngle),
             y: batteryCenter.y + batteryRadius * sin(volumeArcStartAngle)
@@ -685,7 +686,10 @@ enum StatusIconGeometry {
             x: batteryCenter.x + batteryRadius * cos(volumeArcEndAngle),
             y: batteryCenter.y + batteryRadius * sin(volumeArcEndAngle)
         )
-        let midY = (left.y + right.y) / 2
+        // The footer stroke is 7 * strokeScale wide; half of it sits below the
+        // centreline. Align that lower edge with the ring's outer bottom edge.
+        let halfStroke = 7 * strokeScale / 2
+        let midY = ringBottomEdgeY(strokeScale: strokeScale) - halfStroke
         return (
             CGPoint(x: left.x, y: midY),
             CGPoint(x: right.x, y: midY)
