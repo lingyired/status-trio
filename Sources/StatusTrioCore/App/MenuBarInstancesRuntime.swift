@@ -496,7 +496,26 @@ final class MenuBarInstancesRuntime: NSObject {
         disable.target = self
         disable.representedObject = instance.id.uuidString
         menu.addItem(disable)
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+
+        // Instance icons are ordinary status items, so they need the same
+        // screen-coordinate anchor and menu-bar clamp as the main icon. The
+        // local `button.bounds.height + 4` anchor put the menu's top edge
+        // inside the bar on taller bars, hiding the version row behind the
+        // scroll chevron.
+        let screens = NSScreen.screens.map {
+            StatusPanelShortcutScreen(
+                frame: $0.frame,
+                visibleFrame: $0.visibleFrame
+            )
+        }
+        guard let rect = StatusMenuPresentationPolicy.statusItemScreenRect(for: button),
+              let point = StatusMenuPresentationPolicy.anchorPoint(
+                  for: rect,
+                  screens: screens
+              ) else {
+            return
+        }
+        menu.popUp(positioning: nil, at: point, in: nil)
     }
 
     @objc private func openAppSettingsFromMenu(_ sender: NSMenuItem) {

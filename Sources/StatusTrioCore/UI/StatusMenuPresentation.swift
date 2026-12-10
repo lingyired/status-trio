@@ -74,4 +74,60 @@ enum StatusMenuPresentationPolicy {
         }
         return NSPoint(x: statusItemScreenRect.minX, y: y)
     }
+
+    /// The menu's top-left point for a status item, deriving the menu-bar
+    /// bottom from the item's screen rect instead of trusting one geometry
+    /// source.
+    ///
+    /// `NSScreen.visibleFrame` normally reserves the menu bar, but it does not
+    /// while the bar is auto-hidden, revealed in full screen, or reported
+    /// stale during display churn. Using the reserved area alone then leaves the
+    /// menu's first row (the version line) inside the bar and AppKit turns the
+    /// menu into a scrollable one with an upward chevron (#302).
+    static func anchorPoint(
+        for statusItemScreenRect: NSRect,
+        screens: [StatusPanelShortcutScreen]
+    ) -> NSPoint? {
+        let centre = NSPoint(
+            x: statusItemScreenRect.midX,
+            y: statusItemScreenRect.midY
+        )
+        guard let host = screens.first(where: { $0.frame.contains(centre) })
+            ?? screens.first
+        else {
+            return nil
+        }
+        return anchorPoint(
+            for: statusItemScreenRect,
+            menuBarBottom: menuBarBottom(
+                statusItemScreenRect: statusItemScreenRect,
+                screenFrame: host.frame,
+                visibleFrame: host.visibleFrame
+            )
+        )
+    }
+
+    /// The bottom edge of the menu bar on the host screen.
+    ///
+    /// The status item is vertically centred in the bar, so its screen centre
+    /// and the screen top give the bar height without reading a preference: for
+    /// a bar of height H on a screen whose top is T, the item's centre is
+    /// T − H/2 and the bar bottom is 2 × centre − T. Taking the lower of that
+    /// and the reserved visible area keeps the menu's top row out of the bar
+    /// whether `visibleFrame` reserves the bar or not.
+    static func menuBarBottom(
+        statusItemScreenRect: NSRect,
+        screenFrame: NSRect,
+        visibleFrame: NSRect
+    ) -> CGFloat {
+        let centredBarBottom = 2 * statusItemScreenRect.midY - screenFrame.maxY
+        return min(visibleFrame.maxY, centredBarBottom)
+    }
+
+    /// The status button's rect in screen coordinates.
+    @MainActor
+    static func statusItemScreenRect(for button: NSStatusBarButton) -> NSRect? {
+        guard let window = button.window else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
 }

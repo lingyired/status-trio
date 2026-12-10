@@ -99,6 +99,42 @@ struct StatusMenuPresentationPolicyTests {
         #expect(natural.y == statusItemRect.minY - 4)
     }
 
+    @Test func theScreenAnchorClampsToTheDerivedBarBottom() {
+        // Auto-hidden/full-screen menu bar: visibleFrame no longer reserves the
+        // bar, so the centred status item is the only clue to the real bottom.
+        let hiddenBarScreen = StatusPanelShortcutScreen(
+            frame: screen.frame,
+            visibleFrame: screen.frame
+        )
+        // A 38pt notched bar: the bar bottom is 862, the 25pt item is centred.
+        let item = NSRect(x: 700, y: 868.5, width: 24, height: 25)
+        let point = StatusMenuPresentationPolicy.anchorPoint(
+            for: item,
+            screens: [hiddenBarScreen]
+        )
+        #expect(point?.x == item.minX)
+        #expect(point?.y == 862)
+    }
+
+    @Test func theBarBottomUsesTheLowerGeometrySource() {
+        // A stale reserved edge above the centred value must not win.
+        let lower = StatusMenuPresentationPolicy.menuBarBottom(
+            statusItemScreenRect: statusItemRect,
+            screenFrame: screen.frame,
+            visibleFrame: NSRect(x: 0, y: 0, width: 1_440, height: 890)
+        )
+        #expect(lower == 875)
+
+        // A reserved edge below the centred value still clamps lower; opening
+        // two points low is safe, clipping the first row is not.
+        let lowerReserved = StatusMenuPresentationPolicy.menuBarBottom(
+            statusItemScreenRect: statusItemRect,
+            screenFrame: screen.frame,
+            visibleFrame: NSRect(x: 0, y: 0, width: 1_440, height: 860)
+        )
+        #expect(lowerReserved == 860)
+    }
+
     private func decision(
         rect: NSRect?,
         visible: Bool,
