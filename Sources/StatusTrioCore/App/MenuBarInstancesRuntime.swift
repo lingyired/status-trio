@@ -15,6 +15,7 @@ final class MenuBarInstancesRuntime: NSObject {
     private let store: SystemStatusStore
     private let settings: SettingsStore
     private let statusBarController: StatusBarController
+    private let contextMenu: MenuBarInstanceContextMenuController
     private let localization: Localization
     private let diskCapacityCache: DiskCapacityCacheStore
     private let openSettings: () -> Void
@@ -36,11 +37,8 @@ final class MenuBarInstancesRuntime: NSObject {
     /// immediate status refresh, which often lands on top of a scheduled menu
     /// bar refresh with unchanged readings.
     private var renderedFingerprints: [UUID: RenderFingerprint] = [:]
-    /// One threshold tracker per ring instance, owned for as long as the
-    /// instance renders. A fresh tracker per frame would keep every hardware
-    /// ring at `.normal`, because escalation needs consecutive samples from the
-    /// same tracker.
-    private(set) var ringTrackers: [UUID: HardwareRingStatusTracker] = [:]
+    /// Test-visible: the per-instance threshold trackers the scene cache owns.
+    var ringTrackers: [UUID: HardwareRingStatusTracker] { scenes.trackersForTesting }
     /// Last diagnostic line per ring instance. A raster that keeps failing is
     /// retried on every UI tick; logging each attempt would flood the console,
     /// so a persistent failure is reported once per interval. Owned here and
@@ -143,17 +141,6 @@ final class MenuBarInstancesRuntime: NSObject {
     /// correct source. Every scene decision below reads this mirror instead, so
     /// one write updates the scene, the claim and the raster on the same turn.
     private var menuBarChargingEffectEnabled: Bool
-    /// One resolved scene per ring instance. A scene depends on the instance
-    /// fields, the live inputs, the settings and the hardware tracker's sample
-    /// history — never on the charging phase — so a data frame resolves it once
-    /// and the 20 Hz phase frames reuse it instead of re-running the mapper and
-    /// resolver on every frame.
-    private var ringSceneCache: [UUID: RingSceneCacheEntry] = [:]
-    /// The inputs the cached scenes were resolved from. A data frame with the
-    /// same key resolves the same scenes, so it reuses the cache instead of
-    /// rebuilding every ring (a panel open or a settings-driven repaint must not
-    /// cost one mapper + resolver pass per ring).
-    private var ringSceneDataKey: RingSceneDataKey?
     /// The input-source state mirrored from its publisher payload.
     ///
     /// `@Published` emits inside `willSet`, so a sink that re-resolved from
@@ -165,30 +152,18 @@ final class MenuBarInstancesRuntime: NSObject {
     /// same `willSet` reason. Without it an HP switch would recompute the data
     /// key from the old value and take the cached-scene early return.
     private var latestHighPowerMode = false
-    /// Bumped on every settings write. A cached scene older than this revision
-    /// is rebuilt even on a phase frame, so the cache can never outlive the
-    /// settings it was derived from.
-    private var ringSceneInputsVersion = 0
-    /// Test-visible: how many ring scenes this runtime has resolved. Phase
-    /// frames must not increment it (see `testPhaseFramesReuseTheDataScene`).
-    private(set) var ringSceneBuilds = 0
+    /// Owns the resolved ring scenes, their per-instance trackers and the
+    /// invalidation rules shared with the phase frames.
+    private let scenes: MenuBarInstancesSceneCache
+    /// Test-visible: how many ring scenes were resolved. Phase frames must not
+    /// increment it (see `testPhaseFramesReuseTheDataScene`).
+    var ringSceneBuilds: Int { scenes.sceneBuilds }
     /// Observes the system Reduce Motion change. Removed by `stop`.
     private var reduceMotionObserver: NSObjectProtocol?
     /// Center the Reduce Motion change is observed on; injected so tests can
     /// post a change without touching the machine's accessibility preferences.
     private let reduceMotionNotificationCenter: NotificationCenter
 
-    private struct RingSceneCacheEntry {
-        var scene: IconSceneState
-        var inputsVersion: Int
-    }
-
-    /// Everything a ring scene's resolution depends on besides the phase.
-    private struct RingSceneDataKey: Equatable {
-        var configuration: MenuBarInstancesConfiguration
-        var liveInputs: IconInstanceLiveInputs
-        var settingsVersion: Int
-    }
 
     init(
         store: SystemStatusStore,
@@ -226,6 +201,7 @@ final class MenuBarInstancesRuntime: NSObject {
         self.chargingEffectClock = chargingEffectClock ?? statusBarController.chargingEffectClock
         self.readReduceMotion = readReduceMotion
         self.reduceMotionNotificationCenter = reduceMotionNotificationCenter
+        self.scenes = MenuBarInstancesSceneCache(settings: settings)
         self.inputSourceChanges = inputSourceChanges
         self.maxAnimatedInstances = max(0, maxAnimatedInstances)
         self.menuBarChargingEffectEnabled = settings.showsMenuBarChargingEffect
@@ -238,6 +214,13 @@ final class MenuBarInstancesRuntime: NSObject {
             batteryPower: { store.powerSampling.batteryPower },
             speedUnitStyle: { settings.hardwareSpeedUnitStyle },
             temperatureStyle: { settings.hardwareRingConfiguration.temperatureUnitStyle }
+        )
+        self.contextMenu = MenuBarInstanceContextMenuController(
+            settings: settings,
+            statusBarController: statusBarController,
+            localization: localization,
+            openSettings: openSettings,
+            openInstanceSettings: openMenuBarInstanceSettings
         )
         super.init()
     }
@@ -351,7 +334,7 @@ final class MenuBarInstancesRuntime: NSObject {
             .dropFirst()
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.ringSceneInputsVersion &+= 1
+                self.scenes.invalidateSettings()
                 // Repaint through the coalescer instead of waiting for the next
                 // status/hardware frame: an icon setting should land promptly,
                 // and a burst of slider writes still renders once.
@@ -483,8 +466,7 @@ final class MenuBarInstancesRuntime: NSObject {
             systemLayerPresenters[id]?.clear()
         }
         systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
-        ringTrackers = ringTrackers.filter { currentIDs.contains($0.key) }
-        ringSceneCache = ringSceneCache.filter { currentIDs.contains($0.key) }
+        scenes.prune(keeping: currentIDs)
         ringRenderFailureLoggedAt = ringRenderFailureLoggedAt.filter {
             currentIDs.contains($0.key)
         }
@@ -623,7 +605,15 @@ final class MenuBarInstancesRuntime: NSObject {
         // charging claim is decided from the complete set instead of from a
         // half-updated one, so a frame never animates one instance and drops
         // its sibling for being over the budget.
-        prepareRingScenes(now: frameNow)
+        let frameLiveInputs = sceneLiveInputs()
+        let effectIDs = scenes.prepare(
+            configuration: configuration,
+            enabledIDs: Set(items.itemIDs),
+            liveInputs: frameLiveInputs,
+            environment: IconInstanceSceneBuilder.installedEnvironment,
+            now: frameNow
+        )
+        chargingRingInstanceIDs = menuBarChargingEffectEnabled ? effectIDs : []
         // A data tick that lands mid-animation must keep the live phase, or the
         // item drops back to the static frame until the next tick.
         let livePhase = chargingEffectClock.phase
@@ -638,6 +628,7 @@ final class MenuBarInstancesRuntime: NSObject {
                 renderRingInstance(
                     instance,
                     fields: fields,
+                    liveInputs: frameLiveInputs,
                     appearance: appearance,
                     now: frameNow,
                     phase: livePhase
@@ -697,37 +688,19 @@ final class MenuBarInstancesRuntime: NSObject {
     /// once here lets the 20 Hz phase frames reuse the result: the animation
     /// pays for one composite raster per frame, not for a mapper + resolver +
     /// scene build per frame.
-    private func prepareRingScenes(now: Date) {
-        let dataKey = RingSceneDataKey(
-            configuration: configuration,
-            liveInputs: sceneLiveInputs(),
-            settingsVersion: ringSceneInputsVersion
-        )
-        // Same data and same settings: the cached scenes are already the answer,
-        // so a repaint that was triggered by something else (a panel open, an
-        // appearance change) pays no resolver pass at all.
-        let reusesCache = dataKey == ringSceneDataKey
-        ringSceneDataKey = dataKey
-        var liveIDs: Set<UUID> = []
-        for instance in configuration.instances
-        where instance.isEnabled && instance.hasVisibleContent {
-            guard case .ring(let fields) = instance.content,
-                  items.item(for: instance.id) != nil else { continue }
-            let scene: IconSceneState
-            if reusesCache, let cached = ringSceneCache[instance.id] {
-                scene = cached.scene
-            } else {
-                scene = buildRingScene(for: instance.id, fields: fields, now: now)
-            }
-            if scene.outerRing?.effect != nil {
-                liveIDs.insert(instance.id)
-            }
-        }
-        // Parity with the main icon: the menu-bar preference decides whether
-        // this surface draws the effect at all. Dropping it here is also what
-        // keeps the runtime from claiming the clock while the main icon is
-        // static.
-        chargingRingInstanceIDs = menuBarChargingEffectEnabled ? liveIDs : []
+    /// Mirrors the last applied placement so a redundant publisher delivery
+    /// cannot trigger a second render pass.
+    private var lastMenuBarVisibleState = true
+    /// Mirrors the placement delivered by the publisher, because the sink runs
+    /// inside `willSet` where the store still holds the old value.
+    private var latestAppIconPlacement: AppIconPlacement?
+    /// Whether the hidden-surface demand has already been released.
+    private var demandIsSuppressed = false
+
+    /// Whether the menu bar may show custom instances. "Dock Only" is the one
+    /// placement that empties the bar, including the instances.
+    private var menuBarItemsVisible: Bool {
+        (latestAppIconPlacement ?? settings.appIconPlacement).showsMenuBarInstances
     }
 
     /// The live inputs this runtime resolves ring scenes from.
@@ -738,24 +711,8 @@ final class MenuBarInstancesRuntime: NSObject {
     /// renders the new value on the same turn.
     ///
     /// `systemPower` is kept only while an enabled, visible ring centre reads
-    /// it. Leaving the shared watts rail in the key would rebuild every ring
-    /// scene on each power sample even when no instance draws it.
-    /// Whether the menu bar may show custom instances. "Dock Only" is the one
-    /// placement that empties the bar, including the instances.
-    /// Mirrors the last applied placement so a redundant publisher delivery
-    /// cannot trigger a second render pass.
-    /// Whether the hidden-surface demand has already been released.
-    private var demandIsSuppressed = false
-
-    private var lastMenuBarVisibleState = true
-    /// Mirrors the placement delivered by the publisher, because the sink runs
-    /// inside `willSet` where the store still holds the old value.
-    private var latestAppIconPlacement: AppIconPlacement?
-
-    private var menuBarItemsVisible: Bool {
-        (latestAppIconPlacement ?? settings.appIconPlacement).showsMenuBarInstances
-    }
-
+    /// it — otherwise every power sample would rebuild a scene that cannot use
+    /// the value.
     private func sceneLiveInputs() -> IconInstanceLiveInputs {
         var live = IconInstanceSceneBuilder.installedEnvironment.liveInputs()
         live.inputSourceState = latestInputSourceState
@@ -766,7 +723,7 @@ final class MenuBarInstancesRuntime: NSObject {
         return live
     }
 
-    /// Whether any enabled, visible ring instance's centre shows whole-machine
+    /// Whether any enabled, hosted ring instance's centre shows whole-machine
     /// watts. Only then does the shared power sample belong in the scene key.
     private var usesSystemPowerSample: Bool {
         configuration.instances.contains { instance in
@@ -776,54 +733,9 @@ final class MenuBarInstancesRuntime: NSObject {
         }
     }
 
-    /// The cached scene for one ring instance, resolved by the last data frame.
-    /// Internal for runtime tests: it lets them assert the actual centre/colour
-    /// a repaint produced instead of only counting image assignments.
+    /// Test-visible: the scene the cache would draw for this instance.
     func cachedRingScene(for id: UUID) -> IconSceneState? {
-        ringSceneCache[id]?.scene
-    }
-
-    /// The cached scene for one ring instance, rebuilt when the settings moved
-    /// on since it was resolved. Phase frames reach the cache; data frames
-    /// replace it through `prepareRingScenes`.
-    private func ringScene(
-        for instance: MenuBarInstance,
-        fields: IconLayerFields,
-        now: Date
-    ) -> IconSceneState {
-        if let cached = ringSceneCache[instance.id],
-           cached.inputsVersion == ringSceneInputsVersion {
-            return cached.scene
-        }
-        return buildRingScene(for: instance.id, fields: fields, now: now)
-    }
-
-    /// Owns the tracker of one instance for as long as it renders, then stores
-    /// the resolved scene and counts the build.
-    private func buildRingScene(
-        for id: UUID,
-        fields: IconLayerFields,
-        now: Date
-    ) -> IconSceneState {
-        let tracker = ringTrackers[id] ?? {
-            let tracker = HardwareRingStatusTracker()
-            ringTrackers[id] = tracker
-            return tracker
-        }()
-        let scene = IconInstanceSceneBuilder.scene(
-            fields: fields,
-            store: settings,
-            now: now,
-            environment: IconInstanceSceneBuilder.installedEnvironment
-                .withLiveInputs(sceneLiveInputs()),
-            tracker: tracker
-        )
-        ringSceneCache[id] = RingSceneCacheEntry(
-            scene: scene,
-            inputsVersion: ringSceneInputsVersion
-        )
-        ringSceneBuilds += 1
-        return scene
+        scenes.cachedScene(for: id)
     }
 
     /// Draws one ring instance into its status item.
@@ -850,6 +762,7 @@ final class MenuBarInstancesRuntime: NSObject {
     private func renderRingInstance(
         _ instance: MenuBarInstance,
         fields: IconLayerFields,
+        liveInputs: IconInstanceLiveInputs,
         appearance: NSAppearance,
         now: Date,
         phase: ChargingEffectPhase?
@@ -860,8 +773,14 @@ final class MenuBarInstancesRuntime: NSObject {
         // menu-bar preference is applied on top of it exactly like
         // `StatusBarController.presentMenuBar` applies it to the main icon, so
         // "menu bar off, Dock on" leaves instances without the effect too.
-        let scene = ringScene(for: instance, fields: fields, now: now)
-            .withChargingEffectEnabled(menuBarChargingEffectEnabled)
+        let scene = scenes.scene(
+            for: instance,
+            fields: fields,
+            liveInputs: liveInputs,
+            environment: IconInstanceSceneBuilder.installedEnvironment,
+            now: now
+        )
+        .withChargingEffectEnabled(menuBarChargingEffectEnabled)
         // The scene's own effect is the same signal the renderer uses, so a
         // text instance, a hardware/AirPods ring, or any instance while the
         // menu-bar effect is off never draws (or claims) a live frame.
@@ -924,12 +843,14 @@ final class MenuBarInstancesRuntime: NSObject {
         let ids = animatedChargingInstanceIDs
         guard !ids.isEmpty else { return }
         let frameNow = sceneNow()
+        let frameLiveInputs = sceneLiveInputs()
         for instance in configuration.instances where ids.contains(instance.id) {
             guard case .ring(let fields) = instance.content,
                   let item = items.item(for: instance.id) else { continue }
             renderRingInstance(
                 instance,
                 fields: fields,
+                liveInputs: frameLiveInputs,
                 appearance: item.button?.effectiveAppearance ?? NSApp.effectiveAppearance,
                 now: frameNow,
                 phase: phase
@@ -1065,7 +986,6 @@ final class MenuBarInstancesRuntime: NSObject {
         return targets
     }
 
-
     /// Tears the runtime down.
     ///
     /// Callers **must** call this: it is the only path that releases the
@@ -1084,15 +1004,14 @@ final class MenuBarInstancesRuntime: NSObject {
         }
         releaseChargingClockClaim()
         chargingRingInstanceIDs.removeAll()
-        ringSceneCache.removeAll()
-        ringSceneDataKey = nil
+        scenes.removeAll()
         trailingRenderTask?.cancel()
         trailingRenderTask = nil
         cancelableRemoveAll()
         footprintCache.removeAll(keepingCapacity: false)
         for presenter in systemLayerPresenters.values { presenter.clear() }
         systemLayerPresenters.removeAll()
-        ringTrackers.removeAll()
+
         ringRenderFailureLoggedAt.removeAll()
     }
 
@@ -1157,77 +1076,9 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     private func showRightClickMenu(instance: MenuBarInstance, button: NSStatusBarButton) {
-        // The instance's own right-click choice: a concrete quick action or the
-        // main icon's current setting. Anything that cannot run right now (or
-        // that asks for a menu) falls through to the context menu below, so a
-        // right-click never silently does nothing.
-        let action = MenuBarInstanceRightClickResolver.action(
-            for: instance.rightClick,
-            mainAction: settings.menuBarRightClickAction
-        )
-        let outcome = MenuBarRightClickRouter.outcome(
-            for: action,
-            availability: statusBarController.quickActionAvailability
-        )
-        if outcome != .showContextMenu, statusBarController.performRightClickOutcome(outcome) {
-            return
-        }
-
-        let menu = NSMenu()
-
-        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-           !version.isEmpty {
-            let versionItem = NSMenuItem(title: "Status Trio v\(version)", action: nil, keyEquivalent: "")
-            versionItem.isEnabled = false
-            menu.addItem(versionItem)
-            menu.addItem(.separator())
-        }
-
-        let settings = NSMenuItem(
-            title: localization.string(.menuSettings),
-            action: #selector(openAppSettingsFromMenu(_:)),
-            keyEquivalent: ""
-        )
-        settings.target = self
-        menu.addItem(settings)
-
-        let editStyle = NSMenuItem(
-            title: localization.string(.menuBarInstanceEditStyle),
-            action: #selector(editInstanceStyle(_:)),
-            keyEquivalent: ""
-        )
-        editStyle.target = self
-        editStyle.representedObject = instance.id.uuidString
-        menu.addItem(editStyle)
-        menu.addItem(.separator())
-
-        let disable = NSMenuItem(
-            title: localization.string(.menuBarInstanceDisable),
-            action: #selector(disableInstance(_:)),
-            keyEquivalent: ""
-        )
-        disable.target = self
-        disable.representedObject = instance.id.uuidString
-        menu.addItem(disable)
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+        contextMenu.show(for: instance, button: button)
     }
 
-    @objc private func openAppSettingsFromMenu(_ sender: NSMenuItem) {
-        openSettings()
-    }
-
-    @objc private func editInstanceStyle(_ sender: NSMenuItem) {
-        guard let idString = sender.representedObject as? String,
-              let id = UUID(uuidString: idString) else { return }
-        openMenuBarInstanceSettings(id)
-    }
-
-    @objc private func disableInstance(_ sender: NSMenuItem) {
-        guard let idString = sender.representedObject as? String, let id = UUID(uuidString: idString),
-              var instance = settings.menuBarInstances.instances.first(where: { $0.id == id }) else { return }
-        instance.isEnabled = false
-        settings.updateMenuBarInstance(instance)
-    }
 
     private func userRemoved(_ id: UUID) {
         guard var instance = settings.menuBarInstances.instances.first(where: { $0.id == id }) else { return }

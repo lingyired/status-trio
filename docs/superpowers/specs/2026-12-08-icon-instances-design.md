@@ -306,7 +306,10 @@ enum MenuBarInstanceContent: Equatable, Sendable {
   图标设置变化走合并重绘立即生效。
 - 「仅程序坞」隐藏时采样需求只释放一次，不再每次重绘重复处理。
 - 语义目录的 `uiPath` 统一到「应用图标 / 程序坞」，并重新生成了设置 schema 产物。
-- 尚未拆分的：`MenuBarInstancesRuntime` 与 `IconInstancesSectionView` 仍偏大，留作后续重构。
+- 拆分：运行时拆出 `MenuBarInstancesSceneCache`（场景/失效/阈值追踪）与
+  `MenuBarInstanceContextMenuController`（右键菜单与动作）；设置页把分段枚举与上下文工厂
+  移到 `IconInstancesEditorSupport`。两块页面文件仍偏大，但职责已单一（条目生命周期、
+  页面布局），不再混着缓存与菜单实现。
 
 ## 10. 编辑器抽象
 
