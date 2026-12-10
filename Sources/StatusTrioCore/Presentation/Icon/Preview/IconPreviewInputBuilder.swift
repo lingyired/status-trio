@@ -160,6 +160,15 @@ enum IconPreviewInputBuilder {
             .fanRPM(index: 0): measured(sample.fanRPM, unit: .rpm, source: .smc, maximum: sample.fanMaximumRPM)
         ]
         snapshot.fanCount = 1
+        if sample.isAvailable {
+            // Pressure is a discrete reading attached beside `samples`; without
+            // it a preview that selects pressure renders the placeholder.
+            snapshot.memoryPressure = MemoryPressureReading(
+                level: .normal,
+                percent: sample.memoryPressurePercent,
+                sampledAt: now
+            )
+        }
         return snapshot
     }
 

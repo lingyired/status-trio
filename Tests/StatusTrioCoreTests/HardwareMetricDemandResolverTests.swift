@@ -6,11 +6,12 @@ final class HardwareMetricDemandResolverTests: XCTestCase {
                          slots: Set<HardwareRingSlot> = Set(HardwareRingSlot.allCases),
                          row: Bool = true,
                          metrics: Set<HardwareSummaryMetric> = Set(HardwareSummaryMetric.allCases),
-                         cpuFrequency: Bool = false)
+                         cpuFrequency: Bool = false,
+                         memoryMode: MemoryRingDisplayMode = .used)
         -> HardwareMetricDemandResolver.PanelSummaryInputs {
         .init(showsHardwareRings: rings, enabledRingSlots: slots,
               showsHardwareSummaryRow: row, enabledSummaryMetrics: metrics,
-              showsCPUFrequency: cpuFrequency)
+              showsCPUFrequency: cpuFrequency, memoryRingDisplayMode: memoryMode)
     }
 
     func testOnlyCPURingNeedsUsageAndTemperature() {
@@ -33,6 +34,17 @@ final class HardwareMetricDemandResolverTests: XCTestCase {
     func testOnlyRAMRingNeedsMemoryUsage() {
         XCTAssertEqual(HardwareMetricDemandResolver.summaryMetrics(
             for: summary(slots: [.ram], row: false)), Set([.memoryUsage]))
+    }
+
+    func testRAMRingInPressureModeAlsoNeedsPressureReading() {
+        XCTAssertEqual(HardwareMetricDemandResolver.summaryMetrics(
+            for: summary(slots: [.ram], row: false, memoryMode: .pressure)),
+            Set([.memoryUsage, .memoryPressure]))
+    }
+
+    func testMemoryDetailNeedsPressureReadingForItsPercentageRow() {
+        XCTAssertEqual(HardwareMetricDemandResolver.detailMetrics(for: .memory),
+                       [.memoryUsage, .memoryPressure])
     }
 
     func testOnlySSDRingNeedsNoPeriodicMetric() {

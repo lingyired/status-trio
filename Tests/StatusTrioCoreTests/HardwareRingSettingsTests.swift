@@ -121,6 +121,26 @@ final class HardwareRingSettingsTests: XCTestCase {
         XCTAssertEqual(output.scene.outerRing?.segments.first?.color, .inactive)
     }
 
+    func testSimulatedPreviewTopMarkerShowsTheRepresentativePressurePercent() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var config = IconConfigurationV1.classic
+        config.composition.outerRing = SlotSelection(primary: .hardwareMonitor)
+        config.behaviors.hardwareRing = HardwareRingConfiguration(
+            layout: .single, primaryMetric: .memoryUsage, topContent: .memoryPressure)
+        let inputs = IconPreviewInputBuilder.simulated(
+            samples: IconPreviewSampleValues(),
+            configuration: config,
+            target: .currentAudioOutput,
+            now: now
+        )
+        let output = IconCompositionResolver.resolve(
+            inputs: inputs, configuration: config, now: now)
+        guard case let .text(text)? = output.scene.outerRing?.accessory else {
+            return XCTFail("expected a pressure text marker, got \(String(describing: output.scene.outerRing?.accessory))")
+        }
+        XCTAssertEqual(text.text, "40")
+    }
+
     func testMetricColorsPersistAndShareOneField() throws {
         let (store, defaults, _) = try makeStore()
         XCTAssertEqual(store.hardwareColor(for: .cpuUsage),

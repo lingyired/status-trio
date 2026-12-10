@@ -38,6 +38,10 @@ struct HardwareRingStrip: View {
     var cpuCenterContent: HardwareRingCenterContent = .temperature
     var gpuCenterContent: HardwareRingCenterContent = .temperature
     var temperatureMonitoringEnabled: Bool = true
+    /// How the CPU/GPU ring centre spells temperature: "50°" (compact) or
+    /// "50°C" (full). Mirrors the menu-bar / Dock setting so every surface
+    /// agrees on the unit.
+    var temperatureUnitStyle: TemperatureUnitStyle = .compact
     /// Whether each ring's progress is split across the top gap (left half
     /// 0–50%, right half 50–100%) instead of the gap absorbing it (#375).
     var splitGapProgress: Bool = false
@@ -298,7 +302,14 @@ struct HardwareRingStrip: View {
 
     private func temperatureText(_ id: HardwareMetricID) -> String {
         guard let sample = sample(id), let value = sample.value, value.isFinite else { return "--" }
-        return "\(Int(value.rounded()))°"
+        return Self.temperatureCenterText(value, style: temperatureUnitStyle)
+    }
+
+    /// The ring-centre temperature reading for the active unit style. Shared
+    /// with the menu-bar / Dock ring text so the panel cannot drift back to a
+    /// bare "91°" when the user picked the full "91°C" spelling.
+    static func temperatureCenterText(_ value: Double, style: TemperatureUnitStyle) -> String {
+        style.text(for: value)
     }
 
     /// Compact estimated CPU clock for the ring center, e.g. "3.2G".
@@ -487,17 +498,31 @@ struct AnimatedSceneIcon: View {
         }
     }
 
+    /// Splits a centre reading into the large numeric part and the small unit
+    /// suffix drawn as a superscript. Frequency ("3.2G"), "--" and other
+    /// readings return a nil unit and keep the plain centred treatment.
+    static func centerValueParts(_ center: String) -> (number: String, unit: String?) {
+        guard center.count > 1 else { return (center, nil) }
+        if center.hasSuffix("°C") {
+            return (String(center.dropLast(2)), "°C")
+        }
+        if center.hasSuffix("°") {
+            return (String(center.dropLast()), "°")
+        }
+        return (center, nil)
+    }
+
     @ViewBuilder
     private func centerValueText(side: CGFloat) -> some View {
         let fontSize = side * 0.285 * centerScale
-        if center.count > 1, center.hasSuffix("°") {
-            let number = String(center.dropLast())
-            Text(number)
+        let parts = Self.centerValueParts(center)
+        if let unit = parts.unit {
+            Text(parts.number)
                 .font(.system(size: fontSize, weight: .regular))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .overlay(alignment: .topTrailing) {
-                    Text("°")
+                    Text(unit)
                         .font(.system(size: fontSize * 0.5, weight: .regular))
                         .foregroundStyle(.primary)
                         .offset(x: fontSize * 0.35, y: -fontSize * 0.05)

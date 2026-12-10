@@ -61,7 +61,11 @@ enum IconPreviewScene {
         snapshot.samples[.cpuUsage] = measured(preview.cpuUsage, .percent, .mach)
         snapshot.samples[.gpuUsage] = measured(preview.gpuUsage, .percent, .ioAccelerator)
         snapshot.samples[.memoryUsage] = measured(preview.memoryUsage, .percent, .mach)
-        snapshot.samples[.memoryPressure] = measured(40, .percent, .mach)
+        snapshot.memoryPressure = MemoryPressureReading(
+            level: .normal,
+            percent: preview.memoryPressurePercent,
+            sampledAt: now
+        )
         snapshot.samples[.cpuTemperature] = measured(preview.cpuTemperature, .celsius)
         snapshot.samples[.gpuTemperature] = measured(48, .celsius)
         snapshot.samples[.batteryTemperature] = measured(preview.batteryTemperature, .celsius)

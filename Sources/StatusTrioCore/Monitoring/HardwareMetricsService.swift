@@ -643,7 +643,8 @@ final class HardwareMetricsService: ObservableObject {
         if inFlight {
             if let pressure = observable.snapshot.memoryPressure, pressure.level != .unknown {
                 // Clear a previously coloured footer even if the sampler queue stalls.
-                let expiration = pressure.sampledAt.addingTimeInterval(HardwareMetricSample.freshnessInterval)
+                let window = max(HardwareMetricSample.freshnessInterval, pressure.freshnessWindow)
+                let expiration = pressure.sampledAt.addingTimeInterval(window)
                 return min(max(expiration.timeIntervalSince(now()), 0.05), 30)
             }
             return 30
@@ -705,6 +706,15 @@ final class HardwareMetricsService: ObservableObject {
             let cadence = interval(for: id)
             sample.freshnessWindow = max(8, cadence * 1.25 + 2)
             snapshot.samples[id] = sample
+        }
+        // The pressure percentage is a discrete reading outside `samples`, but
+        // it follows the same memory collector cadence: widen its window too so
+        // a slow interval keeps showing the last value instead of blanking the
+        // ring/top marker between scheduled reads.
+        if var pressure = snapshot.memoryPressure {
+            let cadence = interval(for: .memoryPressure)
+            pressure.freshnessWindow = max(8, cadence * 1.25 + 2)
+            snapshot.memoryPressure = pressure
         }
     }
 

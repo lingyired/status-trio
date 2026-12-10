@@ -3059,16 +3059,13 @@ final class StatusBarController: NSObject {
         // so its first row (the version line) was clipped and AppKit turned the
         // menu into a scrollable one with a chevron. Screen coordinates plus the
         // clamp are independent of the button's orientation and bar height.
-        let statusCenter = NSPoint(x: anchor.screenRect.midX, y: anchor.screenRect.midY)
-        let hostScreen = screens.first { $0.frame.contains(statusCenter) } ?? screens.first
-        menu.popUp(
-            positioning: nil,
-            at: StatusMenuPresentationPolicy.anchorPoint(
-                for: anchor.screenRect,
-                menuBarBottom: hostScreen?.visibleFrame.maxY
-            ),
-            in: nil
-        )
+        guard let point = StatusMenuPresentationPolicy.anchorPoint(
+            for: anchor.screenRect,
+            screens: screens
+        ) else {
+            return
+        }
+        menu.popUp(positioning: nil, at: point, in: nil)
     }
 }
 
