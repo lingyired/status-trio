@@ -1832,7 +1832,11 @@ extension StatusIconRenderer {
                     context.fill(rect)
                 }
             } else {
-                let points = StatusIconGeometry.volumeDots(shape: shape)
+                // The rounded square keeps round dots but drops them to the
+                // ring's bottom edge, matching the sharp square's baseline.
+                let points = shape == .roundedSquare
+                    ? StatusIconGeometry.volumeFooterDotCenters(strokeScale: ringStrokeScale)
+                    : StatusIconGeometry.volumeDots(shape: shape)
                 let dotRadiusScale = 1 + (dots.strokeScale - 1) * 0.5
                 let radius = StatusIconGeometry.volumeDotRadius * CGFloat(dotRadiusScale)
                 for (index, point) in points.prefix(dots.count).enumerated() {

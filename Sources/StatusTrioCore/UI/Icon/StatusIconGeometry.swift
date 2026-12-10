@@ -1186,6 +1186,18 @@ extension StatusIconGeometry {
         return batteryCenterY + batteryRadius + 4 * CGFloat(scale)
     }
 
+    /// The rounded square's round footer dots, lifted from the straight row so
+    /// their bottoms sit on the ring's outer bottom edge (the same baseline as
+    /// the sharp square's pips).
+    static func volumeFooterDotCenters(strokeScale: Double) -> [CGPoint] {
+        let dotRadiusScale = 1 + (CGFloat(strokeScale) - 1) * 0.5
+        let radius = volumeDotRadius * dotRadiusScale
+        let bottom = ringBottomEdgeY(strokeScale: CGFloat(strokeScale))
+        return volumeDots(shape: .roundedSquare).map { point in
+            CGPoint(x: point.x, y: bottom - radius)
+        }
+    }
+
     /// The sharp square's footer pips: the circle's four footer positions turned
     /// into right-angle squares whose bottoms sit on the ring's bottom edge.
     static func volumeFooterPips(strokeScale: Double) -> [CGRect] {

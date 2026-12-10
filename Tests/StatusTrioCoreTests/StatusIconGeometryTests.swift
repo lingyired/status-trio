@@ -655,6 +655,20 @@ final class StatusIconGeometryTests: XCTestCase {
         XCTAssertTrue(StatusIconGeometry.volumeArcFill(progress: 0, shape: .roundedSquare).isEmpty)
     }
 
+    func testRoundedSquareFooterDotsSitOnTheBottomEdge() {
+        let centers = StatusIconGeometry.volumeFooterDotCenters(strokeScale: 1.25)
+        let dots = StatusIconGeometry.volumeDots(shape: .roundedSquare)
+        let bottom = StatusIconGeometry.ringBottomEdgeY(strokeScale: 1.25)
+        let radius = StatusIconGeometry.volumeDotRadius * 2 * 1.125 / 2
+
+        XCTAssertEqual(centers.count, 4)
+        for (center, dot) in zip(centers, dots) {
+            XCTAssertEqual(center.x, dot.x, accuracy: 0.001)
+            XCTAssertEqual(center.y + radius, bottom, accuracy: 0.001,
+                           "round dots sit on the ring's bottom edge")
+        }
+    }
+
     func testSharpSquareFooterPipsAreFlushSquaresOnTheBottomEdge() {
         let pips = StatusIconGeometry.volumeFooterPips(strokeScale: 1.25)
         XCTAssertEqual(pips.count, 4)
