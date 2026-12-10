@@ -159,9 +159,14 @@ final class GuideWindowLifecycleTests: VisibleUITestCase {
                     "\(language.rawValue) \(page)"
                 )
             }
-            // The setup page's lists scroll inside a fixed height, so it must
-            // never become the tallest page and resize the guide window.
+            // The setup page's lists scroll inside a fixed height, tuned to
+            // sit inside the first two pages' height range: it must neither
+            // grow the window nor end visibly shorter than the earlier pages.
             let firstTwoMax = max(
+                heights[.anatomy] ?? 0,
+                heights[.states] ?? 0
+            )
+            let firstTwoMin = min(
                 heights[.anatomy] ?? 0,
                 heights[.states] ?? 0
             )
@@ -169,6 +174,11 @@ final class GuideWindowLifecycleTests: VisibleUITestCase {
                 heights[.setup] ?? .infinity,
                 firstTwoMax + 0.5,
                 "\(language.rawValue): the setup page must not grow the window"
+            )
+            XCTAssertGreaterThanOrEqual(
+                heights[.setup] ?? 0,
+                firstTwoMin - 0.5,
+                "\(language.rawValue): the setup page must not be shorter than the earlier pages"
             )
         }
     }
