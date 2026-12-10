@@ -2962,7 +2962,7 @@
       "storageKey" : "airPodsRingUsesDualRing",
       "title" : "AirPods 使用双环",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › AirPods › 双环"
+      "uiPath" : "设置 › 应用图标 › AirPods › 双环"
     },
     {
       "accessPolicy" : {
@@ -2982,7 +2982,7 @@
       "storageKey" : "showsAirPodsTopSymbolInRing",
       "title" : "AirPods 顶部符号",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › AirPods › 顶部符号"
+      "uiPath" : "设置 › 应用图标 › AirPods › 顶部符号"
     },
     {
       "accessPolicy" : {
@@ -3014,7 +3014,7 @@
       "storageKey" : "airPodsRingFallback",
       "title" : "AirPods 环回退来源",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › AirPods › 回退"
+      "uiPath" : "设置 › 应用图标 › AirPods › 回退"
     },
     {
       "accessPolicy" : {
@@ -3042,6 +3042,11 @@
           "value" : "dock"
         },
         {
+          "id" : "dockOnly",
+          "title" : "仅程序坞",
+          "value" : "dockOnly"
+        },
+        {
           "id" : "both",
           "title" : "两者",
           "value" : "both"
@@ -3051,7 +3056,7 @@
       "storageKey" : "appIconPlacement",
       "title" : "图标显示位置",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 位置"
+      "uiPath" : "设置 › 程序坞 › 位置"
     },
     {
       "accessPolicy" : {
@@ -3070,7 +3075,7 @@
       "storageKey" : "bluetoothIconColor",
       "title" : "蓝牙图标颜色",
       "type" : "taggedUnion",
-      "uiPath" : "设置 › 图标 › 蓝牙颜色"
+      "uiPath" : "设置 › 应用图标 › 蓝牙颜色"
     },
     {
       "accessPolicy" : {
@@ -3089,7 +3094,7 @@
       "storageKey" : "bluetoothNetworkIconDeviceAddress",
       "title" : "蓝牙网络图标设备",
       "type" : "deviceReference",
-      "uiPath" : "设置 › 图标 › 蓝牙网络设备"
+      "uiPath" : "设置 › 应用图标 › 蓝牙网络设备"
     },
     {
       "accessPolicy" : {
@@ -3141,7 +3146,7 @@
       "storageKey" : "connectionCenterSource",
       "title" : "中间槽来源",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 中间来源"
+      "uiPath" : "设置 › 应用图标 › 中间来源"
     },
     {
       "accessPolicy" : {
@@ -3173,7 +3178,7 @@
       "storageKey" : "cpuRingCenterContentV1",
       "title" : "CPU 环中心内容",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件环 › CPU 中心"
+      "uiPath" : "设置 › 应用图标 › 硬件环 › CPU 中心"
     },
     {
       "accessPolicy" : {
@@ -3210,7 +3215,7 @@
       "storageKey" : "dockIconBackgroundPreference",
       "title" : "Dock 图标背景",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › Dock 背景"
+      "uiPath" : "设置 › 程序坞 › Dock 背景"
     },
     {
       "accessPolicy" : {
@@ -3236,7 +3241,7 @@
       "storageKey" : "bottomIndicatorMetric",
       "title" : "底部指标的具体指标",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 底部指标 › 指标"
+      "uiPath" : "设置 › 应用图标 › 底部指标 › 指标"
     },
     {
       "accessPolicy" : {
@@ -3283,7 +3288,7 @@
       "storageKey" : "bottomIndicatorSource",
       "title" : "底部指标来源",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 底部指标"
+      "uiPath" : "设置 › 应用图标 › 底部指标"
     },
     {
       "accessPolicy" : {
@@ -3315,7 +3320,7 @@
       "storageKey" : "gpuRingCenterContentV1",
       "title" : "GPU 环中心内容",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件环 › GPU 中心"
+      "uiPath" : "设置 › 应用图标 › 硬件环 › GPU 中心"
     },
     {
       "accessPolicy" : {
@@ -3334,7 +3339,7 @@
       "storageKey" : "hardwareDiskRingColorV1",
       "title" : "硬件磁盘环颜色",
       "type" : "color",
-      "uiPath" : "设置 › 图标 › 磁盘环颜色"
+      "uiPath" : "设置 › 应用图标 › 磁盘环颜色"
     },
     {
       "accessPolicy" : {
@@ -3353,7 +3358,7 @@
       "storageKey" : "hardwareRingConfigurationV1",
       "title" : "硬件外环配置",
       "type" : "object",
-      "uiPath" : "设置 › 图标 › 硬件外环"
+      "uiPath" : "设置 › 应用图标 › 硬件外环"
     },
     {
       "accessPolicy" : {
@@ -3390,7 +3395,7 @@
       "storageKey" : "inputSourceMarkerStyle",
       "title" : "输入源标记样式",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 输入源标记"
+      "uiPath" : "设置 › 应用图标 › 输入源标记"
     },
     {
       "accessPolicy" : {
@@ -3410,7 +3415,7 @@
       "storageKey" : "localIconPluginDirectories.v1",
       "title" : "本地图标插件目录",
       "type" : "orderedList",
-      "uiPath" : "设置 › 图标 › 插件"
+      "uiPath" : "设置 › 应用图标 › 插件"
     },
     {
       "accessPolicy" : {
@@ -3430,7 +3435,7 @@
       "storageKey" : "showsWiFiIconForEthernet",
       "title" : "以太网用 Wi-Fi 图标",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 网络 › 以太网图标"
+      "uiPath" : "设置 › 应用图标 › 网络 › 以太网图标"
     },
     {
       "accessPolicy" : {
@@ -3450,7 +3455,7 @@
       "storageKey" : "showsWiFiIconForHotspot",
       "title" : "热点用 Wi-Fi 图标",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 网络 › 热点图标"
+      "uiPath" : "设置 › 应用图标 › 网络 › 热点图标"
     },
     {
       "accessPolicy" : {
@@ -3470,7 +3475,7 @@
       "storageKey" : "showsWiFiIconForInternetSharing",
       "title" : "共享用 Wi-Fi 图标",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 网络 › 共享图标"
+      "uiPath" : "设置 › 应用图标 › 网络 › 共享图标"
     },
     {
       "accessPolicy" : {
@@ -3490,7 +3495,7 @@
       "storageKey" : "showsWiFiIconForTemporaryConnection",
       "title" : "临时连接用 Wi-Fi 图标",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 网络 › 临时连接图标"
+      "uiPath" : "设置 › 应用图标 › 网络 › 临时连接图标"
     },
     {
       "accessPolicy" : {
@@ -3527,7 +3532,7 @@
       "provider" : "core",
       "title" : "硬件外环布局",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 布局"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 布局"
     },
     {
       "accessPolicy" : {
@@ -3546,7 +3551,7 @@
       "storageKey" : "hardwareRingConfigurationV1",
       "title" : "内存压力颜色",
       "type" : "map",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 内存压力颜色"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 内存压力颜色"
     },
     {
       "accessPolicy" : {
@@ -3584,7 +3589,7 @@
       "provider" : "core",
       "title" : "硬件外环主要指标",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 主要指标"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 主要指标"
     },
     {
       "accessPolicy" : {
@@ -3634,7 +3639,7 @@
       "storageKey" : "enabledHardwareRingSlotsV1",
       "title" : "启用的硬件圆环",
       "type" : "set",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 圆环"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 圆环"
     },
     {
       "accessPolicy" : {
@@ -3669,7 +3674,7 @@
       "provider" : "core",
       "title" : "硬件外环次要指标",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 次要指标"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 次要指标"
     },
     {
       "accessPolicy" : {
@@ -3689,7 +3694,7 @@
       "storageKey" : "hardwareRingSplitGapProgress",
       "title" : "硬件环断口进度",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 断口进度"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 断口进度"
     },
     {
       "accessPolicy" : {
@@ -3742,7 +3747,7 @@
       "storageKey" : "hardwareRingConfigurationV1",
       "title" : "硬件外环顶部标识",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 硬件外环 › 顶部标识"
+      "uiPath" : "设置 › 应用图标 › 硬件外环 › 顶部标识"
     },
     {
       "accessPolicy" : {
@@ -3779,7 +3784,7 @@
       "storageKey" : "outerRingContent",
       "title" : "外环来源",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 外环来源"
+      "uiPath" : "设置 › 应用图标 › 外环来源"
     },
     {
       "accessPolicy" : {
@@ -3799,7 +3804,7 @@
       "storageKey" : "monochromeChargingRing",
       "title" : "单色充电环",
       "type" : "boolean",
-      "uiPath" : "设置 › 图标 › 充电环单色"
+      "uiPath" : "设置 › 应用图标 › 充电环单色"
     },
     {
       "accessPolicy" : {
@@ -3836,7 +3841,7 @@
       "storageKey" : "ringStrokeStyle",
       "title" : "圆环描边粗细",
       "type" : "enumeration",
-      "uiPath" : "设置 › 图标 › 描边"
+      "uiPath" : "设置 › 应用图标 › 描边"
     },
     {
       "accessPolicy" : {
@@ -3854,7 +3859,7 @@
       "id" : "icon.slotBindings",
       "title" : "图标槽位绑定",
       "type" : "object",
-      "uiPath" : "设置 › 图标 › 槽位绑定"
+      "uiPath" : "设置 › 应用图标 › 槽位绑定"
     },
     {
       "accessPolicy" : {
