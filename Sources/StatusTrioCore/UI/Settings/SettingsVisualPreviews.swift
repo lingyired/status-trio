@@ -80,7 +80,8 @@ struct VolumeIndicatorPreview: View {
         if source == .metric {
             return BottomIndicatorMetricPreview.scene(
                 metric: sourceMetric, style: style, strokeScale: store.ringStrokeStyle.scale,
-                baseColor: sourceMetric.hardwareMetric.map { store.hardwareColor(for: $0) })
+                baseColor: sourceMetric.hardwareMetric.map { store.hardwareColor(for: $0) },
+                shape: store.ringShape)
         }
         return IconPreviewScene.make(
             status: menuBarPreviewStatus(from: statusStore),

@@ -582,6 +582,43 @@ final class StatusIconGeometryTests: XCTestCase {
         XCTAssertTrue(StatusIconGeometry.canvas.contains(rightBox))
     }
 
+    func testRoundedSquareVolumeFooterIsAStraightBar() {
+        let track = StatusIconGeometry.volumeArcTrack(shape: .roundedSquare)
+        let points = pathPoints(track)
+
+        XCTAssertEqual(points.count, 2)
+        guard points.count == 2 else { return }
+        XCTAssertLessThan(points[0].x, points[1].x)
+        XCTAssertEqual(points[0].y, points[1].y, accuracy: 0.001)
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(track.boundingBoxOfPath))
+
+        // The bar is the chord of the circular arc: the same end x positions
+        // keep the footer the same visual width in both outlines.
+        let circle = StatusIconGeometry.volumeArcTrack()
+        XCTAssertEqual(points[0].x, circle.boundingBoxOfPath.minX, accuracy: 0.01)
+        XCTAssertGreaterThan(circle.boundingBoxOfPath.height, 4, "the circle footer stays an arc")
+
+        let half = StatusIconGeometry.volumeArcFill(progress: 0.5, shape: .roundedSquare)
+        guard let halfEnd = pathPoints(half).last else {
+            return XCTFail("a half-filled square footer has no fill path")
+        }
+        XCTAssertEqual(halfEnd.x, (points[0].x + points[1].x) / 2, accuracy: 0.01)
+        XCTAssertEqual(halfEnd.y, points[0].y, accuracy: 0.001)
+
+        XCTAssertTrue(StatusIconGeometry.volumeArcFill(progress: 0, shape: .roundedSquare).isEmpty)
+    }
+
+    func testRoundedSquareVolumeDotsSitOnOneLine() {
+        let circle = StatusIconGeometry.volumeDots()
+        let square = StatusIconGeometry.volumeDots(shape: .roundedSquare)
+
+        XCTAssertEqual(square.map(\.x), circle.map(\.x))
+        XCTAssertEqual(Set(square.map(\.y)).count, 1, "the square dot row is horizontal")
+        let barY = StatusIconGeometry.volumeArcTrack(shape: .roundedSquare)
+            .boundingBoxOfPath.midY
+        XCTAssertEqual(square[0].y, barY, accuracy: 0.01, "dots and the straight arc share a band")
+    }
+
     private func pathPoints(_ path: CGPath) -> [CGPoint] {
         var result: [CGPoint] = []
         path.applyWithBlock { element in

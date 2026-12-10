@@ -191,6 +191,7 @@ struct AppIconBottomIndicatorView: View {
                     bluetoothOptions: store.bluetoothVolumePreviewOptions,
                     style: editor.bottomIndicatorStyle(for: source),
                     strokeScale: store.ringStrokeStyle.scale,
+                    shape: store.ringShape,
                     isDarkBackground: previewIsDark
                 )
             }
@@ -380,6 +381,7 @@ private struct BottomIndicatorSourcePreview: View {
     let bluetoothOptions: BluetoothAudioIconOptions
     let style: VolumeDisplayStyle
     let strokeScale: Double
+    let shape: IconRingShape
     let isDarkBackground: Bool
 
     var body: some View {
@@ -392,6 +394,7 @@ private struct BottomIndicatorSourcePreview: View {
                 bluetoothOptions: bluetoothOptions,
                 style: style,
                 strokeScale: strokeScale,
+                shape: shape,
                 isDarkBackground: isDarkBackground
             ) {
                 Image(nsImage: image)
@@ -442,12 +445,13 @@ private enum BottomIndicatorPreviewScene {
         bluetoothOptions: BluetoothAudioIconOptions,
         style: VolumeDisplayStyle,
         strokeScale: Double,
+        shape: IconRingShape = .circle,
         isDarkBackground: Bool
     ) -> NSImage? {
         if source == .metric {
             let scene = BottomIndicatorMetricPreview.scene(
                 metric: metric, style: style, strokeScale: strokeScale,
-                baseColor: baseColor)
+                baseColor: baseColor, shape: shape)
             return StatusIconPreviewCache.shared.image(
                 scene: scene,
                 size: 28,
@@ -459,7 +463,8 @@ private enum BottomIndicatorPreviewScene {
             battery: .standard,
             connection: .standard,
             volume: VolumeIconOptions(displayStyle: style, ringStrokeScale: strokeScale),
-            bluetooth: bluetoothOptions
+            bluetooth: bluetoothOptions,
+            iconShape: shape
         )
         let inputs = IconPresentationInputs(
             snapshot: snapshot,

@@ -1229,6 +1229,7 @@ extension StatusIconRenderer {
                 in: context,
                 foreground: foreground,
                 statusPalette: palette,
+                shape: scene.outerRing?.shape ?? .circle,
                 regions: regions
             )
         }
@@ -1728,13 +1729,14 @@ extension StatusIconRenderer {
         in context: CGContext,
         foreground: CGColor,
         statusPalette: BatteryStatusColorPalette,
+        shape: IconRingShape,
         regions: IconSceneRegion
     ) {
         guard !regions.isDisjoint(with: [.footerTrack, .footerFill]) else { return }
 
         switch footer {
         case let .dots(dots):
-            let points = StatusIconGeometry.volumeDots()
+            let points = StatusIconGeometry.volumeDots(shape: shape)
             let dotRadiusScale = 1 + (dots.strokeScale - 1) * 0.5
             let radius = StatusIconGeometry.volumeDotRadius * CGFloat(dotRadiusScale)
             let active = sceneColor(for: dots.color, foreground: foreground, statusPalette: statusPalette)
@@ -1759,14 +1761,14 @@ extension StatusIconRenderer {
                 context.setLineWidth(7 * CGFloat(arc.strokeScale))
                 context.setLineCap(.round)
                 context.setStrokeColor(hidden)
-                context.addPath(StatusIconGeometry.volumeArcTrack())
+                context.addPath(StatusIconGeometry.volumeArcTrack(shape: shape))
                 context.strokePath()
             }
             guard regions.contains(.footerFill), arc.progress > 0 else { return }
             context.setLineWidth(7 * CGFloat(arc.strokeScale))
             context.setLineCap(.round)
             context.setStrokeColor(active)
-            context.addPath(StatusIconGeometry.volumeArcFill(progress: arc.progress))
+            context.addPath(StatusIconGeometry.volumeArcFill(progress: arc.progress, shape: shape))
             context.strokePath()
         }
     }

@@ -600,13 +600,23 @@ enum StatusIconGeometry {
         return [left, right, bridge]
     }
 
-    static func volumeDots() -> [CGPoint] {
-        [
+    static func volumeDots(shape: IconRingShape = .circle) -> [CGPoint] {
+        let circleDots = [
             CGPoint(x: 33, y: 104.2),
             CGPoint(x: 50.5, y: 111.2),
             CGPoint(x: 68.5, y: 111.7),
             CGPoint(x: 86, y: 105.8)
         ]
+        switch shape {
+        case .circle:
+            return circleDots
+        case .roundedSquare:
+            // The circle's dot row follows the bottom arc. The square footer is
+            // a straight bar, so the dots flatten onto its centre line; the row
+            // then reads as one horizontal indicator instead of a smile.
+            let midY = volumeStraightBar.left.y
+            return circleDots.map { CGPoint(x: $0.x, y: midY) }
+        }
     }
 
     static let volumeDotRadius: CGFloat = 5.5
@@ -614,32 +624,72 @@ enum StatusIconGeometry {
     static let volumeArcStartAngle: CGFloat = 121.82 * .pi / 180
     static let volumeArcEndAngle: CGFloat = 59.12 * .pi / 180
 
-    static func volumeArcTrack() -> CGPath {
-        let path = CGMutablePath()
-        path.addArc(
-            center: batteryCenter,
-            radius: batteryRadius,
-            startAngle: volumeArcStartAngle,
-            endAngle: volumeArcEndAngle,
-            clockwise: true
-        )
-        return path
+    static func volumeArcTrack(shape: IconRingShape = .circle) -> CGPath {
+        switch shape {
+        case .circle:
+            let path = CGMutablePath()
+            path.addArc(
+                center: batteryCenter,
+                radius: batteryRadius,
+                startAngle: volumeArcStartAngle,
+                endAngle: volumeArcEndAngle,
+                clockwise: true
+            )
+            return path
+        case .roundedSquare:
+            let bar = volumeStraightBar
+            let path = CGMutablePath()
+            path.move(to: bar.left)
+            path.addLine(to: bar.right)
+            return path
+        }
     }
 
-    static func volumeArcFill(progress: Double) -> CGPath {
+    static func volumeArcFill(progress: Double, shape: IconRingShape = .circle) -> CGPath {
         let clamped = min(1, max(0, progress))
         guard clamped > 0 else { return CGMutablePath() }
-        let sweep = volumeArcStartAngle - volumeArcEndAngle
-        let end = volumeArcStartAngle - sweep * CGFloat(clamped)
-        let path = CGMutablePath()
-        path.addArc(
-            center: batteryCenter,
-            radius: batteryRadius,
-            startAngle: volumeArcStartAngle,
-            endAngle: end,
-            clockwise: true
+        switch shape {
+        case .circle:
+            let sweep = volumeArcStartAngle - volumeArcEndAngle
+            let end = volumeArcStartAngle - sweep * CGFloat(clamped)
+            let path = CGMutablePath()
+            path.addArc(
+                center: batteryCenter,
+                radius: batteryRadius,
+                startAngle: volumeArcStartAngle,
+                endAngle: end,
+                clockwise: true
+            )
+            return path
+        case .roundedSquare:
+            let bar = volumeStraightBar
+            let path = CGMutablePath()
+            path.move(to: bar.left)
+            path.addLine(to: CGPoint(
+                x: bar.left.x + (bar.right.x - bar.left.x) * CGFloat(clamped),
+                y: bar.left.y
+            ))
+            return path
+        }
+    }
+
+    /// The straight-bottom-indicator replacement for the circular volume arc:
+    /// the chord of the same two arc endpoints. The bar keeps the arc's span and
+    /// vertical band, so the footer reads at the same size in both outlines.
+    private static var volumeStraightBar: (left: CGPoint, right: CGPoint) {
+        let left = CGPoint(
+            x: batteryCenter.x + batteryRadius * cos(volumeArcStartAngle),
+            y: batteryCenter.y + batteryRadius * sin(volumeArcStartAngle)
         )
-        return path
+        let right = CGPoint(
+            x: batteryCenter.x + batteryRadius * cos(volumeArcEndAngle),
+            y: batteryCenter.y + batteryRadius * sin(volumeArcEndAngle)
+        )
+        let midY = (left.y + right.y) / 2
+        return (
+            CGPoint(x: left.x, y: midY),
+            CGPoint(x: right.x, y: midY)
+        )
     }
 
     private static func ringArc(

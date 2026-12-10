@@ -64,13 +64,15 @@ enum BottomIndicatorMetricPreview {
         metric: BottomIndicatorMetric,
         style: VolumeDisplayStyle,
         strokeScale: Double,
-        baseColor: IconRGBA? = nil
+        baseColor: IconRGBA? = nil,
+        shape: IconRingShape = .circle
     ) -> IconSceneState {
         let configuration = IconPresentationConfiguration(
             battery: .standard,
             connection: .standard,
             volume: VolumeIconOptions(displayStyle: style, ringStrokeScale: strokeScale),
-            bluetooth: .standard
+            bluetooth: .standard,
+            iconShape: shape
         )
         let base = IconPresentationMapper.scene(
             inputs: IconPresentationInputs(

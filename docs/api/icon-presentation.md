@@ -103,7 +103,7 @@ Dock 按图标背景外观解析。用户自定义 HSB 原值由两个外观共�
 | 形式 | 字段与限制 |
 | --- | --- |
 | `.dots(DotsState)` | `count`、`activeCount`、`color`、`strokeScale`；count 不小于 0，activeCount 限制到 `0...count`。现有布局最多支持 4 个点；更多点会被拒绝 |
-| `.arc(ArcState)` | `progress`、`color`、`strokeScale`；进度与 strokeScale 使用外环相同归一化规则 |
+| `.arc(ArcState)` | `progress`、`color`、`strokeScale`；进度与 strokeScale 使用外环相同归一化规则。外环为 `.roundedSquare` 时绘制成同一弦长、同一高度的水平直条，进度仍从左向右填充 |
 
 ## 3. 映射入口与当前优先级
 
