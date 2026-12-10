@@ -227,6 +227,32 @@ final class HardwareMonitorSummaryLayoutTests: XCTestCase {
         XCTAssertLessThan(deltaPoints, 4.0)
     }
 
+    /// #412 follow-up: the status-panel ring cards draw their own centre text,
+    /// so they must read the same unit style as the menu bar / Dock rings
+    /// instead of hard-coding the bare degree sign.
+    func testRingCentreTemperatureHonoursTheUnitStyle() {
+        XCTAssertEqual(HardwareRingStrip.temperatureCenterText(61, style: .compact), "61°")
+        XCTAssertEqual(HardwareRingStrip.temperatureCenterText(61, style: .full), "61°C")
+    }
+
+    func testCentreReadingSplitsTheUnitIntoSuperscript() {
+        let compact = AnimatedSceneIcon.centerValueParts("61°")
+        XCTAssertEqual(compact.number, "61")
+        XCTAssertEqual(compact.unit, "°")
+
+        let full = AnimatedSceneIcon.centerValueParts("61°C")
+        XCTAssertEqual(full.number, "61")
+        XCTAssertEqual(full.unit, "°C")
+
+        let frequency = AnimatedSceneIcon.centerValueParts("3.2G")
+        XCTAssertEqual(frequency.number, "3.2G")
+        XCTAssertNil(frequency.unit)
+
+        let unavailable = AnimatedSceneIcon.centerValueParts("--")
+        XCTAssertEqual(unavailable.number, "--")
+        XCTAssertNil(unavailable.unit)
+    }
+
     private func fittingHeight(_ snapshot: HardwareMetricsSnapshot) -> CGFloat {
         let host = NSHostingView(rootView: HardwareMonitorSummaryView(model: HardwareMonitorObservable(snapshot: snapshot))
             .environmentObject(makeLocalization())

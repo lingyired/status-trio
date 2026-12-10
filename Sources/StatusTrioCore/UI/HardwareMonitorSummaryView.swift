@@ -33,6 +33,8 @@ struct HardwareMonitorSummaryView: View {
     var summaryMetrics: Set<HardwareSummaryMetric> = Set(HardwareSummaryMetric.allCases)
     /// Unit style for the download/upload and disk rates in the info bar.
     var speedUnitStyle: SpeedUnitStyle = .standard
+    /// Unit style for the CPU/GPU ring centre temperatures: "61°" or "61°C".
+    var temperatureUnitStyle: TemperatureUnitStyle = .compact
 
     @EnvironmentObject private var localization: Localization
 
@@ -81,6 +83,7 @@ struct HardwareMonitorSummaryView: View {
                                   cpuCenterContent: cpuRingCenterContent,
                                   gpuCenterContent: gpuRingCenterContent,
                                   temperatureMonitoringEnabled: hardwareTemperatureMonitoringEnabled,
+                                  temperatureUnitStyle: temperatureUnitStyle,
                                   splitGapProgress: hardwareRingSplitGapProgress,
                                   ssdIncludeExternalInPercent: ssdIncludeExternalInPercent,
                                   ssdSelectedExternalPaths: ssdSelectedExternalPaths)

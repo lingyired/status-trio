@@ -221,6 +221,8 @@ final class StatusPanelViewModel: ObservableObject {
     @Published private(set) var enabledHardwareSummaryMetrics: Set<HardwareSummaryMetric>
     /// Unit style for network/disk rates in the summary row and the menu bar.
     @Published private(set) var hardwareSpeedUnitStyle: SpeedUnitStyle
+    /// Unit style for the CPU/GPU ring-centre temperatures ("61°" / "61°C").
+    @Published private(set) var hardwareTemperatureUnitStyle: TemperatureUnitStyle
     /// Whether the RAM ring reads as consumed/remaining/pressure; SSD stays used/remaining.
     @Published private(set) var memoryRingDisplayMode: MemoryRingDisplayMode
     @Published private(set) var ssdRingDisplayMode: RingValueDisplayMode
@@ -319,6 +321,7 @@ final class StatusPanelViewModel: ObservableObject {
         enabledHardwareRingSlots = settings.enabledHardwareRingSlots
         enabledHardwareSummaryMetrics = settings.enabledHardwareSummaryMetrics
         hardwareSpeedUnitStyle = settings.hardwareSpeedUnitStyle
+        hardwareTemperatureUnitStyle = settings.hardwareRingConfiguration.temperatureUnitStyle
         memoryRingDisplayMode = settings.memoryRingDisplayMode
         ssdRingDisplayMode = settings.ssdRingDisplayMode
         cpuRingCenterContent = settings.cpuRingCenterContent
@@ -583,6 +586,15 @@ final class StatusPanelViewModel: ObservableObject {
             .sink { [weak self] style in
                 guard let self, self.hardwareSpeedUnitStyle != style else { return }
                 self.hardwareSpeedUnitStyle = style
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareRingConfiguration
+            .map(\.temperatureUnitStyle)
+            .removeDuplicates()
+            .sink { [weak self] style in
+                guard let self, self.hardwareTemperatureUnitStyle != style else { return }
+                self.hardwareTemperatureUnitStyle = style
             }
             .store(in: &cancellables)
 

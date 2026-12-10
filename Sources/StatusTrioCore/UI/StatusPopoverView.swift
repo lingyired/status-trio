@@ -409,7 +409,8 @@ struct StatusPopoverView: View {
                                        hardwareTemperatureMonitoringEnabled: panel.hardwareTemperatureMonitoringEnabled,
                                        hardwareRingSplitGapProgress: panel.hardwareRingSplitGapProgress,
                                        summaryMetrics: panel.enabledHardwareSummaryMetrics,
-                                       speedUnitStyle: panel.hardwareSpeedUnitStyle)
+                                       speedUnitStyle: panel.hardwareSpeedUnitStyle,
+                                       temperatureUnitStyle: panel.hardwareTemperatureUnitStyle)
         }
     }
 
