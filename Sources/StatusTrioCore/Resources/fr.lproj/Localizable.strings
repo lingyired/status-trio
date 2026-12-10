@@ -1835,7 +1835,6 @@
 "settings.appIcon.addRing" = "Nouvel anneau";
 "settings.appIcon.limit" = "La limite de %d icônes est atteinte.";
 "settings.appIcon.sharedAppearanceHint" = "L’effet de charge, les couleurs des métriques et les sources de plugins sont communs à toutes les icônes. Modifiez-les dans l’icône principale.";
-"settings.appIcon.empty" = "Aucune icône d’anneau pour l’instant. Utilisez + en haut à droite.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Renommer";
 "settings.appIcon.renameDescription" = "Saisissez un nouveau nom pour cette icône.";

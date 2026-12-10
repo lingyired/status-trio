@@ -1835,7 +1835,6 @@
 "settings.appIcon.addRing" = "Novo anel";
 "settings.appIcon.limit" = "O limite de %d ícones foi atingido.";
 "settings.appIcon.sharedAppearanceHint" = "O efeito de carregamento, as cores das métricas e as fontes de plugins são comuns a todos os ícones. Altere-os no ícone principal.";
-"settings.appIcon.empty" = "Ainda não há ícones de anel. Use + no canto superior direito.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Renomear";
 "settings.appIcon.renameDescription" = "Digite um novo nome para este ícone.";

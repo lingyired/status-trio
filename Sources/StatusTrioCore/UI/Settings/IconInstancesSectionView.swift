@@ -221,12 +221,6 @@ struct IconInstancesSectionView: View {
                     rowView(row)
                         .tag(row.id)
                 }
-                if listModel.ringInstances.isEmpty {
-                    // The list always has the main icon row, so an empty state
-                    // belongs after it rather than as a stray line above the
-                    // list: this is the slot where the first ring will appear.
-                    IconInstancesEmptyRow()
-                }
             }
             .listStyle(.inset)
             .scrollContentBackground(.hidden)

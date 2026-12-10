@@ -1835,7 +1835,6 @@
 "settings.appIcon.addRing" = "新增圆环";
 "settings.appIcon.limit" = "已达到 %d 个图标上限";
 "settings.appIcon.sharedAppearanceHint" = "充电效果、指标颜色和插件来源对所有图标共用，请到「主图标」中修改。";
-"settings.appIcon.empty" = "还没有圆环图标，点右上角 + 添加。";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "重命名";
 "settings.appIcon.renameDescription" = "输入这个图标的新名称。";

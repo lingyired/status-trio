@@ -375,7 +375,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
 
     // MARK: - Rendered page
 
-    func testEmptyStateShowsTheEmptyHintAndOnlyTheMainRow() throws {
+    func testTheListStartsWithOnlyTheMainRow() throws {
         let suite = makeSuite()
         defer { clear(suite) }
         let localization = makeLocalization(suite.defaults)
@@ -388,17 +388,12 @@ final class IconInstancesSectionViewTests: XCTestCase {
         )
         // The system `List` materialises its rows lazily, so the page-level
         // test covers the chrome and the model covers the rows themselves.
-        // The empty placeholder is a row inside the system `List`, which is not
-        // materialised in a headless pass; render that row directly instead.
-        let emptyRow = NSHostingView(
-            rootView: AnyView(
-                IconInstancesEmptyRow()
-                    .environmentObject(localization)
-            )
+        // The main icon is always in the list, so there is no "empty" state to
+        // show: the only rows are the main icon until a ring is added.
+        XCTAssertEqual(
+            IconInstancesListModel(store: store, localization: localization).rows.count,
+            1
         )
-        emptyRow.frame = NSRect(x: 0, y: 0, width: 240, height: 40)
-        emptyRow.layoutSubtreeIfNeeded()
-        XCTAssertTrue(RenderedPage(hostingView: emptyRow).rowAnchors.contains("appIcon.emptyState"))
         XCTAssertFalse(
             page.rowAnchors.contains("appIcon.editor.nameRow"),
             "the main icon has a fixed name"

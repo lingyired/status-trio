@@ -494,7 +494,6 @@ final class LocalizationTests: XCTestCase {
             .menuBarEditorActivityMonitor,
             .menuBarEditorWifiSettings,
             .settingsAppIconAddRing,
-            .settingsAppIconEmpty,
             .settingsAppIconLimit,
             .settingsAppIconListTitle,
             .settingsAppIconMainIcon,

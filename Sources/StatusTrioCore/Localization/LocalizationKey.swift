@@ -1779,7 +1779,6 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsAppIconExportRings = "settings.appIcon.exportRings"
     case settingsAppIconLimit = "settings.appIcon.limit"
     case settingsAppIconSharedAppearanceHint = "settings.appIcon.sharedAppearanceHint"
-    case settingsAppIconEmpty = "settings.appIcon.empty"
     case settingsAppIconDockBadge = "settings.appIcon.dockBadge"
     case settingsAppIconRename = "settings.appIcon.rename"
     case settingsAppIconRenameDescription = "settings.appIcon.renameDescription"

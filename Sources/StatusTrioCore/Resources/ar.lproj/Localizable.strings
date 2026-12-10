@@ -1835,7 +1835,6 @@
 "settings.appIcon.addRing" = "حلقة جديدة";
 "settings.appIcon.limit" = "تم الوصول إلى الحد الأقصى: %d أيقونات.";
 "settings.appIcon.sharedAppearanceHint" = "تأثير الشحن وألوان المقاييس ومصادر الإضافات مشتركة بين كل الأيقونات. غيّرها من الأيقونة الرئيسية.";
-"settings.appIcon.empty" = "لا توجد أيقونات حلقات بعد. استخدم + في أعلى اليمين.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "إعادة تسمية";
 "settings.appIcon.renameDescription" = "أدخل اسمًا جديدًا لهذه الأيقونة.";

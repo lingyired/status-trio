@@ -1835,7 +1835,6 @@
 "settings.appIcon.addRing" = "Новое кольцо";
 "settings.appIcon.limit" = "Достигнут предел: %d значков.";
 "settings.appIcon.sharedAppearanceHint" = "Эффект зарядки, цвета метрик и источники плагинов общие для всех значков. Изменяйте их у основного значка.";
-"settings.appIcon.empty" = "Значков-колец пока нет. Добавьте кнопкой + справа сверху.";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "Переименовать";
 "settings.appIcon.renameDescription" = "Введите новое имя для этого значка.";

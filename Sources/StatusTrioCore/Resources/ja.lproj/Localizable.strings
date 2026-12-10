@@ -1835,7 +1835,6 @@
 "settings.appIcon.addRing" = "リングを追加";
 "settings.appIcon.limit" = "アイコンは最大 %d 個までです。";
 "settings.appIcon.sharedAppearanceHint" = "充電エフェクト、指標の色、プラグインのソースはすべてのアイコンで共通です。「メインアイコン」で変更してください。";
-"settings.appIcon.empty" = "円環アイコンはまだありません。右上の + で追加できます。";
 "settings.appIcon.dockBadge" = "Dock";
 "settings.appIcon.rename" = "名前を変更";
 "settings.appIcon.renameDescription" = "このアイコンの新しい名前を入力してください。";
