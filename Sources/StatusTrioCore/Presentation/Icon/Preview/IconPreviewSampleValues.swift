@@ -75,6 +75,9 @@ struct HardwareMonitorPreviewSample: Equatable, Sendable {
     var cpuUsage = 45.0
     var gpuUsage = 30.0
     var memoryUsage = 62.0
+    /// Representative pressure reading for previews. Pressure is a discrete
+    /// snapshot reading, not a numeric sample, so it has no `samples` entry.
+    var memoryPressurePercent = 40
     var cpuTemperature = 55.0
     var batteryTemperature = 32.0
     var fanRPM = 1200.0

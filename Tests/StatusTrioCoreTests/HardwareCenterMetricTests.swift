@@ -117,6 +117,20 @@ final class HardwareCenterMetricTests: XCTestCase {
         XCTAssertEqual(text.color, .custom(configuration.color.memoryPressureWarningColor))
     }
 
+    func testSimulatedPreviewShowsTheRepresentativePressureCentre() {
+        let configuration = hardwareCenterConfiguration()
+        let output = IconCompositionResolver.resolve(
+            inputs: simulatedInputs(centerMetric: .memoryPressure, configuration: configuration),
+            configuration: configuration,
+            now: now
+        )
+        guard case let .text(text) = output.scene.center else {
+            return XCTFail("expected a numeric centre, got \(String(describing: output.scene.center))")
+        }
+        XCTAssertEqual(text.text, "40")
+        XCTAssertEqual(output.demand.dependencies.hardwareMetricIDs, [.memoryPressure])
+    }
+
     func testLongReadingsShrinkToStayInsideTheCentreSlot() {
         XCTAssertEqual(HardwareRingMapper.centerValueLengthScale("45"), 1.0)
         XCTAssertEqual(HardwareRingMapper.centerValueLengthScale("100"), 1.0)
