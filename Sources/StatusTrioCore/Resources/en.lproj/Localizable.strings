@@ -55,6 +55,10 @@
 "settings.ringStrokeStyle.light" = "Light";
 "settings.ringStrokeStyle.regular" = "Regular";
 "settings.ringStrokeStyle.bold" = "Bold";
+"settings.ringShape" = "Ring Shape";
+"settings.ringShape.description" = "The outline every ring icon draws. Menu Bar and Dock use the same shape.";
+"settings.ringShape.circle" = "Circle";
+"settings.ringShape.roundedSquare" = "Rounded Square";
 "settings.statusIcon.title" = "Status Icon";
 "settings.tab.appIcon" = "App Icon";
 "settings.tab.battery" = "Battery";

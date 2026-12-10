@@ -223,7 +223,8 @@ enum IconCompositionResolver {
                 networkIconSymbolOverride: bluetooth.networkIconSymbolOverride,
                 iconChoice: bluetooth.iconChoice,
                 volumeColorRole: bluetooth.volumeColorRole
-            )
+            ),
+            iconShape: configuration.iconShape
         )
     }
 }

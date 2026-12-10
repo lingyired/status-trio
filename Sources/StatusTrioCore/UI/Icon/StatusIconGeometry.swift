@@ -41,6 +41,12 @@ enum StatusIconGeometry {
     private static let batterySweep: CGFloat = 242.6198262143777 * .pi / 180
     static let batteryValueTopGapWidth: CGFloat = 64
     static let batteryChargingBoltTopGapWidth: CGFloat = 50
+    /// The square's top edge is straight (about 103 units wide), so the same
+    /// gaps are measured linearly and kept narrower than the circle's arc
+    /// lengths; a circle gap of 64 is a ~54-wide chord, which would erase most
+    /// of the square's flat top.
+    static let roundedSquareValueTopGapWidth: CGFloat = 52
+    static let roundedSquareChargingBoltTopGapWidth: CGFloat = 40
 
     /// Horizontal clearance between the top-gap value text's ink and the ring
     /// arc's centreline. It includes half of the default 8-unit stroke so the
@@ -111,37 +117,47 @@ enum StatusIconGeometry {
     private static let wifiOuterStart: CGFloat = 227.35 * .pi / 180
     private static let wifiOuterEnd: CGFloat = 312.65 * .pi / 180
 
-    static func batteryPoint(forProgress progress: Double) -> CGPoint {
-        let clampedProgress = clampedUnit(progress)
-        let angle = batteryStart + batterySweep * CGFloat(clampedProgress)
-        return CGPoint(
-            x: batteryCenter.x + batteryRadius * cos(angle),
-            y: batteryCenter.y + batteryRadius * sin(angle)
-        )
+    static func batteryPoint(forProgress progress: Double, shape: IconRingShape = .circle) -> CGPoint {
+        switch shape {
+        case .circle:
+            let clampedProgress = clampedUnit(progress)
+            let angle = batteryStart + batterySweep * CGFloat(clampedProgress)
+            return CGPoint(
+                x: batteryCenter.x + batteryRadius * cos(angle),
+                y: batteryCenter.y + batteryRadius * sin(angle)
+            )
+        case .roundedSquare:
+            let clampedProgress = clampedUnit(progress)
+            return squirclePoint(atVisibleFraction: clampedProgress)
+        }
     }
 
     static func batteryTrack(
         hasTopGap: Bool = false,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> CGPath {
-        batteryArc(
+        ringArc(
             from: 0,
             to: 1,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
     }
 
     static func batteryFill(
         progress: Double,
         hasTopGap: Bool = false,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> CGPath {
-        batteryArc(
+        ringArc(
             from: 0,
             to: progress,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
     }
 
@@ -151,13 +167,15 @@ enum StatusIconGeometry {
         from start: Double,
         to end: Double,
         hasTopGap: Bool = false,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> CGPath {
-        batteryArc(
+        ringArc(
             from: start,
             to: end,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
     }
 
@@ -167,12 +185,13 @@ enum StatusIconGeometry {
     static func visibleFraction(
         forProgress progress: Double,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> Double {
         let clampedProgress = clampedUnit(progress)
         guard hasTopGap else { return clampedProgress }
 
-        let gap = batteryGapFraction(topGapWidth: topGapWidth)
+        let gap = ringGapFraction(topGapWidth: topGapWidth, shape: shape)
         let gapStart = (1 - gap) / 2
         let gapEnd = gapStart + gap
         if clampedProgress <= gapStart {
@@ -189,12 +208,13 @@ enum StatusIconGeometry {
     static func progress(
         forVisibleFraction fraction: Double,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> Double {
         let clampedFraction = clampedUnit(fraction)
         guard hasTopGap else { return clampedFraction }
 
-        let gap = batteryGapFraction(topGapWidth: topGapWidth)
+        let gap = ringGapFraction(topGapWidth: topGapWidth, shape: shape)
         let visibleLength = 1 - gap
         guard visibleLength > 0 else { return 0 }
 
@@ -211,12 +231,13 @@ enum StatusIconGeometry {
     static func lastVisibleProgress(
         forProgress progress: Double,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> Double {
         let clampedProgress = clampedUnit(progress)
         guard hasTopGap else { return clampedProgress }
 
-        let gap = batteryGapFraction(topGapWidth: topGapWidth)
+        let gap = ringGapFraction(topGapWidth: topGapWidth, shape: shape)
         let gapStart = (1 - gap) / 2
         let gapEnd = gapStart + gap
         guard clampedProgress > gapStart, clampedProgress < gapEnd else {
@@ -233,19 +254,22 @@ enum StatusIconGeometry {
     static func splitFillProgress(
         forProgress progress: Double,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> Double {
         let clampedProgress = clampedUnit(progress)
         guard hasTopGap else { return clampedProgress }
         let visibleArcLength = visibleFraction(
             forProgress: 1,
             hasTopGap: true,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
         return Self.progress(
             forVisibleFraction: clampedProgress * visibleArcLength,
             hasTopGap: true,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
     }
 
@@ -254,9 +278,22 @@ enum StatusIconGeometry {
         return min(1, max(0, value))
     }
 
-    private static func batteryGapFraction(topGapWidth: CGFloat) -> Double {
+    /// The visible path length of a ring, excluding the bottom opening. The
+    /// circle's length is its swept arc; the square's is the sampled squircle
+    /// perimeter minus the same absolute bottom opening, so both shapes leave
+    /// the same visual gap for the footer dots.
+    static func ringVisibleLength(shape: IconRingShape) -> CGFloat {
+        switch shape {
+        case .circle:
+            return batteryRadius * batterySweep
+        case .roundedSquare:
+            return max(0, squirclePerimeter.length - squircleBottomOpeningLength)
+        }
+    }
+
+    private static func ringGapFraction(topGapWidth: CGFloat, shape: IconRingShape) -> Double {
         guard topGapWidth.isFinite, topGapWidth > 0 else { return 0 }
-        let arcLength = batteryRadius * batterySweep
+        let arcLength = ringVisibleLength(shape: shape)
         guard arcLength.isFinite, arcLength > 0 else { return 0 }
         return min(1, max(0, Double(topGapWidth / arcLength)))
     }
@@ -269,13 +306,28 @@ enum StatusIconGeometry {
     /// required arc length is twice that angle times the radius. A three-digit
     /// value such as "100" is wide enough to need a larger gap than the fixed
     /// `batteryValueTopGapWidth`; narrower values keep the historical width.
-    static func batteryValueGapWidth(clearingInkWidth inkWidth: CGFloat) -> CGFloat {
-        guard inkWidth.isFinite, inkWidth > 0 else { return batteryValueTopGapWidth }
-        let halfSpan = inkWidth / 2 + batteryValueTopGapClearance
-        let ratio = min(1, max(0, Double(halfSpan / batteryRadius)))
-        let required = 2 * batteryRadius * CGFloat(asin(ratio))
-        guard required.isFinite else { return batteryValueTopGapWidth }
-        return max(batteryValueTopGapWidth, required)
+    ///
+    /// The square's top edge is straight, so the same clearance is measured
+    /// linearly: the gap is the ink width plus one clearance on each side.
+    static func batteryValueGapWidth(
+        clearingInkWidth inkWidth: CGFloat,
+        shape: IconRingShape = .circle
+    ) -> CGFloat {
+        guard inkWidth.isFinite, inkWidth > 0 else {
+            return shape == .circle ? batteryValueTopGapWidth : roundedSquareValueTopGapWidth
+        }
+        switch shape {
+        case .circle:
+            let halfSpan = inkWidth / 2 + batteryValueTopGapClearance
+            let ratio = min(1, max(0, Double(halfSpan / batteryRadius)))
+            let required = 2 * batteryRadius * CGFloat(asin(ratio))
+            guard required.isFinite else { return batteryValueTopGapWidth }
+            return max(batteryValueTopGapWidth, required)
+        case .roundedSquare:
+            let required = inkWidth + 2 * batteryValueTopGapClearance
+            guard required.isFinite else { return roundedSquareValueTopGapWidth }
+            return max(roundedSquareValueTopGapWidth, required)
+        }
     }
 
     static func batteryChargingBolt(scale: CGFloat = 1) -> CGPath {
@@ -590,6 +642,31 @@ enum StatusIconGeometry {
         return path
     }
 
+    private static func ringArc(
+        from start: Double,
+        to end: Double,
+        hasTopGap: Bool,
+        topGapWidth: CGFloat,
+        shape: IconRingShape
+    ) -> CGPath {
+        switch shape {
+        case .circle:
+            return batteryArc(
+                from: start,
+                to: end,
+                hasTopGap: hasTopGap,
+                topGapWidth: topGapWidth
+            )
+        case .roundedSquare:
+            return squircleArc(
+                from: start,
+                to: end,
+                hasTopGap: hasTopGap,
+                topGapWidth: topGapWidth
+            )
+        }
+    }
+
     static func batteryArc(
         from start: Double,
         to end: Double,
@@ -612,7 +689,7 @@ enum StatusIconGeometry {
             return path
         }
 
-        let gapFraction = batteryGapFraction(topGapWidth: topGapWidth)
+        let gapFraction = ringGapFraction(topGapWidth: topGapWidth, shape: .circle)
         let gapStartProgress = (1 - gapFraction) / 2
         let gapEndProgress = gapStartProgress + gapFraction
 
@@ -645,51 +722,94 @@ enum StatusIconGeometry {
     static func airPodsTrack(
         position: RingSegmentPosition,
         gapWidth: CGFloat = airPodsGapWidth,
-        topGapWidth: CGFloat? = nil
+        topGapWidth: CGFloat? = nil,
+        shape: IconRingShape = .circle
     ) -> CGPath {
-        airPodsArc(position: position, progress: 1, gapWidth: gapWidth, topGapWidth: topGapWidth)
+        airPodsArc(
+            position: position,
+            progress: 1,
+            gapWidth: gapWidth,
+            topGapWidth: topGapWidth,
+            shape: shape
+        )
     }
 
     static func airPodsArc(
         position: RingSegmentPosition,
         progress: Double,
         gapWidth: CGFloat = airPodsGapWidth,
-        topGapWidth: CGFloat? = nil
+        topGapWidth: CGFloat? = nil,
+        shape: IconRingShape = .circle
     ) -> CGPath {
         guard progress.isFinite else { return CGMutablePath() }
         let fraction = min(1, max(0, progress))
         guard fraction > 0 else { return CGMutablePath() }
 
-        let safeGap: CGFloat
-        if let topGapWidth {
-            let maximumArcLength = batteryRadius * batterySweep
-            safeGap = topGapWidth.isFinite
-                ? min(maximumArcLength, max(0, topGapWidth))
-                : 0
-        } else {
-            safeGap = gapWidth.isFinite
-                ? min(airPodsMaximumGapWidth, max(airPodsMinimumGapWidth, gapWidth))
-                : 10
-        }
-        let gapAngle = safeGap / batteryRadius
-        let halfSweep = (batterySweep - gapAngle) / 2
-        let start: CGFloat
-        let end: CGFloat
-        switch position {
-        case .left:
-            start = batteryStart
-            end = batteryStart + halfSweep * CGFloat(fraction)
-        case .right:
-            start = batteryStart + batterySweep
-            end = start - halfSweep * CGFloat(fraction)
-        }
-        return arc(
-            center: batteryCenter,
-            radius: batteryRadius,
-            start: start,
-            end: end,
-            clockwise: position == .right
+        let safeGap = resolvedAirPodsGap(
+            gapWidth: gapWidth,
+            topGapWidth: topGapWidth,
+            maximum: ringVisibleLength(shape: shape)
         )
+        switch shape {
+        case .circle:
+            let gapAngle = safeGap / batteryRadius
+            let halfSweep = (batterySweep - gapAngle) / 2
+            let start: CGFloat
+            let end: CGFloat
+            switch position {
+            case .left:
+                start = batteryStart
+                end = batteryStart + halfSweep * CGFloat(fraction)
+            case .right:
+                start = batteryStart + batterySweep
+                end = start - halfSweep * CGFloat(fraction)
+            }
+            return arc(
+                center: batteryCenter,
+                radius: batteryRadius,
+                start: start,
+                end: end,
+                clockwise: position == .right
+            )
+        case .roundedSquare:
+            let visible = squircleVisibleLength
+            guard visible > 0 else { return CGMutablePath() }
+            let halfLength = max(0, (visible - safeGap) / 2) * CGFloat(fraction)
+            let path = CGMutablePath()
+            switch position {
+            case .left:
+                squirclePerimeter.appendPath(
+                    from: squircleStartDistance,
+                    to: squircleStartDistance + halfLength,
+                    into: path
+                )
+            case .right:
+                let end = squircleStartDistance + visible
+                squirclePerimeter.appendPath(
+                    from: end - halfLength,
+                    to: end,
+                    into: path
+                )
+            }
+            return path
+        }
+    }
+
+    /// The gap between the two AirPods halves, clamped so an extreme value can
+    /// never invert either half.
+    private static func resolvedAirPodsGap(
+        gapWidth: CGFloat,
+        topGapWidth: CGFloat?,
+        maximum: CGFloat
+    ) -> CGFloat {
+        if let topGapWidth {
+            return topGapWidth.isFinite
+                ? min(maximum, max(0, topGapWidth))
+                : 0
+        }
+        return gapWidth.isFinite
+            ? min(airPodsMaximumGapWidth, max(airPodsMinimumGapWidth, gapWidth))
+            : 10
     }
 
     private static func arc(
@@ -701,6 +821,172 @@ enum StatusIconGeometry {
     ) -> CGPath {
         let path = CGMutablePath()
         path.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: clockwise)
+        return path
+    }
+}
+
+// MARK: - Rounded-square ring geometry
+
+/// The sampled superellipse behind `IconRingShape.roundedSquare`.
+///
+/// A circle can be cut by angle; a squircle cannot without distorting progress,
+/// so the outline is sampled once and every path piece is cut by **arc length**.
+/// Sampling the superellipse (rather than four circular corners) is what gives
+/// the continuous-corner "squircle" look: no visible seam between edge and
+/// corner at menu-bar size. 4096 samples put the polyline inside 0.01 unit of
+/// the true curve, far below one menu-bar pixel.
+private struct SquirclePerimeter: Sendable {
+    private static let exponent: CGFloat = 5
+    private static let samples = 4096
+
+    let points: [CGPoint]
+    let distances: [CGFloat]
+    let length: CGFloat
+
+    init(center: CGPoint, halfSide: CGFloat) {
+        var points: [CGPoint] = []
+        points.reserveCapacity(Self.samples + 1)
+        for index in 0...Self.samples {
+            let theta = CGFloat.pi / 2 + 2 * CGFloat.pi * CGFloat(index) / CGFloat(Self.samples)
+            points.append(Self.point(theta: theta, center: center, halfSide: halfSide))
+        }
+        var distances: [CGFloat] = [0]
+        distances.reserveCapacity(points.count)
+        for index in 1..<points.count {
+            distances.append(
+                distances[index - 1] + hypot(
+                    points[index].x - points[index - 1].x,
+                    points[index].y - points[index - 1].y
+                )
+            )
+        }
+        self.points = points
+        self.distances = distances
+        self.length = distances.last ?? 0
+    }
+
+    /// The superellipse point at `theta`, matching the circle's parameter
+    /// orientation: `theta = pi/2` is the bottom, and increasing `theta` walks
+    /// toward the bottom-left, over the top, then down the right side.
+    private static func point(theta: CGFloat, center: CGPoint, halfSide: CGFloat) -> CGPoint {
+        let cosine = cos(theta)
+        let sine = sin(theta)
+        let x = center.x + halfSide * signedPower(cosine, exponent: 2 / exponent)
+        let y = center.y + halfSide * signedPower(sine, exponent: 2 / exponent)
+        return CGPoint(x: x, y: y)
+    }
+
+    private static func signedPower(_ value: CGFloat, exponent: CGFloat) -> CGFloat {
+        let magnitude = pow(abs(value), exponent)
+        return value < 0 ? -magnitude : magnitude
+    }
+
+    /// Interpolated point at a distance from the bottom of the ring, walking in
+    /// the circle's fill direction. Distances wrap so negative or past-end
+    /// values still resolve.
+    func point(atDistance distance: CGFloat) -> CGPoint {
+        guard length > 0, points.count > 1 else { return .zero }
+        var normalized = distance.truncatingRemainder(dividingBy: length)
+        if normalized < 0 { normalized += length }
+        var low = 0
+        var high = distances.count - 1
+        while low + 1 < high {
+            let mid = (low + high) / 2
+            if distances[mid] <= normalized { low = mid } else { high = mid }
+        }
+        let span = distances[high] - distances[low]
+        let fraction = span > 0 ? (normalized - distances[low]) / span : 0
+        let start = points[low]
+        let end = points[high]
+        return CGPoint(
+            x: start.x + (end.x - start.x) * fraction,
+            y: start.y + (end.y - start.y) * fraction
+        )
+    }
+
+    /// Appends the visible path between two arc-length positions. One-unit
+    /// steps keep the polyline far below a menu-bar pixel while staying cheap
+    /// enough for the charging effect's 20 Hz redraws.
+    func appendPath(from start: CGFloat, to end: CGFloat, into path: CGMutablePath) {
+        guard end > start, start.isFinite, end.isFinite, length > 0 else { return }
+        path.move(to: point(atDistance: start))
+        let step: CGFloat = 1
+        var distance = start + step
+        while distance < end {
+            path.addLine(to: point(atDistance: distance))
+            distance += step
+        }
+        path.addLine(to: point(atDistance: end))
+    }
+}
+
+private extension StatusIconGeometry {
+    /// The same square is used for the track, fill and effect, so it is sampled
+    /// once for the process rather than per frame.
+    static let squirclePerimeter = SquirclePerimeter(
+        center: CGPoint(x: artworkCenterX, y: batteryCenterY),
+        halfSide: batteryRadius
+    )
+    /// Distance along the square covered by the same bottom opening the circle
+    /// leaves for the footer dots. Keeping the absolute length (not a fraction
+    /// of the longer square perimeter) makes the two shapes leave a gap of the
+    /// same visual width.
+    static let squircleBottomOpeningLength: CGFloat = batteryRadius * (2 * .pi - batterySweep)
+    static let squircleVisibleLength: CGFloat = max(0, squirclePerimeter.length - squircleBottomOpeningLength)
+    static let squircleStartDistance: CGFloat = squircleBottomOpeningLength / 2
+
+    static func squirclePoint(atVisibleFraction fraction: Double) -> CGPoint {
+        let clamped = min(1, max(0, fraction.isFinite ? fraction : 0))
+        return squirclePerimeter.point(
+            atDistance: squircleStartDistance + squircleVisibleLength * CGFloat(clamped)
+        )
+    }
+
+    static func squircleArc(
+        from start: Double,
+        to end: Double,
+        hasTopGap: Bool,
+        topGapWidth: CGFloat
+    ) -> CGPath {
+        let path = CGMutablePath()
+        guard start.isFinite, end.isFinite, squircleVisibleLength > 0 else { return path }
+        let clampedStart = min(1, max(0, start))
+        let clampedEnd = min(1, max(0, end))
+        guard clampedEnd > clampedStart else { return path }
+
+        func distance(_ progress: Double) -> CGFloat {
+            squircleStartDistance + squircleVisibleLength * CGFloat(progress)
+        }
+
+        guard hasTopGap else {
+            squirclePerimeter.appendPath(
+                from: distance(clampedStart),
+                to: distance(clampedEnd),
+                into: path
+            )
+            return path
+        }
+
+        let gapFraction = ringGapFraction(topGapWidth: topGapWidth, shape: .roundedSquare)
+        let gapStartProgress = (1 - gapFraction) / 2
+        let gapEndProgress = gapStartProgress + gapFraction
+
+        let firstSegmentEnd = min(clampedEnd, gapStartProgress)
+        if firstSegmentEnd > clampedStart {
+            squirclePerimeter.appendPath(
+                from: distance(clampedStart),
+                to: distance(firstSegmentEnd),
+                into: path
+            )
+        }
+        let secondSegmentStart = max(clampedStart, gapEndProgress)
+        if clampedEnd > secondSegmentStart {
+            squirclePerimeter.appendPath(
+                from: distance(secondSegmentStart),
+                to: distance(clampedEnd),
+                into: path
+            )
+        }
         return path
     }
 }

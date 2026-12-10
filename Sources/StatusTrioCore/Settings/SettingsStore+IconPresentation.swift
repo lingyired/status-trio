@@ -109,7 +109,8 @@ extension SettingsStore {
             bottomIndicatorSource: bottomIndicatorSource,
             bottomIndicatorMetric: bottomIndicatorMetric,
             bottomIndicatorStyle: bottomIndicatorStyle,
-            bluetoothVolumeColorRole: iconColorRole(for: bluetoothVolumeColor)
+            bluetoothVolumeColorRole: iconColorRole(for: bluetoothVolumeColor),
+            iconShape: appearance.iconShape
         )
     }
 
@@ -133,7 +134,8 @@ extension SettingsStore {
                 battery: appearance.batteryOptions,
                 connection: appearance.connectionOptions,
                 volume: appearance.volumeOptions,
-                bluetooth: appearance.bluetoothAudioOptions
+                bluetooth: appearance.bluetoothAudioOptions,
+                iconShape: appearance.iconShape
             ),
             menuBarSize: appearance.iconSize,
             testsChargingEffect: testsChargingEffect,

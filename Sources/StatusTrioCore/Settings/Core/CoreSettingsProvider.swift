@@ -141,6 +141,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.outerRing.hardware.splitGapProgress",
         "icon.outerRing.source",
         "icon.ring.monochromeCharging",
+        "icon.ringShape",
         "icon.ringStrokeStyle",
         "keepAwake.allowLidSleepOnBattery",
         "keepAwake.autoDisableOnLowBattery",
@@ -350,6 +351,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.cpuRingCenterContent.rawValue)
         case "icon.gpuRingCenterContent":
             return .string(store.gpuRingCenterContent.rawValue)
+        case "icon.ringShape":
+            return .string(store.ringShape.rawValue)
         case "icon.ringStrokeStyle":
             return .string(store.ringStrokeStyle.rawValue)
         case "icon.inputSourceMarkerStyle":
@@ -703,6 +706,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = HardwareRingCenterContent(rawValue: raw) { store.cpuRingCenterContent = parsed }
         case "icon.gpuRingCenterContent":
             if case .string(let raw) = value, let parsed = HardwareRingCenterContent(rawValue: raw) { store.gpuRingCenterContent = parsed }
+        case "icon.ringShape":
+            if case .string(let raw) = value, let parsed = IconRingShape(rawValue: raw) { store.ringShape = parsed }
         case "icon.ringStrokeStyle":
             if case .string(let raw) = value, let parsed = RingStrokeStyle(rawValue: raw) { store.ringStrokeStyle = parsed }
         case "icon.inputSourceMarkerStyle":

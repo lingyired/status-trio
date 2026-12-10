@@ -154,6 +154,7 @@ enum IconInstanceSceneBuilder {
         let batteryScale = look.batterySymbolScale
         let centerScale = look.wifiSymbolScale
         appearance.iconSize = iconSize
+        appearance.iconShape = look.ringShape ?? appearance.iconShape
 
         // Outer ring.
         appearance.outerRingContent = fields.outerRingContent

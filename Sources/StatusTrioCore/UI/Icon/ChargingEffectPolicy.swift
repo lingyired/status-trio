@@ -36,7 +36,8 @@ enum ChargingEffectPolicy {
         progress: Double,
         phase: ChargingEffectPhase,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = StatusIconGeometry.batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = StatusIconGeometry.batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> ChargingEffectFrame? {
         guard progress.isFinite,
               phase.stepsPerCycle > 0,
@@ -51,17 +52,20 @@ enum ChargingEffectPolicy {
         let visibleArcLength = StatusIconGeometry.visibleFraction(
             forProgress: 1,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
         let visibleFill = StatusIconGeometry.visibleFraction(
             forProgress: batteryProgress,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
         let endpoint = StatusIconGeometry.lastVisibleProgress(
             forProgress: batteryProgress,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
 
         let heartbeatSteps = min(
@@ -95,7 +99,8 @@ enum ChargingEffectPolicy {
             StatusIconGeometry.lastVisibleProgress(
                 forProgress: head,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: shape
             ) - head
         ) < 1e-9
 
@@ -106,7 +111,8 @@ enum ChargingEffectPolicy {
             ? StatusIconGeometry.lastVisibleProgress(
                 forProgress: 0.5,
                 hasTopGap: true,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: shape
             )
             : 0
         let topGapEnd = hasTopGap ? 1 - topGapStart : 0
@@ -144,18 +150,21 @@ enum ChargingEffectPolicy {
             let visibleHead = StatusIconGeometry.visibleFraction(
                 forProgress: head,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: shape
             )
             let visibleTailStart = max(0, visibleHead - tailLength)
             let tailStart = StatusIconGeometry.progress(
                 forVisibleFraction: visibleTailStart,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: shape
             )
             let tailEnd = StatusIconGeometry.progress(
                 forVisibleFraction: visibleHead,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: shape
             )
             let sideStart = hasTopGap && head >= topGapEnd
                 ? max(tailStart, topGapEnd) : tailStart

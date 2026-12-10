@@ -33,5 +33,6 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `icon.outerRing.hardware.topContent` | 硬件外环顶部标识 | `enumeration` | `automatic` | hardwareRingConfigurationV1 |
 | `icon.outerRing.source` | 外环来源 | `enumeration` | — | outerRingContent |
 | `icon.ring.monochromeCharging` | 单色充电环 | `boolean` | — | monochromeChargingRing |
+| `icon.ringShape` | 圆环形状 | `enumeration` | — | ringShape |
 | `icon.ringStrokeStyle` | 圆环描边粗细 | `enumeration` | — | ringStrokeStyle |
 | `icon.slotBindings` | 图标槽位绑定 | `object` | — | (virtual) |

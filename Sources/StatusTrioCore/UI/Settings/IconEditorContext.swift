@@ -53,6 +53,7 @@ protocol IconEditorContext: ObservableObject {
     // MARK: - Appearance
 
     var iconSize: Double { get set }
+    var ringShape: IconRingShape { get set }
     var ringStrokeStyle: RingStrokeStyle { get set }
     var batterySymbolScale: Double { get set }
     var wifiSymbolScale: Double { get set }

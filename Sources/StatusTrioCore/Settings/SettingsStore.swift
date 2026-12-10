@@ -103,6 +103,8 @@ final class SettingsStore: ObservableObject {
     static let iconSizeRange: ClosedRange<Double> = 16...36
     static let defaultIconSize: Double = 24
     static let iconSizeDefaultsKey = "menuBarIconSize"
+    static let defaultRingShape: IconRingShape = .circle
+    static let ringShapeDefaultsKey = "ringShape"
 
     static let batteryCriticalThresholdRange: ClosedRange<Double> = 0...100
     /// The battery level at which the automation (#246) switches Low Power Mode
@@ -2379,6 +2381,13 @@ final class SettingsStore: ObservableObject {
         bottomIndicatorStyle(for: bottomIndicatorSource)
     }
 
+    @Published var ringShape: IconRingShape {
+        didSet {
+            guard ringShape != oldValue else { return }
+            defaults.set(ringShape.rawValue, forKey: Self.ringShapeDefaultsKey)
+        }
+    }
+
     @Published var ringStrokeStyle: RingStrokeStyle {
         didSet {
             defaults.set(ringStrokeStyle.rawValue, forKey: Self.ringStrokeStyleDefaultsKey)
@@ -3509,6 +3518,7 @@ final class SettingsStore: ObservableObject {
             )
         }
         let storedIconSize = (defaults.object(forKey: Self.iconSizeDefaultsKey) as? NSNumber)?.doubleValue
+        let storedRingShape = defaults.string(forKey: Self.ringShapeDefaultsKey)
         let storedCriticalThreshold = (defaults.object(forKey: Self.batteryCriticalThresholdDefaultsKey) as? NSNumber)?.doubleValue
         let storedFullThreshold = (defaults.object(forKey: Self.batteryFullThresholdDefaultsKey) as? NSNumber)?.doubleValue
         let storedRestoreLimit = (defaults.object(
@@ -3650,6 +3660,7 @@ final class SettingsStore: ObservableObject {
             .flatMap(MenuBarRightClickAction.init(rawValue:))
             ?? .contextMenu
         self.iconSize = Self.clampedIconSize(storedIconSize ?? Self.defaultIconSize)
+        self.ringShape = storedRingShape.flatMap(IconRingShape.init(rawValue:)) ?? Self.defaultRingShape
         // #315 migration inputs: the old two booleans plus the connected choice.
         let legacyShowsPercentage = defaults.object(forKey: Self.showsBatteryPercentageDefaultsKey) as? Bool ?? true
         self.showsBatteryPowerFlow = defaults.object(forKey: Self.showsBatteryPowerFlowDefaultsKey) as? Bool ?? true

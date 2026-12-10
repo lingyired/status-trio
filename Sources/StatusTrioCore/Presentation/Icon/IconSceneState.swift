@@ -44,7 +44,8 @@ extension IconSceneState {
                 accessory: ring.accessory,
                 effect: nil,
                 strokeScale: ring.strokeScale,
-                gapProgressMode: ring.gapProgressMode
+                gapProgressMode: ring.gapProgressMode,
+                shape: ring.shape
             ),
             center: center,
             footer: footer,

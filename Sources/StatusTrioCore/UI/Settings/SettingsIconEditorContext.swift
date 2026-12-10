@@ -128,6 +128,11 @@ final class SettingsIconEditorContext: IconEditorContext {
         set { store.setIconSizeFromSlider(newValue) }
     }
 
+    var ringShape: IconRingShape {
+        get { store.ringShape }
+        set { store.ringShape = newValue }
+    }
+
     var ringStrokeStyle: RingStrokeStyle {
         get { store.ringStrokeStyle }
         set { store.ringStrokeStyle = newValue }

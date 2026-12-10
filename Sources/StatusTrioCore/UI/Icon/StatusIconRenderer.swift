@@ -192,6 +192,7 @@ enum StatusIconRenderer {
         lineWidth: CGFloat,
         hasTopGap: Bool,
         topGapWidth: CGFloat,
+        shape: IconRingShape,
         in context: CGContext
     ) {
         if let tailRange = frame.tailRange {
@@ -199,7 +200,8 @@ enum StatusIconRenderer {
                 from: tailRange.lowerBound,
                 to: tailRange.upperBound,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: shape
             )
             let strokedTail = tailPath.copy(
                 strokingWithWidth: lineWidth,
@@ -219,8 +221,8 @@ enum StatusIconRenderer {
                 context.clip()
                 context.drawLinearGradient(
                     gradient,
-                    start: StatusIconGeometry.batteryPoint(forProgress: tailRange.lowerBound),
-                    end: StatusIconGeometry.batteryPoint(forProgress: tailRange.upperBound),
+                    start: StatusIconGeometry.batteryPoint(forProgress: tailRange.lowerBound, shape: shape),
+                    end: StatusIconGeometry.batteryPoint(forProgress: tailRange.upperBound, shape: shape),
                     options: []
                 )
                 context.restoreGState()
@@ -228,7 +230,7 @@ enum StatusIconRenderer {
         }
 
         if frame.headIsVisible, frame.beadAlpha > 0 {
-            let center = StatusIconGeometry.batteryPoint(forProgress: frame.headProgress)
+            let center = StatusIconGeometry.batteryPoint(forProgress: frame.headProgress, shape: shape)
             let radius = lineWidth * 0.5 * 1.18
             context.setFillColor(highlightColor.copy(alpha: min(1, frame.beadAlpha) * highlightColor.alpha) ?? highlightColor)
             context.fillEllipse(in: CGRect(
@@ -240,7 +242,7 @@ enum StatusIconRenderer {
         }
 
         if frame.headIsVisible, frame.heartbeatAlpha > 0 {
-            let center = StatusIconGeometry.batteryPoint(forProgress: frame.headProgress)
+            let center = StatusIconGeometry.batteryPoint(forProgress: frame.headProgress, shape: shape)
             let radius = lineWidth * 0.95 * frame.heartbeatScale
             context.setFillColor(highlightColor.copy(alpha: min(1, frame.heartbeatAlpha) * highlightColor.alpha) ?? highlightColor)
             context.fillEllipse(in: CGRect(
@@ -415,17 +417,26 @@ enum StatusIconRenderer {
     /// Top-gap arc length for a ring. Value text widens the gap to clear its own
     /// glyph ink (a three-digit "100" used to touch the arcs); fixed-width
     /// symbols (bolt, plug) keep the symbolic gap.
-    static func ringTopGapWidth(gap: RingGapStyle, accessory: RingAccessoryState?) -> CGFloat {
+    static func ringTopGapWidth(
+        gap: RingGapStyle,
+        accessory: RingAccessoryState?,
+        shape: IconRingShape = .circle
+    ) -> CGFloat {
         switch gap {
         case .indicator:
-            return StatusIconGeometry.batteryChargingBoltTopGapWidth
+            return shape == .circle
+                ? StatusIconGeometry.batteryChargingBoltTopGapWidth
+                : StatusIconGeometry.roundedSquareChargingBoltTopGapWidth
         case .value, .closed:
             if case let .text(text)? = accessory {
                 return StatusIconGeometry.batteryValueGapWidth(
-                    clearingInkWidth: accessoryTextInkWidth(text)
+                    clearingInkWidth: accessoryTextInkWidth(text),
+                    shape: shape
                 )
             }
-            return StatusIconGeometry.batteryValueTopGapWidth
+            return shape == .circle
+                ? StatusIconGeometry.batteryValueTopGapWidth
+                : StatusIconGeometry.roundedSquareValueTopGapWidth
         }
     }
 
@@ -1252,13 +1263,17 @@ extension StatusIconRenderer {
     ) {
         let sharedTopGapWidth: CGFloat? = ring.accessory == nil
             ? nil
-            : ringTopGapWidth(gap: .value, accessory: ring.accessory)
+            : ringTopGapWidth(gap: .value, accessory: ring.accessory, shape: ring.shape)
         let lineWidth = min(12, 8 * CGFloat(ring.strokeScale))
         if regions.contains(.ringTrack) {
             context.setLineWidth(lineWidth)
             context.setStrokeColor(sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette))
             for position in [RingSegmentPosition.left, .right] {
-                context.addPath(StatusIconGeometry.airPodsTrack(position: position, topGapWidth: sharedTopGapWidth))
+                context.addPath(StatusIconGeometry.airPodsTrack(
+                    position: position,
+                    topGapWidth: sharedTopGapWidth,
+                    shape: ring.shape
+                ))
             }
             context.strokePath()
         }
@@ -1270,7 +1285,8 @@ extension StatusIconRenderer {
                 context.addPath(StatusIconGeometry.airPodsArc(
                     position: position,
                     progress: segment.progress,
-                    topGapWidth: sharedTopGapWidth
+                    topGapWidth: sharedTopGapWidth,
+                    shape: ring.shape
                 ))
                 context.strokePath()
             }
@@ -1395,7 +1411,7 @@ extension StatusIconRenderer {
 
         guard let segment = ring.segments.first else { return }
         let hasTopGap = ring.gap != .closed
-        let topGapWidth = ringTopGapWidth(gap: ring.gap, accessory: ring.accessory)
+        let topGapWidth = ringTopGapWidth(gap: ring.gap, accessory: ring.accessory, shape: ring.shape)
         let lineWidth = 8 * CGFloat(ring.strokeScale)
 
         // In `.split` mode the top gap carries no progress, so the arc and its
@@ -1405,7 +1421,8 @@ extension StatusIconRenderer {
             ? StatusIconGeometry.splitFillProgress(
                 forProgress: segment.progress,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: ring.shape
             )
             : segment.progress
 
@@ -1416,7 +1433,8 @@ extension StatusIconRenderer {
                     progress: drawProgress,
                     phase: $0,
                     hasTopGap: hasTopGap,
-                    topGapWidth: topGapWidth
+                    topGapWidth: topGapWidth,
+                    shape: ring.shape
                 )
             }
         }
@@ -1425,7 +1443,11 @@ extension StatusIconRenderer {
         if regions.contains(.ringTrack) {
             context.setLineWidth(lineWidth)
             context.setStrokeColor(sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette))
-            context.addPath(StatusIconGeometry.batteryTrack(hasTopGap: hasTopGap, topGapWidth: topGapWidth))
+            context.addPath(StatusIconGeometry.batteryTrack(
+                hasTopGap: hasTopGap,
+                topGapWidth: topGapWidth,
+                shape: ring.shape
+            ))
             context.strokePath()
         }
 
@@ -1435,7 +1457,8 @@ extension StatusIconRenderer {
             context.addPath(StatusIconGeometry.batteryFill(
                 progress: drawProgress,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: ring.shape
             ))
             context.strokePath()
         }
@@ -1447,6 +1470,7 @@ extension StatusIconRenderer {
                 lineWidth: lineWidth,
                 hasTopGap: hasTopGap,
                 topGapWidth: topGapWidth,
+                shape: ring.shape,
                 in: context
             )
         }

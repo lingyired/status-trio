@@ -91,7 +91,8 @@ struct VolumeIndicatorPreview: View {
                     displayStyle: style,
                     ringStrokeScale: store.ringStrokeStyle.scale
                 ),
-                bluetooth: store.bluetoothVolumePreviewOptions
+                bluetooth: store.bluetoothVolumePreviewOptions,
+                iconShape: store.ringShape
             ),
             bottomIndicatorSource: source
         )
@@ -294,7 +295,62 @@ struct RingStrokeStylePreview: View {
                     displayStyle: store.volumeDisplayStyle,
                     ringStrokeScale: style.scale
                 ),
-                bluetooth: .standard
+                bluetooth: .standard,
+                iconShape: store.ringShape
+            ),
+            isHighPowerMode: statusStore.highPowerMode.isHighPowerMode
+        )
+    }
+
+    var body: some View {
+        ZStack {
+            MenuBarPreviewBackdrop(isDarkBackground: isDarkBackground)
+
+            Image(nsImage: StatusIconPreviewCache.shared.image(
+                scene: previewScene,
+                size: 28,
+                scale: NSScreen.main?.backingScaleFactor ?? 2,
+                appearance: MenuBarPreviewBackdrop.appearance(isDarkBackground: isDarkBackground)
+            ) ?? NSImage(size: NSSize(width: 28, height: 28)))
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The shape options' preview: the same scene the ring row would draw, with
+/// only the outline swapped, so the two options are compared on identical
+/// status data and colours.
+struct RingShapePreview: View {
+    let shape: IconRingShape
+    let isDarkBackground: Bool
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var statusStore: SystemStatusStore
+
+    var previewScene: IconSceneState {
+        IconPreviewScene.make(
+            status: menuBarPreviewStatus(from: statusStore),
+            configuration: IconPresentationConfiguration(
+                battery: BatteryIconOptions(
+                    splitGapProgress: store.batterySplitGapProgress,
+                    usesStatusColors: store.usesBatteryStatusColors,
+                    criticalThreshold: Int(store.batteryCriticalThreshold.rounded()),
+                    fullThreshold: Int(store.batteryFullThreshold.rounded()),
+                    textScale: store.batterySymbolScale * BatteryIconOptions.defaultTextScale,
+                    ringStrokeScale: store.ringStrokeStyle.scale,
+                    batteryStatusColors: store.batteryStatusColors,
+                    onBatteryMarker: store.batteryOnBatteryMarker,
+                    chargingMarker: store.batteryChargingMarker,
+                    connectedMarker: store.batteryConnectedMarker,
+                    noBatteryMarker: store.batteryNoBatteryMarker,
+                    monochromeCharging: store.monochromeChargingRing
+                ),
+                connection: store.connectionIconOptions,
+                volume: VolumeIconOptions(
+                    displayStyle: store.volumeDisplayStyle,
+                    ringStrokeScale: store.ringStrokeStyle.scale
+                ),
+                bluetooth: .standard,
+                iconShape: shape
             ),
             isHighPowerMode: statusStore.highPowerMode.isHighPowerMode
         )

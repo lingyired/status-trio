@@ -85,6 +85,11 @@ extension SettingsStore {
             appearance.airPodsSingleArcColor = ring.10
             return appearance
         }
+        .combineLatest($ringShape) { appearance, shape in
+            var updated = appearance
+            updated.iconShape = shape
+            return updated
+        }
         .removeDuplicates()
         .eraseToAnyPublisher()
     }

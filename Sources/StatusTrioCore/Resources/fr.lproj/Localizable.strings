@@ -55,6 +55,10 @@
 "settings.ringStrokeStyle.light" = "Fin";
 "settings.ringStrokeStyle.regular" = "Normal";
 "settings.ringStrokeStyle.bold" = "Épais";
+"settings.ringShape" = "Forme de l’anneau";
+"settings.ringShape.description" = "Le contour de toutes les icônes d’anneau. La barre des menus et le Dock utilisent la même forme.";
+"settings.ringShape.circle" = "Cercle";
+"settings.ringShape.roundedSquare" = "Carré arrondi";
 "settings.statusIcon.title" = "Icône d’état";
 "settings.tab.appIcon" = "Icône de l’app";
 "settings.tab.battery" = "Batterie";

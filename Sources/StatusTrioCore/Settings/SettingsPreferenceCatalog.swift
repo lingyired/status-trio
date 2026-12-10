@@ -180,6 +180,7 @@ enum SettingsPreferenceCatalog {
             enumeration("metricBottomIndicatorStyle", \.metricBottomIndicatorStyle,
                         default: SettingsStore.defaultMetricBottomIndicatorStyle),
             enumeration("ringStrokeStyle", \.ringStrokeStyle, default: SettingsStore.defaultRingStrokeStyle),
+            enumeration("ringShape", \.ringShape, default: SettingsStore.defaultRingShape),
             slotBindingsPreference
         ]
     }

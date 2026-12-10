@@ -27,6 +27,10 @@ struct IconAppearanceFields: Codable, Equatable, Sendable {
     var ringStrokeStyle: RingStrokeStyle
     var batterySymbolScale: Double
     var wifiSymbolScale: Double
+    /// `nil` keeps following the main icon's shape, so an icon written before
+    /// this control existed is not pinned to `.circle` when the main icon
+    /// switches to the square outline.
+    var ringShape: IconRingShape? = nil
 
     /// The store's defaults. Used when no main icon is available to inherit
     /// from, e.g. an instance editor built without a store.
@@ -34,7 +38,8 @@ struct IconAppearanceFields: Codable, Equatable, Sendable {
         iconSize: 24,
         ringStrokeStyle: .regular,
         batterySymbolScale: 1,
-        wifiSymbolScale: 1.6
+        wifiSymbolScale: 1.6,
+        ringShape: .circle
     )
 
     @MainActor
@@ -43,7 +48,8 @@ struct IconAppearanceFields: Codable, Equatable, Sendable {
             iconSize: store.iconSize,
             ringStrokeStyle: store.ringStrokeStyle,
             batterySymbolScale: store.batterySymbolScale,
-            wifiSymbolScale: store.wifiSymbolScale
+            wifiSymbolScale: store.wifiSymbolScale,
+            ringShape: store.ringShape
         )
     }
 
@@ -54,7 +60,8 @@ struct IconAppearanceFields: Codable, Equatable, Sendable {
             iconSize: Self.clamped(iconSize, to: 16...36),
             ringStrokeStyle: ringStrokeStyle,
             batterySymbolScale: Self.clamped(batterySymbolScale, to: 0.9...1.2),
-            wifiSymbolScale: Self.clamped(wifiSymbolScale, to: 1.0...1.8)
+            wifiSymbolScale: Self.clamped(wifiSymbolScale, to: 1.0...1.8),
+            ringShape: ringShape
         )
     }
 

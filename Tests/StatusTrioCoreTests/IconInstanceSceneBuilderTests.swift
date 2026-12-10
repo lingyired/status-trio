@@ -498,12 +498,14 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
             iconSize: 34,
             ringStrokeStyle: .bold,
             batterySymbolScale: 1.2,
-            wifiSymbolScale: 1.2
+            wifiSymbolScale: 1.2,
+            ringShape: .roundedSquare
         )
 
         let appearance = IconInstanceSceneBuilder.appearance(fields: fields, store: store)
 
         XCTAssertEqual(appearance.iconSize, 34)
+        XCTAssertEqual(appearance.iconShape, .roundedSquare)
         XCTAssertEqual(appearance.batteryOptions.ringStrokeScale, RingStrokeStyle.bold.scale)
         XCTAssertEqual(
             appearance.batteryOptions.textScale,
@@ -517,6 +519,7 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         store.ringStrokeStyle = .light
         store.setBatterySymbolScaleFromSlider(1.15)
         store.setWiFiSymbolScaleFromSlider(1.4)
+        store.ringShape = .roundedSquare
 
         let appearance = IconInstanceSceneBuilder.appearance(
             fields: IconLayerFields.classic,
@@ -524,9 +527,35 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         )
 
         XCTAssertEqual(appearance.iconSize, 30)
+        XCTAssertEqual(appearance.iconShape, .roundedSquare)
         XCTAssertEqual(appearance.batteryOptions.ringStrokeScale, RingStrokeStyle.light.scale)
         XCTAssertEqual(appearance.batteryOptions.textScale, 1.15 * BatteryIconOptions.defaultTextScale)
         XCTAssertEqual(appearance.connectionOptions.wifiScale, 1.4)
+    }
+
+    /// An appearance blob written before the shape control existed keeps
+    /// following the main icon instead of pinning `.circle`.
+    func testInstanceAppearanceWithoutAShapeInheritsTheMainOutline() {
+        store.ringShape = .roundedSquare
+        var fields = IconLayerFields.classic
+        fields.appearance = IconAppearanceFields(
+            iconSize: 28,
+            ringStrokeStyle: .regular,
+            batterySymbolScale: 1,
+            wifiSymbolScale: 1.6,
+            ringShape: nil
+        )
+
+        XCTAssertEqual(
+            IconInstanceSceneBuilder.appearance(fields: fields, store: store).iconShape,
+            .roundedSquare
+        )
+
+        fields.appearance?.ringShape = .circle
+        XCTAssertEqual(
+            IconInstanceSceneBuilder.appearance(fields: fields, store: store).iconShape,
+            .circle
+        )
     }
 
 }

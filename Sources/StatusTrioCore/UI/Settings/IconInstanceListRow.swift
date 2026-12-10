@@ -146,6 +146,7 @@ struct IconInstanceRingThumbnail: View {
         .onAppear { render() }
         .onChange(of: fields) { _ in render() }
         .onChange(of: store.iconSize) { _ in render() }
+        .onChange(of: store.ringShape) { _ in render() }
         .onChange(of: store.ringStrokeStyle) { _ in render() }
         .onChange(of: colorScheme) { _ in render() }
         .accessibilityHidden(true)

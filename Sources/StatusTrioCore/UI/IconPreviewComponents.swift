@@ -66,6 +66,9 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
     var connectionOptions: ConnectionIconOptions = .standard
     var volumeOptions: VolumeIconOptions = .standard
     var bluetoothAudioOptions: BluetoothAudioIconOptions = .standard
+    /// The main icon's ring outline, so the settings bar preview matches what
+    /// the live menu-bar item draws.
+    var iconShape: IconRingShape = .circle
     var isDarkBackground = true
     var phase: ChargingEffectPhase?
     var showsChargingEffect = true
@@ -106,7 +109,8 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
                 volume: VolumeIconOptions(
                     displayStyle: bottomIndicatorStyle ?? volumeOptions.displayStyle,
                     ringStrokeScale: volumeOptions.ringStrokeScale),
-                bluetooth: bluetoothAudioOptions
+                bluetooth: bluetoothAudioOptions,
+                iconShape: iconShape
             ),
             inputSource: inputSource,
             isHighPowerMode: isHighPowerMode,
@@ -143,6 +147,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         connectionOptions: ConnectionIconOptions = .standard,
         volumeOptions: VolumeIconOptions = .standard,
         bluetoothAudioOptions: BluetoothAudioIconOptions = .standard,
+        iconShape: IconRingShape = .circle,
         isDarkBackground: Bool = true,
         highlightedPart: IconGuidePart? = nil,
         highlightOpacity: Double = 1,
@@ -165,6 +170,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         self.connectionOptions = connectionOptions
         self.volumeOptions = volumeOptions
         self.bluetoothAudioOptions = bluetoothAudioOptions
+        self.iconShape = iconShape
         self.isDarkBackground = isDarkBackground
         self.highlightedPart = highlightedPart
         self.highlightOpacity = highlightOpacity
@@ -291,6 +297,7 @@ extension MenuBarPreviewBar where TrailingAccessory == EmptyView {
         connectionOptions: ConnectionIconOptions = .standard,
         volumeOptions: VolumeIconOptions = .standard,
         bluetoothAudioOptions: BluetoothAudioIconOptions = .standard,
+        iconShape: IconRingShape = .circle,
         isDarkBackground: Bool = true,
         highlightedPart: IconGuidePart? = nil,
         highlightOpacity: Double = 1,
@@ -324,6 +331,7 @@ struct DockPreviewBar: View {
     var connectionOptions: ConnectionIconOptions = .standard
     var volumeOptions: VolumeIconOptions = .standard
     var bluetoothAudioOptions: BluetoothAudioIconOptions = .standard
+    var iconShape: IconRingShape = .circle
     var backgroundStyle: DockIconBackgroundStyle = .dark
     var isDarkBackground = true
     var statusIconSize: CGFloat = 56
@@ -349,6 +357,7 @@ struct DockPreviewBar: View {
                 batteryOptions: batteryOptions,
                 connectionOptions: connectionOptions,
                 volumeOptions: volumeOptions,
+                iconShape: iconShape,
                 backgroundStyle: backgroundStyle,
                 size: statusIconSize,
                 highlightedPart: highlightedPart,
@@ -441,6 +450,7 @@ struct DockIconTile: View {
     var connectionOptions: ConnectionIconOptions = .standard
     var volumeOptions: VolumeIconOptions = .standard
     var bluetoothAudioOptions: BluetoothAudioIconOptions = .standard
+    var iconShape: IconRingShape = .circle
     var backgroundStyle: DockIconBackgroundStyle = .dark
     var size: CGFloat = 44
     var highlightedPart: IconGuidePart?
@@ -477,7 +487,8 @@ struct DockIconTile: View {
                 battery: batteryOptions,
                 connection: connectionOptions,
                 volume: volumeOptions,
-                bluetooth: bluetoothAudioOptions
+                bluetooth: bluetoothAudioOptions,
+                iconShape: iconShape
             ),
             inputSource: inputSource,
             systemPower: systemPower

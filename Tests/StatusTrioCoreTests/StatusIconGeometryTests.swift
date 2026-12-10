@@ -495,6 +495,110 @@ final class StatusIconGeometryTests: XCTestCase {
         XCTAssertEqual(StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: 0), fixed)
         XCTAssertEqual(StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: .nan), fixed)
     }
+
+    // MARK: - Rounded-square ring
+
+    func testRoundedSquareTrackKeepsTheArtworkFootprint() {
+        let circle = StatusIconGeometry.batteryTrack().boundingBoxOfPath
+        let square = StatusIconGeometry.batteryTrack(shape: .roundedSquare).boundingBoxOfPath
+
+        XCTAssertFalse(square.isEmpty)
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(square))
+        // The side and top extremes match the circle, so only the outline's
+        // character changes; neither the menu-bar width nor the top alignment
+        // moves when the user switches shapes.
+        XCTAssertEqual(square.minX, circle.minX, accuracy: 0.5)
+        XCTAssertEqual(square.maxX, circle.maxX, accuracy: 0.5)
+        XCTAssertEqual(square.minY, circle.minY, accuracy: 0.5)
+        XCTAssertEqual(square.midX, StatusIconGeometry.artworkCenterX, accuracy: 0.5)
+        // The square's legs run down the sides instead of curving in toward the
+        // bottom opening, so they end lower than the circle's arc ends.
+        XCTAssertGreaterThan(square.maxY, circle.maxY + 10)
+    }
+
+    func testRoundedSquareProgressStartsAndEndsOnTheBottomOpeningEdges() {
+        let start = StatusIconGeometry.batteryPoint(forProgress: 0, shape: .roundedSquare)
+        let end = StatusIconGeometry.batteryPoint(forProgress: 1, shape: .roundedSquare)
+
+        XCTAssertEqual(start.y, end.y, accuracy: 0.5)
+        XCTAssertEqual(start.x + end.x, StatusIconGeometry.artworkCenterX * 2, accuracy: 0.5)
+        XCTAssertLessThan(start.x, end.x)
+
+        // The fill path ends exactly where the progress point reports, so the
+        // charging bead and the fill share one endpoint.
+        let points = pathPoints(StatusIconGeometry.batteryFill(progress: 0.3, shape: .roundedSquare))
+        guard let last = points.last else {
+            return XCTFail("a 30% square fill has no path points")
+        }
+        let point = StatusIconGeometry.batteryPoint(forProgress: 0.3, shape: .roundedSquare)
+        XCTAssertEqual(last.x, point.x, accuracy: 0.01)
+        XCTAssertEqual(last.y, point.y, accuracy: 0.01)
+    }
+
+    func testRoundedSquareValueGapIsLinearAndClearsTheInk() {
+        let fixed = StatusIconGeometry.roundedSquareValueTopGapWidth
+        XCTAssertEqual(StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: 0, shape: .roundedSquare), fixed)
+        XCTAssertEqual(StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: 10, shape: .roundedSquare), fixed)
+
+        let ink: CGFloat = 50
+        let widened = StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: ink, shape: .roundedSquare)
+        XCTAssertEqual(widened, ink + StatusIconGeometry.batteryValueTopGapClearance * 2, accuracy: 0.001)
+    }
+
+    func testRoundedSquareFillSkipsTheTopGap() {
+        let gapWidth: CGFloat = 60
+        let radius = StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: 48, shape: .roundedSquare)
+        XCTAssertEqual(gapWidth, radius, accuracy: 0.001)
+
+        let fill = StatusIconGeometry.batteryFill(
+            progress: 0.5,
+            hasTopGap: true,
+            topGapWidth: gapWidth,
+            shape: .roundedSquare
+        )
+        let gapStartX = StatusIconGeometry.artworkCenterX - gapWidth / 2
+        for point in pathPoints(fill) where point.y < StatusIconGeometry.batteryTrack().boundingBox.minY + 2 {
+            XCTAssertLessThanOrEqual(point.x, gapStartX + 0.5)
+        }
+
+        // Gapped and continuous fills of the same progress differ: the gapped
+        // one stops at the opening edge, the continuous one runs through it.
+        let continuous = StatusIconGeometry.batteryFill(progress: 0.5, shape: .roundedSquare)
+        XCTAssertGreaterThan(continuous.boundingBoxOfPath.width, fill.boundingBoxOfPath.width)
+    }
+
+    func testRoundedSquareAirPodsHalvesStayOnTheirSide() {
+        let left = StatusIconGeometry.airPodsArc(position: .left, progress: 0.8, shape: .roundedSquare)
+        let right = StatusIconGeometry.airPodsArc(position: .right, progress: 0.8, shape: .roundedSquare)
+        let leftBox = left.boundingBoxOfPath
+        let rightBox = right.boundingBoxOfPath
+
+        XCTAssertFalse(leftBox.isEmpty)
+        XCTAssertFalse(rightBox.isEmpty)
+        XCTAssertLessThanOrEqual(leftBox.maxX, StatusIconGeometry.artworkCenterX)
+        XCTAssertGreaterThanOrEqual(rightBox.minX, StatusIconGeometry.artworkCenterX)
+        XCTAssertEqual(leftBox.minY, rightBox.minY, accuracy: 0.01)
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(leftBox))
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(rightBox))
+    }
+
+    private func pathPoints(_ path: CGPath) -> [CGPoint] {
+        var result: [CGPoint] = []
+        path.applyWithBlock { element in
+            let value = element.pointee
+            switch value.type {
+            case .moveToPoint, .addLineToPoint:
+                result.append(value.points[0])
+            case .addQuadCurveToPoint, .addCurveToPoint:
+                result.append(value.points[value.type == .addQuadCurveToPoint ? 1 : 2])
+            case .closeSubpath:
+                break
+            @unknown default:
+                break
+            }
+        }
+        return result
+    }
 }
 
 private extension CGRect {

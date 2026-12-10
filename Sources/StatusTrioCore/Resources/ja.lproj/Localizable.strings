@@ -55,6 +55,10 @@
 "settings.ringStrokeStyle.light" = "細め";
 "settings.ringStrokeStyle.regular" = "標準";
 "settings.ringStrokeStyle.bold" = "太め";
+"settings.ringShape" = "リング形状";
+"settings.ringShape.description" = "すべてのリングアイコンの輪郭です。メニューバーと Dock で同じ形状を使います。";
+"settings.ringShape.circle" = "円";
+"settings.ringShape.roundedSquare" = "角丸四角形";
 "settings.statusIcon.title" = "ステータスアイコン";
 "settings.tab.appIcon" = "アプリアイコン";
 "settings.tab.battery" = "バッテリー";

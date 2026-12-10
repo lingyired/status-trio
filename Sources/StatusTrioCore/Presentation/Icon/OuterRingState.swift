@@ -63,6 +63,10 @@ struct OuterRingState: Equatable, Hashable, Sendable {
     let inactiveColor: IconColorRole
     /// Whether a top gap absorbs progress or the visible arc is split across it.
     let gapProgressMode: GapProgressMode
+    /// The outline every path in this ring is drawn as. Defaults to the
+    /// historical circle so scenes built before the option existed are
+    /// unchanged.
+    let shape: IconRingShape
 
     init(
         segments: [RingSegmentState],
@@ -73,7 +77,8 @@ struct OuterRingState: Equatable, Hashable, Sendable {
         effect: RingEffectState? = nil,
         strokeScale: Double = 1.25,
         inactiveColor: IconColorRole = .inactive,
-        gapProgressMode: GapProgressMode = .absorbed
+        gapProgressMode: GapProgressMode = .absorbed,
+        shape: IconRingShape = .circle
     ) {
         self.segments = segments
         self.layout = layout
@@ -84,6 +89,26 @@ struct OuterRingState: Equatable, Hashable, Sendable {
         self.strokeScale = Self.normalizedStrokeScale(strokeScale)
         self.inactiveColor = inactiveColor
         self.gapProgressMode = gapProgressMode
+        self.shape = shape
+    }
+
+    /// A copy with the outline replaced. The shape is decided once by the
+    /// presentation configuration and applied after any ring mapper, so all
+    /// ring sources (battery, AirPods, hardware, plugins) follow it.
+    func withShape(_ shape: IconRingShape) -> OuterRingState {
+        guard shape != self.shape else { return self }
+        return OuterRingState(
+            segments: segments,
+            gap: gap,
+            layout: layout,
+            isPartial: isPartial,
+            accessory: accessory,
+            effect: effect,
+            strokeScale: strokeScale,
+            inactiveColor: inactiveColor,
+            gapProgressMode: gapProgressMode,
+            shape: shape
+        )
     }
 
     static func normalizedStrokeScale(_ scale: Double) -> Double {

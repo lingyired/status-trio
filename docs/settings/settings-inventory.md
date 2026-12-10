@@ -121,6 +121,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `memoryRingDisplayMode` | `RingValueDisplayMode` | `init` | `memoryRingDisplayModeV1` | SettingsStore.swift:1455 | `publicPreference` | ✅ |
 | `monochromeChargingRing` | `Bool?` | `init` | `monochromeChargingRing` | SettingsStore.swift:785 | `publicPreference` | ✅ |
 | `outerRingContent` | `OuterRingContent` | `.systemBattery` | `outerRingContent` | SettingsStore.swift:1274 | `publicPreference` | ✅ |
+| `ringShape` | `IconRingShape` | `.circle` | `ringShape` | SettingsStore.swift:2384 | `publicPreference` | ✅ |
 | `ringStrokeStyle` | `RingStrokeStyle` | `init` | `ringStrokeStyle` | SettingsStore.swift:1681 | `publicPreference` | ✅ |
 | `showsAirPodsTopSymbolInRing` | `Bool` | `true` | `showsAirPodsTopSymbolInRing` | SettingsStore.swift:1287 | `publicPreference` | ✅ |
 | `showsHardwareRings` | `Bool` | `true` | `showsHardwareRings` | SettingsStore.swift:1411 | `publicPreference` | ✅ |
@@ -389,7 +390,8 @@ it would be rejected as `unknownFeature`. Open the page manually for acceptance.
 | Surface | Owner | Notes |
 |---|---|---|
 | Outer arc, middle icon, bottom indicator | One instance (`IconLayerFields`) | Per-instance editor: ring / middle / bottom / interaction segments. |
-| `iconSize`, `ringStrokeStyle`, symbol scales, charging-effect switches, metric colours, network caps | `SettingsStore` (main icon) | Shared by every icon; the instance editor hides these rows and its persistent notice says where they live. |
+| `iconSize`, `ringShape`, `ringStrokeStyle`, symbol scales | Each icon (`IconLayerFields`) | Per icon: the main icon and each ring instance own their look; the Dock follows the main icon. |
+| Charging-effect switches, metric colours, network caps | `SettingsStore` (main icon) | Global: the instance editor hides these rows and its persistent notice says where they live. |
 | `iconSlotBindings` and local JSON plugin sources/directories | `SettingsStore` (main icon) | Global. Used by instance scenes at render time, but only the main-icon editor may change them; the instance editor hides the slot pickers and package management. |
 | Dock icon and `appIconPlacement` | Main icon | Ring instances are menu-bar-only and never touch the Dock. |
 | `clickAction` / `hoverAction` / `rightClick` | Each instance | Stored with the instance; the ring interaction segment currently edits `clickAction` only (hover resolves through `clickAction`; `rightClick` is not wired at runtime). |

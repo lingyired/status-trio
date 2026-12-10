@@ -95,6 +95,7 @@ final class IconSettingsLiveUpdateTests: XCTestCase {
 
     func testCentreAndFooterSettingsRenderImmediately() throws {
         try assertUpdate("wifiSymbolScale") { $0.wifiSymbolScale = 1.15 }
+        try assertUpdate("ringShape") { $0.ringShape = .roundedSquare }
         try assertUpdate("ringStrokeStyle") { $0.ringStrokeStyle = .bold }
         try assertUpdate("volumeDisplayStyle") { $0.volumeDisplayStyle = .arc }
         try assertUpdate("connectionCenterSource") { $0.connectionCenterSource = .batteryPercentage }

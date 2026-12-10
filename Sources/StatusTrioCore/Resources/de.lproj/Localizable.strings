@@ -55,6 +55,10 @@
 "settings.ringStrokeStyle.light" = "Fein";
 "settings.ringStrokeStyle.regular" = "Normal";
 "settings.ringStrokeStyle.bold" = "Kräftig";
+"settings.ringShape" = "Ringform";
+"settings.ringShape.description" = "Die Kontur aller Ring-Symbole. Menüleiste und Dock verwenden dieselbe Form.";
+"settings.ringShape.circle" = "Kreis";
+"settings.ringShape.roundedSquare" = "Abgerundetes Quadrat";
 "settings.statusIcon.title" = "Status-Symbol";
 "settings.tab.appIcon" = "App-Symbol";
 "settings.tab.battery" = "Batterie";

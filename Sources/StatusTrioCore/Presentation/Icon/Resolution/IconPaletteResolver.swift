@@ -52,8 +52,10 @@ enum IconPaletteResolver {
                 effect: ring.effect,
                 strokeScale: appearance.outerRing.strokeScale,
                 inactiveColor: resolve(role: ring.inactiveColor, style: appearance.outerRing.color),
-                // Appearance resolution must not reset the #205 gap-progress mode.
-                gapProgressMode: ring.gapProgressMode
+                // Appearance resolution must not reset the #205 gap-progress mode
+                // or the ring outline.
+                gapProgressMode: ring.gapProgressMode,
+                shape: ring.shape
             )
         }
         // Network/input/text centres are drawn from the neutral legacy scale, so
