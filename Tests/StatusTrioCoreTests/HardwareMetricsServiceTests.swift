@@ -124,6 +124,44 @@ final class HardwareMetricsServiceTests: XCTestCase {
         XCTFail("condition not met", file: file, line: line)
     }
 
+    func testPressureReadingHonoursItsWidenedFreshnessWindow() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var reading = MemoryPressureReading(level: .normal, percent: 6, sampledAt: start)
+        XCTAssertFalse(reading.isFresh(at: start.addingTimeInterval(9)))
+        reading.freshnessWindow = 40
+        XCTAssertTrue(reading.isFresh(at: start.addingTimeInterval(30)))
+        XCTAssertFalse(reading.isFresh(at: start.addingTimeInterval(41)))
+    }
+
+    func testSlowMemoryCadenceKeepsThePressureReadingFreshBetweenReads() async {
+        let clock = Clock()
+        let service = HardwareMetricsService(
+            automaticScheduling: false,
+            now: { clock.date },
+            reader: { ids, date in
+                var snapshot = HardwareMetricsSnapshot()
+                if ids.contains(.memoryPressure) {
+                    snapshot.memoryPressure = MemoryPressureReading(
+                        level: .normal, percent: 6, sampledAt: date)
+                }
+                return snapshot
+            }
+        )
+        service.cadenceProvider = { collector, _ in
+            collector == .memory ? 20 : 2
+        }
+        service.begin(.menuBarArc, metrics: [.memoryPressure])
+        await waitUntil { service.observable.snapshot.memoryPressure?.percent == 6 }
+        defer { service.end(.menuBarArc) }
+
+        let reading = service.observable.snapshot.memoryPressure
+        XCTAssertEqual(reading?.percent, 6)
+        XCTAssertGreaterThan(reading?.freshnessWindow ?? 0, 8,
+                             "a 20 s cadence must keep the reading fresh for the whole interval")
+        XCTAssertTrue(reading?.isFresh(at: clock.date.addingTimeInterval(19)) ?? false)
+        XCTAssertFalse(reading?.isFresh(at: clock.date.addingTimeInterval(40)) ?? true)
+    }
+
     func testBackgroundSamplesPopulateHistoryAndSurvivePanelHandoff() async {
         let clock = Clock()
         let recorder = Recorder()
