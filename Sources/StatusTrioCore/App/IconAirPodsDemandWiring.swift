@@ -129,26 +129,31 @@ final class IconAirPodsDemandWiring {
         }
     }
 
-    /// Whether any enabled ring instance draws the AirPods battery ring.
-    nonisolated static func ringInstancesNeedAirPodsBattery(
-        _ configuration: MenuBarInstancesConfiguration
-    ) -> Bool {
-        configuration.instances.contains { instance in
-            guard instance.isEnabled, let fields = instance.content.ring else { return false }
-            return fields.outerRingContent == .airPodsBattery
+    /// Background dependencies the ring instances add on top of the main icon's.
+    ///
+    /// Derived from the same `IconContentDependencyResolver` the scenes use, so
+    /// a new content case cannot leave a background read behind just because
+    /// this wiring kept its own hand-written list of "which settings need
+    /// Bluetooth / AirPods".
+    @MainActor
+    static func ringInstanceDependencies(settings: SettingsStore) -> IconContentDependencies {
+        var merged = IconContentDependencies()
+        for instance in settings.menuBarInstances.instances {
+            guard instance.isEnabled, let fields = instance.content.ring else { continue }
+            let appearance = IconInstanceSceneBuilder.appearance(fields: fields, store: settings)
+            let configuration = SettingsStore.iconConfiguration(
+                from: appearance,
+                inputSourceMarkerStyle: fields.inputSourceMarkerStyle
+            )
+            merged.formUnion(
+                IconContentDependencyResolver.dependencies(
+                    configuration: configuration,
+                    targetIsAudio: false,
+                    bottomIndicatorSource: fields.bottomIndicatorSource
+                )
+            )
         }
-    }
-
-    /// Whether any enabled ring instance draws content that needs the shared
-    /// Bluetooth device monitor: the Bluetooth centre or the AirPods ring.
-    nonisolated static func ringInstancesNeedBluetoothMonitor(
-        _ configuration: MenuBarInstancesConfiguration
-    ) -> Bool {
-        configuration.instances.contains { instance in
-            guard instance.isEnabled, let fields = instance.content.ring else { return false }
-            return fields.connectionCenterSource == .bluetoothDevice
-                || fields.outerRingContent == .airPodsBattery
-        }
+        return merged
     }
 
     private func reconcile() {
@@ -160,8 +165,9 @@ final class IconAirPodsDemandWiring {
         // read on when it is set. Read the ring choice from the stored setting
         // rather than the delivered snapshot so a settings write that is still
         // settling cannot be judged on half-updated bindings.
+        let ringDependencies = Self.ringInstanceDependencies(settings: settings)
         let needsAirPods = settings.outerRingContent == .airPodsBattery
-            || Self.ringInstancesNeedAirPodsBattery(settings.menuBarInstances)
+            || ringDependencies.requiresAirPodsBattery
         // Keep the storage owner in step for every Bluetooth source the icon
         // renders, so the store never tears the controller down under it. Ring
         // instances are sources of that demand too: an instance that draws the
@@ -169,7 +175,7 @@ final class IconAirPodsDemandWiring {
         // the main icon, or it silently falls back.
         onBluetoothDemandChange(
             IconSourceDemandPolicy.requiresBluetoothMonitor(in: configuration)
-                || Self.ringInstancesNeedBluetoothMonitor(settings.menuBarInstances)
+                || ringDependencies.requiresBluetoothMonitor
         )
         bridge.reconcile(
             configuration: configuration,

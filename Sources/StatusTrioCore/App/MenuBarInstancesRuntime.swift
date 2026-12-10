@@ -342,11 +342,28 @@ final class MenuBarInstancesRuntime: NSObject {
             }
             .store(in: &cancellables)
 
-        // Ring scenes resolve from the settings store. Any write bumps the
-        // cache revision, so a phase frame that lands before the next data
-        // frame cannot redraw from a scene derived from the old settings.
-        settings.objectWillChange
-            .sink { [weak self] _ in self?.ringSceneInputsVersion &+= 1 }
+        // Ring scenes resolve from the icon-presentation settings. Only those
+        // can change a scene: a write that touches, say, panel behaviour or a
+        // shortcut must not rebuild N scenes. The revision still guards the
+        // ordering — a phase frame that lands before the next data frame cannot
+        // redraw from a scene derived from older icon settings.
+        settings.iconPresentationPublisher
+            .dropFirst()
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.ringSceneInputsVersion &+= 1
+                // Repaint through the coalescer instead of waiting for the next
+                // status/hardware frame: an icon setting should land promptly,
+                // and a burst of slider writes still renders once.
+                self.scheduleRender()
+            }
+            .store(in: &cancellables)
+
+        // External-volume paths are not part of the presentation publisher but
+        // they change which disk metrics exist; refresh the merged demand.
+        settings.$hardwareSSDExternalVolumePaths
+            .dropFirst()
+            .sink { [weak self] _ in self?.scheduleRender() }
             .store(in: &cancellables)
 
         // Read every sample and gate the redraw here instead of on the hardware
@@ -592,9 +609,15 @@ final class MenuBarInstancesRuntime: NSObject {
         guard menuBarItemsVisible else {
             chargingRingInstanceIDs = []
             refreshChargingClockClaim()
-            updateDemand(MenuBarInstancesConfiguration(instances: []))
+            // Release the demand once, not on every repaint that reaches this
+            // path while the surface stays hidden.
+            if !demandIsSuppressed {
+                demandIsSuppressed = true
+                updateDemand(MenuBarInstancesConfiguration(instances: []))
+            }
             return
         }
+        demandIsSuppressed = false
         let frameNow = sceneNow()
         // Resolve every ring scene once for this data frame, then render. The
         // charging claim is decided from the complete set instead of from a
@@ -721,6 +744,9 @@ final class MenuBarInstancesRuntime: NSObject {
     /// placement that empties the bar, including the instances.
     /// Mirrors the last applied placement so a redundant publisher delivery
     /// cannot trigger a second render pass.
+    /// Whether the hidden-surface demand has already been released.
+    private var demandIsSuppressed = false
+
     private var lastMenuBarVisibleState = true
     /// Mirrors the placement delivered by the publisher, because the sink runs
     /// inside `willSet` where the store still holds the old value.
@@ -829,7 +855,7 @@ final class MenuBarInstancesRuntime: NSObject {
         phase: ChargingEffectPhase?
     ) {
         let theme = Self.menuBarInkTheme(for: appearance)
-        let size = CGFloat(fields.iconSize ?? settings.iconSize)
+        let size = CGFloat(fields.appearance?.iconSize ?? settings.iconSize)
         // The data scene is phase-independent and cached by `renderAll`; the
         // menu-bar preference is applied on top of it exactly like
         // `StatusBarController.presentMenuBar` applies it to the main icon, so

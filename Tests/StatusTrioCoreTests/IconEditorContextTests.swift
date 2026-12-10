@@ -37,10 +37,12 @@ final class IconEditorContextTests: XCTestCase {
     private func makeEditedFields() -> IconLayerFields {
         var fields = IconLayerFields.classic
         // Appearance.
-        fields.iconSize = 30
-        fields.ringStrokeStyle = .bold
-        fields.batterySymbolScale = 1.2
-        fields.wifiSymbolScale = 1.2
+        fields.appearance = IconAppearanceFields(
+            iconSize: 30,
+            ringStrokeStyle: .bold,
+            batterySymbolScale: 1.2,
+            wifiSymbolScale: 1.2
+        )
         // Outer ring.
         fields.outerRingContent = .airPodsBattery
         fields.airPodsRingUsesDualRing = false
@@ -107,10 +109,11 @@ final class IconEditorContextTests: XCTestCase {
         context.batteryFullThreshold = fields.batteryFullThreshold
         context.batteryStatusColors = fields.batteryStatusColors
         context.monochromeChargingRing = fields.monochromeChargingRing
-        context.iconSize = fields.iconSize ?? 24
-        context.ringStrokeStyle = fields.ringStrokeStyle ?? .regular
-        context.batterySymbolScale = fields.batterySymbolScale ?? 1
-        context.wifiSymbolScale = fields.wifiSymbolScale ?? 1.6
+        let look = fields.appearance ?? .defaults
+        context.iconSize = look.iconSize
+        context.ringStrokeStyle = look.ringStrokeStyle
+        context.batterySymbolScale = look.batterySymbolScale
+        context.wifiSymbolScale = look.wifiSymbolScale
         context.connectionCenterSource = fields.connectionCenterSource
         context.showsWiFiIconForEthernet = fields.showsWiFiIconForEthernet
         context.showsWiFiIconForHotspot = fields.showsWiFiIconForHotspot

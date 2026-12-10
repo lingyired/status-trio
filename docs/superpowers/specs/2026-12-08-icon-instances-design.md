@@ -297,6 +297,17 @@ enum MenuBarInstanceContent: Equatable, Sendable {
   （不删除、不丢位置），同时释放它们的采样与充电动效；切换回其它选项即恢复。
   原来的「程序坞」仍保留「主图标隐藏、实例照常显示」，两种语义明确区分。
 
+**2026-12-10 结构收敛与性能（review 后）**：
+- 删除未被运行时使用的 `MenuBarInstanceRightClickMenu`（只被自家测试引用）。
+- 两页的导入导出抽到 `MenuBarInstanceTransferService`（面板、宽容解码、错误提示一处）。
+- 外观四项收成 `IconAppearanceFields?`，编辑器与场景共用一份兜底解析。
+- 蓝牙/AirPods 的后台需求改由 `IconContentDependencyResolver` 逐实例推导，不再手写近似条件。
+- 场景失效范围收窄：只订阅 `iconPresentationPublisher`，面板/快捷键等设置写入不再让 N 个实例重建场景；
+  图标设置变化走合并重绘立即生效。
+- 「仅程序坞」隐藏时采样需求只释放一次，不再每次重绘重复处理。
+- 语义目录的 `uiPath` 统一到「应用图标 / 程序坞」，并重新生成了设置 schema 产物。
+- 尚未拆分的：`MenuBarInstancesRuntime` 与 `IconInstancesSectionView` 仍偏大，留作后续重构。
+
 ## 10. 编辑器抽象
 
 - `IconEditorContext`：以与现有设置同名的属性暴露三层字段（get/set），

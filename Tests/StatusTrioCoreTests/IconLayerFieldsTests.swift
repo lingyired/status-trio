@@ -42,14 +42,11 @@ final class IconLayerFieldsTests: XCTestCase {
         // symbol scales) because they are per-instance now; every other field is
         // still the classic default.
         var snapshot = IconLayerFields(settings: store)
-        XCTAssertEqual(snapshot.iconSize, store.iconSize)
-        XCTAssertEqual(snapshot.ringStrokeStyle, store.ringStrokeStyle)
-        XCTAssertEqual(snapshot.batterySymbolScale, store.batterySymbolScale)
-        XCTAssertEqual(snapshot.wifiSymbolScale, store.wifiSymbolScale)
-        snapshot.iconSize = nil
-        snapshot.ringStrokeStyle = nil
-        snapshot.batterySymbolScale = nil
-        snapshot.wifiSymbolScale = nil
+        XCTAssertEqual(snapshot.appearance?.iconSize, store.iconSize)
+        XCTAssertEqual(snapshot.appearance?.ringStrokeStyle, store.ringStrokeStyle)
+        XCTAssertEqual(snapshot.appearance?.batterySymbolScale, store.batterySymbolScale)
+        XCTAssertEqual(snapshot.appearance?.wifiSymbolScale, store.wifiSymbolScale)
+        snapshot.appearance = nil
         XCTAssertEqual(snapshot, IconLayerFields.classic)
     }
 }

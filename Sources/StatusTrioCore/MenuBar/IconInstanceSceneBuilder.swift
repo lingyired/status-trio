@@ -148,10 +148,11 @@ enum IconInstanceSceneBuilder {
         // Appearance is per instance now. A `nil` field keeps the main icon's
         // current value, which is how blobs written before this change keep the
         // look they had.
-        let iconSize = fields.iconSize ?? store.iconSize
-        let strokeStyle = fields.ringStrokeStyle ?? store.ringStrokeStyle
-        let batteryScale = fields.batterySymbolScale ?? store.batterySymbolScale
-        let centerScale = fields.wifiSymbolScale ?? store.wifiSymbolScale
+        let look = fields.appearance ?? IconAppearanceFields.current(store)
+        let iconSize = look.iconSize
+        let strokeStyle = look.ringStrokeStyle
+        let batteryScale = look.batterySymbolScale
+        let centerScale = look.wifiSymbolScale
         appearance.iconSize = iconSize
 
         // Outer ring.

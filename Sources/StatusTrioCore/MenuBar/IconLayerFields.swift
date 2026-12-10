@@ -17,14 +17,58 @@ import Foundation
 /// icon surface: `hardwareMonitorMetricColors`, the network caps,
 /// `iconSlotBindings` and local icon plugins, the charging-effect switches, and
 /// the Dock appearance settings.
+/// One icon's size, ring stroke and both symbol scales.
+///
+/// The whole value is optional on `IconLayerFields`: an icon written before
+/// appearance became per-icon (or one the user never edited) keeps inheriting
+/// the main icon's current look instead of pinning an old copy.
+struct IconAppearanceFields: Codable, Equatable, Sendable {
+    var iconSize: Double
+    var ringStrokeStyle: RingStrokeStyle
+    var batterySymbolScale: Double
+    var wifiSymbolScale: Double
+
+    /// The store's defaults. Used when no main icon is available to inherit
+    /// from, e.g. an instance editor built without a store.
+    static let defaults = Self(
+        iconSize: 24,
+        ringStrokeStyle: .regular,
+        batterySymbolScale: 1,
+        wifiSymbolScale: 1.6
+    )
+
+    @MainActor
+    static func current(_ store: SettingsStore) -> Self {
+        Self(
+            iconSize: store.iconSize,
+            ringStrokeStyle: store.ringStrokeStyle,
+            batterySymbolScale: store.batterySymbolScale,
+            wifiSymbolScale: store.wifiSymbolScale
+        )
+    }
+
+    func validated() -> Self {
+        // Ranges mirror `SettingsStore`'s constants; that type is main-actor
+        // isolated, so the literals live here and are pinned by tests.
+        Self(
+            iconSize: Self.clamped(iconSize, to: 16...36),
+            ringStrokeStyle: ringStrokeStyle,
+            batterySymbolScale: Self.clamped(batterySymbolScale, to: 0.9...1.2),
+            wifiSymbolScale: Self.clamped(wifiSymbolScale, to: 1.0...1.8)
+        )
+    }
+
+    private static func clamped(_ value: Double, to range: ClosedRange<Double>) -> Double {
+        guard value.isFinite else { return range.lowerBound }
+        return min(range.upperBound, max(range.lowerBound, value))
+    }
+}
+
 struct IconLayerFields: Codable, Equatable, Sendable {
     // MARK: - Appearance
 
     /// Per-instance look. `nil` resolves to the main icon's current value.
-    var iconSize: Double?
-    var ringStrokeStyle: RingStrokeStyle?
-    var batterySymbolScale: Double?
-    var wifiSymbolScale: Double?
+    var appearance: IconAppearanceFields?
 
     // MARK: - Outer ring
 
@@ -76,10 +120,7 @@ struct IconLayerFields: Codable, Equatable, Sendable {
     /// editor's "reset to main icon" both start here, which keeps the classic
     /// ring looking exactly like the current menu-bar icon.
     static let classic = Self(
-        iconSize: nil,
-        ringStrokeStyle: nil,
-        batterySymbolScale: nil,
-        wifiSymbolScale: nil,
+        appearance: nil,
         outerRingContent: .systemBattery,
         airPodsRingUsesDualRing: true,
         showsAirPodsTopSymbolInRing: true,
@@ -131,9 +172,7 @@ struct IconLayerFields: Codable, Equatable, Sendable {
         copy.batteryFullThreshold = Self.clampedPercentage(batteryFullThreshold)
         // Ranges mirror `SettingsStore`'s constants; that type is main-actor
         // isolated, so the literals live here and are pinned by tests.
-        copy.iconSize = iconSize.map { Self.clamped($0, to: 16...36) }
-        copy.batterySymbolScale = batterySymbolScale.map { Self.clamped($0, to: 0.9...1.2) }
-        copy.wifiSymbolScale = wifiSymbolScale.map { Self.clamped($0, to: 1.0...1.8) }
+        copy.appearance = appearance?.validated()
         return copy
     }
 
@@ -155,10 +194,7 @@ extension IconLayerFields {
     @MainActor
     init(settings store: SettingsStore) {
         self.init(
-            iconSize: store.iconSize,
-            ringStrokeStyle: store.ringStrokeStyle,
-            batterySymbolScale: store.batterySymbolScale,
-            wifiSymbolScale: store.wifiSymbolScale,
+            appearance: .current(store),
             outerRingContent: store.outerRingContent,
             airPodsRingUsesDualRing: store.airPodsRingUsesDualRing,
             showsAirPodsTopSymbolInRing: store.showsAirPodsTopSymbolInRing,

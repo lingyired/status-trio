@@ -239,9 +239,19 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     /// Each ring instance renders at its own size.
     func testEachRingInstanceRendersAtItsOwnSize() throws {
         var large = IconLayerFields.classic
-        large.iconSize = 32
+        large.appearance = IconAppearanceFields(
+            iconSize: 32,
+            ringStrokeStyle: .regular,
+            batterySymbolScale: 1,
+            wifiSymbolScale: 1.6
+        )
         var small = IconLayerFields.classic
-        small.iconSize = 20
+        small.appearance = IconAppearanceFields(
+            iconSize: 20,
+            ringStrokeStyle: .regular,
+            batterySymbolScale: 1,
+            wifiSymbolScale: 1.6
+        )
 
         let first = ringInstance(fields: large, name: "Large")
         let second = ringInstance(fields: small, name: "Small")
@@ -276,6 +286,32 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         settings.appIconPlacement = .both
         XCTAssertTrue(handle.isVisible, "leaving Dock Only restores the saved status item")
         XCTAssertTrue(store.powerSampling.demands.contains(.menuBarInstance))
+    }
+
+
+    /// Only icon-presentation settings may invalidate the cached ring scenes.
+    /// A panel/shortcut write used to bump the revision for every store change,
+    /// rebuilding every instance for settings that cannot change an icon.
+    func testUnrelatedSettingsWriteDoesNotRebuildRingScenes() throws {
+        let instance = ringInstance()
+        startRuntime(instances: [instance])
+        let builds = runtime.ringSceneBuilds
+
+        settings.returnsToSummaryOnOpen.toggle()
+        runtime.renderAll()
+        XCTAssertEqual(
+            runtime.ringSceneBuilds,
+            builds,
+            "a non-icon setting must not rebuild scenes"
+        )
+
+        settings.iconSize = 30
+        runtime.renderAll()
+        XCTAssertGreaterThan(
+            runtime.ringSceneBuilds,
+            builds,
+            "an icon setting still invalidates the cached scene"
+        )
     }
 
     // MARK: - Runtime dispatch

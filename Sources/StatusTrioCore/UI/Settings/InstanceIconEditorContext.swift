@@ -1,29 +1,5 @@
 import SwiftUI
 
-/// Values an instance editor shows for appearance fields the instance has not
-/// materialized yet.
-///
-/// A `nil` field means "keep the main icon's value"; the editor needs a
-/// concrete number to draw a slider, so it captures the main icon's values when
-/// the instance is selected. Editing one of them materializes that field in the
-/// instance from then on.
-struct IconAppearanceFallbacks: Equatable, Sendable {
-    var iconSize: Double = 24
-    var ringStrokeStyle: RingStrokeStyle = .regular
-    var batterySymbolScale: Double = 1
-    var wifiSymbolScale: Double = 1.6
-
-    @MainActor
-    static func current(_ store: SettingsStore) -> Self {
-        Self(
-            iconSize: store.iconSize,
-            ringStrokeStyle: store.ringStrokeStyle,
-            batterySymbolScale: store.batterySymbolScale,
-            wifiSymbolScale: store.wifiSymbolScale
-        )
-    }
-}
-
 /// One ring instance's editor context: the fields live in memory and every
 /// write reports the new snapshot to the owner, which persists it through
 /// `SettingsStore.updateMenuBarInstance(_:)`. This type deliberately never
@@ -32,16 +8,16 @@ struct IconAppearanceFallbacks: Equatable, Sendable {
 @MainActor
 final class InstanceIconEditorContext: IconEditorContext {
     @Published private var current: IconLayerFields
-    private let fallbacks: IconAppearanceFallbacks
+    private let fallbackAppearance: IconAppearanceFields
     private let onChange: (IconLayerFields) -> Void
 
     init(
         initial: IconLayerFields,
-        fallbacks: IconAppearanceFallbacks = IconAppearanceFallbacks(),
+        fallbackAppearance: IconAppearanceFields = .defaults,
         onChange: @escaping (IconLayerFields) -> Void
     ) {
         current = initial
-        self.fallbacks = fallbacks
+        self.fallbackAppearance = fallbackAppearance
         self.onChange = onChange
     }
 
@@ -61,24 +37,38 @@ final class InstanceIconEditorContext: IconEditorContext {
 
     // MARK: - Appearance
 
+    private var resolvedAppearance: IconAppearanceFields {
+        current.appearance ?? fallbackAppearance
+    }
+
     var iconSize: Double {
-        get { current.iconSize ?? fallbacks.iconSize }
-        set { update { $0.iconSize = newValue } }
+        get { resolvedAppearance.iconSize }
+        set { updateAppearance { $0.iconSize = newValue } }
     }
 
     var ringStrokeStyle: RingStrokeStyle {
-        get { current.ringStrokeStyle ?? fallbacks.ringStrokeStyle }
-        set { update { $0.ringStrokeStyle = newValue } }
+        get { resolvedAppearance.ringStrokeStyle }
+        set { updateAppearance { $0.ringStrokeStyle = newValue } }
     }
 
     var batterySymbolScale: Double {
-        get { current.batterySymbolScale ?? fallbacks.batterySymbolScale }
-        set { update { $0.batterySymbolScale = newValue } }
+        get { resolvedAppearance.batterySymbolScale }
+        set { updateAppearance { $0.batterySymbolScale = newValue } }
     }
 
     var wifiSymbolScale: Double {
-        get { current.wifiSymbolScale ?? fallbacks.wifiSymbolScale }
-        set { update { $0.wifiSymbolScale = newValue } }
+        get { resolvedAppearance.wifiSymbolScale }
+        set { updateAppearance { $0.wifiSymbolScale = newValue } }
+    }
+
+    /// Editing one appearance control materializes the whole per-icon look, so
+    /// later main-icon changes stop flowing into this instance.
+    private func updateAppearance(_ mutate: (inout IconAppearanceFields) -> Void) {
+        update { fields in
+            var look = fields.appearance ?? fallbackAppearance
+            mutate(&look)
+            fields.appearance = look.validated()
+        }
     }
 
     // MARK: - Outer ring

@@ -55,7 +55,10 @@ enum IconInstancesEditorContextFactory {
         let id = instance.id
         let fields = instance.content.ring ?? IconLayerFields(settings: store)
         return IconEditorContextBox(
-            InstanceIconEditorContext(initial: fields) { newFields in
+            InstanceIconEditorContext(
+                initial: fields,
+                fallbackAppearance: .current(store)
+            ) { newFields in
                 guard var current = store.menuBarInstances.instances.first(where: { $0.id == id }) else {
                     return
                 }
@@ -418,69 +421,40 @@ struct IconInstancesSectionView: View {
     private func exportIconInstances() {
         let instances = listModel.ringInstancesForExport
         guard !instances.isEmpty else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.json]
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = "Status Trio Icon Instances.statustrio-instances.json"
-        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let data = try MenuBarInstanceTransfer.encodeAll(instances)
-            try data.write(to: url, options: .atomic)
-        } catch {
-            presentTransferError(title: L(.menuBarEditorExportFailed), error: error)
+        MenuBarInstanceTransferService.exportDocument(
+            suggestedName: "Status Trio Icon Instances.statustrio-instances.json",
+            store: store,
+            localization: localization
+        ) {
+            try MenuBarInstanceTransfer.encodeAll(instances)
         }
     }
 
     private func importIconInstances() {
         guard listModel.canAdd else {
-            let alert = NSAlert()
-            alert.messageText = L(.menuBarEditorImportFailed)
-            alert.informativeText = L(.menuBarEditorInstanceLimit)
-            alert.alertStyle = .warning
-            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
+            MenuBarInstanceTransferService.presentWarning(
+                title: L(.menuBarEditorImportFailed),
+                message: L(.menuBarEditorInstanceLimit),
+                store: store
+            )
             return
         }
-
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.applyStatusTrioAppearance(store.statusTrioAppearance)
-        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-
-        var decoded: [MenuBarInstance] = []
-        var failures = 0
-        for url in panel.urls {
-            do {
-                let data = try Data(contentsOf: url)
-                let result = try MenuBarInstanceTransfer.decodeAllLenient(data)
-                decoded.append(contentsOf: result.instances)
-            } catch {
-                failures += 1
-            }
+        guard let scan = MenuBarInstanceTransferService.chooseAndDecode(store: store) else {
+            return
         }
 
         // The App Icon page only owns ring instances; a document that also holds
         // text instances still imports the ring ones.
-        let outcome = listModel.importRingInstances(decoded)
+        let outcome = listModel.importRingInstances(scan.instances)
         if outcome.isEmpty {
-            let alert = NSAlert()
-            alert.messageText = L(.menuBarEditorImportFailed)
-            alert.informativeText = failures == panel.urls.count
-                ? L(.menuBarEditorImportInvalidFiles)
-                : L(.settingsAppIconImportRingEmpty)
-            alert.alertStyle = .warning
-            alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
+            MenuBarInstanceTransferService.presentWarning(
+                title: L(.menuBarEditorImportFailed),
+                message: scan.failedFiles == scan.fileCount && scan.fileCount > 0
+                    ? L(.menuBarEditorImportInvalidFiles)
+                    : L(.settingsAppIconImportRingEmpty),
+                store: store
+            )
         }
-    }
-
-    private func presentTransferError(title: String, error: Error) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = error.localizedDescription
-        alert.alertStyle = .warning
-        alert.applyingStatusTrioAppearance(store.statusTrioAppearance).runModal()
     }
 
     // MARK: - Editor column

@@ -494,10 +494,12 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
 
     func testInstanceAppearanceOverridesSizeStrokeAndScales() {
         var fields = IconLayerFields.classic
-        fields.iconSize = 34
-        fields.ringStrokeStyle = .bold
-        fields.batterySymbolScale = 1.2
-        fields.wifiSymbolScale = 1.2
+        fields.appearance = IconAppearanceFields(
+            iconSize: 34,
+            ringStrokeStyle: .bold,
+            batterySymbolScale: 1.2,
+            wifiSymbolScale: 1.2
+        )
 
         let appearance = IconInstanceSceneBuilder.appearance(fields: fields, store: store)
 
