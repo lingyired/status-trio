@@ -718,6 +718,32 @@ final class QuickActionPresentationTests: XCTestCase {
         }
     }
 
+    /// #430: the tile's right-click menu is opened by an AppKit region so the
+    /// menu is never rebuilt while it is on screen. Every menu-bearing tile
+    /// must carry that region, and it must cover a real tile-sized area.
+    func testMenuActionsCarryAnAppKitRightClickRegion() {
+        ensureLocalization()
+        let view = makeCard(
+            columns: .four,
+            actions: [.keepScreenAwake, .appearanceMode, .lockScreen]
+        )
+
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
+        hosting.layoutSubtreeIfNeeded()
+
+        let regions = descendants(of: hosting).compactMap { $0 as? RightClickMenuView }
+        XCTAssertEqual(regions.count, 2, "one region per menu-bearing tile")
+        for region in regions {
+            XCTAssertGreaterThan(region.frame.width, 20)
+            XCTAssertGreaterThan(region.frame.height, 20)
+        }
+    }
+
+    private func descendants(of view: NSView) -> [NSView] {
+        view.subviews + view.subviews.flatMap { descendants(of: $0) }
+    }
+
     func testGridUsesFourOrFiveColumnsAtThePanelWidth() {
         // 330 pt panel minus the summary's 14 pt leading/trailing padding.
         XCTAssertEqual(QuickActionGridLayout.columnCount(forWidth: 302, columns: .four), 4)
