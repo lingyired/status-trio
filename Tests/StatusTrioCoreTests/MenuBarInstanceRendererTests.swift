@@ -10,11 +10,31 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         bottom: MenuBarLine? = nil,
         innerPadding: Double = 0,
         outerMargin: Double = 0,
-        readings: [MenuBarMetricID: MenuBarMetricReading] = [:]
+        readings: [MenuBarMetricID: MenuBarMetricReading] = [:],
+        batteryContext: MenuBarBatteryContext = .placeholder
     ) -> MenuBarRenderInput {
         MenuBarRenderInput(
             instance: MenuBarInstance(top: top, bottom: bottom, innerPadding: innerPadding, outerMargin: outerMargin),
-            readings: readings
+            readings: readings,
+            batteryContext: batteryContext
+        )
+    }
+
+    private func batteryContext(
+        level: Int,
+        charging: Bool = false,
+        connected: Bool = false
+    ) -> MenuBarBatteryContext {
+        MenuBarBatteryContext(
+            battery: BatteryStatus(
+                rawPercentage: level,
+                isPresent: true,
+                isCharging: charging,
+                isLowPowerMode: false,
+                isConnectedToPower: connected
+            ),
+            isHighPowerMode: false,
+            options: .standard
         )
     }
 
@@ -170,6 +190,59 @@ final class MenuBarInstanceRendererTests: XCTestCase {
             scale: 2
         )
         XCTAssertTrue(hasVisiblePixels(layers.system))
+        XCTAssertTrue(hasVisiblePixels(layers.custom))
+    }
+
+    func testInheritedBatteryDischargingStaysTemplateInk() {
+        // 跟随数据源 on a normally discharging battery must match the ring's
+        // system label ink, so it stays in the template layer.
+        let line = MenuBarLine(elements: [
+            MenuBarElement(content: .metric(.batteryLevel), color: .inheritSource),
+        ])
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(
+                top: line,
+                readings: [.batteryLevel: MenuBarMetricReading(text: "80%", value: 80, availability: .measured)],
+                batteryContext: batteryContext(level: 80)
+            ),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertTrue(hasVisiblePixels(layers.system))
+        XCTAssertNil(layers.custom)
+    }
+
+    func testInheritedBatteryChargingUsesChromaticLayer() {
+        let line = MenuBarLine(elements: [
+            MenuBarElement(content: .metric(.batteryLevel), color: .inheritSource),
+        ])
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(
+                top: line,
+                readings: [.batteryLevel: MenuBarMetricReading(text: "50%", value: 50, availability: .measured)],
+                batteryContext: batteryContext(level: 50, charging: true, connected: true)
+            ),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertNil(layers.system)
+        XCTAssertTrue(hasVisiblePixels(layers.custom))
+    }
+
+    func testInheritedBatteryCriticalUsesChromaticLayer() {
+        let line = MenuBarLine(elements: [
+            MenuBarElement(content: .metric(.batteryLevel), color: .inheritSource),
+        ])
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(
+                top: line,
+                readings: [.batteryLevel: MenuBarMetricReading(text: "10%", value: 10, availability: .measured)],
+                batteryContext: batteryContext(level: 10)
+            ),
+            appearance: appearance,
+            scale: 2
+        )
+        XCTAssertNil(layers.system)
         XCTAssertTrue(hasVisiblePixels(layers.custom))
     }
 

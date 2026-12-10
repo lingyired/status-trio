@@ -225,7 +225,11 @@ struct MenuBarInstancesSectionView: View {
                     localization: localization
                 )
             }) {
-                MenuBarInstanceEditorView(model: model, localization: localization)
+                MenuBarInstanceEditorView(
+                    model: model,
+                    statusStore: statusStore,
+                    localization: localization
+                )
                     .id(model.instance.id)
             }
         } else {

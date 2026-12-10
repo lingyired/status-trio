@@ -31,7 +31,9 @@ final class MenuBarInstancesRuntime: NSObject {
         /// more often than the formatted text and would otherwise rasterize an
         /// identical image.
         var readingText: [MenuBarMetricID: String]
-        var batteryLevel: Double?
+        /// The battery status colour depends on the charge state, the power
+        /// mode and the user's per-role palette, not only on the percentage.
+        var batteryContext: MenuBarBatteryContext
         var colors: [HardwareMonitorMetric: IconRGBA]
         var appearance: String
         var scale: CGFloat
@@ -146,6 +148,30 @@ final class MenuBarInstancesRuntime: NSObject {
                 self?.latestStatus = status
                 self?.scheduleRender()
             }
+            .store(in: &cancellables)
+
+        // The battery data-source colour follows the same status palette as the
+        // icon ring. Repaint when the power mode or that palette changes, even
+        // if the instance's own configuration and readings did not.
+        store.highPowerMode.$isHighPowerMode
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+        settings.$usesBatteryStatusColors
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+        settings.$monochromeChargingRing
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+        settings.$batteryStatusColors
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+        settings.$batteryCriticalThreshold
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.scheduleRender() }
             .store(in: &cancellables)
 
         store.$isDisplayAsleep
@@ -332,10 +358,15 @@ final class MenuBarInstancesRuntime: NSObject {
                 hardware: latestHardware,
                 status: latestStatus
             )
+            let batteryContext = MenuBarBatteryContext(
+                battery: latestStatus.battery,
+                isHighPowerMode: store.highPowerMode.isHighPowerMode,
+                options: settings.batteryIconOptions
+            )
             let fingerprint = RenderFingerprint(
                 instance: instance,
                 readingText: readings.mapValues(\.text),
-                batteryLevel: readings[.batteryLevel]?.value,
+                batteryContext: batteryContext,
                 colors: settings.hardwareMonitorMetricColors,
                 appearance: appearance.name.rawValue,
                 scale: 2
@@ -344,7 +375,8 @@ final class MenuBarInstancesRuntime: NSObject {
             let input = MenuBarRenderInput(
                 instance: instance,
                 readings: readings,
-                colorOverrides: settings.hardwareMonitorMetricColors
+                colorOverrides: settings.hardwareMonitorMetricColors,
+                batteryContext: batteryContext
             )
             let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
             let layers = MenuBarInstanceRenderer.renderLayers(

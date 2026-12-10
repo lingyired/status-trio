@@ -12,6 +12,7 @@ struct MenuBarElementInspectorView: View {
     @Binding var selectedElementID: UUID?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showingIconPicker = false
     @State private var colorWellActivation = 0
 
@@ -182,7 +183,8 @@ struct MenuBarElementInspectorView: View {
                     Button(L(.menuBarEditorSystemDefault)) {
                         setColor(.systemDefault, for: element)
                     }
-                    if case .metric = element.content {
+                    if case let .metric(metric) = element.content,
+                       MenuBarMetricColorResolver.hasSourceColor(for: metric) {
                         Button(L(.menuBarEditorInherit)) {
                             setColor(.inheritSource, for: element)
                         }
@@ -200,6 +202,9 @@ struct MenuBarElementInspectorView: View {
                     Button(L(.menuBarEditorCustomColor)) {
                         colorWellActivation &+= 1
                     }
+                    // Inheriting the data source disables the well, so the menu
+                    // entry that opens it must not stay clickable.
+                    .disabled(effectiveColor(for: element) == .inheritSource)
                 } label: {
                     Text(colorName(for: element))
                 }
@@ -227,6 +232,9 @@ struct MenuBarElementInspectorView: View {
                     height: 24,
                     activation: colorWellActivation
                 )
+                // The colour comes from the data source, so the well must not
+                // silently turn it into a fixed colour.
+                .disabled(effectiveColor(for: element) == .inheritSource)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -301,6 +309,11 @@ struct MenuBarElementInspectorView: View {
         }
     }
 
+    private func metric(for element: MenuBarElement) -> MenuBarMetricID? {
+        guard case let .metric(metric) = element.content else { return nil }
+        return metric
+    }
+
     private func effectiveColor(for element: MenuBarElement) -> LineColor {
         element.color ?? line?.color ?? .systemDefault
     }
@@ -329,8 +342,18 @@ struct MenuBarElementInspectorView: View {
         case .systemDefault:
             return .labelColor
         case .inheritSource:
-            if let value = model.dataSourceColor(for: element) {
+            if let value = model.dataSourceColor(
+                for: element,
+                darkAppearance: colorScheme == .dark
+            ) {
                 return NSColor(red: value.red, green: value.green, blue: value.blue, alpha: value.alpha)
+            }
+            // A battery that is discharging inherits the system label ink, so
+            // the well shows the ring's black/white. A metric that has no
+            // data-source colour at all (legacy data) stays neutral.
+            if let metric = metric(for: element),
+               MenuBarMetricColorResolver.hasSourceColor(for: metric) {
+                return .labelColor
             }
             return .tertiaryLabelColor
         case .fixed(let value):

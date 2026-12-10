@@ -7,10 +7,35 @@ import Foundation
 final class MenuBarInstanceEditorModel: ObservableObject {
     @Published var instance: MenuBarInstance
     private let store: SettingsStore
+    /// The live battery state the "跟随数据源" colour is resolved from. The
+    /// inspector shows the same colour the enabled instance paints, including
+    /// charging / low-power / critical, so it must not be a frozen sample.
+    private var liveBattery: BatteryStatus = .placeholder
+    private var liveHighPowerMode = false
 
     init(instance: MenuBarInstance, store: SettingsStore) {
         self.instance = instance
         self.store = store
+    }
+
+    /// The battery state ring and menu bar both use to resolve the battery
+    /// status colour.
+    var batteryContext: MenuBarBatteryContext {
+        MenuBarBatteryContext(
+            battery: liveBattery,
+            isHighPowerMode: liveHighPowerMode,
+            options: store.batteryIconOptions
+        )
+    }
+
+    /// Adopt a fresh status snapshot. Re-emits only when the battery state or
+    /// the power mode actually changed, so ordinary status ticks do not rebuild
+    /// the editor page.
+    func updateLiveBattery(_ battery: BatteryStatus, isHighPowerMode: Bool) {
+        guard liveBattery != battery || liveHighPowerMode != isHighPowerMode else { return }
+        liveBattery = battery
+        liveHighPowerMode = isHighPowerMode
+        objectWillChange.send()
     }
 
     func persist() {
@@ -48,21 +73,6 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         guard let hardware = MenuBarMetricRegistry.hardwareMetricID(for: metric),
               let collector = CollectionCollector.collector(for: hardware) else { return nil }
         return store.hardwareCadenceSeconds(for: collector, context: .background)
-    }
-
-    /// Representative data-source colour for a line, used by the colour well
-    /// when the line is set to 跟随数据源.
-    func dataSourceColor(for slot: MenuBarLineSlot) -> ColorValue? {
-        guard let metric = elements(slot: slot).compactMap({ element in
-            if case .metric(let metric) = element.content { return metric }
-            return nil
-        }).first else { return nil }
-        guard let color = MenuBarMetricColorResolver.sourceColor(
-            for: metric,
-            overrides: store.hardwareMonitorMetricColors,
-            batteryLevel: nil
-        ) else { return nil }
-        return ColorValue(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
     }
 
     // MARK: - Element editing
@@ -142,12 +152,16 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         }
     }
 
-    func dataSourceColor(for element: MenuBarElement) -> ColorValue? {
+    /// Representative data-source colour for an element, used by the colour
+    /// well when it is set to 跟随数据源. The battery resolves through the same
+    /// status palette as the icon ring; other metrics reuse their ring colour.
+    func dataSourceColor(for element: MenuBarElement, darkAppearance: Bool) -> ColorValue? {
         guard case .metric(let metric) = element.content else { return nil }
         guard let color = MenuBarMetricColorResolver.sourceColor(
             for: metric,
             overrides: store.hardwareMonitorMetricColors,
-            batteryLevel: nil
+            batteryContext: batteryContext,
+            darkAppearance: darkAppearance
         ) else { return nil }
         return ColorValue(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
     }
@@ -267,7 +281,8 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         let input = MenuBarRenderInput(
             instance: instance,
             readings: readings,
-            colorOverrides: store.hardwareMonitorMetricColors
+            colorOverrides: store.hardwareMonitorMetricColors,
+            batteryContext: .preview(options: store.batteryIconOptions)
         )
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) ?? NSAppearance(named: .aqua)!
         return MenuBarInstanceRenderer.render(input, appearance: appearance, scale: 2)
