@@ -14,6 +14,8 @@ enum IconRingShape: String, CaseIterable, Identifiable, Codable, Sendable {
     case circle
     /// A continuous-corner rounded square ("squircle") with the same footprint.
     case roundedSquare
+    /// A right-angle square: the same footprint with no corner rounding.
+    case square
 
     var id: Self { self }
 }

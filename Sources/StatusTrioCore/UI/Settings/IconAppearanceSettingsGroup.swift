@@ -112,12 +112,13 @@ struct IconAppearanceSettingsGroup: View {
                 get: { $0.ringShape },
                 write: { $0.ringShape = $1 }
             ),
-            options: [IconRingShape.circle, .roundedSquare],
+            options: [IconRingShape.circle, .roundedSquare, .square],
             previewSize: SettingsMetrics.appIconPictureOptionPreviewSize,
             caption: { shape in
                 switch shape {
                 case .circle: return localization.string(.settingsRingShapeCircle)
                 case .roundedSquare: return localization.string(.settingsRingShapeRoundedSquare)
+                case .square: return localization.string(.settingsRingShapeSquare)
                 }
             },
             preview: { shape in

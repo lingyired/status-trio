@@ -3830,6 +3830,11 @@
           "id" : "roundedSquare",
           "title" : "圆角方形",
           "value" : "roundedSquare"
+        },
+        {
+          "id" : "square",
+          "title" : "直角方形",
+          "value" : "square"
         }
       ],
       "provider" : "core",

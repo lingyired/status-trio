@@ -126,9 +126,9 @@ enum StatusIconGeometry {
                 x: batteryCenter.x + batteryRadius * cos(angle),
                 y: batteryCenter.y + batteryRadius * sin(angle)
             )
-        case .roundedSquare:
+        case .roundedSquare, .square:
             let clampedProgress = clampedUnit(progress)
-            return squirclePoint(atVisibleFraction: clampedProgress)
+            return squarePoint(shape: shape, atVisibleFraction: clampedProgress)
         }
     }
 
@@ -286,8 +286,8 @@ enum StatusIconGeometry {
         switch shape {
         case .circle:
             return batteryRadius * batterySweep
-        case .roundedSquare:
-            return max(0, squirclePerimeter.length - squircleBottomOpeningLength)
+        case .roundedSquare, .square:
+            return max(0, squarePerimeter(for: shape).length - squareBottomOpeningLength)
         }
     }
 
@@ -323,7 +323,7 @@ enum StatusIconGeometry {
             let required = 2 * batteryRadius * CGFloat(asin(ratio))
             guard required.isFinite else { return batteryValueTopGapWidth }
             return max(batteryValueTopGapWidth, required)
-        case .roundedSquare:
+        case .roundedSquare, .square:
             let required = inkWidth + 2 * batteryValueTopGapClearance
             guard required.isFinite else { return roundedSquareValueTopGapWidth }
             return max(roundedSquareValueTopGapWidth, required)
@@ -610,7 +610,7 @@ enum StatusIconGeometry {
         switch shape {
         case .circle:
             return circleDots
-        case .roundedSquare:
+        case .roundedSquare, .square:
             // The circle's dot row follows the bottom arc. The square footer is
             // a straight bar, so the dots flatten onto its centre line; the row
             // then reads as one horizontal indicator instead of a smile.
@@ -636,7 +636,7 @@ enum StatusIconGeometry {
                 clockwise: true
             )
             return path
-        case .roundedSquare:
+        case .roundedSquare, .square:
             let bar = volumeStraightBar
             let path = CGMutablePath()
             path.move(to: bar.left)
@@ -661,7 +661,7 @@ enum StatusIconGeometry {
                 clockwise: true
             )
             return path
-        case .roundedSquare:
+        case .roundedSquare, .square:
             let bar = volumeStraightBar
             let path = CGMutablePath()
             path.move(to: bar.left)
@@ -707,8 +707,9 @@ enum StatusIconGeometry {
                 hasTopGap: hasTopGap,
                 topGapWidth: topGapWidth
             )
-        case .roundedSquare:
-            return squircleArc(
+        case .roundedSquare, .square:
+            return squareArc(
+                shape: shape,
                 from: start,
                 to: end,
                 hasTopGap: hasTopGap,
@@ -821,21 +822,23 @@ enum StatusIconGeometry {
                 end: end,
                 clockwise: position == .right
             )
-        case .roundedSquare:
-            let visible = squircleVisibleLength
+        case .roundedSquare, .square:
+            let perimeter = squarePerimeter(for: shape)
+            let visible = squareVisibleLength(shape: shape)
             guard visible > 0 else { return CGMutablePath() }
             let halfLength = max(0, (visible - safeGap) / 2) * CGFloat(fraction)
+            let startDistance = squareStartDistance
             let path = CGMutablePath()
             switch position {
             case .left:
-                squirclePerimeter.appendPath(
-                    from: squircleStartDistance,
-                    to: squircleStartDistance + halfLength,
+                perimeter.appendPath(
+                    from: startDistance,
+                    to: startDistance + halfLength,
                     into: path
                 )
             case .right:
-                let end = squircleStartDistance + visible
-                squirclePerimeter.appendPath(
+                let end = startDistance + visible
+                perimeter.appendPath(
                     from: end - halfLength,
                     to: end,
                     into: path
@@ -875,31 +878,66 @@ enum StatusIconGeometry {
     }
 }
 
-// MARK: - Rounded-square ring geometry
+// MARK: - Square ring geometry
 
-/// The sampled superellipse behind `IconRingShape.roundedSquare`.
+/// The two square outlines, cut by **arc length** from one shared start point.
 ///
-/// A circle can be cut by angle; a squircle cannot without distorting progress,
-/// so the outline is sampled once and every path piece is cut by **arc length**.
-/// Sampling the superellipse (rather than four circular corners) is what gives
-/// the continuous-corner "squircle" look: no visible seam between edge and
-/// corner at menu-bar size. 4096 samples put the polyline inside 0.01 unit of
-/// the true curve, far below one menu-bar pixel.
-private struct SquirclePerimeter: Sendable {
+/// A circle can be cut by angle; a square cannot without distorting progress.
+/// `.roundedSquare` is sampled from a superellipse (4096 samples put the
+/// polyline inside 0.01 unit of the true curve); `.square` keeps only the four
+/// right-angle corners so its path is exact. Both start at the bottom centre
+/// and walk in the circle's fill direction, so the top gap and bottom opening
+/// mean the same thing in every outline.
+private struct SquarePerimeter: Sendable {
+    enum Geometry: Sendable {
+        case squircle
+        case sharp
+    }
+
     private static let exponent: CGFloat = 5
     private static let samples = 4096
 
+    let geometry: Geometry
     let points: [CGPoint]
     let distances: [CGFloat]
     let length: CGFloat
 
-    init(center: CGPoint, halfSide: CGFloat) {
-        var points: [CGPoint] = []
-        points.reserveCapacity(Self.samples + 1)
-        for index in 0...Self.samples {
-            let theta = CGFloat.pi / 2 + 2 * CGFloat.pi * CGFloat(index) / CGFloat(Self.samples)
-            points.append(Self.point(theta: theta, center: center, halfSide: halfSide))
+    init(geometry: Geometry, center: CGPoint, halfSide: CGFloat) {
+        let points: [CGPoint]
+        switch geometry {
+        case .squircle:
+            var samples: [CGPoint] = []
+            samples.reserveCapacity(Self.samples + 1)
+            for index in 0...Self.samples {
+                let theta = CGFloat.pi / 2 + 2 * CGFloat.pi * CGFloat(index) / CGFloat(Self.samples)
+                samples.append(Self.superellipsePoint(
+                    theta: theta,
+                    center: center,
+                    halfSide: halfSide
+                ))
+            }
+            points = samples
+        case .sharp:
+            let left = center.x - halfSide
+            let right = center.x + halfSide
+            let top = center.y - halfSide
+            let bottom = center.y + halfSide
+            // Start at the bottom centre, walk left/up/across/down/right and
+            // close at the start point again, matching the circle's direction.
+            points = [
+                CGPoint(x: center.x, y: bottom),
+                CGPoint(x: left, y: bottom),
+                CGPoint(x: left, y: top),
+                CGPoint(x: right, y: top),
+                CGPoint(x: right, y: bottom),
+                CGPoint(x: center.x, y: bottom)
+            ]
         }
+        self.init(points: points, geometry: geometry)
+    }
+
+    private init(points: [CGPoint], geometry: Geometry) {
+        self.geometry = geometry
         var distances: [CGFloat] = [0]
         distances.reserveCapacity(points.count)
         for index in 1..<points.count {
@@ -918,7 +956,11 @@ private struct SquirclePerimeter: Sendable {
     /// The superellipse point at `theta`, matching the circle's parameter
     /// orientation: `theta = pi/2` is the bottom, and increasing `theta` walks
     /// toward the bottom-left, over the top, then down the right side.
-    private static func point(theta: CGFloat, center: CGPoint, halfSide: CGFloat) -> CGPoint {
+    private static func superellipsePoint(
+        theta: CGFloat,
+        center: CGPoint,
+        halfSide: CGFloat
+    ) -> CGPoint {
         let cosine = cos(theta)
         let sine = sin(theta)
         let x = center.x + halfSide * signedPower(cosine, exponent: 2 / exponent)
@@ -954,62 +996,91 @@ private struct SquirclePerimeter: Sendable {
         )
     }
 
-    /// Appends the visible path between two arc-length positions. One-unit
-    /// steps keep the polyline far below a menu-bar pixel while staying cheap
-    /// enough for the charging effect's 20 Hz redraws.
+    /// Appends the visible path between two arc-length positions.
+    ///
+    /// The squircle is walked in one-unit steps (far below a menu-bar pixel and
+    /// cheap enough for the charging effect's 20 Hz redraws); the sharp square
+    /// adds its corner vertices exactly so the stroke's miter never gets cut.
     func appendPath(from start: CGFloat, to end: CGFloat, into path: CGMutablePath) {
         guard end > start, start.isFinite, end.isFinite, length > 0 else { return }
         path.move(to: point(atDistance: start))
-        let step: CGFloat = 1
-        var distance = start + step
-        while distance < end {
-            path.addLine(to: point(atDistance: distance))
-            distance += step
+        switch geometry {
+        case .squircle:
+            let step: CGFloat = 1
+            var distance = start + step
+            while distance < end {
+                path.addLine(to: point(atDistance: distance))
+                distance += step
+            }
+        case .sharp:
+            for (point, distance) in zip(points, distances) where distance > start && distance < end {
+                path.addLine(to: point)
+            }
         }
         path.addLine(to: point(atDistance: end))
     }
 }
 
 private extension StatusIconGeometry {
-    /// The same square is used for the track, fill and effect, so it is sampled
-    /// once for the process rather than per frame.
-    static let squirclePerimeter = SquirclePerimeter(
+    /// The outlines are built once for the process rather than per frame.
+    static let squirclePerimeter = SquarePerimeter(
+        geometry: .squircle,
         center: CGPoint(x: artworkCenterX, y: batteryCenterY),
         halfSide: batteryRadius
     )
-    /// Distance along the square covered by the same bottom opening the circle
-    /// leaves for the footer dots. Keeping the absolute length (not a fraction
-    /// of the longer square perimeter) makes the two shapes leave a gap of the
-    /// same visual width.
-    static let squircleBottomOpeningLength: CGFloat = batteryRadius * (2 * .pi - batterySweep)
-    static let squircleVisibleLength: CGFloat = max(0, squirclePerimeter.length - squircleBottomOpeningLength)
-    static let squircleStartDistance: CGFloat = squircleBottomOpeningLength / 2
+    static let sharpSquarePerimeter = SquarePerimeter(
+        geometry: .sharp,
+        center: CGPoint(x: artworkCenterX, y: batteryCenterY),
+        halfSide: batteryRadius
+    )
+    /// Distance along either square covered by the same bottom opening the
+    /// circle leaves for the footer dots. Keeping the absolute length (not a
+    /// fraction of the longer square perimeter) makes the outlines leave a gap
+    /// of the same visual width.
+    static let squareBottomOpeningLength: CGFloat = batteryRadius * (2 * .pi - batterySweep)
+    static let squareStartDistance: CGFloat = squareBottomOpeningLength / 2
 
-    static func squirclePoint(atVisibleFraction fraction: Double) -> CGPoint {
+    static func squarePerimeter(for shape: IconRingShape) -> SquarePerimeter {
+        switch shape {
+        case .circle, .roundedSquare:
+            return squirclePerimeter
+        case .square:
+            return sharpSquarePerimeter
+        }
+    }
+
+    static func squareVisibleLength(shape: IconRingShape) -> CGFloat {
+        max(0, squarePerimeter(for: shape).length - squareBottomOpeningLength)
+    }
+
+    static func squarePoint(shape: IconRingShape, atVisibleFraction fraction: Double) -> CGPoint {
         let clamped = min(1, max(0, fraction.isFinite ? fraction : 0))
-        return squirclePerimeter.point(
-            atDistance: squircleStartDistance + squircleVisibleLength * CGFloat(clamped)
+        return squarePerimeter(for: shape).point(
+            atDistance: squareStartDistance + squareVisibleLength(shape: shape) * CGFloat(clamped)
         )
     }
 
-    static func squircleArc(
+    static func squareArc(
+        shape: IconRingShape,
         from start: Double,
         to end: Double,
         hasTopGap: Bool,
         topGapWidth: CGFloat
     ) -> CGPath {
         let path = CGMutablePath()
-        guard start.isFinite, end.isFinite, squircleVisibleLength > 0 else { return path }
+        let visible = squareVisibleLength(shape: shape)
+        guard start.isFinite, end.isFinite, visible > 0 else { return path }
         let clampedStart = min(1, max(0, start))
         let clampedEnd = min(1, max(0, end))
         guard clampedEnd > clampedStart else { return path }
+        let perimeter = squarePerimeter(for: shape)
 
         func distance(_ progress: Double) -> CGFloat {
-            squircleStartDistance + squircleVisibleLength * CGFloat(progress)
+            squareStartDistance + visible * CGFloat(progress)
         }
 
         guard hasTopGap else {
-            squirclePerimeter.appendPath(
+            perimeter.appendPath(
                 from: distance(clampedStart),
                 to: distance(clampedEnd),
                 into: path
@@ -1017,13 +1088,13 @@ private extension StatusIconGeometry {
             return path
         }
 
-        let gapFraction = ringGapFraction(topGapWidth: topGapWidth, shape: .roundedSquare)
+        let gapFraction = ringGapFraction(topGapWidth: topGapWidth, shape: shape)
         let gapStartProgress = (1 - gapFraction) / 2
         let gapEndProgress = gapStartProgress + gapFraction
 
         let firstSegmentEnd = min(clampedEnd, gapStartProgress)
         if firstSegmentEnd > clampedStart {
-            squirclePerimeter.appendPath(
+            perimeter.appendPath(
                 from: distance(clampedStart),
                 to: distance(firstSegmentEnd),
                 into: path
@@ -1031,7 +1102,7 @@ private extension StatusIconGeometry {
         }
         let secondSegmentStart = max(clampedStart, gapEndProgress)
         if clampedEnd > secondSegmentStart {
-            squirclePerimeter.appendPath(
+            perimeter.appendPath(
                 from: distance(secondSegmentStart),
                 to: distance(clampedEnd),
                 into: path

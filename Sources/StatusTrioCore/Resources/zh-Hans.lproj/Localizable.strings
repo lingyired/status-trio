@@ -59,6 +59,7 @@
 "settings.ringShape.description" = "状态环的轮廓。菜单栏和程序坞使用同一形状。";
 "settings.ringShape.circle" = "圆形";
 "settings.ringShape.roundedSquare" = "圆角方形";
+"settings.ringShape.square" = "直角方形";
 "settings.statusIcon.title" = "状态图标";
 "settings.tab.appIcon" = "应用图标";
 "settings.tab.battery" = "电池";

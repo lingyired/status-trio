@@ -750,6 +750,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsRingShapeDescription = "settings.ringShape.description"
     case settingsRingShapeCircle = "settings.ringShape.circle"
     case settingsRingShapeRoundedSquare = "settings.ringShape.roundedSquare"
+    case settingsRingShapeSquare = "settings.ringShape.square"
     case settingsStatusIconTitle = "settings.statusIcon.title"
     case settingsMenuBarTitle = "settings.menuBar.title"
     case settingsMiddleIconTitle = "settings.appIcon.middleIcon.title"

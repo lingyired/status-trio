@@ -195,6 +195,8 @@ enum StatusIconRenderer {
         shape: IconRingShape,
         in context: CGContext
     ) {
+        let lineCap: CGLineCap = shape == .square ? .butt : .round
+        let lineJoin: CGLineJoin = shape == .square ? .miter : .round
         if let tailRange = frame.tailRange {
             let tailPath = StatusIconGeometry.batteryHighlight(
                 from: tailRange.lowerBound,
@@ -205,8 +207,8 @@ enum StatusIconRenderer {
             )
             let strokedTail = tailPath.copy(
                 strokingWithWidth: lineWidth,
-                lineCap: .round,
-                lineJoin: .round,
+                lineCap: lineCap,
+                lineJoin: lineJoin,
                 miterLimit: 10
             )
             let transparent = highlightColor.copy(alpha: 0) ?? highlightColor
@@ -417,6 +419,13 @@ enum StatusIconRenderer {
     /// Top-gap arc length for a ring. Value text widens the gap to clear its own
     /// glyph ink (a three-digit "100" used to touch the arcs); fixed-width
     /// symbols (bolt, plug) keep the symbolic gap.
+    /// Sharp squares keep their right-angle corners and flat stroke ends; the
+    /// circle and squircle keep the historical round joins and caps.
+    private static func applyRingStrokeStyle(shape: IconRingShape, in context: CGContext) {
+        context.setLineJoin(shape == .square ? .miter : .round)
+        context.setLineCap(shape == .square ? .butt : .round)
+    }
+
     static func ringTopGapWidth(
         gap: RingGapStyle,
         accessory: RingAccessoryState?,
@@ -1266,6 +1275,7 @@ extension StatusIconRenderer {
             ? nil
             : ringTopGapWidth(gap: .value, accessory: ring.accessory, shape: ring.shape)
         let lineWidth = min(12, 8 * CGFloat(ring.strokeScale))
+        applyRingStrokeStyle(shape: ring.shape, in: context)
         if regions.contains(.ringTrack) {
             context.setLineWidth(lineWidth)
             context.setStrokeColor(sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette))
@@ -1414,6 +1424,7 @@ extension StatusIconRenderer {
         let hasTopGap = ring.gap != .closed
         let topGapWidth = ringTopGapWidth(gap: ring.gap, accessory: ring.accessory, shape: ring.shape)
         let lineWidth = 8 * CGFloat(ring.strokeScale)
+        applyRingStrokeStyle(shape: ring.shape, in: context)
 
         // In `.split` mode the top gap carries no progress, so the arc and its
         // charging effect follow a progress-space head that fills the visible
@@ -1759,14 +1770,14 @@ extension StatusIconRenderer {
             let active = sceneColor(for: arc.color, foreground: foreground, statusPalette: statusPalette)
             if regions.contains(.footerTrack) {
                 context.setLineWidth(7 * CGFloat(arc.strokeScale))
-                context.setLineCap(.round)
+                context.setLineCap(shape == .square ? .butt : .round)
                 context.setStrokeColor(hidden)
                 context.addPath(StatusIconGeometry.volumeArcTrack(shape: shape))
                 context.strokePath()
             }
             guard regions.contains(.footerFill), arc.progress > 0 else { return }
             context.setLineWidth(7 * CGFloat(arc.strokeScale))
-            context.setLineCap(.round)
+            context.setLineCap(shape == .square ? .butt : .round)
             context.setStrokeColor(active)
             context.addPath(StatusIconGeometry.volumeArcFill(progress: arc.progress, shape: shape))
             context.strokePath()

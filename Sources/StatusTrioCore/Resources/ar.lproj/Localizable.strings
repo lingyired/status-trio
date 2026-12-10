@@ -42,6 +42,7 @@
 "settings.ringShape.description" = "محيط جميع أيقونات الحلقة. يستخدم شريط القوائم وDock الشكل نفسه.";
 "settings.ringShape.circle" = "دائرة";
 "settings.ringShape.roundedSquare" = "مربع مستدير";
+"settings.ringShape.square" = "مربع بزوايا حادة";
 "settings.statusIcon.title" = "أيقونة الحالة";
 "settings.tab.appIcon" = "أيقونة التطبيق";
 "settings.tab.battery" = "البطارية";

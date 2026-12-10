@@ -59,6 +59,7 @@
 "settings.ringShape.description" = "O contorno de todos os ícones de anel. A barra de menus e o Dock usam a mesma forma.";
 "settings.ringShape.circle" = "Círculo";
 "settings.ringShape.roundedSquare" = "Quadrado arredondado";
+"settings.ringShape.square" = "Quadrado reto";
 "settings.statusIcon.title" = "Ícone de status";
 "settings.tab.appIcon" = "Ícone do app";
 "settings.tab.battery" = "Bateria";

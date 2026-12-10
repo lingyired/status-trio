@@ -59,6 +59,7 @@
 "settings.ringShape.description" = "すべてのリングアイコンの輪郭です。メニューバーと Dock で同じ形状を使います。";
 "settings.ringShape.circle" = "円";
 "settings.ringShape.roundedSquare" = "角丸四角形";
+"settings.ringShape.square" = "シャープスクエア";
 "settings.statusIcon.title" = "ステータスアイコン";
 "settings.tab.appIcon" = "アプリアイコン";
 "settings.tab.battery" = "バッテリー";

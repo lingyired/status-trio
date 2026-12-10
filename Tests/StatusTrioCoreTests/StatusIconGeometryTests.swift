@@ -498,6 +498,41 @@ final class StatusIconGeometryTests: XCTestCase {
 
     // MARK: - Rounded-square ring
 
+    func testSharpSquareTrackUsesExactRightAngleCorners() {
+        let track = StatusIconGeometry.batteryTrack(shape: .square)
+        let points = pathPoints(track)
+        let box = track.boundingBoxOfPath
+
+        // The sharp outline is a polyline: start on the left side, the two top
+        // corners, then the right side. No sampled curve points in between.
+        XCTAssertEqual(points.count, 4)
+        XCTAssertEqual(box.minX, 8, accuracy: 0.01)
+        XCTAssertEqual(box.maxX, 111, accuracy: 0.01)
+        XCTAssertEqual(box.minY, 10, accuracy: 0.1)
+        XCTAssertEqual(box.maxY, 111.74, accuracy: 0.1)
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(box))
+        XCTAssertFalse(points.contains { $0.y < box.minY - 0.01 || $0.y > box.maxY + 0.01 })
+
+        let start = StatusIconGeometry.batteryPoint(forProgress: 0, shape: .square)
+        let end = StatusIconGeometry.batteryPoint(forProgress: 1, shape: .square)
+        XCTAssertEqual(start.x, 8, accuracy: 0.01)
+        XCTAssertEqual(end.x, 111, accuracy: 0.01)
+        XCTAssertEqual(start.y, end.y, accuracy: 0.01)
+        XCTAssertEqual(start.y, 111.74, accuracy: 0.1)
+
+        // The top gap is cut out just like the rounded square's.
+        let fill = StatusIconGeometry.batteryFill(
+            progress: 0.5,
+            hasTopGap: true,
+            topGapWidth: 60,
+            shape: .square
+        )
+        XCTAssertFalse(fill.isEmpty)
+        for point in pathPoints(fill) where point.y < 11.5 {
+            XCTAssertLessThanOrEqual(point.x, StatusIconGeometry.artworkCenterX - 30 + 0.5)
+        }
+    }
+
     func testRoundedSquareTrackKeepsTheArtworkFootprint() {
         let circle = StatusIconGeometry.batteryTrack().boundingBoxOfPath
         let square = StatusIconGeometry.batteryTrack(shape: .roundedSquare).boundingBoxOfPath
@@ -610,13 +645,14 @@ final class StatusIconGeometryTests: XCTestCase {
 
     func testRoundedSquareVolumeDotsSitOnOneLine() {
         let circle = StatusIconGeometry.volumeDots()
-        let square = StatusIconGeometry.volumeDots(shape: .roundedSquare)
-
-        XCTAssertEqual(square.map(\.x), circle.map(\.x))
-        XCTAssertEqual(Set(square.map(\.y)).count, 1, "the square dot row is horizontal")
         let barY = StatusIconGeometry.volumeArcTrack(shape: .roundedSquare)
             .boundingBoxOfPath.midY
-        XCTAssertEqual(square[0].y, barY, accuracy: 0.01, "dots and the straight arc share a band")
+        for shape in [IconRingShape.roundedSquare, .square] {
+            let square = StatusIconGeometry.volumeDots(shape: shape)
+            XCTAssertEqual(square.map(\.x), circle.map(\.x))
+            XCTAssertEqual(Set(square.map(\.y)).count, 1, "\(shape) dot row is horizontal")
+            XCTAssertEqual(square[0].y, barY, accuracy: 0.01, "dots and the straight arc share a band")
+        }
     }
 
     private func pathPoints(_ path: CGPath) -> [CGPoint] {
