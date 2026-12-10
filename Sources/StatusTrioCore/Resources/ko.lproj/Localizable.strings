@@ -11,6 +11,11 @@
 "menu.checkViaGitee" = "Gitee로 업데이트 확인…";
 "menu.openMenuBarSettings" = "메뉴 막대 설정 열기";
 "settings.title" = "설정";
+"settings.search.placeholder" = "설정 검색";
+"settings.search.noResults" = "일치하는 설정이 없습니다";
+"settings.search.pagesHeader" = "페이지";
+"settings.search.settingsHeader" = "설정 항목";
+"settings.search.clear" = "검색 지우기";
 "settings.sidebar.group.iconAndMenuBar" = "아이콘 및 메뉴 막대";
 "settings.sidebar.group.systemAndDevices" = "시스템 및 기기";
 "settings.sidebar.group.monitoringAndData" = "모니터링 및 데이터";

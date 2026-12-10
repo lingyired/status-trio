@@ -68,6 +68,8 @@ final class SettingsViewTests: XCTestCase {
         let scrollingPages = CGFloat(SettingsSidebarGroup.scrollingGroups.flatMap(\.items).count)
         let pinnedPages = CGFloat(SettingsSidebarGroup.pinnedGroup.items.count)
         let contentHeight = SettingsSidebarMetrics.topInset
+            + SettingsSidebarMetrics.searchFieldHeight
+            + SettingsSidebarMetrics.searchFieldBottomPadding
             + scrollingFolders * SettingsSidebarMetrics.categoryRowHeight
             + scrollingPages * SettingsSidebarMetrics.pageRowHeight
             + (scrollingFolders - 1) * SettingsSidebarMetrics.categoryGroupSpacing

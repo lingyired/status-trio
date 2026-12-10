@@ -1165,6 +1165,17 @@ enum SettingsSidebarMetrics {
 
     static let categoryRowHeight: CGFloat = 32
     static let pageRowHeight: CGFloat = 26
+
+    /// Fixed height of the search field that pins above the scrolling folders.
+    static let searchFieldHeight: CGFloat = 28
+    /// Gap between the search field and the folder list below it.
+    static let searchFieldBottomPadding: CGFloat = 8
+    static let searchFieldCornerRadius: CGFloat = 6
+    static let searchFieldFontSize: CGFloat = 12
+    static let searchResultTitleFontSize: CGFloat = 12
+    static let searchResultBreadcrumbFontSize: CGFloat = 10
+    static let searchResultRowHeight: CGFloat = 34
+    static let searchGroupHeaderFontSize: CGFloat = 11
     /// Gap between two folder blocks (folder row plus its pages). Kept in the
     /// 2–4 pt band so the list reads denser than the old 6 pt layout.
     static let categoryGroupSpacing: CGFloat = 4

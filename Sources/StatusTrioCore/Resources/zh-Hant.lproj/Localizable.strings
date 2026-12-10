@@ -11,6 +11,11 @@
 "menu.checkViaGitee" = "透過 Gitee 更新";
 "menu.openMenuBarSettings" = "開啟系統選單列";
 "settings.title" = "設定";
+"settings.search.placeholder" = "搜尋設定";
+"settings.search.noResults" = "找不到符合的設定";
+"settings.search.pagesHeader" = "頁面";
+"settings.search.settingsHeader" = "設定項目";
+"settings.search.clear" = "清除搜尋";
 "settings.sidebar.group.iconAndMenuBar" = "圖示與選單列";
 "settings.sidebar.group.systemAndDevices" = "系統與裝置";
 "settings.sidebar.group.monitoringAndData" = "監控與資料";

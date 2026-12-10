@@ -11,6 +11,11 @@
 "menu.checkViaGitee" = "Проверить обновления через Gitee…";
 "menu.openMenuBarSettings" = "Открыть настройки строки меню";
 "settings.title" = "Настройки";
+"settings.search.placeholder" = "Поиск настроек";
+"settings.search.noResults" = "Подходящих настроек нет";
+"settings.search.pagesHeader" = "Страницы";
+"settings.search.settingsHeader" = "Параметры";
+"settings.search.clear" = "Очистить поиск";
 "settings.sidebar.group.iconAndMenuBar" = "Значок и строка меню";
 "settings.sidebar.group.systemAndDevices" = "Система и устройства";
 "settings.sidebar.group.monitoringAndData" = "Мониторинг и данные";

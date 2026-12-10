@@ -11,6 +11,11 @@
 "menu.checkViaGitee" = "Buscar actualizaciones mediante Gitee…";
 "menu.openMenuBarSettings" = "Abrir ajustes de la barra de menús";
 "settings.title" = "Ajustes";
+"settings.search.placeholder" = "Buscar ajustes";
+"settings.search.noResults" = "No hay ajustes coincidentes";
+"settings.search.pagesHeader" = "Páginas";
+"settings.search.settingsHeader" = "Ajustes";
+"settings.search.clear" = "Borrar búsqueda";
 "settings.sidebar.group.iconAndMenuBar" = "Icono y barra de menús";
 "settings.sidebar.group.systemAndDevices" = "Sistema y dispositivos";
 "settings.sidebar.group.monitoringAndData" = "Monitorización y datos";

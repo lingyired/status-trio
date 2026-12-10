@@ -11,6 +11,11 @@
 "menu.checkViaGitee" = "Gitee 経由でアップデートを確認…";
 "menu.openMenuBarSettings" = "メニューバー設定を開く";
 "settings.title" = "設定";
+"settings.search.placeholder" = "設定を検索";
+"settings.search.noResults" = "一致する設定がありません";
+"settings.search.pagesHeader" = "ページ";
+"settings.search.settingsHeader" = "設定項目";
+"settings.search.clear" = "検索を消去";
 "settings.sidebar.group.iconAndMenuBar" = "アイコンとメニューバー";
 "settings.sidebar.group.systemAndDevices" = "システムとデバイス";
 "settings.sidebar.group.monitoringAndData" = "モニタリングとデータ";

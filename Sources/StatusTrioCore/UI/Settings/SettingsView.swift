@@ -35,6 +35,10 @@ struct SettingsView: View {
     var onResetWindowSize: () -> Void = {}
 
     @StateObject private var navigation = SettingsNavigationModel()
+    /// Live text of the sidebar search field. While it is non-empty the sidebar
+    /// shows matching settings instead of the normal folder navigation.
+    @State private var searchText = ""
+    @FocusState private var searchFieldFocused: Bool
     /// Kept above the category switch so leaving General does not discard undo or preview.
     @StateObject private var transferSession: SettingsTransferSession
 
@@ -204,47 +208,222 @@ struct SettingsView: View {
     private var sidebar: some View {
         VStack(spacing: 0) {
             // Breathing space below the traffic lights stays fixed; only the
-            // functional folder list below it scrolls.
+            // functional content below it scrolls.
             Color.clear.frame(height: SettingsSidebarMetrics.topInset)
 
-            // The status/device/monitoring folders scroll so a long expanded
-            // folder can never clip the traffic-light header, and the current
-            // page is kept in view.
-            ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: SettingsSidebarMetrics.categoryGroupSpacing) {
-                        ForEach(SettingsSidebarGroup.scrollingGroups) { group in
-                            groupBlock(group)
+            searchField
+                .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+                .padding(.bottom, SettingsSidebarMetrics.searchFieldBottomPadding)
+
+            if isSearching {
+                searchResultsList
+            } else {
+                folderContent
+            }
+        }
+    }
+
+    /// The normal folder navigation: scrolling folders, the separator hairline,
+    /// and the pinned app-wide group.
+    @ViewBuilder
+    private var folderContent: some View {
+        // The status/device/monitoring folders scroll so a long expanded
+        // folder can never clip the traffic-light header, and the current
+        // page is kept in view.
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: SettingsSidebarMetrics.categoryGroupSpacing) {
+                    ForEach(SettingsSidebarGroup.scrollingGroups) { group in
+                        groupBlock(group)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+                .padding(.bottom, 6)
+            }
+            .onAppear { revealSelection(proxy, animated: false) }
+            // macOS 13-compatible single-parameter onChange closures.
+            .onChange(of: navigation.selectedSection) { _ in revealSelection(proxy) }
+        }
+
+        // Subtle system hairline between the scrolling folders and the
+        // pinned app-wide group.
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(height: 1 / max(NSScreen.main?.backingScaleFactor ?? 2, 1))
+            .opacity(0.6)
+            .padding(.horizontal, SettingsSidebarMetrics.groupSeparatorInset)
+
+        // The panel and app-wide pages are pinned as plain rows, exactly
+        // like the old fixed footer: they never scroll and cannot be
+        // collapsed.
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(SettingsSidebarGroup.pinnedGroup.items) { item in
+                pinnedRow(item)
+            }
+        }
+        .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
+        .padding(.vertical, SettingsSidebarMetrics.pinnedGroupVerticalPadding)
+        .padding(.bottom, 2)
+    }
+
+    // MARK: - Search
+
+    private var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var searchResults: [SettingsSearchIndex.Result] {
+        SettingsSearchIndex.search(
+            searchText,
+            localize: { localization.string($0) },
+            pageTitle: { $0.title(localization) }
+        )
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+
+            TextField(localization.string(.settingsSearchPlaceholder), text: $searchText)
+                .textFieldStyle(.plain)
+                .font(.system(size: SettingsSidebarMetrics.searchFieldFontSize))
+                .focused($searchFieldFocused)
+                .onExitCommand { searchText = "" }
+                .accessibilityLabel(localization.string(.settingsSearchPlaceholder))
+
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                    searchFieldFocused = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(localization.string(.settingsSearchClear))
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: SettingsSidebarMetrics.searchFieldHeight)
+        .background(
+            RoundedRectangle(
+                cornerRadius: SettingsSidebarMetrics.searchFieldCornerRadius,
+                style: .continuous
+            )
+            .fill(Color(nsColor: .controlBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(
+                cornerRadius: SettingsSidebarMetrics.searchFieldCornerRadius,
+                style: .continuous
+            )
+            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private var searchResultsList: some View {
+        let results = searchResults
+        let pageResults = results.filter { $0.entry == nil }
+        let settingResults = results.filter { $0.entry != nil }
+
+        ScrollView(.vertical, showsIndicators: true) {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                if results.isEmpty {
+                    Text(localization.string(.settingsSearchNoResults))
+                        .font(.system(size: SettingsSidebarMetrics.searchResultTitleFontSize))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.top, 12)
+                } else {
+                    if !pageResults.isEmpty {
+                        searchGroupHeader(localization.string(.settingsSearchPagesHeader))
+                        ForEach(pageResults) { result in
+                            searchResultRow(result)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
-                    .padding(.bottom, 6)
-                }
-                .onAppear { revealSelection(proxy, animated: false) }
-                // macOS 13-compatible single-parameter onChange closures.
-                .onChange(of: navigation.selectedSection) { _ in revealSelection(proxy) }
-            }
-
-            // Subtle system hairline between the scrolling folders and the
-            // pinned app-wide group.
-            Rectangle()
-                .fill(Color(nsColor: .separatorColor))
-                .frame(height: 1 / max(NSScreen.main?.backingScaleFactor ?? 2, 1))
-                .opacity(0.6)
-                .padding(.horizontal, SettingsSidebarMetrics.groupSeparatorInset)
-
-            // The panel and app-wide pages are pinned as plain rows, exactly
-            // like the old fixed footer: they never scroll and cannot be
-            // collapsed.
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(SettingsSidebarGroup.pinnedGroup.items) { item in
-                    pinnedRow(item)
+                    if !settingResults.isEmpty {
+                        searchGroupHeader(localization.string(.settingsSearchSettingsHeader))
+                        ForEach(settingResults) { result in
+                            searchResultRow(result)
+                        }
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, SettingsSidebarMetrics.horizontalPadding)
-            .padding(.vertical, SettingsSidebarMetrics.pinnedGroupVerticalPadding)
+            .padding(.bottom, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func searchGroupHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(
+                size: SettingsSidebarMetrics.searchGroupHeaderFontSize,
+                weight: .semibold
+            ))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.top, 10)
             .padding(.bottom, 2)
+    }
+
+    @ViewBuilder
+    private func searchResultRow(_ result: SettingsSearchIndex.Result) -> some View {
+        Button {
+            selectSearchResult(result)
+        } label: {
+            HStack(spacing: SettingsSidebarMetrics.iconTextSpacing) {
+                if let entry = result.entry {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(localization.string(entry.title))
+                            .font(.system(size: SettingsSidebarMetrics.searchResultTitleFontSize))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Text(result.section.title(localization))
+                            .font(.system(
+                                size: SettingsSidebarMetrics.searchResultBreadcrumbFontSize
+                            ))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                } else {
+                    SettingsIcon(
+                        glyph: result.section.glyph,
+                        tint: result.section.tint,
+                        size: SettingsSidebarMetrics.tileSize
+                    )
+                    Text(result.section.title(localization))
+                        .font(.system(
+                            size: SettingsSidebarMetrics.searchResultTitleFontSize,
+                            weight: .medium
+                        ))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(minHeight: SettingsSidebarMetrics.searchResultRowHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(result.entry.map { localization.string($0.title) }
+            ?? result.section.title(localization))
+    }
+
+    private func selectSearchResult(_ result: SettingsSearchIndex.Result) {
+        searchText = ""
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
+            navigation.apply(section: result.section)
         }
     }
 

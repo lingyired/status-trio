@@ -11,6 +11,11 @@
 "menu.checkViaGitee" = "التحقق من التحديثات عبر Gitee…";
 "menu.openMenuBarSettings" = "فتح إعدادات شريط القوائم";
 "settings.title" = "الإعدادات";
+"settings.search.placeholder" = "البحث في الإعدادات";
+"settings.search.noResults" = "لا توجد إعدادات مطابقة";
+"settings.search.pagesHeader" = "الصفحات";
+"settings.search.settingsHeader" = "الإعدادات";
+"settings.search.clear" = "مسح البحث";
 "settings.sidebar.group.iconAndMenuBar" = "الأيقونة وشريط القوائم";
 "settings.sidebar.group.systemAndDevices" = "النظام والأجهزة";
 "settings.sidebar.group.monitoringAndData" = "المراقبة والبيانات";

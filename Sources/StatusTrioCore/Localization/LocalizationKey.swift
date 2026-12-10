@@ -100,6 +100,11 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuCloseWindow = "menu.closeWindow"
 
     case settingsTitle = "settings.title"
+    case settingsSearchPlaceholder = "settings.search.placeholder"
+    case settingsSearchNoResults = "settings.search.noResults"
+    case settingsSearchPagesHeader = "settings.search.pagesHeader"
+    case settingsSearchSettingsHeader = "settings.search.settingsHeader"
+    case settingsSearchClear = "settings.search.clear"
     case settingsSidebarGroupIconAndMenuBar = "settings.sidebar.group.iconAndMenuBar"
     case settingsSidebarGroupSystemAndDevices = "settings.sidebar.group.systemAndDevices"
     case settingsSidebarGroupMonitoringAndData = "settings.sidebar.group.monitoringAndData"

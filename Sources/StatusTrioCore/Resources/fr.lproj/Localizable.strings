@@ -11,6 +11,11 @@
 "menu.checkViaGitee" = "Rechercher via Gitee…";
 "menu.openMenuBarSettings" = "Ouvrir les réglages de la barre des menus";
 "settings.title" = "Réglages";
+"settings.search.placeholder" = "Rechercher des réglages";
+"settings.search.noResults" = "Aucun réglage correspondant";
+"settings.search.pagesHeader" = "Pages";
+"settings.search.settingsHeader" = "Réglages";
+"settings.search.clear" = "Effacer la recherche";
 "settings.sidebar.group.iconAndMenuBar" = "Icône et barre des menus";
 "settings.sidebar.group.systemAndDevices" = "Système et appareils";
 "settings.sidebar.group.monitoringAndData" = "Surveillance et données";
