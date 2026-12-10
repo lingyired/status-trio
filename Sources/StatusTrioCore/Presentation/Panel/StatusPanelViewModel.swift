@@ -591,6 +591,9 @@ final class StatusPanelViewModel: ObservableObject {
             .sink { [weak self] mode in
                 guard let self, self.memoryRingDisplayMode != mode else { return }
                 self.memoryRingDisplayMode = mode
+                // Pressure mode is the only RAM ring mode that samples the
+                // pressure reading, so the demand set changes with the mode.
+                self.scheduleHardwareDemandRecompute()
             }
             .store(in: &cancellables)
 
@@ -1295,7 +1298,8 @@ final class StatusPanelViewModel: ObservableObject {
             showsCPUFrequency: showsHardwareRings
                 && enabledHardwareRingSlots.contains(.cpu)
                 && (cpuRingCenterContent == .frequency
-                    || !settings.hardwareTemperatureMonitoringEnabled)
+                    || !settings.hardwareTemperatureMonitoringEnabled),
+            memoryRingDisplayMode: memoryRingDisplayMode
         )
         let metrics = HardwareMetricDemandResolver.panelMetrics(
             summary: summaryVisible ? summary : nil,

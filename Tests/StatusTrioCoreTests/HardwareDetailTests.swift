@@ -111,7 +111,7 @@ final class HardwareDetailTests: XCTestCase {
     func testDetailMetricIDsCoverEachPage() {
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .cpu), [.cpuUsage, .cpuTemperature, .cpuFrequency])
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .gpu), [.gpuUsage, .gpuTemperature])
-        XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .memory), [.memoryUsage])
+        XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .memory), [.memoryUsage, .memoryPressure])
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .network), [.networkDownload, .networkUpload])
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .disk), [.diskRead, .diskWrite])
     }
