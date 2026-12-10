@@ -111,6 +111,54 @@ enum StatusIconRenderer {
     }
 
     static let centerSymbolBasePointSize: CGFloat = 38
+    /// How far the menu-bar artwork is nudged up inside the status button, in
+    /// image points. AppKit centres the raster in the button, so every point of
+    /// extra raster height moves the artwork `pad/2` pt; the raster therefore
+    /// carries `2 * menuBarArtworkLift` of transparent bottom padding. The top
+    /// rows of the artwork are never taken away, so the nudged icon still
+    /// cannot be clipped by the menu bar's top edge. Only the menu-bar raster
+    /// pads; Dock tiles and settings previews keep their own canvas.
+    static let menuBarArtworkLift: CGFloat = 0.5
+
+    /// Transparent padding appended under the menu-bar artwork: twice the
+    /// visual lift, because centring the taller raster splits the extra height
+    /// evenly between the two sides.
+    static var menuBarArtworkBottomPad: CGFloat { menuBarArtworkLift * 2 }
+
+    /// The raster size the menu-bar entry points produce, including the bottom
+    /// pad. Presenters that position a menu-bar layer (the chromatic overlay)
+    /// must use this size so both halves stay on the same grid.
+    static func menuBarPresentationSize(for size: CGFloat) -> CGSize {
+        CGSize(width: size, height: size + menuBarArtworkBottomPad)
+    }
+
+    /// Appends transparent rows below a rendered menu-bar bitmap so AppKit's
+    /// centring lifts the artwork without losing any ink at the top.
+    private static func paddedBelow(
+        _ image: CGImage,
+        size: CGFloat,
+        scale: CGFloat
+    ) -> CGImage? {
+        let padPx = Int((menuBarArtworkBottomPad * scale).rounded(.up))
+        guard padPx > 0, image.width > 0, image.height > 0 else { return image }
+        guard let context = CGContext(
+            data: nil,
+            width: image.width,
+            height: image.height + padPx,
+            bitsPerComponent: 8,
+            bytesPerRow: image.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.clear(CGRect(x: 0, y: 0, width: image.width, height: image.height + padPx))
+        // CGContext's origin is bottom-left: drawing at `padPx` puts the
+        // artwork at the top of the taller bitmap, with the pad underneath.
+        context.draw(image, in: CGRect(
+            x: 0, y: padPx,
+            width: image.width, height: image.height
+        ))
+        return context.makeImage()
+    }
     /// The centre slot's numeric/label text is drawn slightly smaller than a
     /// symbol at the same scale, so a percentage does not read heavier than the
     /// network or Bluetooth glyph it replaces.
@@ -161,21 +209,29 @@ enum StatusIconRenderer {
             return nil
         }
 
-        guard let context = CGContext(
+        let paddedHeight = pixelDimension + Int((menuBarArtworkBottomPad * scale).rounded(.up))
+        guard let paddedContext = CGContext(
             data: nil,
             width: pixelDimension,
-            height: pixelDimension,
+            height: paddedHeight,
             bitsPerComponent: 8,
-            bytesPerRow: pixelDimension * 4,
+            bytesPerRow: paddedHeight > 0 ? pixelDimension * 4 : 0,
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else {
             return nil
         }
-
-        context.clear(CGRect(x: 0, y: 0, width: pixelDimension, height: pixelDimension))
-        guard let cgImage = context.makeImage() else { return nil }
-        return NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
+        paddedContext.clear(CGRect(x: 0, y: 0, width: pixelDimension, height: paddedHeight))
+        // Keep the placeholder's footprint aligned with the padded artwork:
+        // the chromatic overlay is anchored to the same presentation size.
+        guard let cgImage = paddedContext.makeImage() else { return nil }
+        return NSImage(
+            cgImage: cgImage,
+            size: NSSize(
+                width: size,
+                height: size + menuBarArtworkBottomPad
+            )
+        )
     }
 
     /// Draws the status glyph into an existing context, using the renderer's
@@ -192,19 +248,23 @@ enum StatusIconRenderer {
         lineWidth: CGFloat,
         hasTopGap: Bool,
         topGapWidth: CGFloat,
+        shape: IconRingShape,
         in context: CGContext
     ) {
+        let lineCap: CGLineCap = shape == .square ? .butt : .round
+        let lineJoin: CGLineJoin = shape == .square ? .miter : .round
         if let tailRange = frame.tailRange {
             let tailPath = StatusIconGeometry.batteryHighlight(
                 from: tailRange.lowerBound,
                 to: tailRange.upperBound,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: shape
             )
             let strokedTail = tailPath.copy(
                 strokingWithWidth: lineWidth,
-                lineCap: .round,
-                lineJoin: .round,
+                lineCap: lineCap,
+                lineJoin: lineJoin,
                 miterLimit: 10
             )
             let transparent = highlightColor.copy(alpha: 0) ?? highlightColor
@@ -219,8 +279,8 @@ enum StatusIconRenderer {
                 context.clip()
                 context.drawLinearGradient(
                     gradient,
-                    start: StatusIconGeometry.batteryPoint(forProgress: tailRange.lowerBound),
-                    end: StatusIconGeometry.batteryPoint(forProgress: tailRange.upperBound),
+                    start: StatusIconGeometry.batteryPoint(forProgress: tailRange.lowerBound, shape: shape),
+                    end: StatusIconGeometry.batteryPoint(forProgress: tailRange.upperBound, shape: shape),
                     options: []
                 )
                 context.restoreGState()
@@ -228,7 +288,7 @@ enum StatusIconRenderer {
         }
 
         if frame.headIsVisible, frame.beadAlpha > 0 {
-            let center = StatusIconGeometry.batteryPoint(forProgress: frame.headProgress)
+            let center = StatusIconGeometry.batteryPoint(forProgress: frame.headProgress, shape: shape)
             let radius = lineWidth * 0.5 * 1.18
             context.setFillColor(highlightColor.copy(alpha: min(1, frame.beadAlpha) * highlightColor.alpha) ?? highlightColor)
             context.fillEllipse(in: CGRect(
@@ -240,7 +300,7 @@ enum StatusIconRenderer {
         }
 
         if frame.headIsVisible, frame.heartbeatAlpha > 0 {
-            let center = StatusIconGeometry.batteryPoint(forProgress: frame.headProgress)
+            let center = StatusIconGeometry.batteryPoint(forProgress: frame.headProgress, shape: shape)
             let radius = lineWidth * 0.95 * frame.heartbeatScale
             context.setFillColor(highlightColor.copy(alpha: min(1, frame.heartbeatAlpha) * highlightColor.alpha) ?? highlightColor)
             context.fillEllipse(in: CGRect(
@@ -415,17 +475,33 @@ enum StatusIconRenderer {
     /// Top-gap arc length for a ring. Value text widens the gap to clear its own
     /// glyph ink (a three-digit "100" used to touch the arcs); fixed-width
     /// symbols (bolt, plug) keep the symbolic gap.
-    static func ringTopGapWidth(gap: RingGapStyle, accessory: RingAccessoryState?) -> CGFloat {
+    /// Sharp squares keep their right-angle corners and flat stroke ends; the
+    /// circle and squircle keep the historical round joins and caps.
+    private static func applyRingStrokeStyle(shape: IconRingShape, in context: CGContext) {
+        context.setLineJoin(shape == .square ? .miter : .round)
+        context.setLineCap(shape == .square ? .butt : .round)
+    }
+
+    static func ringTopGapWidth(
+        gap: RingGapStyle,
+        accessory: RingAccessoryState?,
+        shape: IconRingShape = .circle
+    ) -> CGFloat {
         switch gap {
         case .indicator:
-            return StatusIconGeometry.batteryChargingBoltTopGapWidth
+            return shape == .circle
+                ? StatusIconGeometry.batteryChargingBoltTopGapWidth
+                : StatusIconGeometry.roundedSquareChargingBoltTopGapWidth
         case .value, .closed:
             if case let .text(text)? = accessory {
                 return StatusIconGeometry.batteryValueGapWidth(
-                    clearingInkWidth: accessoryTextInkWidth(text)
+                    clearingInkWidth: accessoryTextInkWidth(text),
+                    shape: shape
                 )
             }
-            return StatusIconGeometry.batteryValueTopGapWidth
+            return shape == .circle
+                ? StatusIconGeometry.batteryValueTopGapWidth
+                : StatusIconGeometry.roundedSquareValueTopGapWidth
         }
     }
 
@@ -907,12 +983,17 @@ extension StatusIconRenderer {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
         let regions = scene.chromaticRegions
         guard !regions.isEmpty else { return nil }
-        return render(
+        guard let image = render(
             scene: scene,
             environment: renderEnvironment(size: size, scale: scale, appearance: appearance, supersample: 2),
             phase: phase,
             regions: regions
-        )
+        ) else {
+            return nil
+        }
+        // Same bottom pad as the template base so both menu-bar halves stay on
+        // one grid while the artwork is nudged up.
+        return paddedBelow(image, size: size, scale: scale)
     }
 
     /// Menu bar entry point.
@@ -975,7 +1056,14 @@ extension StatusIconRenderer {
         ) else {
             return nil
         }
-        return NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
+        guard let padded = Self.paddedBelow(cgImage, size: size, scale: scale) else { return nil }
+        return NSImage(
+            cgImage: padded,
+            size: NSSize(
+                width: size,
+                height: size + Self.menuBarArtworkBottomPad
+            )
+        )
     }
 
     /// Applies the menu bar's template rule to an already-rendered image. The
@@ -1218,6 +1306,8 @@ extension StatusIconRenderer {
                 in: context,
                 foreground: foreground,
                 statusPalette: palette,
+                shape: scene.outerRing?.shape ?? .circle,
+                ringStrokeScale: scene.outerRing?.strokeScale ?? 1.25,
                 regions: regions
             )
         }
@@ -1252,13 +1342,18 @@ extension StatusIconRenderer {
     ) {
         let sharedTopGapWidth: CGFloat? = ring.accessory == nil
             ? nil
-            : ringTopGapWidth(gap: .value, accessory: ring.accessory)
+            : ringTopGapWidth(gap: .value, accessory: ring.accessory, shape: ring.shape)
         let lineWidth = min(12, 8 * CGFloat(ring.strokeScale))
+        applyRingStrokeStyle(shape: ring.shape, in: context)
         if regions.contains(.ringTrack) {
             context.setLineWidth(lineWidth)
             context.setStrokeColor(sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette))
             for position in [RingSegmentPosition.left, .right] {
-                context.addPath(StatusIconGeometry.airPodsTrack(position: position, topGapWidth: sharedTopGapWidth))
+                context.addPath(StatusIconGeometry.airPodsTrack(
+                    position: position,
+                    topGapWidth: sharedTopGapWidth,
+                    shape: ring.shape
+                ))
             }
             context.strokePath()
         }
@@ -1270,7 +1365,8 @@ extension StatusIconRenderer {
                 context.addPath(StatusIconGeometry.airPodsArc(
                     position: position,
                     progress: segment.progress,
-                    topGapWidth: sharedTopGapWidth
+                    topGapWidth: sharedTopGapWidth,
+                    shape: ring.shape
                 ))
                 context.strokePath()
             }
@@ -1395,8 +1491,9 @@ extension StatusIconRenderer {
 
         guard let segment = ring.segments.first else { return }
         let hasTopGap = ring.gap != .closed
-        let topGapWidth = ringTopGapWidth(gap: ring.gap, accessory: ring.accessory)
+        let topGapWidth = ringTopGapWidth(gap: ring.gap, accessory: ring.accessory, shape: ring.shape)
         let lineWidth = 8 * CGFloat(ring.strokeScale)
+        applyRingStrokeStyle(shape: ring.shape, in: context)
 
         // In `.split` mode the top gap carries no progress, so the arc and its
         // charging effect follow a progress-space head that fills the visible
@@ -1405,7 +1502,8 @@ extension StatusIconRenderer {
             ? StatusIconGeometry.splitFillProgress(
                 forProgress: segment.progress,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: ring.shape
             )
             : segment.progress
 
@@ -1416,7 +1514,8 @@ extension StatusIconRenderer {
                     progress: drawProgress,
                     phase: $0,
                     hasTopGap: hasTopGap,
-                    topGapWidth: topGapWidth
+                    topGapWidth: topGapWidth,
+                    shape: ring.shape
                 )
             }
         }
@@ -1425,7 +1524,11 @@ extension StatusIconRenderer {
         if regions.contains(.ringTrack) {
             context.setLineWidth(lineWidth)
             context.setStrokeColor(sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette))
-            context.addPath(StatusIconGeometry.batteryTrack(hasTopGap: hasTopGap, topGapWidth: topGapWidth))
+            context.addPath(StatusIconGeometry.batteryTrack(
+                hasTopGap: hasTopGap,
+                topGapWidth: topGapWidth,
+                shape: ring.shape
+            ))
             context.strokePath()
         }
 
@@ -1435,7 +1538,8 @@ extension StatusIconRenderer {
             context.addPath(StatusIconGeometry.batteryFill(
                 progress: drawProgress,
                 hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth
+                topGapWidth: topGapWidth,
+                shape: ring.shape
             ))
             context.strokePath()
         }
@@ -1447,6 +1551,7 @@ extension StatusIconRenderer {
                 lineWidth: lineWidth,
                 hasTopGap: hasTopGap,
                 topGapWidth: topGapWidth,
+                shape: ring.shape,
                 in: context
             )
         }
@@ -1704,45 +1809,72 @@ extension StatusIconRenderer {
         in context: CGContext,
         foreground: CGColor,
         statusPalette: BatteryStatusColorPalette,
+        shape: IconRingShape,
+        ringStrokeScale: Double,
         regions: IconSceneRegion
     ) {
         guard !regions.isDisjoint(with: [.footerTrack, .footerFill]) else { return }
 
         switch footer {
         case let .dots(dots):
-            let points = StatusIconGeometry.volumeDots()
-            let dotRadiusScale = 1 + (dots.strokeScale - 1) * 0.5
-            let radius = StatusIconGeometry.volumeDotRadius * CGFloat(dotRadiusScale)
             let active = sceneColor(for: dots.color, foreground: foreground, statusPalette: statusPalette)
             let inactive = sceneColor(for: dots.inactiveColor, foreground: foreground, statusPalette: statusPalette)
-            for (index, point) in points.prefix(dots.count).enumerated() {
-                let isActive = index < dots.activeCount
-                guard isActive ? regions.contains(.footerFill) : regions.contains(.footerTrack) else {
-                    continue
+            if shape == .square {
+                // Right-angle pips flush with the ring's bottom edge: the square
+                // outline's footer reads as a dashed continuation of the border.
+                for (index, rect) in StatusIconGeometry.volumeFooterPips(strokeScale: ringStrokeScale)
+                    .prefix(dots.count).enumerated() {
+                    let isActive = index < dots.activeCount
+                    guard isActive ? regions.contains(.footerFill) : regions.contains(.footerTrack) else {
+                        continue
+                    }
+                    context.setFillColor(isActive ? active : inactive)
+                    context.fill(rect)
                 }
-                context.setFillColor(isActive ? active : inactive)
-                context.fillEllipse(in: CGRect(
-                    x: point.x - radius,
-                    y: point.y - radius,
-                    width: radius * 2,
-                    height: radius * 2
-                ))
+            } else {
+                // The rounded square keeps round dots but drops them to the
+                // ring's bottom edge, matching the sharp square's baseline.
+                let points = shape == .roundedSquare
+                    ? StatusIconGeometry.volumeFooterDotCenters(strokeScale: ringStrokeScale)
+                    : StatusIconGeometry.volumeDots(shape: shape)
+                let dotRadiusScale = 1 + (dots.strokeScale - 1) * 0.5
+                let radius = StatusIconGeometry.volumeDotRadius * CGFloat(dotRadiusScale)
+                for (index, point) in points.prefix(dots.count).enumerated() {
+                    let isActive = index < dots.activeCount
+                    guard isActive ? regions.contains(.footerFill) : regions.contains(.footerTrack) else {
+                        continue
+                    }
+                    context.setFillColor(isActive ? active : inactive)
+                    context.fillEllipse(in: CGRect(
+                        x: point.x - radius,
+                        y: point.y - radius,
+                        width: radius * 2,
+                        height: radius * 2
+                    ))
+                }
             }
         case let .arc(arc):
             let hidden = sceneColor(for: arc.inactiveColor, foreground: foreground, statusPalette: statusPalette)
             let active = sceneColor(for: arc.color, foreground: foreground, statusPalette: statusPalette)
             if regions.contains(.footerTrack) {
                 context.setLineWidth(7 * CGFloat(arc.strokeScale))
-                context.setLineCap(.round)
+                context.setLineCap(shape == .square ? .butt : .round)
                 context.setStrokeColor(hidden)
-                context.addPath(StatusIconGeometry.volumeArcTrack())
+                context.addPath(StatusIconGeometry.volumeArcTrack(
+                    shape: shape,
+                    strokeScale: CGFloat(arc.strokeScale)
+                ))
                 context.strokePath()
             }
             guard regions.contains(.footerFill), arc.progress > 0 else { return }
             context.setLineWidth(7 * CGFloat(arc.strokeScale))
-            context.setLineCap(.round)
+            context.setLineCap(shape == .square ? .butt : .round)
             context.setStrokeColor(active)
-            context.addPath(StatusIconGeometry.volumeArcFill(progress: arc.progress))
+            context.addPath(StatusIconGeometry.volumeArcFill(
+                progress: arc.progress,
+                shape: shape,
+                strokeScale: CGFloat(arc.strokeScale)
+            ))
             context.strokePath()
         }
     }

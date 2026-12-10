@@ -50,6 +50,8 @@ struct IconAppearanceSettingsGroup: View {
         SettingsGroup {
             sizeRow
             SettingsDivider()
+            shapeRow
+            SettingsDivider()
             strokeRow
             SettingsDivider()
             topMarkerScaleRow
@@ -98,6 +100,36 @@ struct IconAppearanceSettingsGroup: View {
             }
         }
         .settingsRowAnchor("appIcon.iconSize")
+    }
+
+    private var shapeRow: some View {
+        SettingsPictureRow(
+            "square.on.circle",
+            tint: .indigo,
+            title: localization.string(.settingsRingShape),
+            subtitle: localization.string(.settingsRingShapeDescription),
+            selection: context.binding(
+                get: { $0.ringShape },
+                write: { $0.ringShape = $1 }
+            ),
+            options: [IconRingShape.circle, .roundedSquare, .square],
+            previewSize: SettingsMetrics.appIconPictureOptionPreviewSize,
+            caption: { shape in
+                switch shape {
+                case .circle: return localization.string(.settingsRingShapeCircle)
+                case .roundedSquare: return localization.string(.settingsRingShapeRoundedSquare)
+                case .square: return localization.string(.settingsRingShapeSquare)
+                }
+            },
+            preview: { shape in
+                RingShapePreview(
+                    shape: shape,
+                    isDarkBackground: previewIsDark,
+                    store: store,
+                    statusStore: statusStore
+                )
+            }
+        )
     }
 
     private var strokeRow: some View {

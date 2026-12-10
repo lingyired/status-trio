@@ -55,6 +55,11 @@
 "settings.ringStrokeStyle.light" = "細";
 "settings.ringStrokeStyle.regular" = "正常";
 "settings.ringStrokeStyle.bold" = "粗";
+"settings.ringShape" = "圖示形狀";
+"settings.ringShape.description" = "狀態環的輪廓。選單列和 Dock 使用同一形狀。";
+"settings.ringShape.circle" = "圓形";
+"settings.ringShape.roundedSquare" = "圓角方形";
+"settings.ringShape.square" = "直角方形";
 "settings.statusIcon.title" = "狀態圖示";
 "settings.tab.appIcon" = "應用程式圖示";
 "settings.tab.battery" = "電池";

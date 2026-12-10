@@ -41,7 +41,8 @@ final class IconEditorContextTests: XCTestCase {
             iconSize: 30,
             ringStrokeStyle: .bold,
             batterySymbolScale: 1.2,
-            wifiSymbolScale: 1.2
+            wifiSymbolScale: 1.2,
+            ringShape: .roundedSquare
         )
         // Outer ring.
         fields.outerRingContent = .airPodsBattery
@@ -111,6 +112,7 @@ final class IconEditorContextTests: XCTestCase {
         context.monochromeChargingRing = fields.monochromeChargingRing
         let look = fields.appearance ?? .defaults
         context.iconSize = look.iconSize
+        context.ringShape = look.ringShape ?? .circle
         context.ringStrokeStyle = look.ringStrokeStyle
         context.batterySymbolScale = look.batterySymbolScale
         context.wifiSymbolScale = look.wifiSymbolScale
@@ -149,6 +151,7 @@ final class IconEditorContextTests: XCTestCase {
         XCTAssertEqual(store.batteryStatusColors, expected.batteryStatusColors)
         XCTAssertEqual(store.connectionCenterSource, .bluetoothDevice)
         XCTAssertEqual(store.bottomIndicatorSource, .metric)
+        XCTAssertEqual(store.ringShape, .roundedSquare)
     }
 
     /// A ring instance owns its own copy: edits call back with the new fields,
@@ -170,14 +173,14 @@ final class IconEditorContextTests: XCTestCase {
 
         XCTAssertEqual(context.fields, expected)
         XCTAssertEqual(snapshots.last, expected)
-        XCTAssertEqual(snapshots.count, 37, "every distinct write reports one new snapshot")
+        XCTAssertEqual(snapshots.count, 38, "every distinct write reports one new snapshot")
         XCTAssertEqual(storeChangeCount, 0, "an instance editor must never touch the store")
         XCTAssertEqual(IconLayerFields(settings: store), before)
 
         // Writing the current value again is not a change and must not persist
         // or report anything.
         context.outerRingContent = expected.outerRingContent
-        XCTAssertEqual(snapshots.count, 37)
+        XCTAssertEqual(snapshots.count, 38)
     }
 
     /// The two contexts are independent: alternating writes never bleed across,

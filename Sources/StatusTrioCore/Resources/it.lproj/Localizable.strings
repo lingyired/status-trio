@@ -55,6 +55,11 @@
 "settings.ringStrokeStyle.light" = "Sottile";
 "settings.ringStrokeStyle.regular" = "Normale";
 "settings.ringStrokeStyle.bold" = "Spesso";
+"settings.ringShape" = "Forma dell’anello";
+"settings.ringShape.description" = "Il contorno di tutte le icone ad anello. La barra dei menu e il Dock usano la stessa forma.";
+"settings.ringShape.circle" = "Cerchio";
+"settings.ringShape.roundedSquare" = "Quadrato arrotondato";
+"settings.ringShape.square" = "Quadrato netto";
 "settings.statusIcon.title" = "Icona di stato";
 "settings.tab.appIcon" = "Icona app";
 "settings.tab.battery" = "Batteria";

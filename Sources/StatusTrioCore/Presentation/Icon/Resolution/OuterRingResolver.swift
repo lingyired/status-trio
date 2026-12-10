@@ -16,6 +16,6 @@ enum OuterRingResolver {
             fallback: selection.fallback, slot: .outerRing,
             context: .init(inputs: inputs, configuration: renderConfiguration, legacy: legacy, now: now), registry: registry)
         guard case let .outerRing(state) = output.payload else { return (nil, output.trace) }
-        return (state, output.trace)
+        return (state?.withShape(legacy.iconShape), output.trace)
     }
 }

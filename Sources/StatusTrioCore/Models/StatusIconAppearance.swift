@@ -9,6 +9,9 @@ import Foundation
 /// watched only reached the icon on the next status poll — seconds later.
 struct StatusIconAppearance: Equatable, Sendable {
     var iconSize: Double
+    /// The outer ring's outline. Circle is the historical default; the square
+    /// option uses the same scene and footprint on both the menu bar and Dock.
+    var iconShape: IconRingShape
     var batteryOptions: BatteryIconOptions
     var connectionOptions: ConnectionIconOptions
     var volumeOptions: VolumeIconOptions
@@ -31,6 +34,7 @@ struct StatusIconAppearance: Equatable, Sendable {
 
     init(
         iconSize: Double,
+        iconShape: IconRingShape = .circle,
         batteryOptions: BatteryIconOptions,
         connectionOptions: ConnectionIconOptions,
         volumeOptions: VolumeIconOptions,
@@ -48,6 +52,7 @@ struct StatusIconAppearance: Equatable, Sendable {
         hardwareUploadCapMbps: Double = 100
     ) {
         self.iconSize = iconSize
+        self.iconShape = iconShape
         self.batteryOptions = batteryOptions
         self.connectionOptions = connectionOptions
         self.volumeOptions = volumeOptions
@@ -71,6 +76,7 @@ struct StatusIconAppearance: Equatable, Sendable {
     init(settings: SettingsStore) {
         self.init(
             iconSize: settings.iconSize,
+            iconShape: settings.ringShape,
             batteryOptions: settings.batteryIconOptions,
             connectionOptions: settings.connectionIconOptions,
             volumeOptions: settings.volumeIconOptions,

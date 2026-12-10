@@ -18,7 +18,8 @@ struct DockIconRenderKey: Hashable {
                 effect: nil,
                 strokeScale: ring.strokeScale,
                 inactiveColor: ring.inactiveColor,
-                gapProgressMode: ring.gapProgressMode
+                gapProgressMode: ring.gapProgressMode,
+                shape: ring.shape
             ),
             center: scene.center,
             footer: scene.footer,

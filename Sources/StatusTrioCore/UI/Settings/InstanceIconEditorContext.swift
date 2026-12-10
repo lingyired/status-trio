@@ -46,6 +46,11 @@ final class InstanceIconEditorContext: IconEditorContext {
         set { updateAppearance { $0.iconSize = newValue } }
     }
 
+    var ringShape: IconRingShape {
+        get { resolvedAppearance.ringShape ?? fallbackAppearance.ringShape ?? .circle }
+        set { updateAppearance { $0.ringShape = newValue } }
+    }
+
     var ringStrokeStyle: RingStrokeStyle {
         get { resolvedAppearance.ringStrokeStyle }
         set { updateAppearance { $0.ringStrokeStyle = newValue } }

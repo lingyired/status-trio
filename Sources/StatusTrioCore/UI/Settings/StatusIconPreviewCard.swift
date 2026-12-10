@@ -572,6 +572,7 @@ struct StatusIconPreviewCard: View {
             connectionOptions: store.connectionIconOptions,
             volumeOptions: store.volumeIconOptions,
             bluetoothAudioOptions: store.bluetoothAudioIconOptions,
+            iconShape: store.ringShape,
             isDarkBackground: isDarkBackground,
             phase: phase,
             showsChargingEffect: store.showsMenuBarChargingEffect,

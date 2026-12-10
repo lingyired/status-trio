@@ -55,6 +55,11 @@
 "settings.ringStrokeStyle.light" = "Тонкая";
 "settings.ringStrokeStyle.regular" = "Обычная";
 "settings.ringStrokeStyle.bold" = "Толстая";
+"settings.ringShape" = "Форма кольца";
+"settings.ringShape.description" = "Контур всех кольцевых значков. Строка меню и Dock используют одну форму.";
+"settings.ringShape.circle" = "Круг";
+"settings.ringShape.roundedSquare" = "Скруглённый квадрат";
+"settings.ringShape.square" = "Прямой квадрат";
 "settings.statusIcon.title" = "Значок состояния";
 "settings.tab.appIcon" = "Значок приложения";
 "settings.tab.battery" = "Батарея";

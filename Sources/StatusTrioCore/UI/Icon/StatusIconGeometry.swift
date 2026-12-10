@@ -41,6 +41,12 @@ enum StatusIconGeometry {
     private static let batterySweep: CGFloat = 242.6198262143777 * .pi / 180
     static let batteryValueTopGapWidth: CGFloat = 64
     static let batteryChargingBoltTopGapWidth: CGFloat = 50
+    /// The square's top edge is straight (about 103 units wide), so the same
+    /// gaps are measured linearly and kept narrower than the circle's arc
+    /// lengths; a circle gap of 64 is a ~54-wide chord, which would erase most
+    /// of the square's flat top.
+    static let roundedSquareValueTopGapWidth: CGFloat = 52
+    static let roundedSquareChargingBoltTopGapWidth: CGFloat = 40
 
     /// Horizontal clearance between the top-gap value text's ink and the ring
     /// arc's centreline. It includes half of the default 8-unit stroke so the
@@ -111,37 +117,47 @@ enum StatusIconGeometry {
     private static let wifiOuterStart: CGFloat = 227.35 * .pi / 180
     private static let wifiOuterEnd: CGFloat = 312.65 * .pi / 180
 
-    static func batteryPoint(forProgress progress: Double) -> CGPoint {
-        let clampedProgress = clampedUnit(progress)
-        let angle = batteryStart + batterySweep * CGFloat(clampedProgress)
-        return CGPoint(
-            x: batteryCenter.x + batteryRadius * cos(angle),
-            y: batteryCenter.y + batteryRadius * sin(angle)
-        )
+    static func batteryPoint(forProgress progress: Double, shape: IconRingShape = .circle) -> CGPoint {
+        switch shape {
+        case .circle:
+            let clampedProgress = clampedUnit(progress)
+            let angle = batteryStart + batterySweep * CGFloat(clampedProgress)
+            return CGPoint(
+                x: batteryCenter.x + batteryRadius * cos(angle),
+                y: batteryCenter.y + batteryRadius * sin(angle)
+            )
+        case .roundedSquare, .square:
+            let clampedProgress = clampedUnit(progress)
+            return squarePoint(shape: shape, atVisibleFraction: clampedProgress)
+        }
     }
 
     static func batteryTrack(
         hasTopGap: Bool = false,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> CGPath {
-        batteryArc(
+        ringArc(
             from: 0,
             to: 1,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
     }
 
     static func batteryFill(
         progress: Double,
         hasTopGap: Bool = false,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> CGPath {
-        batteryArc(
+        ringArc(
             from: 0,
             to: progress,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
     }
 
@@ -151,13 +167,15 @@ enum StatusIconGeometry {
         from start: Double,
         to end: Double,
         hasTopGap: Bool = false,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> CGPath {
-        batteryArc(
+        ringArc(
             from: start,
             to: end,
             hasTopGap: hasTopGap,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
     }
 
@@ -167,12 +185,13 @@ enum StatusIconGeometry {
     static func visibleFraction(
         forProgress progress: Double,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> Double {
         let clampedProgress = clampedUnit(progress)
         guard hasTopGap else { return clampedProgress }
 
-        let gap = batteryGapFraction(topGapWidth: topGapWidth)
+        let gap = ringGapFraction(topGapWidth: topGapWidth, shape: shape)
         let gapStart = (1 - gap) / 2
         let gapEnd = gapStart + gap
         if clampedProgress <= gapStart {
@@ -189,12 +208,13 @@ enum StatusIconGeometry {
     static func progress(
         forVisibleFraction fraction: Double,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> Double {
         let clampedFraction = clampedUnit(fraction)
         guard hasTopGap else { return clampedFraction }
 
-        let gap = batteryGapFraction(topGapWidth: topGapWidth)
+        let gap = ringGapFraction(topGapWidth: topGapWidth, shape: shape)
         let visibleLength = 1 - gap
         guard visibleLength > 0 else { return 0 }
 
@@ -211,12 +231,13 @@ enum StatusIconGeometry {
     static func lastVisibleProgress(
         forProgress progress: Double,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> Double {
         let clampedProgress = clampedUnit(progress)
         guard hasTopGap else { return clampedProgress }
 
-        let gap = batteryGapFraction(topGapWidth: topGapWidth)
+        let gap = ringGapFraction(topGapWidth: topGapWidth, shape: shape)
         let gapStart = (1 - gap) / 2
         let gapEnd = gapStart + gap
         guard clampedProgress > gapStart, clampedProgress < gapEnd else {
@@ -233,19 +254,22 @@ enum StatusIconGeometry {
     static func splitFillProgress(
         forProgress progress: Double,
         hasTopGap: Bool,
-        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth
+        topGapWidth: CGFloat = batteryChargingBoltTopGapWidth,
+        shape: IconRingShape = .circle
     ) -> Double {
         let clampedProgress = clampedUnit(progress)
         guard hasTopGap else { return clampedProgress }
         let visibleArcLength = visibleFraction(
             forProgress: 1,
             hasTopGap: true,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
         return Self.progress(
             forVisibleFraction: clampedProgress * visibleArcLength,
             hasTopGap: true,
-            topGapWidth: topGapWidth
+            topGapWidth: topGapWidth,
+            shape: shape
         )
     }
 
@@ -254,9 +278,22 @@ enum StatusIconGeometry {
         return min(1, max(0, value))
     }
 
-    private static func batteryGapFraction(topGapWidth: CGFloat) -> Double {
+    /// The visible path length of a ring, excluding the bottom opening. The
+    /// circle's length is its swept arc; the square's is the sampled squircle
+    /// perimeter minus the same absolute bottom opening, so both shapes leave
+    /// the same visual gap for the footer dots.
+    static func ringVisibleLength(shape: IconRingShape) -> CGFloat {
+        switch shape {
+        case .circle:
+            return batteryRadius * batterySweep
+        case .roundedSquare, .square:
+            return max(0, squarePerimeter(for: shape).length - squareBottomOpeningLength(shape: shape))
+        }
+    }
+
+    private static func ringGapFraction(topGapWidth: CGFloat, shape: IconRingShape) -> Double {
         guard topGapWidth.isFinite, topGapWidth > 0 else { return 0 }
-        let arcLength = batteryRadius * batterySweep
+        let arcLength = ringVisibleLength(shape: shape)
         guard arcLength.isFinite, arcLength > 0 else { return 0 }
         return min(1, max(0, Double(topGapWidth / arcLength)))
     }
@@ -269,13 +306,28 @@ enum StatusIconGeometry {
     /// required arc length is twice that angle times the radius. A three-digit
     /// value such as "100" is wide enough to need a larger gap than the fixed
     /// `batteryValueTopGapWidth`; narrower values keep the historical width.
-    static func batteryValueGapWidth(clearingInkWidth inkWidth: CGFloat) -> CGFloat {
-        guard inkWidth.isFinite, inkWidth > 0 else { return batteryValueTopGapWidth }
-        let halfSpan = inkWidth / 2 + batteryValueTopGapClearance
-        let ratio = min(1, max(0, Double(halfSpan / batteryRadius)))
-        let required = 2 * batteryRadius * CGFloat(asin(ratio))
-        guard required.isFinite else { return batteryValueTopGapWidth }
-        return max(batteryValueTopGapWidth, required)
+    ///
+    /// The square's top edge is straight, so the same clearance is measured
+    /// linearly: the gap is the ink width plus one clearance on each side.
+    static func batteryValueGapWidth(
+        clearingInkWidth inkWidth: CGFloat,
+        shape: IconRingShape = .circle
+    ) -> CGFloat {
+        guard inkWidth.isFinite, inkWidth > 0 else {
+            return shape == .circle ? batteryValueTopGapWidth : roundedSquareValueTopGapWidth
+        }
+        switch shape {
+        case .circle:
+            let halfSpan = inkWidth / 2 + batteryValueTopGapClearance
+            let ratio = min(1, max(0, Double(halfSpan / batteryRadius)))
+            let required = 2 * batteryRadius * CGFloat(asin(ratio))
+            guard required.isFinite else { return batteryValueTopGapWidth }
+            return max(batteryValueTopGapWidth, required)
+        case .roundedSquare, .square:
+            let required = inkWidth + 2 * batteryValueTopGapClearance
+            guard required.isFinite else { return roundedSquareValueTopGapWidth }
+            return max(roundedSquareValueTopGapWidth, required)
+        }
     }
 
     static func batteryChargingBolt(scale: CGFloat = 1) -> CGPath {
@@ -548,13 +600,23 @@ enum StatusIconGeometry {
         return [left, right, bridge]
     }
 
-    static func volumeDots() -> [CGPoint] {
-        [
+    static func volumeDots(shape: IconRingShape = .circle) -> [CGPoint] {
+        let circleDots = [
             CGPoint(x: 33, y: 104.2),
             CGPoint(x: 50.5, y: 111.2),
             CGPoint(x: 68.5, y: 111.7),
             CGPoint(x: 86, y: 105.8)
         ]
+        switch shape {
+        case .circle:
+            return circleDots
+        case .roundedSquare, .square:
+            // The circle's dot row follows the bottom arc. The square footer is
+            // a straight bar, so the dots flatten onto its centre line; the row
+            // then reads as one horizontal indicator instead of a smile.
+            let midY = volumeStraightBar(strokeScale: 1.25).left.y
+            return circleDots.map { CGPoint(x: $0.x, y: midY) }
+        }
     }
 
     static let volumeDotRadius: CGFloat = 5.5
@@ -562,32 +624,102 @@ enum StatusIconGeometry {
     static let volumeArcStartAngle: CGFloat = 121.82 * .pi / 180
     static let volumeArcEndAngle: CGFloat = 59.12 * .pi / 180
 
-    static func volumeArcTrack() -> CGPath {
-        let path = CGMutablePath()
-        path.addArc(
-            center: batteryCenter,
-            radius: batteryRadius,
-            startAngle: volumeArcStartAngle,
-            endAngle: volumeArcEndAngle,
-            clockwise: true
-        )
-        return path
+    static func volumeArcTrack(shape: IconRingShape = .circle, strokeScale: CGFloat = 1.25) -> CGPath {
+        switch shape {
+        case .circle:
+            let path = CGMutablePath()
+            path.addArc(
+                center: batteryCenter,
+                radius: batteryRadius,
+                startAngle: volumeArcStartAngle,
+                endAngle: volumeArcEndAngle,
+                clockwise: true
+            )
+            return path
+        case .roundedSquare, .square:
+            let bar = volumeStraightBar(strokeScale: strokeScale)
+            let path = CGMutablePath()
+            path.move(to: bar.left)
+            path.addLine(to: bar.right)
+            return path
+        }
     }
 
-    static func volumeArcFill(progress: Double) -> CGPath {
+    static func volumeArcFill(progress: Double, shape: IconRingShape = .circle, strokeScale: CGFloat = 1.25) -> CGPath {
         let clamped = min(1, max(0, progress))
         guard clamped > 0 else { return CGMutablePath() }
-        let sweep = volumeArcStartAngle - volumeArcEndAngle
-        let end = volumeArcStartAngle - sweep * CGFloat(clamped)
-        let path = CGMutablePath()
-        path.addArc(
-            center: batteryCenter,
-            radius: batteryRadius,
-            startAngle: volumeArcStartAngle,
-            endAngle: end,
-            clockwise: true
+        switch shape {
+        case .circle:
+            let sweep = volumeArcStartAngle - volumeArcEndAngle
+            let end = volumeArcStartAngle - sweep * CGFloat(clamped)
+            let path = CGMutablePath()
+            path.addArc(
+                center: batteryCenter,
+                radius: batteryRadius,
+                startAngle: volumeArcStartAngle,
+                endAngle: end,
+                clockwise: true
+            )
+            return path
+        case .roundedSquare, .square:
+            let bar = volumeStraightBar(strokeScale: strokeScale)
+            let path = CGMutablePath()
+            path.move(to: bar.left)
+            path.addLine(to: CGPoint(
+                x: bar.left.x + (bar.right.x - bar.left.x) * CGFloat(clamped),
+                y: bar.left.y
+            ))
+            return path
+        }
+    }
+
+    /// The straight-bottom-indicator replacement for the circular volume arc:
+    /// the chord of the same two arc endpoints. The bar keeps the arc's span but
+    /// its bottom edge sits on the ring's outer bottom edge, so it lines up with
+    /// the footer dots and pips instead of floating above them.
+    private static func volumeStraightBar(strokeScale: CGFloat) -> (left: CGPoint, right: CGPoint) {
+        let left = CGPoint(
+            x: batteryCenter.x + batteryRadius * cos(volumeArcStartAngle),
+            y: batteryCenter.y + batteryRadius * sin(volumeArcStartAngle)
         )
-        return path
+        let right = CGPoint(
+            x: batteryCenter.x + batteryRadius * cos(volumeArcEndAngle),
+            y: batteryCenter.y + batteryRadius * sin(volumeArcEndAngle)
+        )
+        // The footer stroke is 7 * strokeScale wide; half of it sits below the
+        // centreline. Align that lower edge with the ring's outer bottom edge.
+        let halfStroke = 7 * strokeScale / 2
+        let midY = ringBottomEdgeY(strokeScale: strokeScale) - halfStroke
+        return (
+            CGPoint(x: left.x, y: midY),
+            CGPoint(x: right.x, y: midY)
+        )
+    }
+
+    private static func ringArc(
+        from start: Double,
+        to end: Double,
+        hasTopGap: Bool,
+        topGapWidth: CGFloat,
+        shape: IconRingShape
+    ) -> CGPath {
+        switch shape {
+        case .circle:
+            return batteryArc(
+                from: start,
+                to: end,
+                hasTopGap: hasTopGap,
+                topGapWidth: topGapWidth
+            )
+        case .roundedSquare, .square:
+            return squareArc(
+                shape: shape,
+                from: start,
+                to: end,
+                hasTopGap: hasTopGap,
+                topGapWidth: topGapWidth
+            )
+        }
     }
 
     static func batteryArc(
@@ -612,7 +744,7 @@ enum StatusIconGeometry {
             return path
         }
 
-        let gapFraction = batteryGapFraction(topGapWidth: topGapWidth)
+        let gapFraction = ringGapFraction(topGapWidth: topGapWidth, shape: .circle)
         let gapStartProgress = (1 - gapFraction) / 2
         let gapEndProgress = gapStartProgress + gapFraction
 
@@ -645,51 +777,96 @@ enum StatusIconGeometry {
     static func airPodsTrack(
         position: RingSegmentPosition,
         gapWidth: CGFloat = airPodsGapWidth,
-        topGapWidth: CGFloat? = nil
+        topGapWidth: CGFloat? = nil,
+        shape: IconRingShape = .circle
     ) -> CGPath {
-        airPodsArc(position: position, progress: 1, gapWidth: gapWidth, topGapWidth: topGapWidth)
+        airPodsArc(
+            position: position,
+            progress: 1,
+            gapWidth: gapWidth,
+            topGapWidth: topGapWidth,
+            shape: shape
+        )
     }
 
     static func airPodsArc(
         position: RingSegmentPosition,
         progress: Double,
         gapWidth: CGFloat = airPodsGapWidth,
-        topGapWidth: CGFloat? = nil
+        topGapWidth: CGFloat? = nil,
+        shape: IconRingShape = .circle
     ) -> CGPath {
         guard progress.isFinite else { return CGMutablePath() }
         let fraction = min(1, max(0, progress))
         guard fraction > 0 else { return CGMutablePath() }
 
-        let safeGap: CGFloat
-        if let topGapWidth {
-            let maximumArcLength = batteryRadius * batterySweep
-            safeGap = topGapWidth.isFinite
-                ? min(maximumArcLength, max(0, topGapWidth))
-                : 0
-        } else {
-            safeGap = gapWidth.isFinite
-                ? min(airPodsMaximumGapWidth, max(airPodsMinimumGapWidth, gapWidth))
-                : 10
-        }
-        let gapAngle = safeGap / batteryRadius
-        let halfSweep = (batterySweep - gapAngle) / 2
-        let start: CGFloat
-        let end: CGFloat
-        switch position {
-        case .left:
-            start = batteryStart
-            end = batteryStart + halfSweep * CGFloat(fraction)
-        case .right:
-            start = batteryStart + batterySweep
-            end = start - halfSweep * CGFloat(fraction)
-        }
-        return arc(
-            center: batteryCenter,
-            radius: batteryRadius,
-            start: start,
-            end: end,
-            clockwise: position == .right
+        let safeGap = resolvedAirPodsGap(
+            gapWidth: gapWidth,
+            topGapWidth: topGapWidth,
+            maximum: ringVisibleLength(shape: shape)
         )
+        switch shape {
+        case .circle:
+            let gapAngle = safeGap / batteryRadius
+            let halfSweep = (batterySweep - gapAngle) / 2
+            let start: CGFloat
+            let end: CGFloat
+            switch position {
+            case .left:
+                start = batteryStart
+                end = batteryStart + halfSweep * CGFloat(fraction)
+            case .right:
+                start = batteryStart + batterySweep
+                end = start - halfSweep * CGFloat(fraction)
+            }
+            return arc(
+                center: batteryCenter,
+                radius: batteryRadius,
+                start: start,
+                end: end,
+                clockwise: position == .right
+            )
+        case .roundedSquare, .square:
+            let perimeter = squarePerimeter(for: shape)
+            let visible = squareVisibleLength(shape: shape)
+            guard visible > 0 else { return CGMutablePath() }
+            let halfLength = max(0, (visible - safeGap) / 2) * CGFloat(fraction)
+            let startDistance = squareStartDistance(shape: shape)
+            let path = CGMutablePath()
+            switch position {
+            case .left:
+                perimeter.appendPath(
+                    from: startDistance,
+                    to: startDistance + halfLength,
+                    into: path
+                )
+            case .right:
+                let end = startDistance + visible
+                perimeter.appendPath(
+                    from: end - halfLength,
+                    to: end,
+                    into: path
+                )
+            }
+            return path
+        }
+    }
+
+    /// The gap between the two AirPods halves, clamped so an extreme value can
+    /// never invert either half.
+    private static func resolvedAirPodsGap(
+        gapWidth: CGFloat,
+        topGapWidth: CGFloat?,
+        maximum: CGFloat
+    ) -> CGFloat {
+        if let topGapWidth {
+            return topGapWidth.isFinite
+                ? min(maximum, max(0, topGapWidth))
+                : 0
+        }
+        return gapWidth.isFinite
+            ? min(airPodsMaximumGapWidth, max(airPodsMinimumGapWidth, gapWidth))
+            : 10
     }
 
     private static func arc(
@@ -703,4 +880,348 @@ enum StatusIconGeometry {
         path.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: clockwise)
         return path
     }
+}
+
+// MARK: - Square ring geometry
+
+/// The two square outlines, cut by **arc length** from one shared start point.
+///
+/// A circle can be cut by angle; a square cannot without distorting progress.
+/// `.roundedSquare` is a rounded rectangle whose corner arcs are sampled at
+/// 0.25-unit steps; `.square` keeps only the four right-angle corners so its
+/// path is exact. Both start at the bottom centre and walk in the circle's
+/// fill direction, so the top gap and bottom opening mean the same thing in
+/// every outline. The rounded rectangle uses the same footprint as the sharp
+/// square (and the same bottom opening), so switching shapes never changes
+/// the icon's height.
+private struct SquarePerimeter: Sendable {
+    enum Geometry: Sendable {
+        case squircle
+        case roundedRectangle(cornerRadius: CGFloat)
+        case sharp
+    }
+
+    private static let exponent: CGFloat = 5
+    private static let samples = 4096
+
+    let geometry: Geometry
+    let points: [CGPoint]
+    let distances: [CGFloat]
+    let length: CGFloat
+
+    init(geometry: Geometry, center: CGPoint, halfSide: CGFloat) {
+        let points: [CGPoint]
+        switch geometry {
+        case .squircle:
+            var samples: [CGPoint] = []
+            samples.reserveCapacity(Self.samples + 1)
+            for index in 0...Self.samples {
+                let theta = CGFloat.pi / 2 + 2 * CGFloat.pi * CGFloat(index) / CGFloat(Self.samples)
+                samples.append(Self.superellipsePoint(
+                    theta: theta,
+                    center: center,
+                    halfSide: halfSide
+                ))
+            }
+            points = samples
+        case let .roundedRectangle(cornerRadius):
+            let left = center.x - halfSide
+            let right = center.x + halfSide
+            let top = center.y - halfSide
+            let bottom = center.y + halfSide
+            let r = min(max(cornerRadius, 0), halfSide)
+            var samples: [CGPoint] = []
+            let arcSamples = 64
+            samples.append(CGPoint(x: center.x, y: bottom))
+            samples.append(CGPoint(x: left + r, y: bottom))
+            // bottom-left quarter arc: 90° → 180°
+            for index in 1...arcSamples {
+                let t = CGFloat(index) / CGFloat(arcSamples)
+                let angle = CGFloat.pi / 2 + t * .pi / 2
+                samples.append(CGPoint(
+                    x: left + r + r * cos(angle),
+                    y: bottom - r + r * sin(angle)
+                ))
+            }
+            samples.append(CGPoint(x: left, y: top + r))
+            // top-left quarter arc: 180° → 270°
+            for index in 1...arcSamples {
+                let t = CGFloat(index) / CGFloat(arcSamples)
+                let angle = CGFloat.pi + t * .pi / 2
+                samples.append(CGPoint(
+                    x: left + r + r * cos(angle),
+                    y: top + r + r * sin(angle)
+                ))
+            }
+            samples.append(CGPoint(x: right - r, y: top))
+            // top-right quarter arc: 270° → 360°
+            for index in 1...arcSamples {
+                let t = CGFloat(index) / CGFloat(arcSamples)
+                let angle = 1.5 * CGFloat.pi + t * .pi / 2
+                samples.append(CGPoint(
+                    x: right - r + r * cos(angle),
+                    y: top + r + r * sin(angle)
+                ))
+            }
+            samples.append(CGPoint(x: right, y: bottom - r))
+            // bottom-right quarter arc: 0° → 90°
+            for index in 1...arcSamples {
+                let t = CGFloat(index) / CGFloat(arcSamples)
+                let angle = t * .pi / 2
+                samples.append(CGPoint(
+                    x: right - r + r * cos(angle),
+                    y: bottom - r + r * sin(angle)
+                ))
+            }
+            samples.append(CGPoint(x: center.x, y: bottom))
+            points = samples
+        case .sharp:
+            let left = center.x - halfSide
+            let right = center.x + halfSide
+            let top = center.y - halfSide
+            let bottom = center.y + halfSide
+            // Start at the bottom centre, walk left/up/across/down/right and
+            // close at the start point again, matching the circle's direction.
+            points = [
+                CGPoint(x: center.x, y: bottom),
+                CGPoint(x: left, y: bottom),
+                CGPoint(x: left, y: top),
+                CGPoint(x: right, y: top),
+                CGPoint(x: right, y: bottom),
+                CGPoint(x: center.x, y: bottom)
+            ]
+        }
+        self.init(points: points, geometry: geometry)
+    }
+
+    private init(points: [CGPoint], geometry: Geometry) {
+        self.geometry = geometry
+        var distances: [CGFloat] = [0]
+        distances.reserveCapacity(points.count)
+        for index in 1..<points.count {
+            distances.append(
+                distances[index - 1] + hypot(
+                    points[index].x - points[index - 1].x,
+                    points[index].y - points[index - 1].y
+                )
+            )
+        }
+        self.points = points
+        self.distances = distances
+        self.length = distances.last ?? 0
+    }
+
+    /// The superellipse point at `theta`, matching the circle's parameter
+    /// orientation: `theta = pi/2` is the bottom, and increasing `theta` walks
+    /// toward the bottom-left, over the top, then down the right side.
+    private static func superellipsePoint(
+        theta: CGFloat,
+        center: CGPoint,
+        halfSide: CGFloat
+    ) -> CGPoint {
+        let cosine = cos(theta)
+        let sine = sin(theta)
+        let x = center.x + halfSide * signedPower(cosine, exponent: 2 / exponent)
+        let y = center.y + halfSide * signedPower(sine, exponent: 2 / exponent)
+        return CGPoint(x: x, y: y)
+    }
+
+    private static func signedPower(_ value: CGFloat, exponent: CGFloat) -> CGFloat {
+        let magnitude = pow(abs(value), exponent)
+        return value < 0 ? -magnitude : magnitude
+    }
+
+    /// Interpolated point at a distance from the bottom of the ring, walking in
+    /// the circle's fill direction. Distances wrap so negative or past-end
+    /// values still resolve.
+    func point(atDistance distance: CGFloat) -> CGPoint {
+        guard length > 0, points.count > 1 else { return .zero }
+        var normalized = distance.truncatingRemainder(dividingBy: length)
+        if normalized < 0 { normalized += length }
+        var low = 0
+        var high = distances.count - 1
+        while low + 1 < high {
+            let mid = (low + high) / 2
+            if distances[mid] <= normalized { low = mid } else { high = mid }
+        }
+        let span = distances[high] - distances[low]
+        let fraction = span > 0 ? (normalized - distances[low]) / span : 0
+        let start = points[low]
+        let end = points[high]
+        return CGPoint(
+            x: start.x + (end.x - start.x) * fraction,
+            y: start.y + (end.y - start.y) * fraction
+        )
+    }
+
+    /// Appends the visible path between two arc-length positions.
+    ///
+    /// The squircle is walked in one-unit steps (far below a menu-bar pixel and
+    /// cheap enough for the charging effect's 20 Hz redraws); the sharp square
+    /// adds its corner vertices exactly so the stroke's miter never gets cut.
+    func appendPath(from start: CGFloat, to end: CGFloat, into path: CGMutablePath) {
+        guard end > start, start.isFinite, end.isFinite, length > 0 else { return }
+        path.move(to: point(atDistance: start))
+        switch geometry {
+        case .squircle, .roundedRectangle:
+            let step: CGFloat = 1
+            var distance = start + step
+            while distance < end {
+                path.addLine(to: point(atDistance: distance))
+                distance += step
+            }
+        case .sharp:
+            for (point, distance) in zip(points, distances) where distance > start && distance < end {
+                path.addLine(to: point)
+            }
+        }
+        path.addLine(to: point(atDistance: end))
+    }
+}
+
+private extension StatusIconGeometry {
+    /// The outlines are built once for the process rather than per frame.
+    static let squirclePerimeter = SquarePerimeter(
+        geometry: .squircle,
+        center: CGPoint(x: artworkCenterX, y: batteryCenterY),
+        halfSide: batteryRadius
+    )
+    static let roundedSquarePerimeter = SquarePerimeter(
+        geometry: .roundedRectangle(cornerRadius: 12),
+        center: CGPoint(x: artworkCenterX, y: batteryCenterY),
+        halfSide: batteryRadius
+    )
+
+    static let sharpSquarePerimeter = SquarePerimeter(
+        geometry: .sharp,
+        center: CGPoint(x: artworkCenterX, y: batteryCenterY),
+        halfSide: batteryRadius
+    )
+    /// The rounded square keeps the circle's bottom opening. The sharp square
+    /// keeps its bottom corners and leaves a narrower notch, so the footer pips
+    /// sit inside a complete square edge instead of hanging under an open arch.
+    static let roundedSquareBottomOpeningLength: CGFloat = batteryRadius * (2 * .pi - batterySweep)
+    static let sharpSquareBottomOpeningLength: CGFloat = 80
+
+    static func squareBottomOpeningLength(shape: IconRingShape) -> CGFloat {
+        // Both outlines keep the same bottom opening and therefore the same
+        // height: the rounded square used to inherit the circle-sized gap,
+        // which cut away its bottom corners and left it visibly shorter than
+        // the sharp square.
+        shape == .roundedSquare || shape == .square
+            ? sharpSquareBottomOpeningLength
+            : roundedSquareBottomOpeningLength
+    }
+
+    static func squareStartDistance(shape: IconRingShape) -> CGFloat {
+        squareBottomOpeningLength(shape: shape) / 2
+    }
+
+    static func squareVisibleLength(shape: IconRingShape) -> CGFloat {
+        max(0, squarePerimeter(for: shape).length - squareBottomOpeningLength(shape: shape))
+    }
+
+    static func squarePoint(shape: IconRingShape, atVisibleFraction fraction: Double) -> CGPoint {
+        let clamped = min(1, max(0, fraction.isFinite ? fraction : 0))
+        return squarePerimeter(for: shape).point(
+            atDistance: squareStartDistance(shape: shape)
+                + squareVisibleLength(shape: shape) * CGFloat(clamped)
+        )
+    }
+
+    static func squareArc(
+        shape: IconRingShape,
+        from start: Double,
+        to end: Double,
+        hasTopGap: Bool,
+        topGapWidth: CGFloat
+    ) -> CGPath {
+        let path = CGMutablePath()
+        let visible = squareVisibleLength(shape: shape)
+        guard start.isFinite, end.isFinite, visible > 0 else { return path }
+        let clampedStart = min(1, max(0, start))
+        let clampedEnd = min(1, max(0, end))
+        guard clampedEnd > clampedStart else { return path }
+        let perimeter = squarePerimeter(for: shape)
+
+        func distance(_ progress: Double) -> CGFloat {
+            squareStartDistance(shape: shape) + visible * CGFloat(progress)
+        }
+
+        guard hasTopGap else {
+            perimeter.appendPath(
+                from: distance(clampedStart),
+                to: distance(clampedEnd),
+                into: path
+            )
+            return path
+        }
+
+        let gapFraction = ringGapFraction(topGapWidth: topGapWidth, shape: shape)
+        let gapStartProgress = (1 - gapFraction) / 2
+        let gapEndProgress = gapStartProgress + gapFraction
+
+        let firstSegmentEnd = min(clampedEnd, gapStartProgress)
+        if firstSegmentEnd > clampedStart {
+            perimeter.appendPath(
+                from: distance(clampedStart),
+                to: distance(firstSegmentEnd),
+                into: path
+            )
+        }
+        let secondSegmentStart = max(clampedStart, gapEndProgress)
+        if clampedEnd > secondSegmentStart {
+            perimeter.appendPath(
+                from: distance(secondSegmentStart),
+                to: distance(clampedEnd),
+                into: path
+            )
+        }
+        return path
+    }
+}
+
+extension StatusIconGeometry {
+    /// The y coordinate of the ring's outer bottom edge: the lower side of the
+    /// bottom stroke. The sharp square's footer pips sit on it so the pip row
+    /// lines up with the bottom border's outer edge.
+    static func ringBottomEdgeY(strokeScale: CGFloat) -> CGFloat {
+        let scale = OuterRingState.normalizedStrokeScale(Double(strokeScale))
+        return batteryCenterY + batteryRadius + 4 * CGFloat(scale)
+    }
+
+    /// The rounded square's round footer dots, lifted from the straight row so
+    /// their bottoms sit on the ring's outer bottom edge (the same baseline as
+    /// the sharp square's pips).
+    static func volumeFooterDotCenters(strokeScale: Double) -> [CGPoint] {
+        let dotRadiusScale = 1 + (CGFloat(strokeScale) - 1) * 0.5
+        let radius = volumeDotRadius * dotRadiusScale
+        let bottom = ringBottomEdgeY(strokeScale: CGFloat(strokeScale))
+        return volumeDots(shape: .roundedSquare).map { point in
+            CGPoint(x: point.x, y: bottom - radius)
+        }
+    }
+
+    /// The sharp square's footer pips: the circle's four footer positions turned
+    /// into right-angle squares whose bottoms sit on the ring's bottom edge.
+    static func volumeFooterPips(strokeScale: Double) -> [CGRect] {
+        let dotRadiusScale = 1 + (CGFloat(strokeScale) - 1) * 0.5
+        let side = volumeDotRadius * 2 * dotRadiusScale
+        let bottom = ringBottomEdgeY(strokeScale: CGFloat(strokeScale))
+        return volumeDots(shape: .square).map { point in
+            CGRect(x: point.x - side / 2, y: bottom - side, width: side, height: side)
+        }
+    }
+
+    fileprivate static func squarePerimeter(for shape: IconRingShape) -> SquarePerimeter {
+        switch shape {
+        case .circle:
+            return squirclePerimeter
+        case .roundedSquare:
+            return roundedSquarePerimeter
+        case .square:
+            return sharpSquarePerimeter
+        }
+    }
+
 }

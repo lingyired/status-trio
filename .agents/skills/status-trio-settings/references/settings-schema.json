@@ -3818,6 +3818,43 @@
         "uiAccessible" : true
       },
       "category" : "icon",
+      "description" : "外环轮廓：圆形或连续圆角的方形；菜单栏与程序坞共用。",
+      "id" : "icon.ringShape",
+      "options" : [
+        {
+          "id" : "circle",
+          "title" : "圆形",
+          "value" : "circle"
+        },
+        {
+          "id" : "roundedSquare",
+          "title" : "圆角方形",
+          "value" : "roundedSquare"
+        },
+        {
+          "id" : "square",
+          "title" : "直角方形",
+          "value" : "square"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "ringShape",
+      "title" : "圆环形状",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 应用图标 › 形状"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
       "description" : "圆环描边粗细样式。",
       "id" : "icon.ringStrokeStyle",
       "options" : [

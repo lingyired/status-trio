@@ -55,6 +55,11 @@
 "settings.ringStrokeStyle.light" = "가늘게";
 "settings.ringStrokeStyle.regular" = "보통";
 "settings.ringStrokeStyle.bold" = "굵게";
+"settings.ringShape" = "링 모양";
+"settings.ringShape.description" = "모든 링 아이콘의 윤곽입니다. 메뉴 막대와 Dock에서 같은 모양을 사용합니다.";
+"settings.ringShape.circle" = "원형";
+"settings.ringShape.roundedSquare" = "둥근 사각형";
+"settings.ringShape.square" = "직각 사각형";
 "settings.statusIcon.title" = "상태 아이콘";
 "settings.tab.appIcon" = "앱 아이콘";
 "settings.tab.battery" = "배터리";

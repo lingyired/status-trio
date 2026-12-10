@@ -59,6 +59,8 @@ struct IconSceneState: Equatable, Hashable, Sendable {
 | `RingAccessoryState` | `.symbol(IconSymbolState)` 或 `.text(IconTextState)` |
 | `RingEffectState(pulsesAccessory:tintsAccessory:)` | 记录动画意图；不记录当前帧。Mapper 只有在需要充电效果时产生 effect |
 | `strokeScale` | 默认 1.25；有限值限制到 `0.5...2.5`，非有限值恢复 1.25 |
+| `shape` | `.circle`（默认）、`.roundedSquare`（圆角方形）或 `.square`（直角）；两个方形沿用同一 120 单位占位、顶部缺口和底部开口，外框高度一致（切换形状不会改变图标高度），进度语义不变。运行时由 `IconPresentationConfiguration.iconShape` 统一应用，菜单栏与 Dock 共用 |
+| `gapProgressMode` | `.absorbed`（默认，缺口占用进度）或 `.split`（可见弧段承载完整 0–100%） |
 
 `gap` 和 `accessory` 必须由生产者组合成一致的视觉语义；构造器不会自动纠正冲突。电池顶端的百分比文本是数字，例如 `"72"`，不是 `"72%"`。
 
@@ -100,8 +102,8 @@ Dock 按图标背景外观解析。用户自定义 HSB 原值由两个外观共�
 
 | 形式 | 字段与限制 |
 | --- | --- |
-| `.dots(DotsState)` | `count`、`activeCount`、`color`、`strokeScale`；count 不小于 0，activeCount 限制到 `0...count`。现有布局最多支持 4 个点；更多点会被拒绝 |
-| `.arc(ArcState)` | `progress`、`color`、`strokeScale`；进度与 strokeScale 使用外环相同归一化规则 |
+| `.dots(DotsState)` | `count`、`activeCount`、`color`、`strokeScale`；count 不小于 0，activeCount 限制到 `0...count`。现有布局最多支持 4 个点；更多点会被拒绝。外环为 `.roundedSquare` 时四个圆点排成一条水平线，且底边贴住外环底边；`.square` 时变成直角方块，同样贴住外环底边 |
+| `.arc(ArcState)` | `progress`、`color`、`strokeScale`；进度与 strokeScale 使用外环相同归一化规则。外环为 `.roundedSquare` 或 `.square` 时绘制成同一弦长的水平直条，底边贴住外环底边，进度仍从左向右填充 |
 
 ## 3. 映射入口与当前优先级
 
@@ -266,6 +268,8 @@ let dockImage = DockIconRenderer.image(
 | `DockIconRenderer.image(scene:backgroundStyle:pixelLength:)` | `NSImage?`；静态 Dock 图像，pixelLength 范围 `1...512`，默认 512 |
 
 size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(size × scale)`。输入尺寸必须有限且大于 0。处理 nil 返回值，失败不能清除上一次成功图像或标记失败 key 为成功。通用 NSImage 不保证直接提取 CGImage 得到指定 backing representation；固定像素用 render，动画缓存帧用 preRenderedMenuBarImage。
+
+菜单栏 raster 会在图像底部追加 `menuBarArtworkBottomPad`（= 2 × `menuBarArtworkLift`，当前 1 pt）的透明行。AppKit 把整张图在状态按钮里居中，因此画面整体上移 `menuBarArtworkLift`（0.5 pt），同时顶部一行不少——图标不会被菜单栏上沿裁掉。模板底图、彩色 overlay、动画帧和透明占位图使用同一尺寸，overlay 的 `contentSize` 取 `StatusIconRenderer.menuBarPresentationSize(for:)`；Dock 图和设置预览不走这条路径，不受影响。
 
 直接绘制不会绕过场景能力限制：单 segment 外环、最多四个点、固定三个布局区域。复杂分段、多插槽、任意位置布局需要另外实现。
 

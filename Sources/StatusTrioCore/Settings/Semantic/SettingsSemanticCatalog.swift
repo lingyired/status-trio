@@ -1128,6 +1128,11 @@ enum SettingsSemanticCatalog {
             d.options = [opt("temperature", "温度"), opt("frequency", "频率")]
             d.storageKey = "gpuRingCenterContentV1"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("icon.ringShape", "圆环形状", "icon", .enumeration, "外环轮廓：圆形或连续圆角的方形；菜单栏与程序坞共用。") { d in
+            d.uiPath = "设置 › 应用图标 › 形状"
+            d.options = [opt("circle", "圆形"), opt("roundedSquare", "圆角方形"), opt("square", "直角方形")]
+            d.storageKey = "ringShape"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
         pref("icon.ringStrokeStyle", "圆环描边粗细", "icon", .enumeration, "圆环描边粗细样式。") { d in
             d.uiPath = "设置 › 应用图标 › 描边"
             d.options = [opt("light", "细"), opt("regular", "标准"), opt("bold", "粗")]

@@ -742,7 +742,8 @@ final class AppEnvironment {
                     battery: appearance.batteryOptions,
                     connection: appearance.connectionOptions,
                     volume: appearance.volumeOptions,
-                    bluetooth: appearance.bluetoothAudioOptions
+                    bluetooth: appearance.bluetoothAudioOptions,
+                    iconShape: appearance.iconShape
                 ),
                 menuBarSize: appearance.iconSize,
                 testsChargingEffect: settings.testsChargingEffect

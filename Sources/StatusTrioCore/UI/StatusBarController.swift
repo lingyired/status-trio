@@ -2716,7 +2716,10 @@ final class StatusBarController: NSObject {
         guard animationLayerPresenter.display(
             image,
             in: context.button,
-            contentSize: CGSize(width: context.iconSize, height: context.iconSize),
+            // Match the padded menu-bar raster both halves share: the base
+            // and the chromatic overlay are nudged up together, and neither
+            // is re-sampled or clipped.
+            contentSize: StatusIconRenderer.menuBarPresentationSize(for: context.iconSize),
             backingScale: context.backingScale
         ) != nil else {
             animationLayerPresenter.clear()

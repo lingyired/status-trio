@@ -177,7 +177,8 @@ extension SettingsStore {
             battery: batteryIconOptions,
             connection: connectionIconOptions,
             volume: volumeIconOptions,
-            bluetooth: bluetoothAudioIconOptions
+            bluetooth: bluetoothAudioIconOptions,
+            iconShape: ringShape
         )
     }
 

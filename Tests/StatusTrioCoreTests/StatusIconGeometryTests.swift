@@ -495,6 +495,251 @@ final class StatusIconGeometryTests: XCTestCase {
         XCTAssertEqual(StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: 0), fixed)
         XCTAssertEqual(StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: .nan), fixed)
     }
+
+    // MARK: - Rounded-square ring
+
+    func testSharpSquareTrackUsesExactRightAngleCorners() {
+        let track = StatusIconGeometry.batteryTrack(shape: .square)
+        let points = pathPoints(track)
+        let box = track.boundingBoxOfPath
+
+        // The sharp outline is a polyline: the two bottom corners, the two top
+        // corners, and the two ends of the narrow bottom notch.
+        XCTAssertEqual(points.count, 6)
+        XCTAssertEqual(box.minX, 8, accuracy: 0.01)
+        XCTAssertEqual(box.maxX, 111, accuracy: 0.01)
+        XCTAssertEqual(box.minY, 10, accuracy: 0.1)
+        XCTAssertEqual(box.maxY, 113, accuracy: 0.1)
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(box))
+        XCTAssertFalse(points.contains { $0.y < box.minY - 0.01 || $0.y > box.maxY + 0.01 })
+
+        let start = StatusIconGeometry.batteryPoint(forProgress: 0, shape: .square)
+        let end = StatusIconGeometry.batteryPoint(forProgress: 1, shape: .square)
+        XCTAssertEqual(start.x, 19.5, accuracy: 0.01)
+        XCTAssertEqual(end.x, 99.5, accuracy: 0.01)
+        XCTAssertEqual(start.y, end.y, accuracy: 0.01)
+        XCTAssertEqual(start.y, 113, accuracy: 0.1)
+
+        // The top gap is cut out just like the rounded square's.
+        let fill = StatusIconGeometry.batteryFill(
+            progress: 0.5,
+            hasTopGap: true,
+            topGapWidth: 60,
+            shape: .square
+        )
+        XCTAssertFalse(fill.isEmpty)
+        for point in pathPoints(fill) where point.y < 11.5 {
+            XCTAssertLessThanOrEqual(point.x, StatusIconGeometry.artworkCenterX - 30 + 0.5)
+        }
+    }
+
+    func testRoundedSquareTrackKeepsTheArtworkFootprint() {
+        let circle = StatusIconGeometry.batteryTrack().boundingBoxOfPath
+        let square = StatusIconGeometry.batteryTrack(shape: .roundedSquare).boundingBoxOfPath
+
+        XCTAssertFalse(square.isEmpty)
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(square))
+        // The side and top extremes match the circle, so only the outline's
+        // character changes; neither the menu-bar width nor the top alignment
+        // moves when the user switches shapes.
+        XCTAssertEqual(square.minX, circle.minX, accuracy: 0.5)
+        XCTAssertEqual(square.maxX, circle.maxX, accuracy: 0.5)
+        XCTAssertEqual(square.minY, circle.minY, accuracy: 0.5)
+        XCTAssertEqual(square.midX, StatusIconGeometry.artworkCenterX, accuracy: 0.5)
+        // The square's legs run down the sides instead of curving in toward the
+        // bottom opening, so they end lower than the circle's arc ends.
+        XCTAssertGreaterThan(square.maxY, circle.maxY + 10)
+    }
+
+    func testRoundedSquareMatchesTheSharpSquareHeight() {
+        let rounded = StatusIconGeometry.batteryTrack(shape: .roundedSquare).boundingBoxOfPath
+        let square = StatusIconGeometry.batteryTrack(shape: .square).boundingBoxOfPath
+
+        // Switching between the two square shapes must not change the icon's
+        // vertical footprint: the rounded outline keeps the same bottom edge
+        // instead of being cut short by a wider bottom opening.
+        XCTAssertEqual(rounded.minY, square.minY, accuracy: 0.1)
+        XCTAssertEqual(rounded.maxY, square.maxY, accuracy: 0.1)
+        XCTAssertEqual(rounded.height, square.height, accuracy: 0.1)
+    }
+
+    func testRoundedSquareProgressStartsAndEndsOnTheBottomOpeningEdges() {
+        let start = StatusIconGeometry.batteryPoint(forProgress: 0, shape: .roundedSquare)
+        let end = StatusIconGeometry.batteryPoint(forProgress: 1, shape: .roundedSquare)
+
+        XCTAssertEqual(start.y, end.y, accuracy: 0.5)
+        XCTAssertEqual(start.x + end.x, StatusIconGeometry.artworkCenterX * 2, accuracy: 0.5)
+        XCTAssertLessThan(start.x, end.x)
+
+        // The fill path ends exactly where the progress point reports, so the
+        // charging bead and the fill share one endpoint.
+        let points = pathPoints(StatusIconGeometry.batteryFill(progress: 0.3, shape: .roundedSquare))
+        guard let last = points.last else {
+            return XCTFail("a 30% square fill has no path points")
+        }
+        let point = StatusIconGeometry.batteryPoint(forProgress: 0.3, shape: .roundedSquare)
+        XCTAssertEqual(last.x, point.x, accuracy: 0.01)
+        XCTAssertEqual(last.y, point.y, accuracy: 0.01)
+    }
+
+    func testRoundedSquareValueGapIsLinearAndClearsTheInk() {
+        let fixed = StatusIconGeometry.roundedSquareValueTopGapWidth
+        XCTAssertEqual(StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: 0, shape: .roundedSquare), fixed)
+        XCTAssertEqual(StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: 10, shape: .roundedSquare), fixed)
+
+        let ink: CGFloat = 50
+        let widened = StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: ink, shape: .roundedSquare)
+        XCTAssertEqual(widened, ink + StatusIconGeometry.batteryValueTopGapClearance * 2, accuracy: 0.001)
+    }
+
+    func testRoundedSquareFillSkipsTheTopGap() {
+        let gapWidth: CGFloat = 60
+        let radius = StatusIconGeometry.batteryValueGapWidth(clearingInkWidth: 48, shape: .roundedSquare)
+        XCTAssertEqual(gapWidth, radius, accuracy: 0.001)
+
+        let fill = StatusIconGeometry.batteryFill(
+            progress: 0.5,
+            hasTopGap: true,
+            topGapWidth: gapWidth,
+            shape: .roundedSquare
+        )
+        let gapStartX = StatusIconGeometry.artworkCenterX - gapWidth / 2
+        for point in pathPoints(fill) where point.y < StatusIconGeometry.batteryTrack().boundingBox.minY + 2 {
+            XCTAssertLessThanOrEqual(point.x, gapStartX + 0.5)
+        }
+
+        // Gapped and continuous fills of the same progress differ: the gapped
+        // one stops at the opening edge, the continuous one runs through it.
+        let continuous = StatusIconGeometry.batteryFill(progress: 0.5, shape: .roundedSquare)
+        XCTAssertGreaterThan(continuous.boundingBoxOfPath.width, fill.boundingBoxOfPath.width)
+    }
+
+    func testRoundedSquareAirPodsHalvesStayOnTheirSide() {
+        let left = StatusIconGeometry.airPodsArc(position: .left, progress: 0.8, shape: .roundedSquare)
+        let right = StatusIconGeometry.airPodsArc(position: .right, progress: 0.8, shape: .roundedSquare)
+        let leftBox = left.boundingBoxOfPath
+        let rightBox = right.boundingBoxOfPath
+
+        XCTAssertFalse(leftBox.isEmpty)
+        XCTAssertFalse(rightBox.isEmpty)
+        XCTAssertLessThanOrEqual(leftBox.maxX, StatusIconGeometry.artworkCenterX)
+        XCTAssertGreaterThanOrEqual(rightBox.minX, StatusIconGeometry.artworkCenterX)
+        XCTAssertEqual(leftBox.minY, rightBox.minY, accuracy: 0.01)
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(leftBox))
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(rightBox))
+    }
+
+    func testRoundedSquareVolumeFooterIsAStraightBar() {
+        let track = StatusIconGeometry.volumeArcTrack(shape: .roundedSquare)
+        let points = pathPoints(track)
+
+        XCTAssertEqual(points.count, 2)
+        guard points.count == 2 else { return }
+        XCTAssertLessThan(points[0].x, points[1].x)
+        XCTAssertEqual(points[0].y, points[1].y, accuracy: 0.001)
+        XCTAssertTrue(StatusIconGeometry.canvas.contains(track.boundingBoxOfPath))
+
+        // The bar is the chord of the circular arc: the same end x positions
+        // keep the footer the same visual width in both outlines.
+        let circle = StatusIconGeometry.volumeArcTrack()
+        XCTAssertEqual(points[0].x, circle.boundingBoxOfPath.minX, accuracy: 0.01)
+        XCTAssertGreaterThan(circle.boundingBoxOfPath.height, 4, "the circle footer stays an arc")
+
+        let half = StatusIconGeometry.volumeArcFill(progress: 0.5, shape: .roundedSquare)
+        guard let halfEnd = pathPoints(half).last else {
+            return XCTFail("a half-filled square footer has no fill path")
+        }
+        XCTAssertEqual(halfEnd.x, (points[0].x + points[1].x) / 2, accuracy: 0.01)
+        XCTAssertEqual(halfEnd.y, points[0].y, accuracy: 0.001)
+
+        XCTAssertTrue(StatusIconGeometry.volumeArcFill(progress: 0, shape: .roundedSquare).isEmpty)
+    }
+
+    func testSquareVolumeBarSitsOnTheBottomEdge() {
+        for shape in [IconRingShape.roundedSquare, .square] {
+            for strokeScale in [1.0, 1.25, 2.0] as [CGFloat] {
+                let track = StatusIconGeometry.volumeArcTrack(
+                    shape: shape,
+                    strokeScale: strokeScale
+                )
+                let bottom = track.boundingBoxOfPath.maxY + 7 * strokeScale / 2
+                XCTAssertEqual(
+                    bottom,
+                    StatusIconGeometry.ringBottomEdgeY(strokeScale: strokeScale),
+                    accuracy: 0.01,
+                    "the straight volume bar's lower edge aligns with the ring bottom"
+                )
+            }
+        }
+    }
+
+    func testRoundedSquareFooterDotsSitOnTheBottomEdge() {
+        let centers = StatusIconGeometry.volumeFooterDotCenters(strokeScale: 1.25)
+        let dots = StatusIconGeometry.volumeDots(shape: .roundedSquare)
+        let bottom = StatusIconGeometry.ringBottomEdgeY(strokeScale: 1.25)
+        let radius = StatusIconGeometry.volumeDotRadius * 2 * 1.125 / 2
+
+        XCTAssertEqual(centers.count, 4)
+        for (center, dot) in zip(centers, dots) {
+            XCTAssertEqual(center.x, dot.x, accuracy: 0.001)
+            XCTAssertEqual(center.y + radius, bottom, accuracy: 0.001,
+                           "round dots sit on the ring's bottom edge")
+        }
+    }
+
+    func testSharpSquareFooterPipsAreFlushSquaresOnTheBottomEdge() {
+        let pips = StatusIconGeometry.volumeFooterPips(strokeScale: 1.25)
+        XCTAssertEqual(pips.count, 4)
+        let bottom = StatusIconGeometry.ringBottomEdgeY(strokeScale: 1.25)
+        let dots = StatusIconGeometry.volumeDots(shape: .square)
+
+        for (pip, dot) in zip(pips, dots) {
+            XCTAssertEqual(pip.width, pip.height, accuracy: 0.001, "pips are square")
+            XCTAssertEqual(pip.midX, dot.x, accuracy: 0.001)
+            XCTAssertEqual(pip.maxY, bottom, accuracy: 0.001, "pips sit on the bottom edge")
+            XCTAssertTrue(StatusIconGeometry.canvas.contains(pip))
+        }
+        // The pips line up with the bottom border's OUTER edge: their bottom
+        // is below the square's geometric bottom by half the stroke width
+        // (4 * scale).
+        let track = StatusIconGeometry.batteryTrack(shape: .square)
+        XCTAssertEqual(
+            pips[0].maxY,
+            track.boundingBoxOfPath.maxY + 4 * 1.25,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(pips[0].width, StatusIconGeometry.volumeDotRadius * 2 * 1.125, accuracy: 0.001)
+    }
+
+    func testRoundedSquareVolumeDotsSitOnOneLine() {
+        let circle = StatusIconGeometry.volumeDots()
+        let barY = StatusIconGeometry.volumeArcTrack(shape: .roundedSquare)
+            .boundingBoxOfPath.midY
+        for shape in [IconRingShape.roundedSquare, .square] {
+            let square = StatusIconGeometry.volumeDots(shape: shape)
+            XCTAssertEqual(square.map(\.x), circle.map(\.x))
+            XCTAssertEqual(Set(square.map(\.y)).count, 1, "\(shape) dot row is horizontal")
+            XCTAssertEqual(square[0].y, barY, accuracy: 0.01, "dots and the straight arc share a band")
+        }
+    }
+
+    private func pathPoints(_ path: CGPath) -> [CGPoint] {
+        var result: [CGPoint] = []
+        path.applyWithBlock { element in
+            let value = element.pointee
+            switch value.type {
+            case .moveToPoint, .addLineToPoint:
+                result.append(value.points[0])
+            case .addQuadCurveToPoint, .addCurveToPoint:
+                result.append(value.points[value.type == .addQuadCurveToPoint ? 1 : 2])
+            case .closeSubpath:
+                break
+            @unknown default:
+                break
+            }
+        }
+        return result
+    }
 }
 
 private extension CGRect {

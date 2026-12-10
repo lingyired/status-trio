@@ -23,15 +23,18 @@ final class RingIconInstanceRendererTests: XCTestCase {
             phase: nil
         ))
 
+        let pad = StatusIconRenderer.menuBarArtworkBottomPad
         XCTAssertGreaterThan(render.width, 0)
         XCTAssertEqual(render.width, render.image.size.width)
-        XCTAssertEqual(render.image.size.height, size)
+        // The menu-bar raster carries the transparent bottom pad that lifts the
+        // artwork inside the status button.
+        XCTAssertEqual(render.image.size.height, size + pad)
 
         // A non-nil result has to carry actual ink, not an empty raster sized
         // to the request.
         let pixels = try pixels(of: render.image)
         XCTAssertEqual(pixels.width, Int(size * scale))
-        XCTAssertEqual(pixels.height, Int(size * scale))
+        XCTAssertEqual(pixels.height, Int(((size + pad) * scale).rounded(.up)))
         XCTAssertTrue(pixels.bytes.contains { $0 > 0 })
     }
 

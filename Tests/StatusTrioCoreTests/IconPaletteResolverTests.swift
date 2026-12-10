@@ -20,6 +20,23 @@ final class IconPaletteResolverTests: XCTestCase {
         XCTAssertEqual(IconPaletteResolver.resolve(role: .lowPower, style: style), .lowPower)
     }
 
+    /// Rebuilding the ring to recolor it used to drop newer state; the outline
+    /// must survive appearance resolution or the live scene silently falls back
+    /// to the circle when a palette override applies.
+    func testPaletteResolutionPreservesTheRingShape() {
+        let scene = IconSceneState(outerRing: OuterRingState(
+            segments: [RingSegmentState(progress: 0.5, color: .primary)],
+            gap: .value,
+            shape: .roundedSquare
+        ))
+        let applied = IconPaletteResolver.apply(
+            scene,
+            appearance: IconConfigurationV1.classic.appearance
+        )
+        XCTAssertEqual(applied.outerRing?.shape, .roundedSquare)
+        XCTAssertEqual(applied.outerRing?.segments.first?.progress, 0.5)
+    }
+
     func testConnectedAndPoweredCanCarryIndependentSemanticOverrides() {
         let connected = IconRGBA(red: 0.1, green: 0.2, blue: 0.9, alpha: 1)
         let powered = IconRGBA(red: 0.9, green: 0.6, blue: 0.1, alpha: 1)

@@ -10,6 +10,24 @@ final class IconPresentationMapperTests: XCTestCase {
                        IconPresentationMapper.scene(inputs: b, configuration: .standard))
     }
 
+    func testRingShapeReachesTheSceneAndDefaultsToCircle() {
+        var configuration = IconPresentationConfiguration.standard
+        configuration.iconShape = .roundedSquare
+        let inputs = IconPresentationInputs(
+            snapshot: PresentationFixtures.snapshot(),
+            audioIcon: nil
+        )
+
+        XCTAssertEqual(
+            IconPresentationMapper.scene(inputs: inputs, configuration: configuration).outerRing?.shape,
+            .roundedSquare
+        )
+        XCTAssertEqual(
+            IconPresentationMapper.scene(inputs: inputs, configuration: .standard).outerRing?.shape,
+            .circle
+        )
+    }
+
     func testMutedArcIgnoresHiddenScalar() {
         let configuration = IconPresentationConfiguration(battery: .standard,
             connection: .standard, volume: VolumeIconOptions(displayStyle: .arc), bluetooth: .standard)
