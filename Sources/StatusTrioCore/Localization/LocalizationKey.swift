@@ -666,6 +666,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case brightnessBackendAutomatic = "brightness.backend.automatic"
     case brightnessBackendDirectDDC = "brightness.backend.directDDC"
     case brightnessBackendBetterDisplay = "brightness.backend.betterDisplay"
+    /// Shared label for the per-display "do not control" backend choice.
+    case externalControlDisabled = "external.control.disabled"
     case settingsBrightnessDescription = "settings.brightness.description"
     case settingsBrightnessBackend = "settings.brightness.backend"
     case settingsBrightnessGroupTitle = "settings.brightness.group.title"

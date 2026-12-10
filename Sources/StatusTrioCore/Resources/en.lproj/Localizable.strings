@@ -1115,6 +1115,7 @@
 "brightness.backend.automatic" = "Automatic";
 "brightness.backend.directDDC" = "Direct DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Do Not Control";
 "settings.brightness.description" = "These switches only hide that display's brightness row in the status panel. Brightness control is unchanged.";
 "settings.brightness.backend" = "Brightness Control Method";
 // About: community, author social links and more apps

@@ -1116,6 +1116,7 @@
 "brightness.backend.automatic" = "تلقائي";
 "brightness.backend.directDDC" = "DDC مباشر";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "عدم التحكم";
 "settings.brightness.description" = "هذه المفاتيح تخفي فقط صف السطوع لذلك العرض في لوحة الحالة. لا تتغير طريقة التحكم بالسطوع.";
 "settings.brightness.backend" = "طريقة التحكم بالسطوع";
 // About: community, author social links and more apps

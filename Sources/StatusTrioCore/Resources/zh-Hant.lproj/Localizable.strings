@@ -1116,6 +1116,7 @@
 "brightness.backend.automatic" = "自動";
 "brightness.backend.directDDC" = "直接 DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "不控制";
 "settings.brightness.description" = "這些開關只隱藏對應顯示器在狀態面板中的亮度列，不改變亮度控制方式。";
 "settings.brightness.backend" = "亮度控制方式";
 // About: community, author social links and more apps

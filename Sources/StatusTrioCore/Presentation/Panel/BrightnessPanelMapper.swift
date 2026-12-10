@@ -71,6 +71,8 @@ enum BrightnessPanelMapper {
                 return localization.string(.brightnessUnresponsive)
             case .resolveFailed, .readFailed, .timeout, .unsupportedVCP:
                 return localization.string(.brightnessUnavailable)
+            case .disabledByUser:
+                return localization.string(.externalControlDisabled)
             }
         }
     }

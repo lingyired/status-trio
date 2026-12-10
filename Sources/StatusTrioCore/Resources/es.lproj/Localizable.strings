@@ -1116,6 +1116,7 @@
 "brightness.backend.automatic" = "Automático";
 "brightness.backend.directDDC" = "DDC directo";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "No controlar";
 "settings.brightness.description" = "Estos interruptores solo ocultan la fila de brillo de esa pantalla en el panel de estado. El control de brillo no cambia.";
 "settings.brightness.backend" = "Método de control de brillo";
 // About: community, author social links and more apps

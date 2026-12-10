@@ -1116,6 +1116,7 @@
 "brightness.backend.automatic" = "Automático";
 "brightness.backend.directDDC" = "DDC direto";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Não controlar";
 "settings.brightness.description" = "Estes interruptores apenas ocultam a linha de brilho desse monitor no painel de status. O controle de brilho não muda.";
 "settings.brightness.backend" = "Método de controle de brilho";
 // About: community, author social links and more apps

@@ -286,9 +286,9 @@ struct BrightnessSectionView: View {
         }
     }
 
-    /// The backend the row currently stores. External displays only ever use
-    /// direct DDC or BetterDisplay; built-in displays are excluded from the
-    /// picker entirely.
+    /// The backend the row currently stores. External displays use direct DDC,
+    /// BetterDisplay, or the explicit "Do Not Control" choice; built-in displays
+    /// are excluded from the picker entirely.
     private func backendBinding(for display: DisplayBrightness) -> Binding<BrightnessBackend> {
         Binding(
             get: { store.externalBrightnessConfiguration(for: display.id).backend },
@@ -317,12 +317,16 @@ struct BrightnessSectionView: View {
             return localization.string(.brightnessBackendDirectDDC)
         case .betterDisplay:
             return localization.string(.brightnessBackendBetterDisplay)
+        case .disabled:
+            return localization.string(.externalControlDisabled)
         }
     }
 
     /// External displays default to automatic. DisplayServices is built-in only.
+    /// "Do Not Control" is the per-display escape hatch for a monitor whose DDC
+    /// probing disturbs the display.
     private var externalBackendOptions: [BrightnessBackend] {
-        [.automatic, .directDDC, .betterDisplay]
+        [.automatic, .directDDC, .betterDisplay, .disabled]
     }
 
     /// When BetterDisplay is selected but the app is not running (or its

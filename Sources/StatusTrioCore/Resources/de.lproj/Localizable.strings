@@ -1116,6 +1116,7 @@
 "brightness.backend.automatic" = "Automatisch";
 "brightness.backend.directDDC" = "Direktes DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Nicht steuern";
 "settings.brightness.description" = "Diese Schalter blenden nur die Helligkeitszeile des Displays im Statuspanel aus. Die Helligkeitssteuerung bleibt unverändert.";
 "settings.brightness.backend" = "Helligkeitssteuerung";
 // About: community, author social links and more apps

@@ -31,6 +31,18 @@ final class BrightnessMonitorTests: XCTestCase {
         func write(_ target: DDCDisplayTarget, value: UInt16, feature: UInt8) -> Bool { true }
     }
 
+    private final class FailingTransport: DDCFeatureTransport, @unchecked Sendable {
+        func resolve(uid: String) -> DDCDisplayTarget? { DDCDisplayTarget(uid: uid, service: nil) }
+        func read(_ target: DDCDisplayTarget) -> DDCVolumeReadResult {
+            .failure(.serviceUnavailable)
+        }
+        func read(_ target: DDCDisplayTarget, feature: UInt8) -> DDCVolumeReadResult {
+            .failure(.serviceUnavailable)
+        }
+        func write(_ target: DDCDisplayTarget, value: UInt16) -> Bool { false }
+        func write(_ target: DDCDisplayTarget, value: UInt16, feature: UInt8) -> Bool { false }
+    }
+
     private final class QuietBetterDisplayClient: BetterDisplayRequesting {
         func start(onEvent: @escaping @MainActor (BetterDisplayEvent) -> Void) {}
         func stop() {}
@@ -368,6 +380,74 @@ final class BrightnessMonitorTests: XCTestCase {
         monitor.setBrightness(0.8, forDisplayID: "EDID")
         monitor.refresh()
         XCTAssertTrue(madeUUIDs.isEmpty)
+        monitor.stop()
+    }
+
+    func testCachedDDCFailureIsNotReprobedOnPanelReopen() {
+        let catalog = FakeCatalog([descriptor("EDID-FAIL")])
+        var made = 0
+        let monitor = BrightnessMonitor(
+            catalog: catalog,
+            makeDDC: { _, onUpdate in
+                made += 1
+                return DDCBrightnessCoordinator(
+                    transport: FailingTransport(),
+                    pollInterval: .seconds(600),
+                    onUpdate: onUpdate
+                )
+            }
+        )
+        monitor.start()
+        monitor.setDetailsVisible(true)
+
+        var failure: BrightnessStatus?
+        for _ in 0..<6 {
+            guard let status = latestStatus(monitor) else { break }
+            if status.displays.first?.source == .unavailable(.resolveFailed) {
+                failure = status
+                break
+            }
+        }
+        XCTAssertNotNil(failure, "the first read must publish the DDC failure")
+        XCTAssertEqual(made, 1)
+
+        monitor.setDetailsVisible(false)
+        monitor.setDetailsVisible(true)
+        XCTAssertEqual(made, 1, "a cached failure must not create another DDC coordinator")
+        let reopened = latestStatus(monitor)
+        XCTAssertEqual(reopened?.displays.first?.source, .unavailable(.resolveFailed))
+        XCTAssertEqual(reopened?.displays.first?.canAdjust, false)
+
+        monitor.setBackend(.directDDC, forDisplayID: "EDID-FAIL")
+        XCTAssertEqual(made, 2, "an explicit backend change is a retry point")
+
+        monitor.topologyChanged()
+        XCTAssertEqual(made, 3, "a topology change is also a retry point")
+        monitor.stop()
+    }
+
+    func testDisabledExternalBrightnessNeverCreatesBackend() {
+        let catalog = FakeCatalog([descriptor("EDID-OFF")])
+        var made = 0
+        let monitor = BrightnessMonitor(
+            catalog: catalog,
+            makeDDC: { _, onUpdate in
+                made += 1
+                return DDCBrightnessCoordinator(
+                    transport: QuietTransport(),
+                    pollInterval: .seconds(600),
+                    onUpdate: onUpdate
+                )
+            }
+        )
+        monitor.setBackend(.disabled, forDisplayID: "EDID-OFF")
+        monitor.start()
+        monitor.setDetailsVisible(true)
+        XCTAssertEqual(made, 0, "disabled external brightness must not create a backend")
+        let state = latestStatus(monitor)?.displays.first
+        XCTAssertEqual(state?.backend, .disabled)
+        XCTAssertEqual(state?.source, .unavailable(.disabledByUser))
+        XCTAssertEqual(state?.canAdjust, false)
         monitor.stop()
     }
 

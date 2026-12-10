@@ -1116,6 +1116,7 @@
 "brightness.backend.automatic" = "Automatique";
 "brightness.backend.directDDC" = "DDC direct";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Ne pas contrôler";
 "settings.brightness.description" = "Ces interrupteurs masquent uniquement la ligne de luminosité de l’écran dans le panneau d’état. Le contrôle de la luminosité reste inchangé.";
 "settings.brightness.backend" = "Méthode de contrôle de la luminosité";
 // About: community, author social links and more apps

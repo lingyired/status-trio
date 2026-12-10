@@ -1116,6 +1116,7 @@
 "brightness.backend.automatic" = "자동";
 "brightness.backend.directDDC" = "직접 DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "제어 안 함";
 "settings.brightness.description" = "이 스위치는 상태 패널에서 해당 디스플레이의 밝기 행만 숨깁니다. 밝기 제어 방식은 그대로입니다.";
 "settings.brightness.backend" = "밝기 제어 방식";
 // About: community, author social links and more apps

@@ -402,6 +402,8 @@ struct AudioSectionView: View {
                             .tag(ExternalVolumeBackend.directDDC)
                         Text(localization.string(.settingsAudioExternalVolumeBetterDisplay))
                             .tag(ExternalVolumeBackend.betterDisplay)
+                        Text(localization.string(.externalControlDisabled))
+                            .tag(ExternalVolumeBackend.disabled)
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()

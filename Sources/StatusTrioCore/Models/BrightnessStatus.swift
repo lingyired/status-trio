@@ -13,6 +13,9 @@ enum BrightnessBackend: String, Codable, CaseIterable, Sendable {
     /// BetterDisplay's notification API. Kept as an optional backend for
     /// external displays; no longer required for built-in displays.
     case betterDisplay
+    /// The user turned brightness control off for this external display.
+    /// No DDC/CI or BetterDisplay read or write is attempted.
+    case disabled
 }
 
 /// Why a display has no adjustable brightness, in stable identifier-free form.
@@ -33,6 +36,8 @@ enum BrightnessUnavailableReason: String, Equatable, Sendable {
     case timeout
     /// The display refused VCP `0x10`.
     case unsupportedVCP
+    /// The user turned brightness control off for this display.
+    case disabledByUser
 }
 
 /// Where one display's current brightness reading came from.

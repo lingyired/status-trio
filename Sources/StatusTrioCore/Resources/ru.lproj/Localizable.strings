@@ -1116,6 +1116,7 @@
 "brightness.backend.automatic" = "Автоматически";
 "brightness.backend.directDDC" = "Прямой DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Не управлять";
 "settings.brightness.description" = "Эти переключатели лишь скрывают строку яркости дисплея на панели состояния. Управление яркостью не меняется.";
 "settings.brightness.backend" = "Способ управления яркостью";
 // About: community, author social links and more apps
