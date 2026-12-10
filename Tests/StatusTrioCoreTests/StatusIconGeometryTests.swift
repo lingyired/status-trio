@@ -551,6 +551,18 @@ final class StatusIconGeometryTests: XCTestCase {
         XCTAssertGreaterThan(square.maxY, circle.maxY + 10)
     }
 
+    func testRoundedSquareMatchesTheSharpSquareHeight() {
+        let rounded = StatusIconGeometry.batteryTrack(shape: .roundedSquare).boundingBoxOfPath
+        let square = StatusIconGeometry.batteryTrack(shape: .square).boundingBoxOfPath
+
+        // Switching between the two square shapes must not change the icon's
+        // vertical footprint: the rounded outline keeps the same bottom edge
+        // instead of being cut short by a wider bottom opening.
+        XCTAssertEqual(rounded.minY, square.minY, accuracy: 0.1)
+        XCTAssertEqual(rounded.maxY, square.maxY, accuracy: 0.1)
+        XCTAssertEqual(rounded.height, square.height, accuracy: 0.1)
+    }
+
     func testRoundedSquareProgressStartsAndEndsOnTheBottomOpeningEdges() {
         let start = StatusIconGeometry.batteryPoint(forProgress: 0, shape: .roundedSquare)
         let end = StatusIconGeometry.batteryPoint(forProgress: 1, shape: .roundedSquare)

@@ -59,7 +59,7 @@ struct IconSceneState: Equatable, Hashable, Sendable {
 | `RingAccessoryState` | `.symbol(IconSymbolState)` 或 `.text(IconTextState)` |
 | `RingEffectState(pulsesAccessory:tintsAccessory:)` | 记录动画意图；不记录当前帧。Mapper 只有在需要充电效果时产生 effect |
 | `strokeScale` | 默认 1.25；有限值限制到 `0.5...2.5`，非有限值恢复 1.25 |
-| `shape` | `.circle`（默认）、`.roundedSquare` 或 `.square`（直角）；方形沿用同一 120 单位占位、顶部缺口和底部开口，进度语义不变。运行时由 `IconPresentationConfiguration.iconShape` 统一应用，菜单栏与 Dock 共用 |
+| `shape` | `.circle`（默认）、`.roundedSquare`（圆角方形）或 `.square`（直角）；两个方形沿用同一 120 单位占位、顶部缺口和底部开口，外框高度一致（切换形状不会改变图标高度），进度语义不变。运行时由 `IconPresentationConfiguration.iconShape` 统一应用，菜单栏与 Dock 共用 |
 | `gapProgressMode` | `.absorbed`（默认，缺口占用进度）或 `.split`（可见弧段承载完整 0–100%） |
 
 `gap` 和 `accessory` 必须由生产者组合成一致的视觉语义；构造器不会自动纠正冲突。电池顶端的百分比文本是数字，例如 `"72"`，不是 `"72%"`。

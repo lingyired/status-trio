@@ -883,14 +883,17 @@ enum StatusIconGeometry {
 /// The two square outlines, cut by **arc length** from one shared start point.
 ///
 /// A circle can be cut by angle; a square cannot without distorting progress.
-/// `.roundedSquare` is sampled from a superellipse (4096 samples put the
-/// polyline inside 0.01 unit of the true curve); `.square` keeps only the four
-/// right-angle corners so its path is exact. Both start at the bottom centre
-/// and walk in the circle's fill direction, so the top gap and bottom opening
-/// mean the same thing in every outline.
+/// `.roundedSquare` is a rounded rectangle whose corner arcs are sampled at
+/// 0.25-unit steps; `.square` keeps only the four right-angle corners so its
+/// path is exact. Both start at the bottom centre and walk in the circle's
+/// fill direction, so the top gap and bottom opening mean the same thing in
+/// every outline. The rounded rectangle uses the same footprint as the sharp
+/// square (and the same bottom opening), so switching shapes never changes
+/// the icon's height.
 private struct SquarePerimeter: Sendable {
     enum Geometry: Sendable {
         case squircle
+        case roundedRectangle(cornerRadius: CGFloat)
         case sharp
     }
 
@@ -916,6 +919,57 @@ private struct SquarePerimeter: Sendable {
                     halfSide: halfSide
                 ))
             }
+            points = samples
+        case let .roundedRectangle(cornerRadius):
+            let left = center.x - halfSide
+            let right = center.x + halfSide
+            let top = center.y - halfSide
+            let bottom = center.y + halfSide
+            let r = min(max(cornerRadius, 0), halfSide)
+            var samples: [CGPoint] = []
+            let arcSamples = 64
+            samples.append(CGPoint(x: center.x, y: bottom))
+            samples.append(CGPoint(x: left + r, y: bottom))
+            // bottom-left quarter arc: 90° → 180°
+            for index in 1...arcSamples {
+                let t = CGFloat(index) / CGFloat(arcSamples)
+                let angle = CGFloat.pi / 2 + t * .pi / 2
+                samples.append(CGPoint(
+                    x: left + r + r * cos(angle),
+                    y: bottom - r + r * sin(angle)
+                ))
+            }
+            samples.append(CGPoint(x: left, y: top + r))
+            // top-left quarter arc: 180° → 270°
+            for index in 1...arcSamples {
+                let t = CGFloat(index) / CGFloat(arcSamples)
+                let angle = CGFloat.pi + t * .pi / 2
+                samples.append(CGPoint(
+                    x: left + r + r * cos(angle),
+                    y: top + r + r * sin(angle)
+                ))
+            }
+            samples.append(CGPoint(x: right - r, y: top))
+            // top-right quarter arc: 270° → 360°
+            for index in 1...arcSamples {
+                let t = CGFloat(index) / CGFloat(arcSamples)
+                let angle = 1.5 * CGFloat.pi + t * .pi / 2
+                samples.append(CGPoint(
+                    x: right - r + r * cos(angle),
+                    y: top + r + r * sin(angle)
+                ))
+            }
+            samples.append(CGPoint(x: right, y: bottom - r))
+            // bottom-right quarter arc: 0° → 90°
+            for index in 1...arcSamples {
+                let t = CGFloat(index) / CGFloat(arcSamples)
+                let angle = t * .pi / 2
+                samples.append(CGPoint(
+                    x: right - r + r * cos(angle),
+                    y: bottom - r + r * sin(angle)
+                ))
+            }
+            samples.append(CGPoint(x: center.x, y: bottom))
             points = samples
         case .sharp:
             let left = center.x - halfSide
@@ -1005,7 +1059,7 @@ private struct SquarePerimeter: Sendable {
         guard end > start, start.isFinite, end.isFinite, length > 0 else { return }
         path.move(to: point(atDistance: start))
         switch geometry {
-        case .squircle:
+        case .squircle, .roundedRectangle:
             let step: CGFloat = 1
             var distance = start + step
             while distance < end {
@@ -1028,6 +1082,12 @@ private extension StatusIconGeometry {
         center: CGPoint(x: artworkCenterX, y: batteryCenterY),
         halfSide: batteryRadius
     )
+    static let roundedSquarePerimeter = SquarePerimeter(
+        geometry: .roundedRectangle(cornerRadius: 12),
+        center: CGPoint(x: artworkCenterX, y: batteryCenterY),
+        halfSide: batteryRadius
+    )
+
     static let sharpSquarePerimeter = SquarePerimeter(
         geometry: .sharp,
         center: CGPoint(x: artworkCenterX, y: batteryCenterY),
@@ -1040,7 +1100,13 @@ private extension StatusIconGeometry {
     static let sharpSquareBottomOpeningLength: CGFloat = 80
 
     static func squareBottomOpeningLength(shape: IconRingShape) -> CGFloat {
-        shape == .square ? sharpSquareBottomOpeningLength : roundedSquareBottomOpeningLength
+        // Both outlines keep the same bottom opening and therefore the same
+        // height: the rounded square used to inherit the circle-sized gap,
+        // which cut away its bottom corners and left it visibly shorter than
+        // the sharp square.
+        shape == .roundedSquare || shape == .square
+            ? sharpSquareBottomOpeningLength
+            : roundedSquareBottomOpeningLength
     }
 
     static func squareStartDistance(shape: IconRingShape) -> CGFloat {
@@ -1133,8 +1199,10 @@ extension StatusIconGeometry {
 
     fileprivate static func squarePerimeter(for shape: IconRingShape) -> SquarePerimeter {
         switch shape {
-        case .circle, .roundedSquare:
+        case .circle:
             return squirclePerimeter
+        case .roundedSquare:
+            return roundedSquarePerimeter
         case .square:
             return sharpSquarePerimeter
         }
