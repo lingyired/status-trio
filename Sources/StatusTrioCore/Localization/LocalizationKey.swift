@@ -670,6 +670,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case externalControlDisabled = "external.control.disabled"
     case settingsBrightnessDescription = "settings.brightness.description"
     case settingsBrightnessBackend = "settings.brightness.backend"
+    case settingsBrightnessRetry = "settings.brightness.retry"
     case settingsBrightnessGroupTitle = "settings.brightness.group.title"
     case settingsBrightnessGroupBetterDisplay = "settings.brightness.group.betterDisplay"
     case settingsBrightnessEmpty = "settings.brightness.empty"

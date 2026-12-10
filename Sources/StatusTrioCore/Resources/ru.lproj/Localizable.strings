@@ -1119,6 +1119,7 @@
 "external.control.disabled" = "Не управлять";
 "settings.brightness.description" = "Эти переключатели лишь скрывают строку яркости дисплея на панели состояния. Управление яркостью не меняется.";
 "settings.brightness.backend" = "Способ управления яркостью";
+"settings.brightness.retry" = "Повторить";
 // About: community, author social links and more apps
 "settings.about.social.title" = "Подписаться на автора";
 "settings.about.social.douyin" = "Douyin";

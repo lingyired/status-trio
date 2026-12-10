@@ -1119,6 +1119,7 @@
 "external.control.disabled" = "عدم التحكم";
 "settings.brightness.description" = "هذه المفاتيح تخفي فقط صف السطوع لذلك العرض في لوحة الحالة. لا تتغير طريقة التحكم بالسطوع.";
 "settings.brightness.backend" = "طريقة التحكم بالسطوع";
+"settings.brightness.retry" = "إعادة المحاولة";
 // About: community, author social links and more apps
 "settings.about.social.title" = "متابعة المؤلف";
 "settings.about.social.douyin" = "Douyin";

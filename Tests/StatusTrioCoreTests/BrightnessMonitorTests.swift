@@ -426,6 +426,45 @@ final class BrightnessMonitorTests: XCTestCase {
         monitor.stop()
     }
 
+    func testManualRetryClearsTheCachedFailure() {
+        let catalog = FakeCatalog([descriptor("EDID-RETRY")])
+        var made = 0
+        let monitor = BrightnessMonitor(
+            catalog: catalog,
+            makeDDC: { _, onUpdate in
+                made += 1
+                return DDCBrightnessCoordinator(
+                    transport: FailingTransport(),
+                    pollInterval: .seconds(600),
+                    onUpdate: onUpdate
+                )
+            }
+        )
+        monitor.start()
+        monitor.setDetailsVisible(true)
+
+        var failed = false
+        for _ in 0..<6 {
+            guard let status = latestStatus(monitor) else { break }
+            if status.displays.first?.source == .unavailable(.resolveFailed) {
+                failed = true
+                break
+            }
+        }
+        XCTAssertTrue(failed)
+        XCTAssertEqual(made, 1)
+
+        monitor.retry(displayID: "EDID-RETRY")
+        XCTAssertEqual(made, 2, "retry on the visible surface rebuilds the backend")
+
+        monitor.setDetailsVisible(false)
+        monitor.retry(displayID: "EDID-RETRY")
+        XCTAssertEqual(made, 2, "retry while hidden only clears the cache")
+        monitor.setDetailsVisible(true)
+        XCTAssertEqual(made, 3, "the next opening probes again")
+        monitor.stop()
+    }
+
     func testDisabledExternalBrightnessNeverCreatesBackend() {
         let catalog = FakeCatalog([descriptor("EDID-OFF")])
         var made = 0

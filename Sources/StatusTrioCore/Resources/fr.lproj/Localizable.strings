@@ -1119,6 +1119,7 @@
 "external.control.disabled" = "Ne pas contrôler";
 "settings.brightness.description" = "Ces interrupteurs masquent uniquement la ligne de luminosité de l’écran dans le panneau d’état. Le contrôle de la luminosité reste inchangé.";
 "settings.brightness.backend" = "Méthode de contrôle de la luminosité";
+"settings.brightness.retry" = "Réessayer";
 // About: community, author social links and more apps
 "settings.about.social.title" = "Suivre l’auteur";
 "settings.about.social.douyin" = "Douyin";

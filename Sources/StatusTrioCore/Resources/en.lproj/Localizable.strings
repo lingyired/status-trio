@@ -1118,6 +1118,7 @@
 "external.control.disabled" = "Do Not Control";
 "settings.brightness.description" = "These switches only hide that display's brightness row in the status panel. Brightness control is unchanged.";
 "settings.brightness.backend" = "Brightness Control Method";
+"settings.brightness.retry" = "Retry";
 // About: community, author social links and more apps
 "settings.about.social.title" = "Follow the Author";
 "settings.about.social.douyin" = "Douyin";

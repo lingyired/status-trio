@@ -1431,6 +1431,13 @@ final class SystemStatusStore: ObservableObject {
         updateBrightnessDetailsVisibility()
     }
 
+    /// Manual retry from the Brightness settings page: clear the cached failure
+    /// for one display and probe it again.
+    func retryBrightness(displayID: String) {
+        guard !hasStopped else { return }
+        brightnessMonitor.retry(displayID: displayID)
+    }
+
     func activateWiFiPanel() {
         guard !hasStopped else { return }
         wifiNetworks.activate(nameAccess: popupSnapshot.wifi.nameAccess)

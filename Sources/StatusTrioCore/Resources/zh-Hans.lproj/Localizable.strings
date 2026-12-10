@@ -1119,6 +1119,7 @@
 "external.control.disabled" = "不控制";
 "settings.brightness.description" = "这些开关只隐藏对应显示器在状态面板中的亮度行，不改变亮度控制方式。";
 "settings.brightness.backend" = "亮度控制方式";
+"settings.brightness.retry" = "重新检测";
 // About: community, author social links and more apps
 "settings.about.social.title" = "关注作者，欢迎点赞留言";
 "settings.about.social.douyin" = "抖音";

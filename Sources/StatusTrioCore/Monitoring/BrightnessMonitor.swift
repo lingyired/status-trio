@@ -239,6 +239,19 @@ final class BrightnessMonitor: BrightnessMonitoring {
         }
     }
 
+    /// Manual retry for one display. It clears the cached failure and rebuilds
+    /// only that display's entry, so the other displays keep their state. When
+    /// the surface is hidden the cache is cleared and the next opening probes.
+    func retry(displayID: String) {
+        guard !displayID.isEmpty else { return }
+        cachedUnavailability.removeValue(forKey: displayID)
+        guard started, detailsVisible, !displayAsleep else { return }
+        if let entry = entries.removeValue(forKey: displayID) {
+            teardown(entry)
+        }
+        rebuild()
+    }
+
     func recover() {
         guard started, detailsVisible else { return }
         rebuild()

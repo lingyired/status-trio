@@ -1119,6 +1119,7 @@
 "external.control.disabled" = "制御しない";
 "settings.brightness.description" = "これらのスイッチは、状態パネルでそのディスプレイの明るさ行を隠すだけです。明るさの制御方法は変わりません。";
 "settings.brightness.backend" = "明るさの制御方法";
+"settings.brightness.retry" = "再検出";
 // About: community, author social links and more apps
 "settings.about.social.title" = "作者をフォロー";
 "settings.about.social.douyin" = "Douyin";

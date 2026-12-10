@@ -1119,6 +1119,7 @@
 "external.control.disabled" = "Não controlar";
 "settings.brightness.description" = "Estes interruptores apenas ocultam a linha de brilho desse monitor no painel de status. O controle de brilho não muda.";
 "settings.brightness.backend" = "Método de controle de brilho";
+"settings.brightness.retry" = "Tentar novamente";
 // About: community, author social links and more apps
 "settings.about.social.title" = "Seguir o autor";
 "settings.about.social.douyin" = "Douyin";
