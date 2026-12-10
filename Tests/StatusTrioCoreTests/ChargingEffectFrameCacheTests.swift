@@ -215,7 +215,8 @@ struct ChargingEffectFrameCacheTests {
             appearance: appearance,
             phase: phase
         ))
-        #expect(preRendered.size == NSSize(width: 22, height: 22))
+        let pad = StatusIconRenderer.menuBarArtworkBottomPad
+        #expect(preRendered.size == NSSize(width: 22, height: 22 + pad))
         #expect(preRendered.representations.contains { $0.pixelsWide > 0 && $0.pixelsHigh > 0 })
         let scaleOneImage = try #require(StatusIconRenderer.preRenderedMenuBarImage(
             scene: scene,
@@ -224,7 +225,7 @@ struct ChargingEffectFrameCacheTests {
             appearance: appearance,
             phase: phase
         ))
-        #expect(scaleOneImage.size == NSSize(width: 22, height: 22))
+        #expect(scaleOneImage.size == NSSize(width: 22, height: 22 + pad))
         #expect(scaleOneImage.representations.contains { $0.pixelsWide > 0 && $0.pixelsHigh > 0 })
         let scaleOneCGImage = try #require(scaleOneImage.cgImage(
             forProposedRect: nil,
@@ -232,7 +233,9 @@ struct ChargingEffectFrameCacheTests {
             hints: nil
         ))
         #expect(scaleOneCGImage.width == 22)
-        #expect(scaleOneCGImage.height == 22)
+        // The menu-bar raster carries the transparent bottom pad that lifts
+        // the artwork inside the status button.
+        #expect(scaleOneCGImage.height == Int((22 + pad).rounded(.up)))
         let cachedCGImage = try #require(preRendered.cgImage(
             forProposedRect: nil,
             context: nil,
@@ -255,10 +258,17 @@ struct ChargingEffectFrameCacheTests {
         ))
 
         #expect(cachedCGImage.width == 44)
-        #expect(cachedCGImage.height == 44)
+        #expect(cachedCGImage.height == 44 + Int((pad * 2).rounded(.up)))
         let cachedPixels = try PixelBuffer(image: cachedCGImage)
         let directPixels = try PixelBuffer(image: directCGImage)
-        #expect(cachedPixels.bytes == directPixels.bytes)
+        // The artwork occupies the top rows; the rows below it are the
+        // transparent menu-bar pad. Compare the artwork region only.
+        let artworkRows = directPixels.height
+        #expect(cachedPixels.height == artworkRows + Int((pad * 2).rounded(.up)))
+        #expect(
+            Array(cachedPixels.bytes.prefix(artworkRows * cachedPixels.width * 4))
+                == directPixels.bytes
+        )
     }
 
     @Test func burstPhasesDoNotBuildOrUseSteadyFrameSets() {

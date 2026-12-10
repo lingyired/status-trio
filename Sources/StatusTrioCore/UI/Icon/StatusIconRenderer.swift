@@ -111,6 +111,54 @@ enum StatusIconRenderer {
     }
 
     static let centerSymbolBasePointSize: CGFloat = 38
+    /// How far the menu-bar artwork is nudged up inside the status button, in
+    /// image points. AppKit centres the raster in the button, so every point of
+    /// extra raster height moves the artwork `pad/2` pt; the raster therefore
+    /// carries `2 * menuBarArtworkLift` of transparent bottom padding. The top
+    /// rows of the artwork are never taken away, so the nudged icon still
+    /// cannot be clipped by the menu bar's top edge. Only the menu-bar raster
+    /// pads; Dock tiles and settings previews keep their own canvas.
+    static let menuBarArtworkLift: CGFloat = 0.5
+
+    /// Transparent padding appended under the menu-bar artwork: twice the
+    /// visual lift, because centring the taller raster splits the extra height
+    /// evenly between the two sides.
+    static var menuBarArtworkBottomPad: CGFloat { menuBarArtworkLift * 2 }
+
+    /// The raster size the menu-bar entry points produce, including the bottom
+    /// pad. Presenters that position a menu-bar layer (the chromatic overlay)
+    /// must use this size so both halves stay on the same grid.
+    static func menuBarPresentationSize(for size: CGFloat) -> CGSize {
+        CGSize(width: size, height: size + menuBarArtworkBottomPad)
+    }
+
+    /// Appends transparent rows below a rendered menu-bar bitmap so AppKit's
+    /// centring lifts the artwork without losing any ink at the top.
+    private static func paddedBelow(
+        _ image: CGImage,
+        size: CGFloat,
+        scale: CGFloat
+    ) -> CGImage? {
+        let padPx = Int((menuBarArtworkBottomPad * scale).rounded(.up))
+        guard padPx > 0, image.width > 0, image.height > 0 else { return image }
+        guard let context = CGContext(
+            data: nil,
+            width: image.width,
+            height: image.height + padPx,
+            bitsPerComponent: 8,
+            bytesPerRow: image.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.clear(CGRect(x: 0, y: 0, width: image.width, height: image.height + padPx))
+        // CGContext's origin is bottom-left: drawing at `padPx` puts the
+        // artwork at the top of the taller bitmap, with the pad underneath.
+        context.draw(image, in: CGRect(
+            x: 0, y: padPx,
+            width: image.width, height: image.height
+        ))
+        return context.makeImage()
+    }
     /// The centre slot's numeric/label text is drawn slightly smaller than a
     /// symbol at the same scale, so a percentage does not read heavier than the
     /// network or Bluetooth glyph it replaces.
@@ -161,21 +209,29 @@ enum StatusIconRenderer {
             return nil
         }
 
-        guard let context = CGContext(
+        let paddedHeight = pixelDimension + Int((menuBarArtworkBottomPad * scale).rounded(.up))
+        guard let paddedContext = CGContext(
             data: nil,
             width: pixelDimension,
-            height: pixelDimension,
+            height: paddedHeight,
             bitsPerComponent: 8,
-            bytesPerRow: pixelDimension * 4,
+            bytesPerRow: paddedHeight > 0 ? pixelDimension * 4 : 0,
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else {
             return nil
         }
-
-        context.clear(CGRect(x: 0, y: 0, width: pixelDimension, height: pixelDimension))
-        guard let cgImage = context.makeImage() else { return nil }
-        return NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
+        paddedContext.clear(CGRect(x: 0, y: 0, width: pixelDimension, height: paddedHeight))
+        // Keep the placeholder's footprint aligned with the padded artwork:
+        // the chromatic overlay is anchored to the same presentation size.
+        guard let cgImage = paddedContext.makeImage() else { return nil }
+        return NSImage(
+            cgImage: cgImage,
+            size: NSSize(
+                width: size,
+                height: size + menuBarArtworkBottomPad
+            )
+        )
     }
 
     /// Draws the status glyph into an existing context, using the renderer's
@@ -927,12 +983,17 @@ extension StatusIconRenderer {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
         let regions = scene.chromaticRegions
         guard !regions.isEmpty else { return nil }
-        return render(
+        guard let image = render(
             scene: scene,
             environment: renderEnvironment(size: size, scale: scale, appearance: appearance, supersample: 2),
             phase: phase,
             regions: regions
-        )
+        ) else {
+            return nil
+        }
+        // Same bottom pad as the template base so both menu-bar halves stay on
+        // one grid while the artwork is nudged up.
+        return paddedBelow(image, size: size, scale: scale)
     }
 
     /// Menu bar entry point.
@@ -995,7 +1056,14 @@ extension StatusIconRenderer {
         ) else {
             return nil
         }
-        return NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
+        guard let padded = Self.paddedBelow(cgImage, size: size, scale: scale) else { return nil }
+        return NSImage(
+            cgImage: padded,
+            size: NSSize(
+                width: size,
+                height: size + Self.menuBarArtworkBottomPad
+            )
+        )
     }
 
     /// Applies the menu bar's template rule to an already-rendered image. The
