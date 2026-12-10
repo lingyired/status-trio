@@ -269,6 +269,8 @@ let dockImage = DockIconRenderer.image(
 
 size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(size × scale)`。输入尺寸必须有限且大于 0。处理 nil 返回值，失败不能清除上一次成功图像或标记失败 key 为成功。通用 NSImage 不保证直接提取 CGImage 得到指定 backing representation；固定像素用 render，动画缓存帧用 preRenderedMenuBarImage。
 
+菜单栏 raster 会在图像底部追加 `menuBarArtworkBottomPad`（= 2 × `menuBarArtworkLift`，当前 1 pt）的透明行。AppKit 把整张图在状态按钮里居中，因此画面整体上移 `menuBarArtworkLift`（0.5 pt），同时顶部一行不少——图标不会被菜单栏上沿裁掉。模板底图、彩色 overlay、动画帧和透明占位图使用同一尺寸，overlay 的 `contentSize` 取 `StatusIconRenderer.menuBarPresentationSize(for:)`；Dock 图和设置预览不走这条路径，不受影响。
+
 直接绘制不会绕过场景能力限制：单 segment 外环、最多四个点、固定三个布局区域。复杂分段、多插槽、任意位置布局需要另外实现。
 
 ### 每实例 scene（图标实例）
