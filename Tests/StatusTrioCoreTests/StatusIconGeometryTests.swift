@@ -503,22 +503,22 @@ final class StatusIconGeometryTests: XCTestCase {
         let points = pathPoints(track)
         let box = track.boundingBoxOfPath
 
-        // The sharp outline is a polyline: start on the left side, the two top
-        // corners, then the right side. No sampled curve points in between.
-        XCTAssertEqual(points.count, 4)
+        // The sharp outline is a polyline: the two bottom corners, the two top
+        // corners, and the two ends of the narrow bottom notch.
+        XCTAssertEqual(points.count, 6)
         XCTAssertEqual(box.minX, 8, accuracy: 0.01)
         XCTAssertEqual(box.maxX, 111, accuracy: 0.01)
         XCTAssertEqual(box.minY, 10, accuracy: 0.1)
-        XCTAssertEqual(box.maxY, 111.74, accuracy: 0.1)
+        XCTAssertEqual(box.maxY, 113, accuracy: 0.1)
         XCTAssertTrue(StatusIconGeometry.canvas.contains(box))
         XCTAssertFalse(points.contains { $0.y < box.minY - 0.01 || $0.y > box.maxY + 0.01 })
 
         let start = StatusIconGeometry.batteryPoint(forProgress: 0, shape: .square)
         let end = StatusIconGeometry.batteryPoint(forProgress: 1, shape: .square)
-        XCTAssertEqual(start.x, 8, accuracy: 0.01)
-        XCTAssertEqual(end.x, 111, accuracy: 0.01)
+        XCTAssertEqual(start.x, 19.5, accuracy: 0.01)
+        XCTAssertEqual(end.x, 99.5, accuracy: 0.01)
         XCTAssertEqual(start.y, end.y, accuracy: 0.01)
-        XCTAssertEqual(start.y, 111.74, accuracy: 0.1)
+        XCTAssertEqual(start.y, 113, accuracy: 0.1)
 
         // The top gap is cut out just like the rounded square's.
         let fill = StatusIconGeometry.batteryFill(
@@ -641,6 +641,21 @@ final class StatusIconGeometryTests: XCTestCase {
         XCTAssertEqual(halfEnd.y, points[0].y, accuracy: 0.001)
 
         XCTAssertTrue(StatusIconGeometry.volumeArcFill(progress: 0, shape: .roundedSquare).isEmpty)
+    }
+
+    func testSharpSquareFooterPipsAreFlushSquaresOnTheBottomEdge() {
+        let pips = StatusIconGeometry.volumeFooterPips(strokeScale: 1.25)
+        XCTAssertEqual(pips.count, 4)
+        let bottom = StatusIconGeometry.ringBottomEdgeY(strokeScale: 1.25)
+        let dots = StatusIconGeometry.volumeDots(shape: .square)
+
+        for (pip, dot) in zip(pips, dots) {
+            XCTAssertEqual(pip.width, pip.height, accuracy: 0.001, "pips are square")
+            XCTAssertEqual(pip.midX, dot.x, accuracy: 0.001)
+            XCTAssertEqual(pip.maxY, bottom, accuracy: 0.001, "pips sit on the bottom edge")
+            XCTAssertTrue(StatusIconGeometry.canvas.contains(pip))
+        }
+        XCTAssertEqual(pips[0].width, StatusIconGeometry.volumeDotRadius * 2 * 1.125, accuracy: 0.001)
     }
 
     func testRoundedSquareVolumeDotsSitOnOneLine() {

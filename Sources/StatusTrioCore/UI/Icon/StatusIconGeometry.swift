@@ -287,7 +287,7 @@ enum StatusIconGeometry {
         case .circle:
             return batteryRadius * batterySweep
         case .roundedSquare, .square:
-            return max(0, squarePerimeter(for: shape).length - squareBottomOpeningLength)
+            return max(0, squarePerimeter(for: shape).length - squareBottomOpeningLength(shape: shape))
         }
     }
 
@@ -827,7 +827,7 @@ enum StatusIconGeometry {
             let visible = squareVisibleLength(shape: shape)
             guard visible > 0 else { return CGMutablePath() }
             let halfLength = max(0, (visible - safeGap) / 2) * CGFloat(fraction)
-            let startDistance = squareStartDistance
+            let startDistance = squareStartDistance(shape: shape)
             let path = CGMutablePath()
             switch position {
             case .left:
@@ -1033,30 +1033,29 @@ private extension StatusIconGeometry {
         center: CGPoint(x: artworkCenterX, y: batteryCenterY),
         halfSide: batteryRadius
     )
-    /// Distance along either square covered by the same bottom opening the
-    /// circle leaves for the footer dots. Keeping the absolute length (not a
-    /// fraction of the longer square perimeter) makes the outlines leave a gap
-    /// of the same visual width.
-    static let squareBottomOpeningLength: CGFloat = batteryRadius * (2 * .pi - batterySweep)
-    static let squareStartDistance: CGFloat = squareBottomOpeningLength / 2
+    /// The rounded square keeps the circle's bottom opening. The sharp square
+    /// keeps its bottom corners and leaves a narrower notch, so the footer pips
+    /// sit inside a complete square edge instead of hanging under an open arch.
+    static let roundedSquareBottomOpeningLength: CGFloat = batteryRadius * (2 * .pi - batterySweep)
+    static let sharpSquareBottomOpeningLength: CGFloat = 80
 
-    static func squarePerimeter(for shape: IconRingShape) -> SquarePerimeter {
-        switch shape {
-        case .circle, .roundedSquare:
-            return squirclePerimeter
-        case .square:
-            return sharpSquarePerimeter
-        }
+    static func squareBottomOpeningLength(shape: IconRingShape) -> CGFloat {
+        shape == .square ? sharpSquareBottomOpeningLength : roundedSquareBottomOpeningLength
+    }
+
+    static func squareStartDistance(shape: IconRingShape) -> CGFloat {
+        squareBottomOpeningLength(shape: shape) / 2
     }
 
     static func squareVisibleLength(shape: IconRingShape) -> CGFloat {
-        max(0, squarePerimeter(for: shape).length - squareBottomOpeningLength)
+        max(0, squarePerimeter(for: shape).length - squareBottomOpeningLength(shape: shape))
     }
 
     static func squarePoint(shape: IconRingShape, atVisibleFraction fraction: Double) -> CGPoint {
         let clamped = min(1, max(0, fraction.isFinite ? fraction : 0))
         return squarePerimeter(for: shape).point(
-            atDistance: squareStartDistance + squareVisibleLength(shape: shape) * CGFloat(clamped)
+            atDistance: squareStartDistance(shape: shape)
+                + squareVisibleLength(shape: shape) * CGFloat(clamped)
         )
     }
 
@@ -1076,7 +1075,7 @@ private extension StatusIconGeometry {
         let perimeter = squarePerimeter(for: shape)
 
         func distance(_ progress: Double) -> CGFloat {
-            squareStartDistance + visible * CGFloat(progress)
+            squareStartDistance(shape: shape) + visible * CGFloat(progress)
         }
 
         guard hasTopGap else {
@@ -1110,4 +1109,35 @@ private extension StatusIconGeometry {
         }
         return path
     }
+}
+
+extension StatusIconGeometry {
+    /// The y coordinate of the ring's inner bottom edge: the top of the bottom
+    /// stroke. The sharp square's footer pips sit on this line so they read as
+    /// part of the border without merging into the stroke.
+    static func ringBottomEdgeY(strokeScale: CGFloat) -> CGFloat {
+        let scale = OuterRingState.normalizedStrokeScale(Double(strokeScale))
+        return batteryCenterY + batteryRadius - 4 * CGFloat(scale)
+    }
+
+    /// The sharp square's footer pips: the circle's four footer positions turned
+    /// into right-angle squares whose bottoms sit on the ring's bottom edge.
+    static func volumeFooterPips(strokeScale: Double) -> [CGRect] {
+        let dotRadiusScale = 1 + (CGFloat(strokeScale) - 1) * 0.5
+        let side = volumeDotRadius * 2 * dotRadiusScale
+        let bottom = ringBottomEdgeY(strokeScale: CGFloat(strokeScale))
+        return volumeDots(shape: .square).map { point in
+            CGRect(x: point.x - side / 2, y: bottom - side, width: side, height: side)
+        }
+    }
+
+    fileprivate static func squarePerimeter(for shape: IconRingShape) -> SquarePerimeter {
+        switch shape {
+        case .circle, .roundedSquare:
+            return squirclePerimeter
+        case .square:
+            return sharpSquarePerimeter
+        }
+    }
+
 }

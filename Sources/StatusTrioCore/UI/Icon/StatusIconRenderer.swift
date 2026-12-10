@@ -1239,6 +1239,7 @@ extension StatusIconRenderer {
                 foreground: foreground,
                 statusPalette: palette,
                 shape: scene.outerRing?.shape ?? .circle,
+                ringStrokeScale: scene.outerRing?.strokeScale ?? 1.25,
                 regions: regions
             )
         }
@@ -1741,29 +1742,44 @@ extension StatusIconRenderer {
         foreground: CGColor,
         statusPalette: BatteryStatusColorPalette,
         shape: IconRingShape,
+        ringStrokeScale: Double,
         regions: IconSceneRegion
     ) {
         guard !regions.isDisjoint(with: [.footerTrack, .footerFill]) else { return }
 
         switch footer {
         case let .dots(dots):
-            let points = StatusIconGeometry.volumeDots(shape: shape)
-            let dotRadiusScale = 1 + (dots.strokeScale - 1) * 0.5
-            let radius = StatusIconGeometry.volumeDotRadius * CGFloat(dotRadiusScale)
             let active = sceneColor(for: dots.color, foreground: foreground, statusPalette: statusPalette)
             let inactive = sceneColor(for: dots.inactiveColor, foreground: foreground, statusPalette: statusPalette)
-            for (index, point) in points.prefix(dots.count).enumerated() {
-                let isActive = index < dots.activeCount
-                guard isActive ? regions.contains(.footerFill) : regions.contains(.footerTrack) else {
-                    continue
+            if shape == .square {
+                // Right-angle pips flush with the ring's bottom edge: the square
+                // outline's footer reads as a dashed continuation of the border.
+                for (index, rect) in StatusIconGeometry.volumeFooterPips(strokeScale: ringStrokeScale)
+                    .prefix(dots.count).enumerated() {
+                    let isActive = index < dots.activeCount
+                    guard isActive ? regions.contains(.footerFill) : regions.contains(.footerTrack) else {
+                        continue
+                    }
+                    context.setFillColor(isActive ? active : inactive)
+                    context.fill(rect)
                 }
-                context.setFillColor(isActive ? active : inactive)
-                context.fillEllipse(in: CGRect(
-                    x: point.x - radius,
-                    y: point.y - radius,
-                    width: radius * 2,
-                    height: radius * 2
-                ))
+            } else {
+                let points = StatusIconGeometry.volumeDots(shape: shape)
+                let dotRadiusScale = 1 + (dots.strokeScale - 1) * 0.5
+                let radius = StatusIconGeometry.volumeDotRadius * CGFloat(dotRadiusScale)
+                for (index, point) in points.prefix(dots.count).enumerated() {
+                    let isActive = index < dots.activeCount
+                    guard isActive ? regions.contains(.footerFill) : regions.contains(.footerTrack) else {
+                        continue
+                    }
+                    context.setFillColor(isActive ? active : inactive)
+                    context.fillEllipse(in: CGRect(
+                        x: point.x - radius,
+                        y: point.y - radius,
+                        width: radius * 2,
+                        height: radius * 2
+                    ))
+                }
             }
         case let .arc(arc):
             let hidden = sceneColor(for: arc.inactiveColor, foreground: foreground, statusPalette: statusPalette)
