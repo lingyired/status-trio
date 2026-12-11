@@ -55,7 +55,7 @@ From `SettingsMetrics`:
 | `selectionRingInset` | 5 | Selection ring outside a card edge |
 | `menuPickerWidth` | 160 | Shared pop-up menu width in Settings |
 | `compactMenuPickerWidth` | 96 | Data-collection cadence table only; two pickers share one card |
-| `visualChoiceCardWidth` / `Height` | 82 / 42 | Horizontal picture-card picker |
+| `visualChoiceCardWidth` / `MinWidth` / `Height` | 106 / 88 / 42 | Wrapping picture-card picker |
 | `visualChoiceSpacing` | 8 | Gap between visual-choice cards |
 | `appIconPictureOptionPreviewSize` | 64 × 42 | App-icon picture option preview |
 | `appIconPictureOptionSpacing` | 6 | Gap for app-icon picture options |

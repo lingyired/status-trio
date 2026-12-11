@@ -15,22 +15,26 @@ final class SettingsVisualChoicePickerTests: XCTestCase {
         return SettingsStore(defaults: defaults)
     }
 
-    /// Both pickers share one card-width token. It is wide enough that the
-    /// densest (middle-icon) row still fills the content column by compressing
-    /// to its per-card share, yet narrow enough that a two-option row stays
-    /// close to that size instead of stretching each card to half the pane.
-    func testSharedCardWidthFitsMiddleRowAndDoesNotStretchTwoOptions() {
+    /// The picker wraps instead of compressing: the minimum card width must be
+    /// readable, the densest (middle-icon) row must not fit at that minimum so
+    /// it wraps onto another line, and a two-option row stays near one card
+    /// width instead of stretching to half the pane.
+    func testSharedCardWidthsWrapInsteadOfCompressing() {
         let contentWidth = SettingsView.width - SettingsView.sidebarWidth
             - 2 * SettingsMetrics.pageMargin
             - 2 * SettingsMetrics.rowPaddingH
         let spacing = SettingsMetrics.visualChoiceSpacing
         let middleCount = CGFloat(ConnectionCenterSource.allCases.count)
-        let middleShare = (contentWidth - spacing * (middleCount - 1)) / middleCount
 
-        XCTAssertGreaterThanOrEqual(
+        XCTAssertLessThanOrEqual(
+            SettingsMetrics.visualChoiceCardMinWidth,
             SettingsMetrics.visualChoiceCardWidth,
-            middleShare,
-            "the middle row must still fill the content column (its cards compress to this share)"
+            "the minimum card width must not exceed the shared card width"
+        )
+        XCTAssertGreaterThan(
+            SettingsMetrics.visualChoiceCardMinWidth * middleCount + spacing * (middleCount - 1),
+            contentWidth,
+            "the middle row must wrap instead of shrinking cards below the minimum"
         )
 
         let twoCards = SettingsMetrics.visualChoiceCardWidth * 2 + spacing

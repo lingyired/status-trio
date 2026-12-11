@@ -33,20 +33,17 @@ enum SettingsMetrics {
     /// Compact width for the data-collection cadence table, where two pickers
     /// share one card. Ordinary settings rows keep `menuPickerWidth`.
     static let compactMenuPickerWidth: CGFloat = 96
-    /// Shared card size for the horizontal picture-card pickers (the middle-icon
-    /// source chooser and the ring-content chooser).
+    /// Shared card sizes for the wrapping picture-card pickers (the
+    /// middle-icon source chooser, the ring-content chooser and the bottom
+    /// indicator chooser).
     ///
-    /// The card is capped at this width instead of `maxWidth: .infinity`: a
-    /// two-option row must not stretch each card to half the pane. It is sized
-    /// to fit the longest caption ("AirPods 电量") on one line; the six-option
-    /// middle row compresses each card to its share of the same content column,
-    /// so the two pickers still read as one control.
-    /// One shared card width for every visual chooser row. Sized for the
-    /// densest row (the six-option middle-icon chooser) so its cards compress
-    /// to their per-card share and still fill the 940 pt window's content
-    /// column, while two-option rows stay far below half the pane. The sizing
-    /// rule is enforced by `SettingsVisualChoicePickerTests`.
+    /// Cards stay between `visualChoiceCardMinWidth` and
+    /// `visualChoiceCardWidth`: a two-option row must not stretch each card to
+    /// half the pane, and the densest row wraps onto another line instead of
+    /// compressing below the minimum. The sizing rule is enforced by
+    /// `SettingsVisualChoicePickerTests`.
     static let visualChoiceCardWidth: CGFloat = 106
+    static let visualChoiceCardMinWidth: CGFloat = 88
     static let visualChoiceCardHeight: CGFloat = 42
     static let visualChoiceSpacing: CGFloat = 8
 }
@@ -666,14 +663,29 @@ struct SettingsVisualChoicePicker<Option: Hashable & Identifiable, Preview: View
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(alignment: .top, spacing: SettingsMetrics.visualChoiceSpacing) {
+            // Cards keep their shared width and wrap onto another line when the
+            // row is full, so adding a source never compresses the existing
+            // ones. They run from the leading edge, so two options do not
+            // spread across the pane.
+            LazyVGrid(
+                columns: [
+                    GridItem(
+                        .adaptive(
+                            minimum: SettingsMetrics.visualChoiceCardMinWidth,
+                            maximum: SettingsMetrics.visualChoiceCardWidth
+                        ),
+                        spacing: SettingsMetrics.visualChoiceSpacing,
+                        alignment: .leading
+                    )
+                ],
+                alignment: .leading,
+                spacing: SettingsMetrics.visualChoiceSpacing
+            ) {
                 ForEach(options) { option in
                     card(option)
-                        .frame(maxWidth: SettingsMetrics.visualChoiceCardWidth)
+                        .frame(maxWidth: .infinity)
                 }
             }
-            // Cards run from the leading edge and stop at their shared width, so
-            // two options do not spread across the pane.
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(choicesAccessibilityLabel)
