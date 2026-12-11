@@ -381,6 +381,68 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertEqual(measured.lineWidths[0], expected, accuracy: 0.01)
     }
 
+    func testElementFontSizeWinsOverRowFontSize() {
+        let reading = MenuBarMetricReading(text: "45%", value: 45, availability: .measured)
+        let input = MenuBarRenderInput(
+            instance: MenuBarInstance(top: MenuBarLine(
+                elements: [MenuBarElement(content: .metric(.diskCombinedUsagePercent), fontSize: 14)],
+                fontSize: 9
+            )),
+            readings: [.diskCombinedUsagePercent: reading]
+        )
+        let measured = MenuBarInstanceRenderer.measure(input, appearance: appearance)
+        let font = MenuBarFontCatalog.font(
+            family: nil, size: 14, bold: false, monospacedDigits: true
+        )
+        let expected = ("45%" as NSString).size(withAttributes: [.font: font]).width
+        XCTAssertEqual(measured.lineWidths[0], expected, accuracy: 0.01)
+    }
+
+    func testElementBoldWinsOverRowAndClearsBackToRow() throws {
+        let line = MenuBarLine(
+            elements: [
+                MenuBarElement(content: .text("CPU"), isBold: true),
+                MenuBarElement(content: .text("CPU")),
+            ],
+            isBold: false,
+            fontSize: 12
+        )
+        let measured = MenuBarInstanceRenderer.measure(input(top: line), appearance: appearance)
+        let boldFont = MenuBarFontCatalog.font(family: nil, size: 12, bold: true, monospacedDigits: true)
+        let regularFont = MenuBarFontCatalog.font(family: nil, size: 12, bold: false, monospacedDigits: true)
+        let expected = ("CPU" as NSString).size(withAttributes: [.font: boldFont]).width
+            + ("CPU" as NSString).size(withAttributes: [.font: regularFont]).width
+        XCTAssertEqual(measured.lineWidths[0], expected, accuracy: 0.01)
+
+        let cleared = try JSONDecoder().decode(
+            MenuBarElement.self,
+            from: JSONEncoder().encode(MenuBarElement(content: .text("CPU"), isBold: false, usesMonospacedDigits: false))
+        )
+        XCTAssertEqual(cleared.isBold, false)
+        XCTAssertEqual(cleared.usesMonospacedDigits, false)
+    }
+
+    func testElementStyleFieldsRoundTripThroughJSON() throws {
+        let element = MenuBarElement(
+            content: .text("CPU"),
+            fontSize: 13,
+            isBold: true,
+            usesMonospacedDigits: false
+        )
+        let decoded = try JSONDecoder().decode(
+            MenuBarElement.self,
+            from: JSONEncoder().encode(element)
+        )
+        XCTAssertEqual(decoded.fontSize, 13)
+        XCTAssertEqual(decoded.isBold, true)
+        XCTAssertEqual(decoded.usesMonospacedDigits, false)
+    }
+
+    func testElementFontSizeClampsToTheRowRange() {
+        XCTAssertEqual(MenuBarElement(content: .text("x"), fontSize: 99).fontSize, 18)
+        XCTAssertEqual(MenuBarElement(content: .text("x"), fontSize: 1).fontSize, 8)
+    }
+
     func testFontFamiliesRoundTripThroughJSON() throws {
         let line = MenuBarLine(
             elements: [MenuBarElement(content: .text("CPU"), fontFamily: "serif")],

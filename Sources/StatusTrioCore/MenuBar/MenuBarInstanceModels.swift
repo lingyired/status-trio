@@ -143,6 +143,16 @@ enum MenuBarElementContent: Equatable, Sendable {
 }
 
 struct MenuBarElement: Equatable, Identifiable, Sendable {
+    /// Explicit point-size range shared with the row style slider.
+    static let fontSizeRange: ClosedRange<Double> = 8...18
+
+    /// Clamps one point size into `fontSizeRange`; a non-finite stored value
+    /// falls back to the minimum instead of poisoning the layout maths.
+    static func clampedFontSize(_ value: Double) -> Double {
+        guard value.isFinite else { return fontSizeRange.lowerBound }
+        return min(fontSizeRange.upperBound, max(fontSizeRange.lowerBound, value))
+    }
+
     var id: UUID
     var content: MenuBarElementContent
     /// Per-element colour. `nil` falls back to the legacy line colour so old
@@ -151,17 +161,32 @@ struct MenuBarElement: Equatable, Identifiable, Sendable {
     /// Per-element font family, used by text and metric elements. It wins over
     /// the data-source and row font; nil follows those fallbacks.
     var fontFamily: String?
+    /// Per-element point size. When set it overrides the row's `fontSize` (and
+    /// the layout default); nil follows the row.
+    var fontSize: Double?
+    /// Per-element bold face. When set it overrides the row's `isBold`; nil
+    /// follows the row.
+    var isBold: Bool?
+    /// Per-element monospaced-digit choice. When set it overrides the row's
+    /// `usesMonospacedDigits`; nil follows the row.
+    var usesMonospacedDigits: Bool?
 
     init(
         id: UUID = UUID(),
         content: MenuBarElementContent,
         color: LineColor? = nil,
-        fontFamily: String? = nil
+        fontFamily: String? = nil,
+        fontSize: Double? = nil,
+        isBold: Bool? = nil,
+        usesMonospacedDigits: Bool? = nil
     ) {
         self.id = id
         self.content = content
         self.color = color
         self.fontFamily = fontFamily
+        self.fontSize = fontSize.map { Self.clampedFontSize($0) }
+        self.isBold = isBold
+        self.usesMonospacedDigits = usesMonospacedDigits
     }
 }
 
@@ -204,7 +229,9 @@ extension MenuBarElementContent: Codable {
 }
 
 extension MenuBarElement: Codable {
-    private enum CodingKeys: String, CodingKey { case id, content, color, fontFamily }
+    private enum CodingKeys: String, CodingKey {
+        case id, content, color, fontFamily, fontSize, isBold, usesMonospacedDigits
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -212,6 +239,10 @@ extension MenuBarElement: Codable {
         content = try container.decode(MenuBarElementContent.self, forKey: .content)
         color = try container.decodeIfPresent(LineColor.self, forKey: .color)
         fontFamily = try container.decodeIfPresent(String.self, forKey: .fontFamily)
+        fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize)
+            .map { Self.clampedFontSize($0) }
+        isBold = try container.decodeIfPresent(Bool.self, forKey: .isBold)
+        usesMonospacedDigits = try container.decodeIfPresent(Bool.self, forKey: .usesMonospacedDigits)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -220,6 +251,9 @@ extension MenuBarElement: Codable {
         try container.encode(content, forKey: .content)
         try container.encodeIfPresent(color, forKey: .color)
         try container.encodeIfPresent(fontFamily, forKey: .fontFamily)
+        try container.encodeIfPresent(fontSize, forKey: .fontSize)
+        try container.encodeIfPresent(isBold, forKey: .isBold)
+        try container.encodeIfPresent(usesMonospacedDigits, forKey: .usesMonospacedDigits)
     }
 }
 
@@ -792,7 +826,10 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
                     id: element.id,
                     content: .text(text),
                     color: element.color,
-                    fontFamily: element.fontFamily
+                    fontFamily: element.fontFamily,
+                    fontSize: element.fontSize,
+                    isBold: element.isBold,
+                    usesMonospacedDigits: element.usesMonospacedDigits
                 ))
             case .metric(let metric):
                 if MenuBarMetricID.allCases.contains(metric) {

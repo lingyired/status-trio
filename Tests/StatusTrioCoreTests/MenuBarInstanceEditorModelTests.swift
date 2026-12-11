@@ -76,6 +76,38 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         XCTAssertNil(model.elements(slot: .top).first(where: { $0.id == metricID })?.fontFamily)
     }
 
+    func testElementStyleOverridesPersistAndClear() {
+        let (model, store) = makeModel()
+        let id = model.addMetricElement(.systemPower, slot: .top)!
+
+        model.setElementFontSize(15, elementID: id, slot: .top)
+        model.setElementBold(true, elementID: id, slot: .top)
+        model.setElementMonospacedDigits(false, elementID: id, slot: .top)
+
+        let saved = store.menuBarInstances.instances.first?.content.lines?.top?
+            .elements.first { $0.id == id }
+        XCTAssertEqual(saved?.fontSize, 15)
+        XCTAssertEqual(saved?.isBold, true)
+        XCTAssertEqual(saved?.usesMonospacedDigits, false)
+
+        model.setElementFontSize(nil, elementID: id, slot: .top)
+        model.setElementBold(nil, elementID: id, slot: .top)
+        model.setElementMonospacedDigits(nil, elementID: id, slot: .top)
+        let cleared = model.elements(slot: .top).first { $0.id == id }
+        XCTAssertNil(cleared?.fontSize)
+        XCTAssertNil(cleared?.isBold)
+        XCTAssertNil(cleared?.usesMonospacedDigits)
+    }
+
+    func testElementFontSizeClampsToTheSharedRange() {
+        let (model, _) = makeModel()
+        let id = model.addTextElement("x", slot: .top)!
+        model.setElementFontSize(99, elementID: id, slot: .top)
+        XCTAssertEqual(model.elements(slot: .top).first { $0.id == id }?.fontSize, 18)
+        model.setElementFontSize(2, elementID: id, slot: .top)
+        XCTAssertEqual(model.elements(slot: .top).first { $0.id == id }?.fontSize, 8)
+    }
+
     func testMoveElement() {
         let (model, _) = makeModel()
         model.addTextElement("A", slot: .top)
