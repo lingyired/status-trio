@@ -43,10 +43,12 @@ struct IconGuideSetupView: View {
     // MARK: - Cards
 
     /// Tall enough for about seven rows; longer catalogs scroll inside the
-    /// card instead of growing the page. This keeps the page's height aligned
-    /// with the guide's first two pages, so switching pages never resizes the
-    /// window.
-    private static let listHeight: CGFloat = 180
+    /// card instead of growing the page. 206pt is the measured value that makes
+    /// this page's body as tall as the anatomy page in English and Chinese, so
+    /// the third page no longer ends about 26pt short of the first two. A
+    /// taller value would make this page the tallest one and resize the guide
+    /// window when the user reaches it.
+    private static let listHeight: CGFloat = 206
 
     private func setupCard(
         title: LocalizationKey,

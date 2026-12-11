@@ -1011,6 +1011,23 @@ final class StatusPanelViewModelTests: XCTestCase {
         XCTAssertTrue(panel.panelLevelSliderMatchesBrightnessThickness)
     }
 
+    /// #412 follow-up: the status-panel CPU/GPU ring centres must follow the
+    /// same temperature unit choice as the menu bar / Dock, live.
+    func testTemperatureUnitStyleMirrorsIntoPanelModel() {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+        panel.start()
+
+        XCTAssertEqual(panel.hardwareTemperatureUnitStyle, .compact)
+
+        fixture.settings.hardwareRingConfiguration.temperatureUnitStyle = .full
+        XCTAssertEqual(panel.hardwareTemperatureUnitStyle, .full)
+
+        fixture.settings.hardwareRingConfiguration.temperatureUnitStyle = .compact
+        XCTAssertEqual(panel.hardwareTemperatureUnitStyle, .compact)
+    }
+
     /// The Settings switch drives the two weight tiers; the panel model must
     /// mirror both so the environment values reach every panel view.
     func testPanelTextWeightSettingsMirrorIntoPanelModel() throws {

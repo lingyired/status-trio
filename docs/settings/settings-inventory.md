@@ -17,10 +17,10 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Metric | Count |
 |---|---|
-| `@Published` properties (settings surface) | 156 |
-| UI-bound / user-visible properties | 132 |
-| Persisted properties (UserDefaults or codec) | 148 |
-| `*DefaultsKey` storage keys | 173 |
+| `@Published` properties (settings surface) | 157 |
+| UI-bound / user-visible properties | 133 |
+| Persisted properties (UserDefaults or codec) | 149 |
+| `*DefaultsKey` storage keys | 174 |
 | Legacy-only storage keys (migration) | 25 |
 | Computed / derived properties | 50 |
 
@@ -30,7 +30,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 |---|---|
 | General / 通用 | 3 |
 | Panel / 状态面板 | 14 |
-| Icon / 图标 | 39 |
+| Icon / 图标 | 40 |
 | Battery & Keep Awake / 电池与保持唤醒 | 39 |
 | Hardware Monitor / 硬件监控 | 13 |
 | Network / 网络 | 7 |
@@ -43,7 +43,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Class | Count | Meaning |
 |---|---|---|
-| `publicPreference` | 141 | 普通用户设置，可写、可描述 |
+| `publicPreference` | 142 | 普通用户设置，可写、可描述 |
 | `compositePreference` | 3 | 组合/虚拟设置（由多个底层字段或结构化 blob 表达） |
 | `internalState` | 6 | 内部运行/迁移状态，不对用户暴露为可写设置 |
 | `restricted` | 3 | 涉及权限、隐私或系统行为，需单独访问策略 |
@@ -52,11 +52,11 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Item | Phase 0 baseline | Target |
 |---|---|---|
-| User-visible settings with a semantic descriptor | 124 / 124 public (2 internalState 已归类排除) | 124 / 124 |
-| Persisted properties with an explicit class | 152 / 152 (this doc) | 152 / 152 |
+| User-visible settings with a semantic descriptor | 125 / 125 public (2 internalState 已归类排除) | 125 / 125 |
+| Persisted properties with an explicit class | 153 / 153 (this doc) | 153 / 153 |
 | Exclusions documented with reason | 100% listed below | 100% |
 
-> `SettingsSemanticCatalog` describes 166 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
+> `SettingsSemanticCatalog` describes 167 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
 
 ## General / 通用
 
@@ -101,7 +101,9 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `bluetoothNetworkIconDeviceAddress` | `String?` | `init` | `bluetoothNetworkIconDeviceAddress` | SettingsStore.swift:1902 | `publicPreference` | ✅ |
 | `bluetoothNetworkIconSymbolName` | `String?` | `init` | `bluetoothNetworkIconSymbolName` | SettingsStore.swift:1916 | `publicPreference` | — |
 | `bottomIndicatorSource` | `BottomIndicatorSource` | `init` | `bottomIndicatorSource` | SettingsStore.swift:1619 | `publicPreference` | ✅ |
-| `connectionCenterSource` | `ConnectionCenterSource` | `init` | `connectionCenterSource` | SettingsStore.swift:1000 | `publicPreference` | ✅ |
+| `connectionCenterSource` | `ConnectionCenterSource` | `init` | `connectionCenterSource` | SettingsStore.swift:1248 | `publicPreference` | ✅ |
+| `connectionCenterMetric` | `HardwareMonitorMetric` | `.cpuUsage` | `connectionCenterMetric` | SettingsStore.swift:1261 | `publicPreference` | ✅ |
+| `connectionCenterCustomIcon` | `MenuBarIconSpec?` | `nil` | `connectionCenterCustomIcon` | SettingsStore.swift:1278 | `publicPreference` | ✅ |
 | `cpuRingCenterContent` | `HardwareRingCenterContent` | `.temperature` | `cpuRingCenterContentV1` | SettingsStore.swift:1524 | `publicPreference` | ✅ |
 | `dockIconBackgroundPreference` | `DockIconBackgroundPreference` | `init` | `dockIconBackgroundPreference` | SettingsStore.swift:482 | `publicPreference` | ✅ |
 | `enabledHardwareRingSlots` | `Set<HardwareRingSlot>` | `init` | `enabledHardwareRingSlotsV1` | SettingsStore.swift:1435 | `publicPreference` | ✅ |

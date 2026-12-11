@@ -50,6 +50,7 @@ enum MenuBarPreviewReadings {
         case .cpuTemperature: return 58
         case .gpuUsage: return 35
         case .gpuTemperature: return 52
+        case .batteryTemperature: return 34
         case .memoryUsage: return 62
         case .memoryUsed: return 20 * 1_073_741_824
         case .memoryFree: return 12 * 1_073_741_824

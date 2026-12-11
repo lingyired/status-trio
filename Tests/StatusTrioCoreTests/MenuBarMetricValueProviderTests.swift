@@ -67,6 +67,26 @@ final class MenuBarMetricValueProviderTests: XCTestCase {
         XCTAssertEqual(result[.diskTotalSpeed]?.text, "3.0 MB/s")
     }
 
+    /// Issue #426: battery level and battery temperature are separate metrics.
+    /// The level comes from the status snapshot and prints a percentage; the
+    /// temperature comes from the SMC sample and prints a degree value.
+    func testBatteryLevelAndBatteryTemperatureStaySeparate() {
+        var hardware = HardwareMetricsSnapshot()
+        hardware.samples[.batteryTemperature] = HardwareMetricSample(
+            value: 34.4,
+            unit: .celsius,
+            sampledAt: Date(),
+            source: .smc,
+            availability: .measured
+        )
+        let result = provider.readings(for: [.batteryLevel, .batteryTemperature],
+                                       hardware: hardware, status: status(battery: 82))
+        XCTAssertEqual(result[.batteryLevel]?.text, "82%")
+        XCTAssertEqual(result[.batteryLevel]?.value, 82)
+        XCTAssertEqual(result[.batteryTemperature]?.text, "34°")
+        XCTAssertEqual(result[.batteryTemperature]?.value, 34.4)
+    }
+
     func testSelectedExternalDiskTotalsSumOnlyTickedVolumes() {
         var hardware = HardwareMetricsSnapshot()
         hardware.diskVolumes = [

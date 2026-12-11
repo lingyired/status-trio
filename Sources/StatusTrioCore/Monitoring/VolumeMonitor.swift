@@ -1525,6 +1525,25 @@ final class VolumeMonitor: VolumeMonitoring, VolumeControlling {
         let configuration = (
             externalVolumeConfigurations[current.uid ?? ""] ?? .default
         ).sanitized() ?? .default
+        if configuration.backend == .disabled {
+            // The user turned external volume control off for this output. Do
+            // not resolve DDC or BetterDisplay and do not schedule a poll.
+            invalidateDDCSelection()
+            invalidateBetterDisplaySelection()
+            externalBackend = .none
+            latestStatus = VolumeStatus(
+                scalar: nil,
+                isMuted: false,
+                deviceName: reading.deviceName,
+                currentDevice: current.replacingVolume(nil),
+                outputDevices: devices,
+                canSetVolume: false,
+                canMute: false,
+                muteState: .unknown
+            )
+            publish(latestStatus)
+            return
+        }
         if configuration.backend == .betterDisplay {
             invalidateDDCSelection()
             externalBackend = .betterDisplay

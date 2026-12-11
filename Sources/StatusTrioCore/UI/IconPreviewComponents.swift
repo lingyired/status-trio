@@ -19,9 +19,76 @@ enum IconPreviewScene {
             isHighPowerMode: isHighPowerMode
         )
         inputs.bottomIndicatorSource = bottomIndicatorSource
-        return IconPresentationMapper.scene(
+        let scene = IconPresentationMapper.scene(
             inputs: inputs,
             configuration: configuration
+        )
+        guard configuration.connection.centerSource == .hardwareMetric else { return scene }
+        // The numeric hardware centre is drawn by the hardware-monitor plugin,
+        // which the legacy preview projection cannot reach. Overlay the
+        // representative reading on the rest of the preview scene so the settings
+        // cards and the guide never show an empty middle.
+        return IconSceneState(
+            outerRing: scene.outerRing,
+            center: representativeHardwareCenter(
+                metric: configuration.connection.centerMetric,
+                scale: configuration.connection.wifiScale
+            ),
+            footer: scene.footer,
+            statusColors: scene.statusColors,
+            bluetoothIconColor: scene.bluetoothIconColor,
+            bottomIndicatorSource: scene.bottomIndicatorSource
+        )
+    }
+
+    /// The middle reading a settings preview draws for `.hardwareMetric`.
+    ///
+    /// It uses the same deterministic samples as the icon designer's hardware
+    /// ring preview, so every settings surface shows the same representative
+    /// number for a given metric.
+    static func representativeHardwareCenter(
+        metric: HardwareMonitorMetric,
+        scale: Double
+    ) -> CenterState {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let preview = IconPreviewSampleValues().hardwareMonitor
+        func measured(_ value: Double, _ unit: HardwareMetricUnit,
+                      _ source: HardwareMetricSource = .smc) -> HardwareMetricSample {
+            HardwareMetricSample(value: value, unit: unit, sampledAt: now,
+                                 source: source, availability: .measured)
+        }
+        var snapshot = HardwareMetricsSnapshot()
+        snapshot.samples[.cpuUsage] = measured(preview.cpuUsage, .percent, .mach)
+        snapshot.samples[.gpuUsage] = measured(preview.gpuUsage, .percent, .ioAccelerator)
+        snapshot.samples[.memoryUsage] = measured(preview.memoryUsage, .percent, .mach)
+        snapshot.memoryPressure = MemoryPressureReading(
+            level: .normal,
+            percent: preview.memoryPressurePercent,
+            sampledAt: now
+        )
+        snapshot.samples[.cpuTemperature] = measured(preview.cpuTemperature, .celsius)
+        snapshot.samples[.gpuTemperature] = measured(48, .celsius)
+        snapshot.samples[.batteryTemperature] = measured(preview.batteryTemperature, .celsius)
+        snapshot.samples[.fanRPM(index: 0)] = HardwareMetricSample(
+            value: preview.fanRPM, unit: .rpm, sampledAt: now, source: .smc,
+            availability: .measured,
+            metadata: .init(maximum: preview.fanMaximumRPM))
+        snapshot.fanCount = 1
+        snapshot.samples[.networkDownload] = measured(12_500_000, .bytesPerSecond, .network)
+        snapshot.samples[.networkUpload] = measured(2_400_000, .bytesPerSecond, .network)
+        let auxiliary: [HardwareMonitorMetric: HardwareMetricSample] = [
+            .volume: measured(62, .percent, .mach),
+            .wifiSignal: measured(80, .percent, .mach),
+            .batteryLevel: measured(76, .percent, .mach),
+        ]
+        return HardwareRingMapper.centerValueState(
+            metric: metric,
+            snapshot: snapshot,
+            configuration: HardwareRingConfiguration(),
+            metricColors: [:],
+            auxiliarySamples: auxiliary,
+            now: now,
+            scale: scale
         )
     }
 

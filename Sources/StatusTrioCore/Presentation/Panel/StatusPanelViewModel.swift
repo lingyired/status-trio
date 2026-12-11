@@ -221,6 +221,8 @@ final class StatusPanelViewModel: ObservableObject {
     @Published private(set) var enabledHardwareSummaryMetrics: Set<HardwareSummaryMetric>
     /// Unit style for network/disk rates in the summary row and the menu bar.
     @Published private(set) var hardwareSpeedUnitStyle: SpeedUnitStyle
+    /// Unit style for the CPU/GPU ring-centre temperatures ("61°" / "61°C").
+    @Published private(set) var hardwareTemperatureUnitStyle: TemperatureUnitStyle
     /// Whether the RAM ring reads as consumed/remaining/pressure; SSD stays used/remaining.
     @Published private(set) var memoryRingDisplayMode: MemoryRingDisplayMode
     @Published private(set) var ssdRingDisplayMode: RingValueDisplayMode
@@ -319,6 +321,7 @@ final class StatusPanelViewModel: ObservableObject {
         enabledHardwareRingSlots = settings.enabledHardwareRingSlots
         enabledHardwareSummaryMetrics = settings.enabledHardwareSummaryMetrics
         hardwareSpeedUnitStyle = settings.hardwareSpeedUnitStyle
+        hardwareTemperatureUnitStyle = settings.hardwareRingConfiguration.temperatureUnitStyle
         memoryRingDisplayMode = settings.memoryRingDisplayMode
         ssdRingDisplayMode = settings.ssdRingDisplayMode
         cpuRingCenterContent = settings.cpuRingCenterContent
@@ -586,11 +589,23 @@ final class StatusPanelViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        settings.$hardwareRingConfiguration
+            .map(\.temperatureUnitStyle)
+            .removeDuplicates()
+            .sink { [weak self] style in
+                guard let self, self.hardwareTemperatureUnitStyle != style else { return }
+                self.hardwareTemperatureUnitStyle = style
+            }
+            .store(in: &cancellables)
+
         settings.$memoryRingDisplayMode
             .removeDuplicates()
             .sink { [weak self] mode in
                 guard let self, self.memoryRingDisplayMode != mode else { return }
                 self.memoryRingDisplayMode = mode
+                // Pressure mode is the only RAM ring mode that samples the
+                // pressure reading, so the demand set changes with the mode.
+                self.scheduleHardwareDemandRecompute()
             }
             .store(in: &cancellables)
 
@@ -1295,7 +1310,8 @@ final class StatusPanelViewModel: ObservableObject {
             showsCPUFrequency: showsHardwareRings
                 && enabledHardwareRingSlots.contains(.cpu)
                 && (cpuRingCenterContent == .frequency
-                    || !settings.hardwareTemperatureMonitoringEnabled)
+                    || !settings.hardwareTemperatureMonitoringEnabled),
+            memoryRingDisplayMode: memoryRingDisplayMode
         )
         let metrics = HardwareMetricDemandResolver.panelMetrics(
             summary: summaryVisible ? summary : nil,
@@ -1304,12 +1320,13 @@ final class StatusPanelViewModel: ObservableObject {
         if metrics.isEmpty {
             store.hardwareMetrics.end(.panel)
         } else {
+            // Opening a page only registers its demand; it never forces a read.
+            // The summary snapshot already backs the page's primary values and
+            // the structured payload arrives with the next scheduled sample.
+            // Forcing one here re-read temperatures off-cadence and queried
+            // IOAccelerator twice within a frame, which reports GPU usage as 0%
+            // because utilisation covers the interval since the previous query.
             store.hardwareMetrics.begin(.panel, metrics: metrics)
-            if detailVisible {
-                // Read immediately so the page's structured payload appears on
-                // open instead of waiting for the next scheduled interval.
-                store.hardwareMetrics.forceRefresh()
-            }
         }
     }
 

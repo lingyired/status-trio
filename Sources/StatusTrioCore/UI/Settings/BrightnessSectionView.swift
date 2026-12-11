@@ -16,8 +16,9 @@ struct BrightnessSectionView: View {
     /// The BetterDisplay project site, linked from the compatibility note.
     static let betterDisplayWebsiteURL = URL(string: "https://betterdisplay.pro")
 
-    /// Fixed width shared by the visibility toggle and the refresh button so the
-    /// two trailing controls in one display block line up column-for-column.
+    /// Fixed width shared by the trailing controls so the visibility toggle,
+    /// the per-display retry button and the BetterDisplay refresh line up
+    /// column-for-column.
     private static let secondaryControlWidth: CGFloat = 40
 
     @ObservedObject var store: SettingsStore
@@ -169,6 +170,21 @@ struct BrightnessSectionView: View {
                     .labelsHidden()
                     .settingsMenuPickerWidth()
                     .accessibilityIdentifier("settings.brightness.backend.\(display.id)")
+
+                    Button {
+                        statusStore.retryBrightness(displayID: display.id)
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .frame(width: Self.secondaryControlWidth)
+                    .help(localization.string(.settingsBrightnessRetry))
+                    .accessibilityLabel(localization.string(.settingsBrightnessRetry))
+                    .accessibilityIdentifier("settings.brightness.retry.\(display.id)")
+                    .disabled(
+                        store.externalBrightnessConfiguration(for: display.id).backend == .disabled
+                    )
                 }
 
                 Toggle(
@@ -290,9 +306,9 @@ struct BrightnessSectionView: View {
         }
     }
 
-    /// The backend the row currently stores. External displays only ever use
-    /// direct DDC or BetterDisplay; built-in displays are excluded from the
-    /// picker entirely.
+    /// The backend the row currently stores. External displays use direct DDC,
+    /// BetterDisplay, or the explicit "Do Not Control" choice; built-in displays
+    /// are excluded from the picker entirely.
     private func backendBinding(for display: DisplayBrightness) -> Binding<BrightnessBackend> {
         Binding(
             get: { store.externalBrightnessConfiguration(for: display.id).backend },
@@ -321,12 +337,16 @@ struct BrightnessSectionView: View {
             return localization.string(.brightnessBackendDirectDDC)
         case .betterDisplay:
             return localization.string(.brightnessBackendBetterDisplay)
+        case .disabled:
+            return localization.string(.externalControlDisabled)
         }
     }
 
     /// External displays default to automatic. DisplayServices is built-in only.
+    /// "Do Not Control" is the per-display escape hatch for a monitor whose DDC
+    /// probing disturbs the display.
     private var externalBackendOptions: [BrightnessBackend] {
-        [.automatic, .directDDC, .betterDisplay]
+        [.automatic, .directDDC, .betterDisplay, .disabled]
     }
 
     /// When BetterDisplay is selected but the app is not running (or its

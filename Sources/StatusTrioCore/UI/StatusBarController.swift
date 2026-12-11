@@ -98,6 +98,11 @@ final class StatusBarController: NSObject {
     /// reopen is short; starting from this height keeps the side window from
     /// growing beside a summary that has already settled.
     private var detailHeightMemory = StatusPanelDetailHeightMemory()
+    /// The route whose content the attached detail window currently shows.
+    /// A route change reaches the window before its new content has been
+    /// measured, so the frame at that instant still belongs to the previous
+    /// route and must not be recorded as the new route's height.
+    private var detailPresentedRoute: StatusPanelRoute?
     private var detailCoordinator = StatusPanelDetailCoordinator()
     private var detailCancellables = Set<AnyCancellable>()
     private var isDetailPanelClosing = false
@@ -1199,11 +1204,9 @@ final class StatusBarController: NSObject {
             .sink { [weak self] _ in
                 guard let self,
                       self.detailPanel.isShown,
-                      self.panelViewModel.route != .summary else { return }
-                self.detailHeightMemory.record(
-                    route: self.panelViewModel.route,
-                    height: self.detailPanel.frame.height
-                )
+                      let route = self.detailPresentedRoute,
+                      route != .summary else { return }
+                self.detailHeightMemory.record(route: route, height: self.detailPanel.frame.height)
             }
             .store(in: &detailCancellables)
     }
@@ -1218,22 +1221,26 @@ final class StatusBarController: NSObject {
     /// route it belongs to. Reopening that route then starts at this height
     /// instead of growing from a short first measurement.
     private func rememberDetailHeight() {
-        guard detailPanel.isShown, panelViewModel.route != .summary else { return }
+        guard detailPanel.isShown,
+              let route = detailPresentedRoute,
+              route != .summary else { return }
         let height = detailPanel.frame.height
         guard height > 0 else { return }
-        detailHeightMemory.record(route: panelViewModel.route, height: height)
+        detailHeightMemory.record(route: route, height: height)
     }
 
     /// Places, moves or hides the attached detail window for the current route
     /// and geometry. The panel's summary stays visible in alongside mode.
     private func syncDetailPresentation(enabled delivered: Bool? = nil) {
         guard popover.isShown else {
+            detailPresentedRoute = nil
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
             return
         }
         if panelViewModel.isInstanceDetailOnly {
             panelViewModel.setDetailPresentation(.inline)
+            detailPresentedRoute = nil
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
             return
@@ -1253,6 +1260,7 @@ final class StatusBarController: NSObject {
         switch decision {
         case .hidden, .inline:
             rememberDetailHeight()
+            detailPresentedRoute = nil
             panelViewModel.setDetailPresentation(.inline)
             detailPanel.hideDetail()
             releaseDetailContentIfPresent()
@@ -1260,12 +1268,13 @@ final class StatusBarController: NSObject {
             panelViewModel.setDetailPresentation(.alongside)
             // While the group is open, a sync caused by the summary's own
             // resize is the moment the side window has reached its real
-            // height; keep that as the floor for the next open.
-            if detailPanel.isShown, panelViewModel.route != .summary {
-                detailHeightMemory.record(
-                    route: panelViewModel.route,
-                    height: detailPanel.frame.height
-                )
+            // height; keep that as the floor for the next open. A route switch
+            // also reaches this branch, but the window still carries the
+            // previous route's frame until its new content is measured.
+            if detailPanel.isShown,
+               let presented = detailPresentedRoute,
+               presented == panelViewModel.route {
+                detailHeightMemory.record(route: presented, height: detailPanel.frame.height)
             }
             installDetailContentIfNeeded()
             detailPanel.disablesDismissOnResignForTesting = popover.disablesDismissOnResignForTesting
@@ -1275,6 +1284,7 @@ final class StatusBarController: NSObject {
             // the summary and the detail settle together instead of the detail
             // growing beside a finished summary while its data arrives.
             detailPanel.detailHeightFloor = detailHeightMemory.floor(for: panelViewModel.route)
+            detailPresentedRoute = panelViewModel.route
             detailPanel.showAsDetail(
                 in: placement,
                 revealingWithSummary: popover.alphaValue < 1
@@ -3067,16 +3077,13 @@ final class StatusBarController: NSObject {
         // so its first row (the version line) was clipped and AppKit turned the
         // menu into a scrollable one with a chevron. Screen coordinates plus the
         // clamp are independent of the button's orientation and bar height.
-        let statusCenter = NSPoint(x: anchor.screenRect.midX, y: anchor.screenRect.midY)
-        let hostScreen = screens.first { $0.frame.contains(statusCenter) } ?? screens.first
-        menu.popUp(
-            positioning: nil,
-            at: StatusMenuPresentationPolicy.anchorPoint(
-                for: anchor.screenRect,
-                menuBarBottom: hostScreen?.visibleFrame.maxY
-            ),
-            in: nil
-        )
+        guard let point = StatusMenuPresentationPolicy.anchorPoint(
+            for: anchor.screenRect,
+            screens: screens
+        ) else {
+            return
+        }
+        menu.popUp(positioning: nil, at: point, in: nil)
     }
 }
 

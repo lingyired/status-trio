@@ -103,6 +103,8 @@ enum LegacyChargeLimitValidator {
         return .success(limit)
     }
 
-    /// Hysteresis gap between charging-enable and disable thresholds.
-    static let hysteresis = 4
+    /// Hysteresis gap between charging-enable and disable thresholds. Kept in
+    /// step with the firmware band the helper writes on macOS 15.7+ (`bfE0` =
+    /// upper − 2) so both backends resume charging at the same level.
+    static let hysteresis = 2
 }

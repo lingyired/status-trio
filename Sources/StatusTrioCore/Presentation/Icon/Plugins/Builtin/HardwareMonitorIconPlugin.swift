@@ -9,10 +9,33 @@ struct HardwareMonitorIconPlugin: IconContentPlugin {
         // indicator's own source menu chooses the metric, and this binding is
         // derived from `bottomIndicatorSource == .metric`.
         .init(id: "footer", slot: .footer, title: .hardwareMonitorTitle,
-              isSelectable: false)
+              isSelectable: false),
+        // The centre numeric reading. Like the footer, the middle-icon source
+        // menu owns the choice and the concrete metric; the binding is derived
+        // from the legacy centre source, so the designer does not offer a
+        // second, competing picker.
+        .init(id: "center", slot: .center, title: .hardwareMonitorTitle,
+              isSelectable: false,
+              summary: .hardwareMonitorSettingsMetricsDescription)
     ])
 
     func resolve(presentationID: String, context: IconContentContext) -> SourceResult<IconContentPayload> {
+        if presentationID == "center" {
+            let state = HardwareRingMapper.centerValueState(
+                metric: context.inputs.system.centerMetric,
+                snapshot: context.inputs.sources.hardwareMetrics,
+                configuration: context.configuration.behaviors.hardwareRing,
+                metricColors: context.inputs.sources.hardwareMetricColors,
+                auxiliarySamples: Self.auxiliarySamples(from: context.inputs.system.snapshot,
+                                                         now: context.now),
+                now: context.now,
+                // The shared "middle icon size" scale: the number grows and
+                // shrinks with the Wi-Fi/Bluetooth glyph it replaces, exactly like
+                // the whole-machine wattage centre.
+                scale: context.legacy.connection.wifiScale
+            )
+            return .available(.center(state))
+        }
         if presentationID == "footer" {
             let state = HardwareRingMapper.footerState(
                 metric: context.bottomIndicatorMetric,
@@ -53,6 +76,22 @@ struct HardwareMonitorIconPlugin: IconContentPlugin {
     }
 
     func dependencies(presentationID: String, context: IconContentDependencyContext) -> IconContentDependencies {
+        if presentationID == "center" {
+            let metric = context.centerMetric
+            if metric.usesStatusSnapshot {
+                var samples: Set<IconPreviewSampleSource> = []
+                switch metric {
+                case .volume: samples.insert(.systemVolume)
+                case .wifiSignal: samples.insert(.network)
+                case .batteryLevel: samples.insert(.macBattery)
+                default: break
+                }
+                return .init(samples: samples)
+            }
+            return .init(samples: [.hardwareMonitor],
+                         requiresHardwareMonitor: true,
+                         hardwareMetricIDs: [metric.metricID])
+        }
         if presentationID == "footer" {
             guard let metric = context.bottomIndicatorMetric.hardwareMetric else {
                 return .init(samples: [.hardwareMonitor],
@@ -97,7 +136,7 @@ struct HardwareMonitorIconPlugin: IconContentPlugin {
     }
 
     func capabilities(presentationID: String, context: IconContentDependencyContext) -> Set<IconDesignerBehaviorCapability> {
-        presentationID == "ring" ? [.hardwareMonitor] : []
+        presentationID == "ring" || presentationID == "center" ? [.hardwareMonitor] : []
     }
 
     // MARK: - Top-marker-only readings

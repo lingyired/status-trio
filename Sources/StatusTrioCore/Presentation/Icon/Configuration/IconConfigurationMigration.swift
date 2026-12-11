@@ -48,7 +48,7 @@ enum IconConfigurationMigration {
                 copy.composition.center.primary = .inputSource
             case .inputSource, .bluetoothAudioOutput, .pinnedBluetoothGlyph,
                  .connectedBluetoothDevice, .systemBatteryPercentage,
-                 .chargingStatus, .power, .none:
+                 .chargingStatus, .power, .hardwareMetric, .none:
                 break
             }
         }
@@ -242,6 +242,7 @@ extension IconConfigurationV1 {
         case .power: .power
         case .connectedBluetoothDevice, .bluetoothAudioOutput, .pinnedBluetoothGlyph:
             .bluetoothDevice
+        case .hardwareMetric: .hardwareMetric
         case .network, .automaticLegacy, .none:
             .network
         }

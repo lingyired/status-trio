@@ -141,6 +141,46 @@ final class BrightnessPanelMapperTests: XCTestCase {
         XCTAssertEqual(state.rows.map(\.id), ["a", "b"])
     }
 
+    func testDisabledByUserMapsToTheSharedDoNotControlLabel() {
+        let localization = makeLocalization(.english)
+        let status = BrightnessStatus(displays: [
+            DisplayBrightness(
+                id: "huawei", name: "Huawei", isBuiltin: false,
+                backend: .disabled, source: .unavailable(.disabledByUser)
+            )
+        ])
+
+        let state = BrightnessPanelMapper.map(status, localization: localization)
+        let row = state.rows.first
+        XCTAssertEqual(row?.canAdjust, false)
+        XCTAssertEqual(row?.backend, .disabled)
+        XCTAssertEqual(row?.unavailableText, localization.string(.externalControlDisabled))
+    }
+
+    func testDisabledExternalBrightnessConfigurationDropsTheBetterDisplayUUID() {
+        let configuration = ExternalBrightnessConfiguration(
+            backend: .disabled,
+            betterDisplayUUID: "display-a"
+        ).sanitized()
+
+        XCTAssertEqual(
+            configuration,
+            ExternalBrightnessConfiguration(backend: .disabled, betterDisplayUUID: nil)
+        )
+    }
+
+    func testDisabledExternalVolumeConfigurationIsPreserved() {
+        let configuration = ExternalVolumeConfiguration(
+            backend: .disabled,
+            betterDisplayUUID: "display-a"
+        ).sanitized()
+
+        XCTAssertEqual(
+            configuration,
+            ExternalVolumeConfiguration(backend: .disabled, betterDisplayUUID: nil)
+        )
+    }
+
     private func makeLocalization(_ language: AppLanguage) -> Localization {
         let suiteName = "BrightnessPanelMapperTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

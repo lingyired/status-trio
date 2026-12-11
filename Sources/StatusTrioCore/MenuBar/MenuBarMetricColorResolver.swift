@@ -12,15 +12,63 @@ enum MenuBarMetricColorResolver {
     static func sourceColor(
         for metric: MenuBarMetricID,
         overrides: [HardwareMonitorMetric: IconRGBA],
-        batteryLevel: Double?
+        batteryContext: MenuBarBatteryContext,
+        darkAppearance: Bool
     ) -> IconRGBA? {
         if metric == .batteryLevel {
-            return batteryColor(level: batteryLevel ?? 100)
+            return batteryStatusColor(batteryContext, darkAppearance: darkAppearance)
         }
         guard let hardware = MenuBarMetricRegistry.hardwareMonitorMetric(for: metric) else {
             return nil
         }
         return overrides[hardware] ?? HardwareRingColorConfiguration.recommendedBaseColor(for: hardware)
+    }
+
+    /// Whether the metric has a data-source colour at all. The editor hides
+    /// "跟随数据源" for metrics without one (disk, power, brightness, Wi-Fi
+    /// state) instead of offering a choice that would only paint default ink.
+    static func hasSourceColor(for metric: MenuBarMetricID) -> Bool {
+        metric == .batteryLevel
+            || MenuBarMetricRegistry.hardwareMonitorMetric(for: metric) != nil
+    }
+
+    /// The battery colour the icon ring paints with.
+    ///
+    /// The ring resolves its arc from the battery status role and the user's
+    /// per-role palette; the menu bar reuses that resolution so "跟随数据源"
+    /// never falls back to a fixed green while the arc is black/white, yellow
+    /// or red. `nil` means the system template ink, which is exactly what the
+    /// arc uses while discharging with the system colour.
+    static func batteryStatusColor(
+        _ context: MenuBarBatteryContext,
+        darkAppearance: Bool
+    ) -> IconRGBA? {
+        let (_, role) = IconPresentationMapper.batteryColorRole(
+            context.battery,
+            isHighPowerMode: context.isHighPowerMode,
+            options: context.options
+        )
+        let palette = BatteryStatusColorPalette
+            .resolved(dark: darkAppearance)
+            .applying(context.options.batteryStatusColors, darkAppearance: darkAppearance)
+        switch role {
+        case .discharging:
+            return palette.dischargingIsSystem ? nil : rgba(palette.discharging)
+        case .critical:
+            return rgba(palette.critical)
+        case .lowPower:
+            return rgba(palette.lowPower)
+        case .highPower:
+            return rgba(palette.highPower)
+        case .powered:
+            return rgba(palette.charging)
+        case .connected:
+            return rgba(palette.connected)
+        case .primary, .inactive, .bluetooth, .bluetoothIcon, .custom:
+            // The battery role never returns these; `.primary` (status colours
+            // off, or monochrome charging) is the system ink.
+            return nil
+        }
     }
 
     /// The colour actually painted for a line: fixed wins, otherwise inherit.
@@ -35,15 +83,13 @@ enum MenuBarMetricColorResolver {
         }
     }
 
-    /// Battery level uses the status colour band (critical/low/normal) so the
-    /// value reads as a health signal, matching the icon ring's intent.
-    static func batteryColor(level: Double) -> IconRGBA {
-        if level <= 10 {
-            return IconRGBA(red: 1.0, green: 0.231, blue: 0.188, alpha: 1) // system red
-        }
-        if level <= 20 {
-            return IconRGBA(red: 1.0, green: 0.8, blue: 0.0, alpha: 1) // system yellow
-        }
-        return HardwareRingColorConfiguration.recommendedBaseColor(for: .batteryLevel)
+    private static func rgba(_ color: CGColor) -> IconRGBA {
+        let converted = NSColor(cgColor: color)?.usingColorSpace(.sRGB) ?? .labelColor
+        return IconRGBA(
+            red: Double(converted.redComponent),
+            green: Double(converted.greenComponent),
+            blue: Double(converted.blueComponent),
+            alpha: Double(converted.alphaComponent)
+        )
     }
 }

@@ -9,13 +9,15 @@ final class LegacyChargeLimitAvailabilityTests: XCTestCase {
         bclm: Bool = false,
         pair: Bool = false,
         chte: Bool = false,
+        firmware: Bool = false,
         battery: Bool = true
     ) -> LegacyChargeLimitProbeFacts {
         LegacyChargeLimitProbeFacts(
             hasInternalBattery: battery,
             intelBCLMPresent: bclm,
             siliconPairPresent: pair,
-            siliconCHTEPresent: chte
+            siliconCHTEPresent: chte,
+            firmwareLimitPresent: firmware
         )
     }
 
@@ -47,6 +49,26 @@ final class LegacyChargeLimitAvailabilityTests: XCTestCase {
             helperAvailable: true
         )
         XCTAssertEqual(availability, .available(.siliconLegacyInhibit))
+    }
+
+    func testFirmwareLimitIsAvailableOnTheFifteenBand() {
+        let availability = LegacyChargeLimitAvailability.resolve(
+            probe: probe(firmware: true),
+            architecture: .appleSilicon,
+            osBand: .fifteen,
+            helperAvailable: true
+        )
+        XCTAssertEqual(availability, .available(.firmwareLimit))
+    }
+
+    func testFirmwareLimitWinsWhenTheOldPairIsAlsoReadable() {
+        let availability = LegacyChargeLimitAvailability.resolve(
+            probe: probe(pair: true, chte: true, firmware: true),
+            architecture: .appleSilicon,
+            osBand: .fifteen,
+            helperAvailable: true
+        )
+        XCTAssertEqual(availability, .available(.firmwareLimit))
     }
 
     func testNativeTahoeReportsUnsupportedOSBeforeHelper() {

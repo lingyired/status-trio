@@ -21,7 +21,7 @@ struct ExternalBrightnessConfiguration: Codable, Equatable, Sendable {
         switch backend {
         case .automatic:
             return Self(backend: .automatic, betterDisplayUUID: nil)
-        case .directDDC, .displayServices:
+        case .directDDC, .displayServices, .disabled:
             return Self(backend: backend, betterDisplayUUID: nil)
         case .betterDisplay:
             let uuid = betterDisplayUUID?

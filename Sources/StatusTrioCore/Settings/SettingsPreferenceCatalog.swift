@@ -6,6 +6,9 @@ import Foundation
 /// Helper opt-in, consent, telemetry, onboarding, shortcuts, development/test
 /// state, migration inputs and device identities are not portable. Language
 /// belongs to Localization and is handled by the transfer document/session.
+/// `enablesChargeToFullCancel` is deliberately device-local too: enabling it
+/// writes a system charge limit on cancel, so it keeps the confirmation the
+/// Settings switch exists for instead of arriving through an import.
 @MainActor
 enum SettingsPreferenceCatalog {
     private typealias Value = SettingsTransferValue
@@ -157,6 +160,10 @@ enum SettingsPreferenceCatalog {
             optionalBoolean("monochromeChargingRing", \.monochromeChargingRing),
             batteryColorsPreference,
             enumeration("connectionCenterSource", \.connectionCenterSource, default: .network),
+            customCenterIconPreference,
+            enumeration("connectionCenterMetric", \.connectionCenterMetric,
+                        default: SettingsStore.defaultConnectionCenterMetric,
+                        allowed: HardwareMonitorMetric.allCases),
             enumeration("inputSourceMarkerStyle", \.inputSourceMarkerStyle, default: .systemIcon),
             boolean("prioritizesNetworkErrors", \.prioritizesNetworkErrors, default: true),
             bluetoothColorPreference,
@@ -203,7 +210,10 @@ enum SettingsPreferenceCatalog {
                    default: SettingsStore.defaultAutoLowPowerThreshold, range: SettingsStore.autoLowPowerThresholdRange, step: 1),
             number("batteryFullThreshold", \.batteryFullThreshold,
                    default: SettingsStore.defaultBatteryFullThreshold, range: SettingsStore.batteryFullThresholdRange, step: 1),
-            boolean("autoEnablesLowPowerMode", \.autoEnablesLowPowerMode, default: false)
+            number("lowPowerAutoDisableThreshold", \.lowPowerAutoDisableThreshold,
+                   default: SettingsStore.defaultLowPowerAutoDisableThreshold, range: SettingsStore.lowPowerAutoDisableThresholdRange, step: 1),
+            boolean("autoEnablesLowPowerMode", \.autoEnablesLowPowerMode, default: false),
+            boolean("autoDisablesLowPowerModeAtThreshold", \.autoDisablesLowPowerModeAtThreshold, default: false)
         ]
     }
 
@@ -255,7 +265,7 @@ enum SettingsPreferenceCatalog {
                     default: SettingsStore.defaultPopupPanelScrollWheelAdjustsSliders),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
-            enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .loose),
+            enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .standard),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
             boolean("showsPanelOnHover", \.showsPanelOnHover, default: false),
             enumeration("panelOpenAnimation", \.panelOpenAnimation, default: .fade,
@@ -383,6 +393,47 @@ enum SettingsPreferenceCatalog {
             // intentionally excluded from settings transfer: they are
             // per-surface cosmetics, not portable preferences.
         ]
+    }
+
+    /// The custom centre glyph travels as its JSON-encoded menu-bar icon spec so
+    /// an exported custom middle icon survives import (including the face and
+    /// bold choice of a character). Assets are rejected here because the centre
+    /// renderer cannot draw them; they stay menu-bar-only.
+    private static var customCenterIconPreference: Preference {
+        Preference(
+            key: "connectionCenterCustomIcon",
+            defaultValue: .null,
+            read: { store in
+                guard let icon = store.connectionCenterCustomIcon,
+                      let data = try? JSONEncoder().encode(icon),
+                      let json = String(data: data, encoding: .utf8) else {
+                    return .null
+                }
+                return .string(json)
+            },
+            isValid: { value in
+                switch value {
+                case .null: true
+                case let .string(json): decodedCenterCustomIcon(json) != nil
+                default: false
+                }
+            },
+            write: { value, store in
+                switch value {
+                case .null: store.connectionCenterCustomIcon = nil
+                case let .string(json): store.connectionCenterCustomIcon = decodedCenterCustomIcon(json)
+                default: break
+                }
+            }
+        )
+    }
+
+    private static func decodedCenterCustomIcon(_ json: String) -> MenuBarIconSpec? {
+        guard let data = json.data(using: .utf8),
+              let icon = try? JSONDecoder().decode(MenuBarIconSpec.self, from: data) else {
+            return nil
+        }
+        return SettingsStore.drawableCenterCustomIcon(icon)
     }
 
     private static func mapped<T>(

@@ -27,7 +27,7 @@ struct QuickActionsCardView: View {
     var columns: QuickActionColumns = .four
     /// The shared tile height (`SettingsStore.quickActionTileHeight`), the same
     /// at every column count.
-    var tileHeight: QuickActionTileHeight = .loose
+    var tileHeight: QuickActionTileHeight = .standard
     /// Settings → Battery power-mode authorization and helper readiness, used
     /// to present (not hide) an action that cannot act right now.
     let controlsLowPowerMode: Bool
@@ -293,31 +293,37 @@ private struct QuickActionTileView: View {
         .accessibilityLabel(Text(presentation.title))
         .accessibilityValue(Text(presentation.accessibilityValue))
         .accessibilityHint(Text(presentation.help))
-        .contextMenu {
-            if presentation.action.isTimed {
-                ForEach(SleepTimerDuration.allCases) { option in
-                    Button {
-                        onSelectDuration(option)
-                    } label: {
-                        if option == duration {
-                            Label(localizedDuration(option), systemImage: "checkmark")
-                        } else {
-                            Text(localizedDuration(option))
-                        }
-                    }
-                }
-            } else if presentation.action == .appearanceMode {
-                ForEach(SystemAppearanceMode.menuOrder) { option in
-                    Button {
-                        onSelectAppearanceMode(option)
-                    } label: {
-                        if option == appearanceMode {
-                            Label(localizedAppearanceMode(option), systemImage: "checkmark")
-                        } else {
-                            Text(localizedAppearanceMode(option))
-                        }
-                    }
-                }
+        .overlay { rightClickMenu }
+    }
+
+    /// A native menu opened by the AppKit overlay. SwiftUI's `.contextMenu`
+    /// rebuilds its bridged menu on every tile redraw, and a running countdown
+    /// redraws the grid every 15 seconds; rebuilding an open menu used to
+    /// middle-truncate its titles (#430). The overlay builds a fresh `NSMenu`
+    /// only when the user right-clicks, and nothing resizes it afterwards.
+    @ViewBuilder
+    private var rightClickMenu: some View {
+        if presentation.action.isTimed {
+            QuickActionRightClickMenu {
+                QuickActionContextMenu.makeMenu(
+                    commands: QuickActionContextMenu.durationCommands(
+                        current: duration,
+                        localization: localization,
+                        onSelect: onSelectDuration
+                    ),
+                    layoutDirection: localization.resolvedLanguage.nsLayoutDirection
+                )
+            }
+        } else if presentation.action == .appearanceMode {
+            QuickActionRightClickMenu {
+                QuickActionContextMenu.makeMenu(
+                    commands: QuickActionContextMenu.appearanceCommands(
+                        current: appearanceMode,
+                        localization: localization,
+                        onSelect: onSelectAppearanceMode
+                    ),
+                    layoutDirection: localization.resolvedLanguage.nsLayoutDirection
+                )
             }
         }
     }
@@ -407,18 +413,6 @@ private struct QuickActionTileView: View {
                 if presentation.isOn { effectiveTint.opacity(colorScheme == .dark ? 0.26 : 0.18) }
             }
         }
-    }
-
-    private func localizedAppearanceMode(_ option: SystemAppearanceMode) -> String {
-        switch option {
-        case .light: localization.string(.quickActionsAppearanceLight)
-        case .dark: localization.string(.quickActionsAppearanceDark)
-        case .automatic: localization.string(.quickActionsAppearanceAutomatic)
-        }
-    }
-
-    private func localizedDuration(_ option: SleepTimerDuration) -> String {
-        localization.string(option.localizationKey)
     }
 }
 

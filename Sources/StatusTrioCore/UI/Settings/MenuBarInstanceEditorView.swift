@@ -11,6 +11,9 @@ import SwiftUI
 /// which instance and which row it edits.
 struct MenuBarInstanceEditorView: View {
     @ObservedObject var model: MenuBarInstanceEditorModel
+    /// Live battery state for the "跟随数据源" preview colour. It is read, not
+    /// observed, so ordinary status ticks do not rebuild the whole editor.
+    let statusStore: SystemStatusStore
     let localization: Localization
 
     @State private var selectedSlot: MenuBarLineSlot = .top
@@ -30,6 +33,19 @@ struct MenuBarInstanceEditorView: View {
                 onChange: { model.applyInteractionChange($0) }
             )
         }
+        .onAppear { adoptLiveBattery() }
+        .onReceive(statusStore.$snapshot) { _ in adoptLiveBattery() }
+        .onReceive(statusStore.highPowerMode.$isHighPowerMode) { _ in adoptLiveBattery() }
+    }
+
+    /// The inspector's inherited battery colour must match the ring's current
+    /// status colour, so the editor adopts the same battery snapshot the
+    /// status items render from.
+    private func adoptLiveBattery() {
+        model.updateLiveBattery(
+            statusStore.snapshot.battery,
+            isHighPowerMode: statusStore.highPowerMode.isHighPowerMode
+        )
     }
 
     // MARK: - Basics

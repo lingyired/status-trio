@@ -56,6 +56,16 @@ extension SettingsStore {
             configuration.composition.center = SlotSelection(primary: .connectedBluetoothDevice, fallback: .network)
         case .network:
             configuration.composition.center = SlotSelection(primary: .automaticLegacy, fallback: .network)
+        case .hardwareMetric:
+            // The hardware-monitor plugin draws this centre, so the binding is
+            // explicit rather than folded through the legacy scene.
+            configuration.composition.center = SlotSelection(primary: .hardwareMetric, fallback: .network)
+        case .customIcon:
+            // The custom glyph is runtime-only (its spec lives in the legacy
+            // options), so it shares the `.automaticLegacy` binding and the
+            // mapper reads the picked icon from there. A removed icon falls
+            // back to the network glyph.
+            configuration.composition.center = SlotSelection(primary: .automaticLegacy, fallback: .network)
         }
 
         // Outer ring: the Mac battery by default, or the AirPods battery with a
@@ -310,10 +320,21 @@ extension SettingsStore {
             connectionCenterSource = .chargingStatus
         case .power:
             connectionCenterSource = .power
+        case .hardwareMetric:
+            connectionCenterSource = .hardwareMetric
         case .bluetoothAudioOutput, .pinnedBluetoothGlyph, .connectedBluetoothDevice:
             connectionCenterSource = .bluetoothDevice
-        case .network, .automaticLegacy, .none:
+        case .network, .none:
             connectionCenterSource = .network
+        case .automaticLegacy:
+            // `.automaticLegacy` is the binding used by both the network glyph
+            // and a user-picked custom glyph. Keep the custom source when one is
+            // already selected so an unrelated designer edit cannot silently
+            // replace the user's icon; the middle-icon picker remains the
+            // authority for leaving it.
+            if connectionCenterSource != .customIcon {
+                connectionCenterSource = .network
+            }
         }
         showsWiFiIconForEthernet = behaviors.networkCenter.showsWiFiIconForEthernet
         showsWiFiIconForHotspot = behaviors.networkCenter.showsWiFiIconForHotspot
@@ -532,6 +553,8 @@ extension SettingsStore {
                 connectionCenterSource = .chargingStatus
             case .power:
                 connectionCenterSource = .power
+            case .hardwareMetric:
+                connectionCenterSource = .hardwareMetric
             case .none:
                 break
             }

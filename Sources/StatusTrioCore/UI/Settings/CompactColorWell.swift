@@ -35,6 +35,10 @@ struct CompactColorWell: NSViewRepresentable {
     var activation = 0
     let onChange: (NSColor) -> Void
 
+    /// SwiftUI's `.disabled` does not reach an AppKit child view on its own;
+    /// mirror it onto the well so a disabled control also looks disabled.
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeCoordinator() -> Coordinator {
         Coordinator(onChange: onChange, activation: activation)
     }
@@ -55,10 +59,12 @@ struct CompactColorWell: NSViewRepresentable {
     func updateNSView(_ well: NSColorWell, context: Context) {
         if !well.color.isEqual(color) { well.color = color }
         well.setAccessibilityLabel(accessibilityLabel)
+        well.isEnabled = isEnabled
         context.coordinator.onChange = onChange
 
         if context.coordinator.activation != activation {
             context.coordinator.activation = activation
+            guard isEnabled else { return }
             DispatchQueue.main.async {
                 well.performClick(nil)
             }

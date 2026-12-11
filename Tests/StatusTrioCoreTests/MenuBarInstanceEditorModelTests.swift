@@ -267,4 +267,52 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         XCTAssertNotNil(model.lineContent.bottom)
         XCTAssertEqual(contents(model, .bottom), [.metric(.gpuUsage)])
     }
+
+    func testBatterySourceColorFollowsLiveBatteryState() {
+        let (model, _) = makeModel()
+        model.addMetricElement(.batteryLevel, slot: .top)
+        guard let element = model.elements(slot: .top).first else {
+            return XCTFail("missing battery element")
+        }
+
+        // A normally discharging battery paints the ring in the system label
+        // colour, so the inherited colour is the template ink (nil).
+        XCTAssertNil(model.dataSourceColor(for: element, darkAppearance: true))
+
+        model.updateLiveBattery(
+            BatteryStatus(
+                rawPercentage: 50,
+                isPresent: true,
+                isCharging: true,
+                isLowPowerMode: false,
+                isConnectedToPower: true
+            ),
+            isHighPowerMode: false
+        )
+        let charging = model.dataSourceColor(for: element, darkAppearance: true)
+        XCTAssertNotNil(charging)
+
+        model.updateLiveBattery(
+            BatteryStatus(
+                rawPercentage: 8,
+                isPresent: true,
+                isCharging: false,
+                isLowPowerMode: false,
+                isConnectedToPower: false
+            ),
+            isHighPowerMode: false
+        )
+        let critical = model.dataSourceColor(for: element, darkAppearance: true)
+        XCTAssertNotNil(critical)
+        XCTAssertNotEqual(charging, critical)
+    }
+
+    func testDataSourceColorIsNilForMetricsWithoutColor() {
+        let (model, _) = makeModel()
+        model.addMetricElement(.wifiConnectionStatus, slot: .top)
+        guard let element = model.elements(slot: .top).first else {
+            return XCTFail("missing element")
+        }
+        XCTAssertNil(model.dataSourceColor(for: element, darkAppearance: false))
+    }
 }

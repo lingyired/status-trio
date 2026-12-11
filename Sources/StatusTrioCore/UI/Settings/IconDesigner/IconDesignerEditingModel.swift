@@ -79,7 +79,7 @@ enum IconDesignerEditingModel {
         switch source {
         case .systemBatteryPercentage, .chargingStatus:
             return min(6, max(0.5, configuration.behaviors.systemBatteryRing.textScale * legacyAppearanceFactor))
-        case .network, .inputSource, .power:
+        case .network, .inputSource, .power, .hardwareMetric:
             return min(6, max(0.5, configuration.legacyPresentationConfiguration.connection.wifiScale * legacyAppearanceFactor))
         case .bluetoothAudioOutput, .connectedBluetoothDevice, .pinnedBluetoothGlyph:
             return min(6, max(0.5, configuration.behaviors.bluetoothAudioCenter.symbolScale * legacyAppearanceFactor))
@@ -97,7 +97,7 @@ enum IconDesignerEditingModel {
         if let normalized = configuration.appearance.center.normalizedSizePercentage { return normalized }
         let legacyScale = effectiveCenterScale(for: source, in: configuration)
         switch source {
-        case .network, .inputSource, .power:
+        case .network, .inputSource, .power, .hardwareMetric:
             if let legacyPercentage = configuration.appearance.center.normalizedPercentageScale { return legacyPercentage }
             return legacyScale / wifiScaleForCommonPercentageSize
         case .systemBatteryPercentage, .chargingStatus:

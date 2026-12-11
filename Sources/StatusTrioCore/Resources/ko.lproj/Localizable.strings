@@ -86,8 +86,16 @@
 "settings.appIcon.middleIcon.power" = "전력(와트)";
 "settings.appIcon.middleIcon.chargingStatus" = "충전 상태";
 "settings.appIcon.middleIcon.chargingStatus.description" = "백분율 대신 충전 상태를 표시합니다. 중복을 피하기 위해 위쪽 호의 충전 표시가 꺼집니다.";
+"settings.appIcon.middleIcon.hardwareMetric" = "하드웨어 지표";
+"settings.appIcon.middleIcon.custom" = "사용자 지정";
+"settings.appIcon.middleIcon.customPicker" = "가운데 아이콘 선택";
+"settings.appIcon.middleIcon.customIcon" = "사용자 지정 아이콘";
+"settings.appIcon.middleIcon.customIcon.choose" = "아이콘 선택…";
+"settings.appIcon.middleIcon.customIcon.empty" = "선택한 아이콘 없음";
+"settings.appIcon.middleIcon.metric" = "지표";
+"settings.appIcon.middleIcon.metric.description" = "가운데에 표시할 값: CPU/GPU 사용률, 메모리, 온도, 팬, 네트워크 속도, 음량, Wi-Fi 신호 또는 배터리 잔량.";
 "settings.appIcon.middleIcon.size" = "중앙 아이콘 크기";
-"settings.appIcon.middleIcon.size.description" = "중앙에 표시되는 모든 내용(Wi-Fi, Bluetooth, 입력 소스, 숫자)에 공통으로 적용되는 크기입니다.";
+"settings.appIcon.middleIcon.size.description" = "중앙에 표시되는 모든 내용(Wi-Fi, Bluetooth, 입력 소스, 숫자, 사용자 지정 아이콘)에 공통으로 적용되는 크기입니다.";
 "settings.appIcon.middleIcon.networkWarnings" = "네트워크 문제 우선 표시";
 "settings.appIcon.middleIcon.networkWarnings.description" = "Mac이 실제로 오프라인일 때 중앙에 선택한 소스 대신 네트워크 상태를 표시합니다.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "병음 아이콘";
@@ -1117,8 +1125,10 @@
 "brightness.backend.automatic" = "자동";
 "brightness.backend.directDDC" = "직접 DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "제어 안 함";
 "settings.brightness.description" = "이 스위치는 상태 패널에서 해당 디스플레이의 밝기 행만 숨깁니다. 밝기 제어 방식은 그대로입니다.";
 "settings.brightness.backend" = "밝기 제어 방식";
+"settings.brightness.retry" = "다시 검색";
 // About: community, author social links and more apps
 "settings.about.social.title" = "작성자 팔로우";
 "settings.about.social.douyin" = "Douyin";
@@ -1201,6 +1211,7 @@
 "settings.battery.legacyChargeLimit.target" = "최대 충전량";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "80~100%를 드래그하세요. 100%는 제한 없음입니다.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "시스템 설정 → 배터리 → 배터리 상태에서 ‘최적화된 배터리 충전’을 끄는 것을 권장합니다.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "macOS를 업데이트하면 상한이 자동으로 꺼집니다. 계속 필요하면 다시 켜세요.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "잠자기 중";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "뚜껑을 닫을 때 충전 처리 방식.";
 "settings.battery.legacyChargeLimit.sleepPause" = "충전 일시 중지";
@@ -1235,8 +1246,12 @@
 "settings.battery.colors.highPower" = "고전력 모드";
 "battery.lowPowerMode.autoEnable" = "저전력 모드 자동 켜기";
 "battery.lowPowerMode.autoEnableDescription" = "전원을 분리하면 배터리 잔량이 저배터리 임계값 아래로 떨어질 때 저전력 모드가 자동으로 켜집니다. 저배터리마다 한 번만 실행됩니다.";
+"battery.lowPowerMode.autoDisable" = "저전력 모드 자동 해제";
+"battery.lowPowerMode.autoDisableDescription" = "배터리 잔량이 자동 해제 임계값에 도달하면 저전력 모드가 자동으로 꺼집니다. 이 값까지 충전된 경우가 대상이며, 전원을 연결하기만 해서는 해제되지 않습니다.";
 "settings.battery.autoLowPowerThreshold" = "자동 켜기 임계값";
 "settings.battery.autoLowPowerThresholdDescription" = "배터리 사용 중 배터리가 이 수준까지 떨어지면 저전력 모드가 켜집니다.";
+"settings.battery.autoLowPowerDisableThreshold" = "자동 해제 임계값";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "배터리 잔량이 이 값에 도달하면 저전력 모드가 꺼집니다. 자동 켜기 임계값과 별개입니다.";
 "battery.highPowerMode.toggle" = "고전력 모드";
 "battery.details.highPower.unsupported" = "지원 안 됨";
 "battery.highPowerMode.toggleDescription" = "팬 속도를 높여 지속 성능을 끌어올립니다. 팬 소음이 커집니다.";
@@ -1277,6 +1292,8 @@
 "hardware.monitor.gpu" = "GPU 사용량";
 "hardware.monitor.temperature" = "CPU 온도";
 "hardware.monitor.gpuTemperature" = "GPU 온도";
+"hardware.monitor.hottestCPU" = "최고 온도";
+"hardware.monitor.hottestGPU" = "최고 온도";
 "hardware.monitor.fan" = "팬";
 "hardware.monitor.collecting" = "수집 중";
 "hardware.monitor.unsupported" = "지원하지 않음";
@@ -1311,7 +1328,6 @@
 "hardware.monitor.settings.showInPanel.description" = "하드웨어 모니터 카드를 상태 패널에 추가합니다.";
 "hardware.monitor.settings.metrics" = "항목";
 "hardware.monitor.settings.metrics.description" = "표시할 항목을 선택하고 드래그하여 순서를 바꿉니다. 마지막 항목은 끌 수 없습니다.";
-"hardware.monitor.battery" = "배터리";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "사용자 지정";
@@ -1471,7 +1487,7 @@
 "app.forceQuit.confirmAction" = "강제 종료";
 "app.forceQuit.failed" = "%@을(를) 종료하지 못했습니다(다른 사용자 또는 시스템 프로세스일 수 있음).";
 "hardware.detail.totalUsage" = "총 사용률";
-"hardware.detail.temperature" = "온도";
+"hardware.detail.temperature" = "평균 온도";
 "hardware.detail.logicalCores" = "논리 코어";
 "hardware.detail.efficiencyCores" = "효율 코어";
 "hardware.detail.performanceCores" = "성능 코어";
@@ -1571,8 +1587,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "전체 디스크 사용률";
 "menubar.metric.diskCombinedFree" = "전체 디스크 여유 공간";
 "menubar.metric.diskFree" = "남은 디스크";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "Wi-Fi 상태";
+"menubar.metric.wifiConnected" = "연결됨";
+"menubar.metric.wifiDisconnected" = "연결 안 됨";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "메뉴 막대 레이아웃";
@@ -1595,6 +1612,7 @@
 "menubar.editor.systemDefault" = "System default";
 "menubar.editor.leadingIcon" = "Leading icon";
 "menubar.editor.customIcon" = "Custom Icon";
+"menubar.editor.close" = "닫기";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
 "menubar.editor.iconSize" = "Icon size";

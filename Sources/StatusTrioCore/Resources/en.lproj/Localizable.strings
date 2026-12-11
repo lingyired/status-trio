@@ -86,8 +86,16 @@
 "settings.appIcon.middleIcon.power" = "Power (Watts)";
 "settings.appIcon.middleIcon.chargingStatus" = "Charging status";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Uses charging state instead of the percentage. The top arc's charging indicator turns off to avoid a duplicate.";
+"settings.appIcon.middleIcon.hardwareMetric" = "Hardware Metric";
+"settings.appIcon.middleIcon.custom" = "Custom";
+"settings.appIcon.middleIcon.customPicker" = "Choose Middle Icon";
+"settings.appIcon.middleIcon.customIcon" = "Custom Icon";
+"settings.appIcon.middleIcon.customIcon.choose" = "Choose Icon…";
+"settings.appIcon.middleIcon.customIcon.empty" = "No icon chosen";
+"settings.appIcon.middleIcon.metric" = "Metric";
+"settings.appIcon.middleIcon.metric.description" = "The number shown in the middle: CPU or GPU usage, memory, temperature, fan speed, network speed, volume, Wi-Fi signal or battery level.";
 "settings.appIcon.middleIcon.size" = "Middle Icon Size";
-"settings.appIcon.middleIcon.size.description" = "One size for every middle content: Wi-Fi, Bluetooth, input source, and numbers.";
+"settings.appIcon.middleIcon.size.description" = "One size for every middle content: Wi-Fi, Bluetooth, input source, numbers, and custom icons.";
 "settings.appIcon.middleIcon.networkWarnings" = "Show network problems instead";
 "settings.appIcon.middleIcon.networkWarnings.description" = "When the Mac is genuinely offline, the middle shows the network state instead of the selected source.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "Pinyin icon";
@@ -1116,8 +1124,10 @@
 "brightness.backend.automatic" = "Automatic";
 "brightness.backend.directDDC" = "Direct DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Do Not Control";
 "settings.brightness.description" = "These switches only hide that display's brightness row in the status panel. Brightness control is unchanged.";
 "settings.brightness.backend" = "Brightness Control Method";
+"settings.brightness.retry" = "Retry";
 // About: community, author social links and more apps
 "settings.about.social.title" = "Follow the Author";
 "settings.about.social.douyin" = "Douyin";
@@ -1200,6 +1210,7 @@
 "settings.battery.legacyChargeLimit.target" = "Maximum charge";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "Drag 80–100%; 100% means no limit.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "Recommended: turn off “Optimized Battery Charging” in System Settings → Battery → Battery Health so it does not fight this limit.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "After a macOS update the limit turns off automatically; turn it on again if you still want it.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "While sleeping";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "What happens to charging when the lid closes.";
 "settings.battery.legacyChargeLimit.sleepPause" = "Pause charging";
@@ -1235,8 +1246,12 @@
 "settings.battery.colors.discharging" = "Discharging (not on power)";
 "battery.lowPowerMode.autoEnable" = "Auto-enable Low Power Mode";
 "battery.lowPowerMode.autoEnableDescription" = "When unplugged, Low Power Mode turns on automatically once the battery drops below the low-battery threshold. Once per low-battery cycle.";
+"battery.lowPowerMode.autoDisable" = "Auto-disable Low Power Mode";
+"battery.lowPowerMode.autoDisableDescription" = "Low Power Mode turns off automatically once the battery reaches the auto-disable level. Charging to that level counts; connecting power alone does not.";
 "settings.battery.autoLowPowerThreshold" = "Auto-enable threshold";
 "settings.battery.autoLowPowerThresholdDescription" = "Low Power Mode turns on when the battery drops to this level while on battery.";
+"settings.battery.autoLowPowerDisableThreshold" = "Auto-disable threshold";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "Low Power Mode turns off when the battery reaches this level. Independent of the auto-enable threshold.";
 "battery.highPowerMode.toggle" = "High Power Mode";
 "battery.details.highPower.unsupported" = "Not supported";
 "battery.highPowerMode.toggleDescription" = "Runs the fans faster for higher sustained performance, at the cost of more fan noise.";
@@ -1277,6 +1292,8 @@
 "hardware.monitor.gpu" = "GPU usage";
 "hardware.monitor.temperature" = "CPU temp.";
 "hardware.monitor.gpuTemperature" = "GPU temp.";
+"hardware.monitor.hottestCPU" = "Hottest temperature";
+"hardware.monitor.hottestGPU" = "Hottest temperature";
 "hardware.monitor.fan" = "Fan";
 "hardware.monitor.collecting" = "Collecting";
 "hardware.monitor.unsupported" = "Unsupported";
@@ -1311,7 +1328,6 @@
 "hardware.monitor.settings.showInPanel.description" = "Adds the hardware monitor card to the status panel.";
 "hardware.monitor.settings.metrics" = "Metrics";
 "hardware.monitor.settings.metrics.description" = "Choose which metrics to show and drag to reorder. The last enabled metric can’t be turned off.";
-"hardware.monitor.battery" = "Battery";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "Custom";
@@ -1471,7 +1487,7 @@
 "app.forceQuit.confirmAction" = "Force Quit";
 "app.forceQuit.failed" = "Couldn't quit %@ (it may belong to another user or a system process).";
 "hardware.detail.totalUsage" = "Total usage";
-"hardware.detail.temperature" = "Temperature";
+"hardware.detail.temperature" = "Average temperature";
 "hardware.detail.logicalCores" = "Logical cores";
 "hardware.detail.efficiencyCores" = "Efficiency cores";
 "hardware.detail.performanceCores" = "Performance cores";
@@ -1570,6 +1586,7 @@
 "menubar.metric.diskCombinedUsagePercent" = "All Disks Usage";
 "menubar.metric.diskCombinedFree" = "All Disks Free";
 "menubar.metric.diskFree" = "Disk Free";
+"menubar.metric.wifiStatus" = "Wi-Fi Status";
 "menubar.metric.wifiConnected" = "Connected";
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
@@ -1594,6 +1611,7 @@
 "menubar.editor.systemDefault" = "System default";
 "menubar.editor.leadingIcon" = "Leading icon";
 "menubar.editor.customIcon" = "Custom Icon";
+"menubar.editor.close" = "Close";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
 "menubar.editor.iconSize" = "Icon size";

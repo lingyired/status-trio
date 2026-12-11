@@ -24,6 +24,7 @@ enum MenuBarMetricRegistry {
         case .cpuTemperature: return .hardwareMonitorTemperature
         case .gpuUsage: return .hardwareMonitorGPU
         case .gpuTemperature: return .hardwareMonitorGPUTemperature
+        case .batteryTemperature: return .hardwareMonitorBatteryTemperature
         case .memoryUsage: return .hardwareMonitorMemory
         case .memoryUsed: return .menuBarMetricMemoryUsed
         case .memoryFree: return .menuBarMetricMemoryFree
@@ -42,11 +43,11 @@ enum MenuBarMetricRegistry {
         case .networkDownload: return .hardwareMonitorDownload
         case .networkUpload: return .hardwareMonitorUpload
         case .fanRPM: return .hardwareMonitorFan
-        case .batteryLevel: return .hardwareMonitorBattery
+        case .batteryLevel: return .settingsHardwareRingTopBatteryPercentage
         case .systemPower: return .menuBarMetricSystemPower
         case .inputPower: return .menuBarMetricInputPower
         case .batteryPower: return .menuBarMetricBatteryPower
-        case .wifiConnectionStatus: return .menuBarMetricWifiConnected
+        case .wifiConnectionStatus: return .menuBarMetricWifiStatus
         case .outputVolume: return .hardwareMonitorVolume
         case .screenBrightness: return .settingsTabBrightness
         }
@@ -64,6 +65,7 @@ enum MenuBarMetricRegistry {
         case .cpuTemperature: return .cpuTemperature
         case .gpuUsage: return .gpuUsage
         case .gpuTemperature: return .gpuTemperature
+        case .batteryTemperature: return .batteryTemperature
         case .memoryUsage, .memoryUsed, .memoryFree: return .memoryUsage
         case .memoryPressurePercent: return .memoryPressure
         case .networkDownload: return .downloadSpeed
@@ -89,6 +91,7 @@ enum MenuBarMetricRegistry {
         case .cpuTemperature: return .cpuTemperature
         case .gpuUsage: return .gpuUsage
         case .gpuTemperature: return .gpuTemperature
+        case .batteryTemperature: return .batteryTemperature
         case .memoryUsage: return .memoryUsage
         case .memoryUsed: return .memoryUsedBytes
         case .memoryFree: return .memoryFreeBytes
@@ -169,7 +172,7 @@ enum MenuBarMetricRegistry {
             return HardwareDetailFormat.bytes(value)
         case .diskUsagePercent, .diskExternalUsagePercent, .diskCombinedUsagePercent:
             return String(format: "%.0f%%", min(100, max(0, value)))
-        case .cpuTemperature, .gpuTemperature:
+        case .cpuTemperature, .gpuTemperature, .batteryTemperature:
             return temperatureStyle.text(for: value)
         case .fanRPM:
             return String(format: "%.0f RPM", value)

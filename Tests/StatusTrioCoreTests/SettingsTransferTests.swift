@@ -205,9 +205,54 @@ struct SettingsTransferSessionTests {
         }
     }
 
-    @Test(arguments: ["memoryUsage", "memoryPressure"])
-    func memoryUsageAndPressureRoundTripAsSeparateOptions(_ rawValue: String) throws {
+    @Test func hardwareCenterSourceAndMetricRoundTripThroughAnExportedFile() throws {
+        let (source, sourceLocalization, sourceDirectory, sourceDefaults, sourceName) = try fixture()
+        let (target, targetLocalization, targetDirectory, targetDefaults, targetName) = try fixture()
+        defer {
+            sourceDefaults.removePersistentDomain(forName: sourceName)
+            targetDefaults.removePersistentDomain(forName: targetName)
+        }
+
+        source.connectionCenterSource = .hardwareMetric
+        source.connectionCenterMetric = .memoryPressure
+        let exporter = SettingsTransferSession(
+            store: source, localization: sourceLocalization, backupDirectory: sourceDirectory)
+        let importer = SettingsTransferSession(
+            store: target, localization: targetLocalization, backupDirectory: targetDirectory)
+
+        let preview = try importer.stageImport(exporter.exportData())
+        #expect(preview.warnings.isEmpty)
+        _ = try importer.applyImport()
+
+        #expect(target.connectionCenterSource == .hardwareMetric)
+        #expect(target.connectionCenterMetric == .memoryPressure)
+        #expect(SettingsStore(defaults: targetDefaults).connectionCenterSource == .hardwareMetric)
+        #expect(SettingsStore(defaults: targetDefaults).connectionCenterMetric == .memoryPressure)
+        let exported = try SettingsTransferDocument.decode(exporter.exportData())
+        #expect(exported.preferences["connectionCenterSource"] == .string("hardwareMetric"))
+        #expect(exported.preferences["connectionCenterMetric"] == .string("memoryPressure"))
+    }
+
+    @Test func importingTemperatureCoversTheCenterMetric() throws {
         let (store, localization, directory, defaults, name) = try fixture()
+        defer { defaults.removePersistentDomain(forName: name) }
+        store.connectionCenterSource = .hardwareMetric
+        store.connectionCenterMetric = .gpuTemperature
+        let session = SettingsTransferSession(
+            store: store, localization: localization, backupDirectory: directory)
+        let document = SettingsTransferDocument(appVersion: "1.12.0", preferences: [
+            "connectionCenterSource": .string("hardwareMetric"),
+            "connectionCenterMetric": .string("gpuTemperature"),
+            "hardwareTemperatureMonitoringEnabled": .bool(false),
+        ])
+        _ = try session.stageImport(document.encoded())
+        _ = try session.applyImport()
+        #expect(store.connectionCenterMetric == .gpuUsage)
+        #expect(store.iconRuntimePresentationOptions.connectionCenterMetric == .gpuUsage)
+    }
+
+    @Test(arguments: ["memoryUsage", "memoryPressure"])
+    func memoryUsageAndPressureRoundTripAsSeparateOptions(_ rawValue: String) throws {        let (store, localization, directory, defaults, name) = try fixture()
         defer { defaults.removePersistentDomain(forName: name) }
         let session = SettingsTransferSession(store: store, localization: localization, backupDirectory: directory)
         let document = SettingsTransferDocument(appVersion: "1.10.4", preferences: [

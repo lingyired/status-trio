@@ -155,6 +155,16 @@ final class SettingsIconEditorContext: IconEditorContext {
         set { store.connectionCenterSource = newValue }
     }
 
+    var centerMetric: HardwareMonitorMetric {
+        get { store.connectionCenterMetric }
+        set { store.connectionCenterMetric = newValue }
+    }
+
+    var centerCustomIcon: MenuBarIconSpec? {
+        get { store.connectionCenterCustomIcon }
+        set { store.connectionCenterCustomIcon = newValue }
+    }
+
     var showsWiFiIconForEthernet: Bool {
         get { store.showsWiFiIconForEthernet }
         set { store.showsWiFiIconForEthernet = newValue }

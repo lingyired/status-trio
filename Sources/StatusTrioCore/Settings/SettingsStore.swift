@@ -113,6 +113,12 @@ final class SettingsStore: ObservableObject {
     /// (for example 90%) without turning the icon red at 90%.
     static let autoLowPowerThresholdRange: ClosedRange<Double> = 0...100
     static let defaultAutoLowPowerThreshold: Double = 20
+    /// The level at which the automation (#423) switches Low Power Mode back
+    /// off. Independent of the auto-enable threshold above: charging to 80%
+    /// and dropping to 20% are two different intents, and reusing one number
+    /// would let either automation undo the other the moment they crossed.
+    static let lowPowerAutoDisableThresholdRange: ClosedRange<Double> = 0...100
+    static let defaultLowPowerAutoDisableThreshold: Double = 50
     static let defaultBatteryCriticalThreshold: Double = 20
     /// The ring closes at the level the user picks. The floor keeps the arc a
     /// usable fraction of the circle instead of a hairline at 1%.
@@ -193,6 +199,7 @@ final class SettingsStore: ObservableObject {
     static let batteryStatusColorsCriticalDefaultsKey = "batteryStatusColors.critical"
     static let batteryCriticalThresholdDefaultsKey = "batteryCriticalThreshold"
     static let autoLowPowerThresholdDefaultsKey = "autoLowPowerThreshold"
+    static let lowPowerAutoDisableThresholdDefaultsKey = "lowPowerAutoDisableThreshold"
     static let batteryFullThresholdDefaultsKey = "batteryFullThreshold"
     static let batterySymbolScaleDefaultsKey = "batterySymbolScale"
     static let showsWiFiIconForEthernetDefaultsKey = "showsWiFiIconForEthernet"
@@ -213,10 +220,29 @@ final class SettingsStore: ObservableObject {
     /// Migration-only: superseded by `connectionCenterSource`. Read once at
     /// launch, then removed so it can never override a later selection.
     static let showsBatteryPercentageInConnectionSlotDefaultsKey = "showsBatteryPercentageInConnectionSlot"
+    /// Keeps stored/imported custom centre icons limited to the kinds the icon
+    /// renderer can draw in the centre slot. Assets have no file URL there, so
+    /// they stay menu-bar-only and a stale value falls back to the network.
+    static func drawableCenterCustomIcon(_ icon: MenuBarIconSpec) -> MenuBarIconSpec? {
+        switch icon.source {
+        case .sfSymbol, .character, .emoji: icon
+        case .asset: nil
+        }
+    }
+
     /// Raw value of `ConnectionCenterSource`. Missing or unknown values decode
     /// to `.network`, so a downgrade or corrupted default never changes the
     /// shipped icon behaviour.
     static let connectionCenterSourceDefaultsKey = "connectionCenterSource"
+    /// Which hardware-monitor metric the `.hardwareMetric` centre source draws.
+    /// Kept beside `connectionCenterSource` so the concrete metric can change
+    /// without touching the source enum, mirroring `bottomIndicatorMetric`.
+    static let defaultConnectionCenterMetric: HardwareMonitorMetric = .cpuUsage
+    static let connectionCenterMetricDefaultsKey = "connectionCenterMetric"
+    /// JSON-encoded `MenuBarIconSpec` drawn when the centre source is
+    /// `.customIcon`. Missing or undecodable values fall back to the network
+    /// glyph, so a downgrade or corruption never leaves the slot blank.
+    static let connectionCenterCustomIconDefaultsKey = "connectionCenterCustomIcon"
     /// Raw value of `InputSourceMarkerStyle`. Missing or unknown values decode
     /// to `.systemIcon`, so the Apple Pinyin 简/繁 marker stays opt-in and a
     /// downgrade never changes the shipped icon behaviour.
@@ -252,6 +278,7 @@ final class SettingsStore: ObservableObject {
     static let showsBluetoothPowerControlDefaultsKey = "showsBluetoothPowerControl"
     static let controlsLowPowerModeDefaultsKey = "controlsLowPowerMode"
     static let autoEnablesLowPowerModeDefaultsKey = "autoEnablesLowPowerMode"
+    static let autoDisablesLowPowerModeAtThresholdDefaultsKey = "autoDisablesLowPowerModeAtThreshold"
     static let showsNearbyBluetoothBatteryDevicesDefaultsKey = "showsNearbyBluetoothBatteryDevices"
     static let showsMobileDeviceBatteryLevelsDefaultsKey = "showsMobileDeviceBatteryLevels"
     static let showsAppleDevicesAndBatteryDefaultsKey = "showsAppleDevicesAndBattery"
@@ -808,8 +835,8 @@ final class SettingsStore: ObservableObject {
         }
     }
     /// How tall a quick-action tile is, the same for every column count. The
-    /// default matches the height the old four-column square had.
-    @Published var quickActionTileHeight: QuickActionTileHeight = .loose {
+    /// default is the middle height.
+    @Published var quickActionTileHeight: QuickActionTileHeight = .standard {
         didSet {
             guard quickActionTileHeight != oldValue else { return }
             defaults.set(
@@ -1116,6 +1143,18 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// The level at which #423 switches Low Power Mode off by itself.
+    @Published var lowPowerAutoDisableThreshold: Double {
+        didSet {
+            let clamped = Self.clampedLowPowerAutoDisableThreshold(lowPowerAutoDisableThreshold)
+            guard clamped == lowPowerAutoDisableThreshold else {
+                lowPowerAutoDisableThreshold = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Self.lowPowerAutoDisableThresholdDefaultsKey)
+        }
+    }
+
     /// The level at which the battery ring counts as full (#105).
     ///
     /// Charge limiting holds a plugged-in battery below 100%, so a ring scaled
@@ -1252,6 +1291,39 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// The glyph the middle-icon source picker stores for `.customIcon`.
+    /// Editing it keeps `.customIcon` selected; only an explicitly empty pick
+    /// (the picker's remove button) falls back to the network glyph.
+    @Published var connectionCenterCustomIcon: MenuBarIconSpec? {
+        didSet {
+            guard connectionCenterCustomIcon != oldValue else { return }
+            if let icon = connectionCenterCustomIcon,
+               let data = try? JSONEncoder().encode(icon) {
+                defaults.set(data, forKey: Self.connectionCenterCustomIconDefaultsKey)
+            } else {
+                defaults.removeObject(forKey: Self.connectionCenterCustomIconDefaultsKey)
+            }
+        }
+    }
+
+    /// The hardware-monitor reading the centre slot draws when
+    /// `connectionCenterSource` is `.hardwareMetric`. Turned into a sample by
+    /// the hardware-monitor plugin; changing it never rewrites the slot binding.
+    @Published var connectionCenterMetric: HardwareMonitorMetric = SettingsStore.defaultConnectionCenterMetric {
+        didSet {
+            // A temperature reading has no source while monitoring is off; keep
+            // the slot on the usage fallback instead of showing a permanent
+            // placeholder. Same rule as `bottomIndicatorMetric`.
+            let metric = hardwareTemperatureMonitoringEnabled
+                ? connectionCenterMetric
+                : connectionCenterMetric.withoutCPUGPUTemperature
+            if metric != connectionCenterMetric {
+                connectionCenterMetric = metric
+            }
+            defaults.set(metric.rawValue, forKey: Self.connectionCenterMetricDefaultsKey)
+        }
+    }
+
     /// How Apple's two Pinyin input sources draw their middle marker: the
     /// system image (default, pre-#297), 简/繁, or 中. See
     /// `InputSourceMarkerStyle`.
@@ -1364,6 +1436,19 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 autoEnablesLowPowerMode,
                 forKey: Self.autoEnablesLowPowerModeDefaultsKey
+            )
+        }
+    }
+
+    /// Whether the app switches Low Power Mode back off once the battery
+    /// reaches `lowPowerAutoDisableThreshold` (#423). Independent of
+    /// `autoEnablesLowPowerMode`; off by default so the new automation never
+    /// changes the behaviour an existing user already sees.
+    @Published var autoDisablesLowPowerModeAtThreshold: Bool {
+        didSet {
+            defaults.set(
+                autoDisablesLowPowerModeAtThreshold,
+                forKey: Self.autoDisablesLowPowerModeAtThresholdDefaultsKey
             )
         }
     }
@@ -2243,6 +2328,10 @@ final class SettingsStore: ObservableObject {
         let metric = bottomIndicatorMetric.withoutCPUGPUTemperature
         if bottomIndicatorMetric != metric {
             bottomIndicatorMetric = metric
+        }
+        let centerMetric = connectionCenterMetric.withoutCPUGPUTemperature
+        if connectionCenterMetric != centerMetric {
+            connectionCenterMetric = centerMetric
         }
     }
 
@@ -3331,6 +3420,8 @@ final class SettingsStore: ObservableObject {
             showsWiFiIconForTemporaryConnection: showsWiFiIconForTemporaryConnection,
             showsWiFiIconForInternetSharing: showsWiFiIconForInternetSharing,
             centerSource: connectionCenterSource,
+            centerMetric: connectionCenterMetric,
+            centerCustomIcon: connectionCenterCustomIcon,
             prioritizesNetworkErrors: prioritizesNetworkErrors,
             wifiScale: wifiSymbolScale
         )
@@ -3849,6 +3940,10 @@ final class SettingsStore: ObservableObject {
             storedAutoThreshold ?? Self.defaultAutoLowPowerThreshold
         )
         self.batteryCriticalThreshold = clampedCritical
+        self.lowPowerAutoDisableThreshold = Self.clampedLowPowerAutoDisableThreshold(
+            (defaults.object(forKey: Self.lowPowerAutoDisableThresholdDefaultsKey) as? NSNumber)?.doubleValue
+                ?? Self.defaultLowPowerAutoDisableThreshold
+        )
         self.batteryFullThreshold = Self.clampedBatteryFullThreshold(
             storedFullThreshold ?? Self.defaultBatteryFullThreshold
         )
@@ -3900,6 +3995,18 @@ final class SettingsStore: ObservableObject {
             source = .network
         }
         self.connectionCenterSource = source
+        self.connectionCenterMetric = defaults
+            .string(forKey: Self.connectionCenterMetricDefaultsKey)
+            .flatMap(HardwareMonitorMetric.init(rawValue:))
+            ?? Self.defaultConnectionCenterMetric
+        self.connectionCenterCustomIcon = defaults
+            .data(forKey: Self.connectionCenterCustomIconDefaultsKey)
+            .flatMap { data in
+                guard let icon = try? JSONDecoder().decode(MenuBarIconSpec.self, from: data) else {
+                    return nil
+                }
+                return Self.drawableCenterCustomIcon(icon)
+            }
         let storedMarkerStyle = defaults.string(
             forKey: Self.inputSourceMarkerStyleDefaultsKey
         )
@@ -3962,6 +4069,9 @@ final class SettingsStore: ObservableObject {
         ) as? Bool ?? false
         self.autoEnablesLowPowerMode = defaults.object(
             forKey: Self.autoEnablesLowPowerModeDefaultsKey
+        ) as? Bool ?? false
+        self.autoDisablesLowPowerModeAtThreshold = defaults.object(
+            forKey: Self.autoDisablesLowPowerModeAtThresholdDefaultsKey
         ) as? Bool ?? false
         self.showsNearbyBluetoothBatteryDevices = defaults.object(
             forKey: Self.showsNearbyBluetoothBatteryDevicesDefaultsKey
@@ -4140,7 +4250,7 @@ final class SettingsStore: ObservableObject {
             ?? .four
         self.quickActionTileHeight = storedQuickActionTileHeight
             .flatMap(QuickActionTileHeight.init(rawValue:))
-            ?? .loose
+            ?? .standard
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),
@@ -4576,6 +4686,14 @@ final class SettingsStore: ObservableObject {
         return min(
             autoLowPowerThresholdRange.upperBound,
             max(autoLowPowerThresholdRange.lowerBound, value)
+        ).rounded()
+    }
+
+    static func clampedLowPowerAutoDisableThreshold(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultLowPowerAutoDisableThreshold }
+        return min(
+            lowPowerAutoDisableThresholdRange.upperBound,
+            max(lowPowerAutoDisableThresholdRange.lowerBound, value)
         ).rounded()
     }
 

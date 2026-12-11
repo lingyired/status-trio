@@ -85,11 +85,20 @@ final class MenuBarInstanceContextMenuController: NSObject {
         disable.target = self
         disable.representedObject = instance.id.uuidString
         menu.addItem(disable)
-        menu.popUp(
-            positioning: nil,
-            at: NSPoint(x: 0, y: button.bounds.height + 4),
-            in: button
-        )
+        // Anchor on the status item's screen rect, like the main icon's menu:
+        // popping up inside the button's own bounds clips the menu at the top
+        // of the screen.
+        let screens = NSScreen.screens.map {
+            StatusPanelShortcutScreen(frame: $0.frame, visibleFrame: $0.visibleFrame)
+        }
+        guard let rect = StatusMenuPresentationPolicy.statusItemScreenRect(for: button),
+              let point = StatusMenuPresentationPolicy.anchorPoint(
+                  for: rect,
+                  screens: screens
+              ) else {
+            return
+        }
+        menu.popUp(positioning: nil, at: point, in: nil)
     }
 
     @objc private func openAppSettingsFromMenu(_ sender: NSMenuItem) {

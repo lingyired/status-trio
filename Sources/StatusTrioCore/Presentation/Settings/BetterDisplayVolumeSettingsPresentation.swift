@@ -239,6 +239,11 @@ struct BetterDisplayVolumeSettingsActions {
                 ),
                 uid
             )
+        case .disabled:
+            setConfiguration(
+                ExternalVolumeConfiguration(backend: .disabled, betterDisplayUUID: nil),
+                uid
+            )
         }
     }
 

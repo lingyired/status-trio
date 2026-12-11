@@ -64,7 +64,8 @@ struct MenuBarInstanceThumbnail: View {
                     style: store.hardwareSpeedUnitStyle,
                     temperatureStyle: store.hardwareRingConfiguration.temperatureUnitStyle
                 ),
-                colorOverrides: store.hardwareMonitorMetricColors
+                colorOverrides: store.hardwareMonitorMetricColors,
+                batteryContext: .preview(options: store.batteryIconOptions)
             ),
             appearance: appearance,
             scale: 2

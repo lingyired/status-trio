@@ -86,8 +86,16 @@
 "settings.appIcon.middleIcon.power" = "Мощность (Вт)";
 "settings.appIcon.middleIcon.chargingStatus" = "Состояние зарядки";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Показывает состояние зарядки вместо процента. Индикатор зарядки верхней дуги отключается, чтобы не дублировать его.";
+"settings.appIcon.middleIcon.hardwareMetric" = "Метрика оборудования";
+"settings.appIcon.middleIcon.custom" = "Свой";
+"settings.appIcon.middleIcon.customPicker" = "Выбрать центральный значок";
+"settings.appIcon.middleIcon.customIcon" = "Свой значок";
+"settings.appIcon.middleIcon.customIcon.choose" = "Выбрать значок…";
+"settings.appIcon.middleIcon.customIcon.empty" = "Значок не выбран";
+"settings.appIcon.middleIcon.metric" = "Метрика";
+"settings.appIcon.middleIcon.metric.description" = "Значение, отображаемое в центре: загрузка CPU/GPU, память, температура, вентилятор, скорость сети, громкость, сигнал Wi-Fi или уровень батареи.";
 "settings.appIcon.middleIcon.size" = "Размер центрального значка";
-"settings.appIcon.middleIcon.size.description" = "Единый размер для всего содержимого в центре: Wi-Fi, Bluetooth, источник ввода и числа.";
+"settings.appIcon.middleIcon.size.description" = "Единый размер для всего содержимого в центре: Wi-Fi, Bluetooth, источник ввода, числа и свои значки.";
 "settings.appIcon.middleIcon.networkWarnings" = "Сначала проблемы сети";
 "settings.appIcon.middleIcon.networkWarnings.description" = "Когда Mac действительно офлайн, в центре показывается состояние сети вместо выбранного источника.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "Значок пиньиня";
@@ -1117,8 +1125,10 @@
 "brightness.backend.automatic" = "Автоматически";
 "brightness.backend.directDDC" = "Прямой DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Не управлять";
 "settings.brightness.description" = "Эти переключатели лишь скрывают строку яркости дисплея на панели состояния. Управление яркостью не меняется.";
 "settings.brightness.backend" = "Способ управления яркостью";
+"settings.brightness.retry" = "Повторить";
 // About: community, author social links and more apps
 "settings.about.social.title" = "Подписаться на автора";
 "settings.about.social.douyin" = "Douyin";
@@ -1201,6 +1211,7 @@
 "settings.battery.legacyChargeLimit.target" = "Максимальный заряд";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "Перетащите 80–100%; 100% означает без ограничения.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "Рекомендуется отключить «Оптимизированную зарядку аккумулятора» в Системных настройках → Аккумулятор → Состояние аккумулятора.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "После обновления macOS предел автоматически отключается; включите его снова, если он ещё нужен.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "Во сне";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "Что делать с зарядкой при закрытии крышки.";
 "settings.battery.legacyChargeLimit.sleepPause" = "Приостановить зарядку";
@@ -1236,8 +1247,12 @@
 "settings.battery.colors.discharging" = "Разряд (без питания)";
 "battery.lowPowerMode.autoEnable" = "Автоматически включать режим низкого энергопотребления";
 "battery.lowPowerMode.autoEnableDescription" = "После отключения питания режим низкого энергопотребления включается автоматически, когда заряд аккумулятора опускается ниже порога низкого заряда. Один раз за цикл низкого заряда.";
+"battery.lowPowerMode.autoDisable" = "Автоматически выключать режим энергосбережения";
+"battery.lowPowerMode.autoDisableDescription" = "Режим энергосбережения автоматически выключается, когда заряд аккумулятора достигает порога выключения. Зарядка до этого уровня учитывается, одно подключение питания — нет.";
 "settings.battery.autoLowPowerThreshold" = "Порог автовключения";
 "settings.battery.autoLowPowerThresholdDescription" = "Режим энергосбережения включается при работе от аккумулятора, когда заряд достигает этого уровня.";
+"settings.battery.autoLowPowerDisableThreshold" = "Порог автоматического выключения";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "Режим энергосбережения выключается, когда заряд аккумулятора достигает этого уровня. Не зависит от порога автоматического включения.";
 "battery.highPowerMode.toggle" = "Режим высокой мощности";
 "battery.details.highPower.unsupported" = "Не поддерживается";
 "battery.highPowerMode.toggleDescription" = "Ускоряет вентиляторы для более высокой длительной производительности ценой большего шума.";
@@ -1278,6 +1293,8 @@
 "hardware.monitor.gpu" = "Загрузка GPU";
 "hardware.monitor.temperature" = "Темп. CPU";
 "hardware.monitor.gpuTemperature" = "Темп. GPU";
+"hardware.monitor.hottestCPU" = "Макс. температура";
+"hardware.monitor.hottestGPU" = "Макс. температура";
 "hardware.monitor.fan" = "Вент.";
 "hardware.monitor.collecting" = "Сбор данных";
 "hardware.monitor.unsupported" = "Не поддерживается";
@@ -1312,7 +1329,6 @@
 "hardware.monitor.settings.showInPanel.description" = "Добавляет карточку монитора оборудования в панель состояния.";
 "hardware.monitor.settings.metrics" = "Метрики";
 "hardware.monitor.settings.metrics.description" = "Выберите метрики и перетащите для сортировки. Последнюю нельзя отключить.";
-"hardware.monitor.battery" = "Батарея";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "Настраиваемый";
@@ -1472,7 +1488,7 @@
 "app.forceQuit.confirmAction" = "Завершить принудительно";
 "app.forceQuit.failed" = "Не удалось завершить %@ (возможно, принадлежит другому пользователю или системному процессу).";
 "hardware.detail.totalUsage" = "Общая загрузка";
-"hardware.detail.temperature" = "Температура";
+"hardware.detail.temperature" = "Средняя температура";
 "hardware.detail.logicalCores" = "Логические ядра";
 "hardware.detail.efficiencyCores" = "Ядра эффективности";
 "hardware.detail.performanceCores" = "Ядра производительности";
@@ -1571,8 +1587,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "Использование всех дисков";
 "menubar.metric.diskCombinedFree" = "Всего свободно";
 "menubar.metric.diskFree" = "Свободно диска";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "Состояние Wi-Fi";
+"menubar.metric.wifiConnected" = "Подключено";
+"menubar.metric.wifiDisconnected" = "Не подключено";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "Раскладка строки меню";
@@ -1595,6 +1612,7 @@
 "menubar.editor.systemDefault" = "System default";
 "menubar.editor.leadingIcon" = "Leading icon";
 "menubar.editor.customIcon" = "Custom Icon";
+"menubar.editor.close" = "Закрыть";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
 "menubar.editor.iconSize" = "Icon size";

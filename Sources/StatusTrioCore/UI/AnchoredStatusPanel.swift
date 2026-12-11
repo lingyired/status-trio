@@ -404,7 +404,10 @@ final class AnchoredStatusPanel: NSPanel {
             context.allowsImplicitAnimation = true
             self.animator().alphaValue = 1
         } completionHandler: {
-            if self.alphaValue < 1 { self.alphaValue = 1 }
+            Task { @MainActor [weak self] in
+                guard let self, self.isVisible, self.alphaValue < 1 else { return }
+                self.alphaValue = 1
+            }
         }
     }
 

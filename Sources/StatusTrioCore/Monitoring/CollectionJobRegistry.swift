@@ -536,6 +536,7 @@ struct LegacyCollectionUsageSnapshotProvider {
             configuration: configuration,
             targetIsAudio: false,
             bottomIndicatorSource: store.bottomIndicatorSource,
+            centerMetric: store.connectionCenterMetric,
             bindings: store.iconSlotBindings
         )
         guard !dependencies.hardwareMetricIDs.isEmpty else { return [:] }

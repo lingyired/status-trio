@@ -50,9 +50,12 @@ public enum PowerHelperProtocolVersion {
     public static let highPowerMode = 2
     /// readDisableSleep / setDisableSleep (issue #295).
     public static let disableSleep = 3
+    /// The typed legacy charge-limit surface (probe, set/reconcile/verify,
+    /// charge-to-full, sleep preparation and client-loss restore).
+    public static let legacyChargeLimit = 4
 
     /// What the daemon in this build implements.
-    public static let current = disableSleep
+    public static let current = legacyChargeLimit
 }
 
 /// Cross-process timing contract for helper commands (#383).

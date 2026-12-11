@@ -466,6 +466,49 @@ struct BatterySectionView: View {
                         }
                     }
                 }
+
+                // #423: the opposite direction of the automation above, with
+                // its own switch and threshold so either one can run alone.
+                SettingsDivider()
+                SettingsToggleRow(
+                    symbol: "battery.100",
+                    tint: .green,
+                    title: localization.string(.lowPowerModeAutoDisable),
+                    subtitle: localization.string(.lowPowerModeAutoDisableDescription),
+                    isOn: $store.autoDisablesLowPowerModeAtThreshold
+                )
+                .disabled(!helper.isEnabled)
+
+                if store.autoDisablesLowPowerModeAtThreshold {
+                    SettingsDivider()
+                    SettingsRow(
+                        "slider.horizontal.3",
+                        tint: .green,
+                        title: localization.string(.autoLowPowerDisableThreshold),
+                        subtitle: localization.string(.autoLowPowerDisableThresholdDescription)
+                    ) {
+                        HStack(spacing: 8) {
+                            Slider(
+                                value: Binding(
+                                    get: { store.lowPowerAutoDisableThreshold },
+                                    set: { store.lowPowerAutoDisableThreshold = $0.rounded() }
+                                ),
+                                in: SettingsStore.lowPowerAutoDisableThresholdRange
+                            )
+                            .frame(width: 130)
+                            .controlSize(.small)
+                            .accessibilityLabel(
+                                localization.string(.autoLowPowerDisableThreshold)
+                            )
+                            .accessibilityValue("\(Int(store.lowPowerAutoDisableThreshold))%")
+
+                            Text("\(Int(store.lowPowerAutoDisableThreshold))%")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                }
             }
         }
     }

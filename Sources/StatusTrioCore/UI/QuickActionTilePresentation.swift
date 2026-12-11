@@ -556,7 +556,7 @@ struct QuickActionGridLayout: Layout {
 
     init(
         columns: QuickActionColumns = .four,
-        tileHeight: QuickActionTileHeight = .loose
+        tileHeight: QuickActionTileHeight = .standard
     ) {
         self.columns = columns
         self.tileHeight = tileHeight

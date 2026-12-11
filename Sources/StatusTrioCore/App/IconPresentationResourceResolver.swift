@@ -27,6 +27,7 @@ enum IconPresentationResourceResolver {
                 isHighPowerMode: isHighPowerMode,
                 bottomIndicatorSource: runtimeOptions?.bottomIndicatorSource ?? .volume,
                 bottomIndicatorMetric: runtimeOptions?.bottomIndicatorMetric ?? .cpuUsage,
+                centerMetric: runtimeOptions?.connectionCenterMetric ?? .cpuUsage,
                 bottomIndicatorStyle: runtimeOptions?.bottomIndicatorStyle ?? .dots
             )
         }
@@ -49,6 +50,7 @@ enum IconPresentationResourceResolver {
             isHighPowerMode: isHighPowerMode,
             bottomIndicatorSource: runtimeOptions?.bottomIndicatorSource ?? .volume,
             bottomIndicatorMetric: runtimeOptions?.bottomIndicatorMetric ?? .cpuUsage,
+            centerMetric: runtimeOptions?.connectionCenterMetric ?? .cpuUsage,
             bottomIndicatorStyle: runtimeOptions?.bottomIndicatorStyle ?? .dots
         )
     }

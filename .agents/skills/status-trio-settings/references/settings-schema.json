@@ -300,6 +300,34 @@
         "uiAccessible" : true
       },
       "category" : "battery",
+      "constraints" : [
+        {
+          "kind" : "requires",
+          "message" : "需先设置自动退出阈值。",
+          "other" : "battery.automation.lowPowerDisableThreshold",
+          "resolution" : "reject"
+        }
+      ],
+      "description" : "电量达到退出阈值时自动关闭系统低电量模式。具有真实系统影响。",
+      "id" : "battery.automation.autoLowPowerDisable",
+      "provider" : "core",
+      "storageKey" : "autoDisablesLowPowerModeAtThreshold",
+      "title" : "自动退出低电量模式",
+      "type" : "boolean",
+      "uiPath" : "设置 › 电池 › 自动退出低电量模式"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : true,
+        "systemSideEffect" : true,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
       "description" : "允许 App 控制系统低电量模式。具有系统影响；仅授权写入，快捷操作网格是否显示低电量/高电量由 quickActions.enabledIDs 决定。",
       "id" : "battery.automation.controlsLowPowerMode",
       "provider" : "core",
@@ -307,6 +335,32 @@
       "title" : "允许控制低电量模式",
       "type" : "boolean",
       "uiPath" : "设置 › 电池 › 低电量模式控制"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
+      "defaultValue" : 50,
+      "description" : "电量达到该百分比时自动关闭低电量模式（独立于自动开启阈值）。",
+      "id" : "battery.automation.lowPowerDisableThreshold",
+      "provider" : "core",
+      "range" : {
+        "max" : 100,
+        "min" : 0
+      },
+      "storageKey" : "lowPowerAutoDisableThreshold",
+      "title" : "自动退出低电量模式阈值",
+      "type" : "number",
+      "uiPath" : "设置 › 电池 › 自动退出低电量模式阈值",
+      "unit" : "%"
     },
     {
       "accessPolicy" : {
@@ -3099,6 +3153,57 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "中间槽来源选择“自定义”时显示的图标，保存为 JSON 编码的菜单栏图标规格。",
+      "effectiveWhen" : {
+        "preference" : "icon.center.source",
+        "type" : "equals",
+        "value" : "customIcon"
+      },
+      "id" : "icon.center.customIcon",
+      "provider" : "core",
+      "storageKey" : "connectionCenterCustomIcon",
+      "title" : "中间自定义图标",
+      "type" : "string",
+      "uiPath" : "设置 › 图标 › 中间来源 › 自定义图标"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "中间来源选择“硬件指标”时，具体显示哪个指标。",
+      "effectiveWhen" : {
+        "preference" : "icon.center.source",
+        "type" : "equals",
+        "value" : "hardwareMetric"
+      },
+      "id" : "icon.center.metric",
+      "optionsProvider" : "hardware.ringMetrics",
+      "provider" : "core",
+      "storageKey" : "connectionCenterMetric",
+      "title" : "中间指标的具体指标",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 图标 › 中间来源 › 指标"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
         "developmentProfile" : true,
         "externalRead" : true,
         "externalWrite" : false,
@@ -3140,6 +3245,16 @@
           "id" : "chargingStatus",
           "title" : "充电状态",
           "value" : "chargingStatus"
+        },
+        {
+          "id" : "hardwareMetric",
+          "title" : "硬件指标",
+          "value" : "hardwareMetric"
+        },
+        {
+          "id" : "customIcon",
+          "title" : "自定义图标",
+          "value" : "customIcon"
         }
       ],
       "provider" : "core",
@@ -4544,8 +4659,8 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "defaultValue" : "loose",
-      "description" : "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中。",
+      "defaultValue" : "standard",
+      "description" : "状态面板快捷操作方块的统一高度，与每行数量无关。紧凑等同旧的每行 5 个高度，宽松等同旧的每行 4 个高度，标准居中，默认为标准。",
       "id" : "quickActions.tileHeight",
       "options" : [
         {

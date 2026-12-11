@@ -82,6 +82,10 @@ struct HardwareMonitorPresentationTests {
         #expect(battery.valueText == "32°C")
         #expect(battery.progress != nil)
         #expect(battery.help.contains("20–60°C"))
+        // The tile shows a temperature, so its title must name the temperature
+        // rather than the bare "Battery" it used to reuse (#426).
+        #expect(battery.label == fixture.localization.string(.hardwareMonitorBatteryTemperature))
+        #expect(battery.label != fixture.localization.string(.settingsHardwareRingTopBatteryPercentage))
     }
 
     @Test func fanShowsHighestCurrentRPMAndUsesThatFansOwnMaximum() {
@@ -194,9 +198,12 @@ struct HardwareMonitorPresentationTests {
         // group footnote adds one more (93 → 94); the speed-unit group
         // title, picker, description and three option keys add six more; the
         // temperature-unit group title, picker, description and two option
-        // keys add five more, for a shipped total of 106. Bump this floor
-        // whenever a new key ships.
-        #expect(keys.count == 106)
+        // keys add five more, for a shipped total of 106. The hottest-CPU/GPU
+        // labels add two more (106 -> 108). The battery-temperature tile now
+        // reuses hardware.monitor.batteryTemperature instead of a second
+        // "battery" key, so the redundant one is gone (108 -> 107). Bump this
+        // floor whenever a new key ships.
+        #expect(keys.count == 107)
         for language in AppLanguage.allCases {
             let bundle = try #require(Localization.resourceBundle(for: language))
             for key in keys {

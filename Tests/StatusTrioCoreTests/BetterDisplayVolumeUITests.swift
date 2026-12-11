@@ -545,6 +545,29 @@ final class BetterDisplayVolumeUITests: XCTestCase {
         }
     }
 
+    func testDisabledBackendWritesTheExplicitDoNotControlConfiguration() {
+        var written: [ExternalVolumeConfiguration] = []
+        let state = BetterDisplayVolumeSettingsState(
+            outputUID: "audio-display",
+            configuration: .default,
+            devices: [],
+            availability: .available
+        )
+        BetterDisplayVolumeSettingsActions(
+            state: state,
+            setConfiguration: { configuration, uid in
+                XCTAssertEqual(uid, "audio-display")
+                written.append(configuration)
+            },
+            refresh: {}
+        ).setBackend(.disabled)
+
+        XCTAssertEqual(
+            written,
+            [ExternalVolumeConfiguration(backend: .disabled, betterDisplayUUID: nil)]
+        )
+    }
+
     func testDisplaySelectionUsesUUIDAndPreservesUnassociatedBetterDisplayPreference() {
         var writtenConfigurations: [ExternalVolumeConfiguration] = []
         var writtenUIDs: [String] = []

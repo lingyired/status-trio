@@ -191,6 +191,8 @@ enum IconInstanceSceneBuilder {
             showsWiFiIconForTemporaryConnection: fields.showsWiFiIconForTemporaryConnection,
             showsWiFiIconForInternetSharing: fields.showsWiFiIconForInternetSharing,
             centerSource: fields.connectionCenterSource,
+            centerMetric: fields.centerMetric ?? store.connectionCenterMetric,
+            centerCustomIcon: fields.centerCustomIcon ?? store.connectionCenterCustomIcon,
             prioritizesNetworkErrors: fields.prioritizesNetworkErrors,
             wifiScale: centerScale
         )

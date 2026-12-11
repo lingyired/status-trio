@@ -69,8 +69,16 @@
 "settings.appIcon.middleIcon.power" = "الطاقة (واط)";
 "settings.appIcon.middleIcon.chargingStatus" = "حالة الشحن";
 "settings.appIcon.middleIcon.chargingStatus.description" = "يعرض حالة الشحن بدل النسبة المئوية. يُطفأ مؤشر الشحن في القوس العلوي لتجنب التكرار.";
+"settings.appIcon.middleIcon.hardwareMetric" = "مقياس الأجهزة";
+"settings.appIcon.middleIcon.custom" = "مخصص";
+"settings.appIcon.middleIcon.customPicker" = "اختيار أيقونة الوسط";
+"settings.appIcon.middleIcon.customIcon" = "أيقونة مخصصة";
+"settings.appIcon.middleIcon.customIcon.choose" = "اختيار أيقونة…";
+"settings.appIcon.middleIcon.customIcon.empty" = "لم يتم اختيار أيقونة";
+"settings.appIcon.middleIcon.metric" = "المقياس";
+"settings.appIcon.middleIcon.metric.description" = "القيمة المعروضة في الوسط: استخدام CPU/GPU، الذاكرة، الحرارة، المروحة، سرعة الشبكة، مستوى الصوت، إشارة Wi-Fi أو مستوى البطارية.";
 "settings.appIcon.middleIcon.size" = "حجم الأيقونة الوسطى";
-"settings.appIcon.middleIcon.size.description" = "حجم واحد لكل محتوى المنتصف: Wi-Fi وBluetooth ومصدر الإدخال والأرقام.";
+"settings.appIcon.middleIcon.size.description" = "حجم واحد لكل محتوى المنتصف: Wi-Fi وBluetooth ومصدر الإدخال والأرقام والأيقونات المخصصة.";
 "settings.appIcon.middleIcon.networkWarnings" = "إعطاء أولوية لمشاكل الشبكة";
 "settings.appIcon.middleIcon.networkWarnings.description" = "عندما يكون Mac غير متصل فعليًا، يعرض المنتصف حالة الشبكة بدلًا من المصدر المحدد.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "أيقونة البينيين";
@@ -1117,8 +1125,10 @@
 "brightness.backend.automatic" = "تلقائي";
 "brightness.backend.directDDC" = "DDC مباشر";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "عدم التحكم";
 "settings.brightness.description" = "هذه المفاتيح تخفي فقط صف السطوع لذلك العرض في لوحة الحالة. لا تتغير طريقة التحكم بالسطوع.";
 "settings.brightness.backend" = "طريقة التحكم بالسطوع";
+"settings.brightness.retry" = "إعادة المحاولة";
 // About: community, author social links and more apps
 "settings.about.social.title" = "متابعة المؤلف";
 "settings.about.social.douyin" = "Douyin";
@@ -1201,6 +1211,7 @@
 "settings.battery.legacyChargeLimit.target" = "الحد الأقصى للشحن";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "اسحب من 80 إلى 100%؛ 100% تعني بلا حد.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "يُنصح بإيقاف «شحن البطارية المحسّن» من إعدادات النظام → البطارية → صحة البطارية لتجنب التعارض.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "يُوقف الحد تلقائيًا بعد تحديث macOS؛ أعد تشغيله إذا كنت لا تزال تريده.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "أثناء النوم";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "ما يحدث للشحن عند إغلاق الغطاء.";
 "settings.battery.legacyChargeLimit.sleepPause" = "إيقاف الشحن مؤقتًا";
@@ -1236,8 +1247,12 @@
 "settings.battery.colors.discharging" = "التفريغ (بدون طاقة)";
 "battery.lowPowerMode.autoEnable" = "تشغيل وضع الطاقة المنخفضة تلقائيًا";
 "battery.lowPowerMode.autoEnableDescription" = "بعد فصل الطاقة، يتم تشغيل وضع الطاقة المنخفضة تلقائيًا عندما ينخفض مستوى البطارية إلى ما دون حد البطارية المنخفضة. مرة واحدة لكل دورة بطارية منخفضة.";
+"battery.lowPowerMode.autoDisable" = "إيقاف وضع الطاقة المنخفضة تلقائيًا";
+"battery.lowPowerMode.autoDisableDescription" = "يتم إيقاف وضع الطاقة المنخفضة تلقائيًا عند وصول البطارية إلى مستوى الإيقاف. يُحتسب الشحن حتى هذا المستوى، أما توصيل الطاقة وحده فلا يكفي.";
 "settings.battery.autoLowPowerThreshold" = "عتبة التفعيل التلقائي";
 "settings.battery.autoLowPowerThresholdDescription" = "يُفعّل وضع الطاقة المنخفضة عند العمل على البطارية عندما ينخفض مستوى البطارية إلى هذه القيمة.";
+"settings.battery.autoLowPowerDisableThreshold" = "عتبة الإيقاف التلقائي";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "يُوقف وضع الطاقة المنخفضة عند وصول البطارية إلى هذه القيمة. مستقل عن عتبة التفعيل التلقائي.";
 "battery.highPowerMode.toggle" = "وضع الطاقة العالية";
 "battery.details.highPower.unsupported" = "غير مدعوم";
 "battery.highPowerMode.toggleDescription" = "يزيد سرعة المراوح لتحقيق أداء مستمر أعلى، مقابل ضجيج أكبر.";
@@ -1278,6 +1293,8 @@
 "hardware.monitor.gpu" = "استخدام GPU";
 "hardware.monitor.temperature" = "حرارة CPU";
 "hardware.monitor.gpuTemperature" = "حرارة GPU";
+"hardware.monitor.hottestCPU" = "أعلى حرارة";
+"hardware.monitor.hottestGPU" = "أعلى حرارة";
 "hardware.monitor.fan" = "المروحة";
 "hardware.monitor.collecting" = "جارٍ الجمع";
 "hardware.monitor.unsupported" = "غير مدعوم";
@@ -1312,7 +1329,6 @@
 "hardware.monitor.settings.showInPanel.description" = "يضيف بطاقة مراقبة العتاد إلى لوحة الحالة.";
 "hardware.monitor.settings.metrics" = "المؤشرات";
 "hardware.monitor.settings.metrics.description" = "اختر المؤشرات واسحب لإعادة الترتيب. لا يمكن إيقاف الأخير.";
-"hardware.monitor.battery" = "البطارية";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "مخصص";
@@ -1472,7 +1488,7 @@
 "app.forceQuit.confirmAction" = "فرض الإنهاء";
 "app.forceQuit.failed" = "تعذّر إنهاء %@ (قد يكون مملوكًا لمستخدم آخر أو عملية نظام).";
 "hardware.detail.totalUsage" = "إجمالي الاستخدام";
-"hardware.detail.temperature" = "درجة الحرارة";
+"hardware.detail.temperature" = "متوسط الحرارة";
 "hardware.detail.logicalCores" = "الأنوية المنطقية";
 "hardware.detail.efficiencyCores" = "أنوية الكفاءة";
 "hardware.detail.performanceCores" = "أنوية الأداء";
@@ -1571,8 +1587,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "استخدام جميع الأقراص";
 "menubar.metric.diskCombinedFree" = "إجمالي المساحة الحرة";
 "menubar.metric.diskFree" = "مساحة القرص الحرة";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "حالة Wi-Fi";
+"menubar.metric.wifiConnected" = "متصل";
+"menubar.metric.wifiDisconnected" = "غير متصل";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "تخطيط شريط القوائم";
@@ -1595,6 +1612,7 @@
 "menubar.editor.systemDefault" = "System default";
 "menubar.editor.leadingIcon" = "Leading icon";
 "menubar.editor.customIcon" = "Custom Icon";
+"menubar.editor.close" = "إغلاق";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
 "menubar.editor.iconSize" = "Icon size";

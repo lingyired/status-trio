@@ -59,7 +59,7 @@ struct LegacyChargeLimitEngine: Equatable, Sendable {
         }
 
         // Inside the hysteresis band: hold the current gate, unless unknown.
-        if let currentlyAllowing {
+        if currentlyAllowing != nil {
             return .none
         }
         return .allowCharging

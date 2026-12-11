@@ -482,9 +482,19 @@ final class HardwareMetricsService: ObservableObject {
 
     /// Sets which detail payload the sampler should build. Clears the other
     /// payloads immediately and stops the expensive per-page work it owned.
+    ///
+    /// Opening a page deliberately does not schedule a read: the summary keeps
+    /// sampling the primary metrics on its cadence, and the structured payload
+    /// arrives on the next scheduled tick (or immediately from the retained
+    /// cache below). A forced read here would re-read a temperature early and,
+    /// worse, query IOAccelerator twice within one frame — GPU utilisation is
+    /// measured over the interval since the previous query, so the second read
+    /// sees an almost empty interval and reports 0%.
     func setDetailDemand(_ kind: HardwareDetailKind?) {
         guard kind != detailKind else {
-            if let kind { observable.restoreDetailPayload(kind, at: now()) }
+            // Same page is already open; its live payload is the freshest one.
+            // Re-applying the retained cache here would paint a stale payload
+            // over newer samples every time the demand resolver runs.
             return
         }
         let previous = detailKind
@@ -498,13 +508,11 @@ final class HardwareMetricsService: ObservableObject {
         if let kind {
             observable.restoreDetailPayload(kind, at: now())
         }
-        if kind != nil, isRunning, !isAsleep {
-            forcedIDs.formUnion(requestedIDs)
-        }
     }
 
-    /// Forces the next tick to read every currently demanded ID (used when a
-    /// detail page opens, so its first payload is not delayed behind an interval).
+    /// Forces the next tick to read every currently demanded ID. Explicit
+    /// refresh only (diagnostics and tests); opening a detail page must not
+    /// call this — see `setDetailDemand`.
     func forceRefresh() {
         guard isRunning, !isAsleep else { return }
         forcedIDs.formUnion(requestedIDs)
@@ -635,7 +643,8 @@ final class HardwareMetricsService: ObservableObject {
         if inFlight {
             if let pressure = observable.snapshot.memoryPressure, pressure.level != .unknown {
                 // Clear a previously coloured footer even if the sampler queue stalls.
-                let expiration = pressure.sampledAt.addingTimeInterval(HardwareMetricSample.freshnessInterval)
+                let window = max(HardwareMetricSample.freshnessInterval, pressure.freshnessWindow)
+                let expiration = pressure.sampledAt.addingTimeInterval(window)
                 return min(max(expiration.timeIntervalSince(now()), 0.05), 30)
             }
             return 30
@@ -697,6 +706,15 @@ final class HardwareMetricsService: ObservableObject {
             let cadence = interval(for: id)
             sample.freshnessWindow = max(8, cadence * 1.25 + 2)
             snapshot.samples[id] = sample
+        }
+        // The pressure percentage is a discrete reading outside `samples`, but
+        // it follows the same memory collector cadence: widen its window too so
+        // a slow interval keeps showing the last value instead of blanking the
+        // ring/top marker between scheduled reads.
+        if var pressure = snapshot.memoryPressure {
+            let cadence = interval(for: .memoryPressure)
+            pressure.freshnessWindow = max(8, cadence * 1.25 + 2)
+            snapshot.memoryPressure = pressure
         }
     }
 

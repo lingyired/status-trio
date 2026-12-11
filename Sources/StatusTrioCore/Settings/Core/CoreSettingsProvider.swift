@@ -26,7 +26,9 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "battery.appleBattery.refreshIntervalMinutes",
         "battery.appleDevicesAndBattery.enabled",
         "battery.automation.autoLowPower",
+        "battery.automation.autoLowPowerDisable",
         "battery.automation.controlsLowPowerMode",
+        "battery.automation.lowPowerDisableThreshold",
         "battery.automation.lowPowerThreshold",
         "battery.bluetoothPowerControl.enabled",
         "battery.bottomIndicatorStyle",
@@ -121,7 +123,9 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.airPods.topSymbolInRing",
         "icon.airPodsRingFallback",
         "icon.appIconPlacement",
+        "icon.center.customIcon",
         "icon.center.source",
+        "icon.center.metric",
         "icon.cpuRingCenterContent",
         "icon.dockIconBackground",
         "icon.footer.metric",
@@ -221,6 +225,15 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .array(values)
         case "icon.center.source":
             return .string(store.connectionCenterSource.rawValue)
+        case "icon.center.customIcon":
+            guard let icon = store.connectionCenterCustomIcon,
+                  let data = try? JSONEncoder().encode(icon),
+                  let json = String(data: data, encoding: .utf8) else {
+                return .null
+            }
+            return .string(json)
+        case "icon.center.metric":
+            return .string(store.connectionCenterMetric.rawValue)
         case "icon.footer.source":
             return .string(store.bottomIndicatorSource.rawValue)
         case "icon.footer.metric":
@@ -305,6 +318,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.autoEnablesLowPowerMode)
         case "battery.automation.lowPowerThreshold":
             return .number(store.autoLowPowerThreshold)
+        case "battery.automation.autoLowPowerDisable":
+            return .bool(store.autoDisablesLowPowerModeAtThreshold)
+        case "battery.automation.lowPowerDisableThreshold":
+            return .number(store.lowPowerAutoDisableThreshold)
         case "battery.powerFlow.enabled":
             return .bool(store.showsBatteryPowerFlow)
         case "battery.powerInfoBar.enabled":
@@ -572,6 +589,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = ConnectionCenterSource(rawValue: raw) {
                 store.connectionCenterSource = parsed
             }
+        case "icon.center.metric":
+            if case .string(let raw) = value, let parsed = HardwareMonitorMetric(rawValue: raw) {
+                store.connectionCenterMetric = parsed
+            }
         case "icon.footer.source":
             if case .string(let raw) = value, let parsed = BottomIndicatorSource(rawValue: raw) {
                 store.bottomIndicatorSource = parsed
@@ -660,6 +681,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.autoEnablesLowPowerMode = flag }
         case "battery.automation.lowPowerThreshold":
             if let number = Self.number(value) { store.autoLowPowerThreshold = number }
+        case "battery.automation.autoLowPowerDisable":
+            if case .bool(let flag) = value { store.autoDisablesLowPowerModeAtThreshold = flag }
+        case "battery.automation.lowPowerDisableThreshold":
+            if let number = Self.number(value) { store.lowPowerAutoDisableThreshold = number }
         case "battery.powerFlow.enabled":
             if case .bool(let flag) = value { store.showsBatteryPowerFlow = flag }
         case "battery.powerInfoBar.enabled":

@@ -48,6 +48,8 @@ final class IconLayerFieldsTests: XCTestCase {
         XCTAssertEqual(snapshot.appearance?.batterySymbolScale, store.batterySymbolScale)
         XCTAssertEqual(snapshot.appearance?.wifiSymbolScale, store.wifiSymbolScale)
         snapshot.appearance = nil
+        snapshot.centerMetric = nil
+        snapshot.centerCustomIcon = nil
         XCTAssertEqual(snapshot, IconLayerFields.classic)
     }
 }

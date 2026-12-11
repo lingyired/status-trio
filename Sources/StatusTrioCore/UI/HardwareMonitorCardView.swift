@@ -65,7 +65,7 @@ enum HardwareMonitorTile: CaseIterable, Equatable {
         case .gpu: .hardwareMonitorGPU
         case .memory: .hardwareMonitorMemory
         case .temperature: .hardwareMonitorTemperature
-        case .batteryTemperature: .hardwareMonitorBattery
+        case .batteryTemperature: .hardwareMonitorBatteryTemperature
         case .fan: .hardwareMonitorFan
         case .download: .hardwareMonitorDownload
         case .upload: .hardwareMonitorUpload

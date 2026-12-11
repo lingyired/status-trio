@@ -9,15 +9,21 @@ import SwiftUI
 final class InstanceIconEditorContext: IconEditorContext {
     @Published private var current: IconLayerFields
     private let fallbackAppearance: IconAppearanceFields
+    private let fallbackCenterMetric: HardwareMonitorMetric
+    private let fallbackCenterCustomIcon: MenuBarIconSpec?
     private let onChange: (IconLayerFields) -> Void
 
     init(
         initial: IconLayerFields,
         fallbackAppearance: IconAppearanceFields = .defaults,
+        fallbackCenterMetric: HardwareMonitorMetric = .cpuUsage,
+        fallbackCenterCustomIcon: MenuBarIconSpec? = nil,
         onChange: @escaping (IconLayerFields) -> Void
     ) {
         current = initial
         self.fallbackAppearance = fallbackAppearance
+        self.fallbackCenterMetric = fallbackCenterMetric
+        self.fallbackCenterCustomIcon = fallbackCenterCustomIcon
         self.onChange = onChange
     }
 
@@ -175,6 +181,16 @@ final class InstanceIconEditorContext: IconEditorContext {
     var connectionCenterSource: ConnectionCenterSource {
         get { current.connectionCenterSource }
         set { update { $0.connectionCenterSource = newValue } }
+    }
+
+    var centerMetric: HardwareMonitorMetric {
+        get { current.centerMetric ?? fallbackCenterMetric }
+        set { update { $0.centerMetric = newValue } }
+    }
+
+    var centerCustomIcon: MenuBarIconSpec? {
+        get { current.centerCustomIcon ?? fallbackCenterCustomIcon }
+        set { update { $0.centerCustomIcon = newValue } }
     }
 
     var showsWiFiIconForEthernet: Bool {

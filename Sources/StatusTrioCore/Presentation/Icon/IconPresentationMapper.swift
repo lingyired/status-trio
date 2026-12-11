@@ -150,6 +150,21 @@ enum IconPresentationMapper {
             return networkState(snapshot: snapshot, options: connectionOptions)
         }
 
+        // A custom glyph owns the centre until the user picks another source.
+        // The icon spec is runtime-only, so a menu-bar icon change does not
+        // rewrite the V1 slot binding; an empty spec draws the plus
+        // placeholder below.
+        if connectionOptions.centerSource == .customIcon {
+            if let icon = connectionOptions.centerCustomIcon,
+               let center = customCenterState(icon, scale: connectionOptions.wifiScale) {
+                return center
+            }
+            // Custom is selected but no drawable glyph is stored yet: draw a
+            // plus in the centre so the slot, its tile preview and the live
+            // menu bar all show the same "pick an icon" placeholder.
+            return customCenterPlaceholder(scale: connectionOptions.wifiScale)
+        }
+
         // The user asked the centre slot to carry whole-machine watts. Its text
         // follows the "Wi-Fi Icon Size" centre-symbol scale so the number grows
         // and shrinks with the network glyph it replaces. A genuine outage was
@@ -174,8 +189,20 @@ enum IconPresentationMapper {
             return .text(IconTextState(text: "--", color: .primary, scale: textScale))
         }
 
-        if connectionOptions.centerSource == .chargingStatus {
-            // The charging status replaces the middle glyph (#253): the level
+        // The numeric hardware centre is normally drawn by the hardware-monitor
+        // plugin, which owns the metric samples. This legacy projection has no
+        // hardware snapshot, so it keeps the slot's shape with the same "no
+        // reading" placeholder the plugin draws and never substitutes the network
+        // glyph for a reading it cannot produce.
+        if connectionOptions.centerSource == .hardwareMetric {
+            return .text(IconTextState(
+                text: "--",
+                color: .primary,
+                scale: connectionOptions.wifiScale
+            ))
+        }
+
+        if connectionOptions.centerSource == .chargingStatus {            // The charging status replaces the middle glyph (#253): the level
             // percentage while on battery, the bolt while charging, and the plug
             // whenever the machine is on power (including charged / held). A Mac
             // with no battery has no status to show, so it falls through to the
@@ -249,6 +276,49 @@ enum IconPresentationMapper {
         }
 
         return networkState(snapshot: snapshot, options: connectionOptions)
+    }
+
+    /// Draws a user-picked menu-bar glyph in the centre. Symbols keep the
+    /// shared centre-symbol size; characters and emoji use the value-text size
+    /// (the same baseline as percentages) and keep the chosen face so the
+    /// picker's font controls are honoured.
+    private static func customCenterState(_ icon: MenuBarIconSpec, scale: Double) -> CenterState? {
+        switch icon.source {
+        case let .sfSymbol(name):
+            return .symbol(IconSymbolState(
+                source: .symbol(
+                    name: name,
+                    variableValue: nil,
+                    fallback: "questionmark.square.dashed"
+                ),
+                color: .primary,
+                scale: scale
+            ))
+        case let .character(value):
+            // The menu-bar picker always writes a bold flag; defaulting it keeps
+            // an imported spec on the same regular face the menu bar draws.
+            return .text(IconTextState(
+                text: String(value.prefix(1)),
+                color: .primary,
+                scale: scale,
+                fontFamily: icon.fontFamily,
+                isBold: icon.isBold ?? false
+            ))
+        case let .emoji(value):
+            return .text(IconTextState(text: value, color: .primary, scale: scale))
+        case .asset:
+            // Assets resolve through the menu bar's image catalog, which the
+            // centre renderer cannot load; fall back to the network glyph.
+            return nil
+        }
+    }
+
+    private static func customCenterPlaceholder(scale: Double) -> CenterState {
+        .symbol(IconSymbolState(
+            source: .symbol(name: "plus", variableValue: nil, fallback: "plus"),
+            color: .primary,
+            scale: scale
+        ))
     }
 
     private static func networkState(snapshot: StatusSnapshot, options connectionOptions: ConnectionIconOptions) -> CenterState {

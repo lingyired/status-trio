@@ -25,6 +25,43 @@ final class DDCVolumePresentationTests: XCTestCase {
         monitor.stop()
     }
 
+    func testDisabledExternalVolumeBackendNeverReadsDDC() async {
+        let row = AudioOutputDevice(id: 42, name: "Huawei", uid: "DISPLAY-H", isCurrent: true)
+        let reader = FixedAudioStatusReader(reading: VolumeReading(
+            scalar: nil, isMuted: false, deviceName: "Huawei", currentDevice: row,
+            canSetVolume: false, canMute: false
+        ), devices: [row])
+        let transport = CountingPresentationDDCTransport()
+        let monitor = VolumeMonitor(
+            statusReader: reader,
+            eventMonitor: PresentationVolumeEvents(),
+            ddcTransport: transport,
+            refreshDebounceInterval: .milliseconds(1),
+            refreshDebounceSleep: { _ in }
+        )
+        monitor.setExternalVolumeConfigurations([
+            "DISPLAY-H": ExternalVolumeConfiguration(backend: .disabled, betterDisplayUUID: nil)
+        ])
+
+        let observed = expectation(description: "disabled volume status published")
+        var status: VolumeStatus?
+        let observation = Task { @MainActor in
+            for await update in monitor.updates where update.currentDevice?.uid == "DISPLAY-H" {
+                status = update
+                observed.fulfill()
+                return
+            }
+        }
+        monitor.start()
+        await fulfillment(of: [observed], timeout: 2)
+        observation.cancel()
+
+        XCTAssertEqual(transport.readCount, 0, "disabled control must not read DDC")
+        XCTAssertEqual(status?.canSetVolume, false)
+        XCTAssertNil(status?.scalar)
+        monitor.stop()
+    }
+
     func testSameOutputCoreAudioRefreshPreservesConfirmedDDCVolumeAndRow() async {
         let row = AudioOutputDevice(id: 42, name: "XV272U", uid: "DISPLAY-A", isCurrent: true)
         let reader = MutableAudioStatusReader(reading: VolumeReading(
@@ -453,6 +490,24 @@ private final class PresentationVolumeEvents: VolumeEventMonitoring {
 private final class PresentationDDCTransport: DDCVolumeTransport {
     func resolve(uid: String) -> DDCDisplayTarget? { DDCDisplayTarget(uid: uid, service: nil) }
     func read(_ target: DDCDisplayTarget) -> DDCVolumeReadResult { .reply(DDCVolumeReply(current: 75, maximum: 100)) }
+    func write(_ target: DDCDisplayTarget, value: UInt16) -> Bool { true }
+}
+
+private final class CountingPresentationDDCTransport: DDCVolumeTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var reads = 0
+    var readCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return reads
+    }
+    func resolve(uid: String) -> DDCDisplayTarget? { DDCDisplayTarget(uid: uid, service: nil) }
+    func read(_ target: DDCDisplayTarget) -> DDCVolumeReadResult {
+        lock.lock()
+        reads += 1
+        lock.unlock()
+        return .reply(DDCVolumeReply(current: 75, maximum: 100))
+    }
     func write(_ target: DDCDisplayTarget, value: UInt16) -> Bool { true }
 }
 

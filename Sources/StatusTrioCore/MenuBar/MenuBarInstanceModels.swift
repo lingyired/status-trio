@@ -43,14 +43,14 @@ enum LineAlignment: String, Codable, CaseIterable, Sendable {
     case trailing
 }
 
-enum MenuBarIconSource: Codable, Equatable, Sendable {
+enum MenuBarIconSource: Codable, Equatable, Hashable, Sendable {
     case sfSymbol(String)
     case character(String)
     case emoji(String)
     case asset(String)
 }
 
-struct MenuBarIconSpec: Codable, Equatable, Sendable {
+struct MenuBarIconSpec: Codable, Equatable, Hashable, Sendable {
     var source: MenuBarIconSource
     /// Only meaningful for SF Symbols, characters and template assets; emoji
     /// ignore it.
@@ -81,6 +81,7 @@ enum MenuBarMetricID: String, Codable, CaseIterable, Identifiable, Sendable {
     case cpuTemperature
     case gpuUsage
     case gpuTemperature
+    case batteryTemperature
     case memoryUsage
     case memoryUsed
     case memoryFree

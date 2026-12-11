@@ -65,6 +65,23 @@ enum LegacyRuntimeArchitecture: Equatable, Sendable {
     }
 }
 
+/// The running kernel build (`kern.osversion`). The legacy limiter records it
+/// with the user's intent so a macOS update can turn the cap off instead of
+/// carrying an old intent into a new firmware/build.
+enum LegacyOSBuild {
+    static var current: String? {
+        var size = 0
+        guard sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 0 else {
+            return nil
+        }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("kern.osversion", &buffer, &size, nil, 0) == 0 else {
+            return nil
+        }
+        return String(cString: buffer)
+    }
+}
+
 enum LegacyOSBand: Equatable, Sendable {
     /// macOS 13–14 (first-generation legacy support band).
     case thirteenToFourteen
@@ -289,6 +306,10 @@ struct LegacyChargeLimitSession: Codable, Equatable, Sendable {
     var requestedLimit: Int
     /// The original hardware value captured before we took over, if any.
     var originalLimit: Int?
+    /// The `kern.osversion` the user enabled this limit under. A later update
+    /// turns the limit off instead of re-applying an intent from an older
+    /// firmware/build. `nil` for sessions written before this field existed.
+    var osBuild: String? = nil
     /// True while a temporary "charge to full" override is in progress.
     var isTemporarilyOverridden = false
     /// When the temporary override ends (24h after it started). `nil` means the

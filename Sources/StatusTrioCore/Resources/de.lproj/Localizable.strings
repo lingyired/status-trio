@@ -86,8 +86,16 @@
 "settings.appIcon.middleIcon.power" = "Leistung (Watt)";
 "settings.appIcon.middleIcon.chargingStatus" = "Ladestatus";
 "settings.appIcon.middleIcon.chargingStatus.description" = "Zeigt den Ladezustand statt des Prozentsatzes. Der Ladeindikator des oberen Bogens wird ausgeblendet, um Doppelungen zu vermeiden.";
+"settings.appIcon.middleIcon.hardwareMetric" = "Hardware-Metrik";
+"settings.appIcon.middleIcon.custom" = "Eigene";
+"settings.appIcon.middleIcon.customPicker" = "Mittleres Symbol wählen";
+"settings.appIcon.middleIcon.customIcon" = "Eigenes Symbol";
+"settings.appIcon.middleIcon.customIcon.choose" = "Symbol wählen…";
+"settings.appIcon.middleIcon.customIcon.empty" = "Kein Symbol gewählt";
+"settings.appIcon.middleIcon.metric" = "Metrik";
+"settings.appIcon.middleIcon.metric.description" = "Der in der Mitte angezeigte Wert: CPU-/GPU-Auslastung, Arbeitsspeicher, Temperatur, Lüfter, Netzwerkgeschwindigkeit, Lautstärke, WLAN-Signal oder Batteriestand.";
 "settings.appIcon.middleIcon.size" = "Größe des mittleren Symbols";
-"settings.appIcon.middleIcon.size.description" = "Eine Größe für alle mittleren Inhalte: WLAN, Bluetooth, Eingabequelle und Zahlen.";
+"settings.appIcon.middleIcon.size.description" = "Eine Größe für alle mittleren Inhalte: WLAN, Bluetooth, Eingabequelle, Zahlen und eigene Symbole.";
 "settings.appIcon.middleIcon.networkWarnings" = "Netzwerkprobleme bevorzugen";
 "settings.appIcon.middleIcon.networkWarnings.description" = "Wenn der Mac wirklich offline ist, zeigt die Mitte den Netzwerkstatus statt der gewählten Quelle.";
 "settings.appIcon.middleIcon.inputSourceMarker" = "Pinyin-Symbol";
@@ -1117,8 +1125,10 @@
 "brightness.backend.automatic" = "Automatisch";
 "brightness.backend.directDDC" = "Direktes DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "Nicht steuern";
 "settings.brightness.description" = "Diese Schalter blenden nur die Helligkeitszeile des Displays im Statuspanel aus. Die Helligkeitssteuerung bleibt unverändert.";
 "settings.brightness.backend" = "Helligkeitssteuerung";
+"settings.brightness.retry" = "Erneut prüfen";
 // About: community, author social links and more apps
 "settings.about.social.title" = "Autor folgen";
 "settings.about.social.douyin" = "Douyin";
@@ -1201,6 +1211,7 @@
 "settings.battery.legacyChargeLimit.target" = "Maximaler Ladestand";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "80–100 % ziehen; 100 % bedeutet keine Begrenzung.";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "Empfohlen: „Optimiertes Batterieladen“ unter Systemeinstellungen → Batterie → Batteriezustand deaktivieren, damit es dieses Limit nicht stört.";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "Nach einem macOS-Update wird das Limit automatisch ausgeschaltet; schalte es wieder ein, wenn du es weiterhin möchtest.";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "Im Ruhezustand";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "Was beim Zuklappen mit dem Laden passiert.";
 "settings.battery.legacyChargeLimit.sleepPause" = "Laden pausieren";
@@ -1236,8 +1247,12 @@
 "settings.battery.colors.discharging" = "Entladen (ohne Netzbetrieb)";
 "battery.lowPowerMode.autoEnable" = "Niedrigenergiemodus automatisch aktivieren";
 "battery.lowPowerMode.autoEnableDescription" = "Ohne Netzteil schaltet sich der Niedrigenergiemodus automatisch ein, sobald der Akkustand unter den Schwellenwert für niedrigen Akkustand fällt. Einmal pro Niedrigakkupyklus.";
+"battery.lowPowerMode.autoDisable" = "Niedrigenergiemodus automatisch beenden";
+"battery.lowPowerMode.autoDisableDescription" = "Der Niedrigenergiemodus wird automatisch ausgeschaltet, sobald der Akku den Ausschaltwert erreicht. Das Aufladen bis zu diesem Wert zählt, das bloße Anschließen des Netzteils nicht.";
 "settings.battery.autoLowPowerThreshold" = "Schwelle für Automatik";
 "settings.battery.autoLowPowerThresholdDescription" = "Der Stromsparmodus wird im Akkubetrieb eingeschaltet, sobald der Akku diesen Wert erreicht.";
+"settings.battery.autoLowPowerDisableThreshold" = "Schwelle für automatisches Beenden";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "Der Niedrigenergiemodus wird ausgeschaltet, sobald der Akku diesen Wert erreicht. Unabhängig von der Schwelle für automatisches Aktivieren.";
 "battery.highPowerMode.toggle" = "Hochenergiemodus";
 "battery.details.highPower.unsupported" = "Nicht unterstützt";
 "battery.highPowerMode.toggleDescription" = "Lässt die Lüfter schneller laufen, um dauerhaft höhere Leistung zu erreichen – auf Kosten lauterer Lüfter.";
@@ -1278,6 +1293,8 @@
 "hardware.monitor.gpu" = "GPU-Auslastung";
 "hardware.monitor.temperature" = "CPU-Temp.";
 "hardware.monitor.gpuTemperature" = "GPU-Temp.";
+"hardware.monitor.hottestCPU" = "Höchsttemperatur";
+"hardware.monitor.hottestGPU" = "Höchsttemperatur";
 "hardware.monitor.fan" = "Lüfter";
 "hardware.monitor.collecting" = "Wird erfasst";
 "hardware.monitor.unsupported" = "Nicht unterstützt";
@@ -1312,7 +1329,6 @@
 "hardware.monitor.settings.showInPanel.description" = "Fügt die Hardware-Monitor-Karte zum Statusfenster hinzu.";
 "hardware.monitor.settings.metrics" = "Messwerte";
 "hardware.monitor.settings.metrics.description" = "Wähle die Messwerte und ziehe zum Sortieren. Der letzte aktive Wert kann nicht deaktiviert werden.";
-"hardware.monitor.battery" = "Akku";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "Benutzerdefiniert";
@@ -1472,7 +1488,7 @@
 "app.forceQuit.confirmAction" = "Sofort beenden";
 "app.forceQuit.failed" = "%@ konnte nicht beendet werden (gehört möglicherweise einem anderen Benutzer oder einem Systemprozess).";
 "hardware.detail.totalUsage" = "Gesamtauslastung";
-"hardware.detail.temperature" = "Temperatur";
+"hardware.detail.temperature" = "Durchschnittstemperatur";
 "hardware.detail.logicalCores" = "Logische Kerne";
 "hardware.detail.efficiencyCores" = "Effizienzkerne";
 "hardware.detail.performanceCores" = "Performance-Kerne";
@@ -1571,8 +1587,9 @@
 "menubar.metric.diskCombinedUsagePercent" = "Gesamte Datenträgerauslastung";
 "menubar.metric.diskCombinedFree" = "Gesamter freier Speicher";
 "menubar.metric.diskFree" = "Datenträger frei";
-"menubar.metric.wifiConnected" = "Connected";
-"menubar.metric.wifiDisconnected" = "Disconnected";
+"menubar.metric.wifiStatus" = "Wi-Fi-Status";
+"menubar.metric.wifiConnected" = "Verbunden";
+"menubar.metric.wifiDisconnected" = "Nicht verbunden";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "Menüleisten-Layout";
@@ -1595,6 +1612,7 @@
 "menubar.editor.systemDefault" = "System default";
 "menubar.editor.leadingIcon" = "Leading icon";
 "menubar.editor.customIcon" = "Custom Icon";
+"menubar.editor.close" = "Schließen";
 "menubar.editor.chooseIcon" = "Choose Icon";
 "menubar.editor.searchIcons" = "Search icons";
 "menubar.editor.iconSize" = "Icon size";

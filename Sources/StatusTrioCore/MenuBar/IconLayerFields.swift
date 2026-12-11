@@ -104,6 +104,10 @@ struct IconLayerFields: Codable, Equatable, Sendable {
     // MARK: - Middle icon
 
     var connectionCenterSource: ConnectionCenterSource
+    /// The metric the `.hardwareMetric` centre draws; `nil` keeps the main icon's.
+    var centerMetric: HardwareMonitorMetric?
+    /// The glyph the `.customIcon` centre draws; `nil` keeps the main icon's.
+    var centerCustomIcon: MenuBarIconSpec?
     var showsWiFiIconForEthernet: Bool
     var showsWiFiIconForHotspot: Bool
     var showsWiFiIconForTemporaryConnection: Bool
@@ -153,6 +157,8 @@ struct IconLayerFields: Codable, Equatable, Sendable {
         batteryStatusColors: BatteryStatusColors(),
         monochromeChargingRing: nil,
         connectionCenterSource: .network,
+        centerMetric: nil,
+        centerCustomIcon: nil,
         showsWiFiIconForEthernet: false,
         showsWiFiIconForHotspot: false,
         showsWiFiIconForTemporaryConnection: false,
@@ -221,6 +227,8 @@ extension IconLayerFields {
             batteryStatusColors: store.batteryStatusColors,
             monochromeChargingRing: store.monochromeChargingRing,
             connectionCenterSource: store.connectionCenterSource,
+            centerMetric: store.connectionCenterMetric,
+            centerCustomIcon: store.connectionCenterCustomIcon,
             showsWiFiIconForEthernet: store.showsWiFiIconForEthernet,
             showsWiFiIconForHotspot: store.showsWiFiIconForHotspot,
             showsWiFiIconForTemporaryConnection: store.showsWiFiIconForTemporaryConnection,

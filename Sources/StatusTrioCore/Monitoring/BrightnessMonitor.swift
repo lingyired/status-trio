@@ -75,6 +75,14 @@ final class BrightnessMonitor: BrightnessMonitoring {
     /// Last known per-display state, kept across hide/show so the panel can draw
     /// the display list immediately instead of waiting for a fresh DDC read.
     private var cachedStates: [String: DisplayBrightness] = [:]
+    /// A failed external-display backend, kept for the session. A display that
+    /// does not answer DDC is then not probed again on every panel opening.
+    private struct CachedUnavailability: Equatable {
+        let backendKind: BackendKind
+        let betterDisplayUUID: String?
+        let reason: BrightnessUnavailableReason
+    }
+    private var cachedUnavailability: [String: CachedUnavailability] = [:]
     private var configurations: [String: ExternalBrightnessConfiguration] = [:]
     /// See SettingsStore.useBetterDisplayCombinedBrightness.
     private var useBetterDisplayCombinedBrightness = false
@@ -185,6 +193,12 @@ final class BrightnessMonitor: BrightnessMonitoring {
     }
 
     func betterDisplayAvailabilityChanged() {
+        // A launch/quit can change which backend is reachable; re-probe the
+        // BetterDisplay-related rows even if the panel is currently hidden,
+        // but keep independent DDC failures cached.
+        cachedUnavailability = cachedUnavailability.filter {
+            $0.value.backendKind != .betterDisplay
+        }
         guard started, detailsVisible, !displayAsleep else { return }
         rebuild(force: true)
     }
@@ -203,6 +217,7 @@ final class BrightnessMonitor: BrightnessMonitoring {
             workspaceNotificationCenter.removeObserver(observer)
         }
         betterDisplayObservers.removeAll()
+        cachedUnavailability.removeAll()
         stopExternalRefreshLoop()
         stopCoordinators()
         continuation.finish()
@@ -222,6 +237,19 @@ final class BrightnessMonitor: BrightnessMonitoring {
                 }
             }
         }
+    }
+
+    /// Manual retry for one display. It clears the cached failure and rebuilds
+    /// only that display's entry, so the other displays keep their state. When
+    /// the surface is hidden the cache is cleared and the next opening probes.
+    func retry(displayID: String) {
+        guard !displayID.isEmpty else { return }
+        cachedUnavailability.removeValue(forKey: displayID)
+        guard started, detailsVisible, !displayAsleep else { return }
+        if let entry = entries.removeValue(forKey: displayID) {
+            teardown(entry)
+        }
+        rebuild()
     }
 
     func recover() {
@@ -311,12 +339,18 @@ final class BrightnessMonitor: BrightnessMonitoring {
         }
         if asleep {
             stopExternalRefreshLoop()
-        } else if detailsVisible {
-            rebuild()
+        } else {
+            // A wake is a retry point: the display may answer now even if the
+            // last read failed.
+            cachedUnavailability.removeAll()
+            if detailsVisible { rebuild() }
         }
     }
 
     func topologyChanged() {
+        // A reconnected display is a natural retry point for cached failures,
+        // whether or not the brightness surface is currently visible.
+        cachedUnavailability.removeAll()
         guard started, detailsVisible, !displayAsleep else { return }
         // A screen add/remove/rearrange can keep the same display identity while
         // the framebuffer behind it changes, so a retained DDC service may point
@@ -333,6 +367,8 @@ final class BrightnessMonitor: BrightnessMonitoring {
         var configuration = ExternalBrightnessConfiguration.default
         configuration.backend = backend
         configurations[displayID] = configuration
+        // An explicit backend change is a user-requested retry.
+        cachedUnavailability.removeValue(forKey: displayID)
         if detailsVisible { rebuild() }
     }
 
@@ -341,12 +377,15 @@ final class BrightnessMonitor: BrightnessMonitoring {
     ) {
         guard self.configurations != configurations else { return }
         self.configurations = configurations
+        // Settings are an explicit user action; allow one fresh attempt.
+        cachedUnavailability.removeAll()
         if detailsVisible { rebuild() }
     }
 
     func setUseBetterDisplayCombinedBrightness(_ enabled: Bool) {
         guard useBetterDisplayCombinedBrightness != enabled else { return }
         useBetterDisplayCombinedBrightness = enabled
+        cachedUnavailability.removeAll()
         if detailsVisible { rebuild() }
     }
 
@@ -401,6 +440,23 @@ final class BrightnessMonitor: BrightnessMonitoring {
             if effectiveBackend == .automatic {
                 effectiveBackend = isBetterDisplayRunning() ? .betterDisplay : .directDDC
             }
+
+            if !descriptor.isBuiltin, effectiveBackend == .disabled {
+                // The user chose "Do Not Control" for this display. Keep a row
+                // so the panel can say so, but never construct a backend.
+                if let existing = updated[descriptor.id] {
+                    teardown(existing)
+                }
+                updated[descriptor.id] = unavailableEntry(
+                    for: descriptor,
+                    backend: .disabled,
+                    backendKind: .directDDC,
+                    betterDisplayUUID: nil,
+                    reason: .disabledByUser
+                )
+                continue
+            }
+
             var desiredKind: BackendKind
             var desiredBDBUUID: String?
             switch effectiveBackend {
@@ -423,6 +479,31 @@ final class BrightnessMonitor: BrightnessMonitoring {
                     desiredKind = .betterDisplay
                     desiredBDBUUID = uuid
                 }
+            case .disabled:
+                // Built-in displays never store `.disabled`; a stale value is
+                // treated as the system backend rather than as an external row.
+                desiredKind = .displayServices
+            }
+
+            // A display that already reported unavailable keeps that result
+            // until a retry point (topology change, wake, backend change or
+            // BetterDisplay lifecycle change). This is what stops every panel
+            // opening from probing a monitor that does not answer DDC.
+            if !descriptor.isBuiltin,
+               let cached = cachedUnavailability[descriptor.id],
+               cached.backendKind == desiredKind,
+               cached.betterDisplayUUID == desiredBDBUUID {
+                if let existing = updated[descriptor.id] {
+                    teardown(existing)
+                }
+                updated[descriptor.id] = unavailableEntry(
+                    for: descriptor,
+                    backend: effectiveBackend,
+                    backendKind: desiredKind,
+                    betterDisplayUUID: desiredBDBUUID,
+                    reason: cached.reason
+                )
+                continue
             }
 
             // Reuse only when the backend identity is unchanged. Comparing
@@ -433,7 +514,8 @@ final class BrightnessMonitor: BrightnessMonitoring {
             if var existing = updated[descriptor.id],
                existing.backendKind == desiredKind,
                existing.betterDisplayUUID == desiredBDBUUID,
-               existing.descriptor.displayID == descriptor.displayID {
+               existing.descriptor.displayID == descriptor.displayID,
+               isReusableBackend(existing.backend) {
                 existing.descriptor = descriptor
                 updated[descriptor.id] = existing
                 continue
@@ -591,12 +673,28 @@ final class BrightnessMonitor: BrightnessMonitoring {
     /// write to the wrong screen.
     private func unavailableEntry(
         for descriptor: DisplayDescriptor,
-        backend: BrightnessBackend
+        backend: BrightnessBackend,
+        backendKind: BackendKind? = nil,
+        betterDisplayUUID: String? = nil,
+        reason: BrightnessUnavailableReason = .noBackend
     ) -> Entry {
-        Entry(
+        let resolvedKind: BackendKind
+        if let backendKind {
+            resolvedKind = backendKind
+        } else {
+            switch backend {
+            case .betterDisplay:
+                resolvedKind = .betterDisplay
+            case .displayServices:
+                resolvedKind = .displayServices
+            case .automatic, .directDDC, .disabled:
+                resolvedKind = .directDDC
+            }
+        }
+        return Entry(
             descriptor: descriptor,
-            backendKind: backend == .betterDisplay ? .betterDisplay : .displayServices,
-            betterDisplayUUID: nil,
+            backendKind: resolvedKind,
+            betterDisplayUUID: betterDisplayUUID,
             backend: .unavailable,
             state: DisplayBrightness(
                 id: descriptor.id,
@@ -605,9 +703,18 @@ final class BrightnessMonitor: BrightnessMonitoring {
                 scalar: nil,
                 canAdjust: false,
                 backend: backend,
-                source: .unavailable(.noBackend)
+                source: .unavailable(reason),
+                readSequence: cachedStates[descriptor.id]?.readSequence
             )
         )
+    }
+
+    /// An unavailable row must not be reused as if it were a live backend: a
+    /// retry (wake, topology change, configuration change) has to construct a
+    /// new coordinator instead of silently keeping the stale unavailable state.
+    private func isReusableBackend(_ backend: Backend) -> Bool {
+        if case .unavailable = backend { return false }
+        return true
     }
 
     private func teardown(_ entry: Entry) {
@@ -635,8 +742,44 @@ final class BrightnessMonitor: BrightnessMonitoring {
         return readSequence
     }
 
+    /// A failed external backend is remembered for the session so reopening the
+    /// panel does not probe the same display again. The cache is reset by the
+    /// retry points in `setBackend`, `setExternalBrightnessConfigurations`,
+    /// `setDisplayAsleep(false)`, `topologyChanged`, `stop` and BetterDisplay's
+    /// lifecycle.
+    private func recordUnavailability(
+        for entry: Entry,
+        source: BrightnessControlSource,
+        canAdjust: Bool,
+        scalar: Double?,
+        betterDisplayUUID: String?
+    ) {
+        guard !entry.descriptor.isBuiltin else { return }
+        if canAdjust || scalar != nil {
+            cachedUnavailability.removeValue(forKey: entry.descriptor.id)
+            return
+        }
+        guard case .unavailable(let reason) = source,
+              Self.isCacheableUnavailability(reason) else { return }
+        cachedUnavailability[entry.descriptor.id] = CachedUnavailability(
+            backendKind: entry.backendKind,
+            betterDisplayUUID: betterDisplayUUID,
+            reason: reason
+        )
+    }
+
+    private static func isCacheableUnavailability(_ reason: BrightnessUnavailableReason) -> Bool {
+        switch reason {
+        case .appAbsent, .unresponsive, .resolveFailed, .readFailed, .timeout, .unsupportedVCP:
+            return true
+        case .noBackend, .writeNotConfirmed, .disabledByUser:
+            return false
+        }
+    }
+
     private func apply(_ update: DDCBrightnessUpdate, systemDisplayID: String) {
-        guard var entry = entries[systemDisplayID], entry.backendKind == .directDDC else { return }
+        guard var entry = entries[systemDisplayID], entry.backendKind == .directDDC,
+              case .ddc = entry.backend else { return }
         entry.state = DisplayBrightness(
             id: entry.descriptor.id,
             name: entry.descriptor.name,
@@ -648,6 +791,13 @@ final class BrightnessMonitor: BrightnessMonitoring {
             readSequence: nextReadSequence()
         )
         entries[systemDisplayID] = entry
+        recordUnavailability(
+            for: entry,
+            source: update.source,
+            canAdjust: update.canAdjust,
+            scalar: update.scalar,
+            betterDisplayUUID: nil
+        )
         publish()
     }
 
@@ -655,7 +805,8 @@ final class BrightnessMonitor: BrightnessMonitoring {
         _ update: DisplayServicesBrightnessUpdate,
         systemDisplayID: String
     ) {
-        guard var entry = entries[systemDisplayID], entry.backendKind == .displayServices else {
+        guard var entry = entries[systemDisplayID], entry.backendKind == .displayServices,
+              case .displayServices = entry.backend else {
             return
         }
         entry.state = DisplayBrightness(
@@ -675,7 +826,9 @@ final class BrightnessMonitor: BrightnessMonitoring {
     private func apply(
         _ update: BetterDisplayBrightnessCoordinator.Update,
         systemDisplayID: String
-    ) {        guard var entry = entries[systemDisplayID], entry.backendKind == .betterDisplay else {
+    ) {
+        guard var entry = entries[systemDisplayID], entry.backendKind == .betterDisplay,
+              case .betterDisplay = entry.backend else {
             return
         }
         entry.state = DisplayBrightness(
@@ -689,6 +842,13 @@ final class BrightnessMonitor: BrightnessMonitoring {
             readSequence: nextReadSequence()
         )
         entries[systemDisplayID] = entry
+        recordUnavailability(
+            for: entry,
+            source: update.source,
+            canAdjust: update.canSet,
+            scalar: update.scalar,
+            betterDisplayUUID: entry.betterDisplayUUID
+        )
         publish()
     }
 

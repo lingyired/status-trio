@@ -84,14 +84,18 @@ struct HardwareMetricMetadata: Equatable, Sendable {
     var minimum: Double?
     /// Number of sensor readings averaged into a temperature sample.
     var sourceCount: Int?
+    /// Hottest valid group representative, for the detail-page companion row.
+    var hottest: Double?
     /// `true` for a machine with no fan sensor at all; distinguishes "no fan"
     /// from "fan temporarily unreadable".
     var isFanless: Bool
 
-    init(maximum: Double? = nil, minimum: Double? = nil, sourceCount: Int? = nil, isFanless: Bool = false) {
+    init(maximum: Double? = nil, minimum: Double? = nil, sourceCount: Int? = nil,
+         hottest: Double? = nil, isFanless: Bool = false) {
         self.maximum = maximum
         self.minimum = minimum
         self.sourceCount = sourceCount
+        self.hottest = hottest
         self.isFanless = isFanless
     }
 }
@@ -190,9 +194,14 @@ struct MemoryPressureReading: Equatable, Sendable {
     /// or out of range; never substituted with a fabricated value.
     let percent: Int?
     let sampledAt: Date
+    /// How long this reading stays live. The service widens it to the memory
+    /// collector's cadence so a slow collection interval does not blank the
+    /// icon between scheduled reads; non-service previews keep 8 s.
+    var freshnessWindow: TimeInterval = HardwareMetricSample.freshnessInterval
 
     func isFresh(at now: Date) -> Bool {
-        HardwareMetricSample.freshRange.contains(now.timeIntervalSince(sampledAt))
+        let window = max(HardwareMetricSample.freshnessInterval, freshnessWindow)
+        return (-5.0...window).contains(now.timeIntervalSince(sampledAt))
     }
 }
 

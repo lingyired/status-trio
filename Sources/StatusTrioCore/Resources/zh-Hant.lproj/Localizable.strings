@@ -86,8 +86,16 @@
 "settings.appIcon.middleIcon.power" = "功耗（瓦）";
 "settings.appIcon.middleIcon.chargingStatus" = "充電狀態";
 "settings.appIcon.middleIcon.chargingStatus.description" = "以充電狀態取代電量百分比。頂部圓弧的充電指示會自動關閉，避免重複。";
+"settings.appIcon.middleIcon.hardwareMetric" = "硬體指標";
+"settings.appIcon.middleIcon.custom" = "自訂";
+"settings.appIcon.middleIcon.customPicker" = "選擇中間圖示";
+"settings.appIcon.middleIcon.customIcon" = "自訂圖示";
+"settings.appIcon.middleIcon.customIcon.choose" = "選擇圖示…";
+"settings.appIcon.middleIcon.customIcon.empty" = "尚未選擇圖示";
+"settings.appIcon.middleIcon.metric" = "指標";
+"settings.appIcon.middleIcon.metric.description" = "中間顯示的具體數值：CPU/GPU 使用率、記憶體、溫度、風扇、網路速度、音量、Wi-Fi 訊號或電池電量。";
 "settings.appIcon.middleIcon.size" = "中間圖示大小";
-"settings.appIcon.middleIcon.size.description" = "中間顯示的所有內容（Wi‑Fi、藍牙、輸入法、數字）共用這個大小。";
+"settings.appIcon.middleIcon.size.description" = "中間顯示的所有內容（Wi‑Fi、藍牙、輸入法、數字、自訂圖示）共用這個大小。";
 "settings.appIcon.middleIcon.networkWarnings" = "優先顯示網路異常";
 "settings.appIcon.middleIcon.networkWarnings.description" = "當 Mac 確實離線時，中間位置改為顯示網路狀態，而不是所選來源。";
 "settings.appIcon.middleIcon.inputSourceMarker" = "拼音圖示";
@@ -1117,8 +1125,10 @@
 "brightness.backend.automatic" = "自動";
 "brightness.backend.directDDC" = "直接 DDC";
 "brightness.backend.betterDisplay" = "BetterDisplay";
+"external.control.disabled" = "不控制";
 "settings.brightness.description" = "這些開關只隱藏對應顯示器在狀態面板中的亮度列，不改變亮度控制方式。";
 "settings.brightness.backend" = "亮度控制方式";
+"settings.brightness.retry" = "重新偵測";
 // About: community, author social links and more apps
 "settings.about.social.title" = "關注作者，歡迎點讚留言";
 "settings.about.social.douyin" = "抖音";
@@ -1201,6 +1211,7 @@
 "settings.battery.legacyChargeLimit.target" = "最高充電量";
 "settings.battery.legacyChargeLimit.targetSliderNote" = "拖動選擇 80–100%；100% 表示不限制。";
 "settings.battery.legacyChargeLimit.optimizedChargingNote" = "建議在「系統設定 → 電池 → 電池健康」中關閉「最佳化電池充電」，以免和限充衝突。";
+"settings.battery.legacyChargeLimit.autoOffAfterUpdate" = "macOS 更新後會自動關閉上限；如仍需要，請重新開啟。";
 "settings.battery.legacyChargeLimit.sleepPolicy" = "睡眠時";
 "settings.battery.legacyChargeLimit.sleepPolicyDescription" = "闔蓋後充電怎麼處理。";
 "settings.battery.legacyChargeLimit.sleepPause" = "暫停充電";
@@ -1236,8 +1247,12 @@
 "settings.battery.colors.discharging" = "放電（未接電源）";
 "battery.lowPowerMode.autoEnable" = "自動開啟低電量模式";
 "battery.lowPowerMode.autoEnableDescription" = "拔掉電源後，電量低於低電量閾值會自動開啟低電量模式；每次低電只開一次。";
+"battery.lowPowerMode.autoDisable" = "自動退出低電量模式";
+"battery.lowPowerMode.autoDisableDescription" = "電量充到自動退出閾值後自動關閉低電量模式；只插上電源不會退出。";
 "settings.battery.autoLowPowerThreshold" = "自動開啟閾值";
 "settings.battery.autoLowPowerThresholdDescription" = "使用電池時，電量降到此閾值就自動開啟低耗電模式。";
+"settings.battery.autoLowPowerDisableThreshold" = "自動退出閾值";
+"settings.battery.autoLowPowerDisableThresholdDescription" = "電量達到此值就自動關閉低電量模式；與自動開啟閾值各自獨立。";
 "battery.highPowerMode.toggle" = "高電量模式";
 "battery.details.highPower.unsupported" = "不支援";
 "battery.highPowerMode.toggleDescription" = "提高風扇轉速以獲得更高的持續效能，風扇噪音會增加。";
@@ -1278,6 +1293,8 @@
 "hardware.monitor.gpu" = "GPU 使用率";
 "hardware.monitor.temperature" = "CPU 溫度";
 "hardware.monitor.gpuTemperature" = "GPU 溫度";
+"hardware.monitor.hottestCPU" = "最高溫度";
+"hardware.monitor.hottestGPU" = "最高溫度";
 "hardware.monitor.fan" = "風扇";
 "hardware.monitor.collecting" = "正在收集";
 "hardware.monitor.unsupported" = "不支援";
@@ -1312,7 +1329,6 @@
 "hardware.monitor.settings.showInPanel.description" = "將硬體監控卡片加入狀態面板。";
 "hardware.monitor.settings.metrics" = "指標";
 "hardware.monitor.settings.metrics.description" = "選擇要顯示的指標，拖曳可排序；最後一項不能關閉。";
-"hardware.monitor.battery" = "電池溫度";
 
 // MARK: - Hardware monitor ring (system monitoring)
 "settings.ringContent.hardwareMonitor" = "自訂";
@@ -1472,7 +1488,7 @@
 "app.forceQuit.confirmAction" = "強制退出";
 "app.forceQuit.failed" = "無法退出 %@（可能屬於其他使用者或系統程序）。";
 "hardware.detail.totalUsage" = "總使用率";
-"hardware.detail.temperature" = "溫度";
+"hardware.detail.temperature" = "平均溫度";
 "hardware.detail.logicalCores" = "邏輯核心";
 "hardware.detail.efficiencyCores" = "能效核心";
 "hardware.detail.performanceCores" = "效能核心";
@@ -1571,6 +1587,7 @@
 "menubar.metric.diskCombinedUsagePercent" = "全部磁碟佔用率";
 "menubar.metric.diskCombinedFree" = "全部磁碟可用";
 "menubar.metric.diskFree" = "可用磁碟";
+"menubar.metric.wifiStatus" = "Wi-Fi 狀態";
 "menubar.metric.wifiConnected" = "已連線";
 "menubar.metric.wifiDisconnected" = "未連線";
 "menubar.instance.disable" = "停用此執行個體";
@@ -1595,6 +1612,7 @@
 "menubar.editor.systemDefault" = "系統預設";
 "menubar.editor.leadingIcon" = "行首圖示";
 "menubar.editor.customIcon" = "自訂圖示";
+"menubar.editor.close" = "關閉";
 "menubar.editor.chooseIcon" = "選擇圖示";
 "menubar.editor.searchIcons" = "搜尋圖示";
 "menubar.editor.iconSize" = "圖示大小";

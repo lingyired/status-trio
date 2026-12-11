@@ -14,17 +14,22 @@ enum HardwareMetricDemandResolver {
         var showsHardwareSummaryRow: Bool
         var enabledSummaryMetrics: Set<HardwareSummaryMetric>
         var showsCPUFrequency: Bool
+        /// The RAM ring's value semantics. Pressure mode reads the pressure
+        /// percentage, so it is the only mode that needs that sample.
+        var memoryRingDisplayMode: MemoryRingDisplayMode
 
         init(showsHardwareRings: Bool,
              enabledRingSlots: Set<HardwareRingSlot>,
              showsHardwareSummaryRow: Bool,
              enabledSummaryMetrics: Set<HardwareSummaryMetric>,
-             showsCPUFrequency: Bool = false) {
+             showsCPUFrequency: Bool = false,
+             memoryRingDisplayMode: MemoryRingDisplayMode = .used) {
             self.showsHardwareRings = showsHardwareRings
             self.enabledRingSlots = enabledRingSlots
             self.showsHardwareSummaryRow = showsHardwareSummaryRow
             self.enabledSummaryMetrics = enabledSummaryMetrics
             self.showsCPUFrequency = showsCPUFrequency
+            self.memoryRingDisplayMode = memoryRingDisplayMode
         }
     }
 
@@ -43,6 +48,9 @@ enum HardwareMetricDemandResolver {
                     metrics.insert(.gpuTemperature)
                 case .ram:
                     metrics.insert(.memoryUsage)
+                    if inputs.memoryRingDisplayMode == .pressure {
+                        metrics.insert(.memoryPressure)
+                    }
                 case .ssd:
                     break
                 }
@@ -78,7 +86,9 @@ enum HardwareMetricDemandResolver {
         case .gpu:
             return [.gpuUsage, .gpuTemperature]
         case .memory:
-            return [.memoryUsage]
+            // The page shows the pressure percentage beside the level, so it
+            // needs the discrete pressure reading as well as the usage sample.
+            return [.memoryUsage, .memoryPressure]
         case .network:
             return [.networkDownload, .networkUpload]
         case .disk:

@@ -434,13 +434,18 @@ final class IconGuideRedesignTests: XCTestCase {
                     language.rawValue
                 )
             }
-            // The setup page's two lists scroll inside a fixed height, so this
-            // page must not be the tallest one: the window keeps the height of
-            // the first two pages and switching pages never resizes it.
+            // The setup page's two lists scroll inside a fixed height, tuned to
+            // sit inside the first two pages' height range: it must neither
+            // grow the window nor end visibly shorter than the earlier pages.
             XCTAssertLessThanOrEqual(
                 setup,
                 max(anatomy, states) + 0.5,
                 "\(language.rawValue): the setup page must not grow the window"
+            )
+            XCTAssertGreaterThanOrEqual(
+                setup,
+                min(anatomy, states) - 0.5,
+                "\(language.rawValue): the setup page must not be shorter than the earlier pages"
             )
         }
 

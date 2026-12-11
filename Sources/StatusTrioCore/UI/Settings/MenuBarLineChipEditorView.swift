@@ -521,14 +521,23 @@ struct MenuBarLeadingIconPicker: View {
 
             Divider()
 
-            Button {
-                onChange(nil)
-                dismiss()
-            } label: {
-                Label(L(.menuBarEditorRemoveIcon), systemImage: "xmark.circle")
-                    .font(.system(size: 11))
+            HStack(spacing: 8) {
+                Button {
+                    onChange(nil)
+                    dismiss()
+                } label: {
+                    Label(L(.menuBarEditorRemoveIcon), systemImage: "xmark.circle")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.borderless)
+
+                Spacer(minLength: 8)
+
+                Button(L(.menuBarEditorClose)) {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
             }
-            .buttonStyle(.borderless)
         }
         .padding(14)
         .frame(width: 380)
@@ -1021,6 +1030,7 @@ extension MenuBarMetricID {
         case .cpuTemperature: return "thermometer.medium"
         case .gpuUsage: return "cpu.fill"
         case .gpuTemperature: return "thermometer.high"
+        case .batteryTemperature: return "thermometer.low"
         case .memoryUsage, .memoryUsed, .memoryFree, .memoryPressurePercent:
             return "memorychip"
         case .diskReadSpeed, .diskWriteSpeed, .diskTotalSpeed,

@@ -327,10 +327,12 @@ final class IconPresentationViewModel: ObservableObject {
     private func receive(hardwareMetrics: HardwareMetricsSnapshot) {
         guard synchronizedStart else { return }
         // Re-resolve when the hardware ring is selected (primary or fallback) or a
-        // hardware metric drives the bottom indicator. Panel/card ticks never
-        // re-parse an icon that draws the Mac battery / AirPods / other source.
+        // hardware metric drives the bottom indicator or the centre. Panel/card
+        // ticks never re-parse an icon that draws the Mac battery / AirPods /
+        // other source.
         let usesHardwareRing: Bool
         let usesHardwareFooter: Bool
+        let usesHardwareCenter: Bool
         if let bindings = latestSettings.slotBindings {
             let ring = bindings.selection(for: .outerRing)
             usesHardwareRing = ring.primary?.pluginID == "builtin.hardware-monitor"
@@ -338,13 +340,18 @@ final class IconPresentationViewModel: ObservableObject {
             let footer = bindings.selection(for: .footer)
             usesHardwareFooter = footer.primary?.pluginID == "builtin.hardware-monitor"
                 || footer.fallback?.pluginID == "builtin.hardware-monitor"
+            let center = bindings.selection(for: .center)
+            usesHardwareCenter = center.primary?.pluginID == "builtin.hardware-monitor"
+                || center.fallback?.pluginID == "builtin.hardware-monitor"
         } else {
-            let composition = latestSettings.iconConfiguration.composition.outerRing
-            usesHardwareRing = composition.primary == .hardwareMonitor
-                || composition.fallback == .hardwareMonitor
+            let composition = latestSettings.iconConfiguration.composition
+            usesHardwareRing = composition.outerRing.primary == .hardwareMonitor
+                || composition.outerRing.fallback == .hardwareMonitor
             usesHardwareFooter = latestSettings.runtimeOptions?.bottomIndicatorSource == .metric
+            usesHardwareCenter = composition.center.primary == .hardwareMetric
+                || composition.center.fallback == .hardwareMetric
         }
-        guard usesHardwareRing || usesHardwareFooter else { return }
+        guard usesHardwareRing || usesHardwareFooter || usesHardwareCenter else { return }
         snapshotScheduler.cancel()
         publishLatestOutput()
     }
@@ -469,6 +476,8 @@ final class IconPresentationViewModel: ObservableObject {
             // even after the settings page switched to arc.
             bottomIndicatorMetric: settingsRuntimeOptions?.bottomIndicatorMetric
                 ?? inputs.bottomIndicatorMetric,
+            centerMetric: settingsRuntimeOptions?.connectionCenterMetric
+                ?? inputs.centerMetric,
             bottomIndicatorStyle: settingsRuntimeOptions?.bottomIndicatorStyle
                 ?? inputs.bottomIndicatorStyle
         )
