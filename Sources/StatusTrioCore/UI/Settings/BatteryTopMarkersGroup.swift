@@ -24,7 +24,7 @@ struct BatteryTopMarkersGroup: View {
 
     var body: some View {
         if embedsInGroup {
-            SettingsGroup(localization.string(.settingsTopMarkerGroup)) {
+            SettingsGroup(localization.string(.settingsTopMarkerGroup), revealID: "battery.group.topMarkers") {
                 content
             }
         } else {

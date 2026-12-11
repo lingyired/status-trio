@@ -90,7 +90,7 @@ struct GeneralSectionView: View {
     private var systemGroup: some View {
         // The pane is already "General", so the first card carries no repeated
         // section title.
-        SettingsGroup {
+        SettingsGroup(revealID: "general.group.system") {
             // Language
             SettingsRow(
                 title: localization.string(.settingsLanguage),
@@ -179,7 +179,10 @@ struct GeneralSectionView: View {
     }
 
     private var quickActionsGroup: some View {
-        SettingsGroup(localization.string(.settingsQuickActionsTitle)) {
+        SettingsGroup(
+            localization.string(.settingsQuickActionsTitle),
+            revealID: "general.group.quickActions"
+        ) {
             if let globalShortcutController {
                 ShortcutSettingsRow(
                     store: store,
@@ -233,7 +236,10 @@ struct GeneralSectionView: View {
     }
 
     private var updatesGroup: some View {
-        SettingsGroup(localization.string(.settingsUpdatesTitle)) {
+        SettingsGroup(
+            localization.string(.settingsUpdatesTitle),
+            revealID: "general.group.updates"
+        ) {
             SettingsToggleRow(
                 symbol: "arrow.triangle.2.circlepath",
                 tint: .green,
@@ -244,7 +250,10 @@ struct GeneralSectionView: View {
     }
 
     private var analyticsGroup: some View {
-        SettingsGroup(localization.string(.settingsAnalyticsTitle)) {
+        SettingsGroup(
+            localization.string(.settingsAnalyticsTitle),
+            revealID: "general.group.analytics"
+        ) {
             SettingsToggleRow(
                 symbol: "chart.bar.xaxis",
                 tint: .purple,

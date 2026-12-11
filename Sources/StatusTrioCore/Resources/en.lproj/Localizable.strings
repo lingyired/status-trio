@@ -15,7 +15,8 @@
 "settings.search.noResults" = "No matching settings";
 "settings.search.pagesHeader" = "Pages";
 "settings.search.settingsHeader" = "Settings";
-"settings.search.clear" = "Clear search";
+"settings.search.prerequisite" = "Set “%1$@” to “%2$@” first";
+"settings.search.groupBadge" = "Group";
 "settings.sidebar.group.iconAndMenuBar" = "Icon & Menu Bar";
 "settings.sidebar.group.systemAndDevices" = "System & Devices";
 "settings.sidebar.group.monitoringAndData" = "Monitoring & Data";

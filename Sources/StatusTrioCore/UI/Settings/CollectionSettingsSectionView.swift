@@ -77,7 +77,8 @@ struct CollectionSettingsSectionView: View {
     private var presetGroup: some View {
         SettingsGroup(
             localization.string(.collectionGroupPresets),
-            footnote: localization.string(.collectionPageSubtitle)
+            footnote: localization.string(.collectionPageSubtitle),
+            revealID: "collection.group.presets"
         ) {
             SettingsRow(
                 "slider.horizontal.3",
@@ -331,7 +332,8 @@ struct CollectionSettingsSectionView: View {
 
         return SettingsGroup(
             localization.string(job?.titleKey ?? .collectionGroupSystem),
-            footnote: systemFootnote
+            footnote: systemFootnote,
+            revealID: "collection.group.system"
         ) {
             systemRow(
                 title: localization.string(.settingsRefreshIntervalOnBattery),
@@ -387,7 +389,7 @@ struct CollectionSettingsSectionView: View {
 
     private var appsGroup: some View {
         let jobs = registry.jobs.filter { $0.group == .apps }
-        return SettingsGroup(localization.string(.collectionGroupApps)) {
+        return SettingsGroup(localization.string(.collectionGroupApps), revealID: "collection.group.apps") {
             ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
                 singleJobRow(job)
                 if index < jobs.count - 1 {
@@ -440,7 +442,8 @@ struct CollectionSettingsSectionView: View {
     private var interfaceGroup: some View {
         SettingsGroup(
             localization.string(.collectionGroupInterface),
-            footnote: localization.string(.collectionNoteUIRefresh)
+            footnote: localization.string(.collectionNoteUIRefresh),
+            revealID: "collection.group.interface"
         ) {
             SettingsRow(
                 "display",
@@ -458,7 +461,7 @@ struct CollectionSettingsSectionView: View {
 
     private var onDemandGroup: some View {
         let jobs = registry.jobs.filter { $0.group == .onDemand }
-        return SettingsGroup(localization.string(.collectionGroupOnDemand)) {
+        return SettingsGroup(localization.string(.collectionGroupOnDemand), revealID: "collection.group.onDemand") {
             ForEach(Array(jobs.enumerated()), id: \.element.id) { index, job in
                 SettingsRow(
                     job.symbolName,
@@ -478,7 +481,8 @@ struct CollectionSettingsSectionView: View {
     private var historyGroup: some View {
         SettingsGroup(
             localization.string(.collectionGroupHistory),
-            footnote: localization.string(.collectionNoteHistoryDensity)
+            footnote: localization.string(.collectionNoteHistoryDensity),
+            revealID: "collection.group.history"
         ) {
             SettingsRow(
                 "clock",

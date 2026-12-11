@@ -21,7 +21,10 @@ struct DockSectionView: View {
     }
 
     private var placementGroup: some View {
-        SettingsGroup(localization.string(.settingsAppIconPlacement)) {
+        SettingsGroup(
+            localization.string(.settingsAppIconPlacement),
+            revealID: "dock.group.placement"
+        ) {
             SettingsPictureRow(
                 "macwindow.on.rectangle",
                 tint: .indigo,
@@ -88,7 +91,10 @@ struct DockSectionView: View {
     }
 
     private var dockGroup: some View {
-        SettingsGroup(localization.string(.settingsAppIconDockGroup)) {
+        SettingsGroup(
+            localization.string(.settingsAppIconDockGroup),
+            revealID: "dock.group.background"
+        ) {
             SettingsPictureRow(
                 "dock.rectangle",
                 tint: .indigo,

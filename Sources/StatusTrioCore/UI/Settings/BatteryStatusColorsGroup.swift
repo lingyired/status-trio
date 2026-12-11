@@ -13,7 +13,10 @@ struct BatteryStatusColorsGroup: View {
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
-        SettingsGroup(localization.string(.settingsBatteryGroupColors)) {
+        SettingsGroup(
+            localization.string(.settingsBatteryGroupColors),
+            revealID: "battery.group.colors"
+        ) {
             // #309: use black/white for the charging / connected state, while
             // Low/High Power Mode and critical keep their own colours. nil means
             // automatic — on by default on a battery-less Mac, off otherwise.

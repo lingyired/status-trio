@@ -38,7 +38,10 @@ struct SettingsView: View {
     /// Live text of the sidebar search field. While it is non-empty the sidebar
     /// shows matching settings instead of the normal folder navigation.
     @State private var searchText = ""
-    @FocusState private var searchFieldFocused: Bool
+    /// Carries the sidebar search's deep-scroll target. The sidebar and the
+    /// detail pages share it through the environment; each page scrolls only
+    /// the anchors it owns.
+    @StateObject private var searchReveal = SettingsSearchReveal()
     /// Kept above the category switch so leaving General does not discard undo or preview.
     @StateObject private var transferSession: SettingsTransferSession
 
@@ -175,6 +178,7 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .environmentObject(localization)
+        .environment(\.settingsSearchReveal, searchReveal.current)
         .onAppear { applyRequestedSectionIfAvailable() }
         .onReceive(NotificationCenter.default.publisher(for: .settingsSelectSection)) { _ in
             applyRequestedSectionIfAvailable()
@@ -282,47 +286,12 @@ struct SettingsView: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-
-            TextField(localization.string(.settingsSearchPlaceholder), text: $searchText)
-                .textFieldStyle(.plain)
-                .font(.system(size: SettingsSidebarMetrics.searchFieldFontSize))
-                .focused($searchFieldFocused)
-                .onExitCommand { searchText = "" }
-                .accessibilityLabel(localization.string(.settingsSearchPlaceholder))
-
-            if !searchText.isEmpty {
-                Button {
-                    searchText = ""
-                    searchFieldFocused = true
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(localization.string(.settingsSearchClear))
-            }
-        }
-        .padding(.horizontal, 8)
+        SettingsSearchField(
+            text: $searchText,
+            placeholder: localization.string(.settingsSearchPlaceholder)
+        )
         .frame(height: SettingsSidebarMetrics.searchFieldHeight)
-        .background(
-            RoundedRectangle(
-                cornerRadius: SettingsSidebarMetrics.searchFieldCornerRadius,
-                style: .continuous
-            )
-            .fill(Color(nsColor: .controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(
-                cornerRadius: SettingsSidebarMetrics.searchFieldCornerRadius,
-                style: .continuous
-            )
-            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
+        .accessibilityLabel(localization.string(.settingsSearchPlaceholder))
     }
 
     @ViewBuilder
@@ -375,7 +344,9 @@ struct SettingsView: View {
 
     @ViewBuilder
     private func searchResultRow(_ result: SettingsSearchIndex.Result) -> some View {
-        Button {
+        let isSelected = navigation.selectedSection == result.section
+
+        return Button {
             selectSearchResult(result)
         } label: {
             HStack(spacing: SettingsSidebarMetrics.iconTextSpacing) {
@@ -386,12 +357,33 @@ struct SettingsView: View {
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                        Text(result.section.title(localization))
-                            .font(.system(
-                                size: SettingsSidebarMetrics.searchResultBreadcrumbFontSize
+                        HStack(spacing: 4) {
+                            if entry.isGroup {
+                                Text(localization.string(.settingsSearchGroupBadge))
+                                    .font(.system(
+                                        size: SettingsSidebarMetrics.searchResultBreadcrumbFontSize,
+                                        weight: .semibold
+                                    ))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            Text(result.section.title(localization))
+                                .font(.system(
+                                    size: SettingsSidebarMetrics.searchResultBreadcrumbFontSize
+                                ))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        if let prerequisite = entry.prerequisite {
+                            Text(localization.format(
+                                .settingsSearchPrerequisite,
+                                localization.string(prerequisite.parent),
+                                localization.string(prerequisite.option)
                             ))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .font(.system(size: SettingsSidebarMetrics.searchResultBreadcrumbFontSize))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     Spacer(minLength: 4)
                 } else {
@@ -411,17 +403,32 @@ struct SettingsView: View {
                 }
             }
             .padding(.horizontal, 8)
+            .padding(.vertical, 3)
             .frame(minHeight: SettingsSidebarMetrics.searchResultRowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(
+                    cornerRadius: SettingsSidebarMetrics.pageRowCornerRadius,
+                    style: .continuous
+                )
+                .fill(isSelected ? selectionFill : Color.clear)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .help(result.entry.map { localization.string($0.title) }
             ?? result.section.title(localization))
     }
 
     private func selectSearchResult(_ result: SettingsSearchIndex.Result) {
-        searchText = ""
+        // Deep-scroll to the setting's group/segment on its page. The page
+        // reads this through the shared environment model, so the section
+        // change and the scroll land in the same commit.
+        searchReveal.post(result.entry?.reveal)
+        // Keep the query and the result list visible, like System Settings:
+        // selecting one result only changes the detail page, so the user can
+        // step through the other matches without retyping.
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
             navigation.apply(section: result.section)
         }

@@ -15,7 +15,8 @@
 "settings.search.noResults" = "Подходящих настроек нет";
 "settings.search.pagesHeader" = "Страницы";
 "settings.search.settingsHeader" = "Параметры";
-"settings.search.clear" = "Очистить поиск";
+"settings.search.prerequisite" = "Сначала задайте для «%1$@» значение «%2$@»";
+"settings.search.groupBadge" = "Группа";
 "settings.sidebar.group.iconAndMenuBar" = "Значок и строка меню";
 "settings.sidebar.group.systemAndDevices" = "Система и устройства";
 "settings.sidebar.group.monitoringAndData" = "Мониторинг и данные";

@@ -58,17 +58,22 @@ struct SettingsGroup<Content: View>: View {
     /// lists whose rows are reordered by dragging a handle.
     var titleHint: String? = nil
     var footnote: String? = nil
+    /// Search-reveal anchor: when the sidebar search selects an entry owned by
+    /// this group, `SettingsPage` scrolls the matching id into view.
+    var revealID: String? = nil
     @ViewBuilder let content: Content
 
     init(
         _ title: String? = nil,
         titleHint: String? = nil,
         footnote: String? = nil,
+        revealID: String? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.titleHint = titleHint
         self.footnote = footnote
+        self.revealID = revealID
         self.content = content()
     }
 
@@ -110,6 +115,21 @@ struct SettingsGroup<Content: View>: View {
                     .padding(.leading, 2)
                     .padding(.top, 1)
             }
+        }
+        .modifier(SettingsRevealAnchorModifier(revealID: revealID))
+    }
+}
+
+/// Attaches the search-reveal scroll anchor only when a group declares one;
+/// a `nil` id must not touch the view's identity.
+private struct SettingsRevealAnchorModifier: ViewModifier {
+    let revealID: String?
+
+    func body(content: Content) -> some View {
+        if let revealID {
+            content.id(revealID)
+        } else {
+            content
         }
     }
 }
@@ -1040,6 +1060,7 @@ struct SettingsDivider: View {
 struct SettingsPage<Content: View, PinnedHeader: View>: View {
     @ViewBuilder let pinnedHeader: PinnedHeader
     @ViewBuilder let content: Content
+    @Environment(\.settingsSearchReveal) private var revealRequest
 
     init(
         @ViewBuilder pinnedHeader: () -> PinnedHeader,
@@ -1050,33 +1071,53 @@ struct SettingsPage<Content: View, PinnedHeader: View>: View {
     }
 
     var body: some View {
-        ScrollView {
-            if PinnedHeader.self == EmptyView.self {
-                contentColumn
-                    .padding(.top, SettingsMetrics.pageTopMargin)
-            } else {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    Section {
-                        contentColumn
-                    } header: {
-                        pinnedHeader
-                            .padding(
-                                EdgeInsets(
-                                    top: SettingsMetrics.pageTopMargin,
-                                    leading: SettingsMetrics.pageMargin,
-                                    bottom: SettingsMetrics.groupSpacing,
-                                    trailing: SettingsMetrics.pageMargin
+        ScrollViewReader { proxy in
+            ScrollView {
+                if PinnedHeader.self == EmptyView.self {
+                    contentColumn
+                        .padding(.top, SettingsMetrics.pageTopMargin)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                        Section {
+                            contentColumn
+                        } header: {
+                            pinnedHeader
+                                .padding(
+                                    EdgeInsets(
+                                        top: SettingsMetrics.pageTopMargin,
+                                        leading: SettingsMetrics.pageMargin,
+                                        bottom: SettingsMetrics.groupSpacing,
+                                        trailing: SettingsMetrics.pageMargin
+                                    )
                                 )
-                            )
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            // The groups scroll underneath the pinned preview, so
-                            // it has to paint the page's own background.
-                            .background(Color(nsColor: .windowBackgroundColor))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                // The groups scroll underneath the pinned preview, so
+                                // it has to paint the page's own background.
+                                .background(Color(nsColor: .windowBackgroundColor))
+                        }
                     }
                 }
             }
+            .background(Color(nsColor: .windowBackgroundColor))
+            // Sidebar search deep-links: when a result reveals a group on this
+            // page, scroll it into view (the reader exists as soon as the page
+            // mounts, so a reveal requested together with the section change
+            // still lands here).
+            .onChange(of: revealRequest.token) { _ in
+                revealScroll(proxy)
+            }
+            .onAppear {
+                revealScroll(proxy)
+            }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    /// Scrolls the requested anchor to the top of the page, if it exists here.
+    private func revealScroll(_ proxy: ScrollViewProxy) {
+        guard let target = revealRequest.target else { return }
+        withAnimation(.easeInOut(duration: 0.25)) {
+            proxy.scrollTo(target, anchor: .top)
+        }
     }
 
     private var contentColumn: some View {
@@ -1170,8 +1211,6 @@ enum SettingsSidebarMetrics {
     static let searchFieldHeight: CGFloat = 28
     /// Gap between the search field and the folder list below it.
     static let searchFieldBottomPadding: CGFloat = 8
-    static let searchFieldCornerRadius: CGFloat = 6
-    static let searchFieldFontSize: CGFloat = 12
     static let searchResultTitleFontSize: CGFloat = 12
     static let searchResultBreadcrumbFontSize: CGFloat = 10
     static let searchResultRowHeight: CGFloat = 34

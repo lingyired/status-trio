@@ -145,3 +145,70 @@ final class SettingsSearchIndexTests: XCTestCase {
         }
     }
 }
+
+// MARK: - Deep-locate anchors
+
+extension SettingsSearchIndexTests {
+    func testEveryEntryCarriesADeepLinkAnchor() {
+        let noAnchor = SettingsSearchIndex.entries.filter { $0.reveal == nil }
+        XCTAssertTrue(
+            noAnchor.isEmpty,
+            "搜索条目都应带 reveal 锚点，缺：\(noAnchor.map(\.id))"
+        )
+    }
+
+    func testRevealAnchorsAreWellFormed() {
+        for entry in SettingsSearchIndex.entries {
+            guard let reveal = entry.reveal else { continue }
+            XCTAssertFalse(reveal.isEmpty, "\(entry.id) 的 reveal 锚点为空")
+            XCTAssertEqual(reveal, reveal.trimmingCharacters(in: .whitespacesAndNewlines),
+                           "\(entry.id) 的 reveal 锚点含首尾空白")
+            XCTAssertTrue(reveal.contains("."), "\(entry.id) 的 reveal 锚点缺少页面前缀：\(reveal)")
+        }
+    }
+
+    func testAppIconRevealsTargetValidSegments() {
+        let segments = Set(IconEditorSegment.allCases.map(\.rawValue))
+        for entry in SettingsSearchIndex.entries where entry.section == .appIcon {
+            guard let reveal = entry.reveal else { continue }
+            let name = reveal.replacingOccurrences(of: "appIcon.segment.", with: "")
+            XCTAssertTrue(
+                segments.contains(name),
+                "\(entry.id) 指向不存在的编辑器分段 \(name)"
+            )
+        }
+    }
+}
+
+// MARK: - Group titles & prerequisites
+
+extension SettingsSearchIndexTests {
+    func testGroupTitlesAreSearchable() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        // "颜色" must surface the monitor colour group AND ≥ one setting row.
+        let matches = results("颜色", zh)
+        let groupHit = matches.contains { result in
+            if case .setting(let entry) = result, entry.isGroup,
+               entry.section == .monitor { return true }
+            return false
+        }
+        XCTAssertTrue(groupHit, "搜索“颜色”应能命中系统监控的“颜色”分组")
+    }
+
+    func testConditionalEntriesCarryPrerequisite() {
+        let conditional = SettingsSearchIndex.entries.filter { $0.prerequisite != nil }
+        XCTAssertFalse(conditional.isEmpty, "应有条件性设置带前提提示")
+        // The bluetooth icon colour only shows when the middle icon is a device.
+        let blue = SettingsSearchIndex.entries.first {
+            $0.section == .appIcon && $0.title == .settingsBluetoothIconColor
+        }
+        XCTAssertNotNil(blue?.prerequisite, "蓝牙图标颜色应带前提提示")
+    }
+
+    func testPrerequisiteRenderingFormatHasTwoPlaceholders() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        let text = zh.format(.settingsSearchPrerequisite, "中间图标", "蓝牙设备")
+        XCTAssertTrue(text.contains("中间图标") && text.contains("蓝牙设备"),
+                      "前提提示应插入两个占位符，实际：\(text)")
+    }
+}

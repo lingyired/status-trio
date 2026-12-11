@@ -15,7 +15,8 @@
 "settings.search.noResults" = "未找到匹配的设置";
 "settings.search.pagesHeader" = "页面";
 "settings.search.settingsHeader" = "设置项";
-"settings.search.clear" = "清除搜索";
+"settings.search.prerequisite" = "需先将「%1$@」设为「%2$@」";
+"settings.search.groupBadge" = "分组";
 "settings.sidebar.group.iconAndMenuBar" = "图标与菜单栏";
 "settings.sidebar.group.systemAndDevices" = "系统与设备";
 "settings.sidebar.group.monitoringAndData" = "监控与数据";

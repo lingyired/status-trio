@@ -80,7 +80,10 @@ struct NetworkSectionView: View {
     /// draws it. Kept in its own group because the icon options above describe
     /// the menu bar artwork and this decides the panel's second line.
     private var panelGroup: some View {
-        SettingsGroup(localization.string(.settingsNetworkPanelGroup)) {
+        SettingsGroup(
+            localization.string(.settingsNetworkPanelGroup),
+            revealID: "network.group.panel"
+        ) {
             // The "show in status panel" toggle leads the pane.
             SettingsToggleRow(
                 symbol: PopupSection.network.systemImage,

@@ -30,7 +30,8 @@ struct HardwareMonitorSectionView: View {
     private var externalDiskGroup: some View {
         SettingsGroup(
             localization.string(.hardwareMonitorExternalDiskGroup),
-            footnote: localization.string(.hardwareMonitorExternalDiskListDescription)
+            footnote: localization.string(.hardwareMonitorExternalDiskListDescription),
+            revealID: "monitor.group.externalDisk"
         ) {
             SettingsToggleRow(
                 symbol: "externaldrive",
@@ -87,7 +88,8 @@ struct HardwareMonitorSectionView: View {
     private var panelDisplayGroup: some View {
         SettingsGroup(
             localization.string(.settingsTabPanel),
-            footnote: localization.string(.hardwareMonitorSettingsShowInPanelDescription)
+            footnote: localization.string(.hardwareMonitorSettingsShowInPanelDescription),
+            revealID: "monitor.group.panel"
         ) {
             SettingsToggleRow(
                 symbol: "rectangle.bottomthird.inset.filled",
@@ -114,7 +116,7 @@ struct HardwareMonitorSectionView: View {
     }
 
     private var colorGroup: some View {
-        SettingsGroup(localization.string(.hardwareMonitorSettingsColorTitle)) {
+        SettingsGroup(localization.string(.hardwareMonitorSettingsColorTitle), revealID: "monitor.group.color") {
             SettingsCustomRow {
                 VStack(spacing: 0) {
                     ForEach(Array(colorGroups.enumerated()), id: \.offset) { groupIndex, group in
@@ -214,7 +216,10 @@ struct HardwareMonitorSectionView: View {
     /// together. Temperature monitoring stays visible when the rings are off,
     /// because it decides whether temperatures are read at all.
     private var ringGroup: some View {
-        SettingsGroup(localization.string(.hardwareMonitorSettingsGroupRings)) {
+        SettingsGroup(
+            localization.string(.hardwareMonitorSettingsGroupRings),
+            revealID: "monitor.group.rings"
+        ) {
             SettingsToggleRow(
                 symbol: "circle.dashed",
                 tint: .blue,
@@ -333,7 +338,10 @@ struct HardwareMonitorSectionView: View {
     /// How network and disk rates spell their unit. Applies to the summary row
     /// and to menu-bar instances; the fixed icon-ring gap stays compact.
     private var speedUnitGroup: some View {
-        SettingsGroup(localization.string(.hardwareMonitorSettingsGroupSpeedUnit)) {
+        SettingsGroup(
+            localization.string(.hardwareMonitorSettingsGroupSpeedUnit),
+            revealID: "monitor.group.speedUnit"
+        ) {
             ringValueRow(title: localization.string(.hardwareMonitorSettingsSpeedUnit),
                          symbol: "speedometer", tint: .indigo,
                          selection: Binding(get: { store.hardwareSpeedUnitStyle },
@@ -349,7 +357,10 @@ struct HardwareMonitorSectionView: View {
     /// pages keep the full unit, so only the space-constrained readouts follow
     /// this choice. Full widens the ring's top gap to clear the extra glyph.
     private var temperatureUnitGroup: some View {
-        SettingsGroup(localization.string(.hardwareMonitorSettingsGroupTemperatureUnit)) {
+        SettingsGroup(
+            localization.string(.hardwareMonitorSettingsGroupTemperatureUnit),
+            revealID: "monitor.group.temperatureUnit"
+        ) {
             ringValueRow(title: localization.string(.hardwareMonitorSettingsTemperatureUnit),
                          symbol: "thermometer.medium", tint: .orange,
                          selection: Binding(
@@ -364,7 +375,10 @@ struct HardwareMonitorSectionView: View {
     }
 
     private var bottomBarGroup: some View {
-        SettingsGroup(localization.string(.hardwareMonitorSettingsGroupBottomBar)) {
+        SettingsGroup(
+            localization.string(.hardwareMonitorSettingsGroupBottomBar),
+            revealID: "monitor.group.bottomBar"
+        ) {
             SettingsToggleRow(
                 symbol: "chart.bar",
                 tint: .green,

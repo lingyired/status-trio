@@ -21,6 +21,8 @@ struct IconInstancesSectionView: View {
     var peekPendingMenuBarInstanceID: () -> UUID? = { nil }
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
 
+    @Environment(\.settingsSearchReveal) private var revealRequest
+
     @StateObject private var listModel: IconInstancesListModel
     @StateObject private var mainEditor: IconEditorContextBox
     @State private var instanceEditor: IconEditorContextBox?
@@ -87,9 +89,14 @@ struct IconInstancesSectionView: View {
         .onAppear {
             applyPendingInstance()
             rebuildEditorForSelection()
+            applyRevealIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: .settingsSelectSection)) { _ in
             applyPendingInstance()
+            applyRevealIfNeeded()
+        }
+        .onChange(of: revealRequest.token) { _ in
+            applyRevealIfNeeded()
         }
         .onChange(of: listModel.selection) { _ in rebuildEditorForSelection() }
         .onChange(of: localization.resolvedLanguage) { _ in
@@ -484,6 +491,19 @@ struct IconInstancesSectionView: View {
 
     private var editorScrollPosition: IconEditorScrollPosition {
         IconEditorScrollPosition(selection: listModel.selection, segment: segment)
+    }
+
+    /// Maps a sidebar-search reveal anchor to this page's editor segment. The
+    /// anchor scheme is `appIcon.segment.<segment>`; anything else belongs to a
+    /// different page and is ignored here.
+    private func applyRevealIfNeeded() {
+        guard let target = revealRequest.target,
+              target.hasPrefix("appIcon.segment.") else { return }
+        let name = String(target.dropFirst("appIcon.segment.".count))
+        guard let newSegment = IconEditorSegment(rawValue: name),
+              availableSegments.contains(newSegment),
+              newSegment != segment else { return }
+        segment = newSegment
     }
 
     private var sharedAppearanceNotice: some View {

@@ -97,7 +97,10 @@ struct BatterySectionView: View {
 
     /// Quick show/hide of the battery module in the status panel.
     private var panelVisibilityGroup: some View {
-        SettingsGroup(localization.string(.settingsNetworkPanelGroup)) {
+        SettingsGroup(
+            localization.string(.settingsNetworkPanelGroup),
+            revealID: "battery.group.panel"
+        ) {
             SettingsToggleRow(
                 symbol: PopupSection.battery.systemImage,
                 tint: .green,
@@ -163,7 +166,10 @@ struct BatterySectionView: View {
     /// "Charging" group: the temporary full-charge action, its restore-limit
     /// control, and the explanatory note.
     private var chargeManagementGroup: some View {
-        SettingsGroup(localization.string(.settingsBatteryGroupCharging)) {
+        SettingsGroup(
+            localization.string(.settingsBatteryGroupCharging),
+            revealID: "battery.group.charging"
+        ) {
             chargeManagementContent
         }
     }
@@ -283,14 +289,20 @@ struct BatterySectionView: View {
 
     /// The privileged power-mode control and the low-battery automation.
     private var powerModesGroup: some View {
-        SettingsGroup(localization.string(.settingsBatteryGroupPowerModes)) {
+        SettingsGroup(
+            localization.string(.settingsBatteryGroupPowerModes),
+            revealID: "battery.group.powerModes"
+        ) {
             lowPowerModeGroup
         }
     }
 
     /// Power flow and energy rankings.
     private var powerFlowGroup: some View {
-        SettingsGroup(localization.string(.settingsBatteryGroupPower)) {
+        SettingsGroup(
+            localization.string(.settingsBatteryGroupPower),
+            revealID: "battery.group.powerFlow"
+        ) {
             powerFlowContent
         }
     }

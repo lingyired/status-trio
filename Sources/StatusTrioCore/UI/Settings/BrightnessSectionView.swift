@@ -63,7 +63,10 @@ struct BrightnessSectionView: View {
 
     /// Quick show/hide of the whole brightness module in the status panel.
     private var panelVisibilityGroup: some View {
-        SettingsGroup(localization.string(.settingsNetworkPanelGroup)) {
+        SettingsGroup(
+            localization.string(.settingsNetworkPanelGroup),
+            revealID: "brightness.group.panel"
+        ) {
             SettingsToggleRow(
                 symbol: PopupSection.brightness.systemImage,
                 tint: .orange,
@@ -84,7 +87,8 @@ struct BrightnessSectionView: View {
     private var displaysGroup: some View {
         SettingsGroup(
             localization.string(.settingsBrightnessGroupTitle),
-            footnote: localization.string(.settingsBrightnessDescription)
+            footnote: localization.string(.settingsBrightnessDescription),
+            revealID: "brightness.group.displays"
         ) {
             if displays.isEmpty {
                 SettingsHintRow(text: localization.string(.settingsBrightnessEmpty))
@@ -338,7 +342,10 @@ struct BrightnessSectionView: View {
     /// meaningful when BetterDisplay is installed; the toggle is disabled
     /// otherwise.
     private var scaleGroup: some View {
-        SettingsGroup(localization.string(.settingsBrightnessGroupBetterDisplay)) {
+        SettingsGroup(
+            localization.string(.settingsBrightnessGroupBetterDisplay),
+            revealID: "brightness.group.betterDisplay"
+        ) {
             SettingsToggleRow(
                 symbol: "circle.lefthalf.filled",
                 tint: .indigo,

@@ -15,7 +15,8 @@
 "settings.search.noResults" = "No hay ajustes coincidentes";
 "settings.search.pagesHeader" = "Páginas";
 "settings.search.settingsHeader" = "Ajustes";
-"settings.search.clear" = "Borrar búsqueda";
+"settings.search.prerequisite" = "Primero pon «%1$@» en «%2$@»";
+"settings.search.groupBadge" = "Grupo";
 "settings.sidebar.group.iconAndMenuBar" = "Icono y barra de menús";
 "settings.sidebar.group.systemAndDevices" = "Sistema y dispositivos";
 "settings.sidebar.group.monitoringAndData" = "Monitorización y datos";

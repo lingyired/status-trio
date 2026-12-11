@@ -15,7 +15,8 @@
 "settings.search.noResults" = "لا توجد إعدادات مطابقة";
 "settings.search.pagesHeader" = "الصفحات";
 "settings.search.settingsHeader" = "الإعدادات";
-"settings.search.clear" = "مسح البحث";
+"settings.search.prerequisite" = "اضبط «%1$@» على «%2$@» أولًا";
+"settings.search.groupBadge" = "مجموعة";
 "settings.sidebar.group.iconAndMenuBar" = "الأيقونة وشريط القوائم";
 "settings.sidebar.group.systemAndDevices" = "النظام والأجهزة";
 "settings.sidebar.group.monitoringAndData" = "المراقبة والبيانات";

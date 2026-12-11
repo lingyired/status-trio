@@ -15,7 +15,8 @@
 "settings.search.noResults" = "Keine passenden Einstellungen";
 "settings.search.pagesHeader" = "Seiten";
 "settings.search.settingsHeader" = "Einstellungen";
-"settings.search.clear" = "Suche löschen";
+"settings.search.prerequisite" = "„%1$@“ zuerst auf „%2$@“ setzen";
+"settings.search.groupBadge" = "Gruppe";
 "settings.sidebar.group.iconAndMenuBar" = "Icon & Menüleiste";
 "settings.sidebar.group.systemAndDevices" = "System & Geräte";
 "settings.sidebar.group.monitoringAndData" = "Überwachung & Daten";

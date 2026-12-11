@@ -43,7 +43,10 @@ struct QuickActionsSectionView: View {
     // MARK: - Panel section
 
     private var panelGroup: some View {
-        SettingsGroup(localization.string(.settingsPopupOrderQuickActions)) {
+        SettingsGroup(
+            localization.string(.settingsPopupOrderQuickActions),
+            revealID: "keepAwake.group.panel"
+        ) {
             SettingsToggleRow(
                 symbol: "square.grid.2x2",
                 tint: .indigo,
@@ -101,10 +104,10 @@ struct QuickActionsSectionView: View {
     /// shows it, dragging rearranges the list. There is no separate "library"
     /// and no second list to keep in sync.
     private var actionsGroup: some View {
-        SettingsGroup(
-            localization.string(.settingsQuickActionsList),
+        SettingsGroup(localization.string(.settingsQuickActionsList),
             titleHint: localization.string(.settingsReorderHint),
-            footnote: localization.string(.settingsQuickActionsListHint)
+            footnote: localization.string(.settingsQuickActionsListHint),
+            revealID: "keepAwake.group.actions"
         ) {
             SettingsCustomRow {
                 List {
@@ -164,7 +167,8 @@ struct QuickActionsSectionView: View {
     private var lidOptionsGroup: some View {
         SettingsGroup(
             localization.string(.quickActionsLidSleep),
-            footnote: localization.string(.settingsKeepAwakeOnlyLid)
+            footnote: localization.string(.settingsKeepAwakeOnlyLid),
+            revealID: "keepAwake.group.lid"
         ) {
             SettingsToggleRow(
                 symbol: "powerplug",
