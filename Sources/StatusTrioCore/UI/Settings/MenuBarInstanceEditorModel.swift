@@ -156,6 +156,30 @@ final class MenuBarInstanceEditorModel: ObservableObject {
         }
     }
 
+    /// Per-element point size. `nil` clears the override and follows the row.
+    func setElementFontSize(_ size: Double?, elementID: UUID, slot: MenuBarLineSlot) {
+        mutateLine(slot) { line in
+            guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
+            line.elements[index].fontSize = size.map { MenuBarElement.clampedFontSize($0) }
+        }
+    }
+
+    /// Per-element bold face. `nil` clears the override and follows the row.
+    func setElementBold(_ bold: Bool?, elementID: UUID, slot: MenuBarLineSlot) {
+        mutateLine(slot) { line in
+            guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
+            line.elements[index].isBold = bold
+        }
+    }
+
+    /// Per-element monospaced-digit choice. `nil` clears the override.
+    func setElementMonospacedDigits(_ on: Bool?, elementID: UUID, slot: MenuBarLineSlot) {
+        mutateLine(slot) { line in
+            guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
+            line.elements[index].usesMonospacedDigits = on
+        }
+    }
+
     /// Representative data-source colour for an element, used by the colour
     /// well when it is set to 跟随数据源. The battery resolves through the same
     /// status palette as the icon ring; other metrics reuse their ring colour.
@@ -206,7 +230,7 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     func setMonospacedDigits(_ on: Bool, slot: MenuBarLineSlot) { mutateLine(slot) { $0.usesMonospacedDigits = on } }
     func setFontSize(_ size: Double?, slot: MenuBarLineSlot) {
         mutateLine(slot) { line in
-            line.fontSize = size.map { min(18, max(8, $0)) }
+            line.fontSize = size.map { MenuBarElement.clampedFontSize($0) }
         }
     }
 

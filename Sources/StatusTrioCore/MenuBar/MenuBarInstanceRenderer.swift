@@ -135,7 +135,7 @@ enum MenuBarInstanceRenderer {
             }
             let defaultSize = lineContent.layoutMode.defaultFontSize(isTopRow: index == 0)
             let style = style(for: line, baseSize: CGFloat(defaultSize))
-            let fonts = elementFonts(line: line, style: style, input: input)
+            let fonts = elementFonts(line: line, style: style)
             let iconHeight = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
             let elementsWidth = elementWidths(
                 line: line, style: style, fonts: fonts, readings: input.readings
@@ -217,27 +217,37 @@ enum MenuBarInstanceRenderer {
         ceil(font.ascender - font.descender + font.leading) + 1
     }
 
-    /// One font per element. A metric's data-source family wins over the row
-    /// family; text and inline icons follow the row family.
+    /// One font per element. Each element's own size / bold / monospaced-digit
+    /// overrides win over the row style; a metric's data-source family wins over
+    /// the row family, and text and inline icons follow the row family.
     private static func elementFonts(
         line: MenuBarLine,
-        style: LineStyle,
-        input: MenuBarRenderInput
+        style: LineStyle
     ) -> [NSFont] {
-        let size = style.font.pointSize
-        let bold = line.isBold
-        let mono = line.usesMonospacedDigits
-        return line.elements.map { element in
-            let family: String?
-            if let elementFamily = element.fontFamily, !elementFamily.isEmpty {
-                family = elementFamily
-            } else {
-                family = line.fontFamily
-            }
-            return MenuBarFontCatalog.font(
-                family: family, size: size, bold: bold, monospacedDigits: mono
-            )
+        line.elements.map { element in
+            elementFont(element, line: line, style: style)
         }
+    }
+
+    /// Resolves the font for one element: element overrides first, then the row
+    /// style, then the data-source / row family fallbacks.
+    private static func elementFont(
+        _ element: MenuBarElement,
+        line: MenuBarLine,
+        style: LineStyle
+    ) -> NSFont {
+        let size = CGFloat(element.fontSize ?? Double(style.font.pointSize))
+        let bold = element.isBold ?? line.isBold
+        let mono = element.usesMonospacedDigits ?? line.usesMonospacedDigits
+        let family: String?
+        if let elementFamily = element.fontFamily, !elementFamily.isEmpty {
+            family = elementFamily
+        } else {
+            family = line.fontFamily
+        }
+        return MenuBarFontCatalog.font(
+            family: family, size: size, bold: bold, monospacedDigits: mono
+        )
     }
 
     static func lineHasVisibleContent(
@@ -347,7 +357,7 @@ enum MenuBarInstanceRenderer {
                 guard lineHasVisibleContent(line, readings: input.readings) else { continue }
                 let defaultSize = lineContent.layoutMode.defaultFontSize(isTopRow: index == 0)
                 let style = style(for: line, baseSize: CGFloat(defaultSize))
-                let fonts = elementFonts(line: line, style: style, input: input)
+                let fonts = elementFonts(line: line, style: style)
                 let iconSize = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
                 let textHeight = fonts.map(height(of:)).max() ?? style.height
                 let rowHeight = max(max(style.height, textHeight), iconSize)

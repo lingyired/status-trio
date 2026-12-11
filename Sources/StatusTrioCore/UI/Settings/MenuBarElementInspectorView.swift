@@ -44,6 +44,10 @@ struct MenuBarElementInspectorView: View {
                     Divider()
                         .opacity(0.4)
                         .padding(.leading, SettingsMetrics.rowPaddingH)
+                    styleRows(element)
+                    Divider()
+                        .opacity(0.4)
+                        .padding(.leading, SettingsMetrics.rowPaddingH)
                     fontRow(element)
                 }
                 Divider()
@@ -170,6 +174,108 @@ struct MenuBarElementInspectorView: View {
         }
         .padding(.horizontal, SettingsMetrics.rowPaddingH)
         .padding(.vertical, SettingsMetrics.rowPaddingV)
+    }
+
+    // MARK: - Element style overrides
+
+    /// Size / bold / monospaced overrides for this element. Each one wins over
+    /// the row style while it is set; "自动" clears it back to the row.
+    private func styleRows(_ element: MenuBarElement) -> some View {
+        VStack(spacing: 0) {
+            boldRow(element)
+            Divider()
+                .opacity(0.4)
+                .padding(.leading, SettingsMetrics.rowPaddingH)
+            monospacedRow(element)
+            Divider()
+                .opacity(0.4)
+                .padding(.leading, SettingsMetrics.rowPaddingH)
+            fontSizeRow(element)
+        }
+    }
+
+    private func boldRow(_ element: MenuBarElement) -> some View {
+        HStack(spacing: 10) {
+            Text(L(.menuBarEditorBold))
+                .font(.system(size: 13))
+            Spacer(minLength: 8)
+            automaticButton(isOverridden: element.isBold != nil, label: L(.menuBarEditorBold)) {
+                model.setElementBold(nil, elementID: elementID, slot: slot)
+            }
+            Toggle("", isOn: Binding(
+                get: { element.isBold ?? line?.isBold ?? false },
+                set: { model.setElementBold($0, elementID: elementID, slot: slot) }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .labelsHidden()
+            .accessibilityLabel(L(.menuBarEditorBold))
+        }
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
+    }
+
+    private func monospacedRow(_ element: MenuBarElement) -> some View {
+        HStack(spacing: 10) {
+            Text(L(.menuBarEditorMonospaced))
+                .font(.system(size: 13))
+            Spacer(minLength: 8)
+            automaticButton(isOverridden: element.usesMonospacedDigits != nil, label: L(.menuBarEditorMonospaced)) {
+                model.setElementMonospacedDigits(nil, elementID: elementID, slot: slot)
+            }
+            Toggle("", isOn: Binding(
+                get: { element.usesMonospacedDigits ?? line?.usesMonospacedDigits ?? true },
+                set: { model.setElementMonospacedDigits($0, elementID: elementID, slot: slot) }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .labelsHidden()
+            .accessibilityLabel(L(.menuBarEditorMonospaced))
+        }
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
+    }
+
+    private func fontSizeRow(_ element: MenuBarElement) -> some View {
+        HStack(spacing: 8) {
+            Text(L(.menuBarEditorFontSize))
+                .font(.system(size: 13))
+            Spacer(minLength: 8)
+            Slider(
+                value: Binding(
+                    get: { element.fontSize ?? rowFontSize },
+                    set: { model.setElementFontSize($0.rounded(), elementID: elementID, slot: slot) }
+                ),
+                in: MenuBarElement.fontSizeRange
+            )
+            .frame(width: 84)
+            .accessibilityLabel(L(.menuBarEditorFontSize))
+            Text("\(Int(element.fontSize ?? rowFontSize))")
+                .monospacedDigit()
+                .frame(width: 20, alignment: .trailing)
+            automaticButton(isOverridden: element.fontSize != nil, label: L(.menuBarEditorFontSize)) {
+                model.setElementFontSize(nil, elementID: elementID, slot: slot)
+            }
+        }
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
+    }
+
+    private func automaticButton(isOverridden: Bool, label: String, reset: @escaping () -> Void) -> some View {
+        Button(L(.iconDesignerControlAutomatic)) {
+            reset()
+        }
+        .buttonStyle(.borderless)
+        .controlSize(.small)
+        .disabled(!isOverridden)
+        .help(label)
+    }
+
+    /// Point size the element inherits when it has no override: the row's own
+    /// size, else the layout default for this row.
+    private var rowFontSize: Double {
+        line?.fontSize
+            ?? model.lineContent.layoutMode.defaultFontSize(isTopRow: slot == .top)
     }
 
     private func colorRow(_ element: MenuBarElement) -> some View {

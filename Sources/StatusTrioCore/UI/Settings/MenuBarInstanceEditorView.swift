@@ -235,7 +235,7 @@ struct MenuBarInstanceEditorView: View {
                             get: { fontSizeValue },
                             set: { model.setFontSize($0.rounded(), slot: selectedSlot) }
                         ),
-                        in: 8...18
+                        in: MenuBarElement.fontSizeRange
                     )
                     .frame(minWidth: 90, maxWidth: 160)
                     .accessibilityLabel(L(.menuBarEditorFontSize))

@@ -373,6 +373,13 @@ These keys are still read for migration/data continuity but are **not** the auth
 |---|---|---|---|---|---|
 | `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | — (not in catalog) | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). Intentionally excluded from `SettingsSemanticCatalog`: it is a collection-shaped blob, not a single-value preference, and the development profile has no per-instance switch. |
 
+Each line element may also carry per-element overrides inside the same blob
+(no separate key): `color`, `fontFamily`, `fontSize` (clamped to 8–18),
+`isBold` and `usesMonospacedDigits`. When set, they win over the row's style;
+`nil` follows the row (and the layout's default size), which keeps old
+instances unchanged. The element inspector in the menu-bar editor exposes the
+size / bold / monospaced overrides with an「自动」reset.
+
 ## 图标实例 / Ring Icon Instances (2026-12-08)
 
 A ring instance is one `MenuBarInstance` whose `content` is `.ring(IconLayerFields)`
