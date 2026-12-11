@@ -29,19 +29,22 @@ struct MemoryPressureColorRows: View {
             title: .hardwareDetailPressureNormal,
             symbol: "circle.fill",
             tint: .green,
-            keyPath: \.memoryPressureNormalColor)
+            keyPath: \.memoryPressureNormalColor,
+            defaultColor: HardwareRingColorConfiguration.defaultMemoryPressureNormalColor)
         SettingsDivider()
         row(level: .warning,
             title: .hardwareDetailPressureWarning,
             symbol: "exclamationmark.triangle.fill",
             tint: .orange,
-            keyPath: \.memoryPressureWarningColor)
+            keyPath: \.memoryPressureWarningColor,
+            defaultColor: HardwareRingColorConfiguration.warningColor)
         SettingsDivider()
         row(level: .critical,
             title: .hardwareDetailPressureCritical,
             symbol: "exclamationmark.octagon.fill",
             tint: .red,
-            keyPath: \.memoryPressureCriticalColor)
+            keyPath: \.memoryPressureCriticalColor,
+            defaultColor: HardwareRingColorConfiguration.criticalColor)
     }
 
     private func row(
@@ -49,17 +52,20 @@ struct MemoryPressureColorRows: View {
         title: LocalizationKey,
         symbol: String,
         tint: Color,
-        keyPath: WritableKeyPath<HardwareRingColorConfiguration, IconRGBA>
+        keyPath: WritableKeyPath<HardwareRingColorConfiguration, IconRGBA>,
+        defaultColor: IconRGBA
     ) -> some View {
         SettingsRow(
             title: localization.string(title),
             leading: { SettingsIcon(symbol: symbol, tint: tint) },
             trailing: {
-                IconDesignerColorWell(
+                PaletteColorControl(
                     selection: binding(keyPath),
-                    onEditingChanged: { _ in }
+                    defaultColor: defaultColor,
+                    showsPrimary: true,
+                    primarySelected: configuration.color[keyPath: keyPath].isPrimaryAdaptive,
+                    onPrimary: { var next = configuration; next.color[keyPath: keyPath] = .primaryAdaptive; write(next) }
                 )
-                .frame(width: 44, height: 22)
             }
         )
         .accessibilityIdentifier("memoryPressureColor.\(level.rawValue)")
@@ -67,16 +73,12 @@ struct MemoryPressureColorRows: View {
 
     private func binding(
         _ keyPath: WritableKeyPath<HardwareRingColorConfiguration, IconRGBA>
-    ) -> Binding<Color> {
+    ) -> Binding<IconRGBA> {
         Binding(
-            get: {
-                IconAppearanceColorConversion.color(
-                    from: configuration.color[keyPath: keyPath])
-            },
-            set: { color in
+            get: { configuration.color[keyPath: keyPath] },
+            set: { rgba in
                 var next = configuration
-                next.color[keyPath: keyPath] =
-                    IconAppearanceColorConversion.iconRGBA(from: color)
+                next.color[keyPath: keyPath] = rgba
                 write(next)
             }
         )

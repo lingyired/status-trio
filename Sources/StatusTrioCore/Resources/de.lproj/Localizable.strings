@@ -17,7 +17,7 @@
 "settings.search.settingsHeader" = "Einstellungen";
 "settings.search.prerequisite" = "„%1$@“ zuerst auf „%2$@“ setzen";
 "settings.search.groupBadge" = "Gruppe";
-"settings.sidebar.group.iconAndMenuBar" = "Icon & Menüleiste";
+"settings.sidebar.group.iconAndMenuBar" = "Darstellung";
 "settings.sidebar.group.systemAndDevices" = "System & Geräte";
 "settings.sidebar.group.monitoringAndData" = "Überwachung & Daten";
 "settings.sidebar.group.panelAndApp" = "Panel & App";
@@ -1884,3 +1884,9 @@
 "settings.appIcon.dockOnlyHiddenHint" = "Die Menüleiste wird ebenfalls ausgeblendet: Hauptsymbol und %d Instanzen behalten ihre Einstellungen, zeigen aber keine Statusobjekte.";
 "menubar.editor.rightClick" = "Rechtsklick";
 "menubar.editor.rightClick.description" = "Was ein Rechtsklick auf diese Instanz ausführt.";
+"settings.tab.colors" = "Farben";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "Diese Farben gelten für das Hauptsymbol. Ist die zugehörige Funktion aus, schalte sie ein, um die Änderung zu sehen.";
+"settings.colors.defaultSwatch" = "Standard";
+"settings.colors.primary" = "Primärfarbe";
+"settings.colors.primaryHint" = "Primärfarbe: folgt dem Systemerscheinungsbild – weiß im Dunkeln, schwarz im Hellen.";

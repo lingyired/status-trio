@@ -17,7 +17,7 @@
 "settings.search.settingsHeader" = "الإعدادات";
 "settings.search.prerequisite" = "اضبط «%1$@» على «%2$@» أولًا";
 "settings.search.groupBadge" = "مجموعة";
-"settings.sidebar.group.iconAndMenuBar" = "الأيقونة وشريط القوائم";
+"settings.sidebar.group.iconAndMenuBar" = "المظهر";
 "settings.sidebar.group.systemAndDevices" = "النظام والأجهزة";
 "settings.sidebar.group.monitoringAndData" = "المراقبة والبيانات";
 "settings.sidebar.group.panelAndApp" = "اللوحة والتطبيق";
@@ -1884,3 +1884,9 @@
 "settings.appIcon.dockOnlyHiddenHint" = "شريط القوائم مخفي أيضًا: تحتفظ الأيقونة الرئيسية و%d من النسخ بإعداداتها لكنها لا تعرض عناصر.";
 "menubar.editor.rightClick" = "النقر الأيمن";
 "menubar.editor.rightClick.description" = "ما يفعله النقر الأيمن على هذه النسخة.";
+"settings.tab.colors" = "الألوان";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "تُطبَّق هذه الألوان على الأيقونة الرئيسية. إذا كانت الميزة المرتبطة متوقفة، فشغّلها لرؤية التغيير.";
+"settings.colors.defaultSwatch" = "الافتراضي";
+"settings.colors.primary" = "اللون الأساسي";
+"settings.colors.primaryHint" = "اللون الأساسي: يتبع مظهر النظام — أبيض في الداكن وأسود في الفاتح.";

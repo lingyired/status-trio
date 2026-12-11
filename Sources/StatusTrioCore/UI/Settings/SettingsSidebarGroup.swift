@@ -32,7 +32,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
     var items: [SettingsSidebarItem] {
         switch self {
         case .iconAndMenuBar:
-            return [.page(.appIcon), .page(.dock), .page(.menuBarInstances)]
+            return [.page(.appIcon), .page(.dock), .page(.menuBarInstances), .page(.colors)]
         case .systemAndDevices:
             return [
                 .page(.battery),
@@ -52,7 +52,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
     /// The folder that owns a page route.
     static func group(for section: SettingsView.Section) -> SettingsSidebarGroup {
         switch section {
-        case .appIcon, .dock, .menuBarInstances:
+        case .appIcon, .dock, .menuBarInstances, .colors:
             return .iconAndMenuBar
         case .battery, .network, .bluetooth, .audio, .brightness, .keepAwake:
             return .systemAndDevices
@@ -77,7 +77,7 @@ enum SettingsSidebarGroup: String, CaseIterable, Identifiable {
     /// The mark the folder's coloured tile carries.
     var glyph: SettingsGlyph {
         switch self {
-        case .iconAndMenuBar:   return .symbol("macwindow.on.rectangle")
+        case .iconAndMenuBar:   return .symbol("paintbrush.pointed.fill")
         case .systemAndDevices: return .symbol("laptopcomputer")
         case .monitoringAndData: return .symbol(SymbolFallback.name("gauge.with.dots.needle.bottom.50percent", "gauge"))
         case .panelAndApp:      return .symbol("rectangle.on.rectangle")

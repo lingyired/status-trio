@@ -35,6 +35,9 @@ struct BatteryStatusColorsTests {
         #expect(!result.wasAdjusted)
         #expect(result.color == BatteryStatusColorResolver.color(from: components))
         for preset in BatteryStatusColorPreset.allCases {
+            // White is intentionally the same in both appearances; every other
+            // preset adapts so it stays visible on its own background.
+            if preset == .white { continue }
             #expect(BatteryStatusColorResolver.presetColor(preset, darkAppearance: false) != BatteryStatusColorResolver.presetColor(preset, darkAppearance: true))
         }
     }

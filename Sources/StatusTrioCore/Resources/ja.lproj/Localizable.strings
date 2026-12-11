@@ -17,7 +17,7 @@
 "settings.search.settingsHeader" = "設定項目";
 "settings.search.prerequisite" = "先に「%1$@」を「%2$@」に設定してください";
 "settings.search.groupBadge" = "グループ";
-"settings.sidebar.group.iconAndMenuBar" = "アイコンとメニューバー";
+"settings.sidebar.group.iconAndMenuBar" = "外観";
 "settings.sidebar.group.systemAndDevices" = "システムとデバイス";
 "settings.sidebar.group.monitoringAndData" = "モニタリングとデータ";
 "settings.sidebar.group.panelAndApp" = "パネルとアプリ";
@@ -1884,3 +1884,9 @@
 "settings.appIcon.dockOnlyHiddenHint" = "メニューバーも非表示になります。メインアイコンと %d 個のインスタンスは設定を保持しますが、ステータス項目は表示されません。";
 "menubar.editor.rightClick" = "右クリック";
 "menubar.editor.rightClick.description" = "このインスタンスを右クリックしたときの動作。";
+"settings.tab.colors" = "カラー";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "これらの色はメインアイコンの表示に適用されます。対応する機能がオフの場合、変更を確認するにはその機能をオンにしてください。";
+"settings.colors.defaultSwatch" = "デフォルト";
+"settings.colors.primary" = "メインカラー";
+"settings.colors.primaryHint" = "メインカラー：システムの外観に従い、ダークでは白、ライトでは黒になります。";

@@ -18,7 +18,9 @@ enum MemoryPressureFooterMapper {
     static func state(level: MemoryPressureLevel, percent: Int?, style: VolumeDisplayStyle,
                       strokeScale: Double,
                       colors: HardwareRingColorConfiguration = HardwareRingColorConfiguration()) -> FooterState {
-        let color = color(for: level, colors: colors).map(IconColorRole.custom) ?? .inactive
+        let color = color(for: level, colors: colors).map { rgba in
+            rgba.isPrimaryAdaptive ? IconColorRole.primary : IconColorRole.custom(rgba)
+        } ?? .inactive
         guard let percent, (0...100).contains(percent) else {
             switch style {
             case .dots: return .dots(DotsState(count: 4, activeCount: 0, color: .inactive,

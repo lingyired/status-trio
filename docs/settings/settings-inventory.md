@@ -459,3 +459,13 @@ publication: panel, menu bar and Dock redraw at most once per interval, while
   并释放其采样与动效。
 - 图形界面的图标外观（尺寸、描边、顶部标识字号、中间图标字号）自本日起为**每图标独立**：
   主图标写在 `SettingsStore`，圆环实例写入 `menuBarInstances` 的实例字段（`nil` 时沿用主图标）。
+
+### 颜色总览页（2026-12-11）
+- 新页面：「外观 → 颜色」（原「图标与菜单栏」文件夹改名为「外观」），作为颜色的**只读镜像总览**，不是新设置。
+- 内容：电池状态色、蓝牙中图标色与音量色、AirPods 三条弧色、系统监控指标色与
+  内存压力三档色、状态面板音量滑块色。全部复用原页面控件，读写同一份
+  `SettingsStore` / `IconEditorContextBox`；原页面入口保留。
+- **不新增任何持久化字段**，因此 `SettingsPreferenceCatalog` 与导入导出不变。
+- 第一版只编辑主图标；实例颜色仍在实例编辑器里改。
+- 附带把监控页的指标颜色分组抽为共享视图 `HardwareMonitorColorGroup`，监控页与
+  颜色页共用，避免两份实现。

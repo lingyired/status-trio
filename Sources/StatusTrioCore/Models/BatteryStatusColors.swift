@@ -32,6 +32,10 @@ enum BatteryStatusColorRole: String, CaseIterable, Hashable, Sendable {
 /// both appearances, apart from the visibility floor.
 enum BatteryStatusColorSelection: Equatable, Hashable, Sendable {
     case system
+    /// 主色: the system foreground ink — white in a dark appearance, black in a
+    /// light one. Distinct from `.system`, which keeps the role's semantic
+    /// baseline colour (green while charging, red when critical, …).
+    case primary
     case preset(BatteryStatusColorPreset)
     case custom(BatteryStatusColorComponents)
 
@@ -52,6 +56,9 @@ enum BatteryStatusColorPreset: String, CaseIterable, Hashable, Sendable {
     case amber
     case rose
     case slate
+    /// Pure white. It does not adapt between appearances (white is white), but
+    /// it belongs to the shared palette so every colour row can offer it.
+    case white
 }
 
 /// An HSB triple.
@@ -145,6 +152,8 @@ extension BatteryStatusColorSelection {
         switch self {
         case .system:
             "system"
+        case .primary:
+            "primary"
         case .preset(let preset):
             "preset:\(preset.rawValue)"
         case .custom(let components):
@@ -155,6 +164,10 @@ extension BatteryStatusColorSelection {
     init(storageValue: String) {
         if storageValue == "system" {
             self = .system
+            return
+        }
+        if storageValue == "primary" {
+            self = .primary
             return
         }
         if storageValue.hasPrefix("preset:"),

@@ -17,7 +17,7 @@
 "settings.search.settingsHeader" = "設定項目";
 "settings.search.prerequisite" = "需先將「%1$@」設為「%2$@」";
 "settings.search.groupBadge" = "分組";
-"settings.sidebar.group.iconAndMenuBar" = "圖示與選單列";
+"settings.sidebar.group.iconAndMenuBar" = "外觀";
 "settings.sidebar.group.systemAndDevices" = "系統與裝置";
 "settings.sidebar.group.monitoringAndData" = "監控與資料";
 "settings.sidebar.group.panelAndApp" = "面板與應用程式";
@@ -1884,3 +1884,9 @@
 "settings.appIcon.dockOnlyHiddenHint" = "選單列也一起隱藏：主圖示和你設定的 %d 個實例仍保留設定，但不再顯示。";
 "menubar.editor.rightClick" = "右鍵點擊";
 "menubar.editor.rightClick.description" = "右鍵這個實例時執行的操作。";
+"settings.tab.colors" = "顏色";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "這些顏色作用於主圖標的顯示；對應功能未開啟時，修改後需開啟該功能才能看到效果。";
+"settings.colors.defaultSwatch" = "預設";
+"settings.colors.primary" = "主色";
+"settings.colors.primaryHint" = "主色：跟隨系統外觀，深色顯示白色，淺色顯示黑色。";

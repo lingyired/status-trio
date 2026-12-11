@@ -633,7 +633,7 @@ enum SettingsPreferenceCatalog {
     }
 
     private static func validBatteryColor(_ raw: String) -> Bool {
-        if raw == "system" { return true }
+        if raw == "system" || raw == "primary" { return true }
         if raw.hasPrefix("preset:") {
             return BatteryStatusColorPreset(rawValue: String(raw.dropFirst("preset:".count))) != nil
         }

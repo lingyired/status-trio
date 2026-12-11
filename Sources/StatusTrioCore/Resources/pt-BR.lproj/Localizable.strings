@@ -17,7 +17,7 @@
 "settings.search.settingsHeader" = "Ajustes";
 "settings.search.prerequisite" = "Primeiro defina “%1$@” como “%2$@”";
 "settings.search.groupBadge" = "Grupo";
-"settings.sidebar.group.iconAndMenuBar" = "Ícone e barra de menus";
+"settings.sidebar.group.iconAndMenuBar" = "Aparência";
 "settings.sidebar.group.systemAndDevices" = "Sistema e dispositivos";
 "settings.sidebar.group.monitoringAndData" = "Monitoramento e dados";
 "settings.sidebar.group.panelAndApp" = "Painel e app";
@@ -1884,3 +1884,9 @@
 "settings.appIcon.dockOnlyHiddenHint" = "A barra de menus também fica oculta: o ícone principal e as %d instâncias mantêm os ajustes, mas não exibem itens.";
 "menubar.editor.rightClick" = "Clique direito";
 "menubar.editor.rightClick.description" = "O que um clique direito nesta instância executa.";
+"settings.tab.colors" = "Cores";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "Estas cores se aplicam ao ícone principal. Se o recurso correspondente estiver desativado, ative-o para ver a alteração.";
+"settings.colors.defaultSwatch" = "Padrão";
+"settings.colors.primary" = "Cor principal";
+"settings.colors.primaryHint" = "Cor principal: segue a aparência do sistema — branca no escuro, preta no claro.";

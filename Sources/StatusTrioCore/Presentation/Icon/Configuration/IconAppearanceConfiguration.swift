@@ -7,6 +7,13 @@ struct IconRGBA: Codable, Equatable, Hashable, Sendable {
     var alpha: Double
 
     static let white = Self(red: 1, green: 1, blue: 1, alpha: 1)
+    /// Sentinel meaning "主色" — resolve to the system foreground ink at draw
+    /// time (white in a dark appearance, black in a light one). Alpha 0 is not
+    /// reachable from any picker in this app (they are all opacity-disabled), so
+    /// it is a safe reserved value and needs no schema change.
+    static let primaryAdaptive = Self(red: 0, green: 0, blue: 0, alpha: 0)
+
+    var isPrimaryAdaptive: Bool { self == Self.primaryAdaptive }
 
     /// Converts the picker's HSB components into a drawable RGB colour. Used by
     /// the icon ring, which paints a concrete colour rather than carrying the

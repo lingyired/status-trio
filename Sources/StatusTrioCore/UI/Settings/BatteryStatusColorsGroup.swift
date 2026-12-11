@@ -10,6 +10,9 @@ import SwiftUI
 struct BatteryStatusColorsGroup: View {
     @ObservedObject var context: IconEditorContextBox
     let hasBattery: Bool
+    /// Shows the per-row light/dark ring previews and contrast note. The colours
+    /// overview page turns this off so every row keeps one consistent height.
+    var showsReferenceDetails: Bool = true
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
@@ -44,7 +47,11 @@ struct BatteryStatusColorsGroup: View {
                 )
             )
 
-            BatteryStatusColorsView(context: context)
+            BatteryStatusColorsView(
+                context: context,
+                showsReferenceDetails: showsReferenceDetails,
+                showsFooter: false
+            )
 
             if context.context.usesBatteryStatusColors {
                 SettingsDivider()
@@ -78,6 +85,20 @@ struct BatteryStatusColorsGroup: View {
                     }
                 }
             }
+
+            // Reset action at the very bottom of the card, below the critical
+            // row, matching the monitor colour group's reset row.
+            SettingsDivider()
+            HStack {
+                Button(localization.string(.hardwareMonitorSettingsResetColors)) {
+                    context.context.batteryStatusColors = .standard
+                }
+                .disabled(!context.context.batteryStatusColors.hasOverrides)
+                Spacer()
+            }
+            .padding(.leading, SettingsMetrics.dividerInset)
+            .padding(.trailing, SettingsMetrics.rowPaddingH)
+            .padding(.vertical, SettingsMetrics.rowPaddingV)
         }
     }
 }

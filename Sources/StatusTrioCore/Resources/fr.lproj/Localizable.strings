@@ -17,7 +17,7 @@
 "settings.search.settingsHeader" = "Réglages";
 "settings.search.prerequisite" = "Définissez d’abord « %1$@ » sur « %2$@ »";
 "settings.search.groupBadge" = "Groupe";
-"settings.sidebar.group.iconAndMenuBar" = "Icône et barre des menus";
+"settings.sidebar.group.iconAndMenuBar" = "Apparence";
 "settings.sidebar.group.systemAndDevices" = "Système et appareils";
 "settings.sidebar.group.monitoringAndData" = "Surveillance et données";
 "settings.sidebar.group.panelAndApp" = "Panneau et app";
@@ -1884,3 +1884,9 @@
 "settings.appIcon.dockOnlyHiddenHint" = "La barre des menus est aussi masquée : l’icône principale et vos %d instances gardent leurs réglages mais n’affichent aucun élément.";
 "menubar.editor.rightClick" = "Clic droit";
 "menubar.editor.rightClick.description" = "Ce qu’un clic droit sur cette instance exécute.";
+"settings.tab.colors" = "Couleurs";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "Ces couleurs s’appliquent à l’icône principale. Si la fonction associée est désactivée, activez-la pour voir le changement.";
+"settings.colors.defaultSwatch" = "Par défaut";
+"settings.colors.primary" = "Couleur principale";
+"settings.colors.primaryHint" = "Couleur principale : suit l'apparence du système — blanche en sombre, noire en clair.";

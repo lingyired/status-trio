@@ -92,6 +92,7 @@ struct SettingsView: View {
         case brightness
         case monitor
         case collection
+        case colors
         case popover
         case general
         case menuBarInstances
@@ -116,6 +117,7 @@ struct SettingsView: View {
             case .brightness: return .symbol(SymbolFallback.name("sun.max.fill", "sun.max"))
             case .monitor: return .symbol(SymbolFallback.name("gauge.with.dots.needle.bottom.50percent", "gauge"))
             case .collection: return .symbol(SymbolFallback.name("slider.horizontal.3", "gauge"))
+            case .colors: return .symbol("paintpalette.fill")
             case .popover: return .symbol("list.bullet.rectangle")
             case .general: return .symbol("gearshape.fill")
             case .menuBarInstances: return .symbol("menubar.rectangle")
@@ -137,6 +139,7 @@ struct SettingsView: View {
             case .brightness: return .orange
             case .monitor: return .teal
             case .collection: return .teal
+            case .colors: return .pink
             case .popover: return .purple
             case .general: return .gray
             case .menuBarInstances: return .teal
@@ -157,6 +160,7 @@ struct SettingsView: View {
             case .brightness: return localization.string(.settingsTabBrightness)
             case .monitor: return localization.string(.settingsTabMonitor)
             case .collection: return localization.string(.settingsTabCollection)
+            case .colors: return localization.string(.settingsTabColors)
             case .popover: return localization.string(.settingsTabPanel)
             case .general: return localization.string(.settingsPageGeneral)
             case .menuBarInstances: return localization.string(.settingsTabMenuBarInstances)
@@ -747,6 +751,12 @@ struct SettingsView: View {
                 store: store,
                 statusStore: statusStore,
                 hardware: statusStore.hardwareMetrics
+            )
+        case .colors:
+            ColorsSectionView(
+                store: store,
+                statusStore: statusStore,
+                previewIsDark: previewIsDarkBinding
             )
         case .popover:
             PopoverSectionView(store: store, statusStore: statusStore)

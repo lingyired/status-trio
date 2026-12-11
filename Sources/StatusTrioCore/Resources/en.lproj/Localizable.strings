@@ -17,7 +17,7 @@
 "settings.search.settingsHeader" = "Settings";
 "settings.search.prerequisite" = "Set “%1$@” to “%2$@” first";
 "settings.search.groupBadge" = "Group";
-"settings.sidebar.group.iconAndMenuBar" = "Icon & Menu Bar";
+"settings.sidebar.group.iconAndMenuBar" = "Appearance";
 "settings.sidebar.group.systemAndDevices" = "System & Devices";
 "settings.sidebar.group.monitoringAndData" = "Monitoring & Data";
 "settings.sidebar.group.panelAndApp" = "Panel & App";
@@ -1883,3 +1883,9 @@
 "settings.appIcon.dockOnlyHiddenHint" = "The menu bar is hidden too: the main icon and your %d instances keep their settings but draw no status items.";
 "menubar.editor.rightClick" = "Right Click";
 "menubar.editor.rightClick.description" = "What a right-click on this instance does.";
+"settings.tab.colors" = "Colors";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "These colors apply to the main icon. If the related feature is off, turn it on to see the change.";
+"settings.colors.defaultSwatch" = "Default";
+"settings.colors.primary" = "Primary";
+"settings.colors.primaryHint" = "Primary: follows the system appearance - white in dark, black in light.";

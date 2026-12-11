@@ -17,7 +17,7 @@
 "settings.search.settingsHeader" = "Параметры";
 "settings.search.prerequisite" = "Сначала задайте для «%1$@» значение «%2$@»";
 "settings.search.groupBadge" = "Группа";
-"settings.sidebar.group.iconAndMenuBar" = "Значок и строка меню";
+"settings.sidebar.group.iconAndMenuBar" = "Внешний вид";
 "settings.sidebar.group.systemAndDevices" = "Система и устройства";
 "settings.sidebar.group.monitoringAndData" = "Мониторинг и данные";
 "settings.sidebar.group.panelAndApp" = "Панель и приложение";
@@ -1884,3 +1884,9 @@
 "settings.appIcon.dockOnlyHiddenHint" = "Строка меню тоже скрыта: основной значок и %d экземпляров сохраняют настройки, но не показывают элементы.";
 "menubar.editor.rightClick" = "Правый клик";
 "menubar.editor.rightClick.description" = "Что выполняет правый клик по этому экземпляру.";
+"settings.tab.colors" = "Цвета";
+"settings.colors.group.airPods" = "AirPods";
+"settings.colors.hint" = "Эти цвета применяются к главному значку. Если соответствующая функция выключена, включите её, чтобы увидеть изменение.";
+"settings.colors.defaultSwatch" = "По умолчанию";
+"settings.colors.primary" = "Основной цвет";
+"settings.colors.primaryHint" = "Основной цвет: следует оформлению системы — белый в тёмном, чёрный в светлом.";

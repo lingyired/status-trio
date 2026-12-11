@@ -123,11 +123,11 @@ enum HardwareRingMapper {
             let color: IconColorRole
             switch level {
             case .normal:
-                color = .custom(configuration.color.memoryPressureNormalColor)
+                color = pressureRole(configuration.color.memoryPressureNormalColor)
             case .warning:
-                color = .custom(configuration.color.memoryPressureWarningColor)
+                color = pressureRole(configuration.color.memoryPressureWarningColor)
             case .critical:
-                color = .custom(configuration.color.memoryPressureCriticalColor)
+                color = pressureRole(configuration.color.memoryPressureCriticalColor)
             case .unknown:
                 return RingSegmentState(progress: 0, color: .inactive, position: position)
             }
@@ -234,7 +234,7 @@ enum HardwareRingMapper {
         thresholdColors: Bool,
         baseColor: IconRGBA
     ) -> IconColorRole {
-        if monochrome { return .primary }
+        if monochrome || baseColor.isPrimaryAdaptive { return .primary }
         guard thresholdColors else { return .custom(baseColor) }
         switch level {
         case .critical:
@@ -419,11 +419,16 @@ enum HardwareRingMapper {
         return .text(IconTextState(text: "\(percent)", color: color, scale: scale))
     }
 
+    /// Memory-pressure colours can also be 主色 (the adaptive ink sentinel).
+    private static func pressureRole(_ rgba: IconRGBA) -> IconColorRole {
+        rgba.isPrimaryAdaptive ? .primary : .custom(rgba)
+    }
+
     private static func topPressureColor(
         _ rgba: IconRGBA,
         configuration: HardwareRingConfiguration
     ) -> IconColorRole {
-        configuration.color.monochrome ? .primary : .custom(rgba)
+        (configuration.color.monochrome || rgba.isPrimaryAdaptive) ? .primary : .custom(rgba)
     }
 
     /// Simpler, higher-contrast glyphs for the tiny ring top marker. The list and
