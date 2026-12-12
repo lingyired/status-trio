@@ -65,3 +65,6 @@
 但如果应用在整夜保持 `SleepDisabled = 1` 的情况下仍然无响应，则仍需要现场
 `sample StatusTrio`、`log show`（subsystem `com.lingsmbp.StatusTrio`）和
 `pmset -g log` 才能定位，不能归到本 issue 解决。
+
+同批提交还加入了针对这类反馈的防御性改动，详见
+[`docs/lid-overnight-hang-defense.md`](lid-overnight-hang-defense.md)。

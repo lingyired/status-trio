@@ -224,6 +224,17 @@ final class MenuBarInstancesController {
         ringIDs.removeAll()
     }
 
+    /// Re-adds any visible item whose backing window disappeared while the
+    /// display slept. AppKit keeps the item's saved position, so toggling
+    /// visibility is enough to let the status bar materialize a fresh button.
+    func repairDetachedItems() {
+        for (id, handle) in items where lastVisible[id] == true {
+            guard handle.button?.window == nil else { continue }
+            setVisible(handle, false, id: id)
+            setVisible(handle, true, id: id)
+        }
+    }
+
     private func setVisible(_ handle: MenuBarStatusItemHandle, _ visible: Bool, id: UUID) {
         tracker.setSelfInitiated(true)
         handle.isVisible = visible

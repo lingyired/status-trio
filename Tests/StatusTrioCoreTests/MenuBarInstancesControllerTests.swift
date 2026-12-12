@@ -7,7 +7,10 @@ final class MenuBarInstancesControllerTests: XCTestCase {
     @MainActor
     final class FakeHandle: MenuBarStatusItemHandle {
         var length: CGFloat = 0
-        var isVisible = true
+        var isVisible = true {
+            didSet { visibilityHistory.append(isVisible) }
+        }
+        private(set) var visibilityHistory: [Bool] = []
         var autosaveName: String?
         var hasRemovalBehavior = false
         var image: NSImage? {
@@ -18,6 +21,10 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         private(set) var imageAssignmentCount = 0
         var button: NSStatusBarButton? { nil }
         var onVisibilityChange: ((Bool) -> Void)?
+
+        func resetVisibilityHistory() {
+            visibilityHistory.removeAll()
+        }
     }
 
     @MainActor
@@ -49,6 +56,24 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         let (controller, _) = makeController()
         controller.sync(MenuBarInstancesConfiguration(instances: [instance(.cpuUsage), instance(.gpuUsage)]))
         XCTAssertEqual(controller.itemIDs.count, 2)
+    }
+
+    func testRepairDetachedItemsReaddsVisibleItemsWithoutWindow() {
+        let (controller, _) = makeController()
+        let a = instance(.cpuUsage)
+        controller.sync(MenuBarInstancesConfiguration(instances: [a]))
+        guard let handle = controller.item(for: a.id) as? FakeHandle else {
+            return XCTFail("expected a fake handle")
+        }
+        handle.resetVisibilityHistory()
+
+        controller.repairDetachedItems()
+
+        XCTAssertEqual(
+            handle.visibilityHistory,
+            [false, true],
+            "a detached status item should be hidden and re-added"
+        )
     }
 
     func testAutosaveNamePerInstance() {

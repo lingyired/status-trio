@@ -7,7 +7,7 @@ private let batteryMonitorLogger = Logger(
     category: "battery"
 )
 
-struct BatteryReading: Equatable {
+struct BatteryReading: Equatable, Sendable {
     var currentCapacity: Int
     var maxCapacity: Int
     var isCharging: Bool
@@ -20,6 +20,13 @@ struct BatteryReading: Equatable {
 
 protocol BatteryReadingProviding: AnyObject {
     func read() -> BatteryReading?
+    /// True when `read()` performs synchronous IPC to a system daemon and must
+    /// not run on the main thread. Fakes stay synchronous by default.
+    var performsBlockingIPC: Bool { get }
+}
+
+extension BatteryReadingProviding {
+    var performsBlockingIPC: Bool { false }
 }
 
 typealias IOPSNotificationCallback = @convention(c) (UnsafeMutableRawPointer?) -> Void
@@ -37,6 +44,10 @@ private final class BatteryCallbackContext: @unchecked Sendable {
 }
 
 final class IOPSBatteryReader: BatteryReadingProviding {
+    /// `IOPSCopyPowerSourcesInfo` is synchronous IPC to `powerd`; a wedged
+    /// powerd after sleep must not freeze the menu-bar process's main thread.
+    let performsBlockingIPC = true
+
     func read() -> BatteryReading? {
         guard
             let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -104,7 +115,7 @@ final class BatteryMonitor: BatteryMonitoring {
 
     let updates: AsyncStream<BatteryStatus>
     private let continuation: AsyncStream<BatteryStatus>.Continuation
-    private let reader: any BatteryReadingProviding
+    nonisolated(unsafe) private let reader: any BatteryReadingProviding
     private let lowPowerModeProvider: () -> Bool
     private let iopsRunLoopSourceFactory: IOPSRunLoopSourceFactory
     /// Reads macOS's effective charge limit. The plist read is cached: the
@@ -117,6 +128,14 @@ final class BatteryMonitor: BatteryMonitoring {
     private var legacyChargeLimitPercentProvider: (@MainActor () -> Int?)?
     private let chargeLimitMaxAge: TimeInterval
     private var chargeLimitCache: (value: Int?, readAt: Date)?
+    /// Reads that can block run here, never on the main actor. A timed-out
+    /// read abandons this queue and retries on a fresh one, because the old
+    /// block cannot be cancelled.
+    private var readQueue = DispatchQueue(label: "StatusTrio.Battery.read", qos: .utility)
+    private let readWatchdog: ReadWatchdog
+    private var readInFlight = false
+    private var refreshPending = false
+    private var readToken: UInt64 = 0
     nonisolated(unsafe) private var runLoopSource: CFRunLoopSource?
     nonisolated(unsafe) private var lowPowerObserver: NSObjectProtocol?
     nonisolated(unsafe) private var callbackContext: Unmanaged<BatteryCallbackContext>?
@@ -131,13 +150,22 @@ final class BatteryMonitor: BatteryMonitoring {
             IOPSNotificationCreateRunLoopSource(callback, context)?.takeRetainedValue()
         },
         chargeLimitProvider: @escaping () -> Int? = { SystemChargeLimitReader.chargeLimit() },
-        chargeLimitMaxAge: TimeInterval = 60
+        chargeLimitMaxAge: TimeInterval = 60,
+        readTimeout: Duration = .seconds(2),
+        readTimeoutSleep: @escaping @Sendable (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        }
     ) {
         self.reader = reader
         self.lowPowerModeProvider = lowPowerModeProvider
         self.iopsRunLoopSourceFactory = iopsRunLoopSourceFactory
         self.chargeLimitProvider = chargeLimitProvider
         self.chargeLimitMaxAge = chargeLimitMaxAge
+        readWatchdog = ReadWatchdog(
+            baseTimeout: readTimeout,
+            maxTimeout: .seconds(60),
+            sleep: readTimeoutSleep
+        )
         (updates, continuation) = MonitorStream.make(of: BatteryStatus.self)
     }
 
@@ -208,14 +236,53 @@ final class BatteryMonitor: BatteryMonitoring {
     func stop() {
         guard lifecycle != .stopped else { return }
         lifecycle = .stopped
+        readWatchdog.cancel()
         teardownNotifications()
         continuation.finish()
     }
 
     func refresh() {
         guard lifecycle != .stopped else { return }
+        guard reader.performsBlockingIPC else {
+            apply(reader.read())
+            return
+        }
+        // A wedged `powerd` makes `IOPSCopyPowerSourcesInfo` block forever.
+        // Coalesce bursts, keep one read in flight, and let the watchdog
+        // abandon a stuck read instead of freezing the main actor.
+        guard !readInFlight else {
+            refreshPending = true
+            return
+        }
+        readInFlight = true
+        readToken &+= 1
+        let token = readToken
+        let readQueue = self.readQueue
+        readWatchdog.arm { [weak self] in
+            self?.abandonTimedOutRead(token: token)
+        }
+        readQueue.async { [weak self] in
+            guard let self else { return }
+            let reading = self.reader.read()
+            Task { @MainActor [weak self] in
+                // A completion that arrives after the read was declared stuck
+                // belongs to a retired token and must not release the latch of
+                // the read that replaced it.
+                guard let self, token == self.readToken else { return }
+                self.readWatchdog.cancel()
+                guard self.lifecycle != .stopped else { return }
+                self.readWatchdog.recordSuccess()
+                self.readInFlight = false
+                self.apply(reading)
+                if self.refreshPending {
+                    self.refreshPending = false
+                    self.refresh()
+                }
+            }
+        }
+    }
 
-        let reading = reader.read()
+    private func apply(_ reading: BatteryReading?) {
         let status: BatteryStatus
 
         if let reading, reading.isPresent {
@@ -252,6 +319,18 @@ final class BatteryMonitor: BatteryMonitoring {
         }
 
         continuation.yield(status)
+    }
+
+    /// The read hit its watchdog deadline. Retire the stuck queue (its block
+    /// may never return) and retry on a fresh one; the abandoned completion is
+    /// ignored by the token guard.
+    private func abandonTimedOutRead(token: UInt64) {
+        guard token == readToken else { return }
+        readToken &+= 1
+        readInFlight = false
+        readQueue = DispatchQueue(label: "StatusTrio.Battery.read", qos: .utility)
+        batteryMonitorLogger.error("battery read timed out; retrying on a fresh queue")
+        refresh()
     }
 
     /// The effective charge limit, memoized for chargeLimitMaxAge so a

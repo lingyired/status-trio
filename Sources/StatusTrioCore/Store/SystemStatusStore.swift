@@ -343,6 +343,10 @@ final class SystemStatusStore: ObservableObject {
     /// True while the display is asleep. The fallback poll skips its work then,
     /// because no menu bar or Dock tile is on screen to keep fresh.
     @Published private(set) var isDisplayAsleep = false
+    /// Bumped on every system wake. UI owners use it to re-materialize state
+    /// that macOS can leave stale across a full sleep, independent of the
+    /// display-sleep flag.
+    @Published private(set) var systemWakeGeneration: UInt64 = 0
     private var isSettingsVisible = false
     private var isBrightnessSettingsVisible = false
     private var isBluetoothMonitoringSuspendedForPower = false
@@ -506,6 +510,7 @@ final class SystemStatusStore: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                self.systemWakeGeneration &+= 1
                 // Either wake notification self-heals the flag: a wake cycle
                 // that delivers only this one must not leave the fallback poll
                 // disabled for the rest of the session. A dark or network wake

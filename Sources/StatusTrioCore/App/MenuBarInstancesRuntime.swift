@@ -399,6 +399,7 @@ final class MenuBarInstancesRuntime: NSObject {
                     lastAsleepRenderAt = Date()
                 } else {
                     lastAsleepRenderAt = nil
+                    items?.repairDetachedItems()
                     scheduleRender()
                 }
             }

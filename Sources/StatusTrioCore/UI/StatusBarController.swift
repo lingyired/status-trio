@@ -8,6 +8,11 @@ private let coldOpenLogger = Logger(
     category: "ColdOpen"
 )
 
+private let statusBarLifecycleLogger = Logger(
+    subsystem: "com.lingsmbp.StatusTrio",
+    category: "StatusBarLifecycle"
+)
+
 private struct UncheckedSendableNSEvent: @unchecked Sendable {
     let event: NSEvent
 }
@@ -273,11 +278,17 @@ final class StatusBarController: NSObject {
     /// re-renders immediately, and a settings change during display sleep is
     /// picked up by that same wake render.
     private var isDisplayAsleep = false
+    /// Whether the last display-sleep sample was actually asleep. The initial
+    /// `false` from the store must not trigger a wake repair before AppKit has
+    /// installed the status item.
+    private var didObserveDisplaySleep = false
     /// Bounds how long a missed display-wake notification can freeze the icon:
     /// while asleep, at most one render per minute still runs.
     private var lastAsleepRenderAt: Date?
     private static let asleepRenderInterval: TimeInterval = 60
     private var displayAsleepCancellable: AnyCancellable?
+    private var systemWakeCancellable: AnyCancellable?
+    private var statusItemRepairTask: Task<Void, Never>?
     private var popoverDismissMonitor: Any?
     private var volumeScrollMonitor: Any?
     private var volumeScrollAdjustment = PopupVolumeScrollAdjustment()
@@ -447,11 +458,20 @@ final class StatusBarController: NSObject {
             .removeDuplicates()
             .sink { [weak self] isAsleep in
                 guard let self else { return }
-                isDisplayAsleep = isAsleep
-                if !isAsleep {
+                self.isDisplayAsleep = isAsleep
+                if isAsleep {
+                    self.didObserveDisplaySleep = true
+                    self.prepareForSystemSleep()
+                } else if self.didObserveDisplaySleep {
+                    self.didObserveDisplaySleep = false
                     renderCoalescer.cancel()
-                    renderLatestScene()
+                    self.scheduleStatusItemRepairAfterWake()
                 }
+            }
+        systemWakeCancellable = store.$systemWakeGeneration
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.scheduleStatusItemRepairAfterWake()
             }
         scheduleInitialRender()
 
@@ -701,6 +721,52 @@ final class StatusBarController: NSObject {
         popoverToggleGate = PopoverToggleGate(
             lockout: Self.popoverToggleLockoutInterval
         )
+    }
+
+    /// A panel left visible while the display sleeps can return as an
+    /// invisible window that swallows the first clicks. Close it before the
+    /// display goes away, and reset transient hover/click state so the next
+    /// click after wake is a clean first click.
+    private func prepareForSystemSleep() {
+        statusItemRepairTask?.cancel()
+        statusItemRepairTask = nil
+        if popover.isShown {
+            closePopover()
+        }
+        if detailPanel.isShown {
+            detailPanel.performClose(nil)
+        }
+        store.setPopoverVisible(false)
+        isPopoverClosing = false
+        popoverPresentedByHover = false
+        cancelHoverTransition()
+        popoverToggleGate = PopoverToggleGate(lockout: Self.popoverToggleLockoutInterval)
+    }
+
+    /// Waits for AppKit to finish the wake display topology update before
+    /// deciding whether the status item lost its window. A repair this early
+    /// can toggle an item that is merely mid-install.
+    private func scheduleStatusItemRepairAfterWake() {
+        statusItemRepairTask?.cancel()
+        statusItemRepairTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let self, !self.isDisplayAsleep else { return }
+            self.repairStatusItemAfterWake()
+            self.renderCoalescer.cancel()
+            self.renderLatestScene()
+        }
+    }
+
+    /// macOS can leave a status item without its backing window after wake
+    /// (the menu-bar item then draws but no longer receives clicks). Re-add the
+    /// same item once; the status bar re-materializes its button and the next
+    /// render restores the image.
+    private func repairStatusItemAfterWake() {
+        guard isStatusItemVisible, statusItem.button?.window == nil else { return }
+        statusBarLifecycleLogger.notice("status item was detached after wake; reinstalling")
+        statusItem.isVisible = false
+        statusItem.isVisible = true
+        configureButton()
     }
 
     private func configureButton() {

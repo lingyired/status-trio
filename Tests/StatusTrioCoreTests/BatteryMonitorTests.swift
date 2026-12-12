@@ -236,6 +236,32 @@ final class BatteryMonitorTests: XCTestCase {
         monitor.stop()
     }
 
+    func testBlockingBatteryReadRunsOffMainThread() async {
+        let reader = FakeBatteryReader(result: makeReading(percentage: 67))
+        reader.performsBlockingIPC = true
+        reader.readDelay = 0.2
+        let harness = IOPSNotificationSourceHarness()
+        defer { harness.releaseRetainedContexts() }
+        let monitor = BatteryMonitor(
+            reader: reader,
+            lowPowerModeProvider: { false },
+            iopsRunLoopSourceFactory: harness.factory
+        )
+
+        let start = Date()
+        monitor.start()
+        XCTAssertLessThan(
+            Date().timeIntervalSince(start),
+            0.1,
+            "starting a blocking battery read must not wait on the main actor"
+        )
+
+        var iterator = monitor.updates.makeAsyncIterator()
+        let value = await iterator.next()
+        XCTAssertEqual(value?.percentage, 67)
+        monitor.stop()
+    }
+
     func testZeroMaxCapacityFallsBackToCurrentCapacity() async {
         let monitor = BatteryMonitor(
             reader: FakeBatteryReader(result: BatteryReading(
@@ -555,6 +581,8 @@ final class BatteryMonitorTests: XCTestCase {
 
 private final class FakeBatteryReader: BatteryReadingProviding {
     var result: BatteryReading?
+    var performsBlockingIPC = false
+    var readDelay: TimeInterval = 0
     private(set) var readCount = 0
     var onReadCount: ((Int) -> Void)?
 
@@ -565,6 +593,9 @@ private final class FakeBatteryReader: BatteryReadingProviding {
     func read() -> BatteryReading? {
         readCount += 1
         onReadCount?(readCount)
+        if readDelay > 0 {
+            Thread.sleep(forTimeInterval: readDelay)
+        }
         return result
     }
 }
