@@ -67,5 +67,19 @@ xcrun stapler validate "$DEV_APP_PATH"
 
 echo "==> Notarized dev app ready: $DEV_APP_PATH"
 if [[ "$ACTION" == "open" ]]; then
+    # `open` alone only activates an already-running instance, which would keep
+    # the pre-rebuild binary on screen. Quit it first with the same graceful
+    # wait build-app.sh uses, then open the freshly stapled bundle.
+    BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$DEV_APP_PATH/Contents/Info.plist")"
+    osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+    for _ in {1..20}; do
+        if [[ -z "$(lsappinfo find bundleID="$BUNDLE_ID" 2>/dev/null || true)" ]]; then
+            break
+        fi
+        sleep 0.1
+    done
+    if [[ -n "$(lsappinfo find bundleID="$BUNDLE_ID" 2>/dev/null || true)" ]]; then
+        die "$BUNDLE_ID is still running after the graceful quit wait; refusing to open the rebuilt bundle."
+    fi
     open "$DEV_APP_PATH"
 fi
