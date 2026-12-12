@@ -302,10 +302,12 @@ struct AudioInputControlsView: View {
                         }
                         // Same vertical insets as the Bluetooth device row
                         // (top 0 / bottom 5): 8pt first-row gap, matching rhythm.
-                        .padding(.bottom, 5)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.panelHover)
+                    // Outside the button so the hover wash stays centred on
+                    // the row content (#432).
+                    .padding(.bottom, 5)
                     .disabled(!row.enabled)
                     .help(row.helpText)
                     .accessibilityLabel(row.accessibilityLabel)

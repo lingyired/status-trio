@@ -99,6 +99,10 @@ struct BluetoothDeviceRow: View {
                 rowContent(status)
             }
             .buttonStyle(.panelHover)
+            // The component layout's extra bottom room belongs to the list
+            // rhythm, not the row content: kept inside the label it made the
+            // hover wash sit low around the text (#432).
+            .padding(.bottom, rowContentBottomPadding)
             .disabled(isActionInFlight)
             .help(actionHelp)
             .accessibilityElement(children: .combine)
@@ -106,8 +110,23 @@ struct BluetoothDeviceRow: View {
             .accessibilityHint(actionHelp)
         } else {
             rowContent(status)
+                .padding(.bottom, rowContentBottomPadding)
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(rowAccessibilityValue)
+        }
+    }
+
+    /// The extra bottom room only the two-line component layout gets. Applied
+    /// outside the row content so a hover wash stays centred on the text.
+    private var rowContentBottomPadding: CGFloat {
+        switch BluetoothDevicePresentation.batteryLayout(
+            for: device,
+            batteryLevels: batteryLevels
+        ) {
+        case .inline:
+            return showsBatteryPlaceholder ? BluetoothPanelMetrics.componentRowBottomPadding : 0
+        case .components:
+            return BluetoothPanelMetrics.componentRowBottomPadding
         }
     }
 
@@ -179,9 +198,6 @@ struct BluetoothDeviceRow: View {
             trailingStatus(status)
         }
         .contentShape(Rectangle())
-        // Only this row gets the extra bottom room; inline rows and the list's
-        // global spacing stay as compact as they are.
-        .padding(.bottom, BluetoothPanelMetrics.componentRowBottomPadding)
     }
 
     /// The row's trailing edge. Only a state the row has to say in words (an action

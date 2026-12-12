@@ -376,10 +376,12 @@ struct OutputDeviceRow: View {
             // Same vertical insets as the Bluetooth device row (top 0 /
             // bottom 5), so the first row sits 8pt under the controls and rows
             // keep the Bluetooth list's rhythm.
-            .padding(.bottom, 5)
             .contentShape(Rectangle())
         }
         .buttonStyle(.panelHover)
+        // Outside the button: the inset is list rhythm, and inside the label it
+        // pushed the hover wash below the content's centre (#432).
+        .padding(.bottom, 5)
         .disabled(!state.enabled)
         .help(state.helpText)
         .accessibilityLabel(state.accessibilityLabel)
