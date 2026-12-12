@@ -176,6 +176,11 @@ final class StatusPanelViewModel: ObservableObject {
     /// Persisted per-list layout, shared with the views so a reopened panel can
     /// reserve last time's height while the lists re-read their rows.
     let layoutSnapshots: PanelListLayoutSnapshotStore
+    /// The last collapsed height SwiftUI actually laid out for each output row,
+    /// keyed by row identity. Filled from `OutputDeviceRowHeightKey`, so the
+    /// reopen snapshot records the real fallback layout (inline AirPods groups,
+    /// a wrapped unavailable caption) instead of a mapper-only estimate.
+    private var measuredOutputRowHeights: [PanelAudioDeviceID: CGFloat] = [:]
     private let localization: Localization
     private let inputSourceController: InputSourceController
     private let chargeToFullNow: ChargeToFullNowController?
@@ -1900,8 +1905,34 @@ final class StatusPanelViewModel: ObservableObject {
         // asking for the skeleton.
         guard !state.rows.isEmpty else { return }
         volumeDeviceRowsLoaded = true
+        saveVolumeLayoutSnapshot(state)
+    }
+
+    /// Records the collapsed heights SwiftUI laid out for the output rows.
+    ///
+    /// The rows report through a preference after each layout pass; heights for
+    /// rows that are no longer in the list are dropped so a recycled identity
+    /// cannot carry another device's height. Saving again here is what keeps the
+    /// snapshot current when only the row's internal layout changed (discovery
+    /// settled, fallback became a real control) without a new volume publish.
+    func recordOutputRowHeights(_ heights: [PanelAudioDeviceID: CGFloat]) {
+        guard !heights.isEmpty else { return }
+        let rows = volumeControl.volume.rows
+        let keys = Set(rows.map(\.key))
+        for (key, height) in heights where keys.contains(key) && height.isFinite && height > 0 {
+            measuredOutputRowHeights[key] = height
+        }
+        measuredOutputRowHeights = measuredOutputRowHeights.filter { keys.contains($0.key) }
+        saveVolumeLayoutSnapshot(volumeControl.volume)
+    }
+
+    private func saveVolumeLayoutSnapshot(_ state: VolumePanelState) {
+        guard !state.rows.isEmpty else { return }
         let snapshot = PanelListLayoutSnapshot(
-            rowHeights: VolumeDeviceRowMetrics.rowHeights(for: state.visibleRows(expanded: false)),
+            rowHeights: VolumeDeviceRowMetrics.rowHeights(
+                for: state.visibleRows(expanded: false),
+                measured: measuredOutputRowHeights
+            ),
             hasExpansionButton: state.hasHiddenRows,
             showsDeviceList: state.showsDeviceList
         )

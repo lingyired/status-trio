@@ -362,7 +362,8 @@ struct StatusPopoverView: View {
                 scrollTargets: scrollTargets,
                 onOpenSoundSettings: openSoundSettings,
                 fillColor: levelSliderFillColor,
-                matchesBrightnessThickness: panel.panelLevelSliderMatchesBrightnessThickness
+                matchesBrightnessThickness: panel.panelLevelSliderMatchesBrightnessThickness,
+                onOutputRowHeightsChange: { panel.recordOutputRowHeights($0) }
             )
         case .brightness:
             BrightnessControlsView(

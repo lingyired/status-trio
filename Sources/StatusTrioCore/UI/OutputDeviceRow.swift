@@ -23,13 +23,6 @@ struct OutputDeviceRow: View {
     // actual layout height animates; hardware demand follows user intent.
     @State private var controls: AirPodsSystemControlsModel?
 
-    /// Spatial Audio and Conversation Awareness are the groups behind the
-    /// chevron. They only exist on AirPods rows that can render system controls.
-    private var hasExtraGroups: Bool {
-        state.supportsAirPodsSystemControls
-            && (state.airPodsSpatialSupported || state.airPodsConversationSupported)
-    }
-
     /// Extra groups disclose below listening controls when both are present.
     /// Without listening controls they occupy that space directly, so a row can
     /// never consist solely of an empty disclosure arrow.
@@ -58,8 +51,43 @@ struct OutputDeviceRow: View {
         Self.disclosesExtraGroups(for: state)
     }
 
+    /// The listening-related pieces this collapsed row actually draws.
+    ///
+    /// `VolumeDeviceRowMetrics` estimates the reopen skeleton's height from the
+    /// same value, so the view and the snapshot cannot drift into two
+    /// similar-but-different if/else trees. It describes what is drawn today,
+    /// never what the hardware might support later.
+    struct ListeningLayout: Equatable {
+        /// A listening capsule line: a real control, the fast-discovery
+        /// skeleton, or a vendor placeholder.
+        var showsCapsuleLine = false
+        /// Spatial / Conversation groups drawn inline because no disclosure
+        /// holds them.
+        var showsInlineExtraGroups = false
+        /// The "listening mode unavailable" caption.
+        var showsUnavailableCaption = false
+
+        static func resolve(for row: PanelAudioDeviceRow) -> ListeningLayout {
+            var layout = ListeningLayout()
+            let foldsGroups = OutputDeviceRow.disclosesExtraGroups(for: row)
+            let hasGroups = row.supportsAirPodsSystemControls
+                && (row.airPodsSpatialSupported || row.airPodsConversationSupported)
+            layout.showsCapsuleLine = row.listeningMode?.isControllable == true
+                || row.expectsBluetoothListeningControl
+                || (row.listeningModeIsBeingDiscovered && foldsGroups)
+            layout.showsInlineExtraGroups = hasGroups && !foldsGroups
+            layout.showsUnavailableCaption = row.listeningModeUnavailableText != nil
+                && !foldsGroups && !layout.showsInlineExtraGroups
+            return layout
+        }
+    }
+
+    private var listeningLayout: ListeningLayout {
+        ListeningLayout.resolve(for: state)
+    }
+
     var showsInlineExtraGroup: Bool {
-        hasExtraGroups && !showsExtraToggle
+        listeningLayout.showsInlineExtraGroups
     }
 
     /// AirPods controls align with the device icon's left edge (no text-column
@@ -99,6 +127,16 @@ struct OutputDeviceRow: View {
                 bluetoothListeningModePlaceholder
             }
         }
+        // Report the collapsed row height so the reopen skeleton can reserve
+        // exactly what was drawn. An expanded disclosure is not part of the
+        // collapsed list the snapshot describes, so it reports nothing and the
+        // last collapsed value stays cached downstream.
+        .background(GeometryReader { geometry in
+            Color.clear.preference(
+                key: OutputDeviceRowHeightKey.self,
+                value: expanded ? [:] : [state.key: geometry.size.height]
+            )
+        })
         .onPreferenceChange(AirPodsControlsHeightKey.self) { height in
             controlsHeight = height
             updateDisclosureTarget()
@@ -238,9 +276,7 @@ struct OutputDeviceRow: View {
                 .padding(.bottom, 6)
         }
 
-        if let message = state.listeningModeUnavailableText,
-           !showsExtraToggle,
-           !showsInlineExtraGroup {
+        if listeningLayout.showsUnavailableCaption, let message = state.listeningModeUnavailableText {
             Text(message)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -396,5 +432,22 @@ private struct AirPodsControlsHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())
+    }
+}
+
+/// The collapsed height each rendered output row occupies, keyed by the row's
+/// stable identity.
+///
+/// The panel uses it to persist an accurate reopen skeleton instead of
+/// estimating the AirPods fallback rows (inline groups, unavailable caption)
+/// from their mapper flags alone. Merging by max keeps a row's last collapsed
+/// value when another row is expanded and reports nothing.
+struct OutputDeviceRowHeightKey: PreferenceKey {
+    static let defaultValue: [PanelAudioDeviceID: CGFloat] = [:]
+    static func reduce(
+        value: inout [PanelAudioDeviceID: CGFloat],
+        nextValue: () -> [PanelAudioDeviceID: CGFloat]
+    ) {
+        value.merge(nextValue()) { current, next in max(current, next) }
     }
 }

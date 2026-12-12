@@ -597,6 +597,42 @@ final class StatusPanelViewModelTests: XCTestCase {
         XCTAssertEqual(panel.volume.listeningModeTaskID, "BBCCDDEEFF01|outputs:|current:|visible:true|open:1")
     }
 
+    /// The reopen skeleton is built from the heights SwiftUI actually laid out,
+    /// not from mapper flags alone: a settled AirPods fallback (inline groups or
+    /// a wrapped caption) is taller than the single-line default (#434).
+    func testMeasuredOutputRowHeightsFeedTheReopenSnapshot() async throws {
+        let airPods = AudioOutputDevice(
+            id: 42, name: "AirPods Pro", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2014 4c"
+        )
+        let fixture = PanelStoreFixture(outputDevices: [airPods])
+        let panel = fixture.makePanel()
+        panel.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        let row = try XCTUnwrap(panel.volume.rows.first)
+        XCTAssertGreaterThan(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            VolumeDeviceRowMetrics.singleLineHeight,
+            "The settled AirPods fallback is not a single-line row"
+        )
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [Double(VolumeDeviceRowMetrics.estimatedHeight(for: row))]
+        )
+
+        panel.recordOutputRowHeights([row.key: 96])
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [96],
+            "The measured height replaces the estimate"
+        )
+
+        // A late report for an identity that is no longer listed is ignored.
+        panel.recordOutputRowHeights([PanelAudioDeviceID(id: 999, uid: "gone"): 40])
+        XCTAssertEqual(panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights, [96])
+    }
+
     /// The listening-mode master switch must be a real gate on the volume rows:
     /// with it off, the preview rows and any real capsules disappear even when
     /// the preview toggle is on, and the discovery identity is marked closed so

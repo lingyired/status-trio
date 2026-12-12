@@ -665,9 +665,13 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(row.listeningModeUnavailableText).isEmpty)
         XCTAssertFalse(OutputDeviceRow.disclosesExtraGroups(for: row),
                        "No control and no extra groups means no empty disclosure layout")
-        XCTAssertEqual(
-            VolumeDeviceRowMetrics.estimatedHeight(for: row),
-            VolumeDeviceRowMetrics.singleLineHeight
+        let height = VolumeDeviceRowMetrics.estimatedHeight(for: row)
+        XCTAssertGreaterThan(height, VolumeDeviceRowMetrics.singleLineHeight,
+                             "The caption occupies more than the icon line")
+        XCTAssertNotEqual(
+            height,
+            VolumeDeviceRowMetrics.singleLineHeight + VolumeDeviceRowMetrics.listeningModeExtraHeight,
+            "No capsule row may be reserved"
         )
     }
 
@@ -720,7 +724,13 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
                        "A settled row without a control must not keep an empty chevron layout")
         XCTAssertEqual(
             VolumeDeviceRowMetrics.estimatedHeight(for: row),
-            VolumeDeviceRowMetrics.singleLineHeight,
+            ceil(VolumeDeviceRowMetrics.singleLineHeight
+                + VolumeDeviceRowMetrics.inlineExtraGroupsHeight(for: row)),
+            "The inline groups reserve their block"
+        )
+        XCTAssertNotEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            VolumeDeviceRowMetrics.singleLineHeight + VolumeDeviceRowMetrics.listeningModeExtraHeight,
             "No capsule row is drawn, so no capsule height may be reserved"
         )
 
@@ -828,13 +838,14 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
         )
         XCTAssertEqual(
             VolumeDeviceRowMetrics.estimatedHeight(for: settledRow),
-            VolumeDeviceRowMetrics.singleLineHeight,
-            "The settled fallback reserves no capsule height"
+            ceil(VolumeDeviceRowMetrics.singleLineHeight
+                + VolumeDeviceRowMetrics.inlineExtraGroupsHeight(for: settledRow)),
+            "The settled fallback reserves its inline block, not a capsule row"
         )
-        XCTAssertGreaterThan(
-            VolumeDeviceRowMetrics.estimatedHeight(for: arrivedRow),
+        XCTAssertNotEqual(
             VolumeDeviceRowMetrics.estimatedHeight(for: settledRow),
-            "A late recovery may change the row height; the panel's resize path owns that transition"
+            VolumeDeviceRowMetrics.estimatedHeight(for: arrivedRow),
+            "Releasing the placeholder lets the fallback take its real height"
         )
     }
 

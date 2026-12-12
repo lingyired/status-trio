@@ -119,6 +119,116 @@ final class PanelListLayoutSnapshotTests: XCTestCase {
             ]
         )
     }
+
+    func testVolumeMetricsReserveTheReleasedAirPodsFallback() {
+        let base = PanelAudioDeviceRow(
+            key: PanelAudioDeviceID(id: 7, uid: "aa-bb-cc-dd-ee-ff:output"),
+            name: "AirPods Pro",
+            symbol: .symbol(name: "airpodspro", variableValue: nil, fallback: nil),
+            selected: true,
+            enabled: true,
+            accessibilityLabel: "AirPods Pro"
+        )
+
+        var inline = base
+        inline.supportsAirPodsSystemControls = true
+        inline.airPodsSpatialSupported = true
+        XCTAssertGreaterThan(
+            VolumeDeviceRowMetrics.estimatedHeight(for: inline),
+            VolumeDeviceRowMetrics.singleLineHeight,
+            "Inline Spatial / Conversation is not a single-line row"
+        )
+
+        var inlineBoth = inline
+        inlineBoth.airPodsConversationSupported = true
+        XCTAssertGreaterThan(
+            VolumeDeviceRowMetrics.estimatedHeight(for: inlineBoth),
+            VolumeDeviceRowMetrics.estimatedHeight(for: inline),
+            "Two inline groups stack"
+        )
+
+        var caption = base
+        caption.supportsAirPodsSystemControls = true
+        caption.listeningModeUnavailableText = "Listening mode unavailable"
+        XCTAssertGreaterThan(
+            VolumeDeviceRowMetrics.estimatedHeight(for: caption),
+            VolumeDeviceRowMetrics.singleLineHeight
+        )
+        var longCaption = caption
+        longCaption.listeningModeUnavailableText = String(
+            repeating: "Das Hörgerät unterstützt diesen Modus gerade nicht. ",
+            count: 4
+        )
+        XCTAssertGreaterThan(
+            VolumeDeviceRowMetrics.estimatedHeight(for: longCaption),
+            VolumeDeviceRowMetrics.estimatedHeight(for: caption),
+            "A wrapped caption is taller than a short one"
+        )
+
+        var vendor = base
+        vendor.expectsBluetoothListeningControl = true
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: vendor),
+            VolumeDeviceRowMetrics.singleLineHeight + VolumeDeviceRowMetrics.listeningModeExtraHeight,
+            "Vendor placeholders keep their existing listening row height"
+        )
+    }
+
+    func testVolumeMetricsDoNotInventAListeningRowWhenTheMasterSwitchIsOff() {
+        // With listening controls off the mapper hands over no listening state,
+        // but Spatial / Conversation may still be inline. That must be counted
+        // as the group block, never as a capsule line.
+        var row = PanelAudioDeviceRow(
+            key: PanelAudioDeviceID(id: 8, uid: "aa-bb-cc-dd-ee-ff:output"),
+            name: "AirPods Pro",
+            symbol: .symbol(name: "airpodspro", variableValue: nil, fallback: nil),
+            selected: true,
+            enabled: true,
+            accessibilityLabel: "AirPods Pro"
+        )
+        row.supportsAirPodsSystemControls = true
+        row.airPodsSpatialSupported = true
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            ceil(VolumeDeviceRowMetrics.singleLineHeight
+                + VolumeDeviceRowMetrics.inlineExtraGroupsHeight(for: row))
+        )
+    }
+
+    func testSkeletonExtraBarsOnlyForTallFallbackRows() {
+        XCTAssertEqual(PanelListSkeleton.extraBarCount(for: 30, twoLineThreshold: 30), 0)
+        XCTAssertEqual(PanelListSkeleton.extraBarCount(for: 52, twoLineThreshold: 40), 0,
+                       "A listening capsule row keeps the two-bar skeleton")
+        XCTAssertEqual(PanelListSkeleton.extraBarCount(for: 78, twoLineThreshold: 40), 1)
+        XCTAssertEqual(PanelListSkeleton.extraBarCount(for: 120, twoLineThreshold: 40), 2)
+        XCTAssertEqual(PanelListSkeleton.extraBarCount(for: 400, twoLineThreshold: 40), 2,
+                       "The extra bars are capped")
+        XCTAssertEqual(PanelListSkeleton.extraBarCount(for: 36, twoLineThreshold: 30), 0,
+                       "Bluetooth rows keep their existing skeleton")
+    }
+
+    func testVolumeMetricsPreferMeasuredRowHeights() {
+        let row = PanelAudioDeviceRow(
+            key: PanelAudioDeviceID(id: 9, uid: "aa-bb-cc-dd-ee-ff:output"),
+            name: "AirPods Pro",
+            symbol: .symbol(name: "airpodspro", variableValue: nil, fallback: nil),
+            selected: true,
+            enabled: true,
+            accessibilityLabel: "AirPods Pro"
+        )
+        let other = PanelAudioDeviceID(id: 99, uid: "other")
+
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.rowHeights(for: [row], measured: [row.key: 96.4]),
+            [97],
+            "A measured height wins and rounds up to a whole point"
+        )
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.rowHeights(for: [row], measured: [other: 96]),
+            [Double(VolumeDeviceRowMetrics.estimatedHeight(for: row))],
+            "A measurement for another identity is ignored"
+        )
+    }
 }
 
 @MainActor
