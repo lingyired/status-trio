@@ -17,6 +17,11 @@ enum PanelHoverHighlight {
     static let pressedOpacity: Double = 0.65
     /// How long the wash takes to fade in or out.
     static let fadeDuration: Double = 0.12
+    /// How far the wash extends past the control's own bounds. It gives the
+    /// icon and text breathing room inside the highlight without moving
+    /// either: layout and hit testing still use the original frame, only the
+    /// painted shape grows.
+    static let washInset: CGFloat = 3
 
     /// The wash opacity for one control state: only an enabled control under
     /// the pointer is highlighted. A disabled button must not look clickable.
@@ -30,6 +35,7 @@ enum PanelHoverHighlight {
 /// `PanelHoverButtonStyle` so they also get the pressed dim.
 private struct PanelHoverHighlightModifier: ViewModifier {
     let cornerRadius: CGFloat
+    var washInset: CGFloat = PanelHoverHighlight.washInset
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -47,6 +53,9 @@ private struct PanelHoverHighlightModifier: ViewModifier {
                             )
                         )
                     )
+                    // Negative padding grows only the painted shape; the
+                    // control keeps its frame, so nothing shifts or reflows.
+                    .padding(-washInset)
                     .allowsHitTesting(false)
             }
             .onHover { inside in
@@ -62,8 +71,13 @@ private struct PanelHoverHighlightModifier: ViewModifier {
 extension View {
     /// Adds the panel's shared hover wash to a clickable view that is not a
     /// `Button`. Buttons should use `.buttonStyle(.panelHover)` instead.
-    func panelHoverHighlight(cornerRadius: CGFloat = 7) -> some View {
-        modifier(PanelHoverHighlightModifier(cornerRadius: cornerRadius))
+    func panelHoverHighlight(
+        cornerRadius: CGFloat = 7,
+        washInset: CGFloat = PanelHoverHighlight.washInset
+    ) -> some View {
+        modifier(
+            PanelHoverHighlightModifier(cornerRadius: cornerRadius, washInset: washInset)
+        )
     }
 }
 
@@ -78,10 +92,13 @@ struct PanelHoverButtonStyle: ButtonStyle {
     /// Corner radius of the wash. Rows use the panel's row radius; square glyph
     /// slots look best slightly rounder than their frame.
     var cornerRadius: CGFloat = 7
+    /// How far the wash extends past the label, so content never touches its
+    /// edge. The label's layout and hit shape are unchanged.
+    var washInset: CGFloat = PanelHoverHighlight.washInset
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .panelHoverHighlight(cornerRadius: cornerRadius)
+            .panelHoverHighlight(cornerRadius: cornerRadius, washInset: washInset)
             .opacity(
                 configuration.isPressed ? PanelHoverHighlight.pressedOpacity : 1
             )

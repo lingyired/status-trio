@@ -24,6 +24,19 @@ final class PanelHoverHighlightTests: XCTestCase {
         )
     }
 
+    func testWashGetsBreathingRoomPastTheControlBounds() {
+        XCTAssertGreaterThan(
+            PanelHoverHighlight.washInset,
+            0,
+            "the wash must not hug the icon and text"
+        )
+        XCTAssertLessThanOrEqual(
+            PanelHoverHighlight.washInset,
+            6,
+            "a large inset would bleed into neighbouring rows"
+        )
+    }
+
     func testWashStaysSubordinateToTheContentAndPressedDims() {
         XCTAssertGreaterThan(PanelHoverHighlight.hoveredOpacity, 0)
         XCTAssertLessThan(
