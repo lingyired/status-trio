@@ -101,7 +101,9 @@ final class SleepControlControllerTests: XCTestCase {
             client: client,
             helperReadiness: readiness,
             ownership: ownership,
-            clamshellDisplay: clamshellDisplay
+            clamshellDisplay: clamshellDisplay,
+            powerManagementNotifications: PowerManagementNotificationMonitor(names: []),
+            wakeNotificationCenter: NotificationCenter()
         )
     }
 

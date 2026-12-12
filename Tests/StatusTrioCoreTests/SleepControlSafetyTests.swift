@@ -163,6 +163,8 @@ final class SleepControlSafetyTests: XCTestCase {
             client: client,
             helperReadiness: readiness,
             ownership: ownership,
+            powerManagementNotifications: PowerManagementNotificationMonitor(names: []),
+            wakeNotificationCenter: NotificationCenter(),
             lidDisableRetryDelays: [0, 0, 0],
             lidRecoveryRetryDelay: recoveryRetryDelay,
             lidReadRetryDelays: [0, 0]

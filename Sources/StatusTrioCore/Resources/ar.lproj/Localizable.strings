@@ -513,6 +513,7 @@
 "quickActions.lidSleep.failureCode" = " (الرمز %@)";
 "quickActions.lidSleep.unreadable" = "تعذّرت قراءة حالة «البقاء مستيقظًا عند إغلاق الغطاء»؛ دون تغيير.";
 "quickActions.lidSleep.externalNamed" = "تم تفعيل «البقاء مستيقظًا عند إغلاق الغطاء» مسبقًا، ربما بواسطة: %@. لن يقوم Status Trio بالكتابة فوقه.";
+"quickActions.lidSleep.protectionLost" = "تم إيقاف «البقاء مستيقظًا عند إغلاق الغطاء» بواسطة تطبيق آخر وتعذرت استعادته. فقدت الحماية.";
 "quickActions.timer.thirtyMinutes" = "30 دقيقة";
 "quickActions.timer.oneHour" = "ساعة واحدة";
 "quickActions.timer.twoHours" = "ساعتان";

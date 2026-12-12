@@ -1377,6 +1377,7 @@ final class SystemStatusStore: ObservableObject {
             bluetoothDevices.setSystemSleeping(false)
             lowPowerMode.refresh()
             highPowerMode.refresh()
+            sleepControl.verifyLidStateIfActive()
         }
         mobileBattery.setSurfaceVisible(visible)
         updateAppleRefreshDemand()

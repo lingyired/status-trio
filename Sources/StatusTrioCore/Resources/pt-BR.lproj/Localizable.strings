@@ -513,6 +513,7 @@
 "quickActions.lidSleep.failureCode" = " (código %@)";
 "quickActions.lidSleep.unreadable" = "Não foi possível ler o estado «Manter ativo com a tampa fechada»; inalterado.";
 "quickActions.lidSleep.externalNamed" = "«Manter ativo com a tampa fechada» já está ativo, possivelmente por: %@. O Status Trio não vai substituí-lo.";
+"quickActions.lidSleep.protectionLost" = "«Manter ativo com a tampa fechada» foi desativado por outro app e não pôde ser restaurado. A proteção foi perdida.";
 "quickActions.timer.thirtyMinutes" = "30 minutos";
 "quickActions.timer.oneHour" = "1 hora";
 "quickActions.timer.twoHours" = "2 horas";

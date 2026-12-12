@@ -4,6 +4,10 @@
 > 网格，并新增「保持系统唤醒」；低电量 / 高电量模式也移入该网格。Action ID、
 > 交互与配置见 [`docs/quick-actions.md`](quick-actions.md)。本文保留 #295 的原始
 > 决策与 helper 协议设计。
+>
+> **后续演进（#435）**：合盖会话进行中增加 30 秒一次的有界读回校验；外部重置
+> `disablesleep` 时按原定时截止时间有限次恢复，恢复失败时明确提示保护已失效。
+> 详见 [`docs/issue-435-lid-sleep-external-reset.md`](issue-435-lid-sleep-external-reset.md)。
 
 
 ## 目标

@@ -553,6 +553,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case quickActionsLidSleepFailureCode = "quickActions.lidSleep.failureCode"
     case quickActionsLidSleepUnreadable = "quickActions.lidSleep.unreadable"
     case quickActionsLidSleepExternalNamed = "quickActions.lidSleep.externalNamed"
+    case quickActionsLidSleepProtectionLost = "quickActions.lidSleep.protectionLost"
     case quickActionsTimerThirtyMinutes = "quickActions.timer.thirtyMinutes"
     case quickActionsTimerOneHour = "quickActions.timer.oneHour"
     case quickActionsTimerTwoHours = "quickActions.timer.twoHours"

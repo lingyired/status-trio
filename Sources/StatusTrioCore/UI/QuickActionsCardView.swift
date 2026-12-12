@@ -204,6 +204,9 @@ struct QuickActionsCardView: View {
         if let message = personal.message {
             return (localization.string(message), .secondary)
         }
+        if control.lidProtectionLost {
+            return (localization.string(.quickActionsLidSleepProtectionLost), .red)
+        }
         if let error = control.lastError {
             return (
                 String(

@@ -239,9 +239,11 @@ final class UserDefaultsSleepOwnershipStore: SleepOwnershipStoring {
 /// the Mac out of idle sleep. Both are local `IOPMAssertion`s that need no
 /// privilege. The lid toggle goes through the privileged helper's
 /// `pmset -a disablesleep` support (protocol version 3) and is only allowed on
-/// external power. None adds a background poll: each timer is a single sleeping
-/// task that turns its toggle off, and power changes arrive as battery snapshots
-/// the store already produces.
+/// external power. Display/system timers are single sleeping tasks, and power
+/// changes arrive as battery snapshots the store already produces. The lid
+/// session adds one bounded read-back guard (30 s) while it is actually active:
+/// `pmset` has no complete external-write event, and silently losing protection
+/// while showing "on" is the unsafe case in #435.
 @MainActor
 final class SleepControlController: ObservableObject {
     /// Turning the lid toggle off below this percentage keeps a battery-only Mac
@@ -280,6 +282,10 @@ final class SleepControlController: ObservableObject {
     @Published private(set) var lidTimer: SleepTimerDuration = .unlimited
     @Published private(set) var lidExpiry: Date?
     @Published private(set) var isApplyingLidSleep = false
+    /// Set when an external write turned `disablesleep` off and the bounded
+    /// re-assert failed. The toggle is then honestly off and the panel shows a
+    /// persistent explanation instead of pretending protection is active.
+    @Published private(set) var lidProtectionLost = false
     @Published private(set) var helperCapability: HelperCapability = .undetected
     @Published private(set) var isHelperReady = false
     /// Non-error explanation for the lid toggle (external ownership / unreadable).
@@ -309,6 +315,8 @@ final class SleepControlController: ObservableObject {
     private let helperReadiness: any HelperReadinessProviding
     private let ownership: any SleepOwnershipStoring
     private let clamshellDisplay: any ClamshellDisplayCoordinating
+    private let powerManagementNotifications: any PowerManagementNotificationMonitoring
+    private let wakeNotificationCenter: NotificationCenter
     private let now: () -> Date
 
     private var displayOffTask: Task<Void, Never>?
@@ -317,6 +325,7 @@ final class SleepControlController: ObservableObject {
     private var noticeTask: Task<Void, Never>?
     private var readinessCancellable: AnyCancellable?
     private var recoveryProbeCancellable: AnyCancellable?
+    private var wakeObserver: NSObjectProtocol?
     private var hasStarted = false
     private var isStopped = false
 
@@ -345,9 +354,38 @@ final class SleepControlController: ObservableObject {
     /// A recovery read is out; quit must not block on it.
     private var isRecoveringResidual = false
     private var lidForeignActive = false
+    /// The message this controller last put into the shared `lastError`, so a
+    /// successful lid operation can clear its own stale error without wiping a
+    /// newer display/system error.
+    private var lastLidErrorMessage: String?
+    /// Coalesces a burst of power-preference notifications (an external tool
+    /// commonly launches several `pmset` children in one go) into one read.
+    private var lidVerificationTask: Task<Void, Never>?
+    private var lidVerificationGeneration = 0
+    /// The low-frequency session check. Insomnia/Lidless-style lid utilities
+    /// re-read the real flag while a session is active because `pmset` has no
+    /// reliable "another process changed me" event for every writer. It runs
+    /// only while this app holds an active lid session and is cancelled on
+    /// off/timer/quit.
+    private var lidVerificationLoopTask: Task<Void, Never>?
+    /// True while a read-back recovery write is running, so the worker knows a
+    /// failure means protection was lost rather than a user toggle failing.
+    private var lidReassertInProgress = false
+    /// The timer state captured when an external reset triggers recovery. The
+    /// original deadline must survive the re-assert.
+    private var lidPreservedTimer: SleepTimerDuration?
+    private var lidPreservedExpiry: Date?
     private let lidDisableRetryDelays: [TimeInterval]
     /// Delay before the single in-session retry of an unconfirmed enable.
     private let lidRecoveryRetryDelay: TimeInterval
+    /// Debounce before reading the real state after a power-preference signal.
+    private let lidVerificationDebounce: TimeInterval
+    /// Delay after a system wake before reading the real state. A wake can
+    /// deliver several notifications while the helper is still settling.
+    private let lidWakeVerificationDelay: TimeInterval
+    /// Interval of the in-session read-back guard, mirroring the community
+    /// norm for lid-close utilities. Injectable so tests do not wait 30 s.
+    private let lidVerificationInterval: TimeInterval
     /// Delays between retries of the initial `disablesleep` read. A cold helper
     /// that is still launching answers the first XPC request too late, so one or
     /// two retries turn that timeout into a normal enable (#383).
@@ -360,9 +398,15 @@ final class SleepControlController: ObservableObject {
         helperReadiness: any HelperReadinessProviding = SharedHelperReadiness(),
         ownership: any SleepOwnershipStoring = UserDefaultsSleepOwnershipStore(),
         clamshellDisplay: (any ClamshellDisplayCoordinating)? = nil,
+        powerManagementNotifications: any PowerManagementNotificationMonitoring =
+            PowerManagementNotificationMonitor(),
+        wakeNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
         now: @escaping () -> Date = Date.init,
         lidDisableRetryDelays: [TimeInterval] = [1, 3, 9],
         lidRecoveryRetryDelay: TimeInterval = 2,
+        lidVerificationDebounce: TimeInterval = 0.5,
+        lidWakeVerificationDelay: TimeInterval = 1,
+        lidVerificationInterval: TimeInterval = 30,
         lidReadRetryDelays: [TimeInterval] = [0.5, 1]
     ) {
         self.assertion = assertion
@@ -371,9 +415,14 @@ final class SleepControlController: ObservableObject {
         self.helperReadiness = helperReadiness
         self.ownership = ownership
         self.clamshellDisplay = clamshellDisplay ?? ClamshellDisplayCoordinator()
+        self.powerManagementNotifications = powerManagementNotifications
+        self.wakeNotificationCenter = wakeNotificationCenter
         self.now = now
         self.lidDisableRetryDelays = lidDisableRetryDelays
         self.lidRecoveryRetryDelay = lidRecoveryRetryDelay
+        self.lidVerificationDebounce = lidVerificationDebounce
+        self.lidWakeVerificationDelay = lidWakeVerificationDelay
+        self.lidVerificationInterval = lidVerificationInterval
         self.lidReadRetryDelays = lidReadRetryDelays
         self.isHelperReady = helperReadiness.isReady
         // Optimistic before the first probe (keeps startup from dead-clicking);
@@ -407,6 +456,7 @@ final class SleepControlController: ObservableObject {
     func start() {
         guard !hasStarted, !isStopped else { return }
         hasStarted = true
+        lidProtectionLost = false
         readinessCancellable = helperReadiness.readinessPublisher
             .sink { [weak self] ready in
                 Task { @MainActor [weak self] in
@@ -422,6 +472,19 @@ final class SleepControlController: ObservableObject {
         recoveryProbeCancellable = helperReadiness.recoveryProbePublisher.sink { [weak self] in
             guard let self, self.lidPendingRecovery, !self.lidWorkerRunning else { return }
             self.probeHelperAndRecover()
+        }
+        powerManagementNotifications.start { [weak self] in
+            self?.scheduleLidStateVerification()
+        }
+        wakeObserver = wakeNotificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isStopped else { return }
+                self.scheduleLidStateVerification(after: self.lidWakeVerificationDelay)
+            }
         }
         if ownership.ownsDisableSleep, !isHelperReady { lidPendingRecovery = true }
         clamshellDisplay.isEnabled = turnsOffBuiltinDisplayOnLidClose
@@ -440,10 +503,19 @@ final class SleepControlController: ObservableObject {
         readinessCancellable = nil
         recoveryProbeCancellable?.cancel()
         recoveryProbeCancellable = nil
+        powerManagementNotifications.stop()
+        if let wakeObserver {
+            wakeNotificationCenter.removeObserver(wakeObserver)
+            self.wakeObserver = nil
+        }
         displayOffTask?.cancel()
         systemOffTask?.cancel()
         lidOffTask?.cancel()
         lidWorkerTask?.cancel()
+        lidVerificationTask?.cancel()
+        lidVerificationTask = nil
+        lidVerificationLoopTask?.cancel()
+        lidVerificationLoopTask = nil
         noticeTask?.cancel()
         displayOffTask = nil
         systemOffTask = nil
@@ -612,12 +684,24 @@ final class SleepControlController: ObservableObject {
 
     func setLidTimer(_ duration: SleepTimerDuration) {
         lidTimer = duration
+        if lidReassertInProgress {
+            // The user picked a new duration while the recovery write was in
+            // flight; honour it instead of restoring the old deadline when the
+            // write lands.
+            lidPreservedTimer = duration
+            lidPreservedExpiry = duration.timeInterval.map { now().addingTimeInterval($0) }
+            return
+        }
         guard isPreventingLidSleep else { return }
         scheduleLidAutoOff()
     }
 
     private func requestLidState(_ enabled: Bool) {
         guard !isStopped else { return }
+        if !enabled {
+            cancelLidReassertState()
+            cancelLidVerificationLoop()
+        }
         if enabled == desiredLidSleep, !lidWorkerRunning,
            isPreventingLidSleep == enabled, !lidPendingRecovery {
             return
@@ -681,6 +765,7 @@ final class SleepControlController: ObservableObject {
                 // enable must flip the target off before we ever write `1`.
                 if !canEnableLidSleep {
                     desiredLidSleep = false
+                    if lidReassertInProgress { markLidProtectionLost() }
                     if isPreventingLidSleep { continue }
                     return
                 }
@@ -689,9 +774,11 @@ final class SleepControlController: ObservableObject {
                     continue
                 case .blockedByPolicy:
                     desiredLidSleep = false
+                    if lidReassertInProgress { markLidProtectionLost() }
                     continue
                 case .retryableFailure, .failed:
                     desiredLidSleep = false
+                    if lidReassertInProgress { markLidProtectionLost() }
                     return
                 }
             } else {
@@ -825,6 +912,18 @@ final class SleepControlController: ObservableObject {
         )
     }
 
+    private func setLidErrorMessage(_ message: String) {
+        lastLidErrorMessage = message
+        lastError = message
+    }
+
+    private func clearLidErrorMessageIfOwned() {
+        if let lastLidErrorMessage, lastError == lastLidErrorMessage {
+            lastError = nil
+        }
+        lastLidErrorMessage = nil
+    }
+
     private func clearTransientLidState() {
         switch lidSleepExternalState {
         case .helperStarting, .stateUnreadable:
@@ -840,7 +939,9 @@ final class SleepControlController: ObservableObject {
             if ownership.ownsDisableSleep {
                 isPreventingLidSleep = true
                 lidPendingRecovery = false
-                scheduleLidAutoOff()
+                lidProtectionLost = false
+                clearLidErrorMessageIfOwned()
+                finishLidReassertIfNeeded()
                 return .applied
             }
             lidForeignActive = true
@@ -886,7 +987,9 @@ final class SleepControlController: ObservableObject {
             lidSleepFailureDetail = nil
             lidExternalOwnerNames = []
             lidPendingRecovery = false
-            scheduleLidAutoOff()
+            lidProtectionLost = false
+            clearLidErrorMessageIfOwned()
+            finishLidReassertIfNeeded()
             return .applied
         }
         guard stateIsKnown else {
@@ -898,14 +1001,16 @@ final class SleepControlController: ObservableObject {
             lidSleepExternalState = .stateUnreadable
             let (code, detail) = Self.diagnostic(for: writeError ?? HighPowerModeClientError.helperUnavailable)
             recordLidFailure(code: code, detail: detail)
-            lastError = "The helper did not confirm lid sleep prevention; cleanup will be retried. [\(code)]"
+            setLidErrorMessage(
+                "The helper did not confirm lid sleep prevention; cleanup will be retried. [\(code)]"
+            )
             scheduleLidRecoveryRetry()
             return .retryableFailure
         }
         ownership.ownsDisableSleep = false
         let code = DisableSleepDiagnostic.writeObservedMismatch.rawValue
         recordLidFailure(code: code, detail: "helper replied observed=\(String(describing: observed))")
-        lastError = "The helper did not apply lid sleep prevention. [\(code)]"
+        setLidErrorMessage("The helper did not apply lid sleep prevention. [\(code)]")
         return .failed
     }
 
@@ -937,27 +1042,35 @@ final class SleepControlController: ObservableObject {
             lidExternalOwnerNames = []
             lidPendingRecovery = false
             lidDisableAttempts = 0
+            lidProtectionLost = false
+            cancelLidReassertState()
             cancelLidTimer()
+            clearLidErrorMessageIfOwned()
             return .applied
         }
         let (code, detail) = writeError.map { Self.diagnostic(for: $0) }
             ?? (DisableSleepDiagnostic.writeObservedMismatch.rawValue,
                 "helper replied observed=\(String(describing: observed))")
         recordLidFailure(code: code, detail: detail)
-        lastError = "The helper did not clear lid sleep prevention. [\(code)]"
+        setLidErrorMessage("The helper did not clear lid sleep prevention. [\(code)]")
         return .retryableFailure
     }
 
-    private func scheduleLidAutoOff() {
+    /// Schedules the lid auto-off at `expiry` when one is supplied. A recovery
+    /// re-assert passes the deadline captured before the external reset, so the
+    /// original timer keeps running instead of restarting.
+    private func scheduleLidAutoOff(until expiry: Date? = nil) {
         lidOffTask?.cancel()
         lidOffTask = nil
         guard let interval = lidTimer.timeInterval else {
             lidExpiry = nil
             return
         }
-        lidExpiry = now().addingTimeInterval(interval)
+        let deadline = expiry ?? now().addingTimeInterval(interval)
+        lidExpiry = deadline
+        let remaining = max(0, deadline.timeIntervalSince(now()))
         lidOffTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(interval))
+            try? await Task.sleep(for: .seconds(remaining))
             guard !Task.isCancelled, let self else { return }
             self.lidTimerFired()
         }
@@ -983,9 +1096,16 @@ final class SleepControlController: ObservableObject {
     /// the issue asks for.
     func updatePowerState(battery: BatteryStatus) {
         let onExternalPower = battery.isPresent ? battery.isConnectedToPower : true
+        let powerSourceChanged = onExternalPower != isOnExternalPower
         isOnExternalPower = onExternalPower
         batteryPercentage = battery.percentage
         applyLidPowerPolicy()
+        // A source change is also the point where another power-management tool
+        // is most likely to have rewritten `disablesleep`. Read the real value
+        // instead of trusting the last confirmed session state (#435).
+        if powerSourceChanged {
+            scheduleLidStateVerification()
+        }
     }
 
     /// Re-applies the battery policy after a power/battery or settings change.
@@ -1006,6 +1126,147 @@ final class SleepControlController: ObservableObject {
             requestLidState(false)
             showNotice(.turnedOffUnplugged)
         }
+    }
+
+    // MARK: - Drift detection (issue #435)
+
+    /// Called when a user-visible surface opens: show the real state before the
+    /// user reads the toggle, even if the periodic guard has not fired yet.
+    func verifyLidStateIfActive() {
+        guard !isStopped, desiredLidSleep, isPreventingLidSleep else { return }
+        scheduleLidStateVerification(after: 0)
+    }
+
+    /// Coalesces a burst of power-preference notifications into one bounded
+    /// read. Only an active, app-owned lid-sleep session is worth checking; an
+    /// idle controller does no work.
+    private func scheduleLidStateVerification(after delay: TimeInterval? = nil) {
+        guard !isStopped, desiredLidSleep, isPreventingLidSleep else { return }
+        lidVerificationGeneration &+= 1
+        let generation = lidVerificationGeneration
+        lidVerificationTask?.cancel()
+        let delay = delay ?? lidVerificationDebounce
+        lidVerificationTask = Task { [weak self] in
+            if delay > 0 {
+                do {
+                    try await Task.sleep(for: .seconds(delay))
+                } catch {
+                    return
+                }
+            }
+            guard !Task.isCancelled, let self,
+                  self.lidVerificationGeneration == generation else { return }
+            await self.performLidStateVerification()
+        }
+    }
+
+    /// Reads the real system value for an active session. A false value means
+    /// another tool rewrote `disablesleep`; the user's session is still valid,
+    /// so try one bounded re-assert before declaring the protection lost.
+    private func performLidStateVerification() async {
+        guard !isStopped, desiredLidSleep, isPreventingLidSleep,
+              !lidWorkerRunning, !lidInFlightWrite, !lidPendingRecovery,
+              !isApplyingLidSleep else { return }
+        let generation = lidIntentGeneration
+        do {
+            let observed = try await client.readDisableSleep()
+            guard !Task.isCancelled, !isStopped,
+                  generation == lidIntentGeneration,
+                  desiredLidSleep, isPreventingLidSleep else { return }
+            guard !observed else { return }
+            handleExternalLidReset()
+        } catch {
+            // A read failure is not evidence of drift. Keep the last confirmed
+            // state and let the next power event retry.
+        }
+    }
+
+    private func handleExternalLidReset() {
+        guard !isStopped, desiredLidSleep, isPreventingLidSleep else { return }
+        lidSleepLogger.notice(
+            "SleepDisabled was changed externally; re-asserting the active lid-sleep session"
+        )
+        lidPreservedTimer = lidTimer
+        lidPreservedExpiry = lidExpiry
+        lidReassertInProgress = true
+        // The system really is off right now; showing the toggle on would lie
+        // until the re-assert lands.
+        isPreventingLidSleep = false
+        startLidWorkerIfNeeded()
+    }
+
+    /// Applies the timer captured before an external reset. Without this a
+    /// recovery would silently restart a finite timer from zero.
+    private func finishLidReassertIfNeeded() {
+        guard let preservedTimer = lidPreservedTimer else {
+            scheduleLidAutoOff()
+            startLidVerificationLoopIfNeeded()
+            return
+        }
+        lidTimer = preservedTimer
+        let expiry = lidPreservedExpiry
+        lidPreservedTimer = nil
+        lidPreservedExpiry = nil
+        lidReassertInProgress = false
+        if let expiry {
+            scheduleLidAutoOff(until: expiry)
+        } else {
+            lidOffTask?.cancel()
+            lidOffTask = nil
+            lidExpiry = nil
+        }
+        startLidVerificationLoopIfNeeded()
+    }
+
+    private func cancelLidReassertState() {
+        lidReassertInProgress = false
+        lidPreservedTimer = nil
+        lidPreservedExpiry = nil
+    }
+
+    private func startLidVerificationLoopIfNeeded() {
+        guard hasStarted, lidVerificationLoopTask == nil, !isStopped else { return }
+        let interval = lidVerificationInterval
+        lidVerificationLoopTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(interval))
+                } catch {
+                    return
+                }
+                guard let self, !self.isStopped, self.desiredLidSleep else { return }
+                guard !self.lidWorkerRunning, !self.lidInFlightWrite,
+                      !self.lidPendingRecovery else { continue }
+                if self.isPreventingLidSleep {
+                    await self.performLidStateVerification()
+                }
+            }
+        }
+    }
+
+    private func cancelLidVerificationLoop() {
+        lidVerificationLoopTask?.cancel()
+        lidVerificationLoopTask = nil
+    }
+
+    private func markLidProtectionLost() {
+        lidReassertInProgress = false
+        lidPreservedTimer = nil
+        lidPreservedExpiry = nil
+        desiredLidSleep = false
+        isPreventingLidSleep = false
+        lidPendingRecovery = false
+        ownership.ownsDisableSleep = false
+        lidDisableAttempts = 0
+        cancelLidTimer()
+        cancelLidVerificationLoop()
+        lidProtectionLost = true
+        lidSleepExternalState = nil
+        clearLidErrorMessageIfOwned()
+        recordLidFailure(
+            code: "DS-E1",
+            detail: "SleepDisabled was changed externally and the bounded re-assert failed"
+        )
     }
 
     // MARK: - Helper probing / residual recovery

@@ -512,6 +512,7 @@
 "quickActions.lidSleep.failureCode" = " (code %@)";
 "quickActions.lidSleep.unreadable" = "Couldn’t read the “keep awake with lid closed” state; left unchanged.";
 "quickActions.lidSleep.externalNamed" = "“Keep awake with lid closed” is already on, possibly by: %@. Status Trio won’t override it.";
+"quickActions.lidSleep.protectionLost" = "“Keep awake with lid closed” was turned off by another app and couldn’t be restored. Protection has been lost.";
 "quickActions.timer.thirtyMinutes" = "30 minutes";
 "quickActions.timer.oneHour" = "1 hour";
 "quickActions.timer.twoHours" = "2 hours";

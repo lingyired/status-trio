@@ -513,6 +513,7 @@
 "quickActions.lidSleep.failureCode" = "（錯誤碼 %@）";
 "quickActions.lidSleep.unreadable" = "暫時無法讀取「合蓋不睡眠」狀態，未做修改。";
 "quickActions.lidSleep.externalNamed" = "系統裡的「合蓋不睡眠」已被其他程式開啟（可能是：%@），Status Trio 不會覆蓋它。";
+"quickActions.lidSleep.protectionLost" = "「合蓋不睡眠」被其他程式關閉，且未能恢復，保護已失效。";
 "quickActions.timer.thirtyMinutes" = "30 分鐘";
 "quickActions.timer.oneHour" = "1 小時";
 "quickActions.timer.twoHours" = "2 小時";

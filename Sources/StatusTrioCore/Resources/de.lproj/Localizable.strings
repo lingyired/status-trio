@@ -513,6 +513,7 @@
 "quickActions.lidSleep.failureCode" = " (Fehlercode %@)";
 "quickActions.lidSleep.unreadable" = "Status „Wach bei geschlossenem Deckel“ konnte nicht gelesen werden; unverändert.";
 "quickActions.lidSleep.externalNamed" = "„Wach bei geschlossenem Deckel“ ist bereits von einer anderen App aktiv (evtl.: %@). Status Trio überschreibt das nicht.";
+"quickActions.lidSleep.protectionLost" = "„Wach bei geschlossenem Deckel“ wurde von einer anderen App ausgeschaltet und konnte nicht wiederhergestellt werden. Der Schutz ist verloren.";
 "quickActions.timer.thirtyMinutes" = "30 Minuten";
 "quickActions.timer.oneHour" = "1 Stunde";
 "quickActions.timer.twoHours" = "2 Stunden";

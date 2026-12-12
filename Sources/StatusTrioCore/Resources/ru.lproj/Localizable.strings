@@ -513,6 +513,7 @@
 "quickActions.lidSleep.failureCode" = " (код %@)";
 "quickActions.lidSleep.unreadable" = "Не удалось прочитать состояние «Не спать при закрытой крышке»; без изменений.";
 "quickActions.lidSleep.externalNamed" = "«Не спать при закрытой крышке» уже включено, возможно, приложением: %@. Status Trio не будет это перезаписывать.";
+"quickActions.lidSleep.protectionLost" = "«Не спать при закрытой крышке» было отключено другим приложением и не удалось восстановить. Защита потеряна.";
 "quickActions.timer.thirtyMinutes" = "30 минут";
 "quickActions.timer.oneHour" = "1 час";
 "quickActions.timer.twoHours" = "2 часа";

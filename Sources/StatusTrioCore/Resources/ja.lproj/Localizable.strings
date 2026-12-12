@@ -513,6 +513,7 @@
 "quickActions.lidSleep.failureCode" = "（エラーコード %@）";
 "quickActions.lidSleep.unreadable" = "「蓋を閉じてもスリープしない」の状態を読み取れませんでした。変更していません。";
 "quickActions.lidSleep.externalNamed" = "「蓋を閉じてもスリープしない」は他のアプリで既にオンです（%@ の可能性）。Status Trio は上書きしません。";
+"quickActions.lidSleep.protectionLost" = "「蓋を閉じてもスリープしない」が他のアプリによってオフにされ、復元できませんでした。保護は失われています。";
 "quickActions.timer.thirtyMinutes" = "30分";
 "quickActions.timer.oneHour" = "1時間";
 "quickActions.timer.twoHours" = "2時間";

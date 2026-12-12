@@ -513,6 +513,7 @@
 "quickActions.lidSleep.failureCode" = " (código %@)";
 "quickActions.lidSleep.unreadable" = "No se pudo leer el estado «seguir despierto con la tapa cerrada»; sin cambios.";
 "quickActions.lidSleep.externalNamed" = "«Seguir despierto con la tapa cerrada» ya está activo, posiblemente por: %@. Status Trio no lo sobrescribirá.";
+"quickActions.lidSleep.protectionLost" = "«Seguir despierto con la tapa cerrada» fue desactivado por otra app y no se pudo restaurar. La protección se ha perdido.";
 "quickActions.timer.thirtyMinutes" = "30 minutos";
 "quickActions.timer.oneHour" = "1 hora";
 "quickActions.timer.twoHours" = "2 horas";
