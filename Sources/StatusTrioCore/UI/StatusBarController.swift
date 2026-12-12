@@ -90,6 +90,9 @@ final class StatusBarController: NSObject {
     }
 
     private let statusItem: NSStatusItem
+    /// Defaults domain that owns the main status item's position. Injected so
+    /// tests do not write the user's real menu-bar preferences.
+    private let statusItemDefaults: UserDefaults
     private let popover = AnchoredStatusPanel()
     /// The attached detail window shown when "show details alongside" is on.
     private let detailPanel = AnchoredStatusPanel()
@@ -323,6 +326,7 @@ final class StatusBarController: NSObject {
         iconPresentation: IconPresentationViewModel,
         localization: Localization,
         isVisible: Bool = true,
+        statusItemDefaults: UserDefaults = .standard,
         openSettings: @escaping () -> Void,
         openAppBatterySettings: @escaping () -> Void = {},
         quitAction: @escaping () -> Void,
@@ -406,10 +410,28 @@ final class StatusBarController: NSObject {
         self.isStatusItemVisible = isVisible
         self.isMenuBarChargingEffectEnabled = settings.showsMenuBarChargingEffect
         self.latestIconOutput = iconPresentation.output
+        self.statusItemDefaults = statusItemDefaults
+        let mainStatusItemAutosaveName = StatusItemPlacement.prepareMainStatusItem(
+            defaults: statusItemDefaults,
+            maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+        )
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
+        if !isVisible {
+            StatusItemPlacement.rememberCurrentPosition(
+                defaults: statusItemDefaults,
+                maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+            )
+        }
         statusItem.isVisible = isVisible
+        // macOS 26 has a known AppKit issue where setting autosaveName in the
+        // same turn as creating the item can keep it from loading after login.
+        // Defer the name by one main-queue turn; AppKit still applies the
+        // preferred-position key written before creation.
+        DispatchQueue.main.async { [weak self] in
+            self?.statusItem.autosaveName = mainStatusItemAutosaveName
+        }
         configureButton()
         #if DEBUG
         alignmentDiagnostics?.didChange = { [weak self] in
@@ -618,12 +640,26 @@ final class StatusBarController: NSObject {
         isStatusItemVisible = isVisible
 
         if isVisible {
+            // AppKit deletes the preferred-position key when the item is
+            // hidden, so restore it before making the item visible again.
+            StatusItemPlacement.restoreCachedPosition(
+                defaults: statusItemDefaults,
+                maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+            )
+            StatusItemPlacement.prepareMainStatusItem(
+                defaults: statusItemDefaults,
+                maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+            )
             statusItem.isVisible = true
             resetStaticPresentation()
             renderLatestScene()
             installStatusItemHoverTracking()
             if isHoverPresentationEnabled { installHoverMouseMonitors() }
         } else {
+            StatusItemPlacement.rememberCurrentPosition(
+                defaults: statusItemDefaults,
+                maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+            )
             clearAnimationPresentation()
             // The colored presentation's non-template footprint is transparent.
             // Keep a readable template behind it while hidden so a failed first

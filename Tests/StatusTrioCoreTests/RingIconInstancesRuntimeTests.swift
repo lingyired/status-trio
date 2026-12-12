@@ -59,6 +59,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             iconPresentation: iconPresentation,
             localization: localization,
             isVisible: false,
+            statusItemDefaults: defaults,
             openSettings: {},
             quitAction: {},
             renderMenuBarBase: { _, _, _, _ in nil }
