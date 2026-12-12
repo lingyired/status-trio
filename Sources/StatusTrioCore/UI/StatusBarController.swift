@@ -764,7 +764,19 @@ final class StatusBarController: NSObject {
     private func repairStatusItemAfterWake() {
         guard isStatusItemVisible, statusItem.button?.window == nil else { return }
         statusBarLifecycleLogger.notice("status item was detached after wake; reinstalling")
+        StatusItemPlacement.rememberCurrentPosition(
+            defaults: statusItemDefaults,
+            maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+        )
         statusItem.isVisible = false
+        StatusItemPlacement.restoreCachedPosition(
+            defaults: statusItemDefaults,
+            maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+        )
+        StatusItemPlacement.prepareMainStatusItem(
+            defaults: statusItemDefaults,
+            maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+        )
         statusItem.isVisible = true
         configureButton()
     }
