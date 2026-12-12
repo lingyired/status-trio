@@ -37,6 +37,15 @@ final class PanelHoverHighlightTests: XCTestCase {
         )
     }
 
+    func testLiquidGlassHighlightIsUsedOnlyOnAGlassPanel() {
+        XCTAssertTrue(
+            PanelHoverHighlight.usesLiquidGlass(cardStyle: .glass),
+            "a Liquid Glass panel should give the hover native glass texture"
+        )
+        XCTAssertFalse(PanelHoverHighlight.usesLiquidGlass(cardStyle: .material))
+        XCTAssertFalse(PanelHoverHighlight.usesLiquidGlass(cardStyle: .solid))
+    }
+
     func testWashStaysSubordinateToTheContentAndPressedDims() {
         XCTAssertGreaterThan(PanelHoverHighlight.hoveredOpacity, 0)
         XCTAssertLessThan(

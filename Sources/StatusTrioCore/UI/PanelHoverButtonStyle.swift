@@ -28,6 +28,14 @@ enum PanelHoverHighlight {
     static func washOpacity(isHovering: Bool, isEnabled: Bool) -> Double {
         isHovering && isEnabled ? hoveredOpacity : 0
     }
+
+    /// Whether the highlight should be native Liquid Glass rather than the
+    /// flat wash. Only a panel already drawing glass qualifies: over the
+    /// material or opaque backgrounds a glass highlight would double the
+    /// surface. The macOS 26 availability check stays at the call site.
+    static func usesLiquidGlass(cardStyle: PanelCardSurfaceStyle) -> Bool {
+        cardStyle == .glass
+    }
 }
 
 /// Paints the shared hover wash behind any view. Used directly by controls that
@@ -39,20 +47,17 @@ private struct PanelHoverHighlightModifier: ViewModifier {
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.panelCardSurfaceStyle) private var cardStyle
     @State private var isHovering = false
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    }
 
     func body(content: Content) -> some View {
         content
             .background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(
-                        Color.primary.opacity(
-                            PanelHoverHighlight.washOpacity(
-                                isHovering: isHovering,
-                                isEnabled: isEnabled
-                            )
-                        )
-                    )
+                wash
                     // Negative padding grows only the painted shape; the
                     // control keeps its frame, so nothing shifts or reflows.
                     .padding(-washInset)
@@ -65,6 +70,32 @@ private struct PanelHoverHighlightModifier: ViewModifier {
                 reduceMotion ? nil : .easeOut(duration: PanelHoverHighlight.fadeDuration),
                 value: isHovering
             )
+    }
+
+    /// On a Liquid Glass panel the highlight is native interactive glass, the
+    /// same texture the quick-action tiles and the charge button use on that
+    /// surface. It is only materialized while hovered so idle rows cost nothing.
+    /// Everywhere else (material, opaque, macOS before 26) it stays the flat
+    /// semantic wash.
+    @ViewBuilder
+    private var wash: some View {
+        if #available(macOS 26.0, *),
+           PanelHoverHighlight.usesLiquidGlass(cardStyle: cardStyle) {
+            if isHovering && isEnabled {
+                shape
+                    .fill(.clear)
+                    .glassEffect(.regular.interactive(), in: shape)
+            }
+        } else {
+            shape.fill(
+                Color.primary.opacity(
+                    PanelHoverHighlight.washOpacity(
+                        isHovering: isHovering,
+                        isEnabled: isEnabled
+                    )
+                )
+            )
+        }
     }
 }
 
