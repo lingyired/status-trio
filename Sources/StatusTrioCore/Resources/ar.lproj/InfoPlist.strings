@@ -1,3 +1,3 @@
-"NSLocationUsageDescription" = "Used to show the current Wi-Fi network name in the popover and, when you open Wi-Fi details, to read network names, scan results, and connection information.";
-"NSLocationWhenInUseUsageDescription" = "Used to show the current Wi-Fi network name in the popover and, when you open Wi-Fi details, to read network names, scan results, and connection information.";
+"NSLocationUsageDescription" = "يُستخدم لعرض اسم شبكة Wi-Fi الحالية في النافذة المنبثقة، وعند فتح تفاصيل Wi-Fi لقراءة أسماء الشبكات ونتائج الفحص ومعلومات الاتصال.";
+"NSLocationWhenInUseUsageDescription" = "يُستخدم لعرض اسم شبكة Wi-Fi الحالية في النافذة المنبثقة، وعند فتح تفاصيل Wi-Fi لقراءة أسماء الشبكات ونتائج الفحص ومعلومات الاتصال.";
 "NSBluetoothAlwaysUsageDescription" = "يعرض حالة اتصال Bluetooth، ويقرأ معلومات البطارية/الطراز للأجهزة القريبة المسماة والأجهزة الموثوقة مسبقًا، ويبدّل وضع إلغاء الضوضاء في سماعات الرأس المدعومة؛ ولا تُستخدم قراءات الأجهزة القريبة إلا بمعرّفات BLE UUID التي تمنحها الإذن صراحةً.";
