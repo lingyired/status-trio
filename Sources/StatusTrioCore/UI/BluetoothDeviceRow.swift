@@ -83,12 +83,12 @@ struct BluetoothDeviceRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Button(localization.string(.bluetoothActionDisconnect), action: onPerformAction)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.panelHover)
                     .font(.caption.weight(panelBoldText ? .semibold : .regular))
                     .foregroundStyle(.red)
                     .lineLimit(1)
                 Button(localization.string(.bluetoothActionCancel), action: onCancelDisconnect)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.panelHover)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -98,7 +98,7 @@ struct BluetoothDeviceRow: View {
             Button(action: { handleTap() }) {
                 rowContent(status)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .disabled(isActionInFlight)
             .help(actionHelp)
             .accessibilityElement(children: .combine)

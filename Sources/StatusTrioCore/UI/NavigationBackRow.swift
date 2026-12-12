@@ -64,7 +64,7 @@ struct NavigationBackRow<Trailing: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .accessibilityLabel(closes ? localization.string(.commonCloseDetail) : accessibilityLabel)
 
             trailing

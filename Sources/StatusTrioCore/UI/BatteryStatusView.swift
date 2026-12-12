@@ -85,7 +85,7 @@ struct BatteryStatusView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .disabled(!hasDetails)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(state.accessibilityValue)
@@ -115,7 +115,7 @@ struct BatteryStatusView: View {
                     )
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .foregroundStyle(.tertiary)
                 .accessibilityLabel(localization.string(.batteryDetailsTitle))
                 .help(localization.string(.batteryDetailsTitle))
@@ -130,7 +130,7 @@ struct BatteryStatusView: View {
                     .contentShape(Rectangle())
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .foregroundStyle(.secondary)
                 .help(localization.string(.batteryActionOpenSettings))
                 .accessibilityLabel(localization.string(.batteryActionOpenSettings))
@@ -261,7 +261,7 @@ private struct HighPowerQuickButton: View {
                 )
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(isSelected ? Color.blue : Color.secondary)
         .help(
             localization.string(
@@ -299,7 +299,7 @@ private struct LowPowerQuickButton: View {
                 )
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(isSelected ? Color.green : Color.secondary)
         .help(localization.string(.lowPowerModeToggle))
         .disabled(controller.isApplying)

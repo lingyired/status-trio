@@ -172,7 +172,7 @@ struct BluetoothDeviceList: View {
                     .padding(.vertical, 5)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
             }
         }
         .coordinateSpace(name: Self.geometryCoordinateSpace)

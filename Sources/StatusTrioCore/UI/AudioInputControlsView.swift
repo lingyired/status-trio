@@ -164,7 +164,7 @@ struct AudioInputControlsView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .disabled(!state.canMute)
                 .help(state.muteHelp)
                 .accessibilityLabel(state.muteHelp)
@@ -240,7 +240,7 @@ struct AudioInputControlsView: View {
                 .contentShape(Rectangle())
                 .opacity(state.isBusy ? 0 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .overlay {
             if state.isBusy {
                 ProgressView()
@@ -305,7 +305,7 @@ struct AudioInputControlsView: View {
                         .padding(.bottom, 5)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.panelHover)
                     .disabled(!row.enabled)
                     .help(row.helpText)
                     .accessibilityLabel(row.accessibilityLabel)

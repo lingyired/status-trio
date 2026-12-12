@@ -1,0 +1,37 @@
+import XCTest
+@testable import StatusTrioCore
+
+/// Issue #432: the shared hover wash must mark clickable regions without
+/// drowning the content, and only when the control can actually be clicked.
+final class PanelHoverHighlightTests: XCTestCase {
+    func testOnlyAnEnabledHoveredControlShowsTheWash() {
+        XCTAssertEqual(
+            PanelHoverHighlight.washOpacity(isHovering: true, isEnabled: true),
+            PanelHoverHighlight.hoveredOpacity
+        )
+        XCTAssertEqual(
+            PanelHoverHighlight.washOpacity(isHovering: true, isEnabled: false),
+            0,
+            "a disabled control must not look clickable"
+        )
+        XCTAssertEqual(
+            PanelHoverHighlight.washOpacity(isHovering: false, isEnabled: true),
+            0
+        )
+        XCTAssertEqual(
+            PanelHoverHighlight.washOpacity(isHovering: false, isEnabled: false),
+            0
+        )
+    }
+
+    func testWashStaysSubordinateToTheContentAndPressedDims() {
+        XCTAssertGreaterThan(PanelHoverHighlight.hoveredOpacity, 0)
+        XCTAssertLessThan(
+            PanelHoverHighlight.hoveredOpacity,
+            0.2,
+            "the wash is a highlight under text and glyphs, not a filled button"
+        )
+        XCTAssertLessThan(PanelHoverHighlight.pressedOpacity, 1)
+        XCTAssertGreaterThan(PanelHoverHighlight.pressedOpacity, 0)
+    }
+}

@@ -41,7 +41,7 @@ struct EthernetStatusView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .accessibilityLabel(title)
             .accessibilityValue(subtitle)
 
@@ -49,7 +49,7 @@ struct EthernetStatusView: View {
                 PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .foregroundStyle(.secondary)
             .help(localization.string(.ethernetActionOpenSettings))
             .accessibilityLabel(localization.string(.ethernetActionOpenSettings))

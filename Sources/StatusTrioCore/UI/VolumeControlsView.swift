@@ -92,7 +92,7 @@ struct VolumeControlsView: View {
                             .foregroundStyle(state.muted ? Color.red : Color.secondary)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.panelHover)
                     .disabled(!state.canMute)
                     .help(state.muteHelp)
                     .accessibilityLabel(state.muteHelp)
@@ -169,7 +169,7 @@ struct VolumeControlsView: View {
                 .foregroundStyle(.secondary)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .help(localization.string(.volumeActionOpenSettings))
         .accessibilityLabel(localization.string(.volumeActionOpenSettings))
     }

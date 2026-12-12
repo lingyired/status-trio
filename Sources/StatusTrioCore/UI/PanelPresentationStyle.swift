@@ -147,7 +147,7 @@ struct PanelDetailRowsView: View {
                                 .multilineTextAlignment(.trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.panelHover)
                         .textSelection(.enabled)
                         .accessibilityLabel("\(row.label): \(row.accessibilityValue)")
                     } else {

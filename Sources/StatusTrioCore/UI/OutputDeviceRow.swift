@@ -295,7 +295,7 @@ struct OutputDeviceRow: View {
                 .frame(width: 24, height: 28)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .accessibilityLabel(localization.string(.airPodsControls))
         .accessibilityValue(expanded ? localization.string(.commonExpanded) : localization.string(.commonCollapsed))
     }
@@ -379,7 +379,7 @@ struct OutputDeviceRow: View {
             .padding(.bottom, 5)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .disabled(!state.enabled)
         .help(state.helpText)
         .accessibilityLabel(state.accessibilityLabel)

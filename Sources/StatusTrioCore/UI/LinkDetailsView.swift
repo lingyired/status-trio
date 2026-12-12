@@ -152,7 +152,7 @@ struct LinkDetailsList: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(value, forType: .string)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .textSelection(.enabled)
                 .accessibilityLabel("\(localization.string(row.label)): \(value)")
             } else {
