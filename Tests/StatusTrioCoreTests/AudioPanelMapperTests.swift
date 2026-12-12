@@ -634,7 +634,8 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
             listenerBackend: FakeListeningModeListenerBackend(),
             // No retry budget: one attempt settles discovery immediately, so the
             // row can reach the "unavailable" fallback in this synchronous test.
-            airPodsDiscoveryRetryDelays: []
+            airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: []
         )
         defer { controller.stop() }
         controller.refresh(devices: [
@@ -675,7 +676,8 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
             hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
             endpointProvider: EndpointProvider([]),
             listenerBackend: FakeListeningModeListenerBackend(),
-            airPodsDiscoveryRetryDelays: []
+            airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: []
         )
         defer { controller.stop() }
         controller.refresh(devices: [
@@ -738,7 +740,8 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
             hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
             endpointProvider: EndpointProvider([]),
             listenerBackend: FakeListeningModeListenerBackend(),
-            airPodsDiscoveryRetryDelays: []
+            airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: []
         )
         defer { pendingController.stop() }
         pendingController.refresh(devices: [device])
@@ -801,7 +804,8 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
             hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
             endpointProvider: EndpointProvider([]),
             listenerBackend: FakeListeningModeListenerBackend(),
-            airPodsDiscoveryRetryDelays: []
+            airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: []
         )
         defer { controller.stop() }
         controller.refresh(devices: [

@@ -601,8 +601,12 @@ device controller nor its timings are disturbed. Discovery runs when the panel
 opens, connected-device membership changes, or the output list or current output
 changes. If one connected AirPods has no resolvable control yet, CoreAudio is
 rechecked after 150 ms, another 450 ms, and another 1 second, stopping as soon as
-the endpoint is ready. These finite readiness retries do not write a mode, repeat
-HUAWEI queries, or relax endpoint matching. There is no recurring discovery poll.
+the endpoint is ready. The row's placeholder is released after those probes, and a
+short bounded recovery window (2 s and 4 s later) keeps checking in case the HAL
+publishes `lstm`/`lsms` late without another notification; a control that appears
+then is shown without reopening the panel. These finite readiness probes do not
+write a mode, repeat HUAWEI queries, or relax endpoint matching. There is no
+recurring discovery poll.
 Closing the popover cancels discovery and subscriptions even when its SwiftUI
 content stays cached; reopening it starts a fresh discovery. A mode tap
 issues exactly one write. That write is not trusted blindly — the controller reads

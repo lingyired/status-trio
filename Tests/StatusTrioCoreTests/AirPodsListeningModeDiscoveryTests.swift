@@ -75,23 +75,51 @@ struct AirPodsListeningModeDiscoveryTests {
         controller.refresh(devices: [device])
         #expect(controller.airPodsDiscoveryPhase == .discovering)
 
-        for count in 1...3 {
+        // Three placeholder probes, then the bounded recovery window.
+        for count in 1...5 {
             let waiting = await sleeper.waitForCallCount(count, timeout: .seconds(2))
             try #require(waiting)
             sleeper.releaseAll()
         }
-        let exhausted = await discoveryEventually { sleeper.completionCount == 3 }
+        let exhausted = await discoveryEventually { sleeper.completionCount == 5 }
         try #require(exhausted)
         let settled = await discoveryEventually { controller.airPodsDiscoveryPhase == .settled }
         #expect(settled, "An exhausted discovery budget must settle the phase")
         provider.isReady = true
         for _ in 0..<20 { await Task.yield() }
         #expect(controller.presentations.isEmpty)
-        #expect(provider.discoveryCount == 4, "Initial discovery plus three retries; no recurring poll")
-        #expect(sleeper.durations == [.milliseconds(150), .milliseconds(450), .seconds(1)])
+        #expect(provider.discoveryCount == 6, "Initial discovery plus five retries; no recurring poll")
+        #expect(sleeper.durations == [
+            .milliseconds(150), .milliseconds(450), .seconds(1), .seconds(2), .seconds(4)
+        ])
 
         controller.refresh(devices: [device])
         #expect(controller.control(forEndpoint: 42) != nil)
+    }
+
+    @Test func lateRouteReadinessRecoversAfterThePlaceholderSettles() async throws {
+        let sleeper = ManualEventSleeper()
+        let provider = DelayedAirPodsEndpointProvider()
+        let controller = makeController(provider: provider, sleeper: sleeper)
+        defer { controller.stop(); sleeper.releaseAll() }
+        controller.refresh(devices: [device])
+
+        for count in 1...3 {
+            let waiting = await sleeper.waitForCallCount(count, timeout: .seconds(2))
+            try #require(waiting)
+            sleeper.releaseAll()
+        }
+        // The fourth probe is the first recovery one: the placeholder has been
+        // released, so the row shows its fallback layout while we keep looking.
+        let recovering = await sleeper.waitForCallCount(4, timeout: .seconds(2))
+        try #require(recovering)
+        #expect(controller.airPodsDiscoveryPhase == .settled)
+
+        provider.isReady = true
+        sleeper.releaseAll()
+        let appeared = await discoveryEventually { controller.control(forEndpoint: 42) != nil }
+        #expect(appeared, "A route that becomes ready late must recover without reopening the panel")
+        #expect(sleeper.callCount == 4, "Recovery must stop as soon as the control resolves")
     }
 
     enum EndOfDemand: CaseIterable {
@@ -148,6 +176,30 @@ struct AirPodsListeningModeDiscoveryTests {
         #expect(appeared)
         #expect(controller.control(forEndpoint: 42)?.address == "112233445566")
         #expect(controller.presentations["AABBCCDDEEFF"] == nil)
+    }
+
+    @Test func closingThePanelCancelsTheRecoveryWindow() async throws {
+        let sleeper = ManualEventSleeper()
+        let provider = DelayedAirPodsEndpointProvider()
+        let controller = makeController(provider: provider, sleeper: sleeper)
+        defer { sleeper.releaseAll() }
+        controller.refresh(devices: [device])
+        for count in 1...3 {
+            let waiting = await sleeper.waitForCallCount(count, timeout: .seconds(2))
+            try #require(waiting)
+            sleeper.releaseAll()
+        }
+        let recovering = await sleeper.waitForCallCount(4, timeout: .seconds(2))
+        try #require(recovering)
+        let probesBeforeClose = provider.discoveryCount
+
+        controller.stop()
+        provider.isReady = true
+        sleeper.releaseAll()
+        let released = await discoveryEventually { sleeper.completionCount == 4 }
+        #expect(released)
+        #expect(provider.discoveryCount == probesBeforeClose, "A closed panel must not probe again")
+        #expect(controller.presentations.isEmpty)
     }
 
     @Test func ambiguousConnectionsDoNotStartReadinessRetries() async {
@@ -209,6 +261,7 @@ struct AirPodsListeningModeDiscoveryTests {
             endpointProvider: provider,
             listenerBackend: FakeListeningModeListenerBackend(),
             airPodsDiscoveryRetryDelays: [.milliseconds(10), .milliseconds(20)],
+            airPodsRecoveryRetryDelays: [.milliseconds(30), .milliseconds(40)],
             airPodsDiscoverySleep: { duration in await sleeper.sleep(duration) }
         )
     }
