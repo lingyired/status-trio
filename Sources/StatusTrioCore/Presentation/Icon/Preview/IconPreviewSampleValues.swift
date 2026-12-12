@@ -73,6 +73,7 @@ struct InputSourcePreviewSample: Equatable, Sendable {
 struct HardwareMonitorPreviewSample: Equatable, Sendable {
     var isAvailable = true
     var cpuUsage = 45.0
+    var cpuFrequency = 3.5
     var gpuUsage = 30.0
     var memoryUsage = 62.0
     /// Representative pressure reading for previews. Pressure is a discrete

@@ -147,9 +147,11 @@ struct HardwareMetricRingOptions: Codable, Equatable, Hashable, Sendable {
             return .init(displayMinimum: 0, displayMaximum: 1000, warningThreshold: 0, criticalThreshold: 0)
         case .uploadSpeed:
             return .init(displayMinimum: 0, displayMaximum: 100, warningThreshold: 0, criticalThreshold: 0)
-        case .volume, .wifiSignal, .batteryLevel, .memoryPressure:
+        case .volume, .wifiSignal, .batteryLevel, .memoryPressure, .cpuFrequency:
             // Status-snapshot / status readings are plain percentages. There is
             // no higher-is-worse threshold for them, so the arc keeps its colour.
+            // CPU frequency is never drawn as an arc; it only carries the middle
+            // icon's numeric reading, so its range is inert.
             return .init(displayMinimum: 0, displayMaximum: 100, warningThreshold: 0, criticalThreshold: 0)
         }
     }
@@ -322,6 +324,7 @@ struct HardwareRingColorConfiguration: Codable, Equatable, Hashable, Sendable {
         case .volume: volumeColor
         case .wifiSignal: signalStrengthColor
         case .batteryLevel: batteryLevelColor
+        case .cpuFrequency: cpuColor
         }
     }
 
@@ -512,6 +515,7 @@ extension HardwareMonitorMetric {
         case .cpuTemperature, .gpuTemperature, .batteryTemperature, .fan: return false
         case .downloadSpeed, .uploadSpeed: return false
         case .volume, .wifiSignal, .batteryLevel: return true
+        case .cpuFrequency: return false
         }
     }
 }

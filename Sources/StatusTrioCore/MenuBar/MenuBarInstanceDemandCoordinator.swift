@@ -97,6 +97,7 @@ enum MenuBarInstanceDemandCoordinator {
         case .uploadSpeed: .networkUpload
         case .volume: .outputVolume
         case .batteryLevel: .batteryLevel
+        case .cpuFrequency: .cpuFrequency
         case .batteryTemperature, .wifiSignal: nil
         }
     }

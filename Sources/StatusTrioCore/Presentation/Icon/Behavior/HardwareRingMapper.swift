@@ -257,6 +257,8 @@ enum HardwareRingMapper {
     ) -> Double? {
         guard sample.availability == .measured, sample.isFresh(at: now) else { return nil }
         guard let value = sample.value, value.isFinite else { return nil }
+        // CPU frequency is a centre-only reading: it has no arc share.
+        if metric == .cpuFrequency { return nil }
 
         // Share the base progress math with the panel card; the ring only adds
         // its configured display range / RPM cap on top.
@@ -449,6 +451,7 @@ enum HardwareRingMapper {
         case .volume: SymbolFallback.name("speaker.wave.2.fill", "speaker.wave.2")
         case .wifiSignal: "wifi"
         case .batteryLevel: SymbolFallback.name("battery.100percent", "battery.100")
+        case .cpuFrequency: "speedometer"
         }
     }
 
@@ -511,7 +514,15 @@ enum HardwareRingMapper {
         let color = topMarkerColor(for: metric, configuration: configuration,
                                    metricColors: metricColors)
         let text: String
-        if sample.availability == .measured, sample.isFresh(at: now),
+        if metric == .cpuFrequency {
+            // Same compact estimated clock as the CPU ring centre ("3.5G").
+            if sample.availability == .measured, sample.isFresh(at: now),
+               let value = sample.value, value.isFinite, value > 0 {
+                text = String(format: "%.1fG", value)
+            } else {
+                text = "--"
+            }
+        } else if sample.availability == .measured, sample.isFresh(at: now),
            let value = sample.value, value.isFinite {
             text = formattedValue(value, unit: sample.unit,
                                   temperatureUnitStyle: configuration.temperatureUnitStyle)

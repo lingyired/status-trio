@@ -84,6 +84,22 @@ final class HardwareCenterMetricTests: XCTestCase {
         XCTAssertTrue(output.demand.dependencies.hardwareMetricIDs.isEmpty)
     }
 
+    func testCPUFrequencyCentreShowsTheEstimatedClockAndDemandsIt() {
+        let configuration = hardwareCenterConfiguration()
+        let output = IconCompositionResolver.resolve(
+            inputs: simulatedInputs(centerMetric: .cpuFrequency, configuration: configuration),
+            configuration: configuration,
+            now: now
+        )
+        guard case let .text(text) = output.scene.center else {
+            return XCTFail("expected a numeric centre, got \(String(describing: output.scene.center))")
+        }
+        // The preview clock is 3.5 GHz, rendered like the ring centre: one
+        // decimal plus a compact G.
+        XCTAssertEqual(text.text, "3.5G")
+        XCTAssertEqual(output.demand.dependencies.hardwareMetricIDs, [.cpuFrequency])
+    }
+
     func testMissingSampleShowsAPlaceholderInsteadOfZero() {
         let configuration = hardwareCenterConfiguration()
         let output = IconCompositionResolver.resolve(

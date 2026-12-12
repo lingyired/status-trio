@@ -244,7 +244,7 @@ struct MiddleIconSettingsGroup: View {
 
     private var centerMetricGroups: [(title: String, options: [HardwareMonitorMetric])] {
         let cpu: [HardwareMonitorMetric] = store.hardwareTemperatureMonitoringEnabled
-            ? [.cpuUsage, .cpuTemperature] : [.cpuUsage]
+            ? [.cpuUsage, .cpuTemperature, .cpuFrequency] : [.cpuUsage, .cpuFrequency]
         let gpu: [HardwareMonitorMetric] = store.hardwareTemperatureMonitoringEnabled
             ? [.gpuUsage, .gpuTemperature] : [.gpuUsage]
         return [

@@ -60,4 +60,11 @@ final class MenuBarInstanceDemandCoordinatorTests: XCTestCase {
             MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: wifi).isEmpty
         )
     }
+
+    func testCPUFrequencyMetricNeedsTheFrequencySample() {
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: instance(.cpuFrequency)),
+            [.cpuFrequency]
+        )
+    }
 }

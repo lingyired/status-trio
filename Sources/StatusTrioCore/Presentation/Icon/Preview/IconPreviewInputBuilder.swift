@@ -153,6 +153,7 @@ enum IconPreviewInputBuilder {
         var snapshot = HardwareMetricsSnapshot()
         snapshot.samples = [
             .cpuUsage: measured(sample.cpuUsage, unit: .percent, source: .mach),
+            .cpuFrequency: measured(sample.cpuFrequency, unit: .none, source: .mach),
             .gpuUsage: measured(sample.gpuUsage, unit: .percent, source: .ioAccelerator),
             .memoryUsage: measured(sample.memoryUsage, unit: .percent, source: .mach),
             .cpuTemperature: measured(sample.cpuTemperature, unit: .celsius, source: .smc),

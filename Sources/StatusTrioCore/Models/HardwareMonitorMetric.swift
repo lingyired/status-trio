@@ -26,6 +26,10 @@ enum HardwareMonitorMetric: String, Codable, CaseIterable, Identifiable, Sendabl
     /// Mac battery level (0–100%). Offered for the ring arcs and top marker; read
     /// from the battery snapshot, never a card tile or a hardware sample.
     case batteryLevel
+    /// Estimated CPU clock in GHz. Offered only as the middle-icon numeric
+    /// reading: it has no meaningful arc share or temperature-style range, so it
+    /// is deliberately absent from the card tiles and the ring's arc metrics.
+    case cpuFrequency
 
     var id: Self { self }
 
@@ -62,6 +66,7 @@ enum HardwareMonitorMetric: String, Codable, CaseIterable, Identifiable, Sendabl
         allCases.filter {
             !$0.isSpeedMetric && $0 != .gpuTemperature
                 && $0 != .memoryPressure && !$0.usesStatusSnapshot
+                && $0 != .cpuFrequency
         }
     }
 
@@ -92,6 +97,7 @@ enum HardwareMonitorMetric: String, Codable, CaseIterable, Identifiable, Sendabl
         case .volume: .volume
         case .wifiSignal: .wifiSignal
         case .batteryLevel: .batteryLevel
+        case .cpuFrequency: .cpuFrequency
         }
     }
 
@@ -110,6 +116,7 @@ enum HardwareMonitorMetric: String, Codable, CaseIterable, Identifiable, Sendabl
         case .volume: .hardwareMonitorVolume
         case .wifiSignal: .hardwareMonitorSignalStrength
         case .batteryLevel: .settingsHardwareRingTopBatteryPercentage
+        case .cpuFrequency: .menuBarMetricCPUFrequency
         }
     }
 
@@ -128,6 +135,7 @@ enum HardwareMonitorMetric: String, Codable, CaseIterable, Identifiable, Sendabl
         case .volume: "speaker.wave.2.fill"
         case .wifiSignal: "wifi"
         case .batteryLevel: SymbolFallback.name("battery.100percent", "battery.100")
+        case .cpuFrequency: "speedometer"
         }
     }
 
