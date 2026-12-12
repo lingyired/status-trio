@@ -452,7 +452,7 @@ extension SettingsViewTests {
             "the middle-icon page gained a colour well: update this baseline with the row that owns it"
         )
         XCTAssertEqual(
-            middle.rowAnchors, ["appIcon.middleSource"],
+            middle.rowAnchors, ["appIcon.middleIconSize", "appIcon.middleSource"],
             "the main middle-icon page's key rows changed"
         )
 

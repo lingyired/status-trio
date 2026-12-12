@@ -113,7 +113,7 @@ enum SettingsSearchIndex {
     /// view.
     static let entries: [Entry] = [
         .init(.appIcon, .settingsIconSize, reveal: "appIcon.segment.appearance"),
-        .init(.appIcon, .settingsMiddleIconSize, reveal: "appIcon.segment.appearance"),
+        .init(.appIcon, .settingsMiddleIconSize, reveal: "appIcon.segment.middle"),
         .init(.appIcon, .settingsRingShape, reveal: "appIcon.segment.appearance"),
         .init(.appIcon, .settingsRingStrokeStyle, reveal: "appIcon.segment.appearance"),
         .init(.appIcon, .settingsTopMarkerScale, reveal: "appIcon.segment.appearance"),

@@ -13,7 +13,8 @@ struct BluetoothIconColorRow: View {
             "paintpalette.fill",
             tint: .blue,
             title: localization.string(.settingsBluetoothIconColor),
-            subtitle: localization.string(.settingsBluetoothIconColorDescription)
+            subtitle: localization.string(.settingsBluetoothIconColorDescription),
+            subtitlePlacement: .bottom
         ) {
             BluetoothColorControl(
                 selection: Binding(

@@ -55,8 +55,6 @@ struct IconAppearanceSettingsGroup: View {
             strokeRow
             SettingsDivider()
             topMarkerScaleRow
-            SettingsDivider()
-            middleIconScaleRow
         }
         .settingsRowAnchor("appIcon.appearanceGroup")
     }
@@ -191,32 +189,4 @@ struct IconAppearanceSettingsGroup: View {
         .settingsRowAnchor("appIcon.topMarkerScale")
     }
 
-    private var middleIconScaleRow: some View {
-        SettingsRow(
-            "circle.circle",
-            tint: .teal,
-            title: localization.string(.settingsMiddleIconSize),
-            subtitle: localization.string(.settingsMiddleIconSizeDescription)
-        ) {
-            HStack(spacing: 8) {
-                Slider(
-                    value: Binding(
-                        get: { editor.wifiSymbolScale },
-                        set: { editor.wifiSymbolScale = ($0 * 20).rounded() / 20 }
-                    ),
-                    in: SettingsStore.wifiSymbolScaleRange
-                )
-                .frame(width: 130)
-                .controlSize(.small)
-                .accessibilityLabel(localization.string(.settingsMiddleIconSize))
-                .accessibilityValue("\(Int(editor.wifiSymbolScale * 100))%")
-
-                Text("\(Int(editor.wifiSymbolScale * 100))%")
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
-            }
-        }
-        .settingsRowAnchor("appIcon.middleIconScale")
-    }
 }

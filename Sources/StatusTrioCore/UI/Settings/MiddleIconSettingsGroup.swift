@@ -20,6 +20,12 @@ struct MiddleIconSettingsGroup: View {
     var body: some View {
         SettingsGroup(showsGroupTitle ? localization.string(.settingsMiddleIconTitle) : nil) {
             sourcePicker
+            // The size scales every middle content (Wi-Fi, Bluetooth, input
+            // source, numeric readings), so it lives with the source choice
+            // rather than on the generic appearance tab.
+            SettingsDivider(inset: SettingsMetrics.rowPaddingH)
+            middleIconSizeRow
+                .settingsRowAnchor("appIcon.middleIconSize")
             LocalIconPluginSlotPicker(
                 slot: .center,
                 store: store,
@@ -133,7 +139,36 @@ struct MiddleIconSettingsGroup: View {
     }
 
     /// One shared size for every middle content: Wi-Fi, Bluetooth, input source
-    /// and the numeric modes all follow this value.
+    /// and the numeric modes all follow this value. Per icon: the main icon
+    /// reads the store, a ring instance its own layered field.
+    private var middleIconSizeRow: some View {
+        SettingsRow(
+            "circle.circle",
+            tint: .teal,
+            title: localization.string(.settingsMiddleIconSize),
+            subtitle: localization.string(.settingsMiddleIconSizeDescription)
+        ) {
+            HStack(spacing: 8) {
+                Slider(
+                    value: Binding(
+                        get: { editor.wifiSymbolScale },
+                        set: { editor.wifiSymbolScale = ($0 * 20).rounded() / 20 }
+                    ),
+                    in: SettingsStore.wifiSymbolScaleRange
+                )
+                .frame(width: 130)
+                .controlSize(.small)
+                .accessibilityLabel(localization.string(.settingsMiddleIconSize))
+                .accessibilityValue("\(Int(editor.wifiSymbolScale * 100))%")
+
+                Text("\(Int(editor.wifiSymbolScale * 100))%")
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, alignment: .trailing)
+            }
+        }
+    }
+
     /// The network-only glyph variants; hidden for the other sources because
     /// they cannot draw a Wi-Fi state.
     private var connectionStyleDisclosure: some View {
@@ -342,7 +377,8 @@ private struct MiddleBluetoothIconOptions: View {
             "headphones",
             tint: .blue,
             title: localization.string(.settingsBluetoothIconChoice),
-            subtitle: localization.string(.settingsBluetoothIconChoiceDescription)
+            subtitle: localization.string(.settingsBluetoothIconChoiceDescription),
+            subtitlePlacement: .bottom
         ) {
             Picker(
                 localization.string(.settingsBluetoothIconChoice),
@@ -378,6 +414,7 @@ private struct MiddleBluetoothIconOptions: View {
         SettingsRow(
             title: localization.string(.settingsBluetoothNetworkIconSourceGroup),
             subtitle: localization.string(.settingsBluetoothNetworkIconSourceAudioDescription),
+            subtitlePlacement: .bottom,
             leading: { SettingsIcon(symbol: selectedOption.symbolName, tint: .blue) }
         ) {
             Picker(

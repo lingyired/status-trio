@@ -249,9 +249,19 @@ private struct BluetoothRuneShape: Shape {
 }
 
 /// A standardized setting row with an icon, title, optional description, and control.
+enum SettingsRowSubtitlePlacement: Equatable {
+    /// The description sits in the text column beside the title (default).
+    case inline
+    /// The description is a full-width line under the row's icon, title and
+    /// control, for rows whose trailing control is wide enough to squeeze the
+    /// text column.
+    case bottom
+}
+
 struct SettingsRow<Leading: View, Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
+    var subtitlePlacement: SettingsRowSubtitlePlacement = .inline
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
     /// A link that is concatenated onto the end of the description.
@@ -273,37 +283,52 @@ struct SettingsRow<Leading: View, Trailing: View>: View {
     var subtitleStatus: Text? = nil
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            leading
-                .frame(width: SettingsMetrics.iconSize, height: SettingsMetrics.iconSize)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                leading
+                    .frame(width: SettingsMetrics.iconSize, height: SettingsMetrics.iconSize)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13, weight: .regular))
-                if let subtitle {
-                    // The link is concatenated onto the description rather than
-                    // stacked beside it, so it flows with the sentence and
-                    // wraps with it instead of claiming its own column.
-                    (
-                        Text(subtitle)
-                            + (subtitleStatus.map { Text(" ") + $0 } ?? Text(""))
-                            + (subtitleLink.map { Text(" ") + $0 } ?? Text(""))
-                    )
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onTapGesture {
-                            subtitleLinkAction?()
-                        }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .regular))
+                    if subtitlePlacement == .inline {
+                        subtitleText
+                    }
                 }
+
+                Spacer(minLength: 12)
+
+                trailing
             }
-
-            Spacer(minLength: 12)
-
-            trailing
+            if subtitlePlacement == .bottom {
+                // Align with the title column so the line stays part of this
+                // row rather than reading as a separate hint row.
+                subtitleText
+                    .padding(.leading, SettingsMetrics.iconSize + 12)
+            }
         }
         .padding(.horizontal, SettingsMetrics.rowPaddingH)
         .padding(.vertical, SettingsMetrics.rowPaddingV)
+    }
+
+    @ViewBuilder
+    private var subtitleText: some View {
+        if let subtitle {
+            // The link is concatenated onto the description rather than
+            // stacked beside it, so it flows with the sentence and
+            // wraps with it instead of claiming its own column.
+            (
+                Text(subtitle)
+                    + (subtitleStatus.map { Text(" ") + $0 } ?? Text(""))
+                    + (subtitleLink.map { Text(" ") + $0 } ?? Text(""))
+            )
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .onTapGesture {
+                    subtitleLinkAction?()
+                }
+        }
     }
 }
 
@@ -313,6 +338,7 @@ extension SettingsRow where Leading == SettingsIcon {
         tint: Color = .accentColor,
         title: String,
         subtitle: String? = nil,
+        subtitlePlacement: SettingsRowSubtitlePlacement = .inline,
         subtitleStatus: Text? = nil,
         subtitleLink: Text? = nil,
         subtitleLinkAction: (() -> Void)? = nil,
@@ -323,6 +349,7 @@ extension SettingsRow where Leading == SettingsIcon {
             tint: tint,
             title: title,
             subtitle: subtitle,
+            subtitlePlacement: subtitlePlacement,
             subtitleStatus: subtitleStatus,
             subtitleLink: subtitleLink,
             subtitleLinkAction: subtitleLinkAction,
@@ -336,6 +363,7 @@ extension SettingsRow where Leading == SettingsIcon {
         tint: Color = .accentColor,
         title: String,
         subtitle: String? = nil,
+        subtitlePlacement: SettingsRowSubtitlePlacement = .inline,
         subtitleStatus: Text? = nil,
         subtitleLink: Text? = nil,
         subtitleLinkAction: (() -> Void)? = nil,
@@ -344,6 +372,7 @@ extension SettingsRow where Leading == SettingsIcon {
         self.init(
             title: title,
             subtitle: subtitle,
+            subtitlePlacement: subtitlePlacement,
             leading: { SettingsIcon(glyph: glyph, tint: tint) },
             trailing: trailing,
             subtitleLink: subtitleLink,
@@ -357,6 +386,7 @@ extension SettingsRow where Leading == EmptyView {
     init(
         title: String,
         subtitle: String? = nil,
+        subtitlePlacement: SettingsRowSubtitlePlacement = .inline,
         subtitleStatus: Text? = nil,
         subtitleLink: Text? = nil,
         subtitleLinkAction: (() -> Void)? = nil,
@@ -365,6 +395,7 @@ extension SettingsRow where Leading == EmptyView {
         self.init(
             title: title,
             subtitle: subtitle,
+            subtitlePlacement: subtitlePlacement,
             leading: { EmptyView() },
             trailing: trailing,
             subtitleLink: subtitleLink,
