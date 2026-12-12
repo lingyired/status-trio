@@ -82,6 +82,22 @@ struct BatteryStatusView: View {
                     }
 
                     Spacer()
+
+                    // The chevron is the row's own affordance: it opens the
+                    // same page as the row text, so it lives inside this
+                    // button instead of being a second hover target for one
+                    // action (#432). Its trailing edge still lines up with the
+                    // same affordance in the rows below.
+                    if hasDetails {
+                        PanelActionGlyph(
+                            systemName: "chevron.right",
+                            font: .caption.weight(.semibold),
+                            size: PanelSummaryActionMetrics.actionSlot
+                        )
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                        .help(localization.string(.batteryDetailsTitle))
+                    }
                 }
                 .contentShape(Rectangle())
             }
@@ -100,25 +116,6 @@ struct BatteryStatusView: View {
                     isConnectedToPower: isConnectedToPower,
                     localization: localization
                 )
-            }
-
-            // The chevron sits immediately left of the gear so its right edge
-            // lines up with the same affordance in the rows below. The power-mode
-            // shortcuts that used to sit ahead of it moved to the Quick Actions
-            // grid (#395), so the row now ends with these two fixed actions.
-            if hasDetails {
-                Button(action: onOpenBatteryDetails) {
-                    PanelActionGlyph(
-                        systemName: "chevron.right",
-                        font: .caption.weight(.semibold),
-                        size: PanelSummaryActionMetrics.actionSlot
-                    )
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.panelHover)
-                .foregroundStyle(.tertiary)
-                .accessibilityLabel(localization.string(.batteryDetailsTitle))
-                .help(localization.string(.batteryDetailsTitle))
             }
 
             if state.showsSettings {
