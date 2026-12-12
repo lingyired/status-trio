@@ -112,17 +112,39 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
         let spinners: Int
     }
 
-    private func render(
-        device: AudioOutputDevice,
-        listeningMode: BluetoothListeningModePresentation?
-    ) async throws -> RenderedRow {
-        let suite = "StatusTrioCoreTests.OutputListeningModeRow.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removeTestSuite(named: suite) }
-        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
-        localization.setPreference(.language(.english))
+    /// A settled AirPods row with no control must not keep the disclosure
+    /// chevron that only makes sense beside a listening capsule row. The
+    /// hardware expectation alone is not a layout hold (#434).
+    func testSettledFallbackDrawsNoEmptyDisclosureButton() async throws {
+        var rowState = airPodsRowState(listeningMode: nil)
+        rowState.supportsAirPodsSystemControls = true
+        rowState.airPodsSpatialSupported = true
+        rowState.airPodsConversationSupported = true
+        rowState.expectsAirPodsListeningControl = true
+        rowState.listeningModeIsBeingDiscovered = false
+        let row = try await render(rowState)
+        XCTAssertEqual(row.controls.count, 1, "selection button only; no empty chevron")
+    }
 
-        let rowState = PanelAudioDeviceRow(
+    /// While the fast discovery is genuinely in flight the placeholder and its
+    /// chevron are expected, so the layout stays stable until the control or
+    /// the settled fallback arrives (#354).
+    func testDiscoveringPlaceholderKeepsDisclosureButton() async throws {
+        var rowState = airPodsRowState(listeningMode: nil)
+        rowState.supportsAirPodsSystemControls = true
+        rowState.airPodsSpatialSupported = true
+        rowState.airPodsConversationSupported = true
+        rowState.expectsAirPodsListeningControl = true
+        rowState.listeningModeIsBeingDiscovered = true
+        let row = try await render(rowState)
+        XCTAssertEqual(row.controls.count, 2, "selection button plus the placeholder's chevron")
+    }
+
+    private func airPodsRowState(
+        listeningMode: BluetoothListeningModePresentation?
+    ) -> PanelAudioDeviceRow {
+        let device = currentAirPodsOutput()
+        return PanelAudioDeviceRow(
             key: PanelAudioDeviceID(id: device.id, uid: device.uid),
             name: device.name ?? "AirPods Pro",
             symbol: AudioPanelMapper.iconSource(for: device),
@@ -132,10 +154,35 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
             listeningModeAddress: listeningMode == nil ? nil : device.uid,
             listeningMode: listeningMode
         )
+    }
+
+    private func render(
+        device: AudioOutputDevice,
+        listeningMode: BluetoothListeningModePresentation?
+    ) async throws -> RenderedRow {
+        try await render(airPodsRowState(listeningMode: listeningMode))
+    }
+
+    private func render(_ rowState: PanelAudioDeviceRow) async throws -> RenderedRow {
+        let suite = "StatusTrioCoreTests.OutputListeningModeRow.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removeTestSuite(named: suite) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        localization.setPreference(.language(.english))
+
         let row = OutputDeviceRow(
             state: rowState,
             onSelect: {},
-            onSelectListeningMode: { _ in }
+            onSelectListeningMode: { _ in },
+            // Never let a row test open a real AirPods channel: the preview
+            // model settles reads from a fixture and touches no hardware.
+            controlsFactory: { state in
+                AirPodsSystemControlsModel(
+                    deviceID: state.key,
+                    deviceName: state.name,
+                    preview: AirPodsSystemSnapshot()
+                )
+            }
         )
         .padding(14)
         .frame(width: 330)

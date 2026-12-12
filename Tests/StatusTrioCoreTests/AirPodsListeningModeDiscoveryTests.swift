@@ -202,6 +202,99 @@ struct AirPodsListeningModeDiscoveryTests {
         #expect(controller.presentations.isEmpty)
     }
 
+    @Test func lstmBecomingReadableWithinTheRecoveryWindowPublishesTheControl() async throws {
+        let sleeper = ManualEventSleeper()
+        let provider = DelayedAirPodsEndpointProvider()
+        provider.isReady = true
+        let backend = FakeListeningModeBackend()
+        backend.lstm.exists = false
+        let controller = makeController(provider: provider, sleeper: sleeper, backend: backend)
+        defer { controller.stop(); sleeper.releaseAll() }
+        controller.refresh(devices: [device])
+
+        for count in 1...3 {
+            let waiting = await sleeper.waitForCallCount(count, timeout: .seconds(2))
+            try #require(waiting)
+            sleeper.releaseAll()
+        }
+        let recovering = await sleeper.waitForCallCount(4, timeout: .seconds(2))
+        try #require(recovering)
+        #expect(controller.control(forEndpoint: 42) == nil)
+
+        backend.lstm.exists = true
+        sleeper.releaseAll()
+        let appeared = await discoveryEventually { controller.control(forEndpoint: 42) != nil }
+        #expect(appeared, "A late lstm must publish the control from the recovery probe")
+        #expect(backend.writeCount == 0, "Discovery must never write a listening mode")
+        #expect(sleeper.callCount == 4, "Recovery must stop as soon as the control resolves")
+    }
+
+    @Test func lsmsBecomingReadableWithinTheRecoveryWindowPublishesTheControl() async throws {
+        let sleeper = ManualEventSleeper()
+        let provider = DelayedAirPodsEndpointProvider()
+        provider.isReady = true
+        let backend = FakeListeningModeBackend()
+        backend.lsms.exists = false
+        let controller = makeController(provider: provider, sleeper: sleeper, backend: backend)
+        defer { controller.stop(); sleeper.releaseAll() }
+        controller.refresh(devices: [device])
+
+        for count in 1...3 {
+            let waiting = await sleeper.waitForCallCount(count, timeout: .seconds(2))
+            try #require(waiting)
+            sleeper.releaseAll()
+        }
+        let recovering = await sleeper.waitForCallCount(4, timeout: .seconds(2))
+        try #require(recovering)
+        #expect(controller.control(forEndpoint: 42) == nil)
+
+        backend.lsms.exists = true
+        sleeper.releaseAll()
+        let appeared = await discoveryEventually { controller.control(forEndpoint: 42) != nil }
+        #expect(appeared, "A late lsms must publish the supported modes and the control")
+        #expect(controller.control(forEndpoint: 42)?.presentation.availableModes
+            == [.noiseCancellation, .transparency, .adaptive])
+        #expect(backend.writeCount == 0)
+    }
+
+    @Test func lstmReadFailureIsRetriedLikeAMissingProperty() async throws {
+        let sleeper = ManualEventSleeper()
+        let provider = DelayedAirPodsEndpointProvider()
+        provider.isReady = true
+        let backend = FakeListeningModeBackend()
+        backend.lstm.readFails = true
+        let controller = makeController(provider: provider, sleeper: sleeper, backend: backend)
+        defer { controller.stop(); sleeper.releaseAll() }
+        controller.refresh(devices: [device])
+        let waiting = await sleeper.waitForCallCount(1, timeout: .seconds(2))
+        try #require(waiting)
+
+        backend.lstm.readFails = false
+        sleeper.releaseAll()
+        let appeared = await discoveryEventually { controller.control(forEndpoint: 42) != nil }
+        #expect(appeared)
+        #expect(backend.writeCount == 0)
+    }
+
+    @Test func lsmsReadFailureIsRetriedLikeAMissingProperty() async throws {
+        let sleeper = ManualEventSleeper()
+        let provider = DelayedAirPodsEndpointProvider()
+        provider.isReady = true
+        let backend = FakeListeningModeBackend()
+        backend.lsms.readFails = true
+        let controller = makeController(provider: provider, sleeper: sleeper, backend: backend)
+        defer { controller.stop(); sleeper.releaseAll() }
+        controller.refresh(devices: [device])
+        let waiting = await sleeper.waitForCallCount(1, timeout: .seconds(2))
+        try #require(waiting)
+
+        backend.lsms.readFails = false
+        sleeper.releaseAll()
+        let appeared = await discoveryEventually { controller.control(forEndpoint: 42) != nil }
+        #expect(appeared)
+        #expect(backend.writeCount == 0)
+    }
+
     @Test func ambiguousConnectionsDoNotStartReadinessRetries() async {
         let sleeper = ManualEventSleeper()
         let provider = DelayedAirPodsEndpointProvider()

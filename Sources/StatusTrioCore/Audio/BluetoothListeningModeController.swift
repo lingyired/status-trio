@@ -31,19 +31,25 @@ final class BluetoothListeningModeController: ObservableObject {
     @Published private(set) var presentations: [String: BluetoothListeningModePresentation] = [:]
 
     /// Lifecycle of the bounded AirPods endpoint discovery for the current
-    /// panel surface. The listening-mode row reads this to hold its
-    /// post-discovery layout while CoreAudio has published the Bluetooth
-    /// connection but not yet the `lstm`/`lsms` properties. Without it the row
-    /// first draws the "listening mode unavailable" fallback (Spatial /
-    /// Conversation inline, taller) and collapses once the control arrives,
-    /// flashing the whole panel height (#354).
+    /// panel surface. The listening-mode row reads this to decide whether it
+    /// still holds its post-discovery layout while CoreAudio has published the
+    /// Bluetooth connection but not yet the `lstm`/`lsms` properties. Without
+    /// it the row first draws the "listening mode unavailable" fallback
+    /// (Spatial / Conversation inline, taller) and collapses once the control
+    /// arrives, flashing the whole panel height (#354).
+    ///
+    /// The phase describes the UI placeholder only: `.settled` means the
+    /// placeholder is released, not that the controller has stopped looking.
+    /// A bounded recovery probe may still be running in the background (#434).
     enum AirPodsDiscoveryPhase: Equatable {
         /// No discovery attempted yet for the current surface. Treated like
         /// `discovering` so the first frame already holds the final layout.
         case idle
-        /// Discovery is running, including the bounded readiness retries.
+        /// Discovery is running, including the fast readiness retries.
         case discovering
-        /// Discovery finished; a control may or may not have been published.
+        /// The fast probes are over: the placeholder is released even if a
+        /// recovery probe is still pending. A control may or may not have been
+        /// published.
         case settled
     }
 

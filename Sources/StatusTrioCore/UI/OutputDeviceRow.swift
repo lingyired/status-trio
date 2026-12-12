@@ -38,16 +38,17 @@ struct OutputDeviceRow: View {
     }
 
     /// Whether this row holds the one-line listening layout with the extra
-    /// groups behind the chevron. Hardware expected to publish a control keeps
-    /// that layout even before the control arrives, so discovery settling early
-    /// (AirPods 5 publishes `lstm` after the readiness retries) never drops the
-    /// row back to the taller inline groups (#354 follow-up).
+    /// groups behind the chevron. Only a real control or an in-flight fast
+    /// discovery keeps that layout: `expectsAirPodsListeningControl` is a
+    /// hardware-capability expectation, and once discovery has settled without
+    /// a control the row must fall back to the inline groups (or the
+    /// unavailable line) instead of reserving an empty capsule row forever
+    /// (#434).
     static func disclosesExtraGroups(for row: PanelAudioDeviceRow) -> Bool {
         guard row.supportsAirPodsSystemControls else { return false }
         return disclosesExtraGroups(
             hasListeningMode: row.listeningMode?.isControllable == true
-                || row.listeningModeIsBeingDiscovered
-                || row.expectsAirPodsListeningControl,
+                || row.listeningModeIsBeingDiscovered,
             spatial: row.airPodsSpatialSupported,
             conversation: row.airPodsConversationSupported
         )
@@ -192,8 +193,7 @@ struct OutputDeviceRow: View {
             }
             .padding(.leading, contentLeading)
             .padding(.top, 2)
-        } else if state.listeningModeIsBeingDiscovered
-            || state.expectsAirPodsListeningControl,
+        } else if state.listeningModeIsBeingDiscovered,
             showsExtraToggle {
             listeningModePlaceholder
         }
