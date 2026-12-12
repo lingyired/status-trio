@@ -210,6 +210,62 @@ final class LocalizationParityTests: XCTestCase {
         }
     }
 
+    /// The 2026-12-12 zh-Hant review pinned Taiwan terminology: UI chrome is
+    /// 「圖示」 not 「圖像」, previews are 「預覽」 not 「預試」, the Dock keeps its
+    /// English name, and macOS power modes are 「低耗電／高耗電模式」 while the
+    /// battery option itself stays 「高電量」. Keep the reviewed vocabulary
+    /// from drifting back.
+    func testTraditionalChineseUsesTheReviewedTerminology() throws {
+        let values = Dictionary(
+            uniqueKeysWithValues: try entries(for: .traditionalChinese).map { ($0.key, $0.value) }
+        )
+
+        let expected = [
+            "menu.openMenuBarSettings": "開啟選單列設定",
+            "settings.launchAtLogin": "登入時啟動",
+            "settings.bluetooth.iconChoice": "藍牙音訊圖示",
+            "icon.designer.title": "圖示設計工具",
+            "icon.designer.guide": "圖示指南",
+            "icon.designer.source.pinnedBluetooth": "固定藍牙圖示",
+            "network.action.shareInternet": "網際網路共享…",
+            "hardware.detail.wired": "固定記憶體",
+            "settings.tab.dock": "Dock",
+            "settings.appIconPlacement.dockOnly": "僅顯示於 Dock",
+            "menubar.editor.center": "置中",
+            "menubar.editor.fontSize": "字型大小",
+            "menubar.editor.fontFamily": "字型",
+            "menubar.editor.useRowFont": "使用列字型",
+            "menubar.editor.layout": "版面配置",
+            "settings.hardwareRing.layout": "版面配置",
+            "settings.localPlugins.title": "本機 JSON 外掛",
+            "settings.about.social.title": "追蹤作者，歡迎按讚與留言",
+            "settings.about.donate.title": "贊助作者",
+            "settings.tab.collection": "資料採集頻率",
+            "collection.group.presets": "採集模式",
+            "settings.battery.group.powerModes": "電力模式",
+            "battery.powerMode.title": "電力模式",
+            "battery.powerMode.low": "低耗電",
+            "battery.powerMode.high": "高電量",
+            "quickActions.action.lowPowerMode": "低耗電模式",
+            "quickActions.action.highPowerMode": "高耗電模式",
+            "wifi.connected": "已連線",
+            "wifi.notConnected": "未連線",
+            "bluetooth.connected": "已連線",
+            "bluetooth.notConnected": "未連線",
+            "menubar.metric.diskRead": "磁碟讀取",
+            "menubar.metric.diskWrite": "磁碟寫入",
+            "menubar.metric.diskTotal": "磁碟總速率"
+        ]
+        for (key, value) in expected {
+            XCTAssertEqual(values[key], value, "zh-Hant \(key) must keep the reviewed wording")
+        }
+
+        for banned in ["預試", "程式塢", "低電量模式", "高電量模式"] {
+            let offenders = values.filter { $0.value.contains(banned) }.keys.sorted()
+            XCTAssertTrue(offenders.isEmpty, "zh-Hant must not contain \(banned): \(offenders)")
+        }
+    }
+
     func testTelemetryConsentControlAndPrivacyLinkUseTheirOwnCopy() throws {
         let expected: [String: (toggle: String, privacy: String)] = [
             "ar": ("مشاركة بيانات الاستخدام المجهولة", "التفاصيل"),
