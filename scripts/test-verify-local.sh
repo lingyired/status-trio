@@ -30,6 +30,11 @@ make_fixture() {
 set -euo pipefail
 printf 'forbidden\n' >> "${VERIFY_TRACE:?}"
 SH
+    cat > "$fixture/scripts/check-agent-context.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'agent-context\n' >> "${VERIFY_TRACE:?}"
+SH
     cat > "$fixture/scripts/test-macos13-deployment-contract.sh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail

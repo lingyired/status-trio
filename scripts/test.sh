@@ -19,6 +19,12 @@ fi
 # ForbiddenPatternGuardTests is filtered out.
 bash "$SCRIPT_DIR/check-forbidden-patterns.sh"
 
+# Enforce the mechanically checkable agent-context rules: weak let,
+# isolated deinit, skill identity, and rule reference integrity. Unconditional
+# for the same reason as the forbidden-pattern guard: a filtered run must not
+# be able to skip them.
+bash "$SCRIPT_DIR/check-agent-context.sh"
+
 # Opt-in process-level parallelism for XCTest. Swift Testing is already
 # parallel. The default stays serial so delivery evidence is unchanged; set
 # STATUS_TRIO_TEST_PARALLEL=1 for a faster local run once the tree is warm.
