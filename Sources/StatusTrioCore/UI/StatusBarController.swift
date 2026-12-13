@@ -288,6 +288,7 @@ final class StatusBarController: NSObject {
     private static let asleepRenderInterval: TimeInterval = 60
     private var displayAsleepCancellable: AnyCancellable?
     private var systemWakeCancellable: AnyCancellable?
+    private var displayWakeCancellable: AnyCancellable?
     private var statusItemRepairTask: Task<Void, Never>?
     private var popoverDismissMonitor: Any?
     private var volumeScrollMonitor: Any?
@@ -469,6 +470,16 @@ final class StatusBarController: NSObject {
                 }
             }
         systemWakeCancellable = store.$systemWakeGeneration
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.scheduleStatusItemRepairAfterWake()
+            }
+        // The system wake can clear `isDisplayAsleep` while an external display
+        // is still dark, so the display flag may not change again when that
+        // screen finally wakes. The generation does, and re-arms the final
+        // repair check instead of leaving the only check at a moment when the
+        // screen topology was not ready yet.
+        displayWakeCancellable = store.$displayWakeGeneration
             .dropFirst()
             .sink { [weak self] _ in
                 self?.scheduleStatusItemRepairAfterWake()
@@ -812,7 +823,10 @@ final class StatusBarController: NSObject {
     @objc private func handleClick(_ sender: NSStatusBarButton) {
         switch Self.resolvedClickKind(event: NSApp.currentEvent) {
         case .left:
-            togglePopover()
+            // Anchor this click to the button that was actually pressed and to
+            // the click's own location, not to an older status-item geometry
+            // that a display handoff may have left behind.
+            togglePopover(anchorButton: sender, pointerLocation: NSEvent.mouseLocation)
         case .right:
             popover.performClose(nil)
             performRightClickAction()
@@ -1528,7 +1542,11 @@ final class StatusBarController: NSObject {
         }
     }
 
-    func togglePopover() {
+    /// `anchorButton`/`pointerLocation` come from the click that opened the
+    /// panel. Other entry points (instance "follow main icon", hover) keep the
+    /// default main-item anchor.
+    func togglePopover(anchorButton: NSStatusBarButton? = nil,
+                       pointerLocation: NSPoint? = nil) {
         // Issue #224 follow-up 2: if this same click's mouse-down already closed
         // the panel (the outside-click monitor, or a focus-loss close while the
         // button was held), the click intended to close — never reopen on the
@@ -1552,8 +1570,17 @@ final class StatusBarController: NSObject {
             // activation here lets the next status-item press deactivate and
             // close it before mouse-up, which would reopen it (#224).
             // During a display handoff AppKit can briefly report an obsolete
-            // menu-bar frame. Use the same validated anchor as the shortcut.
-            presentPopoverAtMenuBarOrFallback(activatesApplication: false)
+            // menu-bar frame. Prefer this click's own button and coordinates;
+            // fall back to the clicked screen only when that anchor is unusable
+            // or belongs to another screen. The temporarily expanded menu bar
+            // of a fullscreen space is still a valid anchor.
+            presentPopoverAtMenuBarOrFallback(
+                pointerLocation: pointerLocation ?? NSEvent.mouseLocation,
+                activatesApplication: false,
+                preferredButton: anchorButton,
+                allowsTemporaryMenuBar: anchorButton != nil,
+                requiresMenuBarOnPointerScreen: anchorButton != nil
+            )
         }
     }
 
@@ -1722,9 +1749,14 @@ final class StatusBarController: NSObject {
         pointerLocation: NSPoint = NSEvent.mouseLocation,
         activatesApplication: Bool = true,
         makesKeyWindow: Bool = true,
-        prefersMenuBarAnchor: Bool = true
+        prefersMenuBarAnchor: Bool = true,
+        preferredButton: NSStatusBarButton? = nil,
+        allowsTemporaryMenuBar: Bool = false,
+        requiresMenuBarOnPointerScreen: Bool = false
     ) {
-        let menuBarAnchor = prefersMenuBarAnchor ? visibleMenuBarAnchor() : nil
+        let menuBarAnchor = prefersMenuBarAnchor
+            ? visibleMenuBarAnchor(preferredButton: preferredButton)
+            : nil
         let screens = NSScreen.screens.map {
             StatusPanelShortcutScreen(
                 frame: $0.frame,
@@ -1735,7 +1767,9 @@ final class StatusBarController: NSObject {
             menuBarRect: menuBarAnchor?.screenRect,
             isMenuBarVisible: menuBarAnchor != nil,
             pointerLocation: pointerLocation,
-            screens: screens
+            screens: screens,
+            allowsTemporaryMenuBar: allowsTemporaryMenuBar,
+            requiresMenuBarOnPointerScreen: requiresMenuBarOnPointerScreen
         )
 
         if case .menuBar = anchor, let menuBarAnchor {
@@ -1759,12 +1793,14 @@ final class StatusBarController: NSObject {
         )
     }
 
-    private func visibleMenuBarAnchor() -> (
+    private func visibleMenuBarAnchor(
+        preferredButton: NSStatusBarButton? = nil
+    ) -> (
         button: NSStatusBarButton,
         screenRect: NSRect
     )? {
         guard isStatusItemVisible,
-              let button = statusItem.button,
+              let button = preferredButton ?? statusItem.button,
               let window = button.window else {
             return nil
         }

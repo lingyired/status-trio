@@ -2650,6 +2650,32 @@ final class SystemStatusStoreTests: XCTestCase {
                        "the recovery must not depend on a system-wake notification")
     }
 
+    /// The screen-wake generation must advance even when an earlier system wake
+    /// already cleared `isDisplayAsleep`: a late external display still needs
+    /// its final post-wake check.
+    func testScreenWakeBumpsItsGenerationAfterTheSystemWakeClearedTheFlag() async {
+        let center = NotificationCenter()
+        let store = makeStore(
+            battery: FakeBatteryMonitor(),
+            wifi: FakeWiFiMonitor(),
+            volume: FakeVolumeMonitor(),
+            wakeNotificationCenter: center
+        )
+        store.start()
+        defer { store.stop() }
+
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        await waitUntil { store.systemWakeGeneration == 1 && !store.isDisplayAsleep }
+
+        center.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        await waitUntil { store.displayWakeGeneration == 1 }
+        XCTAssertEqual(
+            store.displayWakeGeneration,
+            1,
+            "a late screen wake must still be observable after the flag was cleared"
+        )
+    }
+
     /// #438 regression: subscribe to the same hardware snapshot the menu-bar
     /// network-speed instance renders from, and prove a new reading arrives
     /// after a wake whose `willSleep` was missed. Asserting `isAsleep` alone

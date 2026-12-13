@@ -27,16 +27,33 @@ enum StatusPanelShortcutPresentationPolicy {
         return isPopoverShown ? .close : .open
     }
 
+    /// - Parameters:
+    ///   - allowsTemporaryMenuBar: accept a status-item rect even when the
+    ///     screen reserves no menu-bar height. In a fullscreen space, or with
+    ///     the menu bar set to hide automatically, the bar is only temporarily
+    ///     expanded for this click, but the item geometry is still real.
+    ///   - requiresMenuBarOnPointerScreen: reject an otherwise valid item rect
+    ///     that belongs to a different screen than the click. Used by the
+    ///     status-item click, where the click location is the trustworthy
+    ///     screen; the keyboard shortcut keeps preferring the item anchor.
     static func anchor(
         menuBarRect: NSRect?,
         isMenuBarVisible: Bool,
         pointerLocation: NSPoint,
         screens: [StatusPanelShortcutScreen],
+        allowsTemporaryMenuBar: Bool = false,
+        requiresMenuBarOnPointerScreen: Bool = false,
         fallbackInset: CGFloat = 1
     ) -> StatusPanelShortcutAnchor {
         if isMenuBarVisible,
            let menuBarRect,
-           isUsableMenuBarRect(menuBarRect, screens: screens) {
+           isUsableMenuBarRect(
+               menuBarRect,
+               screens: screens,
+               allowsTemporaryMenuBar: allowsTemporaryMenuBar
+           ),
+           !requiresMenuBarOnPointerScreen
+            || isOnPointerScreen(menuBarRect, pointerLocation: pointerLocation, screens: screens) {
             return .menuBar
         }
 
@@ -73,7 +90,8 @@ enum StatusPanelShortcutPresentationPolicy {
     /// context menu guard (#302), which must reject the same transient geometry.
     static func isUsableMenuBarRect(
         _ rect: NSRect,
-        screens: [StatusPanelShortcutScreen]
+        screens: [StatusPanelShortcutScreen],
+        allowsTemporaryMenuBar: Bool = false
     ) -> Bool {
         guard rect.width > 0,
               rect.height > 0,
@@ -90,13 +108,34 @@ enum StatusPanelShortcutPresentationPolicy {
         // A status item is small. Reject a stale bottom-left frame and the
         // whole menu-bar window that AppKit briefly reports during lifecycle
         // churn; both produce a plausible but wrong keyboard anchor.
+        //
+        // A zero menu-bar height is normal in a fullscreen space or with an
+        // automatically hidden menu bar: the bar is only expanded for the
+        // click. Keep the same top-edge and size checks with a fixed tolerance
+        // in that case instead of rejecting the real item.
         let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
-        guard menuBarHeight > 0,
+        guard menuBarHeight > 0 || allowsTemporaryMenuBar,
               rect.width <= screen.frame.width / 2,
               rect.height <= max(menuBarHeight * 1.5, 32),
               abs(rect.maxY - screen.frame.maxY) <= max(menuBarHeight, 8) else {
             return false
         }
         return true
+    }
+
+    /// Whether the menu-bar rect and the pointer land on the same screen. An
+    /// unknown pointer screen cannot disprove the anchor, so it keeps it.
+    private static func isOnPointerScreen(
+        _ rect: NSRect,
+        pointerLocation: NSPoint,
+        screens: [StatusPanelShortcutScreen]
+    ) -> Bool {
+        guard let pointerScreen = screens.first(where: { $0.frame.contains(pointerLocation) }) else {
+            return true
+        }
+        guard let rectScreen = screens.first(where: { $0.frame.intersects(rect) }) else {
+            return false
+        }
+        return rectScreen.frame.equalTo(pointerScreen.frame)
     }
 }

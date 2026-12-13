@@ -347,6 +347,10 @@ final class SystemStatusStore: ObservableObject {
     /// that macOS can leave stale across a full sleep, independent of the
     /// display-sleep flag.
     @Published private(set) var systemWakeGeneration: UInt64 = 0
+    /// Bumped on every real screen wake, even when `isDisplayAsleep` was
+    /// already cleared by an earlier system wake. A late external display must
+    /// still get its post-wake check.
+    @Published private(set) var displayWakeGeneration: UInt64 = 0
     private var isSettingsVisible = false
     private var isBrightnessSettingsVisible = false
     private var isBluetoothMonitoringSuspendedForPower = false
@@ -582,6 +586,11 @@ final class SystemStatusStore: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                // A real screen wake, even when the display-sleep flag was
+                // already cleared by an earlier system wake. UI owners use this
+                // to redo the final post-wake check once the screen topology is
+                // actually ready.
+                self.displayWakeGeneration &+= 1
                 self.isDisplayAsleep = false
                 self.isApplicationEnergyDisplayAsleep = false
                 // A display wake also proves that the system is awake, even
