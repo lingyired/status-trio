@@ -1858,7 +1858,7 @@
 "settings.quickActions.height.standard" = "Standard";
 "settings.quickActions.height.loose" = "Großzügig";
 "settings.quickActions.appearance.keepsAutomatic" = "„Automatisch“ beim Umschalten des Dunkelmodus behalten";
-"settings.quickActions.appearance.keepsAutomatic.description" = "Ist das Erscheinungsbild auf „Automatisch“ gesetzt, schaltet die Dunkelmodus-Aktion nur das aktuelle Erscheinungsbild vorübergehend um und lässt „Automatisch“ aktiv – wie die Kontrollzentrale. Ausgeschaltet wird stattdessen Hell oder Dunkel festgelegt.";
+"settings.quickActions.appearance.keepsAutomatic.description" = "Bei automatischem Erscheinungsbild schaltet ein Klick auf die Dunkelmodus-Kachel das aktuelle Erscheinungsbild nur vorübergehend um: „Automatisch“ bleibt aktiv und folgt weiter dem Zeitplan. Ausgeschaltet wird stattdessen Hell oder Dunkel festgelegt.";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "Hauptsymbol";

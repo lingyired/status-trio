@@ -1858,7 +1858,7 @@
 "settings.quickActions.height.standard" = "標準";
 "settings.quickActions.height.loose" = "ゆったり";
 "settings.quickActions.appearance.keepsAutomatic" = "ダークモード切り替え時に「自動」を維持";
-"settings.quickActions.appearance.keepsAutomatic.description" = "システムの外観が「自動」のとき、ダークモードのクイックアクションは現在のテーマを一時的に切り替えるだけで、「自動」はオンのままにします（コントロールセンターと同じ）。オフにすると、ライトまたはダークに固定します。";
+"settings.quickActions.appearance.keepsAutomatic.description" = "「自動」の外観では、ダークモードのタイルをクリックすると現在のテーマだけを一時的に切り替えます。「自動」はオンのままスケジュールに従って切り替わります。オフにすると、ライトまたはダークに固定します。";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "メインアイコン";

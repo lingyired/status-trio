@@ -1858,7 +1858,7 @@
 "settings.quickActions.height.standard" = "標準";
 "settings.quickActions.height.loose" = "寬鬆";
 "settings.quickActions.appearance.keepsAutomatic" = "切換深色模式時保留「自動」";
-"settings.quickActions.appearance.keepsAutomatic.description" = "系統外觀為「自動」時，深色模式快捷開關只會暫時切換目前的深淺色，不會關閉「自動」，與 macOS 控制中心一致。關閉後，切換會把外觀固定為淺色或深色。";
+"settings.quickActions.appearance.keepsAutomatic.description" = "「自動」外觀下，點擊深色模式開關為暫時切換：只改變目前深淺色，不會關閉「自動」，之後仍由系統的自動排程切換。關閉此項後，點擊會把外觀固定為淺色或深色。";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "主圖示";

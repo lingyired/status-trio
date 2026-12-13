@@ -4579,7 +4579,7 @@
       },
       "category" : "battery",
       "defaultValue" : true,
-      "description" : "系统外观为「自动」时，深色模式快捷开关只临时切换当前深浅色，不关闭「自动」，与 macOS 控制中心一致；下一次日出/日落时系统按计划恢复。关闭后，切换会把外观固定为浅色或深色。",
+      "description" : "「自动」外观下，点击深色模式开关为临时切换：只改变当前深浅色，不关闭「自动」，之后仍由系统的自动计划切换。关闭此项后，点击会把外观固定为浅色或深色。",
       "id" : "quickActions.appearanceKeepsAutomatic",
       "provider" : "core",
       "storageKey" : "appearanceToggleKeepsAutomatic",

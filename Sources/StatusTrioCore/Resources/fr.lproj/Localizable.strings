@@ -1858,7 +1858,7 @@
 "settings.quickActions.height.standard" = "Standard";
 "settings.quickActions.height.loose" = "Spacieux";
 "settings.quickActions.appearance.keepsAutomatic" = "Conserver « Automatique » lors du passage au mode sombre";
-"settings.quickActions.appearance.keepsAutomatic.description" = "Lorsque l’apparence du système est sur « Automatique », l’action rapide Mode sombre ne fait que basculer temporairement le thème actuel et laisse « Automatique » actif, comme le Centre de contrôle. Désactivez cette option pour fixer Clair ou Sombre.";
+"settings.quickActions.appearance.keepsAutomatic.description" = "Lorsque l’apparence est sur « Automatique », un clic sur la tuile Mode sombre ne change le thème actuel que temporairement : « Automatique » reste actif et continue de suivre sa programmation. Désactivez cette option pour fixer Clair ou Sombre.";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "Icône principale";
