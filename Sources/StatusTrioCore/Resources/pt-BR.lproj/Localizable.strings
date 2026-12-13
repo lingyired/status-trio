@@ -1857,6 +1857,8 @@
 "settings.quickActions.height.compact" = "Compacto";
 "settings.quickActions.height.standard" = "Padrão";
 "settings.quickActions.height.loose" = "Amplo";
+"settings.quickActions.appearance.keepsAutomatic" = "Manter “Automático” ao alternar o Modo Escuro";
+"settings.quickActions.appearance.keepsAutomatic.description" = "Quando a aparência do sistema está em “Automático”, a ação rápida Modo Escuro apenas alterna o tema atual temporariamente e mantém “Automático”, como na Central de Controle. Desative para fixar Claro ou Escuro.";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "Ícone principal";

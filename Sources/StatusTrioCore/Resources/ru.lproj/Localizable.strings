@@ -1857,6 +1857,8 @@
 "settings.quickActions.height.compact" = "Компактная";
 "settings.quickActions.height.standard" = "Стандартная";
 "settings.quickActions.height.loose" = "Просторная";
+"settings.quickActions.appearance.keepsAutomatic" = "Сохранять «Автоматически» при переключении тёмного режима";
+"settings.quickActions.appearance.keepsAutomatic.description" = "Если оформление системы — «Автоматически», быстрый переключатель «Тёмный режим» только временно меняет текущую тему и оставляет «Автоматически» включённым, как в Пункте управления. Отключите, чтобы зафиксировать светлое или тёмное оформление.";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "Основной значок";

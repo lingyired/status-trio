@@ -37,6 +37,10 @@ protocol SystemAppearanceAccessing: AnyObject {
     func read() -> SystemAppearanceSnapshot?
     /// Forces light/dark (turns automatic switching off) and reports success.
     func setDark(_ dark: Bool) -> Bool
+    /// Sets the rendered theme without touching automatic switching, and
+    /// reports success. The automatic policy replaces it at its next scheduled
+    /// transition, which is what makes the change temporary.
+    func setTheme(_ dark: Bool) -> Bool
     /// Enables/disables automatic switching and reports success.
     func setAutomatic(_ automatic: Bool) -> Bool
 }
@@ -100,6 +104,18 @@ final class SkyLightAppearanceAccess: SystemAppearanceAccessing {
         setAutomaticFunction(false)
         setDarkFunction(dark)
         let applied = read() == SystemAppearanceSnapshot(isDark: dark, isAutomatic: false)
+        Self.reannounceThemeChange()
+        return applied
+    }
+
+    /// The setter alone leaves the automatic policy untouched (verified on
+    /// macOS 27): the WindowServer only re-applies the schedule at its next
+    /// sunrise/sunset transition, so this is a temporary override, exactly what
+    /// Control Center's Dark Mode button does.
+    func setTheme(_ dark: Bool) -> Bool {
+        guard isAvailable, let setDarkFunction else { return false }
+        setDarkFunction(dark)
+        let applied = read()?.isDark == dark
         Self.reannounceThemeChange()
         return applied
     }
@@ -168,9 +184,18 @@ final class SystemAppearanceController: ObservableObject {
     /// Left click: switch to the opposite explicit theme. From Automatic this
     /// pins the currently rendered theme's opposite, which is what a light/dark
     /// toggle is expected to do.
-    func toggle() {
+    ///
+    /// With `keepingAutomatic` and an automatic policy in effect (#439), only
+    /// the rendered theme flips: the system keeps switching automatically and
+    /// replaces the override at its next scheduled transition, matching the
+    /// Dark Mode button in Control Center.
+    func toggle(keepingAutomatic: Bool = false) {
         guard access.isAvailable, !isApplying else { return }
-        setMode(isDark ? .light : .dark)
+        if keepingAutomatic, isAutomatic {
+            setTemporaryTheme(dark: !isDark)
+        } else {
+            setMode(isDark ? .light : .dark)
+        }
     }
 
     func setMode(_ mode: SystemAppearanceMode) {
@@ -203,6 +228,32 @@ final class SystemAppearanceController: ObservableObject {
             self.pendingConfirmation = nil
             self.snapshot = self.access.read()
             if self.snapshot?.mode != mode {
+                self.lastError = "The system appearance did not change."
+            }
+            self.isApplying = false
+        }
+        pendingConfirmation = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150), execute: work)
+    }
+
+    /// Flips only the rendered theme. The snapshot's policy stays automatic, so
+    /// `mode` keeps reading Automatic while the drawn theme is overridden.
+    private func setTemporaryTheme(dark: Bool) {
+        pendingConfirmation?.cancel()
+        pendingConfirmation = nil
+        isApplying = true
+        lastError = nil
+        let applied = access.setTheme(dark)
+        snapshot = access.read()
+        guard !applied || snapshot?.isDark != dark else {
+            isApplying = false
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pendingConfirmation = nil
+            self.snapshot = self.access.read()
+            if self.snapshot?.isDark != dark {
                 self.lastError = "The system appearance did not change."
             }
             self.isApplying = false

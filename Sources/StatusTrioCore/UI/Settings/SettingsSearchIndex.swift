@@ -175,6 +175,7 @@ enum SettingsSearchIndex {
         .init(.keepAwake, .settingsKeepAwakeTurnOffBuiltinDisplay, reveal: "keepAwake.group.lid"),
         .init(.keepAwake, .settingsQuickActionsColumns, reveal: "keepAwake.group.panel"),
         .init(.keepAwake, .settingsQuickActionsHeight, reveal: "keepAwake.group.panel"),
+        .init(.keepAwake, .settingsQuickActionsAppearanceKeepsAutomatic, reveal: "keepAwake.group.panel"),
         .init(.keepAwake, .settingsPopupOrderQuickActions, reveal: "keepAwake.group.panel", isGroup: true),
         .init(.keepAwake, .settingsQuickActionsList, reveal: "keepAwake.group.actions", isGroup: true),
         .init(.keepAwake, .quickActionsLidSleep, reveal: "keepAwake.group.lid", isGroup: true),

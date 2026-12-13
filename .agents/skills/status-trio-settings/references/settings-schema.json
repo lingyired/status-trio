@@ -4578,6 +4578,27 @@
         "uiAccessible" : true
       },
       "category" : "battery",
+      "defaultValue" : true,
+      "description" : "系统外观为「自动」时，深色模式快捷开关只临时切换当前深浅色，不关闭「自动」，与 macOS 控制中心一致；下一次日出/日落时系统按计划恢复。关闭后，切换会把外观固定为浅色或深色。",
+      "id" : "quickActions.appearanceKeepsAutomatic",
+      "provider" : "core",
+      "storageKey" : "appearanceToggleKeepsAutomatic",
+      "title" : "切换深色模式时保留「自动」外观",
+      "type" : "boolean",
+      "uiPath" : "设置 › 快捷操作 › 面板"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
       "defaultValue" : "four",
       "description" : "状态面板快捷操作网格每行显示的方块数量，可选 2 到 5 个。只决定方块宽度，高度由 quickActions.tileHeight 单独决定。",
       "id" : "quickActions.columns",

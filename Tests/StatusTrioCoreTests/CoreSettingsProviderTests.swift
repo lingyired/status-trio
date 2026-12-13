@@ -107,6 +107,16 @@ struct CoreSettingsProviderTests {
         #expect(provider.value(for: "quickActions.columns") == .string("five"))
     }
 
+    @Test("Keeping Automatic when toggling dark mode round-trips through the provider")
+    func appearanceKeepsAutomaticRoundTrip() {
+        let (store, _) = makeStore()
+        let provider = CoreSettingsProvider(store: store)
+        #expect(provider.value(for: "quickActions.appearanceKeepsAutomatic") == .bool(true))
+        provider.setValue(.bool(false), for: "quickActions.appearanceKeepsAutomatic")
+        #expect(store.appearanceToggleKeepsAutomatic == false)
+        #expect(provider.value(for: "quickActions.appearanceKeepsAutomatic") == .bool(false))
+    }
+
     @Test("Every core descriptor is handled by CoreSettingsProvider")
     func allCoreDescriptorsHandled() {
         let registry = SettingsSemanticCatalog.makeRegistry()

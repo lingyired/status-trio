@@ -266,6 +266,7 @@ enum SettingsPreferenceCatalog {
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
             enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .standard),
+            boolean("appearanceToggleKeepsAutomatic", \.appearanceToggleKeepsAutomatic, default: true),
             boolean("showsPanelDetailsAlongside", \.showsPanelDetailsAlongside, default: false),
             boolean("showsPanelOnHover", \.showsPanelOnHover, default: false),
             enumeration("panelOpenAnimation", \.panelOpenAnimation, default: .fade,

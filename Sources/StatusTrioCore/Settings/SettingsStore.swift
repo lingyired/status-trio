@@ -156,6 +156,10 @@ final class SettingsStore: ObservableObject {
     /// corrupted default keeps the established grid.
     static let quickActionColumnsDefaultsKey = "quickActionColumns"
     static let quickActionTileHeightDefaultsKey = "quickActionTileHeight"
+    /// Whether the dark-mode quick action keeps the system's Automatic
+    /// appearance policy and only overrides the rendered theme temporarily
+    /// (#439), like Control Center.
+    static let appearanceToggleKeepsAutomaticDefaultsKey = "appearanceToggleKeepsAutomatic"
     /// Records which quick-action migration ran. Version 2 introduces the full
     /// ordered list; a stored list is authoritative whatever the value is.
     static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
@@ -842,6 +846,17 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 quickActionTileHeight.rawValue,
                 forKey: Self.quickActionTileHeightDefaultsKey
+            )
+        }
+    }
+    /// When on, the dark-mode quick action keeps the system's Automatic
+    /// appearance policy and only overrides the rendered theme temporarily
+    /// (#439). Off pins light/dark and turns Automatic off.
+    @Published var appearanceToggleKeepsAutomatic: Bool = true {
+        didSet {
+            defaults.set(
+                appearanceToggleKeepsAutomatic,
+                forKey: Self.appearanceToggleKeepsAutomaticDefaultsKey
             )
         }
     }
@@ -4251,6 +4266,9 @@ final class SettingsStore: ObservableObject {
         self.quickActionTileHeight = storedQuickActionTileHeight
             .flatMap(QuickActionTileHeight.init(rawValue:))
             ?? .standard
+        self.appearanceToggleKeepsAutomatic = defaults.object(
+            forKey: Self.appearanceToggleKeepsAutomaticDefaultsKey
+        ) as? Bool ?? true
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),

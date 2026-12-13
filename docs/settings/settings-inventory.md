@@ -70,6 +70,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 
 | Property | Type | Default | Storage key | Line | State | UI |
 |---|---|---|---|---|---|---|
+| `appearanceToggleKeepsAutomatic` | `Bool` | `true` | `appearanceToggleKeepsAutomatic` | SettingsStore.swift:855 | `publicPreference`（深色模式快捷开关在系统「自动」外观下只临时切换，进入导出/导入） | ✅ |
 | `enabledPopupSections` | `Set<PopupSection>` | `init` | `enabledPopupSections` | SettingsStore.swift:1934 | `publicPreference` | ✅ |
 | `keepsPanelOpenWhenOpeningSettings` | `Bool` | `init` | `keepsStatusPanelOpenWhenOpeningSettings` | SettingsStore.swift:2039 | `publicPreference` | ✅ |
 | `menuBarRightClickAction` | `MenuBarRightClickAction` | `init` | `menuBarRightClickAction.v1` | SettingsStore.swift:506 | `publicPreference` | ✅ |

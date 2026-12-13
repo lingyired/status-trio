@@ -95,6 +95,16 @@ struct QuickActionsSectionView: View {
                 .settingsMenuPickerWidth()
                 .accessibilityIdentifier("quickActions.tileHeight")
             }
+
+            SettingsDivider()
+
+            SettingsToggleRow(
+                symbol: "circle.lefthalf.filled",
+                tint: .indigo,
+                title: localization.string(.settingsQuickActionsAppearanceKeepsAutomatic),
+                subtitle: localization.string(.settingsQuickActionsAppearanceKeepsAutomaticDescription),
+                isOn: $store.appearanceToggleKeepsAutomatic
+            )
         }
     }
 

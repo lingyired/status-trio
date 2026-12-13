@@ -46,6 +46,27 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
+    func testAppearanceToggleKeepsAutomaticRoundTrips() {
+        withStore { source, defaults in
+            // Keeping Automatic is the shipped default (#439).
+            XCTAssertTrue(source.appearanceToggleKeepsAutomatic)
+            XCTAssertEqual(
+                SettingsPreferenceCatalog.snapshot(source)["appearanceToggleKeepsAutomatic"],
+                .bool(true)
+            )
+            source.appearanceToggleKeepsAutomatic = false
+            XCTAssertEqual(
+                defaults.object(forKey: "appearanceToggleKeepsAutomatic") as? Bool,
+                false
+            )
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertFalse(target.appearanceToggleKeepsAutomatic)
+            }
+        }
+    }
+
     func testSnapshotUsesAnExplicitPortableAllowlist() {
         withStore { store, defaults in
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
@@ -55,7 +76,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
                 "popupPanelScrollWheelAdjustsSliders",
-                "quickActionColumns", "quickActionTileHeight",
+                "quickActionColumns", "quickActionTileHeight", "appearanceToggleKeepsAutomatic",
                 "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",

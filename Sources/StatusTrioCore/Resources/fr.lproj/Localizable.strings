@@ -1857,6 +1857,8 @@
 "settings.quickActions.height.compact" = "Compact";
 "settings.quickActions.height.standard" = "Standard";
 "settings.quickActions.height.loose" = "Spacieux";
+"settings.quickActions.appearance.keepsAutomatic" = "Conserver « Automatique » lors du passage au mode sombre";
+"settings.quickActions.appearance.keepsAutomatic.description" = "Lorsque l’apparence du système est sur « Automatique », l’action rapide Mode sombre ne fait que basculer temporairement le thème actuel et laisse « Automatique » actif, comme le Centre de contrôle. Désactivez cette option pour fixer Clair ou Sombre.";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "Icône principale";

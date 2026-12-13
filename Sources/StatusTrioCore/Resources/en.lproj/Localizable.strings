@@ -1856,6 +1856,8 @@
 "settings.quickActions.height.compact" = "Compact";
 "settings.quickActions.height.standard" = "Standard";
 "settings.quickActions.height.loose" = "Loose";
+"settings.quickActions.appearance.keepsAutomatic" = "Keep Automatic when switching Dark Mode";
+"settings.quickActions.appearance.keepsAutomatic.description" = "When the system appearance is Automatic, the Dark Mode quick action only switches the current theme temporarily and leaves Automatic on, like Control Center. Turn this off to pin Light or Dark instead.";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "Main Icon";

@@ -639,6 +639,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsQuickActionsHeightCompact = "settings.quickActions.height.compact"
     case settingsQuickActionsHeightStandard = "settings.quickActions.height.standard"
     case settingsQuickActionsHeightLoose = "settings.quickActions.height.loose"
+    case settingsQuickActionsAppearanceKeepsAutomatic = "settings.quickActions.appearance.keepsAutomatic"
+    case settingsQuickActionsAppearanceKeepsAutomaticDescription = "settings.quickActions.appearance.keepsAutomatic.description"
     case settingsQuickActionsList = "settings.quickActions.list"
     case settingsQuickActionsListHint = "settings.quickActions.listHint"
     case settingsPanelBackgroundTitle = "settings.panel.background.title"

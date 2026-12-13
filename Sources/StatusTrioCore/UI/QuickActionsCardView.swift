@@ -28,6 +28,9 @@ struct QuickActionsCardView: View {
     /// The shared tile height (`SettingsStore.quickActionTileHeight`), the same
     /// at every column count.
     var tileHeight: QuickActionTileHeight = .standard
+    /// Keep the system's Automatic appearance policy when the dark-mode tile is
+    /// toggled (#439). Off pins an explicit light/dark choice.
+    var appearanceToggleKeepsAutomatic: Bool = true
     /// Settings → Battery power-mode authorization and helper readiness, used
     /// to present (not hide) an action that cannot act right now.
     let controlsLowPowerMode: Bool
@@ -148,7 +151,7 @@ struct QuickActionsCardView: View {
         case .highPowerMode:
             toggleHighPower()
         case .appearanceMode:
-            appearance.toggle()
+            appearance.toggle(keepingAutomatic: appearanceToggleKeepsAutomatic)
         case .nightShift:
             nightShift.toggle()
         case .lockScreen:

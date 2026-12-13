@@ -1857,6 +1857,8 @@
 "settings.quickActions.height.compact" = "مدمج";
 "settings.quickActions.height.standard" = "قياسي";
 "settings.quickActions.height.loose" = "واسع";
+"settings.quickActions.appearance.keepsAutomatic" = "الاحتفاظ بـ«تلقائي» عند تبديل الوضع الداكن";
+"settings.quickActions.appearance.keepsAutomatic.description" = "عندما يكون مظهر النظام على «تلقائي»، يبدّل إجراء الوضع الداكن السريع المظهر الحالي مؤقتًا فقط ويُبقي «تلقائي» مفعّلًا، مثل مركز التحكم. أوقف هذا الخيار لتثبيت المظهر الفاتح أو الداكن.";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "الأيقونة الرئيسية";

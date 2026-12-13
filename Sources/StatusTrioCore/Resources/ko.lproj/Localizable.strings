@@ -1857,6 +1857,8 @@
 "settings.quickActions.height.compact" = "컴팩트";
 "settings.quickActions.height.standard" = "표준";
 "settings.quickActions.height.loose" = "넉넉함";
+"settings.quickActions.appearance.keepsAutomatic" = "다크 모드 전환 시 ‘자동’ 유지";
+"settings.quickActions.appearance.keepsAutomatic.description" = "시스템 외관이 ‘자동’일 때 다크 모드 빠른 동작은 현재 테마만 임시로 전환하고 ‘자동’은 그대로 유지합니다(제어 센터와 동일). 끄면 라이트 또는 다크로 고정합니다.";
 
 // App Icon instances page
 "settings.appIcon.mainIcon" = "메인 아이콘";

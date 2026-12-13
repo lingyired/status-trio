@@ -1001,6 +1001,12 @@ final class QuickActionsAppearanceAccess: SystemAppearanceAccessing {
         return true
     }
 
+    func setTheme(_ dark: Bool) -> Bool {
+        guard isAvailable else { return false }
+        snapshot = SystemAppearanceSnapshot(isDark: dark, isAutomatic: snapshot.isAutomatic)
+        return true
+    }
+
     func setAutomatic(_ automatic: Bool) -> Bool {
         guard isAvailable else { return false }
         snapshot = SystemAppearanceSnapshot(isDark: snapshot.isDark, isAutomatic: automatic)

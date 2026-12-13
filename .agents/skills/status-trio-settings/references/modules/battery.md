@@ -46,6 +46,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `keepAwake.displayControl` | 显示“保持屏幕常亮”快捷操作 | `boolean` | — | — |
 | `keepAwake.lidControl` | 显示“盒盖不睡眠”快捷操作 | `boolean` | — | — |
 | `keepAwake.turnOffBuiltinDisplayOnLidClose` | 合盖时关闭内建显示器 | `boolean` | — | turnsOffBuiltinDisplayOnLidClose |
+| `quickActions.appearanceKeepsAutomatic` | 切换深色模式时保留「自动」外观 | `boolean` | true | appearanceToggleKeepsAutomatic |
 | `quickActions.columns` | 每行快捷操作数量 | `enumeration` | `four` | quickActionColumns |
 | `quickActions.enabledIDs` | 显示的快捷操作 | `orderedList` | — | quickActionIDs |
 | `quickActions.order` | 快捷操作列表顺序 | `orderedList` | — | quickActionOrder |
