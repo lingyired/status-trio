@@ -48,21 +48,21 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
 
     func testAppearanceToggleKeepsAutomaticRoundTrips() {
         withStore { source, defaults in
-            // Keeping Automatic is the shipped default (#439).
-            XCTAssertTrue(source.appearanceToggleKeepsAutomatic)
+            // Pinning an explicit theme stays the shipped default (#439).
+            XCTAssertFalse(source.appearanceToggleKeepsAutomatic)
             XCTAssertEqual(
                 SettingsPreferenceCatalog.snapshot(source)["appearanceToggleKeepsAutomatic"],
-                .bool(true)
+                .bool(false)
             )
-            source.appearanceToggleKeepsAutomatic = false
+            source.appearanceToggleKeepsAutomatic = true
             XCTAssertEqual(
                 defaults.object(forKey: "appearanceToggleKeepsAutomatic") as? Bool,
-                false
+                true
             )
             let snapshot = SettingsPreferenceCatalog.snapshot(source)
             withStore { target, _ in
                 SettingsPreferenceCatalog.apply(snapshot, to: target)
-                XCTAssertFalse(target.appearanceToggleKeepsAutomatic)
+                XCTAssertTrue(target.appearanceToggleKeepsAutomatic)
             }
         }
     }

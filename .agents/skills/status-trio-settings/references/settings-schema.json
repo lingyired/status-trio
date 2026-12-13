@@ -4578,7 +4578,7 @@
         "uiAccessible" : true
       },
       "category" : "battery",
-      "defaultValue" : true,
+      "defaultValue" : false,
       "description" : "「自动」外观下，点击深色模式开关为临时切换：只改变当前深浅色，不关闭「自动」，之后仍由系统的自动计划切换。关闭此项后，点击会把外观固定为浅色或深色。",
       "id" : "quickActions.appearanceKeepsAutomatic",
       "provider" : "core",

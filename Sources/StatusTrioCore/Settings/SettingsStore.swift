@@ -852,7 +852,7 @@ final class SettingsStore: ObservableObject {
     /// When on, the dark-mode quick action keeps the system's Automatic
     /// appearance policy and only overrides the rendered theme temporarily
     /// (#439). Off pins light/dark and turns Automatic off.
-    @Published var appearanceToggleKeepsAutomatic: Bool = true {
+    @Published var appearanceToggleKeepsAutomatic: Bool = false {
         didSet {
             defaults.set(
                 appearanceToggleKeepsAutomatic,
@@ -4268,7 +4268,7 @@ final class SettingsStore: ObservableObject {
             ?? .standard
         self.appearanceToggleKeepsAutomatic = defaults.object(
             forKey: Self.appearanceToggleKeepsAutomaticDefaultsKey
-        ) as? Bool ?? true
+        ) as? Bool ?? false
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(
                 resolvedQuickActions.order.map(\.rawValue),

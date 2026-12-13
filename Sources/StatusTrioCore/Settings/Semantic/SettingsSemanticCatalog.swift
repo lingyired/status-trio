@@ -818,7 +818,7 @@ enum SettingsSemanticCatalog {
         },
         pref("quickActions.appearanceKeepsAutomatic", "切换深色模式时保留「自动」外观", "battery", .boolean, "「自动」外观下，点击深色模式开关为临时切换：只改变当前深浅色，不关闭「自动」，之后仍由系统的自动计划切换。关闭此项后，点击会把外观固定为浅色或深色。") { d in
             d.uiPath = "设置 › 快捷操作 › 面板"
-            d.defaultValue = b(true)
+            d.defaultValue = b(false)
             d.storageKey = "appearanceToggleKeepsAutomatic"
             d.accessPolicy = .transferable
             d.provider = "core"

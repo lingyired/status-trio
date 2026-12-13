@@ -111,10 +111,10 @@ struct CoreSettingsProviderTests {
     func appearanceKeepsAutomaticRoundTrip() {
         let (store, _) = makeStore()
         let provider = CoreSettingsProvider(store: store)
-        #expect(provider.value(for: "quickActions.appearanceKeepsAutomatic") == .bool(true))
-        provider.setValue(.bool(false), for: "quickActions.appearanceKeepsAutomatic")
-        #expect(store.appearanceToggleKeepsAutomatic == false)
         #expect(provider.value(for: "quickActions.appearanceKeepsAutomatic") == .bool(false))
+        provider.setValue(.bool(true), for: "quickActions.appearanceKeepsAutomatic")
+        #expect(store.appearanceToggleKeepsAutomatic == true)
+        #expect(provider.value(for: "quickActions.appearanceKeepsAutomatic") == .bool(true))
     }
 
     @Test("Every core descriptor is handled by CoreSettingsProvider")
