@@ -1236,6 +1236,9 @@ final class SleepControlController: ObservableObject {
         lidSleepLogger.notice(
             "SleepDisabled was changed externally; re-asserting the active lid-sleep session"
         )
+        // The confirmed off value no longer belongs to us: clearing the claim
+        // keeps a failed re-assert from later cleaning up another tool's value.
+        ownership.ownsDisableSleep = false
         lidPreservedTimer = lidTimer
         lidPreservedExpiry = lidExpiry
         lidReassertInProgress = true

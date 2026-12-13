@@ -171,6 +171,31 @@ final class MenuBarInstancesTransferTests: XCTestCase {
         )
     }
 
+    func testDowngradedBackupDoesNotImportLegacyWriteStamp() throws {
+        let defaults = scratchDefaults()
+        let source = SettingsStore(defaults: defaults)
+        let instance = MenuBarInstance.default()
+        source.updateMenuBarInstance(instance)
+        let storedProjection = try XCTUnwrap(
+            defaults.data(forKey: SettingsStore.menuBarInstancesDefaultsKey)
+        )
+        let legacyData = try removingNestedContent(from: storedProjection)
+        let legacyConfig = try JSONDecoder().decode(
+            MenuBarInstancesConfiguration.self,
+            from: legacyData
+        )
+        XCTAssertNotEqual(legacyConfig.schemaVersion, source.menuBarInstances.schemaVersion)
+
+        let target = SettingsStore(defaults: scratchDefaults())
+        SettingsPreferenceCatalog.apply(
+            ["menuBarInstances": .string(String(decoding: legacyData, as: UTF8.self))],
+            to: target
+        )
+
+        XCTAssertEqual(target.menuBarInstances.schemaVersion, source.menuBarInstances.schemaVersion)
+        XCTAssertEqual(target.menuBarInstances.instances.map(\.id), [instance.id])
+    }
+
     // MARK: - Ring instances
 
     private static let now = Date(timeIntervalSince1970: 1_790_000_000)

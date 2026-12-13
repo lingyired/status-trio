@@ -722,12 +722,11 @@ enum SettingsPreferenceCatalog {
         func decode(_ value: Value) -> MenuBarInstancesConfiguration? {
             guard case .string(let text) = value,
                   let data = text.data(using: .utf8),
-                  var config = try? decoder.decode(MenuBarInstancesConfiguration.self, from: data) else {
+                  let config = try? decoder.decode(MenuBarInstancesConfiguration.self, from: data) else {
                 return nil
             }
             guard config.instances.count <= 20 else { return nil }
-            config = config.validated().config
-            return config
+            return MenuBarInstancesPersistence.withoutLegacyStamp(config).validated().config
         }
         return Preference(
             key: "menuBarInstances",

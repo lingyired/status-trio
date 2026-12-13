@@ -44,6 +44,18 @@ final class MenuBarInstancesStoreTests: XCTestCase {
         )
     }
 
+    private func storedLegacySchemaVersion(
+        in defaults: UserDefaults
+    ) throws -> Int {
+        let data = try XCTUnwrap(
+            defaults.data(forKey: SettingsStore.menuBarInstancesDefaultsKey)
+        )
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+        return try XCTUnwrap(object["schemaVersion"] as? Int)
+    }
+
     private func removingNestedContent(from data: Data) throws -> Data {
         let object = try XCTUnwrap(
             JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -1199,6 +1211,194 @@ final class MenuBarInstancesStoreTests: XCTestCase {
         )
     }
 
+    func testInterruptedAfterLegacyWriteThenLegacyDeleteOfNewRowIsNotUndone() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let first = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "A",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        store.updateMenuBarInstance(first)
+        let stateA = try storedState(in: defaults)
+        let stampA = try XCTUnwrap(stateA.previousLegacyStamp)
+
+        let second = fixedInstance(
+            id: "22222222-2222-2222-2222-222222222222",
+            name: "B",
+            elementID: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB"
+        )
+        store.updateMenuBarInstance(second)
+        let stateAB = try storedState(in: defaults)
+        let stampAB = try XCTUnwrap(stateAB.previousLegacyStamp)
+        XCTAssertGreaterThan(stampAB, stampA)
+        XCTAssertEqual(
+            try storedLegacySchemaVersion(in: defaults),
+            stampAB
+        )
+
+        try writeState(
+            MenuBarInstancesPersistenceState(
+                configuration: stateAB.configuration,
+                previousLegacyProjection: stateA.previousLegacyProjection,
+                pendingLegacyProjection: stateAB.previousLegacyProjection,
+                previousLegacyStamp: stampA,
+                pendingLegacyStamp: stampAB
+            ),
+            to: defaults
+        )
+        // The old build saw B, deleted it, and preserved pending's stamp.
+        var oldBuildProjection = try storedLegacyConfiguration(in: defaults)
+        oldBuildProjection.instances.removeAll { $0.id == second.id }
+        oldBuildProjection = oldBuildProjection.validated().config
+        XCTAssertEqual(oldBuildProjection.instances.map(\.id), [first.id])
+        XCTAssertEqual(oldBuildProjection.schemaVersion, stampAB)
+        defaults.set(
+            try removingNestedContent(
+                from: JSONEncoder().encode(oldBuildProjection)
+            ),
+            forKey: SettingsStore.menuBarInstancesDefaultsKey
+        )
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.menuBarInstances.instances.map(\.id), [first.id])
+        XCTAssertEqual(
+            try storedLegacyConfiguration(in: defaults).instances.map(\.id),
+            [first.id]
+        )
+        let completed = try storedState(in: defaults)
+        XCTAssertNil(completed.pendingLegacyProjection)
+        XCTAssertEqual(
+            completed.previousLegacyProjection.instances.map(\.id),
+            [first.id]
+        )
+    }
+
+    func testStampedInterruptedBeforeLegacyWriteCompletesTheProjection() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let original = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Original",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        store.updateMenuBarInstance(original)
+        let stateBeforeSave = try storedState(in: defaults)
+        let stampBeforeSave = try XCTUnwrap(stateBeforeSave.previousLegacyStamp)
+        let legacyBeforeSave = try XCTUnwrap(
+            defaults.data(forKey: SettingsStore.menuBarInstancesDefaultsKey)
+        )
+
+        var changed = original
+        changed.name = "Changed"
+        store.updateMenuBarInstance(changed)
+        let stateChanged = try storedState(in: defaults)
+        let stampChanged = try XCTUnwrap(stateChanged.previousLegacyStamp)
+        XCTAssertGreaterThan(stampChanged, stampBeforeSave)
+        try writeState(
+            MenuBarInstancesPersistenceState(
+                configuration: stateChanged.configuration,
+                previousLegacyProjection: stateBeforeSave.previousLegacyProjection,
+                pendingLegacyProjection: stateChanged.previousLegacyProjection,
+                previousLegacyStamp: stampBeforeSave,
+                pendingLegacyStamp: stampChanged
+            ),
+            to: defaults
+        )
+        // Deliberately leave menuBarInstances.v1 on the previous projection.
+        defaults.set(
+            legacyBeforeSave,
+            forKey: SettingsStore.menuBarInstancesDefaultsKey
+        )
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.menuBarInstances.instances.first?.name, "Changed")
+        XCTAssertEqual(
+            try storedLegacyConfiguration(in: defaults).instances.first?.name,
+            "Changed"
+        )
+        XCTAssertEqual(
+            try storedLegacySchemaVersion(in: defaults),
+            stampChanged
+        )
+        let completed = try storedState(in: defaults)
+        XCTAssertNil(completed.pendingLegacyProjection)
+        XCTAssertEqual(completed.previousLegacyStamp, stampChanged)
+    }
+
+    func testStampedInterruptedAfterLegacyWriteClearsPendingState() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let original = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Original",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        store.updateMenuBarInstance(original)
+        let stateBeforeSave = try storedState(in: defaults)
+        let stampBeforeSave = try XCTUnwrap(stateBeforeSave.previousLegacyStamp)
+
+        var changed = original
+        changed.name = "Changed"
+        store.updateMenuBarInstance(changed)
+        let stateChanged = try storedState(in: defaults)
+        let stampChanged = try XCTUnwrap(stateChanged.previousLegacyStamp)
+        try writeState(
+            MenuBarInstancesPersistenceState(
+                configuration: stateChanged.configuration,
+                previousLegacyProjection: stateBeforeSave.previousLegacyProjection,
+                pendingLegacyProjection: stateChanged.previousLegacyProjection,
+                previousLegacyStamp: stampBeforeSave,
+                pendingLegacyStamp: stampChanged
+            ),
+            to: defaults
+        )
+        // menuBarInstances.v1 already holds pending's stamped projection.
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.menuBarInstances.instances.first?.name, "Changed")
+        XCTAssertEqual(
+            try storedLegacySchemaVersion(in: defaults),
+            stampChanged
+        )
+        let completed = try storedState(in: defaults)
+        XCTAssertNil(completed.pendingLegacyProjection)
+        XCTAssertEqual(completed.previousLegacyStamp, stampChanged)
+    }
+
+    func testOldBuildDeleteOfLastRowAfterStampedWrite() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let text = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Text",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        store.updateMenuBarInstance(text)
+        let saved = try storedState(in: defaults)
+        let stamp = try XCTUnwrap(saved.previousLegacyStamp)
+
+        var oldBuildProjection = try storedLegacyConfiguration(in: defaults)
+        oldBuildProjection.instances.removeAll()
+        oldBuildProjection = oldBuildProjection.validated().config
+        XCTAssertEqual(oldBuildProjection.schemaVersion, stamp)
+        defaults.set(
+            try removingNestedContent(
+                from: JSONEncoder().encode(oldBuildProjection)
+            ),
+            forKey: SettingsStore.menuBarInstancesDefaultsKey
+        )
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertTrue(reloaded.menuBarInstances.instances.isEmpty)
+        XCTAssertTrue(
+            try storedLegacyConfiguration(in: defaults).instances.isEmpty
+        )
+        let completed = try storedState(in: defaults)
+        XCTAssertNil(completed.pendingLegacyProjection)
+        XCTAssertTrue(completed.previousLegacyProjection.instances.isEmpty)
+    }
+
     func testInvalidLegacyKeyDoesNotEraseTheV3Snapshot() throws {
         let defaults = scratchDefaults()
         let store = SettingsStore(defaults: defaults)
@@ -1237,6 +1437,7 @@ final class MenuBarInstancesStoreTests: XCTestCase {
         defaults.set(flatData, forKey: SettingsStore.menuBarInstancesDefaultsKey)
 
         let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.menuBarInstances.schemaVersion, 3)
         XCTAssertEqual(store.menuBarInstances.instances.first?.id, text.id)
         XCTAssertEqual(
             store.menuBarInstances.instances.first?
@@ -1254,6 +1455,9 @@ final class MenuBarInstancesStoreTests: XCTestCase {
         )
         let instances = try XCTUnwrap(object["instances"] as? [[String: Any]])
         XCTAssertNotNil(instances.first?["top"])
+        let state = try storedState(in: defaults)
+        let stamp = try XCTUnwrap(state.previousLegacyStamp)
+        XCTAssertEqual(try storedLegacySchemaVersion(in: defaults), stamp)
     }
 
     func testOnlyUnreleasedNestedKeyPreservesRing() throws {
@@ -1278,5 +1482,54 @@ final class MenuBarInstancesStoreTests: XCTestCase {
             legacy.instances.first?.content.lines?.top?.elements.first?.content,
             .text("Ring")
         )
+    }
+
+    func testOutOfRangeLegacySchemaVersionDoesNotTrapStampGeneration() throws {
+        let defaults = scratchDefaults()
+        let text = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Legacy",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        defaults.set(
+            try removingNestedContent(
+                from: JSONEncoder().encode(
+                    MenuBarInstancesConfiguration(
+                        schemaVersion: Int.max,
+                        instances: [text]
+                    ).legacyProjection
+                )
+            ),
+            forKey: SettingsStore.menuBarInstancesDefaultsKey
+        )
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.menuBarInstances.instances.map(\.id), [text.id])
+        let state = try storedState(in: defaults)
+        let stamp = try XCTUnwrap(state.previousLegacyStamp)
+        XCTAssertGreaterThanOrEqual(stamp, 1_000_000)
+        XCTAssertEqual(try storedLegacySchemaVersion(in: defaults), stamp)
+    }
+
+    func testSavingInMemoryStampNormalizesV3SnapshotSchema() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let text = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Exported",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        store.menuBarInstances = MenuBarInstancesConfiguration(
+            schemaVersion: 1_000_001,
+            instances: [text]
+        )
+
+        let state = try storedState(in: defaults)
+        XCTAssertEqual(state.configuration.schemaVersion, 3)
+        XCTAssertEqual(
+            state.previousLegacyProjection.schemaVersion,
+            3
+        )
+        XCTAssertNotEqual(try storedLegacySchemaVersion(in: defaults), 3)
     }
 }

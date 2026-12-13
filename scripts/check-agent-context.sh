@@ -11,8 +11,8 @@
 #   2. Skill identity (AGENTS.md "Project Skills"): every
 #      .agents/skills/<name>/ that Git knows about has a SKILL.md whose
 #      frontmatter `name` is exactly <name>. A Git checkout is read from the
-#      index so ignored local caches are skipped; a plain `--root` tree
-#      without Git still uses a directory scan.
+#      stage-0 index so ignored local caches and unstaged edits are skipped;
+#      a plain `--root` tree without Git still uses a directory scan.
 #   3. Reference integrity: every repository path written in backticks or as a
 #      Markdown link in AGENTS.md and .agents/rules/*.md exists. A rule that
 #      points at a deleted file is worse than no rule.
@@ -91,17 +91,39 @@ check_source_hygiene() {
 }
 
 # Check 2: skill directory name == frontmatter name.
+check_skill_name() {
+    local name="$1" content="$2" declared
+    declared="$(awk '/^name:/ {
+        sub(/^name:[[:space:]]*/, "")
+        sub(/\r$/, "")
+        print
+        exit
+    }' <<<"$content")"
+    if [[ "$declared" != "$name" ]]; then
+        fail ".agents/skills/$name/SKILL.md declares name '$declared' (directory is '$name')"
+    fi
+}
+
 check_skill_directory() {
-    local name="$1" declared
+    local name="$1"
     local skill_md="$ROOT/.agents/skills/$name/SKILL.md"
     if [[ ! -f "$skill_md" ]]; then
         fail ".agents/skills/$name/SKILL.md is missing"
         return
     fi
-    declared="$(sed -n 's/^name:[[:space:]]*//p' "$skill_md" | head -1 | tr -d '\r')"
-    if [[ "$declared" != "$name" ]]; then
-        fail ".agents/skills/$name/SKILL.md declares name '$declared' (directory is '$name')"
+    check_skill_name "$name" "$(<"$skill_md")"
+}
+
+# In Git mode the index is authoritative: read the stage-0 blob so a staged
+# mismatch is caught even when the worktree copy is correct, and an unstaged
+# worktree edit cannot change the verdict.
+check_skill_directory_in_index() {
+    local name="$1" content
+    if ! content="$(git -C "$ROOT" cat-file blob ":./.agents/skills/$name/SKILL.md" 2>/dev/null)"; then
+        fail ".agents/skills/$name/SKILL.md is missing from the Git index"
+        return
     fi
+    check_skill_name "$name" "$content"
 }
 
 check_skills_by_scanning() {
@@ -117,7 +139,8 @@ check_skills_by_scanning() {
 
 # The index lists tracked and staged files: a deleted entry disappears, a
 # staged skill appears, and an ignored worktree cache never shows up. SKILL.md
-# itself is read from the worktree so staged content is covered.
+# content is read from the same stage-0 index so worktree edits do not mask a
+# staged violation.
 check_skills_from_git() {
     local listing error_file path relative name
     local -a names=()
@@ -151,7 +174,7 @@ check_skills_from_git() {
         return
     fi
     while IFS= read -r name; do
-        check_skill_directory "$name"
+        check_skill_directory_in_index "$name"
     done < <(printf '%s\n' "${names[@]}" | LC_ALL=C sort -u)
 }
 
@@ -368,6 +391,30 @@ self_test() {
     expect_failure_containing "staged skill name mismatch" "$fixture" \
         "declares name 'other-name'"
 
+    # Git mode reads the stage-0 blob: a staged violation must fail even when
+    # the worktree copy looks correct.
+    fixture="$WORK_DIR/git-staged-bad-unstaged-good"
+    make_git_fixture "$fixture"
+    printf 'name: staged-bad\ndescription: fixture\n' \
+        > "$fixture/.agents/skills/alpha/SKILL.md"
+    git -C "$fixture" add .agents/skills/alpha/SKILL.md
+    printf 'name: alpha\ndescription: fixture\n' \
+        > "$fixture/.agents/skills/alpha/SKILL.md"
+    expect_failure_containing "staged bad but unstaged good" "$fixture" \
+        "declares name 'staged-bad'"
+
+    # The inverse: an unstaged worktree violation is not what Git would
+    # commit, so the staged-good tree stays clean.
+    fixture="$WORK_DIR/git-staged-good-unstaged-bad"
+    make_git_fixture "$fixture"
+    printf 'name: worktree-bad\ndescription: fixture\n' \
+        > "$fixture/.agents/skills/alpha/SKILL.md"
+    if ! run_on "$fixture"; then
+        echo "self-test: Git mode read the worktree instead of the stage-0 blob:" >&2
+        cat "$WORK_DIR/output.log" >&2
+        exit 1
+    fi
+
     # --root may point at a tree nested inside a larger checkout. Only the
     # skills under that root belong to the check.
     fixture="$WORK_DIR/git-nested-root"
@@ -382,6 +429,11 @@ self_test() {
         cat "$WORK_DIR/output.log" >&2
         exit 1
     fi
+    printf 'name: nested-bad\ndescription: fixture\n' \
+        > "$fixture/workspace/.agents/skills/alpha/SKILL.md"
+    git -C "$fixture" add workspace/.agents/skills/alpha/SKILL.md
+    expect_failure_containing "nested staged skill name mismatch" \
+        "$fixture/workspace" "declares name 'nested-bad'"
 
     fixture="$WORK_DIR/git-unreadable-metadata"
     make_fixture "$fixture"

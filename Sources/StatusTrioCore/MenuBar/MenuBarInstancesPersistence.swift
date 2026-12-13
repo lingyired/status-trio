@@ -13,22 +13,38 @@ struct MenuBarInstancesPersistenceState: Codable, Equatable, Sendable {
     var previousLegacyProjection: MenuBarInstancesConfiguration
     /// Set only while the two-key write is in flight.
     var pendingLegacyProjection: MenuBarInstancesConfiguration?
+    /// The reserved `schemaVersion` written with `previousLegacyProjection`.
+    /// `v1.12.0` preserves `schemaVersion` on every row edit, so it survives a
+    /// downgrade and identifies which projection the old build actually saw.
+    var previousLegacyStamp: Int?
+    /// The reserved `schemaVersion` written with `pendingLegacyProjection`.
+    var pendingLegacyStamp: Int?
 
     init(
         configuration: MenuBarInstancesConfiguration,
         previousLegacyProjection: MenuBarInstancesConfiguration,
-        pendingLegacyProjection: MenuBarInstancesConfiguration? = nil
+        pendingLegacyProjection: MenuBarInstancesConfiguration? = nil,
+        previousLegacyStamp: Int? = nil,
+        pendingLegacyStamp: Int? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.configuration = configuration
         self.previousLegacyProjection = previousLegacyProjection
         self.pendingLegacyProjection = pendingLegacyProjection
+        self.previousLegacyStamp = previousLegacyStamp
+        self.pendingLegacyStamp = pendingLegacyStamp
     }
 }
 
 enum MenuBarInstancesPersistence {
     static let legacyDefaultsKey = "menuBarInstances.v1"
     static let fullDefaultsKey = "menuBarInstances.v3"
+
+    /// Reserved `schemaVersion` range written only to the old key. `v1.12.0`
+    /// reads it as an unknown-but-valid version (`max(2, schemaVersion)`),
+    /// preserves it on row edits, and never uses it as a schema decision.
+    private static let legacyStampBase = 1_000_000
+    private static let legacyStampUpperBound = Int(Int32.max)
 
     /// Loads the complete configuration and repairs both keys when a downgrade
     /// or an interrupted save left them out of sync.
@@ -40,7 +56,9 @@ enum MenuBarInstancesPersistence {
         guard let legacy = decodeConfiguration(defaults.data(forKey: legacyDefaultsKey)) else {
             return .empty
         }
-        let configuration = legacy.validated().config
+        // A stamped key left behind without its v3 state must not leak the
+        // write stamp into the real schema of the configuration or transfer.
+        let configuration = withoutLegacyStamp(legacy).validated().config
         save(configuration, to: defaults)
         return configuration
     }
@@ -55,31 +73,70 @@ enum MenuBarInstancesPersistence {
         let storedState = decodeState(defaults.data(forKey: fullDefaultsKey))
         let currentLegacy = decodeConfiguration(defaults.data(forKey: legacyDefaultsKey))
         let baseline: MenuBarInstancesConfiguration
+        let baselineStamp: Int?
         if let storedState {
             // Only the previous projection is known to have been visible to the
             // old build. A pending projection may be from a save that was
             // interrupted before the old key was written.
-            baseline = storedState.previousLegacyProjection
+            baseline = withoutLegacyStamp(storedState.previousLegacyProjection)
+            baselineStamp = normalizedStamp(storedState.previousLegacyStamp)
+                ?? legacyStamp(of: storedState.previousLegacyProjection)
         } else if let currentLegacy {
-            baseline = currentLegacy.validated().config.legacyProjection
+            baseline = withoutLegacyStamp(
+                currentLegacy.validated().config.legacyProjection
+            )
+            baselineStamp = legacyStamp(of: currentLegacy)
         } else {
             baseline = .empty
+            baselineStamp = nil
         }
 
+        let pendingStamp = nextLegacyStamp(after: [
+            baselineStamp,
+            storedState?.pendingLegacyStamp,
+        ])
+        save(
+            configuration,
+            baseline: baseline,
+            baselineStamp: baselineStamp,
+            pendingStamp: pendingStamp,
+            to: defaults
+        )
+    }
+
+    /// Writes one new revision. `baseline` must be the projection the old build
+    /// is known to have seen; it becomes the intermediate `previous` so an
+    /// interruption during this write can still be resolved by content.
+    private static func save(
+        _ configuration: MenuBarInstancesConfiguration,
+        baseline: MenuBarInstancesConfiguration,
+        baselineStamp: Int?,
+        pendingStamp: Int,
+        to defaults: UserDefaults
+    ) {
+        // An old settings export can carry the in-memory stamp; never persist
+        // it as the real schema of the full or transfer state.
+        let configuration = withoutLegacyStamp(configuration)
         let desired = configuration.legacyProjection
         let intermediate = MenuBarInstancesPersistenceState(
             configuration: configuration,
             previousLegacyProjection: baseline,
-            pendingLegacyProjection: desired
+            pendingLegacyProjection: desired,
+            previousLegacyStamp: baselineStamp,
+            pendingLegacyStamp: pendingStamp
         )
         guard writeState(intermediate, to: defaults),
-              writeProjection(desired, to: defaults) else {
+              writeProjection(
+                  stamped(desired, with: pendingStamp),
+                  to: defaults
+              ) else {
             return
         }
 
         let completed = MenuBarInstancesPersistenceState(
             configuration: configuration,
-            previousLegacyProjection: desired
+            previousLegacyProjection: desired,
+            previousLegacyStamp: pendingStamp
         )
         _ = writeState(completed, to: defaults)
     }
@@ -177,9 +234,14 @@ enum MenuBarInstancesPersistence {
         _ state: MenuBarInstancesPersistenceState,
         defaults: UserDefaults
     ) -> MenuBarInstancesConfiguration {
-        let configuration = state.configuration.validated().config
-        let previous = state.previousLegacyProjection
-        let pending = state.pendingLegacyProjection
+        let configuration = withoutLegacyStamp(state.configuration).validated().config
+        let previous = withoutLegacyStamp(state.previousLegacyProjection)
+        let pending = state.pendingLegacyProjection.map(withoutLegacyStamp)
+        let previousStamp = normalizedStamp(state.previousLegacyStamp)
+            ?? legacyStamp(of: state.previousLegacyProjection)
+        let pendingStamp = state.pendingLegacyProjection.flatMap {
+            normalizedStamp(state.pendingLegacyStamp) ?? legacyStamp(of: $0)
+        }
 
         guard let currentConfiguration = decodeTrustedLegacyConfiguration(
             defaults.data(forKey: legacyDefaultsKey)
@@ -189,46 +251,68 @@ enum MenuBarInstancesPersistence {
             save(configuration, to: defaults)
             return configuration
         }
-        let current = currentConfiguration.validated().config.legacyProjection
+        let currentValidated = currentConfiguration.validated().config
+        let currentStamp = legacyStamp(of: currentValidated)
+        let current = withoutLegacyStamp(currentValidated).legacyProjection
 
-        if let pending, sameInstances(current, pending) {
-            // The old-key write completed before the final state write.
-            let completed = MenuBarInstancesPersistenceState(
-                configuration: configuration,
-                previousLegacyProjection: pending
-            )
-            _ = writeState(completed, to: defaults)
-            return configuration
+        // Stamps identify which projection the old build actually saw. Without
+        // them, only content can be compared; that pre-existing snapshot shape
+        // cannot distinguish "interrupted before the old-key write" from "the
+        // old build saw pending and edited it back to previous".
+        let sawPending: Bool
+        if let pendingStamp, currentStamp == pendingStamp {
+            sawPending = true
+        } else if let previousStamp, currentStamp == previousStamp {
+            sawPending = false
+        } else if let pending {
+            sawPending = sameInstances(current, pending)
+        } else {
+            sawPending = false
         }
+        let mergeBase = sawPending ? pending ?? previous : previous
 
-        if sameInstances(current, previous) {
-            if let pending {
-                // The old-key write was interrupted. Finish it before ending
+        if sameInstances(current, mergeBase) {
+            guard let pending else { return configuration }
+            if !sawPending {
+                // The old-key write was interrupted; finish it before ending
                 // the save.
-                guard writeProjection(pending, to: defaults) else {
+                guard writeProjection(
+                    stamped(pending, with: pendingStamp),
+                    to: defaults
+                ) else {
                     return configuration
                 }
-                let completed = MenuBarInstancesPersistenceState(
-                    configuration: configuration,
-                    previousLegacyProjection: pending
-                )
-                _ = writeState(completed, to: defaults)
             }
+            _ = writeState(
+                MenuBarInstancesPersistenceState(
+                    configuration: configuration,
+                    previousLegacyProjection: pending,
+                    previousLegacyStamp: pendingStamp
+                ),
+                to: defaults
+            )
             return configuration
         }
 
-        // The old build edited, reordered or deleted projected rows after the
-        // last full-state write.
-        // Only `previous` is confirmed to have been visible to the old build;
-        // `pending` may never have reached the old key. Using it as the merge
-        // base would turn new-only instances and elements into false deletions.
-        let mergeBase = previous
+        // The old build edited, reordered or deleted rows relative to its
+        // baseline. When its key carried the pending stamp, that baseline is
+        // pending; otherwise it is previous.
         let merged = merge(
             configuration: configuration,
             baseline: mergeBase,
             legacy: current
         )
-        save(merged, to: defaults)
+        save(
+            merged,
+            baseline: current,
+            baselineStamp: currentStamp,
+            pendingStamp: nextLegacyStamp(after: [
+                currentStamp,
+                previousStamp,
+                pendingStamp,
+            ]),
+            to: defaults
+        )
         return merged
     }
 
@@ -668,6 +752,61 @@ enum MenuBarInstancesPersistence {
         _ rhs: MenuBarInstancesConfiguration
     ) -> Bool {
         lhs.instances == rhs.instances
+    }
+
+    private static func isLegacyStamp(_ version: Int) -> Bool {
+        (legacyStampBase...legacyStampUpperBound).contains(version)
+    }
+
+    private static func normalizedStamp(_ stamp: Int?) -> Int? {
+        guard let stamp, isLegacyStamp(stamp) else { return nil }
+        return stamp
+    }
+
+    private static func legacyStamp(
+        of configuration: MenuBarInstancesConfiguration
+    ) -> Int? {
+        normalizedStamp(configuration.schemaVersion)
+    }
+
+    /// Normalizes a reserved write stamp back to the real schema version.
+    /// Also used by settings import before persisting an old export.
+    static func withoutLegacyStamp(
+        _ configuration: MenuBarInstancesConfiguration
+    ) -> MenuBarInstancesConfiguration {
+        guard isLegacyStamp(configuration.schemaVersion) else {
+            return configuration
+        }
+        var normalized = configuration
+        normalized.schemaVersion = MenuBarInstancesPersistenceState.currentSchemaVersion
+        return normalized
+    }
+
+    private static func stamped(
+        _ projection: MenuBarInstancesConfiguration,
+        with stamp: Int?
+    ) -> MenuBarInstancesConfiguration {
+        guard let stamp else { return projection }
+        var stamped = projection
+        stamped.schemaVersion = stamp
+        return stamped
+    }
+
+    private static func nextLegacyStamp(after stamps: [Int?]) -> Int {
+        let live = Set(stamps.compactMap { normalizedStamp($0) })
+        let highest = live.max()
+            ?? (legacyStampBase - 1)
+        var candidate = highest < legacyStampUpperBound
+            ? highest + 1
+            : legacyStampBase
+        // At most the handful of in-flight stamps are skipped before a free
+        // adjacent revision is found.
+        while live.contains(candidate) {
+            candidate = candidate < legacyStampUpperBound
+                ? candidate + 1
+                : legacyStampBase
+        }
+        return candidate
     }
 
     private static func indexedByID(

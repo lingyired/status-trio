@@ -520,6 +520,51 @@ final class SleepControlExternalResetTests: XCTestCase {
         control.stop()
     }
 
+    func testFailedReassertReadDoesNotCleanUpLaterExternalEnable() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000)),
+            recoveryRetryDelay: 60
+        )
+        await startOwnedLidSleep(control)
+        XCTAssertTrue(owner.ownsDisableSleep)
+
+        // The drift check conclusively reads false. Hold the re-assert's own
+        // read so this app never gets to attempt an enable write.
+        let reassertReadCall = client.readCalls + 2
+        client.setSuspendReadOnCall(reassertReadCall)
+        client.externalSet(false)
+        control.verifyLidStateIfActive()
+        await waitUntil { client.pendingReadCount == 1 }
+        XCTAssertEqual(client.readCalls, reassertReadCall)
+        XCTAssertFalse(
+            owner.ownsDisableSleep,
+            "the confirmed off value must not stay covered by our old ownership claim"
+        )
+
+        // Another tool enables the value, then the re-assert read fails without
+        // ever writing. Shutdown must not treat that external value as residue.
+        client.externalSet(true)
+        client.failPendingRead()
+        await waitUntil { control.lidProtectionLost && !control.isApplyingLidSleep }
+        XCTAssertFalse(control.needsTerminationCleanup)
+
+        await control.shutdown()
+        XCTAssertEqual(
+            client.setCalls,
+            [true],
+            "a re-assert that never wrote must not clean up another tool's later value"
+        )
+        XCTAssertTrue(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        control.stop()
+    }
+
     func testReconnectClearsUnconfirmedReassertOwnership() async {
         let client = ExternalResetClient()
         let owner = ExternalResetOwnership()
