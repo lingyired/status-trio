@@ -2628,6 +2628,28 @@ final class SystemStatusStoreTests: XCTestCase {
         sleeper.releaseAll()
     }
 
+    func testDisplayWakeAloneResumesHardwareSamplingAfterSystemSleep() async {
+        let center = NotificationCenter()
+        let store = makeStore(
+            battery: FakeBatteryMonitor(),
+            wifi: FakeWiFiMonitor(),
+            volume: FakeVolumeMonitor(),
+            wakeNotificationCenter: center
+        )
+        store.start()
+        defer { store.stop() }
+
+        center.post(name: NSWorkspace.willSleepNotification, object: nil)
+        await waitUntil { store.hardwareMetrics.isAsleep }
+        XCTAssertTrue(store.hardwareMetrics.isAsleep)
+
+        center.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        await waitUntil { !store.hardwareMetrics.isAsleep }
+        XCTAssertFalse(store.hardwareMetrics.isAsleep)
+        XCTAssertEqual(store.systemWakeGeneration, 0,
+                       "the recovery must not depend on a system-wake notification")
+    }
+
     func testDisplayWakeRecoversBeforeItRefreshes() async {
         let battery = FakeBatteryMonitor()
         let wifi = FakeWiFiMonitor()

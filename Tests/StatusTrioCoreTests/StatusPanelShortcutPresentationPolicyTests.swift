@@ -83,6 +83,29 @@ struct StatusPanelShortcutPresentationPolicyTests {
         )
     }
 
+    @Test func aDisconnectedDisplayAnchorFallsBackToTheScreenUnderThePointer() {
+        let activeDisplay = StatusPanelShortcutScreen(
+            frame: NSRect(x: 0, y: 0, width: 1_440, height: 900),
+            visibleFrame: NSRect(x: 0, y: 0, width: 1_440, height: 875)
+        )
+        let remainingExternalDisplay = StatusPanelShortcutScreen(
+            frame: NSRect(x: 1_440, y: 0, width: 1_920, height: 1_080),
+            visibleFrame: NSRect(x: 1_440, y: 0, width: 1_920, height: 1_055)
+        )
+
+        let anchor = StatusPanelShortcutPresentationPolicy.anchor(
+            menuBarRect: NSRect(x: -400, y: 1_055, width: 24, height: 25),
+            isMenuBarVisible: true,
+            pointerLocation: NSPoint(x: 2_000, y: 1_069),
+            screens: [activeDisplay, remainingExternalDisplay]
+        )
+
+        #expect(anchor == .fallback(
+            origin: NSPoint(x: 2_400, y: 1_054),
+            preferredEdge: .minY
+        ))
+    }
+
     @Test func aStaleBottomLeftAnchorUsesTheFallback() {
         let screen = StatusPanelShortcutScreen(
             frame: NSRect(x: 0, y: 0, width: 1_440, height: 900),

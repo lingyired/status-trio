@@ -411,6 +411,28 @@ final class HardwareMetricsServiceTests: XCTestCase {
         XCTAssertFalse(service.isRunning)
     }
 
+    func testDuplicateWakeDoesNotReadAgain() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: recorder.countingReader(usage: 1))
+        service.begin(.panel, metrics: [.cpuUsage])
+        await awaitSettled(service, recorder)
+        XCTAssertEqual(recorder.calls.count, 1)
+        defer { service.stopAll() }
+
+        clock.advance(30)
+        service.sleep()
+        service.wake()
+        await awaitSettled(service, recorderCalls: { recorder.calls.count }, expected: 2)
+        XCTAssertEqual(recorder.calls.count, 2)
+
+        service.wake()
+        await drain()
+        XCTAssertEqual(recorder.calls.count, 2)
+    }
+
     func testWakeWithoutConsumersDoesNotRead() async {
         let clock = Clock()
         let recorder = Recorder()

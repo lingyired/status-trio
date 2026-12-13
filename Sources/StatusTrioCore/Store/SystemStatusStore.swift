@@ -586,6 +586,8 @@ final class SystemStatusStore: ObservableObject {
                 // A display wake also proves that the system is awake, even
                 // when its separate system-wake notification was missed.
                 self.isApplicationEnergySystemAsleep = false
+                self.hardwareMetrics.wake()
+                self.topApps.wake()
                 self.updateApplicationEnergyDemand()
                 self.bluetoothDevices.setDisplaySleeping(false)
                 // The display wake proves the system is awake, so clear both

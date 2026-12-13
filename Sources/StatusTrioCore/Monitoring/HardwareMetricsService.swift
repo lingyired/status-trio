@@ -595,6 +595,9 @@ final class HardwareMetricsService: ObservableObject {
     }
 
     func wake() {
+        // The system and display may both report the same wake. Do not
+        // invalidate a read already started by whichever notification arrived first.
+        guard isAsleep else { return }
         isAsleep = false
         generation &+= 1
         needReaderReset = true

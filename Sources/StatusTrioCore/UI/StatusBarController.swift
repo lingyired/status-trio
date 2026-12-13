@@ -749,8 +749,12 @@ final class StatusBarController: NSObject {
     private func scheduleStatusItemRepairAfterWake() {
         statusItemRepairTask?.cancel()
         statusItemRepairTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard let self, !self.isDisplayAsleep else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(500))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self, !self.isDisplayAsleep else { return }
             self.repairStatusItemAfterWake()
             self.renderCoalescer.cancel()
             self.renderLatestScene()
@@ -1533,7 +1537,6 @@ final class StatusBarController: NSObject {
             return
         }
         guard popoverToggleGate.shouldAccept(at: Date()) else { return }
-        guard let button = statusItem.button else { return }
         switch Self.statusItemClickAction(
             isShown: popover.isShown,
             presentedByHover: popoverPresentedByHover
@@ -1548,12 +1551,9 @@ final class StatusBarController: NSObject {
             // The panel is nonactivating and becomes key on its own. Forcing
             // activation here lets the next status-item press deactivate and
             // close it before mouse-up, which would reopen it (#224).
-            presentPopover(
-                relativeTo: button.bounds,
-                of: button,
-                preferredEdge: .minY,
-                activatesApplication: false
-            )
+            // During a display handoff AppKit can briefly report an obsolete
+            // menu-bar frame. Use the same validated anchor as the shortcut.
+            presentPopoverAtMenuBarOrFallback(activatesApplication: false)
         }
     }
 
@@ -1649,7 +1649,7 @@ final class StatusBarController: NSObject {
         case .ignore:
             break
         case .open:
-            presentPopoverFromShortcut()
+            presentPopoverAtMenuBarOrFallback()
         }
     }
 
@@ -1690,7 +1690,7 @@ final class StatusBarController: NSObject {
         guard backgroundUITesting.isEnabled, backgroundUITesting.opensStatusPanel else {
             return
         }
-        presentPopoverFromShortcut(
+        presentPopoverAtMenuBarOrFallback(
             pointerLocation: backgroundTestingPointerLocation(),
             activatesApplication: false,
             makesKeyWindow: false,
@@ -1718,7 +1718,7 @@ final class StatusBarController: NSObject {
         return NSPoint(x: target.frame.midX, y: target.frame.midY)
     }
 
-    private func presentPopoverFromShortcut(
+    private func presentPopoverAtMenuBarOrFallback(
         pointerLocation: NSPoint = NSEvent.mouseLocation,
         activatesApplication: Bool = true,
         makesKeyWindow: Bool = true,
