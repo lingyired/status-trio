@@ -111,6 +111,39 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
         let controls: [NSRect]
         let spinners: Int
         let height: CGFloat
+        let reports: [PanelAudioDeviceID: OutputDeviceRowHeightReport]
+    }
+
+    /// The row reports its collapsed height through a preference; this reader
+    /// keeps the last value so a test can assert what the panel would receive.
+    private final class HeightReportBox {
+        var reports: [PanelAudioDeviceID: OutputDeviceRowHeightReport] = [:]
+    }
+
+    private struct HeightReportReader<Content: View>: View {
+        let box: HeightReportBox
+        let content: Content
+
+        var body: some View {
+            content.onPreferenceChange(OutputDeviceRowHeightKey.self) { box.reports = $0 }
+        }
+    }
+
+    /// The report a row sends must describe the very height it was laid out
+    /// at, under the panel's content width, so the view model can validate it
+    /// against the layout signature it derives.
+    func testRowHeightReportCarriesMeasuredHeightAndLayoutSignature() async throws {
+        var rowState = airPodsRowState(listeningMode: nil)
+        rowState.supportsAirPodsSystemControls = true
+        rowState.airPodsSpatialSupported = true
+        let rendered = try await render(rowState)
+        let report = try XCTUnwrap(rendered.reports[rowState.key])
+        XCTAssertEqual(report.height, rendered.height, accuracy: 0.5)
+        XCTAssertEqual(report.signature.width, VolumeDeviceRowMetrics.contentWidth)
+        XCTAssertEqual(
+            report.signature.listening,
+            OutputDeviceRow.ListeningLayout.resolve(for: rowState)
+        )
     }
 
     /// A settled AirPods row with no control must not keep the disclosure
@@ -292,6 +325,7 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
         _ rowState: PanelAudioDeviceRow,
         width: CGFloat = 330
     ) async throws -> RenderedRow {
+        let heightReports = HeightReportBox()
         let suite = "StatusTrioCoreTests.OutputListeningModeRow.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removeTestSuite(named: suite) }
@@ -318,7 +352,9 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
         .environmentObject(localization)
         .environment(\.colorScheme, .light)
 
-        let hosting = NSHostingView(rootView: row)
+        let hosting = NSHostingView(
+            rootView: HeightReportReader(box: heightReports, content: row)
+        )
         hosting.appearance = NSAppearance(named: .aqua)
         hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
         hosting.layoutSubtreeIfNeeded()
@@ -338,6 +374,11 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
             }
             pending.append(contentsOf: subview.subviews)
         }
-        return RenderedRow(controls: controls, spinners: spinners, height: hosting.fittingSize.height)
+        return RenderedRow(
+            controls: controls,
+            spinners: spinners,
+            height: hosting.fittingSize.height,
+            reports: heightReports.reports
+        )
     }
 }

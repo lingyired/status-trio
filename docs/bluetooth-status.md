@@ -618,6 +618,10 @@ from the mapper flags alone: each output row reports its collapsed height, and
 the panel stores that per row identity. A settled fallback with inline groups or
 a wrapped unavailable caption therefore reserves its real height on the next
 open, and a row that later resolves to a real control replaces the measurement.
+Each measurement carries the layout it belongs to (listening layout, groups,
+caption text, width, language, bold text); when that layout changes, or the row
+disappears, the old height is retired and the estimate is used until the row
+reports again. Volume, selection or battery changes do not retire it.
 Closing the popover cancels discovery and subscriptions even when its SwiftUI
 content stays cached; reopening it starts a fresh discovery. A mode tap
 issues exactly one write. That write is not trusted blindly — the controller reads

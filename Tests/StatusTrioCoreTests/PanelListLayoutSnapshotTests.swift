@@ -207,6 +207,92 @@ final class PanelListLayoutSnapshotTests: XCTestCase {
                        "Bluetooth rows keep their existing skeleton")
     }
 
+    /// The height signature must follow only what changes a row's height:
+    /// layout kind, groups, caption text, width, language and bold text. Volume
+    /// or selection changes must leave a cached measurement valid.
+    func testLayoutSignatureTracksOnlyHeightAffectingChanges() {
+        let key = PanelAudioDeviceID(id: 12, uid: "aa-bb-cc-dd-ee-ff:output")
+        let base = PanelAudioDeviceRow(
+            key: key,
+            name: "AirPods Pro",
+            symbol: .symbol(name: "airpodspro", variableValue: nil, fallback: nil),
+            selected: true,
+            enabled: true,
+            accessibilityLabel: "AirPods Pro"
+        )
+        func signature(
+            _ row: PanelAudioDeviceRow,
+            width: CGFloat = VolumeDeviceRowMetrics.contentWidth,
+            language: String = "en",
+            bold: Bool = false
+        ) -> OutputDeviceRowLayoutSignature {
+            .resolve(for: row, width: width, language: language, boldText: bold)
+        }
+        let baseline = signature(base)
+
+        // Unrelated presentation changes keep the same signature.
+        var deselected = base
+        deselected.volumeText = "42%"
+        deselected.helpText = "Switch to AirPods Pro"
+        XCTAssertEqual(signature(deselected), baseline)
+        let otherSelection = PanelAudioDeviceRow(
+            key: key, name: "AirPods Pro",
+            symbol: .symbol(name: "airpodspro", variableValue: nil, fallback: nil),
+            selected: false, enabled: true, accessibilityLabel: "AirPods Pro"
+        )
+        XCTAssertEqual(signature(otherSelection), baseline)
+
+        // A layout change retires the measurement.
+        var capsule = base
+        capsule.listeningMode = BluetoothListeningModePresentation(
+            availableModes: [.noiseCancellation, .transparency],
+            selectedMode: .noiseCancellation
+        )
+        XCTAssertNotEqual(signature(capsule), baseline, "fast discovery -> settled fallback")
+
+        var inline = base
+        inline.supportsAirPodsSystemControls = true
+        inline.airPodsSpatialSupported = true
+        XCTAssertNotEqual(signature(inline), baseline, "inline fallback differs from no groups")
+
+        var caption = inline
+        caption.airPodsSpatialSupported = false
+        caption.airPodsConversationSupported = false
+        caption.listeningModeUnavailableText = "Listening mode unavailable"
+        var longerCaption = caption
+        longerCaption.listeningModeUnavailableText = String(
+            repeating: "Das Hörgerät unterstützt diesen Modus gerade nicht. ", count: 3
+        )
+        XCTAssertNotEqual(signature(longerCaption), signature(caption), "caption text")
+
+        XCTAssertNotEqual(signature(base, language: "de"), baseline, "language")
+        XCTAssertNotEqual(signature(base, width: 240), baseline, "width")
+        XCTAssertNotEqual(signature(base, bold: true), baseline, "bold text")
+    }
+
+    /// A row that is expanded, or still collapsing, must not report its
+    /// transient height as the collapsed layout.
+    func testCollapsedHeightReportSkipsExpandedAndAnimatingRows() {
+        let row = PanelAudioDeviceRow(
+            key: PanelAudioDeviceID(id: 13, uid: "aa-bb-cc-dd-ee-ff:output"),
+            name: "AirPods Pro",
+            symbol: .symbol(name: "airpodspro", variableValue: nil, fallback: nil),
+            selected: true,
+            enabled: true,
+            accessibilityLabel: "AirPods Pro"
+        )
+        func report(isExpanded: Bool, presented: CGFloat) -> [PanelAudioDeviceID: OutputDeviceRowHeightReport] {
+            OutputDeviceRow.collapsedHeightReport(
+                for: row, height: 96, width: 302, language: "en", boldText: false,
+                isExpanded: isExpanded, disclosurePresentedHeight: presented
+            )
+        }
+        XCTAssertTrue(report(isExpanded: true, presented: 0).isEmpty)
+        XCTAssertTrue(report(isExpanded: false, presented: 12).isEmpty,
+                      "A collapse animation's residual height is not the collapsed layout")
+        XCTAssertEqual(report(isExpanded: false, presented: 0)[row.key]?.height, 96)
+    }
+
     func testVolumeMetricsPreferMeasuredRowHeights() {
         let row = PanelAudioDeviceRow(
             key: PanelAudioDeviceID(id: 9, uid: "aa-bb-cc-dd-ee-ff:output"),

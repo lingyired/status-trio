@@ -13,7 +13,7 @@ struct VolumeControlsSection: View {
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
-    var onOutputRowHeightsChange: ([PanelAudioDeviceID: CGFloat]) -> Void = { _ in }
+    var onOutputRowHeightsChange: ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
 
     var body: some View {
         VolumeControlsView(
@@ -43,7 +43,7 @@ struct VolumeControlsView: View {
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
-    var onOutputRowHeightsChange: ([PanelAudioDeviceID: CGFloat]) -> Void = { _ in }
+    var onOutputRowHeightsChange: ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
 
     @State private var interaction: VolumeControlInteraction
 
@@ -54,7 +54,7 @@ struct VolumeControlsView: View {
         onOpenSoundSettings: @escaping () -> Void,
         fillColor: Color = .primary,
         matchesBrightnessThickness: Bool = false,
-        onOutputRowHeightsChange: @escaping ([PanelAudioDeviceID: CGFloat]) -> Void = { _ in }
+        onOutputRowHeightsChange: @escaping ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
     ) {
         self.state = state
         self.actions = actions

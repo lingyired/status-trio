@@ -57,7 +57,7 @@ struct OutputDeviceRow: View {
     /// same value, so the view and the snapshot cannot drift into two
     /// similar-but-different if/else trees. It describes what is drawn today,
     /// never what the hardware might support later.
-    struct ListeningLayout: Equatable {
+    struct ListeningLayout: Hashable {
         /// A listening capsule line: a real control, the fast-discovery
         /// skeleton, or a vendor placeholder.
         var showsCapsuleLine = false
@@ -88,6 +88,35 @@ struct OutputDeviceRow: View {
 
     var showsInlineExtraGroup: Bool {
         listeningLayout.showsInlineExtraGroups
+    }
+
+    /// The height report a row sends for the collapsed list snapshot.
+    ///
+    /// An expanded disclosure, or one still animating back to zero, reports
+    /// nothing: the snapshot describes the collapsed list, and a mid-collapse
+    /// residual height must not be cached as if it were the settled layout.
+    static func collapsedHeightReport(
+        for row: PanelAudioDeviceRow,
+        height: CGFloat,
+        width: CGFloat,
+        language: String,
+        boldText: Bool,
+        isExpanded: Bool,
+        disclosurePresentedHeight: CGFloat
+    ) -> [PanelAudioDeviceID: OutputDeviceRowHeightReport] {
+        guard !isExpanded, disclosurePresentedHeight == 0,
+              height.isFinite, height > 0, width > 0 else {
+            return [:]
+        }
+        return [row.key: OutputDeviceRowHeightReport(
+            height: height,
+            signature: OutputDeviceRowLayoutSignature.resolve(
+                for: row,
+                width: width,
+                language: language,
+                boldText: boldText
+            )
+        )]
     }
 
     /// AirPods controls align with the device icon's left edge (no text-column
@@ -128,13 +157,19 @@ struct OutputDeviceRow: View {
             }
         }
         // Report the collapsed row height so the reopen skeleton can reserve
-        // exactly what was drawn. An expanded disclosure is not part of the
-        // collapsed list the snapshot describes, so it reports nothing and the
-        // last collapsed value stays cached downstream.
+        // exactly what was drawn, tagged with the layout it was measured for.
         .background(GeometryReader { geometry in
             Color.clear.preference(
                 key: OutputDeviceRowHeightKey.self,
-                value: expanded ? [:] : [state.key: geometry.size.height]
+                value: Self.collapsedHeightReport(
+                    for: state,
+                    height: geometry.size.height,
+                    width: geometry.size.width,
+                    language: localization.resolvedLanguage.rawValue,
+                    boldText: panelBoldText,
+                    isExpanded: expanded,
+                    disclosurePresentedHeight: disclosure.presentedHeight
+                )
             )
         })
         .onPreferenceChange(AirPodsControlsHeightKey.self) { height in
@@ -435,19 +470,64 @@ private struct AirPodsControlsHeightKey: PreferenceKey {
     }
 }
 
+/// The properties of a rendered output row that can change its collapsed
+/// height. Kept narrow on purpose: volume text, selection or a battery level
+/// change must not invalidate a cached measurement, while a listening layout,
+/// a longer caption, another language or a width change must.
+struct OutputDeviceRowLayoutSignature: Hashable, Sendable {
+    let rowKey: PanelAudioDeviceID
+    let listening: OutputDeviceRow.ListeningLayout
+    let spatialSupported: Bool
+    let conversationSupported: Bool
+    /// The caption text, but only while the caption is actually drawn.
+    let unavailableText: String?
+    let width: CGFloat
+    let language: String
+    let boldText: Bool
+
+    static func resolve(
+        for row: PanelAudioDeviceRow,
+        width: CGFloat,
+        language: String,
+        boldText: Bool
+    ) -> OutputDeviceRowLayoutSignature {
+        let listening = OutputDeviceRow.ListeningLayout.resolve(for: row)
+        return OutputDeviceRowLayoutSignature(
+            rowKey: row.key,
+            listening: listening,
+            spatialSupported: row.airPodsSpatialSupported,
+            conversationSupported: row.airPodsConversationSupported,
+            unavailableText: listening.showsUnavailableCaption
+                ? row.listeningModeUnavailableText
+                : nil,
+            width: ceil(width),
+            language: language,
+            boldText: boldText
+        )
+    }
+}
+
+/// One measured row height together with the layout it was measured for.
+struct OutputDeviceRowHeightReport: Equatable {
+    let height: CGFloat
+    let signature: OutputDeviceRowLayoutSignature
+}
+
 /// The collapsed height each rendered output row occupies, keyed by the row's
-/// stable identity.
+/// stable identity, with the layout signature it belongs to.
 ///
 /// The panel uses it to persist an accurate reopen skeleton instead of
 /// estimating the AirPods fallback rows (inline groups, unavailable caption)
-/// from their mapper flags alone. Merging by max keeps a row's last collapsed
-/// value when another row is expanded and reports nothing.
+/// from their mapper flags alone, and the signature lets it reject a late
+/// report from a layout that is no longer on screen.
 struct OutputDeviceRowHeightKey: PreferenceKey {
-    static let defaultValue: [PanelAudioDeviceID: CGFloat] = [:]
+    static let defaultValue: [PanelAudioDeviceID: OutputDeviceRowHeightReport] = [:]
     static func reduce(
-        value: inout [PanelAudioDeviceID: CGFloat],
-        nextValue: () -> [PanelAudioDeviceID: CGFloat]
+        value: inout [PanelAudioDeviceID: OutputDeviceRowHeightReport],
+        nextValue: () -> [PanelAudioDeviceID: OutputDeviceRowHeightReport]
     ) {
-        value.merge(nextValue()) { current, next in max(current, next) }
+        value.merge(nextValue()) { current, next in
+            current.height >= next.height ? current : next
+        }
     }
 }
