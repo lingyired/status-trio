@@ -26,9 +26,15 @@ struct DeviceListExpansionButton: View {
             }
             .frame(maxWidth: .infinity, alignment: .center)
             .foregroundStyle(.secondary)
-            .padding(.vertical, 5)
+            // One standard item height, like the device rows above it. The
+            // old 5pt vertical padding plus the hover wash made this wide
+            // control read taller than a row; a fixed hit target keeps the
+            // list rhythm even (#432).
+            .frame(height: PanelSummaryActionMetrics.hitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        // No wash inset: the 24pt frame already leaves room above and below
+        // the text, and the highlight should match a row's height exactly.
+        .buttonStyle(PanelHoverButtonStyle(washInset: 0))
     }
 }

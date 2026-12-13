@@ -481,7 +481,7 @@ struct AirPodsSystemControlsView: View {
                 Button { model.refresh() } label: {
                     Label(localization.string(.airPodsRetry), systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .disabled(model.busy || model.spatialWriting)
                 .font(.caption)
                 Text(localization.string(key))
@@ -608,7 +608,7 @@ struct AirPodsSystemControlsView: View {
             .padding(.vertical, 2)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

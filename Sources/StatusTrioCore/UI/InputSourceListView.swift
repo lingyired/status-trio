@@ -40,7 +40,7 @@ struct InputSourceListView: View {
 
             Divider()
             Button(state.openSettingsLabel, action: onOpenKeyboardSettings)
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .accessibilityLabel(state.openSettingsLabel)
         }
     }
@@ -90,7 +90,7 @@ struct InputSourceListView: View {
                     .contentShape(Rectangle())
                     .padding(.vertical, 3)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .accessibilityLabel(row.name)
                 .accessibilityAddTraits(row.isCurrent ? .isSelected : [])
             }

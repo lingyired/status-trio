@@ -110,7 +110,7 @@ private struct BrightnessRowView: View {
                     .foregroundStyle(.secondary)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .help(localization.string(.brightnessActionOpenSettings))
             .accessibilityLabel(localization.string(.brightnessActionOpenSettings))
         }

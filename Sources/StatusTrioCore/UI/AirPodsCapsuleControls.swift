@@ -121,7 +121,7 @@ struct AirPodsSpatialConversationView: View {
                 Button { model.refresh() } label: {
                     Label(localization.string(.airPodsRetry), systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .disabled(model.busy || model.spatialWriting)
                 .font(.caption)
                 VStack(alignment: .leading) {

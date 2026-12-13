@@ -601,8 +601,27 @@ device controller nor its timings are disturbed. Discovery runs when the panel
 opens, connected-device membership changes, or the output list or current output
 changes. If one connected AirPods has no resolvable control yet, CoreAudio is
 rechecked after 150 ms, another 450 ms, and another 1 second, stopping as soon as
-the endpoint is ready. These finite readiness retries do not write a mode, repeat
-HUAWEI queries, or relax endpoint matching. There is no recurring discovery poll.
+the endpoint is ready. The row's placeholder is released after those probes, and a
+short bounded recovery window (2 s and 4 s later) keeps checking in case the HAL
+publishes `lstm`/`lsms` late without another notification; a control that appears
+then is shown without reopening the panel. The settled phase is a UI statement
+only: it means the skeleton and the empty disclosure layout are gone, not that
+the recovery task has finished. A row whose hardware could support listening
+modes but has no control after settling falls back to its inline Spatial /
+Conversation groups, or to the unavailable line when it has none; it never
+reserves a capsule row for a control that has not arrived. These finite
+readiness probes do not write a mode, repeat HUAWEI queries, or relax endpoint
+matching. There is no recurring discovery poll.
+
+The reopen skeleton is sized from the heights the rows actually laid out, not
+from the mapper flags alone: each output row reports its collapsed height, and
+the panel stores that per row identity. A settled fallback with inline groups or
+a wrapped unavailable caption therefore reserves its real height on the next
+open, and a row that later resolves to a real control replaces the measurement.
+Each measurement carries the layout it belongs to (listening layout, groups,
+caption text, width, language, bold text); when that layout changes, or the row
+disappears, the old height is retired and the estimate is used until the row
+reports again. Volume, selection or battery changes do not retire it.
 Closing the popover cancels discovery and subscriptions even when its SwiftUI
 content stays cached; reopening it starts a fresh discovery. A mode tap
 issues exactly one write. That write is not trusted blindly — the controller reads

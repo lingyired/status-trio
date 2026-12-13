@@ -420,7 +420,7 @@ struct BluetoothStatusView: View {
         )) {
             PanelActionGlyph(systemName: "arrow.clockwise", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(.secondary)
         .disabled(!BluetoothSummaryActionAvailability.isRefreshEnabled(
             availability: controller.availability,
@@ -435,7 +435,7 @@ struct BluetoothStatusView: View {
             PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(.secondary)
         .help(localization.string(.bluetoothActionOpenSettings))
         .accessibilityLabel(localization.string(.bluetoothActionOpenSettings))
@@ -456,7 +456,7 @@ struct BluetoothStatusView: View {
         } label: {
             PanelActionGlyph(systemName: presentation.symbolName, size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(powerIconColor(for: presentation.iconState))
         .disabled(!presentation.toggleEnabled)
         .help(
@@ -491,7 +491,7 @@ struct BluetoothStatusView: View {
     private var titleBlock: some View {
         if let action = summaryPresentation.rowAction {
             Button(action: { perform(action) }) { titleContent }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .accessibilityLabel(rowAccessibilityLabel)
         } else {
             titleContent
@@ -687,7 +687,7 @@ struct BluetoothStatusView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(localization.string(key), action: action)
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .font(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)

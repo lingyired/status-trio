@@ -13,6 +13,7 @@ struct VolumeControlsSection: View {
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
+    var onOutputRowHeightsChange: ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
 
     var body: some View {
         VolumeControlsView(
@@ -21,7 +22,8 @@ struct VolumeControlsSection: View {
             scrollTargets: scrollTargets,
             onOpenSoundSettings: onOpenSoundSettings,
             fillColor: fillColor,
-            matchesBrightnessThickness: matchesBrightnessThickness
+            matchesBrightnessThickness: matchesBrightnessThickness,
+            onOutputRowHeightsChange: onOutputRowHeightsChange
         )
     }
 }
@@ -41,6 +43,7 @@ struct VolumeControlsView: View {
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
+    var onOutputRowHeightsChange: ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
 
     @State private var interaction: VolumeControlInteraction
 
@@ -50,7 +53,8 @@ struct VolumeControlsView: View {
         scrollTargets: PopoverScrollTargets,
         onOpenSoundSettings: @escaping () -> Void,
         fillColor: Color = .primary,
-        matchesBrightnessThickness: Bool = false
+        matchesBrightnessThickness: Bool = false,
+        onOutputRowHeightsChange: @escaping ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
     ) {
         self.state = state
         self.actions = actions
@@ -58,6 +62,7 @@ struct VolumeControlsView: View {
         self.onOpenSoundSettings = onOpenSoundSettings
         self.fillColor = fillColor
         self.matchesBrightnessThickness = matchesBrightnessThickness
+        self.onOutputRowHeightsChange = onOutputRowHeightsChange
         _interaction = State(
             initialValue: VolumeControlInteraction(
                 setVolume: { actions.setVolume($0) },
@@ -92,7 +97,7 @@ struct VolumeControlsView: View {
                             .foregroundStyle(state.muted ? Color.red : Color.secondary)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.panelHover)
                     .disabled(!state.canMute)
                     .help(state.muteHelp)
                     .accessibilityLabel(state.muteHelp)
@@ -135,7 +140,8 @@ struct VolumeControlsView: View {
                     previewLanguageCode: state.previewLanguageCode,
                     onSelect: { actions.selectOutput($0) },
                     onSelectListeningMode: { actions.setListeningMode(address: $0, mode: $1) },
-                    skeleton: state.deviceListPlaceholder
+                    skeleton: state.deviceListPlaceholder,
+                    onRowHeightsChange: onOutputRowHeightsChange
                 )
             }
         }
@@ -169,7 +175,7 @@ struct VolumeControlsView: View {
                 .foregroundStyle(.secondary)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .help(localization.string(.volumeActionOpenSettings))
         .accessibilityLabel(localization.string(.volumeActionOpenSettings))
     }

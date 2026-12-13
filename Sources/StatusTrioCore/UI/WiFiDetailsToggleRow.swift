@@ -34,7 +34,7 @@ struct WiFiDetailsToggleRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .accessibilityLabel(
             localization.string(
                 WiFiNetworkPresentation.detailsToggleTitleKey(isExpanded: isExpanded)

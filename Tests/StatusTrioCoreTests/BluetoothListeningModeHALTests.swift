@@ -18,6 +18,8 @@ final class FakeListeningModeBackend: BluetoothListeningModePropertyReading, @un
         var size = UInt32(MemoryLayout<UInt32>.size)
         var value: UInt32 = 0
         var settable = true
+        /// The property exists and has the right size, but reading it fails.
+        var readFails = false
     }
 
     var lstm = Slot(value: 2)
@@ -42,7 +44,7 @@ final class FakeListeningModeBackend: BluetoothListeningModePropertyReading, @un
             return readListeningMode()
         }
         let slot = slot(for: selector)
-        return slot.exists ? slot.value : nil
+        return slot.exists && !slot.readFails ? slot.value : nil
     }
 
     func isSettable(_ deviceID: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> Bool {
@@ -75,7 +77,7 @@ final class FakeListeningModeBackend: BluetoothListeningModePropertyReading, @un
         lock.lock()
         defer { lock.unlock() }
         guard let script = lstmReadScript else {
-            return lstm.exists ? lstm.value : nil
+            return lstm.exists && !lstm.readFails ? lstm.value : nil
         }
         guard !script.isEmpty else { return nil }
         let index = min(readCursor, script.count - 1)

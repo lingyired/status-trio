@@ -43,7 +43,7 @@ struct InputSourceStatusView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .accessibilityLabel(state.title)
             .accessibilityValue(state.currentName ?? "")
 
@@ -52,7 +52,7 @@ struct InputSourceStatusView: View {
                     .foregroundStyle(.secondary)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .help(state.openSettingsLabel)
             .accessibilityLabel(state.openSettingsLabel)
         }

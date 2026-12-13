@@ -169,10 +169,15 @@ struct BluetoothDeviceList: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .foregroundStyle(.secondary)
-                    .padding(.vertical, 5)
+                    // One standard item height, like the device rows above;
+                    // the old vertical padding plus the hover wash read taller
+                    // than a row (#432).
+                    .frame(height: PanelSummaryActionMetrics.hitTarget)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                // No wash inset: the 24pt frame already spaces the text, and
+                // the highlight should match a row's height exactly.
+                .buttonStyle(PanelHoverButtonStyle(washInset: 0))
             }
         }
         .coordinateSpace(name: Self.geometryCoordinateSpace)

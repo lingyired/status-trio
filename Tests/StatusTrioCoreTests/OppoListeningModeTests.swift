@@ -393,6 +393,7 @@ final class OppoControllerTests: XCTestCase {
             oppoTransport: transport,
             oppoEndpointProvider: ScriptedOppoEndpointProvider(endpointID: endpoint),
             airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: [],
             failureClearDelay: .milliseconds(1),
             previewSettleDelay: .milliseconds(1)
         )

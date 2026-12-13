@@ -84,7 +84,7 @@ struct HighEnergyAppsView: View {
                             .frame(maxWidth: .infinity, alignment: .center)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.panelHover)
                     .accessibilityLabel(localization.string(showsAllRows ? .commonCollapse : .commonExpand))
                 }
                 if !ranking.isWindowComplete && ranking.effectiveDuration > 0 {
@@ -149,7 +149,7 @@ struct HighEnergyAppsView: View {
                 .accessibilityLabel(rowAccessibilityLabel(for: app, ranking: ranking))
                 .help(app.name)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
@@ -175,7 +175,7 @@ struct HighEnergyAppsView: View {
                     .frame(width: 16, height: 16)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .help(localization.format(.appForceQuitAction, target.displayName))
             .accessibilityLabel(localization.format(.appForceQuitAction, target.displayName))
         } else {

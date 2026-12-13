@@ -82,10 +82,26 @@ struct BatteryStatusView: View {
                     }
 
                     Spacer()
+
+                    // The chevron is the row's own affordance: it opens the
+                    // same page as the row text, so it lives inside this
+                    // button instead of being a second hover target for one
+                    // action (#432). Its trailing edge still lines up with the
+                    // same affordance in the rows below.
+                    if hasDetails {
+                        PanelActionGlyph(
+                            systemName: "chevron.right",
+                            font: .caption.weight(.semibold),
+                            size: PanelSummaryActionMetrics.actionSlot
+                        )
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                        .help(localization.string(.batteryDetailsTitle))
+                    }
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .disabled(!hasDetails)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(state.accessibilityValue)
@@ -102,25 +118,6 @@ struct BatteryStatusView: View {
                 )
             }
 
-            // The chevron sits immediately left of the gear so its right edge
-            // lines up with the same affordance in the rows below. The power-mode
-            // shortcuts that used to sit ahead of it moved to the Quick Actions
-            // grid (#395), so the row now ends with these two fixed actions.
-            if hasDetails {
-                Button(action: onOpenBatteryDetails) {
-                    PanelActionGlyph(
-                        systemName: "chevron.right",
-                        font: .caption.weight(.semibold),
-                        size: PanelSummaryActionMetrics.actionSlot
-                    )
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.tertiary)
-                .accessibilityLabel(localization.string(.batteryDetailsTitle))
-                .help(localization.string(.batteryDetailsTitle))
-            }
-
             if state.showsSettings {
                 Button(action: onOpenBatterySettings) {
                     PanelActionGlyph(
@@ -130,7 +127,7 @@ struct BatteryStatusView: View {
                     .contentShape(Rectangle())
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .foregroundStyle(.secondary)
                 .help(localization.string(.batteryActionOpenSettings))
                 .accessibilityLabel(localization.string(.batteryActionOpenSettings))
@@ -261,7 +258,7 @@ private struct HighPowerQuickButton: View {
                 )
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(isSelected ? Color.blue : Color.secondary)
         .help(
             localization.string(
@@ -299,7 +296,7 @@ private struct LowPowerQuickButton: View {
                 )
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(isSelected ? Color.green : Color.secondary)
         .help(localization.string(.lowPowerModeToggle))
         .disabled(controller.isApplying)

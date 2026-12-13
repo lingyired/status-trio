@@ -264,17 +264,24 @@ enum AudioPanelMapper {
             case .none:
                 mayHaveListeningModes = false
             }
+            // A capability expectation, not a layout hold: this row's hardware
+            // could expose a listening-mode control. It drives the
+            // "unavailable" explanation once discovery settles, but never the
+            // skeleton on its own (#434).
             let expectsListeningControl = listeningModes != nil
                 && device.isCurrent && device.isBluetoothAudio
                 && (control != nil || mayHaveListeningModes) && !isPreview
-            // Discovery is "in flight" until the controller's bounded attempt
-            // settles. Holding the row in this state makes the first frame use
+            // Discovery is "in flight" until the controller's fast probes
+            // settle. Holding the row in this state makes the first frame use
             // the post-discovery layout instead of the taller unavailable
             // fallback (#354). An untried controller (.idle) counts as in
             // flight so a freshly opened panel never flashes the fallback.
             // Preview rows resolve their synthetic control synchronously on the
             // next refresh, so hold their final layout too instead of flashing
             // the inline fallback for one frame on panel open.
+            // `.settled` releases the placeholder even while the controller
+            // keeps its bounded recovery probe running (#434): the row falls
+            // back to the inline groups or the unavailable line.
             let previewControlPending = isPreview
                 && listeningModes != nil
                 && supportsSystemControls

@@ -62,7 +62,7 @@ struct PopoverFooterView: View {
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .keyboardShortcut(",", modifiers: .command)
             .accessibilityLabel(settingsTitle)
 
@@ -111,6 +111,9 @@ struct PopoverFooterView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            // A borderless menu draws no hover state of its own; the shared
+            // wash is what tells the user the ellipsis opens a menu (#432).
+            .panelHoverHighlight(cornerRadius: 6)
             .help(localization.string(.menuMore))
         }
         .font(.callout)

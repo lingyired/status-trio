@@ -74,12 +74,12 @@ struct WiFiNetworkListView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(localization.string(.wifiActionOpenSettings), action: onOpenWiFiSettings)
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .accessibilityLabel(localization.string(.wifiActionOpenSettings))
             // Internet Sharing can share from the Wi-Fi connection too, so this
             // is offered here and not only on the wired details page.
             Button(localization.string(.networkActionShareInternet), action: onOpenSharingSettings)
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .help(localization.string(.networkActionShareInternetHelp))
         }
     }
@@ -107,7 +107,7 @@ struct WiFiNetworkListView: View {
             Button(action: onRefresh) {
                 PanelActionGlyph(systemName: "arrow.clockwise")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .disabled(!state.canRefresh)
             .accessibilityLabel(localization.string(.wifiRefresh))
         }
@@ -261,7 +261,7 @@ struct WiFiNetworkListView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .disabled(!row.opensSettings)
         .overlay(alignment: .leading) {
             if row.selected && !row.opensSettings {
@@ -294,7 +294,7 @@ private struct WiFiDetailsView: View {
             Button(showsMore ? state.showLessTitle : state.showMoreTitle) {
                 showsMore.toggle()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
         }
         .padding(.leading, 26)
         .font(.caption)

@@ -166,7 +166,7 @@ struct TopAppsListView: View {
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
@@ -193,7 +193,7 @@ struct TopAppsListView: View {
                     .frame(width: 16, height: 16)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .help(localization.format(.appForceQuitAction, target.displayName))
             .accessibilityLabel(localization.format(.appForceQuitAction, target.displayName))
         } else {

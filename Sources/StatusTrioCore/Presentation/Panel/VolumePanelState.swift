@@ -32,11 +32,10 @@ struct PanelAudioDeviceRow: Equatable, Identifiable, Sendable {
     /// arrives (#354).
     var listeningModeIsBeingDiscovered: Bool = false
     /// True when this row's hardware is expected to publish a listening-mode
-    /// control even if it has not arrived yet. Discovery can settle before
-    /// CoreAudio publishes `lstm` (AirPods 5 is slower than the readiness retry
-    /// budget), and the row must still hold the one-line capsule layout instead
-    /// of falling back to the taller inline Spatial/Conversation groups (#354
-    /// follow-up).
+    /// control even if it has not arrived yet. This is a capability expectation,
+    /// not a layout hold: it feeds the "listening mode unavailable" explanation
+    /// after discovery settles, while the skeleton is owned solely by
+    /// `listeningModeIsBeingDiscovered` (#434).
     var expectsAirPodsListeningControl: Bool = false
     /// True for a non-AirPods vendor headset (HUAWEI / Redmi / OPPO) whose
     /// listening-mode read is still in flight. Those rows have no Spatial /

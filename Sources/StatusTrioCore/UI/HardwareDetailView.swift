@@ -99,7 +99,7 @@ struct HardwareDetailView: View {
                 .foregroundStyle(.secondary)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .help(localization.string(.hardwareDetailOpenActivityMonitor))
         .accessibilityLabel(localization.string(.hardwareDetailOpenActivityMonitor))
     }

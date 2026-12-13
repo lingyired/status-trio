@@ -300,6 +300,7 @@ final class RedmiControllerTests: XCTestCase {
             redmiTransport: transport,
             redmiEndpointProvider: ScriptedRedmiEndpointProvider(endpointID: endpoint),
             airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: [],
             failureClearDelay: .milliseconds(1),
             previewSettleDelay: .milliseconds(1)
         )

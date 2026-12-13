@@ -597,6 +597,152 @@ final class StatusPanelViewModelTests: XCTestCase {
         XCTAssertEqual(panel.volume.listeningModeTaskID, "BBCCDDEEFF01|outputs:|current:|visible:true|open:1")
     }
 
+    /// The reopen skeleton is built from the heights SwiftUI actually laid out,
+    /// not from mapper flags alone: a settled AirPods fallback (inline groups or
+    /// a wrapped caption) is taller than the single-line default (#434).
+    func testMeasuredOutputRowHeightsFeedTheReopenSnapshot() async throws {
+        let airPods = AudioOutputDevice(
+            id: 42, name: "AirPods Pro", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2014 4c"
+        )
+        let fixture = PanelStoreFixture(outputDevices: [airPods])
+        let panel = fixture.makePanel()
+        panel.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        let row = try XCTUnwrap(panel.volume.rows.first)
+        XCTAssertGreaterThan(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            VolumeDeviceRowMetrics.singleLineHeight,
+            "The settled AirPods fallback is not a single-line row"
+        )
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [Double(VolumeDeviceRowMetrics.estimatedHeight(for: row))]
+        )
+
+        panel.recordOutputRowHeights([row.key: report(for: row, height: 96, panel: panel, fixture: fixture)])
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [96],
+            "The measured height replaces the estimate"
+        )
+
+        // A late report for an identity that is no longer listed is ignored.
+        panel.recordOutputRowHeights([
+            PanelAudioDeviceID(id: 999, uid: "gone"):
+                report(for: row, height: 40, panel: panel, fixture: fixture)
+        ])
+        XCTAssertEqual(panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights, [96])
+
+        // A late report measured for another layout is ignored too, and the
+        // cached value is retired instead of winning forever.
+        fixture.localization.setPreference(.language(.german))
+        let stale = report(
+            for: row, height: 40, panel: panel, fixture: fixture,
+            language: .english
+        )
+        panel.recordOutputRowHeights([row.key: stale])
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [Double(VolumeDeviceRowMetrics.estimatedHeight(for: row))],
+            "The English measurement must not survive a language change"
+        )
+    }
+
+    /// A volume or selection change redraws text but not the row's layout, so
+    /// its cached measurement stays valid.
+    func testVolumeChangesKeepTheMeasuredRowHeight() async throws {
+        let airPods = AudioOutputDevice(
+            id: 42, name: "AirPods Pro", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2014 4c"
+        )
+        let fixture = PanelStoreFixture(outputDevices: [airPods])
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        let row = try XCTUnwrap(panel.volume.rows.first)
+        panel.recordOutputRowHeights([row.key: report(for: row, height: 96, panel: panel, fixture: fixture)])
+
+        fixture.volume.send(VolumeStatus(
+            scalar: 0.91, isMuted: false, deviceName: "AirPods Pro",
+            currentDevice: airPods, outputDevices: [airPods], canSetVolume: true, canMute: true
+        ))
+        let scaled = await waitForYields { panel.volume.scalar == 0.91 }
+        XCTAssertTrue(scaled)
+        fixture.updateScheduler.runScheduled()
+
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [96],
+            "A volume change must not invalidate the row's layout measurement"
+        )
+    }
+
+    /// Removing every output row drops the in-memory measurements but keeps the
+    /// persisted reopen snapshot. A device that comes back is estimated afresh
+    /// until SwiftUI measures it again.
+    func testEmptyOutputListClearsMeasurementsButKeepsThePersistedSnapshot() async throws {
+        let airPods = AudioOutputDevice(
+            id: 42, name: "AirPods Pro", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2014 4c"
+        )
+        let fixture = PanelStoreFixture(outputDevices: [airPods])
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        let row = try XCTUnwrap(panel.volume.rows.first)
+        panel.recordOutputRowHeights([row.key: report(for: row, height: 96, panel: panel, fixture: fixture)])
+        XCTAssertEqual(panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights, [96])
+
+        fixture.volume.send(VolumeStatus(
+            scalar: 0.4, isMuted: false, deviceName: nil, currentDevice: nil, outputDevices: []
+        ))
+        let emptied = await waitForYields { panel.volume.rows.isEmpty }
+        XCTAssertTrue(emptied)
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [96],
+            "The persisted reopen snapshot survives an empty live list"
+        )
+
+        fixture.volume.send(VolumeStatus(
+            scalar: 0.4, isMuted: false, deviceName: "AirPods Pro",
+            currentDevice: airPods, outputDevices: [airPods], canSetVolume: true, canMute: true
+        ))
+        let restored = await waitForYields { panel.volume.rows.count == 1 }
+        XCTAssertTrue(restored)
+        let restoredRow = try XCTUnwrap(panel.volume.rows.first)
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [Double(VolumeDeviceRowMetrics.estimatedHeight(for: restoredRow))],
+            "A reconnected device must not inherit the retired measurement"
+        )
+    }
+
+    private func report(
+        for row: PanelAudioDeviceRow,
+        height: CGFloat,
+        panel: StatusPanelViewModel,
+        fixture: PanelStoreFixture,
+        language: AppLanguage? = nil,
+        boldText: Bool? = nil
+    ) -> OutputDeviceRowHeightReport {
+        OutputDeviceRowHeightReport(
+            height: height,
+            signature: OutputDeviceRowLayoutSignature.resolve(
+                for: row,
+                width: VolumeDeviceRowMetrics.contentWidth,
+                language: (language ?? fixture.localization.resolvedLanguage).rawValue,
+                boldText: boldText ?? panel.statusPanelBoldTextEnabled
+            )
+        )
+    }
+
     /// The listening-mode master switch must be a real gate on the volume rows:
     /// with it off, the preview rows and any real capsules disappear even when
     /// the preview toggle is on, and the discovery identity is marked closed so

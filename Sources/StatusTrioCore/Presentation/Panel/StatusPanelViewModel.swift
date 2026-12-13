@@ -176,6 +176,18 @@ final class StatusPanelViewModel: ObservableObject {
     /// Persisted per-list layout, shared with the views so a reopened panel can
     /// reserve last time's height while the lists re-read their rows.
     let layoutSnapshots: PanelListLayoutSnapshotStore
+    /// The last collapsed height SwiftUI actually laid out for each output row,
+    /// keyed by row identity and tagged with the layout it was measured for.
+    /// Filled from `OutputDeviceRowHeightKey`, so the reopen snapshot records
+    /// the real fallback layout (inline AirPods groups, a wrapped unavailable
+    /// caption) instead of a mapper-only estimate, and a layout change retires
+    /// the old value instead of preferring it forever.
+    private var measuredOutputRowHeights: [PanelAudioDeviceID: MeasuredOutputRowHeight] = [:]
+
+    private struct MeasuredOutputRowHeight: Equatable {
+        let height: CGFloat
+        let signature: OutputDeviceRowLayoutSignature
+    }
     private let localization: Localization
     private let inputSourceController: InputSourceController
     private let chargeToFullNow: ChargeToFullNowController?
@@ -1895,13 +1907,98 @@ final class StatusPanelViewModel: ObservableObject {
             listeningModeTaskID = state.listeningModeTaskID
         }
         guard volumeControl.update(state) else { return }
+        guard !state.rows.isEmpty else {
+            // The list is gone: the persisted reopen snapshot stays valid, but
+            // no in-memory measurement may survive to be applied to a later
+            // list under a recycled identity.
+            measuredOutputRowHeights.removeAll()
+            return
+        }
         // Once real rows are back, remember the collapsed layout so the next
         // open can reserve its height, and mark the section as loaded so it stops
         // asking for the skeleton.
-        guard !state.rows.isEmpty else { return }
         volumeDeviceRowsLoaded = true
+        saveVolumeLayoutSnapshot(state)
+    }
+
+    /// Records the collapsed heights SwiftUI laid out for the output rows.
+    ///
+    /// A report is accepted only when its layout signature still matches the
+    /// row's current one: a late report from a skeleton, an inline fallback or
+    /// a previous caption must not overwrite the height of the layout now on
+    /// screen. Entries for rows that disappeared, or whose layout changed, are
+    /// retired here as well as on every volume publish, so cleanup never hangs
+    /// on a SwiftUI callback alone.
+    func recordOutputRowHeights(_ reports: [PanelAudioDeviceID: OutputDeviceRowHeightReport]) {
+        guard !reports.isEmpty else { return }
+        let state = volumeControl.volume
+        guard !state.rows.isEmpty else {
+            measuredOutputRowHeights.removeAll()
+            return
+        }
+        let expected = retireStaleMeasurements(for: state.rows)
+        for (key, report) in reports {
+            guard let signature = expected[key],
+                  report.signature == signature,
+                  report.height.isFinite, report.height > 0 else { continue }
+            measuredOutputRowHeights[key] = MeasuredOutputRowHeight(
+                height: report.height,
+                signature: signature
+            )
+        }
+        saveVolumeLayoutSnapshot(state)
+    }
+
+    /// Drops every cached measurement whose row disappeared or whose layout
+    /// changed since it was measured, and returns the signatures the current
+    /// rows would report now.
+    ///
+    /// This runs on every volume publish as well as on every SwiftUI report, so
+    /// invalidation never depends on a preference callback alone.
+    private func retireStaleMeasurements(
+        for rows: [PanelAudioDeviceRow]
+    ) -> [PanelAudioDeviceID: OutputDeviceRowLayoutSignature] {
+        let expected = expectedLayoutSignatures(for: rows)
+        measuredOutputRowHeights = measuredOutputRowHeights.filter { key, entry in
+            expected[key] == entry.signature
+        }
+        return expected
+    }
+
+    /// The layout signature each row would report right now. The row measures at
+    /// its real width; the panel is a fixed 330-point surface with a 14-point
+    /// inset, so the model side uses the same content width. A mismatch only
+    /// drops the measurement (the estimate still draws), never a wrong height.
+    private func expectedLayoutSignatures(
+        for rows: [PanelAudioDeviceRow]
+    ) -> [PanelAudioDeviceID: OutputDeviceRowLayoutSignature] {
+        let language = localization.resolvedLanguage.rawValue
+        let boldText = statusPanelBoldTextEnabled
+        return Dictionary(uniqueKeysWithValues: rows.map { row in
+            (row.key, OutputDeviceRowLayoutSignature.resolve(
+                for: row,
+                width: VolumeDeviceRowMetrics.contentWidth,
+                language: language,
+                boldText: boldText
+            ))
+        })
+    }
+
+    private func saveVolumeLayoutSnapshot(_ state: VolumePanelState) {
+        guard !state.rows.isEmpty else {
+            // The list is gone: the persisted reopen snapshot stays valid, but
+            // no in-memory measurement may survive to be applied to a later
+            // list under a recycled identity.
+            measuredOutputRowHeights.removeAll()
+            return
+        }
+        _ = retireStaleMeasurements(for: state.rows)
+        let measured = measuredOutputRowHeights.mapValues(\.height)
         let snapshot = PanelListLayoutSnapshot(
-            rowHeights: VolumeDeviceRowMetrics.rowHeights(for: state.visibleRows(expanded: false)),
+            rowHeights: VolumeDeviceRowMetrics.rowHeights(
+                for: state.visibleRows(expanded: false),
+                measured: measured
+            ),
             hasExpansionButton: state.hasHiddenRows,
             showsDeviceList: state.showsDeviceList
         )
