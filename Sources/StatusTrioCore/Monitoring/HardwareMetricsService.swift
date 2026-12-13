@@ -594,16 +594,56 @@ final class HardwareMetricsService: ObservableObject {
         sampler.releaseTemperatureFallback()
     }
 
-    func wake() {
-        // The system and display may both report the same wake. Do not
-        // invalidate a read already started by whichever notification arrived first.
-        guard isAsleep else { return }
+    enum WakeSource: Sendable {
+        /// `NSWorkspace.didWakeNotification`: the whole machine woke.
+        case system
+        /// `NSWorkspace.screensDidWakeNotification`: only the display woke.
+        case display
+    }
+
+    /// How long after a recovery a second wake notification still counts as the
+    /// same wake burst. The system posts both notifications for one wake within
+    /// milliseconds; a genuinely new wake needs a sleep in between.
+    private static let wakeRecoveryDeduplicationWindow: TimeInterval = 3
+    private var lastWakeRecoveryAt: Date?
+
+    /// The next physical read rebuilds the sampler (and its network baseline).
+    /// Exposed so a wake regression asserts the rebuild was actually requested,
+    /// not merely that the sleep flag flipped.
+    var isReaderResetPendingForTesting: Bool { needReaderReset }
+
+    func wake(from source: WakeSource) {
+        let date = now()
+        switch source {
+        case .display:
+            // Fallback only. A display wake proves the system is awake when
+            // sampling is still parked in sleep, but a plain screen wake (the
+            // display slept while the machine did not) must not discard a valid
+            // in-flight read or reset the network baseline.
+            guard isAsleep else { return }
+        case .system:
+            // Primary path. Even without a received `willSleep` (isAsleep is
+            // false) pre-sleep results are no longer trustworthy and the
+            // network baseline must be rebuilt. Only a notification from the
+            // same wake burst is skipped; anything later is a new wake and
+            // recovers again, because an uncertain duplicate is worse than a
+            // wasted recovery.
+            if !isAsleep,
+               let lastWakeRecoveryAt,
+               date.timeIntervalSince(lastWakeRecoveryAt) < Self.wakeRecoveryDeduplicationWindow {
+                return
+            }
+        }
         isAsleep = false
         generation &+= 1
         needReaderReset = true
         lastRead.removeAll()
         forcedIDs = requestedIDs
+        observable.markStale(now: date)
+        // Without a consumer there is no read to deduplicate; only a recovery
+        // that actually resumes sampling may mark this wake burst handled.
         guard isRunning else { return }
+        lastWakeRecoveryAt = date
         startLoopIfNeeded()
         refreshIfNeeded(forceFamilies: [])
     }

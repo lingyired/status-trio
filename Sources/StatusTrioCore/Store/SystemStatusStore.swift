@@ -520,8 +520,9 @@ final class SystemStatusStore: ObservableObject {
                 // not.
                 self.isDisplayAsleep = false
                 // Rebuild the CPU tick baseline and refresh hardware metrics once
-                // a card consumer exists again.
-                self.hardwareMetrics.wake()
+                // a card consumer exists again. This is the primary wake path,
+                // so it also recovers when `willSleep` was missed entirely.
+                self.hardwareMetrics.wake(from: .system)
                 self.topApps.wake()
                 // Unlike the icon fallback poll, an energy scan must stay
                 // paused through a dark wake while the display is still off.
@@ -586,7 +587,10 @@ final class SystemStatusStore: ObservableObject {
                 // A display wake also proves that the system is awake, even
                 // when its separate system-wake notification was missed.
                 self.isApplicationEnergySystemAsleep = false
-                self.hardwareMetrics.wake()
+                // Fallback: takes over only when sampling is still asleep; it
+                // never resets a sampler that kept running through a mere
+                // screen wake.
+                self.hardwareMetrics.wake(from: .display)
                 self.topApps.wake()
                 self.updateApplicationEnergyDemand()
                 self.bluetoothDevices.setDisplaySleeping(false)

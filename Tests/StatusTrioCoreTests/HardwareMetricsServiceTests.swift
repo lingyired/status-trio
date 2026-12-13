@@ -349,7 +349,7 @@ final class HardwareMetricsServiceTests: XCTestCase {
 
         clock.advance(30)
         service.sleep()
-        service.wake()
+        service.wake(from: .system)
         await drain()
         XCTAssertEqual(recorder.calls.count, 1,
                        "wake must wait for the old physical read instead of overlapping")
@@ -424,11 +424,11 @@ final class HardwareMetricsServiceTests: XCTestCase {
 
         clock.advance(30)
         service.sleep()
-        service.wake()
+        service.wake(from: .system)
         await awaitSettled(service, recorderCalls: { recorder.calls.count }, expected: 2)
         XCTAssertEqual(recorder.calls.count, 2)
 
-        service.wake()
+        service.wake(from: .system)
         await drain()
         XCTAssertEqual(recorder.calls.count, 2)
     }
@@ -439,10 +439,131 @@ final class HardwareMetricsServiceTests: XCTestCase {
         let service = HardwareMetricsService(automaticScheduling: false,
                                              now: { clock.date },
                                              reader: recorder.countingReader(usage: 1))
-        service.wake()
+        service.wake(from: .system)
         await drain()
         XCTAssertEqual(recorder.calls.count, 0)
         XCTAssertFalse(service.isRunning)
+    }
+
+    private func networkSnapshot(value: Double, at date: Date) -> HardwareMetricsSnapshot {
+        .init(samples: [
+            .networkDownload: .init(value: value, unit: .bytesPerSecond,
+                                    sampledAt: date, source: .network,
+                                    availability: .measured)
+        ])
+    }
+
+    /// A system wake must recover even when `willSleep` was never delivered:
+    /// the pre-sleep read is invalidated (but never overlapped), the sampler
+    /// baseline is rebuilt, and the late result cannot overwrite post-wake data.
+    func testSystemWakeWithoutSleepInvalidatesTheInFlightReadOnceItReturns() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: recorder.waitingReader())
+        service.begin(.menuBarCenter, metrics: [.networkDownload])
+        await awaitReadingStarted(recorder)
+        XCTAssertEqual(recorder.calls.count, 1)
+
+        // The machine slept without a received sleep notification, so the
+        // sleep flag never changed.
+        clock.advance(8 * 60 * 60)
+        service.wake(from: .system)
+        await drain()
+        XCTAssertFalse(service.isAsleep)
+        XCTAssertTrue(service.isReaderResetPendingForTesting,
+                      "the wake must rebuild the sampler and its network baseline")
+        XCTAssertEqual(recorder.calls.count, 1,
+                       "the pre-sleep read must not be overlapped by a second physical read")
+
+        recorder.continuations[0].resume(returning: networkSnapshot(value: 999, at: clock.date))
+        await awaitReadingStarted(recorder, count: 2)
+        XCTAssertNil(service.observable.snapshot.networkDownload.value,
+                     "the pre-sleep result must not overwrite post-wake data")
+
+        recorder.continuations[1].resume(returning: networkSnapshot(value: 42, at: clock.date))
+        await drain()
+        XCTAssertEqual(service.observable.snapshot.networkDownload.value, 42)
+        service.stopAll()
+    }
+
+    private func assertWakeBurstRecoversOnce(
+        order: [HardwareMetricsService.WakeSource],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: recorder.countingReader(usage: 1))
+        service.begin(.menuBarCenter, metrics: [.networkDownload])
+        await awaitSettled(service, recorder)
+        XCTAssertEqual(recorder.calls.count, 1, file: file, line: line)
+
+        clock.advance(30)
+        service.sleep()
+        for source in order {
+            service.wake(from: source)
+        }
+        await awaitSettled(service, recorderCalls: { recorder.calls.count }, expected: 2)
+        await drain()
+        XCTAssertEqual(recorder.calls.count, 2,
+                       "one wake burst must issue one physical read (\(order))",
+                       file: file, line: line)
+        service.stopAll()
+    }
+
+    func testOneWakeBurstRecoversOnceInEitherNotificationOrder() async {
+        await assertWakeBurstRecoversOnce(order: [.system, .display])
+        await assertWakeBurstRecoversOnce(order: [.display, .system])
+    }
+
+    /// A plain screen wake - the display slept but the machine did not - must
+    /// not discard a valid read or reset the network baseline.
+    func testDisplayWakeWithoutSleepKeepsRunningSampling() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: recorder.countingReader(usage: 5))
+        service.begin(.menuBarCenter, metrics: [.networkDownload])
+        await awaitSettled(service, recorder)
+        XCTAssertEqual(recorder.calls.count, 1)
+
+        clock.advance(1)
+        service.wake(from: .display)
+        await drain()
+        XCTAssertEqual(recorder.calls.count, 1,
+                       "a screen wake without a sleep must not force another read")
+        XCTAssertFalse(service.isReaderResetPendingForTesting,
+                       "a screen wake without a sleep must not rebuild the baseline")
+        service.stopAll()
+    }
+
+    /// A system wake that arrives well after an earlier recovery is a new
+    /// event, not a duplicate of the same burst, and must recover again.
+    func testALaterSystemWakeIsNotSkippedAsADuplicate() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: recorder.countingReader(usage: 1))
+        service.begin(.menuBarCenter, metrics: [.networkDownload])
+        await awaitSettled(service, recorder)
+
+        clock.advance(30)
+        service.sleep()
+        service.wake(from: .display)
+        await awaitSettled(service, recorderCalls: { recorder.calls.count }, expected: 2)
+
+        clock.advance(10)
+        service.wake(from: .system)
+        await awaitSettled(service, recorderCalls: { recorder.calls.count }, expected: 3)
+        XCTAssertEqual(recorder.calls.count, 3,
+                       "a later system wake must not be treated as a duplicate")
+        service.stopAll()
     }
 
     /// A usage-only refresh must not wipe the slower sensor samples.

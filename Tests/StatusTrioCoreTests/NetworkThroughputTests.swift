@@ -22,6 +22,33 @@ final class NetworkThroughputTests: XCTestCase {
         XCTAssertNil(NetworkThroughputReader.rates(previous: p, previousAt: base, current: c, currentAt: base.addingTimeInterval(60)))
     }
 
+    /// After an overnight gap (sleep/wake) the first read only rebuilds the
+    /// baseline; the following read reports real traffic instead of turning the
+    /// whole night's bytes into one fabricated spike.
+    func testLongGapRebuildsTheBaselineBeforeReportingARate() throws {
+        let beforeSleep: [String: InterfaceByteTotals] = [
+            "en0": InterfaceByteTotals(received: 1_000_000, sent: 100_000)
+        ]
+        let afterSleep: [String: InterfaceByteTotals] = [
+            "en0": InterfaceByteTotals(received: 9_000_000, sent: 400_000)
+        ]
+        let sleptFor: TimeInterval = 8 * 60 * 60
+        XCTAssertNil(NetworkThroughputReader.rates(
+            previous: beforeSleep, previousAt: base,
+            current: afterSleep, currentAt: base.addingTimeInterval(sleptFor)))
+
+        let next: [String: InterfaceByteTotals] = [
+            "en0": InterfaceByteTotals(received: 9_500_000, sent: 500_000)
+        ]
+        let reading = try XCTUnwrap(NetworkThroughputReader.rates(
+            previous: afterSleep,
+            previousAt: base.addingTimeInterval(sleptFor),
+            current: next,
+            currentAt: base.addingTimeInterval(sleptFor + 1)))
+        XCTAssertEqual(reading.downloadBytesPerSecond, 500_000, accuracy: 1)
+        XCTAssertEqual(reading.uploadBytesPerSecond, 100_000, accuracy: 1)
+    }
+
     func testRateRejectsCounterReset() {
         let p = InterfaceByteTotals(received: 5_000_000, sent: 5_000_000)
         let c = InterfaceByteTotals(received: 10, sent: 10)

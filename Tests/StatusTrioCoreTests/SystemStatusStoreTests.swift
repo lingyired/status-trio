@@ -2650,6 +2650,57 @@ final class SystemStatusStoreTests: XCTestCase {
                        "the recovery must not depend on a system-wake notification")
     }
 
+    /// #438 regression: subscribe to the same hardware snapshot the menu-bar
+    /// network-speed instance renders from, and prove a new reading arrives
+    /// after a wake whose `willSleep` was missed. Asserting `isAsleep` alone
+    /// would pass even when no network sample is ever published again.
+    func testMenuBarNetworkSpeedRecoversAfterAWakeWithoutASleepNotification() async {
+        let center = NotificationCenter()
+        let clock = WakeTestClock(date: Date(timeIntervalSince1970: 100))
+        let traffic = WakeTrafficReader()
+        let metrics = HardwareMetricsService(
+            automaticScheduling: false,
+            now: { clock.date },
+            reader: { ids, date in traffic.read(ids, at: date) }
+        )
+        let store = makeStore(
+            battery: FakeBatteryMonitor(),
+            wifi: FakeWiFiMonitor(),
+            volume: FakeVolumeMonitor(),
+            wakeNotificationCenter: center,
+            hardwareMetrics: metrics
+        )
+        store.start()
+        defer { store.stop() }
+
+        // This is the menu-bar network-speed consumer.
+        store.hardwareMetrics.begin(.menuBarCenter, metrics: [.networkDownload])
+        defer { store.hardwareMetrics.end(.menuBarCenter) }
+        var publishedNetworkValues: [Double?] = []
+        let subscription = store.hardwareMetrics.observable.snapshotPublisher
+            .sink { publishedNetworkValues.append($0.samples[.networkDownload]?.value) }
+        defer { subscription.cancel() }
+
+        // First read only establishes the byte baseline.
+        await waitUntil { traffic.calls == 1 && !store.hardwareMetrics.isAwaitingReadForTesting }
+        XCTAssertEqual(publishedNetworkValues.compactMap { $0 }, [])
+
+        // Overnight sleep and wake with no `willSleep` delivered: only the
+        // system wake can recover the sampler.
+        clock.advance(8 * 60 * 60)
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        await waitUntil { traffic.calls == 2 && !store.hardwareMetrics.isAwaitingReadForTesting }
+        XCTAssertNil(publishedNetworkValues.last ?? nil,
+                     "the first post-wake read rebuilds the baseline, it is not a rate")
+
+        // One normal tick later, recognizable traffic must surface.
+        clock.advance(1)
+        store.hardwareMetrics.refreshIfNeeded(forceFamilies: [])
+        await waitUntil { publishedNetworkValues.contains { ($0 ?? 0) > 0 } }
+        XCTAssertEqual(publishedNetworkValues.last ?? nil, 500_000,
+                       "the menu-bar network-speed data must resume by itself")
+    }
+
     func testDisplayWakeRecoversBeforeItRefreshes() async {
         let battery = FakeBatteryMonitor()
         let wifi = FakeWiFiMonitor()
@@ -2893,7 +2944,8 @@ final class SystemStatusStoreTests: XCTestCase {
         volume: FakeVolumeMonitor,
         connection: FakeNetworkConnectionMonitor? = nil,
         inputMonitor: FakeAudioInputMonitor? = nil,
-        wakeNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter
+        wakeNotificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        hardwareMetrics: HardwareMetricsService? = nil
     ) -> SystemStatusStore {
         if let connection {
             return SystemStatusStore(
@@ -2903,7 +2955,8 @@ final class SystemStatusStoreTests: XCTestCase {
                 volumeMonitor: volume,
                 inputMonitor: inputMonitor,
                 refreshInterval: .seconds(60),
-                wakeNotificationCenter: wakeNotificationCenter
+                wakeNotificationCenter: wakeNotificationCenter,
+                hardwareMetrics: hardwareMetrics ?? HardwareMetricsService()
             )
         }
         return SystemStatusStore(
@@ -2912,7 +2965,8 @@ final class SystemStatusStoreTests: XCTestCase {
             volumeMonitor: volume,
             inputMonitor: inputMonitor,
             refreshInterval: .seconds(60),
-            wakeNotificationCenter: wakeNotificationCenter
+            wakeNotificationCenter: wakeNotificationCenter,
+            hardwareMetrics: hardwareMetrics ?? HardwareMetricsService()
         )
     }
 
@@ -3394,4 +3448,65 @@ private final class FakeVolumeMonitor: VolumeMonitoring, VolumeControlling {
 
 private final class StubLocalIPReader: LocalIPReading {
     func read(completion: @escaping @Sendable (LocalIPDetails) -> Void) {}
+}
+
+/// Controllable wall clock for the wake tests.
+private final class WakeTestClock {
+    var date: Date
+
+    init(date: Date) { self.date = date }
+
+    func advance(_ interval: TimeInterval) { date = date.addingTimeInterval(interval) }
+}
+
+/// Models the real `NetworkThroughputReader`: cumulative byte counters produce a
+/// rate only when the previous read is recent. After a long gap the first read
+/// rebuilds the baseline and the next one reports the rate. Every read moves
+/// exactly 500 kB, so a resumed reading is recognizable.
+private final class WakeTrafficReader: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lastDate: Date?
+    private var lastReceived: UInt64 = 0
+    private var storedCalls = 0
+
+    var calls: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedCalls
+    }
+
+    func read(_ ids: Set<HardwareMetricID>, at date: Date) -> HardwareMetricsSnapshot {
+        lock.lock()
+        defer { lock.unlock() }
+        storedCalls += 1
+        guard ids.contains(.networkDownload) else { return .empty }
+
+        let received = lastReceived &+ 500_000
+        let previousDate = lastDate
+        let previousReceived = lastReceived
+        lastDate = date
+        lastReceived = received
+
+        var snapshot = HardwareMetricsSnapshot()
+        if let previousDate {
+            let interval = date.timeIntervalSince(previousDate)
+            if interval >= 0.2, interval <= 45 {
+                snapshot.samples[.networkDownload] = HardwareMetricSample(
+                    value: Double(received - previousReceived) / interval,
+                    unit: .bytesPerSecond,
+                    sampledAt: date,
+                    source: .network,
+                    availability: .measured
+                )
+                return snapshot
+            }
+        }
+        snapshot.samples[.networkDownload] = HardwareMetricSample(
+            unit: .bytesPerSecond,
+            sampledAt: date,
+            source: .network,
+            availability: .collecting
+        )
+        return snapshot
+    }
 }
