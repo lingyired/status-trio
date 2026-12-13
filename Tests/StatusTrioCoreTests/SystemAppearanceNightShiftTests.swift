@@ -76,6 +76,25 @@ final class SystemAppearanceNightShiftTests: XCTestCase {
         XCTAssertEqual(controller.mode, .dark)
     }
 
+    func testAppearanceRefreshesWhenTheSystemThemeChangesExternally() {
+        let access = QuickActionsAppearanceAccess()
+        let notifications = NotificationCenter()
+        access.snapshot = SystemAppearanceSnapshot(isDark: false, isAutomatic: true)
+        let controller = SystemAppearanceController(access: access, notificationCenter: notifications)
+        XCTAssertFalse(controller.isDark)
+
+        // System Settings / Control Center changed the theme behind our back.
+        access.snapshot = SystemAppearanceSnapshot(isDark: true, isAutomatic: true)
+        notifications.post(
+            name: SystemAppearanceController.appearanceChangedNotification,
+            object: nil
+        )
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+
+        XCTAssertTrue(controller.isDark)
+        XCTAssertTrue(controller.isAutomatic)
+    }
+
     func testAppearanceCanReturnToAutomatic() {
         let access = QuickActionsAppearanceAccess()
         let controller = SystemAppearanceController(access: access)

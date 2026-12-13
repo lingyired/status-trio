@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// The three system appearance states macOS exposes through its appearance
@@ -137,7 +138,7 @@ final class SkyLightAppearanceAccess: SystemAppearanceAccessing {
     /// Appearance settings pane's own switch effectively does.
     private static func reannounceThemeChange() {
         DistributedNotificationCenter.default().post(
-            name: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            name: SystemAppearanceController.appearanceChangedNotification,
             object: nil
         )
     }
@@ -160,10 +161,29 @@ final class SystemAppearanceController: ObservableObject {
     private let access: any SystemAppearanceAccessing
     /// A re-read that is still waiting for the system to settle after a write.
     private var pendingConfirmation: DispatchWorkItem?
+    /// App-lifetime observation of external appearance changes.
+    private var appearanceCancellable: AnyCancellable?
 
-    init(access: any SystemAppearanceAccessing = SkyLightAppearanceAccess()) {
+    /// The distributed notification macOS posts whenever the rendered theme
+    /// changes, whoever changed it.
+    nonisolated static let appearanceChangedNotification =
+        Notification.Name("AppleInterfaceThemeChangedNotification")
+
+    init(
+        access: any SystemAppearanceAccessing = SkyLightAppearanceAccess(),
+        notificationCenter: NotificationCenter = DistributedNotificationCenter.default()
+    ) {
         self.access = access
         refresh()
+        // System Settings, Control Center and the automatic schedule all change
+        // the theme outside this app; without this the open panel kept showing
+        // the old light/dark state until it was reopened.
+        appearanceCancellable = notificationCenter
+            .publisher(for: Self.appearanceChangedNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.refresh() }
+            }
     }
 
     var isAvailable: Bool { access.isAvailable }
