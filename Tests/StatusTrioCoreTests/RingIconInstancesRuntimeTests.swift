@@ -725,6 +725,32 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertTrue(MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty)
     }
 
+    func testCenterHardwareMetricDemandsItsSample() {
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .hardwareMetric
+        fields.centerMetric = .cpuFrequency
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuFrequency],
+            "a hardware-metric centre must demand its sample; otherwise a CPU-frequency centre can only draw --"
+        )
+
+        // Status-snapshot readings draw from the general snapshot, not the sampler.
+        fields.centerMetric = .volume
+        XCTAssertTrue(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty,
+            "a status-snapshot centre must not register a hardware sampler demand"
+        )
+
+        // A non-hardware centre ignores a stale metric field.
+        fields.connectionCenterSource = .network
+        fields.centerMetric = .cpuFrequency
+        XCTAssertTrue(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty,
+            "only the `.hardwareMetric` centre reads `centerMetric`"
+        )
+    }
+
     func testTopMarkerMetricDemandsItsSample() {
         var fields = IconLayerFields.classic
         fields.outerRingContent = .hardwareMonitor

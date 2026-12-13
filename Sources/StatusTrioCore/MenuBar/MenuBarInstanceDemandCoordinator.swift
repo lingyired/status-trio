@@ -40,8 +40,9 @@ enum MenuBarInstanceDemandCoordinator {
     /// A ring instance samples the hardware metrics its three layers read: the
     /// hardware-ring arcs (both sides of `dual`, including the fallback the
     /// configuration draws when `secondaryMetric` is nil or repeats the
-    /// primary), the top marker when it pins a hardware metric, and the footer
-    /// when `bottomIndicatorSource` is `.metric`.
+    /// primary), the top marker when it pins a hardware metric, the footer when
+    /// `bottomIndicatorSource` is `.metric`, and the centre when its source is
+    /// `.hardwareMetric`.
     ///
     /// `configuration.normalized()` is the single source for the ring's own
     /// metrics, so a fallback arc can never render without its sample. The top
@@ -66,6 +67,13 @@ enum MenuBarInstanceDemandCoordinator {
             } else if let metric = fields.bottomIndicatorMetric.hardwareMetric {
                 metrics.append(metric)
             }
+        }
+        // The centre can draw a hardware reading without contributing an arc,
+        // top marker or footer. Without registering its sample the sampler
+        // stays off and a CPU-frequency centre can only draw "--"; the `.power`
+        // centre already has an equivalent guard in the runtime.
+        if fields.connectionCenterSource == .hardwareMetric, let centerMetric = fields.centerMetric {
+            metrics.append(centerMetric)
         }
         ids.formUnion(metrics
             .filter { !$0.usesStatusSnapshot }
