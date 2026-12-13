@@ -9,8 +9,10 @@
 #      `nonisolated deinit` is not a match: the token boundary requires a
 #      non-identifier character before `isolated`.
 #   2. Skill identity (AGENTS.md "Project Skills"): every
-#      .agents/skills/<name>/ has a SKILL.md whose frontmatter `name` is
-#      exactly <name>.
+#      .agents/skills/<name>/ that Git knows about has a SKILL.md whose
+#      frontmatter `name` is exactly <name>. A Git checkout is read from the
+#      index so ignored local caches are skipped; a plain `--root` tree
+#      without Git still uses a directory scan.
 #   3. Reference integrity: every repository path written in backticks or as a
 #      Markdown link in AGENTS.md and .agents/rules/*.md exists. A rule that
 #      points at a deleted file is worse than no rule.
@@ -89,22 +91,98 @@ check_source_hygiene() {
 }
 
 # Check 2: skill directory name == frontmatter name.
-check_skills() {
-    local dir name declared
+check_skill_directory() {
+    local name="$1" declared
+    local skill_md="$ROOT/.agents/skills/$name/SKILL.md"
+    if [[ ! -f "$skill_md" ]]; then
+        fail ".agents/skills/$name/SKILL.md is missing"
+        return
+    fi
+    declared="$(sed -n 's/^name:[[:space:]]*//p' "$skill_md" | head -1 | tr -d '\r')"
+    if [[ "$declared" != "$name" ]]; then
+        fail ".agents/skills/$name/SKILL.md declares name '$declared' (directory is '$name')"
+    fi
+}
+
+check_skills_by_scanning() {
+    local dir name
     shopt -s nullglob
     for dir in "$ROOT"/.agents/skills/*/; do
         dir="${dir%/}"
         name="$(basename "$dir")"
-        if [[ ! -f "$dir/SKILL.md" ]]; then
-            fail ".agents/skills/$name/SKILL.md is missing"
-            continue
-        fi
-        declared="$(sed -n 's/^name:[[:space:]]*//p' "$dir/SKILL.md" | head -1 | tr -d '\r')"
-        if [[ "$declared" != "$name" ]]; then
-            fail ".agents/skills/$name/SKILL.md declares name '$declared' (directory is '$name')"
-        fi
+        check_skill_directory "$name"
     done
     shopt -u nullglob
+}
+
+# The index lists tracked and staged files: a deleted entry disappears, a
+# staged skill appears, and an ignored worktree cache never shows up. SKILL.md
+# itself is read from the worktree so staged content is covered.
+check_skills_from_git() {
+    local listing error_file path relative name
+    local -a names=()
+    listing="$(mktemp "${TMPDIR:-/tmp}/StatusTrioSkillsIndex.XXXXXX")" || {
+        fail "cannot create a temporary file for the Git index"
+        return
+    }
+    error_file="$(mktemp "${TMPDIR:-/tmp}/StatusTrioSkillsIndex.XXXXXX")" || {
+        rm -f "$listing"
+        fail "cannot create a temporary file for the Git index"
+        return
+    }
+    if ! git -C "$ROOT" ls-files -z -- .agents/skills >"$listing" 2>"$error_file"; then
+        fail "cannot list .agents/skills from the Git index: $(tr '\n' ' ' <"$error_file")"
+        rm -f "$listing" "$error_file"
+        return
+    fi
+    rm -f "$error_file"
+    while IFS= read -r -d '' path; do
+        relative="${path#.agents/skills/}"
+        [[ "$relative" != "$path" ]] || continue
+        [[ "$relative" == */* ]] || continue
+        name="${relative%%/*}"
+        if [[ -n "$name" ]]; then
+            names+=("$name")
+        fi
+    done <"$listing"
+    rm -f "$listing"
+
+    if [[ ${#names[@]} -eq 0 ]]; then
+        return
+    fi
+    while IFS= read -r name; do
+        check_skill_directory "$name"
+    done < <(printf '%s\n' "${names[@]}" | LC_ALL=C sort -u)
+}
+
+# 0 = Git work tree, 1 = no Git repository (scan the tree), 2 = an explicit
+# failure was reported because repository metadata exists but cannot be read.
+detect_git_work_tree() {
+    local probe
+    if probe="$(git -C "$ROOT" rev-parse --is-inside-work-tree 2>&1)"; then
+        if [[ "$probe" == "true" ]]; then
+            return 0
+        fi
+        return 1
+    fi
+    if [[ -e "$ROOT/.git" ]]; then
+        fail "cannot read version control metadata in $ROOT: $probe"
+    elif [[ "$probe" == *"not a git repository"* ]]; then
+        return 1
+    else
+        fail "cannot query version control for $ROOT: $probe"
+    fi
+    return 2
+}
+
+check_skills() {
+    local detected=0
+    detect_git_work_tree || detected=$?
+    case "$detected" in
+        0) check_skills_from_git ;;
+        1) check_skills_by_scanning ;;
+        *) ;; # detect_git_work_tree already reported the failure.
+    esac
 }
 
 # Check 3: referenced repository paths exist.
@@ -177,6 +255,22 @@ self_test() {
         printf '// swift-tools-version: 6.0\n' > "$dir/Package.swift"
     }
 
+    # A Git fixture keeps one ignored cache directory in the worktree. The
+    # index names the real skills, so only a directory scan would report the
+    # cache as a skill that lacks SKILL.md.
+    make_git_fixture() {
+        local dir="$1"
+        make_fixture "$dir"
+        git -C "$dir" init -q
+        printf 'ignored-cache/\n' > "$dir/.gitignore"
+        mkdir -p "$dir/.agents/skills/ignored-cache"
+        printf '{"cached":true}\n' > "$dir/.agents/skills/ignored-cache/state.json"
+        git -C "$dir" add -A
+    }
+
+    # Fixtures must not inherit a Git repository from TMPDIR.
+    export GIT_CEILING_DIRECTORIES="$WORK_DIR"
+
     run_on() {
         bash "$0" --root "$1" >"$WORK_DIR/output.log" 2>&1
     }
@@ -193,6 +287,16 @@ self_test() {
         local label="$1" dir="$2"
         if run_on "$dir"; then
             echo "self-test: $label was accepted" >&2
+            exit 1
+        fi
+    }
+
+    expect_failure_containing() {
+        local label="$1" dir="$2" needle="$3"
+        expect_failure "$label" "$dir"
+        if ! grep -Fq "$needle" "$WORK_DIR/output.log"; then
+            echo "self-test: $label failed without '$needle':" >&2
+            cat "$WORK_DIR/output.log" >&2
             exit 1
         fi
     }
@@ -226,6 +330,63 @@ self_test() {
     make_fixture "$fixture"
     printf '# Orphan\n' > "$fixture/.agents/rules/orphan.md"
     expect_failure "unreferenced rule file" "$fixture"
+
+    fixture="$WORK_DIR/git-ignored-cache"
+    make_git_fixture "$fixture"
+    if ! run_on "$fixture"; then
+        echo "self-test: an ignored Git cache was reported as a skill:" >&2
+        cat "$WORK_DIR/output.log" >&2
+        exit 1
+    fi
+
+    fixture="$WORK_DIR/git-staged-skill"
+    make_git_fixture "$fixture"
+    mkdir -p "$fixture/.agents/skills/staged-new"
+    printf 'name: staged-new\ndescription: fixture\n' \
+        > "$fixture/.agents/skills/staged-new/SKILL.md"
+    git -C "$fixture" add .agents/skills/staged-new/SKILL.md
+    if ! run_on "$fixture"; then
+        echo "self-test: a staged skill was reported missing:" >&2
+        cat "$WORK_DIR/output.log" >&2
+        exit 1
+    fi
+
+    fixture="$WORK_DIR/git-tracked-missing-skill"
+    make_git_fixture "$fixture"
+    mkdir -p "$fixture/.agents/skills/tracked-missing"
+    printf 'notes\n' > "$fixture/.agents/skills/tracked-missing/README.md"
+    git -C "$fixture" add .agents/skills/tracked-missing/README.md
+    expect_failure_containing "tracked skill missing SKILL.md" "$fixture" \
+        ".agents/skills/tracked-missing/SKILL.md is missing"
+
+    fixture="$WORK_DIR/git-staged-name-mismatch"
+    make_git_fixture "$fixture"
+    mkdir -p "$fixture/.agents/skills/staged-mismatch"
+    printf 'name: other-name\ndescription: fixture\n' \
+        > "$fixture/.agents/skills/staged-mismatch/SKILL.md"
+    git -C "$fixture" add .agents/skills/staged-mismatch/SKILL.md
+    expect_failure_containing "staged skill name mismatch" "$fixture" \
+        "declares name 'other-name'"
+
+    # --root may point at a tree nested inside a larger checkout. Only the
+    # skills under that root belong to the check.
+    fixture="$WORK_DIR/git-nested-root"
+    mkdir -p "$fixture"
+    git -C "$fixture" init -q
+    mkdir -p "$fixture/.agents/skills/outer-missing"
+    printf 'notes\n' > "$fixture/.agents/skills/outer-missing/README.md"
+    make_fixture "$fixture/workspace"
+    git -C "$fixture" add -A
+    if ! run_on "$fixture/workspace"; then
+        echo "self-test: a nested --root saw skills outside its tree:" >&2
+        cat "$WORK_DIR/output.log" >&2
+        exit 1
+    fi
+
+    fixture="$WORK_DIR/git-unreadable-metadata"
+    make_fixture "$fixture"
+    printf 'gitdir: /nonexistent/status-trio-self-test\n' > "$fixture/.git"
+    expect_failure_containing "unreadable Git metadata" "$fixture" "version control"
 
     echo "agent-context self-test passed"
 }

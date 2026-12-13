@@ -25,4 +25,29 @@ final class HardwareRingSceneBuilderTests: XCTestCase {
         XCTAssertEqual(ring.segments.first?.progress ?? -1, 0.42, accuracy: 0.0001)
         XCTAssertEqual(ring.segments.first?.color, .custom(color))
     }
+
+    func testPrimaryAdaptiveColorResolvesToPrimarySegment() {
+        let ring = HardwareRingSceneBuilder.outerRing(
+            progress: 0.55, color: .primaryAdaptive, splitGapProgress: false
+        )
+        XCTAssertEqual(ring.segments.first?.color, .primary)
+    }
+
+    func testConcreteColourKeepsItsAlpha() {
+        let black = IconRGBA(red: 0, green: 0, blue: 0, alpha: 1)
+        let translucent = IconRGBA(red: 0, green: 0, blue: 0, alpha: 0.4)
+
+        XCTAssertEqual(
+            HardwareRingSceneBuilder.outerRing(
+                progress: 0.2, color: black, splitGapProgress: false
+            ).segments.first?.color,
+            .custom(black)
+        )
+        XCTAssertEqual(
+            HardwareRingSceneBuilder.outerRing(
+                progress: 0.2, color: translucent, splitGapProgress: false
+            ).segments.first?.color,
+            .custom(translucent)
+        )
+    }
 }

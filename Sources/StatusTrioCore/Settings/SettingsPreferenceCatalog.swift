@@ -712,6 +712,8 @@ enum SettingsPreferenceCatalog {
         encoder.outputFormatting = [.sortedKeys]
         let decoder = JSONDecoder()
         func encode(_ config: MenuBarInstancesConfiguration) -> Value {
+            // Instances encode both the complete nested payload and the flat
+            // v1.12 text projection, so a new backup remains downgrade-readable.
             guard let data = try? encoder.encode(config), let text = String(data: data, encoding: .utf8) else {
                 return .string("")
             }

@@ -689,7 +689,13 @@ final class SleepControlController: ObservableObject {
             // flight; honour it instead of restoring the old deadline when the
             // write lands.
             lidPreservedTimer = duration
-            lidPreservedExpiry = duration.timeInterval.map { now().addingTimeInterval($0) }
+            let expiry = duration.timeInterval.map { now().addingTimeInterval($0) }
+            lidPreservedExpiry = expiry
+            if let expiry {
+                scheduleLidAutoOff(until: expiry)
+            } else {
+                cancelLidTimer()
+            }
             return
         }
         guard isPreventingLidSleep else { return }
@@ -738,6 +744,7 @@ final class SleepControlController: ObservableObject {
 
     private enum LidWriteOutcome: Equatable {
         case applied
+        case superseded
         case blockedByPolicy
         case retryableFailure
         case failed
@@ -764,26 +771,25 @@ final class SleepControlController: ObservableObject {
                 // Re-check after any previous await: an unplug during an in-flight
                 // enable must flip the target off before we ever write `1`.
                 if !canEnableLidSleep {
-                    desiredLidSleep = false
-                    if lidReassertInProgress { markLidProtectionLost() }
+                    abandonLidEnableAttempt()
                     if isPreventingLidSleep { continue }
                     return
                 }
-                switch await performEnableLidSleep() {
-                case .applied:
+                let generation = lidIntentGeneration
+                switch await performEnableLidSleep(generation: generation) {
+                case .applied, .superseded:
                     continue
                 case .blockedByPolicy:
-                    desiredLidSleep = false
-                    if lidReassertInProgress { markLidProtectionLost() }
-                    continue
+                    abandonLidEnableAttempt()
+                    if isPreventingLidSleep { continue }
+                    return
                 case .retryableFailure, .failed:
-                    desiredLidSleep = false
-                    if lidReassertInProgress { markLidProtectionLost() }
+                    abandonLidEnableAttempt()
                     return
                 }
             } else {
                 switch await performDisableLidSleep() {
-                case .applied:
+                case .applied, .superseded:
                     continue
                 case .retryableFailure:
                     lidDisableAttempts += 1
@@ -801,10 +807,23 @@ final class SleepControlController: ObservableObject {
         }
     }
 
+    private func abandonLidEnableAttempt() {
+        desiredLidSleep = false
+        if lidReassertInProgress { markLidProtectionLost() }
+        if ownership.ownsDisableSleep {
+            lidPendingRecovery = true
+            scheduleLidRecoveryRetry()
+        }
+    }
+
     private static let foreignActiveMessage =
         "Lid sleep was already disabled by another tool; Status Trio will not change it."
 
-    private func performEnableLidSleep() async -> LidWriteOutcome {
+    private func performEnableLidSleep(generation: Int) async -> LidWriteOutcome {
+        guard generation == lidIntentGeneration, !isStopped else {
+            return .superseded
+        }
+        guard desiredLidSleep else { return .blockedByPolicy }
         guard canEnableLidSleep else { return .blockedByPolicy }
 
         // Ensure the helper is actually usable before we talk to it. The
@@ -814,18 +833,23 @@ final class SleepControlController: ObservableObject {
         if helperCapability == .undetected || helperCapability == .detecting {
             _ = await helperReadiness.verifyForUse()
         }
+        guard generation == lidIntentGeneration, !isStopped else {
+            return .superseded
+        }
+        guard desiredLidSleep else { return .blockedByPolicy }
+        guard canEnableLidSleep else { return .blockedByPolicy }
 
         // Never claim ownership of a value the user (or another tool) set first.
         // A cold helper can miss the very first read; retry the transient
         // timeout before deciding the state is unreadable (#383).
-        switch await readDisableSleepForEnable() {
+        switch await readDisableSleepForEnable(generation: generation) {
         case .value(let current):
             // A successful read proves the state is reachable again, so any
             // earlier "starting"/"unreadable" notice is stale.
             clearTransientLidState()
-            return await applyEnableLidSleep(current: current)
-        case .interrupted:
-            return .blockedByPolicy
+            return await applyEnableLidSleep(current: current, generation: generation)
+        case .superseded:
+            return .superseded
         case let .helperStarting(code, detail):
             lidSleepExternalState = .helperStarting
             recordLidFailure(code: code, detail: detail)
@@ -842,20 +866,25 @@ final class SleepControlController: ObservableObject {
     private enum LidReadResult {
         case value(Bool)
         /// The user's intent changed (or the controller stopped) mid-retry.
-        case interrupted
+        case superseded
         /// The helper never answered within the bounded retries.
         case helperStarting(code: String, detail: String)
         /// The helper answered, but not with a usable value.
         case unreadable(code: String, detail: String)
     }
 
-    private func readDisableSleepForEnable() async -> LidReadResult {
+    private func readDisableSleepForEnable(generation: Int) async -> LidReadResult {
         var attempt = 0
         while true {
-            if isStopped || !desiredLidSleep { return .interrupted }
+            if isStopped || generation != lidIntentGeneration { return .superseded }
+            guard desiredLidSleep else { return .superseded }
             do {
                 return .value(try await client.readDisableSleep())
             } catch {
+                if isStopped || generation != lidIntentGeneration {
+                    return .superseded
+                }
+                guard desiredLidSleep else { return .superseded }
                 let transient = Self.isTransientHelperFailure(error)
                 let (code, detail) = Self.diagnostic(for: error)
                 // Only a missing helper (XPC timeout / not yet up) is worth
@@ -868,7 +897,8 @@ final class SleepControlController: ObservableObject {
                 let delay = lidReadRetryDelays[attempt]
                 attempt += 1
                 if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-                if isStopped || !desiredLidSleep { return .interrupted }
+                if isStopped || generation != lidIntentGeneration { return .superseded }
+                guard desiredLidSleep else { return .superseded }
                 // The helper may have finished booting while we waited.
                 _ = await helperReadiness.verifyForUse()
             }
@@ -934,7 +964,23 @@ final class SleepControlController: ObservableObject {
         }
     }
 
-    private func applyEnableLidSleep(current: Bool) async -> LidWriteOutcome {
+    private func applyEnableLidSleep(current: Bool, generation: Int) async -> LidWriteOutcome {
+        if generation != lidIntentGeneration || isStopped {
+            if current {
+                if ownership.ownsDisableSleep { lidPendingRecovery = true }
+            } else {
+                ownership.ownsDisableSleep = false
+                lidPendingRecovery = false
+                if !desiredLidSleep {
+                    lidDisableAttempts = 0
+                    cancelLidTimer()
+                }
+            }
+            return .superseded
+        }
+        guard desiredLidSleep, !isStopped, canEnableLidSleep else {
+            return .blockedByPolicy
+        }
         if current {
             if ownership.ownsDisableSleep {
                 isPreventingLidSleep = true
@@ -948,12 +994,6 @@ final class SleepControlController: ObservableObject {
             lidExternalOwnerNames = lidAssertionOwnerProvider()
             lidSleepExternalState = .managedExternally
             return .failed
-        }
-        // The helper may have taken a while to answer the initial read. Re-check
-        // the current intent and power policy before claiming ownership or
-        // writing: an unplug or a toggle-off during that await must win.
-        guard desiredLidSleep, !isStopped, canEnableLidSleep else {
-            return .blockedByPolicy
         }
         // Persist the intent *before* the write so a crash mid-write is recovered
         // on the next launch (this is the durable pending-cleanup record).
@@ -978,6 +1018,17 @@ final class SleepControlController: ObservableObject {
                 onNow = read
                 stateIsKnown = true
             }
+        }
+        if generation != lidIntentGeneration || isStopped {
+            if onNow {
+                lidPendingRecovery = true
+            } else if stateIsKnown {
+                ownership.ownsDisableSleep = false
+                lidPendingRecovery = false
+            } else {
+                lidPendingRecovery = true
+            }
+            return .superseded
         }
         if onNow {
             isPreventingLidSleep = true
@@ -1004,7 +1055,6 @@ final class SleepControlController: ObservableObject {
             setLidErrorMessage(
                 "The helper did not confirm lid sleep prevention; cleanup will be retried. [\(code)]"
             )
-            scheduleLidRecoveryRetry()
             return .retryableFailure
         }
         ownership.ownsDisableSleep = false
@@ -1078,7 +1128,7 @@ final class SleepControlController: ObservableObject {
 
     /// The end of a lid timer. Internal so tests exercise it without waiting.
     func lidTimerFired() {
-        guard isPreventingLidSleep else { return }
+        guard isPreventingLidSleep || lidReassertInProgress else { return }
         requestLidState(false)
         showNotice(.timerEnded)
     }
@@ -1249,14 +1299,15 @@ final class SleepControlController: ObservableObject {
         lidVerificationLoopTask = nil
     }
 
+    /// Stops presenting the re-assert as active while retaining durable
+    /// ownership until a later read or write confirms the system is off.
     private func markLidProtectionLost() {
         lidReassertInProgress = false
         lidPreservedTimer = nil
         lidPreservedExpiry = nil
         desiredLidSleep = false
         isPreventingLidSleep = false
-        lidPendingRecovery = false
-        ownership.ownsDisableSleep = false
+        lidPendingRecovery = ownership.ownsDisableSleep
         lidDisableAttempts = 0
         cancelLidTimer()
         cancelLidVerificationLoop()
@@ -1342,9 +1393,13 @@ final class SleepControlController: ObservableObject {
             return
         }
         let observed = try? await client.setDisableSleep(false)
+        var offNow = (observed == false)
+        if !offNow {
+            offNow = ((try? await client.readDisableSleep()) == false)
+        }
         // A toggle that arrived while the write was out owns the session now.
         guard canContinueResidualRecovery(generation) else { return }
-        guard observed == false else {
+        guard offNow else {
             lidPendingRecovery = true
             return
         }

@@ -26,6 +26,34 @@ final class MenuBarMetricColorResolverTests: XCTestCase {
         XCTAssertEqual(color, override)
     }
 
+    func testPrimaryAdaptiveOverrideResolvesToSystemInk() {
+        XCTAssertNil(MenuBarMetricColorResolver.sourceColor(
+            for: .cpuUsage,
+            overrides: [.cpuUsage: .primaryAdaptive],
+            batteryContext: .preview(),
+            darkAppearance: false
+        ))
+        XCTAssertNil(MenuBarMetricColorResolver.sourceColor(
+            for: .outputVolume,
+            overrides: [.volume: .primaryAdaptive],
+            batteryContext: .preview(),
+            darkAppearance: true
+        ))
+    }
+
+    func testSemiTransparentOverrideKeepsItsAlpha() {
+        let override = IconRGBA(red: 0, green: 0, blue: 0, alpha: 0.4)
+        XCTAssertEqual(
+            MenuBarMetricColorResolver.sourceColor(
+                for: .cpuUsage,
+                overrides: [.cpuUsage: override],
+                batteryContext: .preview(),
+                darkAppearance: false
+            ),
+            override
+        )
+    }
+
     func testTextMetricHasNoSourceColor() {
         XCTAssertNil(MenuBarMetricColorResolver.sourceColor(
             for: .wifiConnectionStatus,
@@ -182,6 +210,14 @@ final class MenuBarMetricColorResolverTests: XCTestCase {
         )
         XCTAssertNil(
             MenuBarMetricColorResolver.appliedColor(line: .systemDefault, source: source)
+        )
+    }
+
+    func testFixedColourIsNotTreatedAsThePrimarySentinel() {
+        let fixed = ColorValue(red: 0, green: 0, blue: 0, alpha: 0.5)
+        XCTAssertEqual(
+            MenuBarMetricColorResolver.appliedColor(line: .fixed(fixed), source: nil),
+            IconRGBA(red: 0, green: 0, blue: 0, alpha: 0.5)
         )
     }
 }

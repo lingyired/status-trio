@@ -21,7 +21,9 @@ enum MenuBarMetricColorResolver {
         guard let hardware = MenuBarMetricRegistry.hardwareMonitorMetric(for: metric) else {
             return nil
         }
-        return overrides[hardware] ?? HardwareRingColorConfiguration.recommendedBaseColor(for: hardware)
+        let color = overrides[hardware]
+            ?? HardwareRingColorConfiguration.recommendedBaseColor(for: hardware)
+        return color.isPrimaryAdaptive ? nil : color
     }
 
     /// Whether the metric has a data-source colour at all. The editor hides

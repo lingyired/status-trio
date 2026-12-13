@@ -15,6 +15,19 @@ final class MenuBarInstancesTransferTests: XCTestCase {
         return String(decoding: data, as: UTF8.self)
     }
 
+    private func removingNestedContent(from data: Data) throws -> Data {
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+        var root = object
+        var instances = try XCTUnwrap(root["instances"] as? [[String: Any]])
+        for index in instances.indices {
+            instances[index].removeValue(forKey: "content")
+        }
+        root["instances"] = instances
+        return try JSONSerialization.data(withJSONObject: root)
+    }
+
     func testSnapshotContainsMenuBarInstances() {
         let store = SettingsStore(defaults: scratchDefaults())
         let snapshot = SettingsPreferenceCatalog.snapshot(store)
@@ -44,6 +57,118 @@ final class MenuBarInstancesTransferTests: XCTestCase {
     func testCorruptImportFallsBack() {
         let prepared = SettingsPreferenceCatalog.prepare(["menuBarInstances": .string("not json")])
         XCTAssertFalse(prepared.warnings.isEmpty)
+    }
+
+    func testNewBackupCarriesReadableProjectionForMixedInstances() throws {
+        let source = SettingsStore(defaults: scratchDefaults())
+        let textID = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+        let ringID = UUID(uuidString: "99999999-9999-9999-9999-999999999999")!
+        let textElementID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
+        let text = MenuBarInstance(
+            id: textID,
+            name: "Text",
+            layoutMode: .singleLine,
+            top: MenuBarLine(elements: [
+                MenuBarElement(
+                    id: textElementID,
+                    content: .text("CPU "),
+                    fontSize: 16,
+                    isBold: true
+                ),
+                MenuBarElement(content: .metric(.cpuUsage)),
+            ]),
+            clickAction: .openActivityMonitor,
+            rightClick: .quickAction("refresh")
+        )
+        var ringFields = IconLayerFields.classic
+        ringFields.outerRingContent = .hardwareMonitor
+        ringFields.hardwareRingConfiguration.primaryMetric = .gpuUsage
+        ringFields.centerMetric = .memoryUsage
+        let ring = MenuBarInstance(
+            id: ringID,
+            name: "Battery Ring",
+            content: .ring(ringFields),
+            clickAction: .panel("battery"),
+            hoverAction: .sameAsMainIcon
+        )
+        source.menuBarInstances = MenuBarInstancesConfiguration(
+            instances: [text, ring]
+        )
+
+        let snapshot = SettingsPreferenceCatalog.snapshot(source)
+        let payload = try XCTUnwrap(snapshot["menuBarInstances"])
+        guard case .string(let json) = payload else {
+            return XCTFail("menuBarInstances must export as JSON text")
+        }
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+        )
+        let instances = try XCTUnwrap(object["instances"] as? [[String: Any]])
+        XCTAssertEqual(instances.count, 2)
+        for instance in instances {
+            XCTAssertNotNil(instance["layoutMode"], "v1.12.0 needs the top-level layout")
+            XCTAssertNotNil(instance["content"], "the current build needs the full payload")
+        }
+        let ringTop = try XCTUnwrap(instances[1]["top"] as? [String: Any])
+        let ringElements = try XCTUnwrap(ringTop["elements"] as? [[String: Any]])
+        let ringText = try XCTUnwrap(
+            ringElements[0]["content"] as? [String: Any]
+        )
+        XCTAssertEqual(ringText["text"] as? String, "Battery Ring")
+
+        let target = SettingsStore(defaults: scratchDefaults())
+        SettingsPreferenceCatalog.apply(snapshot, to: target)
+        XCTAssertEqual(target.menuBarInstances.instances.map(\.id), [textID, ringID])
+        let restoredText = try XCTUnwrap(target.menuBarInstances.instances.first)
+        XCTAssertEqual(restoredText.clickAction, .openActivityMonitor)
+        XCTAssertEqual(restoredText.rightClick, .quickAction("refresh"))
+        XCTAssertEqual(
+            restoredText.content.lines?.top?.elements.first?.fontSize,
+            16
+        )
+        let restoredRing = try XCTUnwrap(target.menuBarInstances.instances.last)
+        XCTAssertEqual(restoredRing.content.ring, ringFields)
+        XCTAssertEqual(restoredRing.clickAction, .panel("battery"))
+        XCTAssertEqual(restoredRing.hoverAction, .sameAsMainIcon)
+    }
+
+    func testLegacyFlatBackupStillImportsTextRows() throws {
+        let textID = UUID(uuidString: "33333333-3333-3333-3333-333333333333")!
+        let elementID = UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC")!
+        let text = MenuBarInstance(
+            id: textID,
+            name: "Legacy",
+            layoutMode: .singleLine,
+            top: MenuBarLine(elements: [
+                MenuBarElement(id: elementID, content: .text("OLD ")),
+                MenuBarElement(content: .metric(.memoryUsage)),
+            ]),
+            clickAction: .openAppSettings,
+            hoverAction: .panel("memory"),
+            rightClick: .sameAsMainIcon
+        )
+        let modernPayload = try JSONEncoder().encode(
+            MenuBarInstancesConfiguration(instances: [text]).legacyProjection
+        )
+        let flatPayload = try removingNestedContent(from: modernPayload)
+        let payload = String(decoding: flatPayload, as: UTF8.self)
+
+        let prepared = SettingsPreferenceCatalog.prepare([
+            "menuBarInstances": .string(payload)
+        ])
+        XCTAssertTrue(prepared.warnings.isEmpty)
+        let target = SettingsStore(defaults: scratchDefaults())
+        SettingsPreferenceCatalog.apply(prepared.values, to: target)
+
+        let imported = try XCTUnwrap(target.menuBarInstances.instances.first)
+        XCTAssertEqual(imported.id, textID)
+        XCTAssertEqual(imported.clickAction, .openAppSettings)
+        XCTAssertEqual(imported.hoverAction, .panel("memory"))
+        XCTAssertEqual(imported.rightClick, .sameAsMainIcon)
+        XCTAssertEqual(
+            imported.content.lines?.top?.elements.map(\.content),
+            [.text("OLD "), .metric(.memoryUsage)]
+        )
     }
 
     // MARK: - Ring instances

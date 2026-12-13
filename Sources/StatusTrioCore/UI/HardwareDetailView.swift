@@ -681,7 +681,7 @@ struct HardwareDetailView: View {
         case .gpu: return [metricColor(.gpuUsage)]
         case .memory: return [metricColor(.memoryUsage)]
         case .network: return [metricColor(.downloadSpeed), metricColor(.uploadSpeed)]
-        case .disk: return [IconAppearanceColorConversion.color(from: diskRingColor)]
+        case .disk: return [IconAppearanceColorConversion.resolvedColor(from: diskRingColor)]
         case .fan: return [metricColor(.fan)]
         }
     }
@@ -691,7 +691,7 @@ struct HardwareDetailView: View {
 
     private func metricColor(_ metric: HardwareMonitorMetric) -> Color {
         let rgba = metricColors[metric] ?? HardwareRingColorConfiguration.recommendedBaseColor(for: metric)
-        return IconAppearanceColorConversion.color(from: rgba)
+        return IconAppearanceColorConversion.resolvedColor(from: rgba)
     }
 
     /// The trend card removes the inner content padding so the chart runs to the
