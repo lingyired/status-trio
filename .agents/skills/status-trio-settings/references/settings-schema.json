@@ -4439,7 +4439,7 @@
       },
       "category" : "panel",
       "defaultValue" : true,
-      "description" : "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。",
+      "description" : "开启后，鼠标滚轮在音量、亮度或音频输入滑杆上滚动即可调节数值；关闭后，滚轮在这些位置只滚动面板，不再调数值，避免误改。",
       "id" : "panel.behavior.scrollWheelAdjustsSliders",
       "provider" : "core",
       "storageKey" : "popupPanelScrollWheelAdjustsSliders",

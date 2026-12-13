@@ -1063,7 +1063,7 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 状态面板 › 滚轮步进"
             d.unit = "%"; d.storageKey = "popupScrollWheelStepPercent"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
-        pref("panel.behavior.scrollWheelAdjustsSliders", "滚轮调节滑杆", "panel", .boolean, "鼠标滚轮在音量、亮度与输入滑杆上滚动时调整数值；关闭后改为滚动面板，避免误改。") { d in
+        pref("panel.behavior.scrollWheelAdjustsSliders", "滚轮调节滑杆", "panel", .boolean, "开启后，鼠标滚轮在音量、亮度或音频输入滑杆上滚动即可调节数值；关闭后，滚轮在这些位置只滚动面板，不再调数值，避免误改。") { d in
             d.uiPath = "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
             d.defaultValue = b(true); d.storageKey = "popupPanelScrollWheelAdjustsSliders"; d.accessPolicy = .profileSafe; d.provider = "core"
         },

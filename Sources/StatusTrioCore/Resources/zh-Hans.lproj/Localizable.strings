@@ -566,12 +566,12 @@
 "settings.popup.volumeScroll.natural" = "自然滚动";
 "settings.popup.volumeScroll.natural.description" = "向上滚动即提高指针下的数值，关闭后跟随系统方向。仅作用于垂直方向：水平滚动始终与滑杆一致，右滑增大、左滑减小。如果开启后方向仍然相反，请在 MOS、Scroll Reverser 或 LinearMouse 的例外/忽略列表中加入 Status Trio。";
 "settings.popup.wheelAdjustsSliders" = "滚轮调节滑杆";
-"settings.popup.wheelAdjustsSliders.description" = "开启后，在音量、亮度或输入滑杆上滚动会调整数值。关闭后，滚轮改为滚动面板，避免误改。";
+"settings.popup.wheelAdjustsSliders.description" = "开启后，鼠标滚轮在音量、亮度或音频输入滑杆上滚动即可调节数值；关闭后，滚轮在这些位置只滚动面板，不再调数值，避免误改。";
 "settings.audio.volumeFeedbackTitle" = "音量反馈";
 "settings.audio.volumeFeedback" = "滚动调节音量时播放提示音";
 "settings.audio.volumeFeedbackDescription" = "滚动调节音量时播放提示音。默认跟随 macOS「音量更改时播放反馈」设置；在此切换后仅对 Status Trio 生效。";
 "settings.popup.volumeScroll.direction" = "滚动方向";
-"settings.popup.volumeScroll.direction.description" = "适用于音量、亮度与输入滑杆。";
+"settings.popup.volumeScroll.direction.description" = "适用于音量、亮度与音频输入滑杆。";
 "settings.popup.volumeScroll.direction.up" = "上滑";
 "settings.popup.volumeScroll.direction.down" = "下滑";
 
