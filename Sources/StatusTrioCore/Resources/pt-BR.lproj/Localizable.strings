@@ -1895,3 +1895,9 @@
 "settings.colors.defaultSwatch" = "Padrão";
 "settings.colors.primary" = "Cor principal";
 "settings.colors.primaryHint" = "Cor principal: segue a aparência do sistema — branca no escuro, preta no claro.";
+
+"quickActions.personal.cleanKeyboard" = "Limpar teclado";
+"quickActions.personal.cleanKeyboardHelp" = "Bloqueia a digitação. Clique no bloco de novo para desbloquear.";
+"quickActions.personal.permission" = "Permita o acesso de Acessibilidade nos Ajustes do Sistema e tente novamente.";
+"quickActions.personal.interrupted" = "O sistema interrompeu a ação.";
+"quickActions.personal.cleaningKeyboardExitHint" = "A limpeza do teclado está ativa. Pressione %@ para sair da limpeza da tela.";

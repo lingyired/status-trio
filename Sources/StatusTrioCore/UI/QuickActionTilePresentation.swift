@@ -68,7 +68,7 @@ struct QuickActionTilePresentation: Equatable {
             return controlsLowPowerMode
         case .highPowerMode:
             return highPowerMode.isSupported || highPowerMode.needsHelperUpdate
-        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen:
+        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen, .cleanKeyboard:
             // Offered actions always render; when the private entry points are
             // missing the tile explains that the Mac cannot act instead of
             // silently disappearing from a user-arranged grid.
@@ -251,7 +251,7 @@ struct QuickActionTilePresentation: Equatable {
                 failed: sessionActions.lastError != nil,
                 localization: localization
             )
-        case .cleanScreen:
+        case .cleanScreen, .cleanKeyboard:
             return systemToggle(
                 action: action,
                 isOn: personal.isOn(action),

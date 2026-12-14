@@ -1895,3 +1895,9 @@
 "settings.colors.defaultSwatch" = "По умолчанию";
 "settings.colors.primary" = "Основной цвет";
 "settings.colors.primaryHint" = "Основной цвет: следует оформлению системы — белый в тёмном, чёрный в светлом.";
+
+"quickActions.personal.cleanKeyboard" = "Очистка клавиатуры";
+"quickActions.personal.cleanKeyboardHelp" = "Блокирует ввод с клавиатуры. Нажмите плитку ещё раз, чтобы разблокировать.";
+"quickActions.personal.permission" = "Разрешите доступ в разделе «Универсальный доступ» в настройках системы и повторите попытку.";
+"quickActions.personal.interrupted" = "Система прервала действие.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы завершить очистку экрана.";

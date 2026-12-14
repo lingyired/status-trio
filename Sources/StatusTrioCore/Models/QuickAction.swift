@@ -19,6 +19,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     case lockScreen
     case screenSaver
     case cleanScreen
+    case cleanKeyboard
 
     var id: Self { self }
 
@@ -40,7 +41,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
     /// unchecked by default, so an existing panel does not grow new tiles until
     /// the user asks for them.
     static let optionalOrder: [QuickActionID] = [
-        .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen
+        .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen, .cleanKeyboard
     ]
 
     /// Every registered action in list order: defaults first, then optionals.
@@ -59,6 +60,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lockScreen: .quickActionsActionLockScreen
         case .screenSaver: .quickActionsActionScreenSaver
         case .cleanScreen: .personalCleanScreen
+        case .cleanKeyboard: .personalCleanKeyboard
         }
     }
 
@@ -75,6 +77,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lockScreen: .quickActionsActionLockScreenShort
         case .screenSaver: .quickActionsActionScreenSaverShort
         case .cleanScreen: .personalCleanScreen
+        case .cleanKeyboard: .personalCleanKeyboard
         }
     }
 
@@ -90,6 +93,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lockScreen: .quickActionsActionLockScreenDescription
         case .screenSaver: .quickActionsActionScreenSaverDescription
         case .cleanScreen: .personalCleanScreenHelp
+        case .cleanKeyboard: .personalCleanKeyboardHelp
         }
     }
 
@@ -106,6 +110,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .lockScreen: "lock.fill"
         case .screenSaver: "sparkles"
         case .cleanScreen: "display"
+        case .cleanKeyboard: "keyboard"
         }
     }
 
@@ -113,7 +118,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .keepScreenAwake, .keepSystemAwake, .lidSleepOff: .keepAwake
         case .lowPowerMode, .highPowerMode: .powerMode
-        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen: .system
+        case .appearanceMode, .nightShift, .lockScreen, .screenSaver, .cleanScreen, .cleanKeyboard: .system
         }
     }
 
@@ -124,7 +129,7 @@ enum QuickActionID: String, CaseIterable, Identifiable, Codable, Sendable {
         case .appearanceMode: .appearanceToggle
         case .nightShift: .instantToggle
         case .lockScreen, .screenSaver: .momentaryCommand
-        case .cleanScreen: .instantToggle
+        case .cleanScreen, .cleanKeyboard: .instantToggle
         }
     }
 

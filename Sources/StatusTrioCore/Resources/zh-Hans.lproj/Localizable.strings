@@ -1895,3 +1895,9 @@
 "settings.colors.defaultSwatch" = "默认";
 "settings.colors.primary" = "主色";
 "settings.colors.primaryHint" = "主色：跟随系统外观，深色显示白色，浅色显示黑色。";
+
+"quickActions.personal.cleanKeyboard" = "清洁键盘";
+"quickActions.personal.cleanKeyboardHelp" = "屏蔽普通键盘输入，再点此方块解锁。";
+"quickActions.personal.permission" = "请在系统设置中授予辅助功能权限，然后重试。";
+"quickActions.personal.interrupted" = "操作已被系统中断。";
+"quickActions.personal.cleaningKeyboardExitHint" = "键盘清洁已开启，按 %@ 退出屏幕清洁";

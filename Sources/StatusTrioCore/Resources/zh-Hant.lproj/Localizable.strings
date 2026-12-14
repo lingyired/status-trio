@@ -1895,3 +1895,9 @@
 "settings.colors.defaultSwatch" = "預設";
 "settings.colors.primary" = "主色";
 "settings.colors.primaryHint" = "主色：跟隨系統外觀，深色顯示白色，淺色顯示黑色。";
+
+"quickActions.personal.cleanKeyboard" = "清潔鍵盤";
+"quickActions.personal.cleanKeyboardHelp" = "封鎖一般鍵盤輸入，再點此方塊解除。";
+"quickActions.personal.permission" = "請在系統設定中授予輔助使用權限，然後重試。";
+"quickActions.personal.interrupted" = "操作已被系統中斷。";
+"quickActions.personal.cleaningKeyboardExitHint" = "鍵盤清潔已開啟，按 %@ 退出螢幕清潔";

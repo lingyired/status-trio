@@ -1895,3 +1895,9 @@
 "settings.colors.defaultSwatch" = "Par défaut";
 "settings.colors.primary" = "Couleur principale";
 "settings.colors.primaryHint" = "Couleur principale : suit l'apparence du système — blanche en sombre, noire en clair.";
+
+"quickActions.personal.cleanKeyboard" = "Nettoyer le clavier";
+"quickActions.personal.cleanKeyboardHelp" = "Bloque la saisie clavier. Cliquez à nouveau sur la tuile pour déverrouiller.";
+"quickActions.personal.permission" = "Autorisez l’accès Accessibilité dans Réglages Système, puis réessayez.";
+"quickActions.personal.interrupted" = "Le système a interrompu l’action.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Le nettoyage du clavier est actif. Appuyez sur %@ pour quitter le nettoyage de l’écran.";

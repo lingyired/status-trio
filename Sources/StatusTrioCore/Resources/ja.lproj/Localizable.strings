@@ -1895,3 +1895,9 @@
 "settings.colors.defaultSwatch" = "デフォルト";
 "settings.colors.primary" = "メインカラー";
 "settings.colors.primaryHint" = "メインカラー：システムの外観に従い、ダークでは白、ライトでは黒になります。";
+
+"quickActions.personal.cleanKeyboard" = "キーボード清掃";
+"quickActions.personal.cleanKeyboardHelp" = "キーボード入力を一時的に遮断します。もう一度タイルをクリックすると解除されます。";
+"quickActions.personal.permission" = "システム設定でアクセシビリティを許可してから、もう一度お試しください。";
+"quickActions.personal.interrupted" = "システムにより操作が中断されました。";
+"quickActions.personal.cleaningKeyboardExitHint" = "キーボード清掃中です。%@ を押して画面清掃を終了します。";

@@ -1,0 +1,36 @@
+import AppKit
+import Carbon
+import XCTest
+@testable import StatusTrioCore
+
+@MainActor
+final class PersonalQuickActionsTests: XCTestCase {
+    func testCleaningScreenExitRequiresReturnAndAllFourModifiers() throws {
+        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Return), keyDown: true))
+        event.flags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+        XCTAssertTrue(ScreenExitHotKey.isExitKey(event))
+
+        event.flags.remove(.maskControl)
+        XCTAssertFalse(ScreenExitHotKey.isExitKey(event))
+
+        event.flags.insert(.maskControl)
+        event.setIntegerValueField(.keyboardEventKeycode, value: Int64(kVK_Escape))
+        XCTAssertFalse(ScreenExitHotKey.isExitKey(event))
+    }
+
+    func testCleaningScreenHintFollowsKeyboardCleaningState() throws {
+        let name = "StatusTrioCoreTests.CleaningScreen.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { TestUserDefaults.removeSuite(named: name) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["zh-Hans"])
+        var view = CleaningScreenView(localization: localization, keyboardCleaningActive: false, exit: {})
+
+        XCTAssertEqual(view.shortcutHint, "按 ⌘W 退出")
+
+        view.keyboardCleaningActive = true
+        XCTAssertEqual(view.shortcutHint, "键盘清洁已开启，按 ⌃⌥⇧⌘ + Return 退出屏幕清洁")
+
+        view.keyboardCleaningActive = false
+        XCTAssertEqual(view.shortcutHint, "按 ⌘W 退出")
+    }
+}

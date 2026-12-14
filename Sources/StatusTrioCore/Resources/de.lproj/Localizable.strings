@@ -1895,3 +1895,9 @@
 "settings.colors.defaultSwatch" = "Standard";
 "settings.colors.primary" = "Primärfarbe";
 "settings.colors.primaryHint" = "Primärfarbe: folgt dem Systemerscheinungsbild – weiß im Dunkeln, schwarz im Hellen.";
+
+"quickActions.personal.cleanKeyboard" = "Tastatur reinigen";
+"quickActions.personal.cleanKeyboardHelp" = "Tastatureingaben blockieren. Zum Entsperren erneut auf die Kachel klicken.";
+"quickActions.personal.permission" = "Bitte in den Systemeinstellungen den Bedienungshilfen-Zugriff erlauben und erneut versuchen.";
+"quickActions.personal.interrupted" = "Das System hat die Aktion unterbrochen.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Zum Beenden der Bildschirmreinigung %@ drücken.";

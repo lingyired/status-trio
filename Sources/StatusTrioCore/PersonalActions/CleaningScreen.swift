@@ -8,7 +8,7 @@ final class CleaningScreen {
     private var onExit: (() -> Void)?
     private var displayID: CGDirectDisplayID?
 
-    func show(localization: Localization, onExit: @escaping () -> Void) -> Bool {
+    func show(localization: Localization, keyboardCleaningActive: Bool, onExit: @escaping () -> Void) -> Bool {
         guard let screen = Self.currentScreen() else { return false }
         displayID = screen.displayID
         self.onExit = onExit
@@ -26,6 +26,7 @@ final class CleaningScreen {
         window.animationBehavior = .none
         let content = CleaningScreenHost(rootView: CleaningScreenView(
             localization: localization,
+            keyboardCleaningActive: keyboardCleaningActive,
             exit: onExit
         ))
         content.sizingOptions = []
@@ -37,6 +38,11 @@ final class CleaningScreen {
         // windows, including those on other displays, keep their own Cmd-W.
         if screen.frame.contains(NSEvent.mouseLocation) { window.makeKey() }
         return true
+    }
+
+    func updateKeyboardCleaning(_ isActive: Bool) {
+        guard let content = panel?.contentView as? CleaningScreenHost else { return }
+        content.rootView.keyboardCleaningActive = isActive
     }
 
     func updateDisplay() {
@@ -89,7 +95,19 @@ private final class CleaningScreenHost: NSHostingView<CleaningScreenView> {
 
 struct CleaningScreenView: View {
     let localization: Localization
+    var keyboardCleaningActive: Bool
     let exit: () -> Void
+
+    /// While keyboard cleaning is on, the keyboard's own Return hotkey is
+    /// consumed by the event tap, so the hint names that shortcut instead of
+    /// the window's Cmd-W.
+    var shortcutHint: String {
+        if keyboardCleaningActive {
+            localization.format(.personalCleaningKeyboardExitHint, ScreenExitHotKey.label)
+        } else {
+            localization.format(.personalCleaningExitHint, "⌘W")
+        }
+    }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -107,7 +125,7 @@ struct CleaningScreenView: View {
                         .lineSpacing(5)
                 }
                 .accessibilityHidden(true)
-                Text(localization.format(.personalCleaningExitHint, "⌘W"))
+                Text(shortcutHint)
                     .font(.system(size: 16))
                     .foregroundStyle(.secondary)
             }

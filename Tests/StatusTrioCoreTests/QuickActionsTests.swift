@@ -227,6 +227,18 @@ final class QuickActionsConfigurationTests: XCTestCase {
         XCTAssertTrue(store.quickActionIDs.contains(.cleanScreen))
     }
 
+    func testCleanKeyboardIsOptionalAndOffByDefault() {
+        let suite = makeSuite()
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(QuickActionID.optionalOrder.contains(.cleanKeyboard))
+        XCTAssertFalse(QuickActionID.defaultEnabledOrder.contains(.cleanKeyboard))
+        XCTAssertFalse(store.quickActionIDs.contains(.cleanKeyboard))
+        store.setQuickAction(.cleanKeyboard, enabled: true)
+        XCTAssertTrue(store.quickActionIDs.contains(.cleanKeyboard))
+        XCTAssertEqual(QuickActionID.cleanKeyboard.interaction, .instantToggle)
+        XCTAssertEqual(QuickActionID.cleanKeyboard.symbolName, "keyboard")
+    }
+
     func testReorderingMovesTheWholeListAndKeepsTheEnabledSubsetInOrder() {
         let suite = makeSuite()
         let store = SettingsStore(defaults: suite.defaults)
@@ -236,7 +248,7 @@ final class QuickActionsConfigurationTests: XCTestCase {
             [
                 .keepSystemAwake, .lidSleepOff, .keepScreenAwake, .lowPowerMode,
                 .highPowerMode, .appearanceMode, .nightShift, .lockScreen, .screenSaver,
-                .cleanScreen
+                .cleanScreen, .cleanKeyboard
             ]
         )
         XCTAssertEqual(

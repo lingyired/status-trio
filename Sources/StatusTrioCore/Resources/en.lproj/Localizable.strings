@@ -1894,3 +1894,9 @@
 "settings.colors.defaultSwatch" = "Default";
 "settings.colors.primary" = "Primary";
 "settings.colors.primaryHint" = "Primary: follows the system appearance - white in dark, black in light.";
+
+"quickActions.personal.cleanKeyboard" = "Key Clean";
+"quickActions.personal.cleanKeyboardHelp" = "Block typing. Click this tile again to unlock.";
+"quickActions.personal.permission" = "Allow Accessibility access in System Settings, then try again.";
+"quickActions.personal.interrupted" = "System interrupted the action.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Press %@ to end screen cleaning.";
