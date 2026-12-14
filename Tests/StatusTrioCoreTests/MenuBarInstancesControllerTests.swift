@@ -220,4 +220,89 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         XCTAssertNotNil(defaults.object(forKey: otherKey))
         XCTAssertNotNil(defaults.object(forKey: "UnrelatedKey"))
     }
+
+    private func placementDefaults() throws -> (UserDefaults, String) {
+        let suite = "menubar.instance-placement.tests.\(UUID().uuidString)"
+        return (try XCTUnwrap(UserDefaults(suiteName: suite)), suite)
+    }
+
+    private func positionKey(_ id: UUID) -> String {
+        StatusItemPlacement.preferredPositionKey(for: MenuBarInstancePlacement.autosaveName(for: id))
+    }
+
+    func testNewTextInstanceSeedsOnlyWhenFirstShownAndRestoresUserPosition() throws {
+        let (defaults, suite) = try placementDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let mainKey = StatusItemPlacement.preferredPositionKey(for: StatusItemPlacement.mainStatusItemAutosaveName)
+        defaults.set(380.0, forKey: mainKey)
+        let placement = MenuBarInstancePlacement(
+            defaults: defaults, maximumPosition: { 2048 }, visibleMainItemWidth: { 54 }
+        )
+        let controller = MenuBarInstancesController(
+            statusBar: FakeBar(), onUserRemoved: { _ in }, placement: placement
+        )
+        var item = instance(.cpuUsage, enabled: false)
+        let key = positionKey(item.id)
+        controller.sync(.init(instances: [item]))
+        XCTAssertNil(defaults.object(forKey: key))
+
+        item.isEnabled = true
+        controller.sync(.init(instances: [item]), menuBarVisible: false)
+        XCTAssertNil(defaults.object(forKey: key))
+        controller.sync(.init(instances: [item]))
+        XCTAssertEqual(defaults.double(forKey: key), 415)
+        XCTAssertEqual(defaults.double(forKey: mainKey), 380)
+
+        defaults.set(746.0, forKey: key) // Simulate AppKit saving a user drag.
+        item.isEnabled = false
+        controller.sync(.init(instances: [item]))
+        defaults.removeObject(forKey: key) // AppKit may remove this while hidden.
+        defaults.set(215.0, forKey: mainKey)
+        item.isEnabled = true
+        controller.sync(.init(instances: [item]))
+        XCTAssertEqual(defaults.double(forKey: key), 746)
+    }
+
+    func testRingWaitsForFirstRasterAndUsesRightHandFallbackWithoutAnchor() throws {
+        let (defaults, suite) = try placementDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let placement = MenuBarInstancePlacement(
+            defaults: defaults, maximumPosition: { 2048 }, visibleMainItemWidth: { nil }
+        )
+        let controller = MenuBarInstancesController(
+            statusBar: FakeBar(), onUserRemoved: { _ in }, placement: placement
+        )
+        let item = MenuBarInstance(content: .ring(IconLayerFields(settings: SettingsStore(defaults: defaults))))
+        let key = positionKey(item.id)
+        controller.sync(.init(instances: [item]))
+        controller.update(id: item.id, renderState: .init(image: nil, width: 0))
+        XCTAssertNil(defaults.object(forKey: key))
+        XCTAssertFalse(try XCTUnwrap(controller.item(for: item.id)).isVisible)
+
+        let image = NSImage(size: NSSize(width: 24, height: 24))
+        controller.update(id: item.id, renderState: .init(image: image, width: 24))
+        XCTAssertEqual(defaults.double(forKey: key), 200)
+        XCTAssertTrue(try XCTUnwrap(controller.item(for: item.id)).isVisible)
+    }
+
+    func testUpgradeKeepsLegacyIDsAndExistingSystemPosition() throws {
+        let (defaults, suite) = try placementDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let placement = MenuBarInstancePlacement(
+            defaults: defaults, maximumPosition: { 2048 }, visibleMainItemWidth: { nil }
+        )
+        let old = instance(.cpuUsage)
+        let saved = instance(.gpuUsage)
+        let new = instance(.memoryUsage)
+        defaults.set(720.0, forKey: positionKey(saved.id))
+        placement.adoptExistingInstances([old.id])
+        placement.adoptExistingInstances([old.id, new.id]) // Adoption is once per install.
+        let controller = MenuBarInstancesController(
+            statusBar: FakeBar(), onUserRemoved: { _ in }, placement: placement
+        )
+        controller.sync(.init(instances: [old, saved, new]))
+        XCTAssertNil(defaults.object(forKey: positionKey(old.id)))
+        XCTAssertEqual(defaults.double(forKey: positionKey(saved.id)), 720)
+        XCTAssertEqual(defaults.double(forKey: positionKey(new.id)), 200)
+    }
 }

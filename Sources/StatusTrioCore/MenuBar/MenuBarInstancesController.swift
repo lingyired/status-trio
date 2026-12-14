@@ -8,7 +8,7 @@ import AppKit
 /// forever, and its UUID name is never reused.
 enum MenuBarInstanceAutosaveCleaner {
     static func purge(instanceID: UUID, defaults: UserDefaults) {
-        let marker = "statusTrio.menuBarInstance.\(instanceID.uuidString)"
+        let marker = MenuBarInstancePlacement.autosaveName(for: instanceID)
         for (key, _) in defaults.dictionaryRepresentation() where key.contains(marker) {
             defaults.removeObject(forKey: key)
         }
@@ -47,6 +47,8 @@ final class MenuBarInstancesController {
     private let statusBar: MenuBarStatusBarProviding
     private let onUserRemoved: (UUID) -> Void
     private let purgeAutosaveState: (UUID) -> Void
+    private let placement: MenuBarInstancePlacement?
+    private var configuredIDs: Set<UUID> = []
     private var items: [UUID: MenuBarStatusItemHandle] = [:]
     private var lastVisible: [UUID: Bool] = [:]
     /// Whether the menu bar may show the instances at all. `false` while the
@@ -76,11 +78,13 @@ final class MenuBarInstancesController {
     init(
         statusBar: MenuBarStatusBarProviding,
         onUserRemoved: @escaping (UUID) -> Void,
-        purgeAutosaveState: @escaping (UUID) -> Void = { _ in }
+        purgeAutosaveState: @escaping (UUID) -> Void = { _ in },
+        placement: MenuBarInstancePlacement? = nil
     ) {
         self.statusBar = statusBar
         self.onUserRemoved = onUserRemoved
         self.purgeAutosaveState = purgeAutosaveState
+        self.placement = placement
     }
 
     var itemIDs: [UUID] { Array(items.keys) }
@@ -94,8 +98,15 @@ final class MenuBarInstancesController {
         // An instance that merely lost its content stays in the configuration;
         // only a truly deleted id may lose its saved menu-bar position.
         let existing = Set(configuration.instances.map(\.id))
-        var purged: [UUID] = []
+        let purged = configuredIDs.subtracting(existing)
+        configuredIDs = existing
         for id in items.keys where !keep.contains(id) {
+            if existing.contains(id), let handle = items[id] {
+                // Removing a handle after its content is cleared is a hide,
+                // not a reset of the user's saved placement.
+                handle.onVisibilityChange = nil
+                setVisible(handle, false, id: id)
+            }
             items[id] = nil
             lastVisible[id] = nil
             enabled[id] = nil
@@ -103,9 +114,6 @@ final class MenuBarInstancesController {
             renderedIDs.remove(id)
             awaitingFirstRender.remove(id)
             ringIDs.remove(id)
-            if !existing.contains(id) {
-                purged.append(id)
-            }
         }
         purged.forEach(purgeAutosaveState)
         for instance in displayable {
@@ -113,8 +121,13 @@ final class MenuBarInstancesController {
             if let existing = items[instance.id] {
                 handle = existing
             } else {
+                let shouldStartHidden = placement?.needsInitialPlacement(instance.id) ?? false
                 let created = statusBar.makeItem()
-                created.autosaveName = "statusTrio.menuBarInstance.\(instance.id.uuidString)"
+                if shouldStartHidden {
+                    // Don't register a named visible item before its one-shot hint.
+                    created.isVisible = false
+                }
+                created.autosaveName = MenuBarInstancePlacement.autosaveName(for: instance.id)
                 created.hasRemovalBehavior = true
                 items[instance.id] = created
                 handle = created
@@ -210,10 +223,9 @@ final class MenuBarInstancesController {
     /// Stops showing every item without purging autosave state: the instances
     /// still exist and must keep their saved positions across restarts.
     func removeAll() {
-        for (_, handle) in items {
-            tracker.setSelfInitiated(true)
-            handle.isVisible = false
-            tracker.setSelfInitiated(false)
+        for (id, handle) in items {
+            handle.onVisibilityChange = nil
+            setVisible(handle, false, id: id)
         }
         items.removeAll()
         lastVisible.removeAll()
@@ -236,6 +248,11 @@ final class MenuBarInstancesController {
     }
 
     private func setVisible(_ handle: MenuBarStatusItemHandle, _ visible: Bool, id: UUID) {
+        if visible, lastVisible[id] != true {
+            placement?.prepareToShow(id)
+        } else if !visible, handle.isVisible {
+            placement?.rememberBeforeHiding(id)
+        }
         tracker.setSelfInitiated(true)
         handle.isVisible = visible
         tracker.setSelfInitiated(false)

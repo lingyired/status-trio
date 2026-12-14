@@ -2214,6 +2214,15 @@ final class StatusBarController: NSObject {
         return frames
     }
 
+    /// Returns a placement anchor only when our own main item is on-screen.
+    func visibleStatusItemWidthForPlacement() -> Double? {
+        guard let frame = statusItemButtonScreenFrame(),
+              frame.width > 1, frame.height > 1,
+              NSScreen.screens.contains(where: { $0.frame.contains(NSPoint(x: frame.midX, y: frame.midY)) })
+        else { return nil }
+        return Double(frame.width)
+    }
+
     /// The status item button's rectangle in screen coordinates, when the item
     /// is visible. Used to tell a click on the item (its own toggle) from an
     /// outside click that should dismiss the panel (issue #224).

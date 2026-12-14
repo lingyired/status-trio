@@ -231,12 +231,27 @@ final class MenuBarInstancesRuntime: NSObject {
         statusBar: MenuBarStatusBarProviding = SystemStatusBar(),
         seedPresets: Bool = true
     ) {
+        let placement: MenuBarInstancePlacement?
+        if statusBar is SystemStatusBar {
+            let livePlacement = MenuBarInstancePlacement(
+                defaults: .standard,
+                maximumPosition: { StatusItemPlacement.currentScreenMaximumPosition },
+                visibleMainItemWidth: { [weak controller = statusBarController] in
+                    controller?.visibleStatusItemWidthForPlacement()
+                }
+            )
+            livePlacement.adoptExistingInstances(settings.menuBarInstances.instances.map(\.id))
+            placement = livePlacement
+        } else {
+            placement = nil
+        }
         items = MenuBarInstancesController(
             statusBar: statusBar,
             onUserRemoved: { [weak self] id in
                 self?.userRemoved(id)
             },
-            purgeAutosaveState: purgeAutosaveState
+            purgeAutosaveState: purgeAutosaveState,
+            placement: placement
         )
         // Hover for instances shares the controller's global mouse-moved
         // monitor: `NSTrackingArea` never delivers enter/exit on status-bar
