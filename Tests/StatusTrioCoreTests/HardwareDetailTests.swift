@@ -113,7 +113,7 @@ final class HardwareDetailTests: XCTestCase {
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .gpu), [.gpuUsage, .gpuTemperature])
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .memory), [.memoryUsage, .memoryPressure])
         XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .network), [.networkDownload, .networkUpload])
-        XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .disk), [.diskRead, .diskWrite])
+        XCTAssertEqual(HardwareMetricsService.detailMetricIDs(for: .disk), [.diskRead, .diskWrite, .diskUsedBytes, .diskFreeBytes])
     }
 
     // MARK: - Network

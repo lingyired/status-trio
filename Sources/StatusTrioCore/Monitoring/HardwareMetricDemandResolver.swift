@@ -92,7 +92,7 @@ enum HardwareMetricDemandResolver {
         case .network:
             return [.networkDownload, .networkUpload]
         case .disk:
-            return [.diskRead, .diskWrite]
+            return [.diskRead, .diskWrite, .diskUsedBytes, .diskFreeBytes]
         case .fan:
             return [.fanRPM(index: 0), .cpuTemperature, .gpuTemperature, .batteryTemperature]
         }

@@ -158,6 +158,26 @@ final class MenuBarInstancesStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.menuBarInstances.instances.first?.id, instance.id)
     }
 
+    func testSameRoundedFontSizeDoesNotRewriteCompatibilityState() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let instance = MenuBarInstance.default()
+        store.updateMenuBarInstance(instance)
+        let stored = try XCTUnwrap(store.menuBarInstances.instances.first)
+        let model = MenuBarInstanceEditorModel(instance: stored, store: store)
+
+        model.setFontSize(12, slot: .top)
+        let saved = try storedState(in: defaults)
+        let legacyData = defaults.data(forKey: SettingsStore.menuBarInstancesDefaultsKey)
+        for _ in 0..<10 { model.setFontSize(12, slot: .top) }
+
+        XCTAssertEqual(try storedState(in: defaults).previousLegacyStamp, saved.previousLegacyStamp)
+        XCTAssertEqual(defaults.data(forKey: SettingsStore.menuBarInstancesDefaultsKey), legacyData)
+        model.setFontSize(13, slot: .top)
+        XCTAssertNotEqual(try storedState(in: defaults).previousLegacyStamp, saved.previousLegacyStamp)
+        XCTAssertEqual(store.menuBarInstances.instances.first?.content.lines?.top?.fontSize, 13)
+    }
+
     func testDeleteRemoves() {
         let store = SettingsStore(defaults: scratchDefaults())
         let a = MenuBarInstance.default()

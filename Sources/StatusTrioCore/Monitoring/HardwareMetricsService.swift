@@ -200,6 +200,8 @@ final class HardwareMonitorObservable: ObservableObject {
     /// all values are removed so a disabled page cannot leave an empty shell in
     /// the chart selector.
     func retainHistory(metrics: Set<HardwareMetricID>) {
+        guard metrics != historyMetricFilter else { return }
+        historyMetricFilter = metrics
         historyRows = historyRows.compactMap { row in
             let values = row.values.filter { metrics.contains($0.key) }
             return values.isEmpty ? nil : HardwareHistoryRow(date: row.date, values: values)
@@ -484,13 +486,14 @@ final class HardwareMetricsService: ObservableObject {
     /// Sets which detail payload the sampler should build. Clears the other
     /// payloads immediately and stops the expensive per-page work it owned.
     ///
-    /// Opening a page deliberately does not schedule a read: the summary keeps
+    /// Normally opening a page does not schedule a read: the summary keeps
     /// sampling the primary metrics on its cadence, and the structured payload
     /// arrives on the next scheduled tick (or immediately from the retained
     /// cache below). A forced read here would re-read a temperature early and,
     /// worse, query IOAccelerator twice within one frame — GPU utilisation is
     /// measured over the interval since the previous query, so the second read
-    /// sees an almost empty interval and reports 0%.
+    /// sees an almost empty interval and reports 0%. Disk detail only forces
+    /// its slower capacity IDs when another surface already owns them.
     func setDetailDemand(_ kind: HardwareDetailKind?) {
         guard kind != detailKind else {
             // Same page is already open; its live payload is the freshest one.
@@ -505,10 +508,25 @@ final class HardwareMetricsService: ObservableObject {
         generation &+= 1
         if previous == .cpu, kind != .cpu { sampler.releaseFrequencyReader() }
         if previous == .network, kind != .network { sampler.resetNetworkSession() }
+        if previous == .disk, kind != .disk { sampler.resetDiskDetail() }
+        // If another surface already owns disk capacity, request the initial
+        // detail inventory without restarting the independent throughput clock.
+        let detailCapacity = requestedIDs.intersection([.diskUsedBytes, .diskFreeBytes])
+        if kind == .disk { forcedIDs.formUnion(detailCapacity) }
         observable.clearDetailPayloads(except: kind)
         if let kind {
             observable.restoreDetailPayload(kind, at: now())
         }
+        if kind == .disk, !detailCapacity.isEmpty { refreshIfNeeded(forceFamilies: []) }
+    }
+
+    func diskTopologyDidChange() {
+        guard isRunning, !isAsleep else { return }
+        let diskCapacity = requestedIDs.intersection(CollectionCollector.diskCapacity.hardwareMetrics)
+        guard !diskCapacity.isEmpty else { return }
+        sampler.diskTopologyDidChange()
+        forcedIDs.formUnion(diskCapacity)
+        refreshIfNeeded(forceFamilies: [])
     }
 
     /// Forces the next tick to read every currently demanded ID. Explicit

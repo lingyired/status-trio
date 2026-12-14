@@ -6,6 +6,26 @@ import Foundation
 /// the summary's `DiskCapacitySample`. Cheap enough to read only while the
 /// detail page is visible; no polling is added.
 enum DiskCapacityReader {
+    private static let presentationQueue = DispatchQueue(
+        label: "com.lingsmbp.StatusTrio.disk-capacity-ui", qos: .utility
+    )
+
+    static func loadExternalVolumes() async -> [DiskVolumeReading] {
+        await withCheckedContinuation { continuation in
+            presentationQueue.async {
+                continuation.resume(returning: externalVolumes())
+            }
+        }
+    }
+
+    static func loadSummaryCapacity() async -> DiskCapacitySample {
+        await withCheckedContinuation { continuation in
+            presentationQueue.async {
+                continuation.resume(returning: DiskCapacitySample.current())
+            }
+        }
+    }
+
     static func read(at date: Date = Date()) -> DiskCapacityReading? {
         let url = URL(fileURLWithPath: "/")
         guard let values = try? url.resourceValues(forKeys: [
@@ -44,7 +64,7 @@ enum DiskCapacityReader {
         ]
         let keySet = Set(keys)
         let urls = FileManager.default.mountedVolumeURLs(
-            includingResourceValuesForKeys: keys,
+            includingResourceValuesForKeys: [.volumeIsLocalKey],
             options: [.skipHiddenVolumes]
         ) ?? []
 
@@ -52,10 +72,12 @@ enum DiskCapacityReader {
         var seenPaths = Set<String>()
         let session = DASessionCreate(kCFAllocatorDefault)
         for url in urls {
-            guard let values = try? url.resourceValues(forKeys: keySet) else { continue }
-            // Skip network volumes (default product decision) and anything the
-            // system does not consider a local disk.
-            if values.volumeIsLocal == false { continue }
+            // Check locality before asking for potentially blocking capacity
+            // properties on a remote share.
+            let locality = try? url.resourceValues(forKeys: [.volumeIsLocalKey])
+            guard locality?.volumeIsLocal != false,
+                  let values = try? url.resourceValues(forKeys: keySet),
+                  values.volumeIsLocal != false else { continue }
             guard let total = values.volumeTotalCapacity, total > 0 else { continue }
             let path = url.resolvingSymlinksInPath().path
             guard seenPaths.insert(path).inserted else { continue }

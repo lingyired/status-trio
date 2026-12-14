@@ -61,6 +61,7 @@ struct HardwareRingStrip: View {
     /// card can show the selected external total without per-frame filesystem
     /// work.
     @State private var externalVolumes: [DiskVolumeReading] = []
+    @State private var loadedExternalVolumes = false
     /// Pointer-enter glow so a clickable glass card reads as interactive
     /// (matches the quick-action tiles in QuickActionsCardView).
     @State private var hoveredSlot: HardwareRingSlot?
@@ -91,15 +92,25 @@ struct HardwareRingStrip: View {
             }
         }
         .task(id: showsSSDCapacity) {
-            // Only the visible SSD ring needs the one-shot volume lookup; a
-            // CPU-only or GPU-only strip must not touch the filesystem.
-            guard showsSSDCapacity else { return }
-            if disk.freeBytes == nil { disk = DiskCapacitySample.current() }
-            if externalVolumes.isEmpty { externalVolumes = DiskCapacityReader.externalVolumes() }
+            guard showsSSDCapacity, disk.totalBytes == nil else { return }
+            let capacity = await DiskCapacityReader.loadSummaryCapacity()
+            guard !Task.isCancelled else { return }
+            disk = capacity
+        }
+        .task(id: needsExternalVolumes) {
+            guard needsExternalVolumes, !loadedExternalVolumes else { return }
+            let volumes = await DiskCapacityReader.loadExternalVolumes()
+            guard !Task.isCancelled else { return }
+            externalVolumes = volumes
+            loadedExternalVolumes = true
         }
     }
 
     private var showsSSDCapacity: Bool { visibleSlots.contains(.ssd) }
+
+    private var needsExternalVolumes: Bool {
+        showsSSDCapacity && !ssdSelectedExternalPaths.isEmpty && (carded || ssdIncludeExternalInPercent)
+    }
 
     /// Capacity of the external volumes the user ticked, summed. Empty selection
     /// gives a zero total, so the SSD card shows no external footer by default.
@@ -539,7 +550,7 @@ struct AnimatedSceneIcon: View {
 
 /// Disk capacity for the SSD preview. `FileManager` volume keys are cheap enough
 /// to read once when the preview appears; no polling is added.
-struct DiskCapacitySample {
+struct DiskCapacitySample: Sendable {
     let usedFraction: Double?
     let freeBytes: Int64?
     let totalBytes: Int64?

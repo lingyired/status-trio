@@ -73,7 +73,9 @@ final class SettingsStore: ObservableObject {
         } else {
             config.instances.append(instance)
         }
-        menuBarInstances = config.validated().config
+        let next = config.validated().config
+        guard next != menuBarInstances else { return }
+        menuBarInstances = next
     }
 
     func deleteMenuBarInstance(id: UUID) {

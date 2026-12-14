@@ -433,7 +433,7 @@ enum CollectionBuiltInCatalog {
                    place: .detail(.disk),
                    condition: .ringOrSummary(.ssd, [.disk]))
         foreground(.diskCapacity, place: .ring(.ssd), condition: .ring(.ssd))
-        foreground(.diskCapacity, place: .detail(.disk), condition: .ring(.ssd))
+        foreground(.diskCapacity, place: .detail(.disk), condition: .ringOrSummary(.ssd, [.disk]))
         foreground(.temperature,
                    place: .ringCenter(.cpu),
                    condition: .ringCenter(.cpu, .temperature))

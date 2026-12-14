@@ -295,6 +295,7 @@ final class SystemStatusStore: ObservableObject {
     nonisolated(unsafe) private var systemSleepObserver: NSObjectProtocol?
     nonisolated(unsafe) private var displaySleepObserver: NSObjectProtocol?
     nonisolated(unsafe) private var displayWakeObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var diskTopologyObservers: [NSObjectProtocol] = []
     /// A Low Power Mode change can leave the rest of the battery reading
     /// identical, so `BatteryMonitor`'s re-read publishes no new snapshot and
     /// the controllers would stay stale. This documented Foundation event
@@ -485,6 +486,9 @@ final class SystemStatusStore: ObservableObject {
         if let displayWakeObserver {
             wakeNotificationCenter.removeObserver(displayWakeObserver)
         }
+        for observer in diskTopologyObservers {
+            wakeNotificationCenter.removeObserver(observer)
+        }
         if let powerStateObserver {
             NotificationCenter.default.removeObserver(powerStateObserver)
         }
@@ -602,6 +606,15 @@ final class SystemStatusStore: ObservableObject {
                 self.reconcileBluetoothDemand()
                 self.recoverAll()
                 self.refreshAll()
+            }
+        }
+
+        diskTopologyObservers = [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification].map { name in
+            wakeNotificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let self, !self.hasStopped else { return }
+                    self.hardwareMetrics.diskTopologyDidChange()
+                }
             }
         }
 
@@ -793,10 +806,14 @@ final class SystemStatusStore: ObservableObject {
             wakeNotificationCenter.removeObserver(displayWakeObserver)
             self.displayWakeObserver = nil
         }
+        for observer in diskTopologyObservers {
+            wakeNotificationCenter.removeObserver(observer)
+        }
         if let powerStateObserver {
             NotificationCenter.default.removeObserver(powerStateObserver)
             self.powerStateObserver = nil
         }
+        diskTopologyObservers.removeAll()
         powerModeNotifications.stop()
         lowPowerMode.onSuccessfulWrite = nil
         highPowerMode.onSuccessfulWrite = nil

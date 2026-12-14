@@ -336,6 +336,7 @@ final class MenuBarInstanceEditorModel: ObservableObject {
     private func mutateLineContent(_ body: (inout MenuBarLineContent) -> Void) {
         guard var lines = instance.content.lines else { return }
         body(&lines)
+        guard lines != instance.content.lines else { return }
         instance.content = .lines(lines)
     }
 
