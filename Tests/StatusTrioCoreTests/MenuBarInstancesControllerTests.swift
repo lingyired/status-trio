@@ -11,7 +11,10 @@ final class MenuBarInstancesControllerTests: XCTestCase {
             didSet { visibilityHistory.append(isVisible) }
         }
         private(set) var visibilityHistory: [Bool] = []
-        var autosaveName: String?
+        var autosaveName: String? {
+            didSet { onAutosaveName?(autosaveName) }
+        }
+        var onAutosaveName: ((String?) -> Void)?
         var hasRemovalBehavior = false
         var image: NSImage? {
             didSet {
@@ -30,8 +33,10 @@ final class MenuBarInstancesControllerTests: XCTestCase {
     @MainActor
     final class FakeBar: MenuBarStatusBarProviding {
         var made: [FakeHandle] = []
+        var onAutosaveName: ((String?) -> Void)?
         func makeItem() -> MenuBarStatusItemHandle {
             let handle = FakeHandle()
+            handle.onAutosaveName = onAutosaveName
             made.append(handle)
             return handle
         }
@@ -304,5 +309,40 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: positionKey(old.id)))
         XCTAssertEqual(defaults.double(forKey: positionKey(saved.id)), 720)
         XCTAssertEqual(defaults.double(forKey: positionKey(new.id)), 200)
+    }
+
+    func testRecreatedHandleRestoresHiddenSlotOverAppKitGeneratedPosition() throws {
+        let (defaults, suite) = try placementDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let placement = MenuBarInstancePlacement(
+            defaults: defaults, maximumPosition: { 2048 }, visibleMainItemWidth: { nil }
+        )
+        let bar = FakeBar()
+        let controller = MenuBarInstancesController(
+            statusBar: bar, onUserRemoved: { _ in }, placement: placement
+        )
+        let item = instance(.cpuUsage)
+        let key = positionKey(item.id)
+        controller.sync(.init(instances: [item]))
+        defaults.set(746.0, forKey: key)
+        var empty = item
+        if case .lines(var lines) = empty.content {
+            lines.top = nil
+            lines.bottom = nil
+            empty.content = .lines(lines)
+        }
+        controller.sync(.init(instances: [empty]))
+        XCTAssertNil(controller.item(for: item.id))
+        defaults.removeObject(forKey: key)
+        bar.onAutosaveName = { _ in defaults.set(240.0, forKey: key) }
+
+        controller.sync(.init(instances: [item]))
+        XCTAssertEqual(bar.made.count, 2)
+        XCTAssertEqual(bar.made.last?.visibilityHistory.first, false)
+        XCTAssertEqual(defaults.double(forKey: key), 746)
+
+        defaults.set(512.0, forKey: key)
+        controller.sync(.init(instances: [item]))
+        XCTAssertEqual(defaults.double(forKey: key), 512)
     }
 }

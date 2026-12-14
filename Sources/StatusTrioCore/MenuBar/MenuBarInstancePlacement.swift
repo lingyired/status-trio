@@ -22,7 +22,9 @@ struct MenuBarInstancePlacement {
     }
 
     /// Called before AppKit can generate a position for a newly registered item.
-    func needsInitialPlacement(_ id: UUID) -> Bool {
+    func shouldStartHidden(_ id: UUID) -> Bool {
+        // Recreated handles also wait until we can restore their last hidden slot.
+        if savedPosition(for: cacheKey(id)) != nil { return true }
         guard !defaults.bool(forKey: placedKey(id)) else { return false }
         if savedPosition(for: positionKey(id)) != nil {
             markPlaced(id)
@@ -52,9 +54,12 @@ struct MenuBarInstancePlacement {
             }
             defaults.set(target, forKey: key)
             markPlaced(id)
-        } else if savedPosition(for: key) == nil,
-                  let cached = savedPosition(for: cacheKey(id)) {
+        } else if let cached = savedPosition(for: cacheKey(id)) {
+            // Naming a recreated handle may already generate a default key.
+            // The cache is a one-shot snapshot of an actual hide, so it wins
+            // over that key, but must not override future user moves.
             defaults.set(cached, forKey: key)
+            defaults.removeObject(forKey: cacheKey(id))
         }
     }
 

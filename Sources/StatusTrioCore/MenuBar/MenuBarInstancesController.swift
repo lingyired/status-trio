@@ -121,10 +121,10 @@ final class MenuBarInstancesController {
             if let existing = items[instance.id] {
                 handle = existing
             } else {
-                let shouldStartHidden = placement?.needsInitialPlacement(instance.id) ?? false
+                let shouldStartHidden = placement?.shouldStartHidden(instance.id) ?? false
                 let created = statusBar.makeItem()
                 if shouldStartHidden {
-                    // Don't register a named visible item before its one-shot hint.
+                    // Register hidden until the initial or restored slot is ready.
                     created.isVisible = false
                 }
                 created.autosaveName = MenuBarInstancePlacement.autosaveName(for: instance.id)
