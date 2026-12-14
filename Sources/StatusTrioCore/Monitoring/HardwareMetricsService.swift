@@ -401,6 +401,18 @@ final class HardwareMetricsService: ObservableObject {
         }
     }
 
+    /// Whether the "Memory Used" figure counts purgeable pages. Off (the
+    /// default) subtracts them; on matches Activity Monitor. Forwarded to the
+    /// sampler; a change refreshes the demanded families so the panel and menu
+    /// bar update at once.
+    var includesPurgeableInMemoryUsed = false {
+        didSet {
+            guard oldValue != includesPurgeableInMemoryUsed else { return }
+            sampler.includesPurgeableInMemory = includesPurgeableInMemoryUsed
+            if isRunning, !isAsleep { refreshIfNeeded(forceFamilies: []) }
+        }
+    }
+
     static let defaultMetricIDs: Set<HardwareMetricID> = [
         .cpuUsage, .gpuUsage, .memoryUsage, .cpuTemperature, .batteryTemperature, .fanRPM(index: 0)
     ]

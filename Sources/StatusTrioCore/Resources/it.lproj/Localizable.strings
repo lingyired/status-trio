@@ -1405,6 +1405,8 @@
 "hardware.monitor.settings.showRings.description" = "Mostra gli anelli CPU / GPU / RAM / SSD.";
 "hardware.monitor.settings.splitGapProgress" = "Dividi avanzamento anello";
 "hardware.monitor.settings.splitGapProgress.description" = "Metà sinistra 0–50%, metà destra 50–100%, così il valore in alto non nasconde più l’avanzamento.";
+"hardware.monitor.settings.includePurgeable" = "Includi memoria eliminabile nell’usata";
+"hardware.monitor.settings.includePurgeable.description" = "Conta la memoria eliminabile come usata, come Monitoraggio Attività. Disattivalo per sottrarla e ottenere un valore più basso.";
 "hardware.monitor.settings.showSummaryRow" = "Mostra barra inferiore";
 
 /* Status-panel per-item visibility */

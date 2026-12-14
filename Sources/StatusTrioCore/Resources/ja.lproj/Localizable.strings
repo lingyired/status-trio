@@ -1405,6 +1405,8 @@
 "hardware.monitor.settings.showRings.description" = "CPU / GPU / RAM / SSD のリングを表示します。";
 "hardware.monitor.settings.splitGapProgress" = "リング進捗を左右に分割";
 "hardware.monitor.settings.splitGapProgress.description" = "左半分が0～50%、右半分が50～100%となり、上部の値が進捗を隠さなくなります。";
+"hardware.monitor.settings.includePurgeable" = "使用済みメモリにパージ可能メモリを含める";
+"hardware.monitor.settings.includePurgeable.description" = "アクティビティモニタに合わせてパージ可能なメモリを使用済みに含めます。オフにすると差し引かれ、値は低くなります。";
 "hardware.monitor.settings.showSummaryRow" = "下部バーを表示";
 
 /* Status-panel per-item visibility */

@@ -1405,6 +1405,8 @@
 "hardware.monitor.settings.showRings.description" = "إظهار حلقات CPU / GPU / RAM / SSD.";
 "hardware.monitor.settings.splitGapProgress" = "تقسيم تقدم الحلقة";
 "hardware.monitor.settings.splitGapProgress.description" = "النصف الأيسر 0–50% والنصف الأيمن 50–100%، حتى لا تحجب القيمة العلوية التقدم.";
+"hardware.monitor.settings.includePurgeable" = "تضمين الذاكرة القابلة للتفريغ في المستخدمة";
+"hardware.monitor.settings.includePurgeable.description" = "يحسب الذاكرة القابلة للتفريغ كمستخدمة مثل مراقب النشاط. أوقفه لطرحها وعرض قيمة أقل.";
 "hardware.monitor.settings.showSummaryRow" = "إظهار الشريط السفلي";
 
 /* Status-panel per-item visibility */

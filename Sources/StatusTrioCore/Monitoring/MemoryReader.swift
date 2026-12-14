@@ -3,10 +3,13 @@ import Darwin
 
 /// Read-only machine memory usage, expressed as a 0–100 percentage of physical RAM.
 ///
-/// Mirrors Activity Monitor's "Memory Used" definition (App Memory + Wired +
-/// Compressed): anonymous/internal pages minus purgeable, plus wired and
-/// compressed. It is an instantaneous gauge, not a differential, and needs no
-/// privilege.
+/// Mirrors the number Activity Monitor actually displays for "Memory Used":
+/// physical RAM minus free pages minus non-speculative file-backed external
+/// pages (speculative pages count as used). That is not the sum of its own App +
+/// Wired + Compressed rows, because purgeable pages are counted in both "Cached
+/// Files" and "Memory Used". Reproducing the displayed total keeps every row
+/// directly comparable with Activity Monitor. It is an instantaneous gauge, not
+/// a differential, and needs no privilege.
 struct MemoryReader: Sendable {
     struct Reading: Equatable, Sendable {
         let percent: Double
@@ -15,24 +18,27 @@ struct MemoryReader: Sendable {
         let sampledAt: Date
     }
 
-    func read(at date: Date = Date()) -> Reading? {
+    func read(at date: Date = Date(), includePurgeable: Bool = true) -> Reading? {
         // One `host_statistics64` call; the detail path reuses the same struct so
         // opening the memory page never reads the VM statistics a second time.
         guard let stats = Self.detailStatistics() else { return nil }
-        return Self.reading(from: stats, at: date)
+        return Self.reading(from: stats, at: date, includePurgeable: includePurgeable)
     }
 
     /// Pure conversion from one VM statistics snapshot to the gauge reading.
-    static func reading(from stats: MemoryStatistics, at date: Date) -> Reading? {
-        guard let percent = Self.percentage(internalBytes: stats.internalBytes,
+    static func reading(from stats: MemoryStatistics, at date: Date,
+                        includePurgeable: Bool = true) -> Reading? {
+        guard let percent = Self.percentage(freeBytes: stats.freeBytes,
+                                            externalBytes: stats.externalBytes,
+                                            speculativeBytes: stats.speculativeBytes,
                                             purgeableBytes: stats.purgeableBytes,
-                                            wiredBytes: stats.wiredBytes,
-                                            compressedBytes: stats.compressedBytes,
+                                            includePurgeable: includePurgeable,
                                             totalBytes: stats.totalBytes) else { return nil }
-        let used = Self.usedBytes(internalBytes: stats.internalBytes,
+        let used = Self.usedBytes(freeBytes: stats.freeBytes,
+                                  externalBytes: stats.externalBytes,
+                                  speculativeBytes: stats.speculativeBytes,
                                   purgeableBytes: stats.purgeableBytes,
-                                  wiredBytes: stats.wiredBytes,
-                                  compressedBytes: stats.compressedBytes,
+                                  includePurgeable: includePurgeable,
                                   totalBytes: stats.totalBytes)
         return Reading(percent: percent, usedBytes: used, totalBytes: stats.totalBytes, sampledAt: date)
     }
@@ -45,38 +51,51 @@ struct MemoryReader: Sendable {
         let detail: MemoryDetailReading
     }
 
-    func readWithDetail(at date: Date = Date()) -> Snapshot? {
+    func readWithDetail(at date: Date = Date(), includePurgeable: Bool = true) -> Snapshot? {
         guard let stats = Self.detailStatistics(),
-              let reading = Self.reading(from: stats, at: date) else { return nil }
+              let reading = Self.reading(from: stats, at: date, includePurgeable: includePurgeable) else { return nil }
         let swap = Self.swapUsage()
         let detail = Self.detail(from: stats,
                                  swapUsedBytes: swap.used,
                                  swapTotalBytes: swap.total,
                                  pressure: Self.pressureLevel(),
+                                 includePurgeable: includePurgeable,
                                  at: date)
         return Snapshot(reading: reading, detail: detail)
     }
 
     /// Pure formula so the semantics are unit-testable without host statistics.
     ///
-    /// App Memory uses anonymous/internal pages (what Activity Monitor reports),
-    /// not active pages: `active_count` also includes file-backed external pages,
-    /// so subtracting purgeable from it miscounts application memory.
-    static func usedBytes(internalBytes: UInt64, purgeableBytes: UInt64,
-                          wiredBytes: UInt64, compressedBytes: UInt64,
-                          totalBytes: UInt64) -> UInt64 {
-        let app = internalBytes > purgeableBytes ? internalBytes - purgeableBytes : 0
-        let used = app &+ wiredBytes &+ compressedBytes
-        return min(used, totalBytes)
+    /// Activity Monitor's displayed "Memory Used" is physical RAM minus free
+    /// pages minus file-backed external pages *excluding speculative ones*
+    /// (measured against the live window: the residual matches
+    /// `speculative_count` within 0.2 GiB). Purgeable pages stay counted, as they
+    /// also appear under "Cached Files". Its App Memory row stays separate:
+    /// anonymous/internal pages minus purgeable.
+    /// With `includePurgeable` on (the default, matching Activity Monitor)
+    /// purgeable pages count as used. Off treats them as reclaimable too, so the
+    /// figure drops by roughly what Activity Monitor counts as purgeable.
+    static func usedBytes(freeBytes: UInt64, externalBytes: UInt64,
+                          speculativeBytes: UInt64, purgeableBytes: UInt64 = 0,
+                          includePurgeable: Bool = true, totalBytes: UInt64) -> UInt64 {
+        let (reclaimable, overflow) = freeBytes.addingReportingOverflow(externalBytes)
+        guard !overflow else { return 0 }
+        var occupied = reclaimable > speculativeBytes ? reclaimable - speculativeBytes : 0
+        if !includePurgeable {
+            let (sum, sumOverflow) = occupied.addingReportingOverflow(purgeableBytes)
+            occupied = sumOverflow ? UInt64.max : sum
+        }
+        guard totalBytes > occupied else { return 0 }
+        return totalBytes - occupied
     }
 
-    static func percentage(internalBytes: UInt64, purgeableBytes: UInt64,
-                           wiredBytes: UInt64, compressedBytes: UInt64,
+    static func percentage(freeBytes: UInt64, externalBytes: UInt64, speculativeBytes: UInt64,
+                           purgeableBytes: UInt64 = 0, includePurgeable: Bool = true,
                            totalBytes: UInt64) -> Double? {
         guard totalBytes > 0 else { return nil }
-        let used = usedBytes(internalBytes: internalBytes, purgeableBytes: purgeableBytes,
-                             wiredBytes: wiredBytes, compressedBytes: compressedBytes,
-                             totalBytes: totalBytes)
+        let used = usedBytes(freeBytes: freeBytes, externalBytes: externalBytes,
+                             speculativeBytes: speculativeBytes, purgeableBytes: purgeableBytes,
+                             includePurgeable: includePurgeable, totalBytes: totalBytes)
         let percent = Double(used) / Double(totalBytes) * 100.0
         return percent.isFinite ? percent : nil
     }
@@ -86,6 +105,7 @@ struct MemoryReader: Sendable {
     /// Raw page-state inputs for the detail breakdown, in bytes.
     struct MemoryStatistics: Equatable, Sendable {
         var activeBytes: UInt64
+        var speculativeBytes: UInt64
         var purgeableBytes: UInt64
         var wiredBytes: UInt64
         var compressedBytes: UInt64
@@ -95,27 +115,35 @@ struct MemoryReader: Sendable {
         var totalBytes: UInt64
     }
 
-    func readDetail(at date: Date = Date()) -> MemoryDetailReading? {
+    func readDetail(at date: Date = Date(), includePurgeable: Bool = true) -> MemoryDetailReading? {
         guard let stats = Self.detailStatistics() else { return nil }
         let swap = Self.swapUsage()
         return Self.detail(from: stats,
                            swapUsedBytes: swap.used,
                            swapTotalBytes: swap.total,
                            pressure: Self.pressureLevel(),
+                           includePurgeable: includePurgeable,
                            at: date)
     }
 
     /// Pure breakdown so the category maths is unit-testable without host stats.
     /// App Memory is internal pages minus purgeable (Activity Monitor's figure);
-    /// `usedBytes` is app + wired + compressed; cached files are reclaimable and
-    /// counted separately, never added to `usedBytes`.
+    /// `usedBytes` reproduces Activity Monitor's displayed total (physical RAM
+    /// minus free and non-speculative external pages); cached files are shown
+    /// separately and overlap with `usedBytes` through purgeable and speculative
+    /// pages, exactly as in the system tool.
     static func detail(from stats: MemoryStatistics,
                        swapUsedBytes: UInt64,
                        swapTotalBytes: UInt64,
                        pressure: MemoryPressureLevel,
+                       includePurgeable: Bool = true,
                        at date: Date) -> MemoryDetailReading {
         let app = stats.internalBytes > stats.purgeableBytes ? stats.internalBytes - stats.purgeableBytes : 0
-        let used = min(app &+ stats.wiredBytes &+ stats.compressedBytes, stats.totalBytes)
+        let used = usedBytes(freeBytes: stats.freeBytes, externalBytes: stats.externalBytes,
+                             speculativeBytes: stats.speculativeBytes,
+                             purgeableBytes: stats.purgeableBytes,
+                             includePurgeable: includePurgeable,
+                             totalBytes: stats.totalBytes)
         let percent = stats.totalBytes > 0 ? Double(used) / Double(stats.totalBytes) * 100 : 0
         let cached = stats.externalBytes &+ stats.purgeableBytes
         return MemoryDetailReading(percent: percent.isFinite ? percent : 0,
@@ -143,6 +171,7 @@ struct MemoryReader: Sendable {
         let page = UInt64(getpagesize())
         return MemoryStatistics(
             activeBytes: UInt64(stats.active_count) * page,
+            speculativeBytes: UInt64(stats.speculative_count) * page,
             purgeableBytes: UInt64(stats.purgeable_count) * page,
             wiredBytes: UInt64(stats.wire_count) * page,
             compressedBytes: UInt64(stats.compressor_page_count) * page,

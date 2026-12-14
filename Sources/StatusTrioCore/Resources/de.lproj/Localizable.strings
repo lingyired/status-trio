@@ -1405,6 +1405,8 @@
 "hardware.monitor.settings.showRings.description" = "Zeigt die Ringe für CPU / GPU / RAM / SSD.";
 "hardware.monitor.settings.splitGapProgress" = "Ringfortschritt teilen";
 "hardware.monitor.settings.splitGapProgress.description" = "Linke Hälfte 0–50 %, rechte Hälfte 50–100 %, damit der Wert oben den Fortschritt nicht mehr verdeckt.";
+"hardware.monitor.settings.includePurgeable" = "Löschbaren Speicher einrechnen";
+"hardware.monitor.settings.includePurgeable.description" = "Zählt löschbaren Speicher wie die Aktivitätsanzeige als belegt. Ausgeschaltet wird er abgezogen und der Wert sinkt.";
 "hardware.monitor.settings.showSummaryRow" = "Untere Leiste anzeigen";
 
 /* Status-panel per-item visibility */

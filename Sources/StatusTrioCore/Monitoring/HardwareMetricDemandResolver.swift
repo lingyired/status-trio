@@ -88,7 +88,9 @@ enum HardwareMetricDemandResolver {
         case .memory:
             // The page shows the pressure percentage beside the level, so it
             // needs the discrete pressure reading as well as the usage sample.
-            return [.memoryUsage, .memoryPressure]
+            // The used-bytes sample keeps the page's "Used" figure on the same
+            // live tick as its percentage instead of a restored payload.
+            return [.memoryUsage, .memoryUsedBytes, .memoryPressure]
         case .network:
             return [.networkDownload, .networkUpload]
         case .disk:

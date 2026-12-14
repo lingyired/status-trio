@@ -338,8 +338,12 @@ struct HardwareDetailView: View {
                     }
                     HardwareDetailProgressBar(fraction: (percent ?? 0) / 100, tint: accentColor)
                     HStack(spacing: 0) {
+                        // Prefer the live sample so "Used" cannot disagree with
+                        // the percentage above while a restored payload is shown.
+                        let liveUsedBytes = snapshot[.memoryUsedBytes].value
+                            .flatMap { $0 >= 0 ? UInt64($0) : nil }
                         topMetric(localization.string(.hardwareDetailUsed),
-                                  HardwareDetailFormat.memoryBytes(detail?.usedBytes))
+                                  HardwareDetailFormat.memoryBytes(liveUsedBytes ?? detail?.usedBytes))
                         verticalDivider
                         topMetric(localization.string(.hardwareDetailTotal),
                                   HardwareDetailFormat.memoryBytes(detail?.totalBytes))

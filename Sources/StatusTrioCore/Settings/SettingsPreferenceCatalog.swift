@@ -376,6 +376,7 @@ enum SettingsPreferenceCatalog {
             enabledHardwareSummaryMetricsPreference,
             enumeration("memoryRingDisplayMode", \.memoryRingDisplayMode,
                         default: .used, allowed: MemoryRingDisplayMode.allCases),
+            boolean("includesPurgeableInMemoryUsed", \.includesPurgeableInMemoryUsed, default: false),
             enumeration("ssdRingDisplayMode", \.ssdRingDisplayMode,
                         default: .used, allowed: RingValueDisplayMode.allCases),
             boolean("hardwareRingSplitGapProgress", \.hardwareRingSplitGapProgress, default: false),

@@ -77,6 +77,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "general.menuBarRightClickAction",
         "hardware.history.backgroundEnabled",
         "hardware.history.windowMinutes",
+        "hardware.memory.includePurgeable",
         "hardware.metricBottomIndicatorStyle",
         "hardware.network.downloadCapMbps",
         "hardware.network.uploadCapMbps",
@@ -247,6 +248,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsHardwareTopApps)
         case "hardware.temperature.enabled":
             return .bool(store.hardwareTemperatureMonitoringEnabled)
+        case "hardware.memory.includePurgeable":
+            return .bool(store.includesPurgeableInMemoryUsed)
         case "hardware.history.backgroundEnabled":
             return .bool(store.hardwareBackgroundHistoryEnabled)
         case "hardware.refresh.cpuUsage":
@@ -612,6 +615,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsHardwareTopApps = flag }
         case "hardware.temperature.enabled":
             if case .bool(let flag) = value { store.hardwareTemperatureMonitoringEnabled = flag }
+        case "hardware.memory.includePurgeable":
+            if case .bool(let flag) = value { store.includesPurgeableInMemoryUsed = flag }
         case "hardware.history.backgroundEnabled":
             if case .bool(let flag) = value { store.hardwareBackgroundHistoryEnabled = flag }
         case "hardware.refresh.cpuUsage":

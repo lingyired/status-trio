@@ -44,7 +44,7 @@ final class HardwareMetricDemandResolverTests: XCTestCase {
 
     func testMemoryDetailNeedsPressureReadingForItsPercentageRow() {
         XCTAssertEqual(HardwareMetricDemandResolver.detailMetrics(for: .memory),
-                       [.memoryUsage, .memoryPressure])
+                       [.memoryUsage, .memoryUsedBytes, .memoryPressure])
     }
 
     func testOnlySSDRingNeedsNoPeriodicMetric() {

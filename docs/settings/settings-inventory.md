@@ -223,6 +223,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `hardwareSSDIncludeExternalInPercent` | `Bool` | `false` | `hardwareSSDIncludeExternalInPercentV1` | SettingsStore.swift:1480 | `publicPreference` | ✅ |
 | `metricBottomIndicatorStyle` | `VolumeDisplayStyle` | `init` | `metricBottomIndicatorStyle` | SettingsStore.swift:1642 | `publicPreference` | ✅ |
 | `hardwareSpeedUnitStyle` | `SpeedUnitStyle` | `.standard` | `hardwareSpeedUnitStyleV1` | SettingsStore.swift | `publicPreference` | ✅ |
+| `includesPurgeableInMemoryUsed` | `Bool` | `false` | `includesPurgeableInMemoryUsed` | SettingsStore.swift:2267 | `publicPreference` | ✅ |
 | `hardwareRingConfiguration.temperatureUnitStyle` | `TemperatureUnitStyle` | `.compact` | `hardwareRingConfigurationV1` (nested) | HardwareRingConfiguration.swift | `compositePreference` | ✅ |
 | `refreshIntervalSeconds` | `Double` | `init` | `statusRefreshIntervalSeconds` | SettingsStore.swift:1687 | `publicPreference` | — |
 | `showsHardwareSummaryRow` | `Bool` | `true` | `showsHardwareSummaryRow` | SettingsStore.swift:1415 | `publicPreference` | ✅ |

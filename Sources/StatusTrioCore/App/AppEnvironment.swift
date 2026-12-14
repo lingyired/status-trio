@@ -410,6 +410,13 @@ final class AppEnvironment {
         applyHardwareSamplingSettings(
             temperatureEnabled: settings.hardwareTemperatureMonitoringEnabled,
             cpuRingCenterContent: settings.cpuRingCenterContent)
+        store.hardwareMetrics.includesPurgeableInMemoryUsed = settings.includesPurgeableInMemoryUsed
+        settings.$includesPurgeableInMemoryUsed
+            .removeDuplicates()
+            .sink { [weak self] include in
+                self?.store.hardwareMetrics.includesPurgeableInMemoryUsed = include
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
         // Published emits in willSet, so the sink must use the delivered values;
         // reading the stored properties here would apply the previous toggle
         // (off-to-on would leave sampling disabled).

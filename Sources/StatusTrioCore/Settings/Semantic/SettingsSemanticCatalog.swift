@@ -1243,6 +1243,13 @@ enum SettingsSemanticCatalog {
             d.optionsProvider = "MemoryRingDisplayMode"
             d.storageKey = "memoryRingDisplayModeV1"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("hardware.memory.includePurgeable", "已用内存包含可清除内存", "hardware", .boolean, "与活动监视器一致时把可清除内存算进已用；关闭后从已用中减去可清除部分，读数会更低。") { d in
+            d.uiPath = "设置 › 监控 › 内存"
+            d.defaultValue = b(false)
+            d.storageKey = "includesPurgeableInMemoryUsed"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
         pref("hardware.ring.ssdDisplayMode", "SSD 环显示模式", "hardware", .enumeration, "SSD 环显示已用或剩余。") { d in
             d.uiPath = "设置 › 监控 › SSD 环"
             d.optionsProvider = "RingValueDisplayMode"

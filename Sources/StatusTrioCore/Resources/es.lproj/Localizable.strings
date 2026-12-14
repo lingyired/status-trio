@@ -1405,6 +1405,8 @@
 "hardware.monitor.settings.showRings.description" = "Muestra los anillos de CPU / GPU / RAM / SSD.";
 "hardware.monitor.settings.splitGapProgress" = "Dividir el progreso del anillo";
 "hardware.monitor.settings.splitGapProgress.description" = "Mitad izquierda 0–50 %, mitad derecha 50–100 %, para que el valor superior ya no oculte el progreso.";
+"hardware.monitor.settings.includePurgeable" = "Incluir memoria purgable en la usada";
+"hardware.monitor.settings.includePurgeable.description" = "Cuenta la memoria purgable como usada, igual que Monitor de Actividad. Desactívalo para restarla y ver un valor menor.";
 "hardware.monitor.settings.showSummaryRow" = "Mostrar barra inferior";
 
 /* Status-panel per-item visibility */

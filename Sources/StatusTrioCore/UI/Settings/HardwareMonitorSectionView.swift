@@ -176,6 +176,17 @@ struct HardwareMonitorSectionView: View {
             SettingsHintRow(
                 text: localization.string(.hardwareMonitorSettingsTemperatureMonitoringDescription)
             )
+            SettingsDivider()
+            SettingsToggleRow(
+                symbol: "memorychip",
+                tint: .purple,
+                title: localization.string(.hardwareMonitorSettingsIncludePurgeable),
+                subtitle: nil,
+                isOn: $store.includesPurgeableInMemoryUsed
+            )
+            SettingsHintRow(
+                text: localization.string(.hardwareMonitorSettingsIncludePurgeableDescription)
+            )
             if store.showsHardwareRings {
                 SettingsDivider()
                 ringCenterRow(title: localization.string(.hardwareMonitorRingCenterCPU),

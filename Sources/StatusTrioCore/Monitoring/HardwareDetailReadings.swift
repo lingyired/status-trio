@@ -30,10 +30,12 @@ struct GPUDetailReading: Equatable, Sendable {
 }
 
 /// Structured memory detail. Categories are deliberately NOT presented as an
-/// exhaustive partition of physical RAM: `usedBytes` is the Activity Monitor
-/// "Memory Used" gauge ("App + Wired + Compressed"), with `appBytes` taken from
-/// anonymous/internal pages minus purgeable, while `cachedBytes` (file-backed,
-/// reclaimable) and swap are shown separately.
+/// exhaustive partition of physical RAM: `usedBytes` reproduces Activity
+/// Monitor's displayed "Memory Used" (physical RAM minus free and file-backed
+/// external pages), with `appBytes` taken from anonymous/internal pages minus
+/// purgeable, while `cachedBytes` (external plus purgeable) and swap are shown
+/// separately. Activity Monitor counts purgeable pages in both "Cached Files"
+/// and "Memory Used", so those rows intentionally overlap.
 struct MemoryDetailReading: Equatable, Sendable {
     var percent: Double
     var usedBytes: UInt64

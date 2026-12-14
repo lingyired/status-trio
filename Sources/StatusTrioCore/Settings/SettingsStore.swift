@@ -370,6 +370,7 @@ final class SettingsStore: ObservableObject {
     static let enabledHardwareRingSlotsDefaultsKey = "enabledHardwareRingSlotsV1"
     static let enabledHardwareSummaryMetricsDefaultsKey = "enabledHardwareSummaryMetricsV1"
     static let memoryRingDisplayModeDefaultsKey = "memoryRingDisplayModeV1"
+    static let includesPurgeableInMemoryUsedDefaultsKey = "includesPurgeableInMemoryUsed"
     static let ssdRingDisplayModeDefaultsKey = "ssdRingDisplayModeV1"
     static let hardwareRingSplitGapProgressDefaultsKey = "hardwareRingSplitGapProgress"
     static let hardwareSSDIncludeExternalInPercentDefaultsKey = "hardwareSSDIncludeExternalInPercentV1"
@@ -2259,6 +2260,16 @@ final class SettingsStore: ObservableObject {
     /// What the RAM ring shows: consumed, remaining, or memory pressure.
     @Published var memoryRingDisplayMode: MemoryRingDisplayMode {
         didSet { defaults.set(memoryRingDisplayMode.rawValue, forKey: Self.memoryRingDisplayModeDefaultsKey) }
+    }
+
+    /// Whether the "Memory Used" figure counts purgeable pages. Off (the
+    /// default) subtracts them so the number reads lower; on matches Activity
+    /// Monitor.
+    @Published var includesPurgeableInMemoryUsed: Bool = false {
+        didSet {
+            defaults.set(includesPurgeableInMemoryUsed,
+                         forKey: Self.includesPurgeableInMemoryUsedDefaultsKey)
+        }
     }
 
     /// Whether the SSD ring reads as consumed or remaining (default consumed).
@@ -4539,6 +4550,8 @@ final class SettingsStore: ObservableObject {
             defaults.array(forKey: Self.enabledHardwareSummaryMetricsDefaultsKey) as? [String])
         self.memoryRingDisplayMode = MemoryRingDisplayMode(
             rawValue: defaults.string(forKey: Self.memoryRingDisplayModeDefaultsKey) ?? "") ?? .used
+        self.includesPurgeableInMemoryUsed =
+            defaults.object(forKey: Self.includesPurgeableInMemoryUsedDefaultsKey) as? Bool ?? false
         self.ssdRingDisplayMode = RingValueDisplayMode(
             rawValue: defaults.string(forKey: Self.ssdRingDisplayModeDefaultsKey) ?? "") ?? .used
         self.hardwareSpeedUnitStyle = SpeedUnitStyle(

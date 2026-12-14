@@ -1405,6 +1405,8 @@
 "hardware.monitor.settings.showRings.description" = "Mostra os anéis de CPU / GPU / RAM / SSD.";
 "hardware.monitor.settings.splitGapProgress" = "Dividir o progresso do anel";
 "hardware.monitor.settings.splitGapProgress.description" = "Metade esquerda 0–50%, metade direita 50–100%, para o valor no topo não esconder mais o progresso.";
+"hardware.monitor.settings.includePurgeable" = "Incluir memória limpável na usada";
+"hardware.monitor.settings.includePurgeable.description" = "Conta a memória limpável como usada, como o Monitor de Atividade. Desative para subtraí-la e ver um valor menor.";
 "hardware.monitor.settings.showSummaryRow" = "Mostrar barra inferior";
 
 /* Status-panel per-item visibility */

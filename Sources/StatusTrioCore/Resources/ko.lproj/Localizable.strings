@@ -1404,6 +1404,8 @@
 "hardware.monitor.settings.showRings.description" = "CPU / GPU / RAM / SSD 링을 표시합니다.";
 "hardware.monitor.settings.splitGapProgress" = "링 진행률 좌우 분할";
 "hardware.monitor.settings.splitGapProgress.description" = "왼쪽 절반은 0–50%, 오른쪽 절반은 50–100%로 표시되어 위쪽 값이 진행률을 가리지 않습니다.";
+"hardware.monitor.settings.includePurgeable" = "사용된 메모리에 정리 가능 메모리 포함";
+"hardware.monitor.settings.includePurgeable.description" = "활성 상태 보기와 같이 정리 가능한 메모리를 사용됨으로 계산합니다. 끄면 해당 부분을 빼서 값이 낮아집니다.";
 "hardware.monitor.settings.showSummaryRow" = "하단 표시줄 표시";
 
 /* Status-panel per-item visibility */

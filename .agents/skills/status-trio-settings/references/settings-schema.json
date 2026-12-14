@@ -1759,6 +1759,27 @@
         "externalWrite" : false,
         "requiresConfirmation" : false,
         "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "hardware",
+      "defaultValue" : false,
+      "description" : "与活动监视器一致时把可清除内存算进已用；关闭后从已用中减去可清除部分，读数会更低。",
+      "id" : "hardware.memory.includePurgeable",
+      "provider" : "core",
+      "storageKey" : "includesPurgeableInMemoryUsed",
+      "title" : "已用内存包含可清除内存",
+      "type" : "boolean",
+      "uiPath" : "设置 › 监控 › 内存"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
         "transferable" : false,
         "uiAccessible" : true
       },

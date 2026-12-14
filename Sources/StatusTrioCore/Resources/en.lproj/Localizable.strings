@@ -1404,6 +1404,8 @@
 "hardware.monitor.settings.showRings.description" = "Show the CPU, GPU, memory and disk-capacity rings; each can be turned off independently.";
 "hardware.monitor.settings.splitGapProgress" = "Split Ring Progress";
 "hardware.monitor.settings.splitGapProgress.description" = "Left half 0–50%, right half 50–100%, so the value at the top no longer hides progress.";
+"hardware.monitor.settings.includePurgeable" = "Include Purgeable in Memory Used";
+"hardware.monitor.settings.includePurgeable.description" = "Match Activity Monitor by counting purgeable memory as used; turn off to subtract it and read lower.";
 "hardware.monitor.settings.showSummaryRow" = "Show bottom bar";
 
 /* Status-panel per-item visibility */

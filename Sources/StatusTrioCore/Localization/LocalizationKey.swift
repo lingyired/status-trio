@@ -153,6 +153,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareMonitorSettingsShowRings = "hardware.monitor.settings.showRings"
     case hardwareMonitorSettingsShowRingsDescription = "hardware.monitor.settings.showRings.description"
     case hardwareMonitorSettingsSplitGapProgress = "hardware.monitor.settings.splitGapProgress"
+    case hardwareMonitorSettingsIncludePurgeable = "hardware.monitor.settings.includePurgeable"
+    case hardwareMonitorSettingsIncludePurgeableDescription = "hardware.monitor.settings.includePurgeable.description"
     case hardwareMonitorSettingsSplitGapProgressDescription = "hardware.monitor.settings.splitGapProgress.description"
     case hardwareMonitorSettingsShowSummaryRow = "hardware.monitor.settings.showSummaryRow"
     case hardwareMonitorSettingsShowSummaryRowDescription = "hardware.monitor.settings.showSummaryRow.description"

@@ -6,6 +6,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 |---|---|---|---|---|
 | `hardware.history.backgroundEnabled` | 后台历史采集 | `boolean` | — | hardwareBackgroundHistoryEnabled |
 | `hardware.history.windowMinutes` | 历史记录长度（分钟） | `integer` | — | hardwareHistoryWindowMinutes |
+| `hardware.memory.includePurgeable` | 已用内存包含可清除内存 | `boolean` | false | includesPurgeableInMemoryUsed |
 | `hardware.metricBottomIndicatorStyle` | 硬件指标底部样式 | `enumeration` | — | metricBottomIndicatorStyle |
 | `hardware.metricColors` | 硬件指标颜色 | `map` | — | hardwareMonitorMetricColorsV1 |
 | `hardware.network.downloadCapMbps` | 下载速度上限（Mbps） | `number` | — | hardwareDownloadCapMbps |
