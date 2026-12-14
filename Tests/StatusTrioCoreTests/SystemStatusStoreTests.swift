@@ -2765,13 +2765,18 @@ final class SystemStatusStoreTests: XCTestCase {
         battery.onRefresh = { noRefresh.fulfill() }
 
         store.start()
-        XCTAssertEqual(wakeCenter.addCount, 4)
+        let expected: Set<Notification.Name> = [
+            NSWorkspace.didWakeNotification, NSWorkspace.willSleepNotification,
+            NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+            NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification
+        ]
+        XCTAssertEqual(Set(wakeCenter.observedNames), expected)
+        XCTAssertEqual(wakeCenter.addCount, expected.count)
         store.stop()
-        XCTAssertEqual(wakeCenter.removeCount, 4)
-        wakeCenter.post(
-            name: NSWorkspace.didWakeNotification,
-            object: nil
-        )
+        XCTAssertEqual(wakeCenter.removeCount, expected.count)
+        for name in expected {
+            wakeCenter.post(name: name, object: nil)
+        }
         await fulfillment(of: [noRefresh], timeout: 0.2)
 
         XCTAssertEqual(battery.refreshCount, 0)
@@ -3131,6 +3136,7 @@ private final class SingleFulfillment {
 }
 
 private final class SpyWakeNotificationCenter: NotificationCenter, @unchecked Sendable {
+    private(set) var observedNames: [Notification.Name] = []
     private(set) var addCount = 0
     private(set) var removeCount = 0
 
@@ -3140,6 +3146,7 @@ private final class SpyWakeNotificationCenter: NotificationCenter, @unchecked Se
         queue: OperationQueue?,
         using block: @escaping @Sendable (Notification) -> Void
     ) -> NSObjectProtocol {
+        if let name { observedNames.append(name) }
         addCount += 1
         return super.addObserver(forName: name, object: object, queue: queue, using: block)
     }

@@ -37,7 +37,11 @@ final class DiskThroughputReader: @unchecked Sendable {
     }
 
     func read(at date: Date) -> DiskThroughputReading? {
-        guard let current = provider() else {
+        read(at: date, totals: provider())
+    }
+
+    func read(at date: Date, totals: [UInt64: DiskByteTotals]?) -> DiskThroughputReading? {
+        guard let current = totals else {
             previous = nil
             return nil
         }
@@ -113,7 +117,12 @@ final class DiskVolumeThroughputReader: @unchecked Sendable {
     private var volumeToDriver: [String: UInt64] = [:]
     private var mappedPaths: [String] = []
 
-    func read(at date: Date, volumes: [DiskVolumeReading]) -> [String: DiskThroughputReading] {
+    func read(at date: Date, volumes: [DiskVolumeReading],
+              totals: [UInt64: DiskByteTotals]?) -> [String: DiskThroughputReading] {
+        guard let current = totals else {
+            previous = nil
+            return [:]
+        }
         let paths = volumes.map(\.mountPath)
         if paths != mappedPaths {
             var mapping: [String: UInt64] = [:]
@@ -122,10 +131,6 @@ final class DiskVolumeThroughputReader: @unchecked Sendable {
             }
             volumeToDriver = mapping
             mappedPaths = paths
-        }
-        guard let current = DiskThroughputReader.readDeviceTotals() else {
-            previous = nil
-            return [:]
         }
         defer { previous = (current, date) }
         guard let previous else { return [:] }

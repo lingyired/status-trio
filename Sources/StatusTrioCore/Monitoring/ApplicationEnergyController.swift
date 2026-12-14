@@ -22,6 +22,9 @@ final class ApplicationEnergyController: ObservableObject {
     private var inFlight = false
     private var needsRefresh = false
     private var refreshTask: Task<Void, Never>?
+    /// Changing cadence can change the allowed gap while aggregation is in flight.
+    /// Rerun the arithmetic on the same sample instead of rescanning processes.
+    private var aggregationRevision: UInt64 = 0
 
     convenience init() {
         self.init(reader: ApplicationEnergyReader())
@@ -150,8 +153,10 @@ final class ApplicationEnergyController: ObservableObject {
         let seconds = Double(components.seconds)
             + Double(components.attoseconds) / 1_000_000_000_000_000_000
         let gap = max(15, seconds + 5)
+        guard window.configuration.maximumGap != gap else { return }
         window.configuration.maximumGap = gap
         intervalBuilder.setMaximumGap(gap)
+        aggregationRevision &+= 1
     }
 
     private func stopSampling(clearCache: Bool) {
@@ -163,7 +168,7 @@ final class ApplicationEnergyController: ObservableObject {
         if clearCache {
             window.reset()
             intervalBuilder.reset()
-            ranking = ApplicationEnergyRanking()
+            publishRanking(ApplicationEnergyRanking())
             let reader = reader
             Self.queue.async { reader.reset() }
         }
@@ -174,7 +179,8 @@ final class ApplicationEnergyController: ObservableObject {
         if let lastEnd = window.lastEnd, now - lastEnd > window.configuration.maximumGap {
             window.reset()
             intervalBuilder.reset()
-            ranking = ApplicationEnergyRanking()
+            aggregationRevision &+= 1
+            publishRanking(ApplicationEnergyRanking())
         }
         if let previous = intervalBuilder.previous,
            (0..<0.5).contains(now - previous.readAt) {
@@ -190,36 +196,66 @@ final class ApplicationEnergyController: ObservableObject {
             guard self != nil else { return }
             let snapshot = reader.read(applications: applications)
             Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.inFlight = false
-                guard self.isSampling, self.generation == generation else {
-                    if self.needsRefresh {
-                        self.needsRefresh = false
-                        self.refresh()
-                    }
-                    return
-                }
-                let freshness = ProcessInfo.processInfo.systemUptime - snapshot.readAt
-                guard (0...15).contains(freshness) else {
-                    self.window.reset()
-                    self.intervalBuilder.reset()
-                    self.ranking = ApplicationEnergyRanking()
-                    if self.needsRefresh {
-                        self.needsRefresh = false
-                        self.refresh()
-                    }
-                    return
-                }
-                let intervals = self.intervalBuilder.build(current: snapshot)
-                self.window.append(contentsOf: intervals)
-                self.ranking = self.window.ranking()
-                if self.needsRefresh {
-                    self.needsRefresh = false
-                    self.refresh()
-                }
+                self?.aggregate(snapshot, generation: generation)
             }
         }
     }
+
+    private func aggregate(_ snapshot: ApplicationEnergySnapshot, generation: Int) {
+        guard isSampling, self.generation == generation else {
+            finishRefresh()
+            return
+        }
+        let freshness = ProcessInfo.processInfo.systemUptime - snapshot.readAt
+        guard (0...15).contains(freshness) else {
+            window.reset()
+            intervalBuilder.reset()
+            publishRanking(ApplicationEnergyRanking())
+            finishRefresh()
+            return
+        }
+
+        let previousWindow = window
+        let previousBuilder = intervalBuilder
+        let revision = aggregationRevision
+        Self.queue.async { [weak self] in
+            guard self != nil else { return }
+            var nextWindow = previousWindow
+            var nextBuilder = previousBuilder
+            nextWindow.append(contentsOf: nextBuilder.build(current: snapshot))
+            let nextRanking = nextWindow.ranking()
+            let resultWindow = nextWindow
+            let resultBuilder = nextBuilder
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                guard self.isSampling, self.generation == generation else {
+                    self.finishRefresh()
+                    return
+                }
+                guard self.aggregationRevision == revision else {
+                    self.aggregate(snapshot, generation: generation)
+                    return
+                }
+                self.window = resultWindow
+                self.intervalBuilder = resultBuilder
+                self.publishRanking(nextRanking)
+                self.finishRefresh()
+            }
+        }
+    }
+
+    private func finishRefresh() {
+        inFlight = false
+        guard needsRefresh else { return }
+        needsRefresh = false
+        refresh()
+    }
+
+    private func publishRanking(_ next: ApplicationEnergyRanking) {
+        guard ranking != next else { return }
+        ranking = next
+    }
+
 }
 
 /// Adapts a test/legacy closure to the reader protocol.

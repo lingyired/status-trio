@@ -124,6 +124,44 @@ final class HardwareMetricsServiceTests: XCTestCase {
         XCTFail("condition not met", file: file, line: line)
     }
 
+    func testRemovingAHistorySeriesDoesNotRecordItsLaterLiveSamples() {
+        let monitor = HardwareMonitorObservable()
+        let t = Date(timeIntervalSince1970: 1_000)
+        func push(_ seconds: TimeInterval) {
+            let now = t.addingTimeInterval(seconds)
+            monitor.update(.init(samples: [
+                .networkDownload: .init(value: 1_000, unit: .bytesPerSecond, sampledAt: now,
+                                        source: .network, availability: .measured)
+            ]), now: now)
+        }
+
+        push(0)
+        XCTAssertEqual(monitor.historyRowsForDetail.last?.values[.networkDownload], 1_000)
+        monitor.retainHistory(metrics: [.cpuUsage])
+        push(1)
+        XCTAssertEqual(monitor.snapshot.networkDownload.value, 1_000, "live menu-bar data is unaffected")
+        XCTAssertTrue(monitor.historyRowsForDetail.isEmpty)
+        monitor.retainHistory(metrics: [.networkDownload])
+        push(2)
+        XCTAssertEqual(monitor.historyRowsForDetail.last?.values[.networkDownload], 1_000)
+    }
+
+    func testVolumeTopologyRefreshesOnlyActiveCapacityDemand() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: recorder.countingReader(usage: 1))
+        defer { service.stopAll() }
+        service.diskTopologyDidChange()
+        XCTAssertFalse(service.isAwaitingReadForTesting)
+        service.begin(.panel, metrics: [.diskRead, .diskUsedBytes, .networkDownload])
+        await waitUntil { recorder.calls.count == 1 && !service.isAwaitingReadForTesting }
+        service.diskTopologyDidChange()
+        await waitUntil { recorder.calls.count == 2 && !service.isAwaitingReadForTesting }
+        XCTAssertEqual(recorder.calls.last, [.diskUsedBytes])
+    }
+
     func testPressureReadingHonoursItsWidenedFreshnessWindow() {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         var reading = MemoryPressureReading(level: .normal, percent: 6, sampledAt: start)

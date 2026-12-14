@@ -4,6 +4,62 @@ import XCTest
 final class HardwareSamplerTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_000)
 
+    private final class DiskReadCounts: @unchecked Sendable {
+        private let lock = NSLock()
+        private var counts: [String: Int] = [:]
+
+        func record(_ key: String) -> Int {
+            lock.lock()
+            defer { lock.unlock() }
+            counts[key, default: 0] += 1
+            return counts[key, default: 0]
+        }
+
+        subscript(key: String) -> Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return counts[key, default: 0]
+        }
+    }
+
+    func testDiskDetailSharesCountersAndScansVolumesOnlyOnCapacityTicks() async throws {
+        let calls = DiskReadCounts()
+        let sampler = HardwareSampler(
+            diskCapacityProvider: { date in
+                let count = calls.record("capacity")
+                return .init(totalBytes: 1000, freeBytes: UInt64(500 - count),
+                             usedBytes: UInt64(500 + count), fileSystem: nil, sampledAt: date)
+            },
+            diskVolumesProvider: { _ = calls.record("volumes"); return [] },
+            diskTotalsProvider: {
+                let count = UInt64(calls.record("counters"))
+                return [1: .init(read: count * 200, written: count * 100)]
+            }
+        )
+        let t0 = date
+        let rates: Set<HardwareMetricID> = [.diskRead, .diskWrite]
+        let capacity: Set<HardwareMetricID> = [.diskUsedBytes, .diskFreeBytes]
+        _ = await sampler.read(ids: rates.union(capacity).union([.diskExternalTotalBytes]), at: t0, details: [.disk])
+        XCTAssertEqual(calls["capacity"], 1)
+        XCTAssertEqual(calls["volumes"], 1, "external instance and detail share the same inventory")
+        XCTAssertEqual(calls["counters"], 1, "aggregate and per-volume rates share the raw counters")
+
+        let live = await sampler.read(ids: rates, at: t0.addingTimeInterval(2), details: [.disk])
+        let previous = try XCTUnwrap(live.diskDetail)
+        XCTAssertEqual(previous.readBytesPerSecond, 100)
+        XCTAssertEqual(previous.capacity?.freeBytes, 499)
+        XCTAssertEqual(calls["counters"], 2)
+        XCTAssertEqual(calls["volumes"], 1)
+
+        let updated = await sampler.read(ids: capacity, at: t0.addingTimeInterval(15), details: [.disk])
+        XCTAssertEqual(updated.diskDetail?.capacity?.freeBytes, 498)
+        XCTAssertEqual(updated.diskDetail?.readBytesPerSecond, previous.readBytesPerSecond)
+        XCTAssertEqual(updated.diskDetail?.sampledAt, previous.sampledAt)
+        XCTAssertEqual(calls["capacity"], 2)
+        XCTAssertEqual(calls["volumes"], 2)
+        XCTAssertEqual(calls["counters"], 2, "capacity-only ticks don't advance the rate baseline")
+    }
+
     func testMissingReadingsProduceExplicitStatesForEveryRequestedID() {
         let ids: Set<HardwareMetricID> = [.cpuUsage, .gpuUsage, .cpuTemperature, .gpuTemperature, .fanRPM(index: 0)]
         let first = HardwareSampler.map(ids: ids, cpu: nil, gpu: nil, sensors: nil, isFirstCPURead: true, at: date)

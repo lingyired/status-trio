@@ -8,7 +8,7 @@ struct HardwareMonitorSectionView: View {
     @EnvironmentObject private var localization: Localization
     /// External volumes detected when the pane appears, for the SSD external
     /// picker. Loaded once here rather than on every body evaluation.
-    @State private var externalVolumes: [DiskVolumeReading] = []
+    @State private var externalVolumes: [DiskVolumeReading]?
 
     var body: some View {
         SettingsPage {
@@ -21,7 +21,12 @@ struct HardwareMonitorSectionView: View {
             HardwareMonitorColorGroup(store: store)
             advancedThresholdGroup
         }
-        .onAppear { externalVolumes = DiskCapacityReader.externalVolumes() }
+        .task(id: store.showsHardwareRings) {
+            guard store.showsHardwareRings else { return }
+            let volumes = await DiskCapacityReader.loadExternalVolumes()
+            guard !Task.isCancelled else { return }
+            externalVolumes = volumes
+        }
     }
 
     /// SSD external-drive statistics: whether the ring percentage pools the
@@ -40,12 +45,13 @@ struct HardwareMonitorSectionView: View {
                 subtitle: localization.string(.hardwareMonitorIncludeExternalInPercentDescription),
                 isOn: $store.hardwareSSDIncludeExternalInPercent
             )
-            SettingsDivider()
-            if externalVolumes.isEmpty {
+            if let externalVolumes, externalVolumes.isEmpty {
+                SettingsDivider()
                 SettingsRow(title: localization.string(.hardwareMonitorExternalDiskEmpty)) {
                     EmptyView()
                 }
-            } else {
+            } else if let externalVolumes {
+                SettingsDivider()
                 ForEach(Array(externalVolumes.enumerated()), id: \.element.id) { index, volume in
                     SettingsRow(
                         "externaldrive",
