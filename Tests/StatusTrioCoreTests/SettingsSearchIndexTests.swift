@@ -3,7 +3,7 @@ import XCTest
 
 /// Covers the sidebar search: an empty query is inert, page and setting matches
 /// both work in the current language, matching is case/diacritic-insensitive,
-/// and page results always outrank setting results.
+/// and exact results outrank broad matches.
 @MainActor
 final class SettingsSearchIndexTests: XCTestCase {
 
@@ -67,15 +67,37 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertTrue(results("gpu", zh).contains(.page(.monitor)))
     }
 
-    func testPageResultsComeBeforeSettingResults() throws {
+    func testExactPageTitleIsStillFirst() throws {
         let zh = try makeLocalization(["zh-Hans"])
-        let matches = results("电池", zh)
-        XCTAssertEqual(matches.first, .page(.battery))
-        let firstSetting = matches.firstIndex { $0.entry != nil }
-        let lastPage = matches.lastIndex { $0.entry == nil }
-        if let firstSetting, let lastPage {
-            XCTAssertLessThan(lastPage, firstSetting, "页面结果应排在设置项结果之前")
+        XCTAssertEqual(results("电池", zh).first, .page(.battery))
+    }
+
+    func testExactSettingBeatsPageKeyword() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        let matches = results("语言", zh)
+        XCTAssertEqual(matches.first?.entry?.title, .settingsLanguage)
+        XCTAssertTrue(matches.contains(.page(.general)))
+    }
+
+    func testSpecificMetricBeatsBroadSelectorKeywords() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        for query in ["cpu温度", "CPU，温度"] {
+            let matches = results(query, zh)
+            let temperature = try XCTUnwrap(matches.firstIndex { $0.entry?.title == .hardwareMonitorTemperature })
+            let selector = try XCTUnwrap(matches.firstIndex { $0.entry?.title == .menuBarEditorMetrics })
+            XCTAssertLessThan(temperature, selector, "Specific metric should outrank its general picker for \(query)")
         }
+    }
+
+    func testCommonTermsFindSpecificSettingsAcrossSupportedSearchLanguages() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        let hant = try makeLocalization(["zh-Hant"])
+        let en = try makeLocalization(["en"])
+        XCTAssertEqual(results("网速单位", zh).first?.entry?.title, .hardwareMonitorSettingsSpeedUnit)
+        XCTAssertEqual(results("網速單位", hant).first?.entry?.title, .hardwareMonitorSettingsSpeedUnit)
+        XCTAssertEqual(results("network speed unit", en).first?.entry?.title, .hardwareMonitorSettingsSpeedUnit)
+        XCTAssertEqual(results("开机启动", zh).first?.entry?.title, .settingsLaunchAtLogin)
+        XCTAssertEqual(results("LAN IP", en).first?.entry?.title, .settingsNetworkShowLocalIP)
     }
 
     // MARK: - English localization
@@ -101,6 +123,17 @@ final class SettingsSearchIndexTests: XCTestCase {
             SettingsSearchIndex.normalized("e")
         )
         XCTAssertEqual(SettingsSearchIndex.normalized("  abc  "), "abc")
+    }
+
+    func testWiFiSpellingAndFullwidthPunctuationFindTheSameResults() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        let wifi = results("wifi", zh)
+        XCTAssertTrue(wifi.contains(.page(.network)))
+        for variant in ["Wi-Fi", "Wi‑Fi", "Wi Fi", "Ｗｉ－Ｆｉ"] {
+            XCTAssertEqual(results(variant, zh), wifi, variant)
+        }
+        XCTAssertEqual(SettingsSearchIndex.normalized("CPU，  温度"), "cpu 温度")
+        XCTAssertTrue(results("；---", zh).isEmpty)
     }
 
     // MARK: - Index integrity
@@ -228,6 +261,14 @@ extension SettingsSearchIndexTests {
                            "\(entry.id) 的 reveal 锚点含首尾空白")
             XCTAssertTrue(reveal.contains("."), "\(entry.id) 的 reveal 锚点缺少页面前缀：\(reveal)")
         }
+    }
+
+    func testMetricLibrarySearchRoutesToItsPaletteAnchor() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        let match = try XCTUnwrap(results("cpu温度", zh).first {
+            $0.section == .menuBarInstances && $0.entry?.title == .menuBarEditorMetrics
+        })
+        XCTAssertEqual(match.entry?.reveal, SettingsSearchIndex.menuBarMetricPaletteReveal)
     }
 
     func testAppIconRevealsTargetValidSegments() {

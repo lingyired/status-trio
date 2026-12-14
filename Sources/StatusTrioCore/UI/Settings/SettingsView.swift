@@ -313,17 +313,12 @@ struct SettingsView: View {
                         .padding(.horizontal, 8)
                         .padding(.top, 12)
                 } else {
-                    if !pageResults.isEmpty {
-                        searchGroupHeader(localization.string(.settingsSearchPagesHeader))
-                        ForEach(pageResults) { result in
-                            searchResultRow(result)
-                        }
-                    }
-                    if !settingResults.isEmpty {
-                        searchGroupHeader(localization.string(.settingsSearchSettingsHeader))
-                        ForEach(settingResults) { result in
-                            searchResultRow(result)
-                        }
+                    if results.first?.entry == nil {
+                        searchResultGroup(.settingsSearchPagesHeader, results: pageResults)
+                        searchResultGroup(.settingsSearchSettingsHeader, results: settingResults)
+                    } else {
+                        searchResultGroup(.settingsSearchSettingsHeader, results: settingResults)
+                        searchResultGroup(.settingsSearchPagesHeader, results: pageResults)
                     }
                 }
             }
@@ -332,6 +327,19 @@ struct SettingsView: View {
             .padding(.bottom, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder
+    private func searchResultGroup(
+        _ title: LocalizationKey,
+        results: [SettingsSearchIndex.Result]
+    ) -> some View {
+        if !results.isEmpty {
+            searchGroupHeader(localization.string(title))
+            ForEach(results) { result in
+                searchResultRow(result)
+            }
+        }
     }
 
     private func searchGroupHeader(_ title: String) -> some View {

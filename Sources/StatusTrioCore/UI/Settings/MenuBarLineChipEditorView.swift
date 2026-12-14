@@ -868,7 +868,8 @@ struct MenuBarElementPalette: View {
     var body: some View {
         SettingsGroup(
             L(.menuBarEditorLibrary),
-            footnote: L(.menuBarEditorPaletteHint)
+            footnote: L(.menuBarEditorPaletteHint),
+            revealID: SettingsSearchIndex.menuBarMetricPaletteReveal
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 if isDoubleLine {

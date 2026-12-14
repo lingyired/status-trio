@@ -25,6 +25,8 @@ enum SettingsSearchIndex {
         /// Language-neutral tokens (for example "wifi", "gpu") that also match
         /// this setting even when the localized title does not contain them.
         let keywords: [String]
+        /// Broad discovery terms shared by selectors; rank below specific matches.
+        let relatedKeywords: [String]
         /// Anchor the sidebar search scrolls to after this entry is selected
         /// (for example `appIcon.segment.ring`). `nil` entries only open the
         /// page without deep-scrolling.
@@ -41,13 +43,15 @@ enum SettingsSearchIndex {
             _ section: SettingsView.Section,
             _ title: LocalizationKey,
             keywords: [String] = [],
+            relatedKeywords: [String] = [],
             reveal: String? = nil,
             isGroup: Bool = false,
             prerequisite: Prerequisite? = nil
         ) {
             self.section = section
             self.title = title
-            self.keywords = keywords
+            self.keywords = keywords.map(SettingsSearchIndex.normalized)
+            self.relatedKeywords = relatedKeywords.map(SettingsSearchIndex.normalized)
             self.reveal = reveal
             self.isGroup = isGroup
             self.prerequisite = prerequisite
@@ -108,6 +112,8 @@ enum SettingsSearchIndex {
         .general: ["general", "language", "launch", "update", "通用", "语言", "启动", "更新"],
     ]
 
+    private static let normalizedPageKeywords = pageKeywords.mapValues { $0.map(normalized) }
+
     /// Metric vocabulary shared by every metric selector (ring, middle icon,
     /// bottom indicator, monitor, menu-bar editor, …). With the all-tokens-match
     /// rule this makes "cpu 温度" / "cpu temp" surface every place that lets you
@@ -121,6 +127,8 @@ enum SettingsSearchIndex {
         "frequency", "频率", "usage", "使用率", "占用", "power", "功耗",
         "read", "write", "读写",
     ]
+
+    static let menuBarMetricPaletteReveal = "menuBarInstances.group.metrics"
 
     /// Extra terms for the menu-bar line-chip metric palette, which also offers
     /// system power, disk read/write, memory used/free and Wi-Fi status — not
@@ -142,8 +150,8 @@ enum SettingsSearchIndex {
         .init(.appIcon, .settingsRingShape, reveal: "appIcon.segment.appearance"),
         .init(.appIcon, .settingsRingStrokeStyle, reveal: "appIcon.segment.appearance"),
         .init(.appIcon, .settingsTopMarkerScale, reveal: "appIcon.segment.appearance"),
-        .init(.appIcon, .settingsBottomIndicatorMetric, keywords: metricVocabulary, reveal: "appIcon.segment.bottom", prerequisite: .init(parent: .settingsBottomIndicatorSource, option: .settingsBottomIndicatorSourceMetric)),
-        .init(.appIcon, .settingsMiddleIconMetric, keywords: metricVocabulary, reveal: "appIcon.segment.middle"),
+        .init(.appIcon, .settingsBottomIndicatorMetric, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.bottom", prerequisite: .init(parent: .settingsBottomIndicatorSource, option: .settingsBottomIndicatorSourceMetric)),
+        .init(.appIcon, .settingsMiddleIconMetric, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.middle"),
         .init(.appIcon, .settingsAudioIndicatorStyle, reveal: "appIcon.segment.bottom", prerequisite: .init(parent: .settingsBottomIndicatorSource, option: .settingsBottomIndicatorSourceVolume)),
         .init(.appIcon, .settingsBluetoothVolumeColor, reveal: "appIcon.segment.bottom", prerequisite: .init(parent: .settingsBottomIndicatorSource, option: .settingsBottomIndicatorSourceVolume)),
         .init(.appIcon, .settingsBluetoothIconChoice, reveal: "appIcon.segment.middle", prerequisite: .init(parent: .settingsMiddleIconSource, option: .settingsMiddleIconBluetooth)),
@@ -163,11 +171,11 @@ enum SettingsSearchIndex {
         .init(.appIcon, .settingsBatteryFullThreshold, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatterySimulateNoBattery, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatterySplitGapProgress, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsHardwareRingPrimaryMetric, keywords: metricVocabulary, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsHardwareRingSecondaryMetric, keywords: metricVocabulary, reveal: "appIcon.segment.ring"),
+        .init(.appIcon, .settingsHardwareRingPrimaryMetric, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.ring"),
+        .init(.appIcon, .settingsHardwareRingSecondaryMetric, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingTopContent, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsHardwareRingTopMetric, keywords: metricVocabulary, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsHardwareRingGroupAdvanced, keywords: metricVocabulary, reveal: "appIcon.segment.ring", isGroup: true),
+        .init(.appIcon, .settingsHardwareRingTopMetric, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.ring"),
+        .init(.appIcon, .settingsHardwareRingGroupAdvanced, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.ring", isGroup: true),
         .init(.appIcon, .settingsHardwareRingThresholdColors, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingMonochrome, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingLayout, reveal: "appIcon.segment.ring"),
@@ -202,12 +210,12 @@ enum SettingsSearchIndex {
         .init(.keepAwake, .settingsKeepAwakeTurnOffBuiltinDisplay, reveal: "keepAwake.group.lid"),
         .init(.keepAwake, .settingsQuickActionsColumns, reveal: "keepAwake.group.panel"),
         .init(.keepAwake, .settingsQuickActionsHeight, reveal: "keepAwake.group.panel"),
-        .init(.keepAwake, .settingsQuickActionsAppearanceKeepsAutomatic, reveal: "keepAwake.group.panel"),
+        .init(.keepAwake, .settingsQuickActionsAppearanceKeepsAutomatic, keywords: ["深色模式 自动", "深色模式 自動", "暗黑模式", "dark mode auto", "appearance schedule"], reveal: "keepAwake.group.panel"),
         .init(.keepAwake, .settingsPopupOrderQuickActions, reveal: "keepAwake.group.panel", isGroup: true),
         .init(.keepAwake, .settingsQuickActionsList, reveal: "keepAwake.group.actions", isGroup: true),
-        .init(.keepAwake, .quickActionsLidSleep, reveal: "keepAwake.group.lid", isGroup: true),
+        .init(.keepAwake, .quickActionsLidSleep, keywords: ["合盖防睡眠", "闔蓋防睡眠", "盒盖不睡眠", "闔蓋不睡眠", "clamshell", "lid sleep"], reveal: "keepAwake.group.lid", isGroup: true),
         .init(.network, .settingsPanelShowNetwork, reveal: "network.group.panel"),
-        .init(.network, .settingsNetworkShowLocalIP, reveal: "network.group.panel"),
+        .init(.network, .settingsNetworkShowLocalIP, keywords: ["本机 IP", "本機 IP", "局域网 IP", "區域網路 IP", "LAN IP", "local IP"], reveal: "network.group.panel"),
         .init(.network, .settingsNetworkPowerControl, reveal: "network.group.panel"),
         .init(.network, .settingsNetworkConfirmBeforePowerOff, reveal: "network.group.panel"),
         .init(.network, .settingsNetworkPanelGroup, reveal: "network.group.panel", isGroup: true),
@@ -253,7 +261,7 @@ enum SettingsSearchIndex {
         .init(.monitor, .hardwareMonitorSettingsShowSummaryRow, reveal: "monitor.group.bottomBar"),
         .init(.monitor, .hardwareMonitorSettingsTemperatureMonitoring, reveal: "monitor.group.rings"),
         .init(.monitor, .hardwareMonitorSettingsTemperatureUnit, reveal: "monitor.group.temperatureUnit"),
-        .init(.monitor, .hardwareMonitorSettingsSpeedUnit, reveal: "monitor.group.speedUnit"),
+        .init(.monitor, .hardwareMonitorSettingsSpeedUnit, keywords: ["网速单位", "網速單位", "网速显示格式", "網速顯示格式", "network speed unit", "bandwidth unit", "MB/s"], reveal: "monitor.group.speedUnit"),
         .init(.monitor, .hardwareMonitorSettingsSplitGapProgress, reveal: "monitor.group.rings"),
         .init(.monitor, .hardwareMonitorSettingsTopApps, reveal: "monitor.group.panel"),
         .init(.monitor, .hardwareMonitorIncludeExternalInPercent, reveal: "monitor.group.externalDisk"),
@@ -261,8 +269,8 @@ enum SettingsSearchIndex {
         .init(.monitor, .hardwareMonitorRingCenterCPU, reveal: "monitor.group.rings"),
         .init(.monitor, .hardwareMonitorRingCenterGPU, reveal: "monitor.group.rings"),
         .init(.monitor, .hardwareMonitorRingValueSSD, reveal: "monitor.group.rings"),
-        .init(.monitor, .hardwareMonitorSettingsMetrics, keywords: metricVocabulary, reveal: "monitor.group.rings", isGroup: true),
-        .init(.monitor, .settingsHardwareRingGroupAdvanced, keywords: metricVocabulary, reveal: "monitor.group.rings", isGroup: true),
+        .init(.monitor, .hardwareMonitorSettingsMetrics, relatedKeywords: metricVocabulary, reveal: "monitor.group.rings", isGroup: true),
+        .init(.monitor, .settingsHardwareRingGroupAdvanced, relatedKeywords: metricVocabulary, reveal: "monitor.group.rings", isGroup: true),
         .init(.monitor, .hardwareMonitorExternalDiskGroup, reveal: "monitor.group.externalDisk", isGroup: true),
         .init(.monitor, .settingsTabPanel, reveal: "monitor.group.panel", isGroup: true),
         .init(.monitor, .hardwareMonitorSettingsColorTitle, reveal: "monitor.group.color", isGroup: true),
@@ -306,13 +314,13 @@ enum SettingsSearchIndex {
         .init(.popover, .settingsPopupOrder, reveal: "popover.group.order", isGroup: true),
         .init(.general, .menuBarRightClickAction, reveal: "general.group.system"),
         .init(.general, .settingsLanguage, reveal: "general.group.system"),
-        .init(.general, .settingsLaunchAtLogin, reveal: "general.group.system"),
+        .init(.general, .settingsLaunchAtLogin, keywords: ["开机启动", "開機啟動", "登录自启", "登入自啟", "startup", "autostart"], reveal: "general.group.system"),
         .init(.general, .settingsUpdatesAutomatic, reveal: "general.group.updates"),
         .init(.general, .onboardingAnalyticsToggle, reveal: "general.group.analytics"),
         .init(.general, .settingsQuickActionsTitle, reveal: "general.group.quickActions", isGroup: true),
         .init(.general, .settingsUpdatesTitle, reveal: "general.group.updates", isGroup: true),
         .init(.general, .settingsAnalyticsTitle, reveal: "general.group.analytics", isGroup: true),
-        .init(.menuBarInstances, .menuBarEditorMetrics, keywords: menuBarMetricVocabulary, reveal: "menuBarInstances.group.metrics", isGroup: true),
+        .init(.menuBarInstances, .menuBarEditorMetrics, relatedKeywords: menuBarMetricVocabulary, reveal: menuBarMetricPaletteReveal, isGroup: true),
     ]
 
     /// Final searchable set: the curated rows plus generated hardware-metric
@@ -387,14 +395,27 @@ enum SettingsSearchIndex {
 
     // MARK: - Query
 
-    /// Case-, diacritic- and width-insensitive normalization so search behaves
-    /// the same for "Wi-Fi", "wifi" and fullwidth input.
+    /// Fold case, diacritics and fullwidth input; treat punctuation as a
+    /// word separator. Canonicalize common names whose spacing varies.
     static func normalized(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = value
             .folding(
                 options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
                 locale: nil
             )
+            .split { $0.isWhitespace || $0.isPunctuation }
+        var canonical: [Substring] = []
+        for word in words {
+            switch (canonical.last, word) {
+            case ("wi"?, "fi"):
+                canonical[canonical.count - 1] = "wifi"
+            case ("menu"?, "bar"):
+                canonical[canonical.count - 1] = "menubar"
+            default:
+                canonical.append(word)
+            }
+        }
+        return canonical.joined(separator: " ")
     }
 
     /// Splits a normalized query into whitespace-separated tokens. A multi-word
@@ -411,8 +432,7 @@ enum SettingsSearchIndex {
     }
 
     /// Further splits one whitespace token at CJK/non-CJK boundaries so
-    /// "cpu温度" also yields "cpu" and "温度". Punctuation stays in its run, so
-    /// "Wi-Fi" is not broken apart.
+    /// "cpu温度" also yields "cpu" and "温度".
     private static func splittingCJKRuns(from value: String) -> [String] {
         var parts: [String] = []
         var current = ""
@@ -439,9 +459,35 @@ enum SettingsSearchIndex {
         }
     }
 
-    /// Returns matching pages first, then matching settings, each ordered so a
-    /// prefix match outranks a mid-string match. An empty or whitespace-only
-    /// query returns no results (the sidebar shows its normal folders instead).
+    private enum MatchRank: Int {
+        case exactTitle
+        case titlePrefix
+        case exactKeyword
+        case titleMatch
+        case keywordMatch
+        case relatedMatch
+    }
+
+    private static func matchRank(
+        query: String,
+        tokens: [String],
+        title: String,
+        keywords: [String],
+        relatedKeywords: [String] = []
+    ) -> MatchRank? {
+        if title == query { return .exactTitle }
+        if title.hasPrefix(query) { return .titlePrefix }
+        if keywords.contains(query) { return .exactKeyword }
+        if title.contains(query) || allTokensMatch(tokens, in: [title]) { return .titleMatch }
+        let direct = [title] + keywords
+        if allTokensMatch(tokens, in: direct) { return .keywordMatch }
+        if !relatedKeywords.isEmpty,
+           allTokensMatch(tokens, in: direct + relatedKeywords) { return .relatedMatch }
+        return nil
+    }
+
+    /// Rank pages and rows together so an exact setting can outrank a related
+    /// page. Prefer a page on ties, and cap settings only after sorting.
     static func search(
         _ rawQuery: String,
         localize: (LocalizationKey) -> String,
@@ -450,43 +496,40 @@ enum SettingsSearchIndex {
         let query = normalized(rawQuery)
         guard !query.isEmpty else { return [] }
         let queryTokens = tokens(in: query)
+        typealias Hit = (result: Result, rank: MatchRank, title: String)
 
-        let pageHits: [(result: Result, rank: Int, index: Int)] = pageSections.enumerated().compactMap {
-            index, section in
+        let pages: [Hit] = pageSections.compactMap { section in
             let title = normalized(pageTitle(section))
-            let keywords = (pageKeywords[section] ?? []).map { normalized($0) }
-            if title.contains(query) {
-                return (.page(section), title.hasPrefix(query) ? 0 : 1, index)
-            }
-            return allTokensMatch(queryTokens, in: [title] + keywords)
-                ? (.page(section), 2, index)
-                : nil
+            let keywords = normalizedPageKeywords[section] ?? []
+            guard let rank = matchRank(query: query, tokens: queryTokens, title: title, keywords: keywords)
+            else { return nil }
+            return (.page(section), rank, title)
         }
-        let pages = pageHits
-            .sorted { lhs, rhs in
-                if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
-                return lhs.index < rhs.index
-            }
-            .map(\.result)
-
-        let settingHits: [(result: Result, rank: Int, title: String)] = entries.compactMap { entry in
+        let settings: [Hit] = entries.compactMap { entry in
             let title = normalized(localize(entry.title))
-            let keywords = entry.keywords.map { normalized($0) }
-            if title.contains(query) {
-                return (.setting(entry), title.hasPrefix(query) ? 0 : 1, title)
-            }
-            return allTokensMatch(queryTokens, in: [title] + keywords)
-                ? (.setting(entry), 2, title)
-                : nil
+            guard let rank = matchRank(
+                query: query, tokens: queryTokens, title: title,
+                keywords: entry.keywords,
+                relatedKeywords: entry.relatedKeywords
+            ) else { return nil }
+            return (.setting(entry), rank, title)
         }
-        let settings = settingHits
-            .sorted { lhs, rhs in
-                if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
-                return lhs.title < rhs.title
+        let ranked = (pages + settings).sorted { lhs, rhs in
+            if lhs.rank != rhs.rank { return lhs.rank.rawValue < rhs.rank.rawValue }
+            if (lhs.result.entry == nil) != (rhs.result.entry == nil) { return lhs.result.entry == nil }
+            if let left = lhs.result.entry, let right = rhs.result.entry, left.isGroup != right.isGroup {
+                return !left.isGroup
             }
-            .prefix(30)
-            .map(\.result)
+            if lhs.title != rhs.title { return lhs.title < rhs.title }
+            return lhs.result.id < rhs.result.id
+        }
 
-        return pages + settings
+        var remainingSettings = 30
+        return ranked.compactMap { hit in
+            guard hit.result.entry != nil else { return hit.result }
+            guard remainingSettings > 0 else { return nil }
+            remainingSettings -= 1
+            return hit.result
+        }
     }
 }
