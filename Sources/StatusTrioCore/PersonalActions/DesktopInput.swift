@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+@preconcurrency import ApplicationServices
 
 // Installed on the main run loop. Filters return true only for events they consume.
 @MainActor
@@ -71,4 +72,31 @@ final class DesktopInput {
 
 extension CGEventFlags {
     static let shortcutModifiers: Self = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
+}
+
+/// The Accessibility grant the keyboard filter needs. Kept here so the panel,
+/// Settings and the tests share one check and one System Settings route.
+enum AccessibilityPermission {
+    /// Privacy & Security → Accessibility. First entry decides the destination;
+    /// the second covers the URL scheme itself failing to open.
+    static let settingsURLs: [URL] = [
+        "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+    ]
+    .compactMap(URL.init(string:))
+
+    static var isGranted: Bool { AXIsProcessTrusted() }
+
+    /// Raises the system prompt when macOS still allows one. It returns the
+    /// current grant, so a refused (or recently denied) request stays `false`
+    /// and the caller has to point the user at System Settings.
+    @discardableResult
+    static func requestAccessibilityGrant() -> Bool {
+        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        return AXIsProcessTrustedWithOptions(prompt)
+    }
+
+    static func openSettings() {
+        for url in settingsURLs where NSWorkspace.shared.open(url) { return }
+    }
 }

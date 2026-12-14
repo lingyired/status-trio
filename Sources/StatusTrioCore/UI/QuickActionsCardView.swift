@@ -51,6 +51,9 @@ struct QuickActionsCardView: View {
             } else {
                 grid(now: Date())
             }
+            if showsAccessibilityHint {
+                accessibilityHint
+            }
             if let status = statusLine {
                 Text(status.text)
                     .font(.system(size: 10.5))
@@ -64,6 +67,9 @@ struct QuickActionsCardView: View {
             // (schedule, Control Center); re-read when the panel opens.
             appearance.refresh()
             nightShift.refresh()
+            // The Accessibility grant is changed in System Settings, outside
+            // the app, so the panel re-reads it every time it opens.
+            personal.refreshPermissions()
         }
     }
 
@@ -200,11 +206,33 @@ struct QuickActionsCardView: View {
 
     // MARK: - Status line
 
+    /// The keyboard filter needs the Accessibility grant. The hint stays up
+    /// while a shown action lacks it, with the only route that can restore it.
+    private var showsAccessibilityHint: Bool {
+        actions.contains(.cleanKeyboard) && !personal.accessibilityGranted
+    }
+
+    private var accessibilityHint: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text(localization.string(.personalPermission))
+            Spacer(minLength: 0)
+            Button(localization.string(.personalPermissionOpen)) {
+                AccessibilityPermission.openSettings()
+            }
+            .controlSize(.mini)
+        }
+        .font(.system(size: 10.5))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     /// One compact line under the grid: a write error wins over the auto-off
     /// notice. Per-tile subtitles carry the per-action state, so this never
     /// grows into a paragraph.
     private var statusLine: (text: String, color: Color)? {
-        if let message = personal.message {
+        if let message = personal.message,
+           !(showsAccessibilityHint && message == .personalPermission) {
             return (localization.string(message), .secondary)
         }
         if control.lidProtectionLost {

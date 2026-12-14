@@ -1901,3 +1901,6 @@
 "quickActions.personal.permission" = "请在系统设置中授予辅助功能权限，然后重试。";
 "quickActions.personal.interrupted" = "操作已被系统中断。";
 "quickActions.personal.cleaningKeyboardExitHint" = "键盘清洁已开启，按 %@ 退出屏幕清洁";
+"quickActions.personal.permissionShort" = "需授权";
+"quickActions.personal.permissionTitle" = "需要辅助功能权限";
+"quickActions.personal.permissionOpen" = "打开系统设置";

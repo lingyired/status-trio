@@ -1900,3 +1900,6 @@
 "quickActions.personal.permission" = "Allow Accessibility access in System Settings, then try again.";
 "quickActions.personal.interrupted" = "System interrupted the action.";
 "quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Press %@ to end screen cleaning.";
+"quickActions.personal.permissionShort" = "Needs access";
+"quickActions.personal.permissionTitle" = "Accessibility access needed";
+"quickActions.personal.permissionOpen" = "Open System Settings";

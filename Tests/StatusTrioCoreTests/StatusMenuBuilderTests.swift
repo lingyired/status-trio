@@ -147,6 +147,15 @@ final class StatusMenuBuilderTests: XCTestCase {
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices"
             ]
         )
+        // Keyboard cleaning needs the Accessibility grant; a refused request
+        // is restored in Privacy & Security, not in the Keyboard pane.
+        XCTAssertEqual(
+            AccessibilityPermission.settingsURLs.map(\.absoluteString),
+            [
+                "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+            ]
+        )
         XCTAssertEqual(
             StatusBarController.batterySettingsURLs.map(\.absoluteString),
             [

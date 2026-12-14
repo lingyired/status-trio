@@ -1901,3 +1901,6 @@
 "quickActions.personal.permission" = "Autorisez l’accès Accessibilité dans Réglages Système, puis réessayez.";
 "quickActions.personal.interrupted" = "Le système a interrompu l’action.";
 "quickActions.personal.cleaningKeyboardExitHint" = "Le nettoyage du clavier est actif. Appuyez sur %@ pour quitter le nettoyage de l’écran.";
+"quickActions.personal.permissionShort" = "Accès requis";
+"quickActions.personal.permissionTitle" = "Accès Accessibilité requis";
+"quickActions.personal.permissionOpen" = "Ouvrir Réglages Système";

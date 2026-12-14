@@ -251,7 +251,19 @@ struct QuickActionTilePresentation: Equatable {
                 failed: sessionActions.lastError != nil,
                 localization: localization
             )
-        case .cleanScreen, .cleanKeyboard:
+        case .cleanScreen:
+            return systemToggle(
+                action: action,
+                isOn: personal.isOn(action),
+                isSupported: true,
+                isApplying: false,
+                failed: false,
+                localization: localization
+            )
+        case .cleanKeyboard:
+            guard personal.accessibilityGranted else {
+                return permissionNeeded(action: action, localization: localization)
+            }
             return systemToggle(
                 action: action,
                 isOn: personal.isOn(action),
@@ -476,6 +488,30 @@ struct QuickActionTilePresentation: Equatable {
             isApplying: isApplying,
             unavailableReason: isSupported ? nil : .unsupported,
             help: helpText(action: action, title: title, localization: localization),
+            accessibilityValue: subtitle
+        )
+    }
+
+    /// The action is offered but its system grant is missing. The tile stays
+    /// clickable: clicking raises the system prompt (or points at Settings),
+    /// so a disabled tile would hide the only way to fix it.
+    static func permissionNeeded(
+        action: QuickActionID,
+        localization: Localization
+    ) -> QuickActionTilePresentation {
+        let title = localization.string(action.titleKey)
+        let subtitle = localization.string(.personalPermissionShort)
+        return QuickActionTilePresentation(
+            action: action,
+            title: title,
+            shortTitle: localization.string(action.shortTitleKey),
+            subtitle: subtitle,
+            isOn: false,
+            isEnabled: true,
+            isApplying: false,
+            unavailableReason: nil,
+            help: [title, localization.string(.personalPermission)]
+                .filter { !$0.isEmpty }.joined(separator: "\n"),
             accessibilityValue: subtitle
         )
     }

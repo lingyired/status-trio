@@ -1901,3 +1901,6 @@
 "quickActions.personal.permission" = "امنح إذن الوصول الشامل في إعدادات النظام ثم أعد المحاولة.";
 "quickActions.personal.interrupted" = "قاطع النظام هذا الإجراء.";
 "quickActions.personal.cleaningKeyboardExitHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط على %@ لإنهاء تنظيف الشاشة.";
+"quickActions.personal.permissionShort" = "يلزم الإذن";
+"quickActions.personal.permissionTitle" = "يلزم إذن الوصول الشامل";
+"quickActions.personal.permissionOpen" = "فتح إعدادات النظام";

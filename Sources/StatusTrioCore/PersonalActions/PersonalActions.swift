@@ -1,5 +1,4 @@
 import AppKit
-@preconcurrency import ApplicationServices
 
 /// The panel releases its view when closed. Keep active switches and the
 /// cleaning overlay alive independently of that view.
@@ -15,6 +14,10 @@ final class PersonalActions: NSObject, ObservableObject {
         }
     }
     @Published private(set) var message: LocalizationKey?
+    /// Whether the Accessibility grant the keyboard filter needs is in place.
+    /// Re-read when the app becomes active again, so granting it in System
+    /// Settings updates the panel and the Settings notice without a relaunch.
+    @Published private(set) var accessibilityGranted = AccessibilityPermission.isGranted
     private let screen = CleaningScreen()
     private let keyboard = DesktopInput()
 
@@ -24,6 +27,8 @@ final class PersonalActions: NSObject, ObservableObject {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(stopAll),
             name: NSApplication.willTerminateNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshPermissions),
+            name: NSApplication.didBecomeActiveNotification, object: nil)
     }
 
     @objc private func screenChanged() {
@@ -32,6 +37,11 @@ final class PersonalActions: NSObject, ObservableObject {
 
     @objc private func stopAll() {
         stopHiddenActions(keeping: [])
+    }
+
+    @objc func refreshPermissions() {
+        let granted = AccessibilityPermission.isGranted
+        if granted != accessibilityGranted { accessibilityGranted = granted }
     }
 
     func isOn(_ action: QuickActionID) -> Bool { active.contains(action) }
@@ -56,9 +66,10 @@ final class PersonalActions: NSObject, ObservableObject {
     func toggle(_ action: QuickActionID, localization: Localization) {
         clearMessage()
         if isOn(action) { stop(action); return }
-        if action == .cleanKeyboard {
-            let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-            guard AXIsProcessTrustedWithOptions(prompt) else { message = .personalPermission; return }
+        if action == .cleanKeyboard, !accessibilityGranted {
+            if !AccessibilityPermission.requestAccessibilityGrant() { message = .personalPermission }
+            refreshPermissions()
+            return
         }
 
         let started: Bool

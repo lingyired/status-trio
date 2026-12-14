@@ -1901,3 +1901,6 @@
 "quickActions.personal.permission" = "Bitte in den Systemeinstellungen den Bedienungshilfen-Zugriff erlauben und erneut versuchen.";
 "quickActions.personal.interrupted" = "Das System hat die Aktion unterbrochen.";
 "quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Zum Beenden der Bildschirmreinigung %@ drücken.";
+"quickActions.personal.permissionShort" = "Zugriff nötig";
+"quickActions.personal.permissionTitle" = "Bedienungshilfen-Zugriff nötig";
+"quickActions.personal.permissionOpen" = "Systemeinstellungen öffnen";

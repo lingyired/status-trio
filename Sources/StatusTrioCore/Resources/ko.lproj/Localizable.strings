@@ -1901,3 +1901,6 @@
 "quickActions.personal.permission" = "시스템 설정에서 손쉬운 사용 권한을 허용한 뒤 다시 시도하세요.";
 "quickActions.personal.interrupted" = "시스템이 작업을 중단했습니다.";
 "quickActions.personal.cleaningKeyboardExitHint" = "키보드 청소가 켜져 있습니다. %@ 키를 눌러 화면 청소를 종료하세요.";
+"quickActions.personal.permissionShort" = "권한 필요";
+"quickActions.personal.permissionTitle" = "손쉬운 사용 권한 필요";
+"quickActions.personal.permissionOpen" = "시스템 설정 열기";

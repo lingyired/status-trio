@@ -1901,3 +1901,6 @@
 "quickActions.personal.permission" = "Permita o acesso de Acessibilidade nos Ajustes do Sistema e tente novamente.";
 "quickActions.personal.interrupted" = "O sistema interrompeu a ação.";
 "quickActions.personal.cleaningKeyboardExitHint" = "A limpeza do teclado está ativa. Pressione %@ para sair da limpeza da tela.";
+"quickActions.personal.permissionShort" = "Acesso necessário";
+"quickActions.personal.permissionTitle" = "Acesso de Acessibilidade necessário";
+"quickActions.personal.permissionOpen" = "Abrir Ajustes do Sistema";

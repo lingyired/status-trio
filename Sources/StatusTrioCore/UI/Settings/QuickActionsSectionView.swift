@@ -25,19 +25,43 @@ enum KeepAwakeHelperStatus {
 struct QuickActionsSectionView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
+    @ObservedObject private var personal = PersonalActions.shared
     @EnvironmentObject private var localization: Localization
 
     private var sectionEnabled: Bool {
         store.enabledPopupSections.contains(.quickActions)
     }
 
+    /// Keyboard cleaning is the one action whose tile needs a system grant.
+    /// The notice only matters while it is checked in the list.
+    private var needsAccessibilityNotice: Bool {
+        store.isQuickActionEnabled(.cleanKeyboard) && !personal.accessibilityGranted
+    }
+
     var body: some View {
         SettingsPage {
+            if needsAccessibilityNotice { accessibilityNotice }
             panelGroup
             actionsGroup
             lidOptionsGroup
         }
-        .onAppear { helper.refreshForApprovalSettings() }
+        .onAppear {
+            helper.refreshForApprovalSettings()
+            personal.refreshPermissions()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // The grant is toggled in System Settings; re-read on return.
+            personal.refreshPermissions()
+        }
+    }
+
+    private var accessibilityNotice: some View {
+        SettingsPermissionNotice(
+            title: localization.string(.personalPermissionTitle),
+            description: .personalPermission,
+            buttonKey: .personalPermissionOpen,
+            action: { AccessibilityPermission.openSettings() }
+        )
     }
 
     // MARK: - Panel section

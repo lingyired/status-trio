@@ -33,4 +33,21 @@ final class PersonalQuickActionsTests: XCTestCase {
         view.keyboardCleaningActive = false
         XCTAssertEqual(view.shortcutHint, "按 ⌘W 退出")
     }
+
+    func testKeyboardCleaningWithoutAccessibilityStaysClickableAndSaysSo() throws {
+        let name = "StatusTrioCoreTests.KeyboardPermission.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { TestUserDefaults.removeSuite(named: name) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["zh-Hans"])
+
+        let presentation = QuickActionTilePresentation.permissionNeeded(
+            action: .cleanKeyboard, localization: localization
+        )
+        XCTAssertEqual(presentation.subtitle, "需授权")
+        XCTAssertEqual(presentation.accessibilityValue, "需授权")
+        // Still clickable: the click is what raises the prompt.
+        XCTAssertTrue(presentation.isEnabled)
+        XCTAssertNil(presentation.unavailableReason)
+        XCTAssertFalse(presentation.isOn)
+    }
 }
