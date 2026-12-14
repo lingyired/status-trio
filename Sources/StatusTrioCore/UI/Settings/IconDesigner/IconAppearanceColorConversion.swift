@@ -2,6 +2,10 @@ import AppKit
 import SwiftUI
 
 enum IconAppearanceColorConversion {
+    static func resolvedColor(from value: IconRGBA) -> Color {
+        value.isPrimaryAdaptive ? .primary : color(from: value)
+    }
+
     static func color(from value: IconRGBA) -> Color {
         let color = value.normalized()
         return Color(

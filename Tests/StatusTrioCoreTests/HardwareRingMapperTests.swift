@@ -173,6 +173,16 @@ final class HardwareRingMapperTests: XCTestCase {
         XCTAssertEqual(state.segments[0].color, .custom(custom))
     }
 
+    func testPrimaryAdaptiveMetricOverrideUsesPrimarySegment() {
+        let snap = snapshot([.cpuUsage: sample(45, unit: .percent)])
+        let config = HardwareRingConfiguration(layout: .single, primaryMetric: .cpuUsage,
+                                               color: HardwareRingColorConfiguration(monochrome: false, thresholdColors: true))
+        let state = HardwareRingMapper.resolve(snapshot: snap, configuration: config,
+                                                levels: [.cpuUsage: .normal],
+                                                metricColors: [.cpuUsage: .primaryAdaptive], now: now)
+        XCTAssertEqual(state.segments[0].color, .primary)
+    }
+
     // MARK: - Top marker
 
     func testAutomaticTopMarkerForSingleUsesMetricGlyph() {
@@ -374,6 +384,68 @@ final class HardwareRingMapperTests: XCTestCase {
         )
         guard case let .text(text)? = state.accessory else { return XCTFail("expected text") }
         XCTAssertEqual(text.color, .custom(custom))
+    }
+
+    func testTopVolumePrimaryAdaptiveUsesPrimary() {
+        let snap = snapshot([.cpuUsage: sample(45, unit: .percent)])
+        let config = HardwareRingConfiguration(
+            layout: .single, primaryMetric: .cpuUsage, topContent: .value(.volume),
+            color: HardwareRingColorConfiguration(monochrome: false, thresholdColors: true)
+        )
+        let state = HardwareRingMapper.resolve(
+            snapshot: snap, configuration: config,
+            metricColors: [.volume: .primaryAdaptive],
+            auxiliarySamples: [.volume: auxiliarySample(50)], now: now
+        )
+        guard case let .text(text)? = state.accessory else { return XCTFail("expected text") }
+        XCTAssertEqual(text.color, .primary)
+    }
+
+    func testTopWiFiSignalPrimaryAdaptiveUsesPrimary() {
+        let snap = snapshot([.cpuUsage: sample(45, unit: .percent)])
+        let config = HardwareRingConfiguration(
+            layout: .single, primaryMetric: .cpuUsage, topContent: .value(.wifiSignal),
+            color: HardwareRingColorConfiguration(monochrome: false, thresholdColors: true)
+        )
+        let state = HardwareRingMapper.resolve(
+            snapshot: snap, configuration: config,
+            metricColors: [.wifiSignal: .primaryAdaptive],
+            auxiliarySamples: [.wifiSignal: auxiliarySample(80)], now: now
+        )
+        guard case let .text(text)? = state.accessory else { return XCTFail("expected text") }
+        XCTAssertEqual(text.color, .primary)
+    }
+
+    func testTopVolumeSemiTransparentOverrideKeepsAlpha() {
+        let snap = snapshot([.cpuUsage: sample(45, unit: .percent)])
+        let config = HardwareRingConfiguration(
+            layout: .single, primaryMetric: .cpuUsage, topContent: .value(.volume),
+            color: HardwareRingColorConfiguration(monochrome: false, thresholdColors: true)
+        )
+        let custom = IconRGBA(red: 0, green: 0, blue: 0, alpha: 0.4)
+        let state = HardwareRingMapper.resolve(
+            snapshot: snap, configuration: config,
+            metricColors: [.volume: custom],
+            auxiliarySamples: [.volume: auxiliarySample(50)], now: now
+        )
+        guard case let .text(text)? = state.accessory else { return XCTFail("expected text") }
+        XCTAssertEqual(text.color, .custom(custom))
+    }
+
+    func testMetricFooterPrimaryAdaptiveUsesPrimary() {
+        let snap = snapshot([.cpuUsage: sample(42, unit: .percent)])
+        let footer = HardwareRingMapper.footerState(
+            metric: .cpuUsage,
+            snapshot: snap,
+            configuration: .default,
+            levels: [:],
+            metricColors: [.cpuUsage: .primaryAdaptive],
+            speedCapsMbps: [:],
+            now: now,
+            style: .arc,
+            strokeScale: 1
+        )
+        XCTAssertEqual(footer?.colorRole, .primary)
     }
 
     func testTopVolumeMonochromeKeepsPrimaryColor() {

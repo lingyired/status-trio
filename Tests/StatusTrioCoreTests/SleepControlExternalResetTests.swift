@@ -13,15 +13,21 @@ private final class ExternalResetClient: DisableSleepClienting, @unchecked Senda
     private let lock = NSLock()
     private var storedDisableSleep = false
     private var failSet = false
+    private var landSetAndThrowOnce = false
     private var suspendReads = false
+    private var suspendReadOnCall: Int?
+    private var failReadOnCall: Int?
+    private var suspendSetOnCall: Int?
     private var storedSetCalls: [Bool] = []
     private var storedReadCalls = 0
     private var pendingReads: [CheckedContinuation<Bool, Error>] = []
+    private var pendingSets: [(Bool, CheckedContinuation<Bool, Error>)] = []
 
     var disableSleep: Bool { lock.withLock { storedDisableSleep } }
     var setCalls: [Bool] { lock.withLock { storedSetCalls } }
     var readCalls: Int { lock.withLock { storedReadCalls } }
     var pendingReadCount: Int { lock.withLock { pendingReads.count } }
+    var pendingSetCount: Int { lock.withLock { pendingSets.count } }
 
     func externalSet(_ value: Bool) {
         lock.withLock { storedDisableSleep = value }
@@ -31,8 +37,24 @@ private final class ExternalResetClient: DisableSleepClienting, @unchecked Senda
         lock.withLock { failSet = value }
     }
 
+    func setLandSetAndThrowOnce() {
+        lock.withLock { landSetAndThrowOnce = true }
+    }
+
     func setSuspendReads(_ value: Bool) {
         lock.withLock { suspendReads = value }
+    }
+
+    func setSuspendReadOnCall(_ call: Int) {
+        lock.withLock { suspendReadOnCall = call }
+    }
+
+    func setFailReadOnCall(_ call: Int) {
+        lock.withLock { failReadOnCall = call }
+    }
+
+    func setSuspendSetOnCall(_ call: Int) {
+        lock.withLock { suspendSetOnCall = call }
     }
 
     func resumeRead(_ value: Bool) {
@@ -43,25 +65,88 @@ private final class ExternalResetClient: DisableSleepClienting, @unchecked Senda
         continuation?.resume(returning: value)
     }
 
+    func failPendingRead() {
+        let continuation = lock.withLock { () -> CheckedContinuation<Bool, Error>? in
+            guard !pendingReads.isEmpty else { return nil }
+            return pendingReads.removeFirst()
+        }
+        continuation?.resume(
+            throwing: HighPowerModeClientError.rejected("DS-R5: unparseable pmset output")
+        )
+    }
+
+    func resumeSet(_ value: Bool) {
+        let continuation = lock.withLock { () -> CheckedContinuation<Bool, Error>? in
+            guard !pendingSets.isEmpty else { return nil }
+            storedDisableSleep = value
+            return pendingSets.removeFirst().1
+        }
+        continuation?.resume(returning: value)
+    }
+
     func protocolVersion() async throws -> Int { 3 }
 
     func readDisableSleep() async throws -> Bool {
-        let shouldSuspend = lock.withLock { () -> Bool in
-            storedReadCalls += 1
-            return suspendReads
+        enum ReadDecision {
+            case value(Bool)
+            case fail
+            case suspend
         }
-        guard shouldSuspend else { return disableSleep }
-        return try await withCheckedThrowingContinuation { continuation in
-            lock.withLock { pendingReads.append(continuation) }
+        let decision = lock.withLock { () -> ReadDecision in
+            storedReadCalls += 1
+            if failReadOnCall == storedReadCalls {
+                failReadOnCall = nil
+                return .fail
+            }
+            if suspendReads || suspendReadOnCall == storedReadCalls {
+                suspendReadOnCall = nil
+                return .suspend
+            }
+            return .value(storedDisableSleep)
+        }
+        switch decision {
+        case .value(let value):
+            return value
+        case .fail:
+            throw Failure.failed
+        case .suspend:
+            return try await withCheckedThrowingContinuation { continuation in
+                lock.withLock { pendingReads.append(continuation) }
+            }
         }
     }
 
     func setDisableSleep(_ enabled: Bool) async throws -> Bool {
-        try lock.withLock {
-            if failSet { throw Failure.failed }
+        enum SetDecision {
+            case complete(Bool)
+            case fail
+            case landAndThrow
+            case suspend
+        }
+        let decision = lock.withLock { () -> SetDecision in
             storedSetCalls.append(enabled)
+            if failSet { return .fail }
+            if landSetAndThrowOnce {
+                landSetAndThrowOnce = false
+                storedDisableSleep = enabled
+                return .landAndThrow
+            }
+            if suspendSetOnCall == storedSetCalls.count {
+                suspendSetOnCall = nil
+                return .suspend
+            }
             storedDisableSleep = enabled
-            return enabled
+            return .complete(enabled)
+        }
+        switch decision {
+        case .complete(let value):
+            return value
+        case .fail, .landAndThrow:
+            throw Failure.failed
+        case .suspend:
+            return try await withCheckedThrowingContinuation { continuation in
+                lock.withLock { pendingSets.append((enabled, continuation)) }
+            }
         }
     }
 }
@@ -74,6 +159,10 @@ private final class ExternalResetReadiness: HelperReadinessProviding {
     var recoveryProbePublisher: AnyPublisher<Void, Never> { Empty().eraseToAnyPublisher() }
     func setBackgroundRecoveryNeeded(_ needed: Bool) {}
     func verifyForUse() async -> Bool { isReady }
+    func setReady(_ value: Bool) {
+        isReady = value
+        subject.send(value)
+    }
 }
 
 private final class ExternalResetOwnership: SleepOwnershipStoring {
@@ -131,7 +220,8 @@ final class SleepControlExternalResetTests: XCTestCase {
         wakeCenter: NotificationCenter,
         clock: ExternalResetClock,
         readiness: ExternalResetReadiness = ExternalResetReadiness(),
-        verificationInterval: TimeInterval = 30
+        verificationInterval: TimeInterval = 30,
+        recoveryRetryDelay: TimeInterval = 0
     ) -> SleepControlController {
         SleepControlController(
             assertion: ExternalResetDisplayAssertion(),
@@ -143,7 +233,7 @@ final class SleepControlExternalResetTests: XCTestCase {
             wakeNotificationCenter: wakeCenter,
             now: { clock.date },
             lidDisableRetryDelays: [0, 0, 0],
-            lidRecoveryRetryDelay: 0,
+            lidRecoveryRetryDelay: recoveryRetryDelay,
             lidVerificationDebounce: 0,
             lidWakeVerificationDelay: 0,
             lidVerificationInterval: verificationInterval,
@@ -169,6 +259,39 @@ final class SleepControlExternalResetTests: XCTestCase {
             if condition() { return }
             await Task.yield()
         }
+    }
+
+    private func startOwnedLidSleep(_ control: SleepControlController) async {
+        control.start()
+        await waitUntil { control.helperCapability == .available }
+        control.updatePowerState(battery: battery(connected: true))
+        control.setLidSleep(true)
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+        XCTAssertTrue(control.isPreventingLidSleep)
+    }
+
+    private func triggerUnconfirmedReassert(
+        client: ExternalResetClient,
+        control: SleepControlController
+    ) async {
+        client.setLandSetAndThrowOnce()
+        client.setFailReadOnCall(4)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.setCalls.count == 2 }
+        await waitUntil { !control.isApplyingLidSleep }
+        for _ in 0..<20 { await Task.yield() }
+    }
+
+    private func suspendReassertWrite(
+        client: ExternalResetClient,
+        control: SleepControlController
+    ) async {
+        client.setSuspendSetOnCall(2)
+        client.externalSet(false)
+        control.verifyLidStateIfActive()
+        await waitUntil { client.pendingSetCount == 1 }
+        XCTAssertFalse(control.isPreventingLidSleep)
     }
 
     func testPowerPreferenceWithNoActiveSessionDoesNotRead() async {
@@ -371,5 +494,382 @@ final class SleepControlExternalResetTests: XCTestCase {
         for _ in 0..<50 { await Task.yield() }
         XCTAssertEqual(client.setCalls, [true, false], "a late verification must not re-enable")
         XCTAssertFalse(control.isPreventingLidSleep)
+    }
+
+    // MARK: - Task 1: durable ownership and bounded cleanup
+
+    func testLostReassertReplyAndReadbackRetainDurableOwnership() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000)),
+            recoveryRetryDelay: 60
+        )
+        await startOwnedLidSleep(control)
+
+        await triggerUnconfirmedReassert(client: client, control: control)
+
+        XCTAssertTrue(client.disableSleep)
+        XCTAssertTrue(owner.ownsDisableSleep)
+        XCTAssertTrue(control.needsTerminationCleanup)
+        XCTAssertFalse(control.isPreventingLidSleep)
+        control.stop()
+    }
+
+    func testFailedReassertReadDoesNotCleanUpLaterExternalEnable() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000)),
+            recoveryRetryDelay: 60
+        )
+        await startOwnedLidSleep(control)
+        XCTAssertTrue(owner.ownsDisableSleep)
+
+        // The drift check conclusively reads false. Hold the re-assert's own
+        // read so this app never gets to attempt an enable write.
+        let reassertReadCall = client.readCalls + 2
+        client.setSuspendReadOnCall(reassertReadCall)
+        client.externalSet(false)
+        control.verifyLidStateIfActive()
+        await waitUntil { client.pendingReadCount == 1 }
+        XCTAssertEqual(client.readCalls, reassertReadCall)
+        XCTAssertFalse(
+            owner.ownsDisableSleep,
+            "the confirmed off value must not stay covered by our old ownership claim"
+        )
+
+        // Another tool enables the value, then the re-assert read fails without
+        // ever writing. Shutdown must not treat that external value as residue.
+        client.externalSet(true)
+        client.failPendingRead()
+        await waitUntil { control.lidProtectionLost && !control.isApplyingLidSleep }
+        XCTAssertFalse(control.needsTerminationCleanup)
+
+        await control.shutdown()
+        XCTAssertEqual(
+            client.setCalls,
+            [true],
+            "a re-assert that never wrote must not clean up another tool's later value"
+        )
+        XCTAssertTrue(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        control.stop()
+    }
+
+    func testReconnectClearsUnconfirmedReassertOwnership() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let readiness = ExternalResetReadiness()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000)),
+            readiness: readiness,
+            recoveryRetryDelay: 60
+        )
+        await startOwnedLidSleep(control)
+        await triggerUnconfirmedReassert(client: client, control: control)
+        XCTAssertTrue(owner.ownsDisableSleep)
+
+        readiness.setReady(false)
+        await waitUntil { control.helperCapability == .unavailable }
+        readiness.setReady(true)
+        await waitUntil { !owner.ownsDisableSleep }
+
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(control.needsTerminationCleanup)
+        control.stop()
+    }
+
+    func testShutdownClearsUnconfirmedReassertOwnership() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000)),
+            recoveryRetryDelay: 60
+        )
+        await startOwnedLidSleep(control)
+        await triggerUnconfirmedReassert(client: client, control: control)
+        XCTAssertTrue(owner.ownsDisableSleep)
+
+        await control.shutdown()
+
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+    }
+
+    func testRestartClearsOwnershipAfterDisconnectedShutdown() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let readiness = ExternalResetReadiness()
+        let notifications = ManualPowerManagementNotifications()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: notifications,
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000)),
+            readiness: readiness,
+            recoveryRetryDelay: 60
+        )
+        await startOwnedLidSleep(control)
+        await triggerUnconfirmedReassert(client: client, control: control)
+        XCTAssertTrue(owner.ownsDisableSleep)
+
+        readiness.setReady(false)
+        await waitUntil { control.helperCapability == .unavailable }
+        await control.shutdown()
+        XCTAssertTrue(owner.ownsDisableSleep)
+        XCTAssertTrue(client.disableSleep)
+
+        let restarted = make(
+            client: client,
+            owner: owner,
+            notifications: notifications,
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_001))
+        )
+        restarted.start()
+        await waitUntil { !owner.ownsDisableSleep }
+
+        XCTAssertFalse(client.disableSleep)
+        restarted.stop()
+    }
+
+    func testStartupLeavesUnownedExternalDisableSleepAlone() async {
+        let client = ExternalResetClient()
+        client.externalSet(true)
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        )
+
+        control.start()
+        await waitUntil { control.helperCapability == .available }
+        for _ in 0..<40 { await Task.yield() }
+
+        XCTAssertTrue(client.disableSleep)
+        XCTAssertTrue(client.setCalls.isEmpty)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        control.stop()
+    }
+
+    func testSupersededReadFailureDoesNotClearNewerEnableIntent() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        )
+        control.start()
+        await waitUntil { control.helperCapability == .available }
+        client.setSuspendReadOnCall(1)
+        control.setLidSleep(true)
+        await waitUntil { client.pendingReadCount == 1 }
+
+        control.setLidSleep(false)
+        control.setLidSleep(true)
+        client.failPendingRead()
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+
+        XCTAssertTrue(control.isPreventingLidSleep)
+        XCTAssertTrue(owner.ownsDisableSleep)
+        XCTAssertEqual(client.setCalls, [true])
+        XCTAssertEqual(client.readCalls, 2, "the superseded read must not enter the retry loop")
+        control.stop()
+    }
+
+    // MARK: - Task 2: timer expiry wins over residual re-assertion
+
+    func testTimerExpiryDuringReassertReadbackDoesNotReenable() async {
+        let clock = ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        let client = ExternalResetClient()
+        let control = make(
+            client: client,
+            owner: ExternalResetOwnership(),
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: clock
+        )
+        await startOwnedLidSleep(control)
+        control.setLidTimer(.oneHour)
+
+        client.setSuspendReadOnCall(3)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.pendingReadCount == 1 }
+        XCTAssertEqual(client.setCalls, [true])
+
+        control.lidTimerFired()
+        client.resumeRead(false)
+        await waitUntil { client.pendingReadCount == 0 }
+        await waitUntil { !control.isApplyingLidSleep }
+        for _ in 0..<40 { await Task.yield() }
+
+        XCTAssertEqual(client.setCalls, [true])
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(control.isPreventingLidSleep)
+        XCTAssertNil(control.lidExpiry)
+        XCTAssertEqual(control.notice, .timerEnded)
+        control.stop()
+    }
+
+    func testTimerExpiryDuringReassertWriteClosesAfterWriteLands() async {
+        let clock = ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        let client = ExternalResetClient()
+        let control = make(
+            client: client,
+            owner: ExternalResetOwnership(),
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: clock
+        )
+        await startOwnedLidSleep(control)
+        control.setLidTimer(.oneHour)
+
+        client.setSuspendSetOnCall(2)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.pendingSetCount == 1 }
+        XCTAssertEqual(client.setCalls, [true, true])
+
+        control.lidTimerFired()
+        client.resumeSet(true)
+        await waitUntil { client.setCalls.count == 3 }
+        await waitUntil { !control.isApplyingLidSleep }
+        for _ in 0..<40 { await Task.yield() }
+
+        XCTAssertEqual(client.setCalls, [true, true, false])
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(control.isPreventingLidSleep)
+        XCTAssertEqual(control.notice, .timerEnded)
+        control.stop()
+    }
+
+    func testTimerChangeDuringReassertUsesNewDeadline() async {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let clock = ExternalResetClock(start)
+        let client = ExternalResetClient()
+        let control = make(
+            client: client,
+            owner: ExternalResetOwnership(),
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: clock
+        )
+        await startOwnedLidSleep(control)
+        control.setLidTimer(.oneHour)
+
+        client.setSuspendReadOnCall(3)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.pendingReadCount == 1 }
+
+        clock.advance(by: 60)
+        control.setLidTimer(.thirtyMinutes)
+        client.resumeRead(false)
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+
+        XCTAssertEqual(control.lidTimer, .thirtyMinutes)
+        XCTAssertEqual(control.lidExpiry, clock.date.addingTimeInterval(30 * 60))
+        XCTAssertEqual(client.setCalls, [true, true])
+        control.stop()
+    }
+
+    func testManualDisableDuringReassertWriteClosesAfterWriteLands() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        )
+        await startOwnedLidSleep(control)
+        await suspendReassertWrite(client: client, control: control)
+
+        control.setLidSleep(false)
+        client.resumeSet(true)
+        await waitUntil { client.setCalls.count == 3 }
+        await waitUntil { !control.isApplyingLidSleep }
+
+        XCTAssertEqual(client.setCalls, [true, true, false])
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        control.stop()
+    }
+
+    func testUnplugDuringReassertWriteClosesAfterWriteLands() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        )
+        control.allowsLidSleepOnBattery = false
+        await startOwnedLidSleep(control)
+        await suspendReassertWrite(client: client, control: control)
+
+        control.updatePowerState(battery: battery(connected: false, percentage: 50))
+        client.resumeSet(true)
+        await waitUntil { client.setCalls.count == 3 }
+        await waitUntil { !control.isApplyingLidSleep }
+
+        XCTAssertEqual(client.setCalls, [true, true, false])
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        XCTAssertEqual(control.notice, .turnedOffUnplugged)
+        control.stop()
+    }
+
+    func testLowBatteryDuringReassertWriteClosesAfterWriteLands() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        )
+        await startOwnedLidSleep(control)
+        await suspendReassertWrite(client: client, control: control)
+
+        control.updatePowerState(battery: battery(connected: false, percentage: 10))
+        client.resumeSet(true)
+        await waitUntil { client.setCalls.count == 3 }
+        await waitUntil { !control.isApplyingLidSleep }
+
+        XCTAssertEqual(client.setCalls, [true, true, false])
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        XCTAssertEqual(control.notice, .turnedOffLowBattery)
+        control.stop()
     }
 }

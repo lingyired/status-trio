@@ -430,6 +430,31 @@ extension MenuBarLine {
             alignment: alignment
         )
     }
+
+    /// The shape `v1.12.0` writes. Per-element size/bold/monospaced overrides
+    /// did not exist then; omit them so an old edit round-trips without looking
+    /// like a changed row merely because new fields disappeared.
+    var legacyReadableProjection: MenuBarLine {
+        MenuBarLine(
+            elements: elements.map { element in
+                MenuBarElement(
+                    id: element.id,
+                    content: element.content,
+                    color: element.color,
+                    fontFamily: element.fontFamily
+                )
+            },
+            leadingIcon: leadingIcon,
+            leadingIconSize: leadingIconSize,
+            leadingIconColor: leadingIconColor,
+            color: color,
+            isBold: isBold,
+            fontSize: fontSize,
+            fontFamily: fontFamily,
+            usesMonospacedDigits: usesMonospacedDigits,
+            alignment: alignment
+        )
+    }
 }
 
 enum SystemSettingsPane: String, Codable, CaseIterable, Sendable {
@@ -485,6 +510,20 @@ struct MenuBarLineContent: Equatable, Sendable {
 }
 
 extension MenuBarLineContent: Codable {}
+
+extension MenuBarLineContent {
+    var legacyReadableProjection: MenuBarLineContent {
+        MenuBarLineContent(
+            layoutMode: layoutMode,
+            top: top?.legacyReadableProjection,
+            bottom: bottom?.legacyReadableProjection,
+            leadingIcon: leadingIcon,
+            innerPadding: innerPadding,
+            outerMargin: outerMargin,
+            minimumWidth: minimumWidth
+        )
+    }
+}
 
 /// What a menu-bar instance shows: the historical text lines or a ring icon's
 /// three-layer configuration.
@@ -661,6 +700,40 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
     var demandedMetrics: Set<MenuBarMetricID> {
         isEnabled && hasVisibleContent ? allMetrics : []
     }
+
+    /// `v1.12.0` can only show text rows. Ring instances therefore get one
+    /// deterministic text row carrying the instance name, while text instances
+    /// keep every field that version understood. The stable element id lets the
+    /// migration merge an old edit back onto the full instance.
+    var legacyReadableContent: MenuBarLineContent {
+        switch content {
+        case .lines(let lines):
+            return lines.legacyReadableProjection
+        case .ring:
+            let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let label = trimmedName.isEmpty ? "Ring" : String(trimmedName.prefix(64))
+            return MenuBarLineContent(
+                layoutMode: .singleLine,
+                top: MenuBarLine(elements: [
+                    MenuBarElement(id: id, content: .text(label))
+                ])
+            )
+        }
+    }
+
+    var legacyReadableInstance: MenuBarInstance {
+        MenuBarInstance(
+            id: id,
+            name: name,
+            isEnabled: isEnabled,
+            content: .lines(legacyReadableContent),
+            clickAction: clickAction,
+            hoverAction: hoverAction,
+            rightClick: rightClick,
+            presetID: presetID,
+            nameOverride: nameOverride
+        )
+    }
 }
 
 enum MenuBarLineSlot: String, Codable, Equatable, Sendable {
@@ -672,7 +745,7 @@ extension MenuBarInstance: Codable {
     private enum CodingKeys: String, CodingKey {
         case id, name, isEnabled, content
         // Schema v2 kept the line fields at this level. Decoding still accepts
-        // them when `content` is absent; encoding writes `content` only.
+        // them when `content` is absent; encoding writes both shapes.
         case layoutMode, top, bottom, leadingIcon, innerPadding, outerMargin, minimumWidth
         case clickAction, hoverAction, rightClick, presetID, nameOverride
     }
@@ -724,6 +797,16 @@ extension MenuBarInstance: Codable {
         try container.encode(id, forKey: .id)
         try container.encode(name, forKey: .name)
         try container.encode(isEnabled, forKey: .isEnabled)
+        // Keep the top-level text fields readable by `v1.12.0`. That version
+        // ignores `content`; the current version still prefers it on decode.
+        let legacy = legacyReadableContent
+        try container.encode(legacy.layoutMode, forKey: .layoutMode)
+        try container.encodeIfPresent(legacy.top, forKey: .top)
+        try container.encodeIfPresent(legacy.bottom, forKey: .bottom)
+        try container.encodeIfPresent(legacy.leadingIcon, forKey: .leadingIcon)
+        try container.encode(legacy.innerPadding, forKey: .innerPadding)
+        try container.encode(legacy.outerMargin, forKey: .outerMargin)
+        try container.encodeIfPresent(legacy.minimumWidth, forKey: .minimumWidth)
         try container.encode(content, forKey: .content)
         try container.encode(clickAction, forKey: .clickAction)
         try container.encode(hoverAction, forKey: .hoverAction)
@@ -750,6 +833,14 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
     }
 
     static let empty = MenuBarInstancesConfiguration()
+
+    /// A text-only view of this configuration in the shape `v1.12.0` can read.
+    var legacyProjection: MenuBarInstancesConfiguration {
+        MenuBarInstancesConfiguration(
+            schemaVersion: schemaVersion,
+            instances: instances.map(\.legacyReadableInstance)
+        )
+    }
 
     private enum CodingKeys: String, CodingKey { case schemaVersion, instances }
 

@@ -712,6 +712,8 @@ enum SettingsPreferenceCatalog {
         encoder.outputFormatting = [.sortedKeys]
         let decoder = JSONDecoder()
         func encode(_ config: MenuBarInstancesConfiguration) -> Value {
+            // Instances encode both the complete nested payload and the flat
+            // v1.12 text projection, so a new backup remains downgrade-readable.
             guard let data = try? encoder.encode(config), let text = String(data: data, encoding: .utf8) else {
                 return .string("")
             }
@@ -720,12 +722,11 @@ enum SettingsPreferenceCatalog {
         func decode(_ value: Value) -> MenuBarInstancesConfiguration? {
             guard case .string(let text) = value,
                   let data = text.data(using: .utf8),
-                  var config = try? decoder.decode(MenuBarInstancesConfiguration.self, from: data) else {
+                  let config = try? decoder.decode(MenuBarInstancesConfiguration.self, from: data) else {
                 return nil
             }
             guard config.instances.count <= 20 else { return nil }
-            config = config.validated().config
-            return config
+            return MenuBarInstancesPersistence.withoutLegacyStamp(config).validated().config
         }
         return Preference(
             key: "menuBarInstances",

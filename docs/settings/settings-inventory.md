@@ -372,7 +372,7 @@ These keys are still read for migration/data continuity but are **not** the auth
 
 | Setting | Storage key | Type | Semantic id | Transfer | Notes |
 |---|---|---|---|---|---|
-| `menuBarInstances` | `menuBarInstances.v1` | ordered list of instance objects | — (not in catalog) | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). Intentionally excluded from `SettingsSemanticCatalog`: it is a collection-shaped blob, not a single-value preference, and the development profile has no per-instance switch. |
+| `menuBarInstances` | `menuBarInstances.v1` + `menuBarInstances.v3` | ordered list of instance objects | — (not in catalog) | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. `v1` stays a `v1.12.0`-readable text projection; `v3` is the complete snapshot plus the previous and pending projections used to finish or merge an interrupted save. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). Intentionally excluded from `SettingsSemanticCatalog`: it is a collection-shaped blob, not a single-value preference, and the development profile has no per-instance switch. |
 
 Each line element may also carry per-element overrides inside the same blob
 (no separate key): `color`, `fontFamily`, `fontSize` (clamped to 8–18),
@@ -386,8 +386,35 @@ size / bold / monospaced overrides with an「自动」reset.
 A ring instance is one `MenuBarInstance` whose `content` is `.ring(IconLayerFields)`
 (schema v3); text instances keep `.lines`. It adds **no preference key and no
 `SettingsPreferenceCatalog` entry of its own**: the instance and its three-layer
-payload travel inside the existing `menuBarInstances` / `menuBarInstances.v1`
-blob described above.
+payload travel inside the existing `menuBarInstances` / `menuBarInstances.v3`
+blob described above. `menuBarInstances.v1` receives a readable text row for each
+ring, using the instance name (or `Ring` when unnamed).
+
+Every encoded instance carries both the nested `content` payload and the
+top-level text fields (`layoutMode`, `top`, `bottom`, `leadingIcon`, spacing and
+width) that `v1.12.0` reads. A downgrade therefore stays usable. On the next
+upgrade, the store compares the current `v1` projection with the last committed
+and pending projections: it completes an interrupted write, or merges legacy
+edits by stable instance and element UUIDs. The merge is field-by-field: only
+an old-visible field the old build actually changed relative to the committed
+projection overrides `v3`; unchanged old rows cannot revert a newer rename,
+style or layout edit. If both sides changed the same field, the old value wins.
+Instance and element order stays on the `v3` order unless the old build
+explicitly reordered shared rows, in which case the old order wins. Ring
+payloads and newer per-element size/bold/monospaced fields remain from `v3`.
+`v1.12.0` can drag an element between the top and bottom rows without changing
+its UUID, so element identity is resolved across the whole instance: the same
+UUID appears in exactly one final row, a pending cross-row move keeps its row
+when the old build only edited shared fields, and an explicit old cross-row
+move wins the layout conflict.
+If the current `v1` matches neither stored projection, only the last committed
+projection is treated as old-visible: a pending write may have been interrupted
+before the old key was written, so new-only instances and elements are
+preserved instead of being read as deletions. A non-empty `v1` instance array
+is trusted only when its raw structure is complete (unique ids, required
+instance fields and complete element rows); a malformed non-empty array is
+ignored in favor of the complete `v3` snapshot. A valid empty array still means
+the old build deleted all instances.
 
 **Semantic catalog: intentionally not included.** Menu-bar instances — text and
 ring alike — have no `SettingsSemanticCatalog` descriptor. The value is a
@@ -407,12 +434,13 @@ it would be rejected as `unknownFeature`. Open the page manually for acceptance.
 | `clickAction` / `hoverAction` / `rightClick` | Each instance | Stored with the instance; the ring interaction segment currently edits `clickAction` only (hover resolves through `clickAction`; `rightClick` is not wired at runtime). |
 
 Limits: at most 20 instances (shared with text instances), names are free-form,
-and a new ring starts from the current main-icon snapshot. A ring needs no
-migration: v2 data decodes as `.lines`, and a ring payload that fails to decode
-is dropped with a warning rather than crashing. `SettingsPreferenceCatalog`
-keeps its existing `menuBarInstances` entry, so export/import round-trips the
-ring payload with the rest of the blob; the main icon's flat settings are
-unchanged.
+and a new ring starts from the current main-icon snapshot. Only-legacy installs
+decode the older flat rows and the short-lived nested-only v3 rows; both migrate
+to the two-key shape. A ring payload that fails to decode is dropped with a
+warning rather than crashing. `SettingsPreferenceCatalog` keeps its existing
+`menuBarInstances` entry; its new-backup JSON also carries the flat v1.12 rows,
+so an old build can import text while a current build restores rings and newer
+fields. The main icon's flat settings are unchanged.
 
 ## Data collection cadence page (2026-11-29, dual cadence 2026-11-30)
 

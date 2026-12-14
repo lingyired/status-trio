@@ -122,7 +122,7 @@ final class MenuBarInstanceContentTests: XCTestCase {
 
     // MARK: - .lines round-trips in the v3 shape
 
-    func testLinesRoundTripsThroughV3() throws {
+    func testLinesRoundTripsThroughV3AndKeepTheLegacyTopLevelProjection() throws {
         let instance = MenuBarInstance(
             name: "CPU",
             layoutMode: .doubleLineLargeBottom,
@@ -136,15 +136,31 @@ final class MenuBarInstanceContentTests: XCTestCase {
         let config = MenuBarInstancesConfiguration(instances: [instance])
         let data = try JSONEncoder().encode(config)
 
-        // The v3 shape nests the old flat fields under `content.lines` and no
-        // longer writes them at the instance level.
+        // The v3 shape nests the complete fields under `content.lines` and also
+        // writes the text-only projection at the instance level for v1.12.0.
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let instances = try XCTUnwrap(object["instances"] as? [[String: Any]])
         let instanceObject = try XCTUnwrap(instances.first)
-        XCTAssertNil(instanceObject["layoutMode"])
-        XCTAssertNil(instanceObject["top"])
-        XCTAssertNil(instanceObject["bottom"])
-        XCTAssertNil(instanceObject["innerPadding"])
+        XCTAssertEqual(instanceObject["layoutMode"] as? String, "doubleLineLargeBottom")
+        let topObject = try XCTUnwrap(instanceObject["top"] as? [String: Any])
+        let topElements = try XCTUnwrap(topObject["elements"] as? [[String: Any]])
+        XCTAssertEqual(topElements.count, 1)
+        XCTAssertEqual(
+            topElements.first?["content"] as? [String: String],
+            ["type": "text", "text": "CPU "]
+        )
+        let bottomObject = try XCTUnwrap(instanceObject["bottom"] as? [String: Any])
+        let bottomElements = try XCTUnwrap(
+            bottomObject["elements"] as? [[String: Any]]
+        )
+        XCTAssertEqual(bottomElements.count, 1)
+        XCTAssertEqual(
+            bottomElements.first?["content"] as? [String: String],
+            ["type": "metric", "metric": "cpuUsage"]
+        )
+        XCTAssertEqual(instanceObject["innerPadding"] as? Int, 2)
+        XCTAssertEqual(instanceObject["outerMargin"] as? Int, 5)
+        XCTAssertEqual(instanceObject["minimumWidth"] as? Int, 100)
         let content = try XCTUnwrap(instanceObject["content"] as? [String: Any])
         XCTAssertEqual(content["type"] as? String, "lines")
         let lines = try XCTUnwrap(content["lines"] as? [String: Any])
@@ -158,6 +174,92 @@ final class MenuBarInstanceContentTests: XCTestCase {
 
         let decoded = try JSONDecoder().decode(MenuBarInstancesConfiguration.self, from: data)
         XCTAssertEqual(decoded, config)
+    }
+
+    func testLegacyProjectionStripsNewStyleFieldsAndProjectsRingText() throws {
+        let textInstanceID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+        let elementID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+        let ringInstanceID = UUID(uuidString: "99999999-8888-7777-6666-555555555555")!
+        let textInstance = MenuBarInstance(
+            id: textInstanceID,
+            name: "Text",
+            layoutMode: .singleLine,
+            top: MenuBarLine(
+                elements: [
+                    MenuBarElement(
+                        id: elementID,
+                        content: .text("CPU"),
+                        color: .fixed(ColorValue(red: 0.2, green: 0.4, blue: 0.6)),
+                        fontFamily: "Menlo",
+                        fontSize: 15,
+                        isBold: true,
+                        usesMonospacedDigits: false
+                    )
+                ],
+                leadingIcon: MenuBarIconSpec(source: .emoji("🔥"))
+            ),
+            innerPadding: 2,
+            outerMargin: 5,
+            minimumWidth: 88,
+            clickAction: .panel("hardware"),
+            hoverAction: .sameAsMainIcon,
+            rightClick: .quickAction("refresh"),
+            presetID: "cpu",
+            nameOverride: "Text"
+        )
+        var ringFields = IconLayerFields.classic
+        ringFields.outerRingContent = .hardwareMonitor
+        ringFields.hardwareRingConfiguration.primaryMetric = .gpuUsage
+        let ringInstance = MenuBarInstance(
+            id: ringInstanceID,
+            name: "Battery Ring",
+            content: .ring(ringFields),
+            clickAction: .panel("battery"),
+            hoverAction: .sameAsMainIcon,
+            rightClick: .sameAsMainIcon
+        )
+        let projection = MenuBarInstancesConfiguration(
+            instances: [textInstance, ringInstance]
+        ).legacyProjection
+
+        let projectedText = try XCTUnwrap(projection.instances.first)
+        XCTAssertEqual(projectedText.id, textInstanceID)
+        XCTAssertEqual(projectedText.clickAction, .panel("hardware"))
+        XCTAssertEqual(projectedText.hoverAction, .sameAsMainIcon)
+        XCTAssertEqual(projectedText.rightClick, .quickAction("refresh"))
+        XCTAssertEqual(projectedText.presetID, "cpu")
+        XCTAssertEqual(projectedText.nameOverride, "Text")
+        let projectedElement = try XCTUnwrap(
+            projectedText.content.lines?.top?.elements.first
+        )
+        XCTAssertEqual(projectedElement.id, elementID)
+        XCTAssertEqual(projectedElement.content, .text("CPU"))
+        XCTAssertEqual(
+            projectedElement.color,
+            .fixed(ColorValue(red: 0.2, green: 0.4, blue: 0.6))
+        )
+        XCTAssertEqual(projectedElement.fontFamily, "Menlo")
+        XCTAssertNil(projectedElement.fontSize)
+        XCTAssertNil(projectedElement.isBold)
+        XCTAssertNil(projectedElement.usesMonospacedDigits)
+
+        let projectedRing = try XCTUnwrap(projection.instances.last)
+        XCTAssertEqual(projectedRing.id, ringInstanceID)
+        XCTAssertFalse(projectedRing.content.isRing)
+        XCTAssertEqual(projectedRing.content.lines?.layoutMode, .singleLine)
+        XCTAssertEqual(
+            projectedRing.content.lines?.top?.elements,
+            [MenuBarElement(id: ringInstanceID, content: .text("Battery Ring"))]
+        )
+
+        let data = try JSONEncoder().encode(projection)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let instances = try XCTUnwrap(object["instances"] as? [[String: Any]])
+        let firstTop = try XCTUnwrap(instances[0]["top"] as? [String: Any])
+        let firstElements = try XCTUnwrap(firstTop["elements"] as? [[String: Any]])
+        XCTAssertNil(firstElements[0]["fontSize"])
+        XCTAssertNil(firstElements[0]["isBold"])
+        XCTAssertNil(firstElements[0]["usesMonospacedDigits"])
     }
 
     // MARK: - Ring payload

@@ -43,8 +43,9 @@ enum BottomIndicatorMetricPreview {
                 level: .normal, percent: 25, style: style, strokeScale: strokeScale,
                 colors: pressureColors)
         }
-        let color = IconColorRole.custom(
-            baseColor ?? HardwareRingColorConfiguration.recommendedBaseColor(for: hardwareMetric))
+        let base = baseColor
+            ?? HardwareRingColorConfiguration.recommendedBaseColor(for: hardwareMetric)
+        let color: IconColorRole = base.isPrimaryAdaptive ? .primary : .custom(base)
         switch style {
         case .dots:
             return .dots(DotsState(

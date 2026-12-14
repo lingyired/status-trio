@@ -22,6 +22,56 @@ private struct StatusBarAccessibilityKey: Equatable {
     let language: AppLanguage
 }
 
+/// Debounces the menu-bar repair that follows display and system wake.
+///
+/// Both wake notifications can arrive within a few hundred milliseconds, and a
+/// wait cancelled by the newer notification must not repair the item. A plain
+/// `try?` around the sleep swallowed `CancellationError` and repaired
+/// immediately, so a cancelled wait now returns without repairing and a
+/// completed wait rechecks cancellation and the display-sleep state.
+@MainActor
+final class StatusItemWakeRepairScheduler {
+    static let delay: Duration = .milliseconds(500)
+
+    private let sleeper: @Sendable (Duration) async throws -> Void
+    private let shouldRepair: @MainActor () -> Bool
+    private let repair: @MainActor () -> Void
+    private var task: Task<Void, Never>?
+
+    init(
+        sleeper: @escaping @Sendable (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        },
+        shouldRepair: @escaping @MainActor () -> Bool,
+        repair: @escaping @MainActor () -> Void
+    ) {
+        self.sleeper = sleeper
+        self.shouldRepair = shouldRepair
+        self.repair = repair
+    }
+
+    func schedule() {
+        task?.cancel()
+        task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            // A task cancelled before it starts must not begin the wait at all.
+            guard !Task.isCancelled else { return }
+            do {
+                try await sleeper(Self.delay)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, shouldRepair() else { return }
+            repair()
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+    }
+}
+
 @MainActor
 final class StatusBarController: NSObject {
     static let popoverToggleLockoutInterval: TimeInterval = 0.25
@@ -288,7 +338,18 @@ final class StatusBarController: NSObject {
     private static let asleepRenderInterval: TimeInterval = 60
     private var displayAsleepCancellable: AnyCancellable?
     private var systemWakeCancellable: AnyCancellable?
-    private var statusItemRepairTask: Task<Void, Never>?
+    private lazy var wakeRepairScheduler = StatusItemWakeRepairScheduler(
+        shouldRepair: { [weak self] in
+            guard let self else { return false }
+            return !self.isDisplayAsleep
+        },
+        repair: { [weak self] in
+            guard let self else { return }
+            self.repairStatusItemAfterWake()
+            self.renderCoalescer.cancel()
+            self.renderLatestScene()
+        }
+    )
     private var popoverDismissMonitor: Any?
     private var volumeScrollMonitor: Any?
     private var volumeScrollAdjustment = PopupVolumeScrollAdjustment()
@@ -728,8 +789,7 @@ final class StatusBarController: NSObject {
     /// display goes away, and reset transient hover/click state so the next
     /// click after wake is a clean first click.
     private func prepareForSystemSleep() {
-        statusItemRepairTask?.cancel()
-        statusItemRepairTask = nil
+        wakeRepairScheduler.cancel()
         if popover.isShown {
             closePopover()
         }
@@ -747,14 +807,7 @@ final class StatusBarController: NSObject {
     /// deciding whether the status item lost its window. A repair this early
     /// can toggle an item that is merely mid-install.
     private func scheduleStatusItemRepairAfterWake() {
-        statusItemRepairTask?.cancel()
-        statusItemRepairTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard let self, !self.isDisplayAsleep else { return }
-            self.repairStatusItemAfterWake()
-            self.renderCoalescer.cancel()
-            self.renderLatestScene()
-        }
+        wakeRepairScheduler.schedule()
     }
 
     /// macOS can leave a status item without its backing window after wake

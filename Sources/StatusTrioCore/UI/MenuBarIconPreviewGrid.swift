@@ -362,8 +362,9 @@ struct MenuBarIconPreviewGrid: View {
 /// SwiftUI host.
 enum HardwareRingSceneBuilder {
     static func outerRing(progress: Double, color: IconRGBA, splitGapProgress: Bool) -> OuterRingState {
-        OuterRingState(
-            segments: [RingSegmentState(progress: progress, color: .custom(color))],
+        let role: IconColorRole = color.isPrimaryAdaptive ? .primary : .custom(color)
+        return OuterRingState(
+            segments: [RingSegmentState(progress: progress, color: role)],
             gap: .value,
             layout: .standard,
             accessory: nil,

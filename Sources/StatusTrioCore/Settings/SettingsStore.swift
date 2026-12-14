@@ -56,12 +56,13 @@ final class SettingsStore: ObservableObject {
     }
 
     /// User-defined menu-bar instances (menu-bar only; never affects the Dock).
-    static let menuBarInstancesDefaultsKey = "menuBarInstances.v1"
+    /// `v1` stays a `v1.12.0`-readable text projection; `v3` owns the complete
+    /// configuration, including ring instances and newer style fields.
+    static let menuBarInstancesDefaultsKey = MenuBarInstancesPersistence.legacyDefaultsKey
+    static let menuBarInstancesV3DefaultsKey = MenuBarInstancesPersistence.fullDefaultsKey
     @Published var menuBarInstances: MenuBarInstancesConfiguration = .empty {
         didSet {
-            if let data = try? JSONEncoder().encode(menuBarInstances) {
-                defaults.set(data, forKey: Self.menuBarInstancesDefaultsKey)
-            }
+            MenuBarInstancesPersistence.save(menuBarInstances, to: defaults)
         }
     }
 
@@ -4379,12 +4380,7 @@ final class SettingsStore: ObservableObject {
             // both resolve to the battery fallback now that "no fallback" is gone.
             self.airPodsRingFallback = .battery
         }
-        if let data = defaults.data(forKey: Self.menuBarInstancesDefaultsKey),
-           let decoded = try? JSONDecoder().decode(MenuBarInstancesConfiguration.self, from: data) {
-            self.menuBarInstances = decoded.validated().config
-        } else {
-            self.menuBarInstances = .empty
-        }
+        self.menuBarInstances = MenuBarInstancesPersistence.load(from: defaults)
         if let data = defaults.data(forKey: Self.hardwareRingConfigurationDefaultsKey),
            let decoded = try? JSONDecoder().decode(HardwareRingConfiguration.self, from: data) {
             self.hardwareRingConfiguration = decoded.normalized().migratingLegacyTopIcon()

@@ -386,6 +386,7 @@ enum HardwareRingMapper {
         guard metric.usesStatusSnapshot, !configuration.color.monochrome else { return .primary }
         let base = metricColors[metric]
             ?? HardwareRingColorConfiguration.recommendedBaseColor(for: metric)
+        if base.isPrimaryAdaptive { return .primary }
         return .custom(base)
     }
 
