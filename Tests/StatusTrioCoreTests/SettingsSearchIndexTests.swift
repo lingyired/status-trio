@@ -100,6 +100,48 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertEqual(results("LAN IP", en).first?.entry?.title, .settingsNetworkShowLocalIP)
     }
 
+    func testDeveloperOnlyBatteryControlsAreNotInGlobalSearch() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        for key in [LocalizationKey.settingsBatterySimulateNoBattery, .settingsBatteryChargingEffectTest] {
+            XCTAssertFalse(SettingsSearchIndex.entries.contains { $0.title == key })
+            XCTAssertFalse(containsSetting(results(zh.string(key), zh), key))
+        }
+    }
+
+    func testSearchSessionReusesTitlesUntilLanguageChanges() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        let en = try makeLocalization(["en"])
+        let session = SettingsSearchIndex.Session()
+        var lookups = 0
+        func search(_ query: String, using localization: Localization) -> [SettingsSearchIndex.Result] {
+            session.search(
+                query,
+                language: localization.resolvedLanguage,
+                localize: { key in
+                    lookups += 1
+                    return localization.string(key)
+                },
+                pageTitle: { section in
+                    lookups += 1
+                    return section.title(localization)
+                }
+            )
+        }
+
+        XCTAssertTrue(search(" ", using: zh).isEmpty)
+        XCTAssertEqual(lookups, 0)
+        XCTAssertEqual(search("语言", using: zh), results("语言", zh))
+        let chineseLookups = lookups
+        XCTAssertGreaterThan(chineseLookups, 0)
+        XCTAssertEqual(search("CPU，温度", using: zh), results("CPU，温度", zh))
+        XCTAssertEqual(search("CPU，温度", using: zh), results("CPU，温度", zh))
+        XCTAssertEqual(lookups, chineseLookups, "queries and redraws reuse the same prepared titles")
+
+        XCTAssertEqual(search("CPU，温度", using: en), results("CPU，温度", en))
+        XCTAssertGreaterThan(lookups, chineseLookups)
+        XCTAssertEqual(search("Language", using: en).first?.entry?.title, .settingsLanguage)
+    }
+
     // MARK: - English localization
 
     func testMatchesInEnglishLocalization() throws {

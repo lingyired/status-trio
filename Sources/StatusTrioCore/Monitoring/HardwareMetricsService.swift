@@ -446,6 +446,7 @@ final class HardwareMetricsService: ObservableObject {
     /// be canceled; reopening must wait for it before starting another read.
     private var inFlight = false
     private var needReaderReset = true
+    private var displayWakeRecoveryAt: ContinuousClock.Instant?
     private var lastRead: [HardwareMetricID: Date] = [:]
     private var forcedIDs: Set<HardwareMetricID> = []
     /// Which detail page (if any) is open; drives the structured payloads and
@@ -580,6 +581,7 @@ final class HardwareMetricsService: ObservableObject {
     func sleep() {
         guard !isAsleep else { return }
         isAsleep = true
+        displayWakeRecoveryAt = nil
         generation &+= 1
         loopTask?.cancel()
         loopTask = nil
@@ -594,7 +596,30 @@ final class HardwareMetricsService: ObservableObject {
         sampler.releaseTemperatureFallback()
     }
 
-    func wake() {
+    enum WakeSource {
+        case system
+        case display
+    }
+
+    func wake(from source: WakeSource = .system, at instant: ContinuousClock.Instant = ContinuousClock().now) {
+        switch source {
+        case .display:
+            // Display-only activity must not reset a running network baseline.
+            // Recover here only if a system sleep parked the sampler.
+            guard isAsleep else { return }
+            displayWakeRecoveryAt = instant
+        case .system:
+            // The display can notify first. Consume that paired notification
+            // without resetting its new sample; a later wake still takes the
+            // primary path even when the OS missed its willSleep notification.
+            if let fallback = displayWakeRecoveryAt {
+                displayWakeRecoveryAt = nil
+                if !isAsleep, instant >= fallback, fallback.duration(to: instant) < .seconds(3) {
+                    return
+                }
+            }
+        }
+
         isAsleep = false
         generation &+= 1
         needReaderReset = true

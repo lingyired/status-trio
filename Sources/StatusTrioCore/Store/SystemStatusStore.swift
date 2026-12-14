@@ -583,6 +583,10 @@ final class SystemStatusStore: ObservableObject {
                 guard let self else { return }
                 self.isDisplayAsleep = false
                 self.isApplicationEnergyDisplayAsleep = false
+                // System wake remains the primary path; a display wake can
+                // also resume collectors left parked by a missed system wake.
+                self.hardwareMetrics.wake(from: .display)
+                self.topApps.wake()
                 // A display wake also proves that the system is awake, even
                 // when its separate system-wake notification was missed.
                 self.isApplicationEnergySystemAsleep = false

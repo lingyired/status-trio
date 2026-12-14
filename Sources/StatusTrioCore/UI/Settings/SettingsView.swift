@@ -38,6 +38,7 @@ struct SettingsView: View {
     /// Live text of the sidebar search field. While it is non-empty the sidebar
     /// shows matching settings instead of the normal folder navigation.
     @State private var searchText = ""
+    @State private var searchSession = SettingsSearchIndex.Session()
     /// Carries the sidebar search's deep-scroll target. The sidebar and the
     /// detail pages share it through the environment; each page scrolls only
     /// the anchors it owns.
@@ -282,8 +283,9 @@ struct SettingsView: View {
     }
 
     private var searchResults: [SettingsSearchIndex.Result] {
-        SettingsSearchIndex.search(
+        searchSession.search(
             searchText,
+            language: localization.resolvedLanguage,
             localize: { localization.string($0) },
             pageTitle: { $0.title(localization) }
         )
