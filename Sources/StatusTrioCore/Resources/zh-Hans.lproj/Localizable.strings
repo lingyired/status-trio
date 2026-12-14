@@ -1904,3 +1904,4 @@
 "quickActions.personal.permissionShort" = "需授权";
 "quickActions.personal.permissionTitle" = "需要辅助功能权限";
 "quickActions.personal.permissionOpen" = "打开系统设置";
+"quickActions.personal.keyboardCleaningHint" = "当前开启了键盘清洁，请在 Status Trio 面板中关闭";

@@ -1904,3 +1904,4 @@
 "quickActions.personal.permissionShort" = "Нужен доступ";
 "quickActions.personal.permissionTitle" = "Требуется доступ «Универсальный доступ»";
 "quickActions.personal.permissionOpen" = "Открыть настройки системы";
+"quickActions.personal.keyboardCleaningHint" = "Очистка клавиатуры включена. Отключите её в панели Status Trio.";

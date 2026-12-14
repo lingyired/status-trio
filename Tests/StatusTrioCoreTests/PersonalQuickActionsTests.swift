@@ -50,4 +50,24 @@ final class PersonalQuickActionsTests: XCTestCase {
         XCTAssertNil(presentation.unavailableReason)
         XCTAssertFalse(presentation.isOn)
     }
+
+    func testKeyboardHintSitsCenteredBelowTheMenuBar() {
+        let size = CGSize(width: 300, height: 30)
+        XCTAssertEqual(
+            CleaningKeyboardHint.frame(
+                for: size,
+                in: CGRect(x: 0, y: 0, width: 1440, height: 875)
+            ),
+            CGRect(x: 570, y: 833, width: 300, height: 30)
+        )
+        // A second display keeps its own origin: the notice centers on that
+        // screen's usable area, not the main one.
+        XCTAssertEqual(
+            CleaningKeyboardHint.frame(
+                for: size,
+                in: CGRect(x: -1920, y: 0, width: 1920, height: 1080)
+            ),
+            CGRect(x: -1110, y: 1038, width: 300, height: 30)
+        )
+    }
 }

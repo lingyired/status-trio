@@ -1904,3 +1904,4 @@
 "quickActions.personal.permissionShort" = "Zugriff nötig";
 "quickActions.personal.permissionTitle" = "Bedienungshilfen-Zugriff nötig";
 "quickActions.personal.permissionOpen" = "Systemeinstellungen öffnen";
+"quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. Schalte sie im Status Trio-Panel aus.";

@@ -1904,3 +1904,4 @@
 "quickActions.personal.permissionShort" = "要許可";
 "quickActions.personal.permissionTitle" = "アクセシビリティの許可が必要";
 "quickActions.personal.permissionOpen" = "システム設定を開く";
+"quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。Status Trio パネルでオフにしてください。";

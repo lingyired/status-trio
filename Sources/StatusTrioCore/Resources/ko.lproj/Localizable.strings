@@ -1904,3 +1904,4 @@
 "quickActions.personal.permissionShort" = "권한 필요";
 "quickActions.personal.permissionTitle" = "손쉬운 사용 권한 필요";
 "quickActions.personal.permissionOpen" = "시스템 설정 열기";
+"quickActions.personal.keyboardCleaningHint" = "키보드 청소가 켜져 있습니다. Status Trio 패널에서 끄세요.";

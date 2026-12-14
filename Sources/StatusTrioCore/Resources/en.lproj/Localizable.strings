@@ -1903,3 +1903,4 @@
 "quickActions.personal.permissionShort" = "Needs access";
 "quickActions.personal.permissionTitle" = "Accessibility access needed";
 "quickActions.personal.permissionOpen" = "Open System Settings";
+"quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Turn it off in the Status Trio panel.";

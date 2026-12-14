@@ -1904,3 +1904,4 @@
 "quickActions.personal.permissionShort" = "يلزم الإذن";
 "quickActions.personal.permissionTitle" = "يلزم إذن الوصول الشامل";
 "quickActions.personal.permissionOpen" = "فتح إعدادات النظام";
+"quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. أوقفه من لوحة Status Trio.";

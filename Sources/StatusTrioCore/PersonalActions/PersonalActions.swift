@@ -20,6 +20,7 @@ final class PersonalActions: NSObject, ObservableObject {
     @Published private(set) var accessibilityGranted = AccessibilityPermission.isGranted
     private let screen = CleaningScreen()
     private let keyboard = DesktopInput()
+    private let keyboardHint = CleaningKeyboardHint()
 
     override init() {
         super.init()
@@ -57,7 +58,9 @@ final class PersonalActions: NSObject, ObservableObject {
     private func stop(_ action: QuickActionID) {
         switch action {
         case .cleanScreen: screen.hide()
-        case .cleanKeyboard: keyboard.stop()
+        case .cleanKeyboard:
+            keyboard.stop()
+            keyboardHint.hide()
         default: return
         }
         active.remove(action)
@@ -89,6 +92,13 @@ final class PersonalActions: NSObject, ObservableObject {
             started = keyboard.start(events: [.keyDown, .keyUp, .flagsChanged], filtering: true,
                                      interrupted: interrupted) { [weak self] type, event in
                 guard let self, self.isOn(.cleanKeyboard) else { return false }
+                if type == .keyDown {
+                    // Every key is swallowed here, so say why on screen. Queued
+                    // off the tap so building the first notice never risks the
+                    // event-tap timeout.
+                    let hint = localization.string(.personalKeyboardCleaningHint)
+                    DispatchQueue.main.async { [weak self] in self?.keyboardHint.show(text: hint) }
+                }
                 if self.isOn(.cleanScreen), type == .keyDown, ScreenExitHotKey.isExitKey(event),
                    event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
                     // Close the overlay after the event tap returns the key as consumed.

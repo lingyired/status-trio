@@ -1904,3 +1904,4 @@
 "quickActions.personal.permissionShort" = "需授權";
 "quickActions.personal.permissionTitle" = "需要輔助使用權限";
 "quickActions.personal.permissionOpen" = "開啟系統設定";
+"quickActions.personal.keyboardCleaningHint" = "目前已開啟鍵盤清潔，請在 Status Trio 面板中關閉";

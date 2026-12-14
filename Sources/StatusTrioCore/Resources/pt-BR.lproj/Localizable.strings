@@ -1904,3 +1904,4 @@
 "quickActions.personal.permissionShort" = "Acesso necessário";
 "quickActions.personal.permissionTitle" = "Acesso de Acessibilidade necessário";
 "quickActions.personal.permissionOpen" = "Abrir Ajustes do Sistema";
+"quickActions.personal.keyboardCleaningHint" = "A limpeza do teclado está ativa. Desative-a no painel do Status Trio.";
