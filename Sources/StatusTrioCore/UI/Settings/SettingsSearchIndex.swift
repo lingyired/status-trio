@@ -50,8 +50,8 @@ enum SettingsSearchIndex {
         ) {
             self.section = section
             self.title = title
-            self.keywords = keywords.map(SettingsSearchIndex.normalized)
-            self.relatedKeywords = relatedKeywords.map(SettingsSearchIndex.normalized)
+            self.keywords = keywords.map { SettingsSearchIndex.normalized($0) }
+            self.relatedKeywords = relatedKeywords.map { SettingsSearchIndex.normalized($0) }
             self.reveal = reveal
             self.isGroup = isGroup
             self.prerequisite = prerequisite
@@ -112,7 +112,7 @@ enum SettingsSearchIndex {
         .general: ["general", "language", "launch", "update", "通用", "语言", "启动", "更新"],
     ]
 
-    private static let normalizedPageKeywords = pageKeywords.mapValues { $0.map(normalized) }
+    private static let normalizedPageKeywords = pageKeywords.mapValues { $0.map { normalized($0) } }
 
     /// Metric vocabulary shared by every metric selector (ring, middle icon,
     /// bottom indicator, monitor, menu-bar editor, …). With the all-tokens-match
@@ -165,11 +165,9 @@ enum SettingsSearchIndex {
         .init(.appIcon, .settingsNetworkWiFiIconForInternetSharing, reveal: "appIcon.segment.middle", prerequisite: .init(parent: .settingsMiddleIconSource, option: .settingsMiddleIconNetwork)),
         .init(.appIcon, .settingsNetworkWiFiIconForTemporaryConnection, reveal: "appIcon.segment.middle", prerequisite: .init(parent: .settingsMiddleIconSource, option: .settingsMiddleIconNetwork)),
         .init(.appIcon, .settingsBatteryChargingBoltHeartbeat, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsBatteryChargingEffectTest, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatteryDockChargingEffect, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatteryMenuBarChargingEffect, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatteryFullThreshold, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsBatterySimulateNoBattery, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatterySplitGapProgress, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingPrimaryMetric, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingSecondaryMetric, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.ring"),
@@ -486,8 +484,41 @@ enum SettingsSearchIndex {
         return nil
     }
 
-    /// Rank pages and rows together so an exact setting can outrank a related
-    /// page. Prefer a page on ties, and cap settings only after sorting.
+    private struct Candidate {
+        let result: Result
+        let title: String
+        let keywords: [String]
+        let relatedKeywords: [String]
+    }
+
+    /// Owned by one Settings window. Reuse folded titles while the language is
+    /// unchanged, and skip ranking when an unrelated view update redraws the
+    /// same query. No global cache or background work.
+    final class Session {
+        private var language: AppLanguage?
+        private var candidates: [Candidate] = []
+        private var lastQuery: String?
+        private var lastResults: [Result] = []
+
+        func search(
+            _ rawQuery: String,
+            language: AppLanguage,
+            localize: (LocalizationKey) -> String,
+            pageTitle: (SettingsView.Section) -> String
+        ) -> [Result] {
+            if self.language == language, lastQuery == rawQuery { return lastResults }
+            let query = normalized(rawQuery)
+            guard !query.isEmpty else { return [] }
+            if self.language != language {
+                candidates = prepare(localize: localize, pageTitle: pageTitle)
+                self.language = language
+            }
+            lastQuery = rawQuery
+            lastResults = rank(query, candidates: candidates)
+            return lastResults
+        }
+    }
+
     static func search(
         _ rawQuery: String,
         localize: (LocalizationKey) -> String,
@@ -495,26 +526,46 @@ enum SettingsSearchIndex {
     ) -> [Result] {
         let query = normalized(rawQuery)
         guard !query.isEmpty else { return [] }
-        let queryTokens = tokens(in: query)
-        typealias Hit = (result: Result, rank: MatchRank, title: String)
+        return rank(query, candidates: prepare(localize: localize, pageTitle: pageTitle))
+    }
 
-        let pages: [Hit] = pageSections.compactMap { section in
-            let title = normalized(pageTitle(section))
-            let keywords = normalizedPageKeywords[section] ?? []
-            guard let rank = matchRank(query: query, tokens: queryTokens, title: title, keywords: keywords)
-            else { return nil }
-            return (.page(section), rank, title)
+    private static func prepare(
+        localize: (LocalizationKey) -> String,
+        pageTitle: (SettingsView.Section) -> String
+    ) -> [Candidate] {
+        let pages = pageSections.map { section in
+            Candidate(
+                result: .page(section),
+                title: normalized(pageTitle(section)),
+                keywords: normalizedPageKeywords[section] ?? [],
+                relatedKeywords: []
+            )
         }
-        let settings: [Hit] = entries.compactMap { entry in
-            let title = normalized(localize(entry.title))
-            guard let rank = matchRank(
-                query: query, tokens: queryTokens, title: title,
+        let settings = entries.map { entry in
+            Candidate(
+                result: .setting(entry),
+                title: normalized(localize(entry.title)),
                 keywords: entry.keywords,
                 relatedKeywords: entry.relatedKeywords
-            ) else { return nil }
-            return (.setting(entry), rank, title)
+            )
         }
-        let ranked = (pages + settings).sorted { lhs, rhs in
+        return pages + settings
+    }
+
+    /// Rank pages and rows together so an exact setting can outrank a related
+    /// page. Prefer a page on ties, and cap settings only after sorting.
+    private static func rank(_ query: String, candidates: [Candidate]) -> [Result] {
+        let queryTokens = tokens(in: query)
+        typealias Hit = (result: Result, rank: MatchRank, title: String)
+        let hits: [Hit] = candidates.compactMap { candidate in
+            guard let rank = matchRank(
+                query: query, tokens: queryTokens, title: candidate.title,
+                keywords: candidate.keywords,
+                relatedKeywords: candidate.relatedKeywords
+            ) else { return nil }
+            return (candidate.result, rank, candidate.title)
+        }
+        let ranked = hits.sorted { lhs, rhs in
             if lhs.rank != rhs.rank { return lhs.rank.rawValue < rhs.rank.rawValue }
             if (lhs.result.entry == nil) != (rhs.result.entry == nil) { return lhs.result.entry == nil }
             if let left = lhs.result.entry, let right = rhs.result.entry, left.isGroup != right.isGroup {

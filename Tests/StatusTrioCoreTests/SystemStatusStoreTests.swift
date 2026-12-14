@@ -2449,6 +2449,36 @@ final class SystemStatusStoreTests: XCTestCase {
         sleeper.releaseAll()
     }
 
+    func testDisplayWakeResumesMenuBarNetworkWithoutSystemWakeOrPopover() async {
+        let hardware = HardwareMetricsService(automaticScheduling: false, reader: { ids, date in
+            guard ids.contains(.networkDownload) else { return HardwareMetricsSnapshot() }
+            return HardwareMetricsSnapshot(samples: [
+                .networkDownload: .init(value: 1_000, unit: .bytesPerSecond, sampledAt: date,
+                                        source: .network, availability: .measured)
+            ])
+        })
+        let notifications = NotificationCenter()
+        let store = SystemStatusStore(
+            batteryMonitor: FakeBatteryMonitor(),
+            wifiMonitor: FakeWiFiMonitor(),
+            volumeMonitor: FakeVolumeMonitor(),
+            wakeNotificationCenter: notifications,
+            hardwareMetrics: hardware
+        )
+        store.start()
+        defer { store.stop() }
+
+        notifications.post(name: NSWorkspace.willSleepNotification, object: nil)
+        await waitUntil { hardware.isAsleep }
+        hardware.begin(.menuBarCenter, metrics: [.networkDownload])
+        XCTAssertNil(hardware.observable.snapshot.networkDownload.value)
+
+        notifications.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        await waitUntil { hardware.observable.snapshot.networkDownload.value == 1_000 }
+        XCTAssertFalse(hardware.isAsleep)
+        XCTAssertFalse(store.isPopoverVisible)
+    }
+
     func testFallbackTickSkipsWhileTheDisplayIsAsleepAndRefreshesOnDisplayWake() async {
         let battery = FakeBatteryMonitor()
         let wifi = FakeWiFiMonitor()
