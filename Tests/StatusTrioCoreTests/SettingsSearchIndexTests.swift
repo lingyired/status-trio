@@ -133,6 +133,69 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertTrue(results("zzzzqqqq", zh).isEmpty)
     }
 
+    // MARK: - Multi-token queries
+
+    func testMultiTokenQueryMatchesPageAcrossKeywords() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        // "cpu" and "温度" live on different keyword entries of the monitor
+        // page; the combined query must still find it.
+        XCTAssertTrue(results("cpu 温度", zh).contains(.page(.monitor)))
+        // Input without a space is split at the Latin/CJK boundary too.
+        XCTAssertTrue(results("cpu温度", zh).contains(.page(.monitor)))
+    }
+
+    func testMultiTokenQueryRequiresEveryToken() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        // "cpu" matches the monitor page, but "蓝牙" does not, so the combined
+        // query must not surface that page.
+        XCTAssertFalse(results("cpu 蓝牙", zh).contains(.page(.monitor)))
+    }
+
+    func testMultiTokenQueryFindsMetricColourRow() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        let matches = results("cpu 温度", zh)
+        XCTAssertTrue(
+            matches.contains {
+                $0.section == .colors && $0.entry?.title == .hardwareMonitorTemperature
+            },
+            "搜索“cpu 温度”应命中颜色页的 CPU 温度颜色行"
+        )
+        XCTAssertTrue(
+            matches.contains {
+                $0.section == .monitor && $0.entry?.title == .hardwareMonitorTemperature
+            },
+            "也应命中监控页的 CPU 温度颜色行"
+        )
+        XCTAssertTrue(
+            results("cpu 温度 颜色", zh).contains {
+                $0.section == .colors && $0.entry?.title == .hardwareMonitorTemperature
+            }
+        )
+    }
+
+    func testMetricQueryFindsEveryMetricSelector() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        let matches = results("cpu 温度", zh)
+        let selectors: [LocalizationKey] = [
+            .settingsHardwareRingPrimaryMetric,
+            .settingsHardwareRingSecondaryMetric,
+            .settingsHardwareRingTopMetric,
+            .settingsMiddleIconMetric,
+            .settingsBottomIndicatorMetric,
+            .hardwareMonitorSettingsMetrics,
+            .menuBarEditorMetrics,
+        ]
+        for key in selectors {
+            XCTAssertTrue(containsSetting(matches, key), "“cpu 温度”应命中指标选择项 \(key.rawValue)")
+        }
+
+        let en = try makeLocalization(["en"])
+        XCTAssertTrue(
+            containsSetting(results("cpu temp", en), .settingsHardwareRingPrimaryMetric),
+            "英文 “cpu temp” 也应命中指标选择项"
+        )
+    }
+
     // MARK: - Helpers
 
     private func containsSetting(

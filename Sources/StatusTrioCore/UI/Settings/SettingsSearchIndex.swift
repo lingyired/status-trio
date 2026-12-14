@@ -108,16 +108,42 @@ enum SettingsSearchIndex {
         .general: ["general", "language", "launch", "update", "通用", "语言", "启动", "更新"],
     ]
 
-    /// Every searchable setting, grouped by the page that hosts it. Kept next to
-    /// the page routing here so a new row is easy to add without touching the
-    /// view.
-    static let entries: [Entry] = [
+    /// Metric vocabulary shared by every metric selector (ring, middle icon,
+    /// bottom indicator, monitor, menu-bar editor, …). With the all-tokens-match
+    /// rule this makes "cpu 温度" / "cpu temp" surface every place that lets you
+    /// choose that metric, not just the page that owns it.
+    static let metricVocabulary: [String] = [
+        "cpu", "gpu", "memory", "ram", "内存", "压力",
+        "temperature", "temp", "温度", "fan", "风扇",
+        "download", "upload", "下载", "上传", "network", "网络",
+        "volume", "audio", "音量", "声音", "wifi", "wi-fi", "信号", "signal",
+        "battery", "电池", "电量", "disk", "ssd", "磁盘", "容量",
+        "frequency", "频率", "usage", "使用率", "占用", "power", "功耗",
+        "read", "write", "读写",
+    ]
+
+    /// Extra terms for the menu-bar line-chip metric palette, which also offers
+    /// system power, disk read/write, memory used/free and Wi-Fi status — not
+    /// only the hardware-monitor metrics.
+    static let menuBarMetricVocabulary: [String] = metricVocabulary + [
+        "系统", "功耗", "功率", "输入", "输出", "读取", "写入", "已用", "可用",
+        "空闲", "free", "used", "total", "status", "状态", "连接", "断开",
+        "connected", "disconnected", "system", "input", "output",
+    ]
+
+    /// The hand-curated searchable settings, grouped by the page that hosts
+    /// them. Kept next to the page routing here so a new row is easy to add
+    /// without touching the view. Hardware-metric colour rows are generated
+    /// separately (see `colorMetricEntries`) so every metric colour is
+    /// searchable on both the monitor and colours pages.
+    private static let baseEntries: [Entry] = [
         .init(.appIcon, .settingsIconSize, reveal: "appIcon.segment.appearance"),
         .init(.appIcon, .settingsMiddleIconSize, reveal: "appIcon.segment.middle"),
         .init(.appIcon, .settingsRingShape, reveal: "appIcon.segment.appearance"),
         .init(.appIcon, .settingsRingStrokeStyle, reveal: "appIcon.segment.appearance"),
         .init(.appIcon, .settingsTopMarkerScale, reveal: "appIcon.segment.appearance"),
-        .init(.appIcon, .settingsBottomIndicatorMetric, reveal: "appIcon.segment.bottom", prerequisite: .init(parent: .settingsBottomIndicatorSource, option: .settingsBottomIndicatorSourceMetric)),
+        .init(.appIcon, .settingsBottomIndicatorMetric, keywords: metricVocabulary, reveal: "appIcon.segment.bottom", prerequisite: .init(parent: .settingsBottomIndicatorSource, option: .settingsBottomIndicatorSourceMetric)),
+        .init(.appIcon, .settingsMiddleIconMetric, keywords: metricVocabulary, reveal: "appIcon.segment.middle"),
         .init(.appIcon, .settingsAudioIndicatorStyle, reveal: "appIcon.segment.bottom", prerequisite: .init(parent: .settingsBottomIndicatorSource, option: .settingsBottomIndicatorSourceVolume)),
         .init(.appIcon, .settingsBluetoothVolumeColor, reveal: "appIcon.segment.bottom", prerequisite: .init(parent: .settingsBottomIndicatorSource, option: .settingsBottomIndicatorSourceVolume)),
         .init(.appIcon, .settingsBluetoothIconChoice, reveal: "appIcon.segment.middle", prerequisite: .init(parent: .settingsMiddleIconSource, option: .settingsMiddleIconBluetooth)),
@@ -137,10 +163,11 @@ enum SettingsSearchIndex {
         .init(.appIcon, .settingsBatteryFullThreshold, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatterySimulateNoBattery, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatterySplitGapProgress, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsHardwareRingPrimaryMetric, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsHardwareRingSecondaryMetric, reveal: "appIcon.segment.ring"),
+        .init(.appIcon, .settingsHardwareRingPrimaryMetric, keywords: metricVocabulary, reveal: "appIcon.segment.ring"),
+        .init(.appIcon, .settingsHardwareRingSecondaryMetric, keywords: metricVocabulary, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingTopContent, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsHardwareRingTopMetric, reveal: "appIcon.segment.ring"),
+        .init(.appIcon, .settingsHardwareRingTopMetric, keywords: metricVocabulary, reveal: "appIcon.segment.ring"),
+        .init(.appIcon, .settingsHardwareRingGroupAdvanced, keywords: metricVocabulary, reveal: "appIcon.segment.ring", isGroup: true),
         .init(.appIcon, .settingsHardwareRingThresholdColors, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingMonochrome, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingLayout, reveal: "appIcon.segment.ring"),
@@ -234,6 +261,8 @@ enum SettingsSearchIndex {
         .init(.monitor, .hardwareMonitorRingCenterCPU, reveal: "monitor.group.rings"),
         .init(.monitor, .hardwareMonitorRingCenterGPU, reveal: "monitor.group.rings"),
         .init(.monitor, .hardwareMonitorRingValueSSD, reveal: "monitor.group.rings"),
+        .init(.monitor, .hardwareMonitorSettingsMetrics, keywords: metricVocabulary, reveal: "monitor.group.rings", isGroup: true),
+        .init(.monitor, .settingsHardwareRingGroupAdvanced, keywords: metricVocabulary, reveal: "monitor.group.rings", isGroup: true),
         .init(.monitor, .hardwareMonitorExternalDiskGroup, reveal: "monitor.group.externalDisk", isGroup: true),
         .init(.monitor, .settingsTabPanel, reveal: "monitor.group.panel", isGroup: true),
         .init(.monitor, .hardwareMonitorSettingsColorTitle, reveal: "monitor.group.color", isGroup: true),
@@ -283,7 +312,78 @@ enum SettingsSearchIndex {
         .init(.general, .settingsQuickActionsTitle, reveal: "general.group.quickActions", isGroup: true),
         .init(.general, .settingsUpdatesTitle, reveal: "general.group.updates", isGroup: true),
         .init(.general, .settingsAnalyticsTitle, reveal: "general.group.analytics", isGroup: true),
+        .init(.menuBarInstances, .menuBarEditorMetrics, keywords: menuBarMetricVocabulary, reveal: "menuBarInstances.group.metrics", isGroup: true),
     ]
+
+    /// Final searchable set: the curated rows plus generated hardware-metric
+    /// colour rows, de-duplicated by id so a row that already exists (for
+    /// example 内存占用 on the monitor page) is not listed twice.
+    static let entries: [Entry] = {
+        var result = baseEntries
+        var seen = Set(result.map(\.id))
+        for entry in colorMetricEntries where !seen.contains(entry.id) {
+            result.append(entry)
+            seen.insert(entry.id)
+        }
+        return result
+    }()
+
+    /// One colour-well row per editable hardware metric, on both the System
+    /// Monitor page and the unified Colors page. Both use the same
+    /// `HardwareMonitorColorGroup` view, so the result scrolls to that group.
+    private static let colorMetricEntries: [Entry] = {
+        let metrics: [HardwareMonitorMetric] =
+            [.cpuUsage, .cpuTemperature, .gpuUsage, .gpuTemperature]
+            + HardwareMonitorMetric.colorEditableArcMetrics
+        let anchors: [(SettingsView.Section, String)] = [
+            (.monitor, "monitor.group.color"),
+            (.colors, "colors.group.monitor"),
+        ]
+        var result: [Entry] = []
+        for (section, reveal) in anchors {
+            for metric in metrics {
+                result.append(
+                    Entry(
+                        section,
+                        metric.titleKey,
+                        keywords: colorRowKeywords(for: metric),
+                        reveal: reveal
+                    )
+                )
+            }
+            result.append(
+                Entry(
+                    section,
+                    .hardwareMonitorSettingsItemDiskCapacity,
+                    keywords: ["disk", "ssd", "磁盘", "容量", "color", "颜色"],
+                    reveal: reveal
+                )
+            )
+        }
+        return result
+    }()
+
+    /// Language-neutral keywords for one hardware-metric colour row. The
+    /// localized title already carries the metric name, so these add English
+    /// terms, synonyms and the "color" word people type.
+    private static func colorRowKeywords(for metric: HardwareMonitorMetric) -> [String] {
+        let base: [String]
+        switch metric {
+        case .cpuUsage: base = ["cpu", "usage", "占用", "使用率"]
+        case .cpuTemperature: base = ["cpu", "temperature", "temp", "温度"]
+        case .gpuUsage: base = ["gpu", "usage", "占用", "使用率"]
+        case .gpuTemperature: base = ["gpu", "temperature", "temp", "温度"]
+        case .memoryUsage: base = ["memory", "ram", "内存", "占用"]
+        case .batteryTemperature: base = ["battery", "电池", "temperature", "温度"]
+        case .fan: base = ["fan", "风扇", "温度"]
+        case .downloadSpeed: base = ["download", "network", "下载", "网络"]
+        case .uploadSpeed: base = ["upload", "network", "上传", "网络"]
+        case .volume: base = ["volume", "audio", "音量", "声音"]
+        case .wifiSignal: base = ["wifi", "signal", "信号", "网络"]
+        default: base = []
+        }
+        return base + ["color", "colors", "颜色", "配色"]
+    }
 
     // MARK: - Query
 
@@ -297,6 +397,48 @@ enum SettingsSearchIndex {
             )
     }
 
+    /// Splits a normalized query into whitespace-separated tokens. A multi-word
+    /// query matches when every token matches, so "cpu 温度" finds the hardware
+    /// monitor page instead of requiring the literal phrase "cpu 温度".
+    static func tokens(in query: String) -> [String] {
+        query.split(whereSeparator: { $0.isWhitespace })
+            .flatMap { splittingCJKRuns(from: String($0)) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+    }
+
+    /// Further splits one whitespace token at CJK/non-CJK boundaries so
+    /// "cpu温度" also yields "cpu" and "温度". Punctuation stays in its run, so
+    /// "Wi-Fi" is not broken apart.
+    private static func splittingCJKRuns(from value: String) -> [String] {
+        var parts: [String] = []
+        var current = ""
+        var currentIsCJK: Bool?
+        for character in value {
+            let isCJK = character.unicodeScalars.allSatisfy { Self.isCJK($0) }
+            if let prior = currentIsCJK, prior != isCJK {
+                parts.append(current)
+                current = ""
+            }
+            current.append(character)
+            currentIsCJK = isCJK
+        }
+        if !current.isEmpty { parts.append(current) }
+        return parts
+    }
+
+    /// True when every token is a substring of at least one haystack. Lets a
+    /// single query match across the title and several keywords at once.
+    private static func allTokensMatch(_ tokens: [String], in haystacks: [String]) -> Bool {
+        guard !tokens.isEmpty else { return false }
+        return tokens.allSatisfy { token in
+            haystacks.contains { $0.contains(token) }
+        }
+    }
+
     /// Returns matching pages first, then matching settings, each ordered so a
     /// prefix match outranks a mid-string match. An empty or whitespace-only
     /// query returns no results (the sidebar shows its normal folders instead).
@@ -307,15 +449,18 @@ enum SettingsSearchIndex {
     ) -> [Result] {
         let query = normalized(rawQuery)
         guard !query.isEmpty else { return [] }
+        let queryTokens = tokens(in: query)
 
         let pageHits: [(result: Result, rank: Int, index: Int)] = pageSections.enumerated().compactMap {
             index, section in
             let title = normalized(pageTitle(section))
+            let keywords = (pageKeywords[section] ?? []).map { normalized($0) }
             if title.contains(query) {
                 return (.page(section), title.hasPrefix(query) ? 0 : 1, index)
             }
-            let keywordHit = (pageKeywords[section] ?? []).contains { normalized($0).contains(query) }
-            return keywordHit ? (.page(section), 2, index) : nil
+            return allTokensMatch(queryTokens, in: [title] + keywords)
+                ? (.page(section), 2, index)
+                : nil
         }
         let pages = pageHits
             .sorted { lhs, rhs in
@@ -326,11 +471,13 @@ enum SettingsSearchIndex {
 
         let settingHits: [(result: Result, rank: Int, title: String)] = entries.compactMap { entry in
             let title = normalized(localize(entry.title))
+            let keywords = entry.keywords.map { normalized($0) }
             if title.contains(query) {
                 return (.setting(entry), title.hasPrefix(query) ? 0 : 1, title)
             }
-            let keywordHit = entry.keywords.contains { normalized($0).contains(query) }
-            return keywordHit ? (.setting(entry), 2, title) : nil
+            return allTokensMatch(queryTokens, in: [title] + keywords)
+                ? (.setting(entry), 2, title)
+                : nil
         }
         let settings = settingHits
             .sorted { lhs, rhs in
