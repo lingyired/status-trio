@@ -304,20 +304,30 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         )
     }
 
+    /// Clamps a proposed live-resize frame width to the drag floor. The window
+    /// may be dragged below the open minimum (1000 pt) but never below 900 pt.
+    static func frameSizeClampedToDragMinimum(_ size: NSSize) -> NSSize {
+        NSSize(width: max(size.width, SettingsView.dragMinimumWidth), height: size.height)
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        Self.frameSizeClampedToDragMinimum(frameSize)
+    }
+
     private func makeWindow() -> NSWindow {
         let contentSize = SettingsView.defaultContentSize(for: NSScreen.main?.visibleFrame)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: contentSize),
             // `.resizable` gives the green title-bar button its zoom/full-screen
-            // behaviour and lets the user drag the edges. The minimum content
-            // size keeps the fixed sidebar and detail controls from colliding
-            // (#304).
+            // behaviour and lets the user drag the edges. The content minimum is
+            // the live-drag floor (900); opening the window still raises it to
+            // `SettingsView.minimumWidth` (1000).
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.contentMinSize = NSSize(
-            width: SettingsView.minimumWidth,
+            width: SettingsView.dragMinimumWidth,
             height: SettingsView.minimumHeight
         )
         // Standard macOS full-screen support for a resizable, titled window.
