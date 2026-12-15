@@ -608,6 +608,13 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
 
     var isBuiltInPreset: Bool { presetID != nil }
 
+    /// True when the click action opens a detail page rather than the summary.
+    /// `detailPresentation` only means something for these routes.
+    var opensDetailRoute: Bool {
+        if case let .panel(raw) = clickAction { return raw != "summary" }
+        return false
+    }
+
     init(
         id: UUID = UUID(),
         name: String = "",
@@ -919,6 +926,9 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
                 instance.content = .ring(fields.validated())
             }
             if !instance.hasVisibleContent { instance.isEnabled = false }
+            // The presentation is a detail-page property; a summary or an
+            // external-app click must not carry a stale "with summary" value.
+            if !instance.opensDetailRoute { instance.detailPresentation = .detailOnly }
             kept.append(instance)
         }
         if kept.count > limit {

@@ -644,6 +644,64 @@ final class MenuBarInstancesStoreTests: XCTestCase {
         XCTAssertEqual(mergedLines.innerPadding, 6)
     }
 
+    func testLegacyEditKeepsPendingDetailPresentation() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let instance = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Original",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        store.updateMenuBarInstance(instance)
+        let savedState = try storedState(in: defaults)
+
+        var pending = instance
+        pending.clickAction = .panel("battery")
+        pending.detailPresentation = .withSummary
+        try writeInterruptedState(
+            configuration: MenuBarInstancesConfiguration(instances: [pending]),
+            previous: savedState.previousLegacyProjection,
+            to: defaults
+        )
+
+        var legacy = instance
+        legacy.name = "Legacy rename"
+        try writeFlatLegacy([legacy], to: defaults)
+
+        let reloaded = SettingsStore(defaults: defaults)
+        let merged = try XCTUnwrap(reloaded.menuBarInstances.instances.first)
+        XCTAssertEqual(merged.name, "Legacy rename")
+        XCTAssertEqual(merged.detailPresentation, .withSummary)
+    }
+
+    func testValidatedResetsPresentationWhenClickActionIsNotDetail() {
+        var instance = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Summary",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        instance.clickAction = .panel("summary")
+        instance.detailPresentation = .withSummary
+
+        let validated = MenuBarInstancesConfiguration(instances: [instance])
+            .validated().config
+        XCTAssertEqual(validated.instances.first?.detailPresentation, .detailOnly)
+    }
+
+    func testValidatedKeepsPresentationForDetailRoute() {
+        var instance = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "Battery",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        instance.clickAction = .panel("battery")
+        instance.detailPresentation = .withSummary
+
+        let validated = MenuBarInstancesConfiguration(instances: [instance])
+            .validated().config
+        XCTAssertEqual(validated.instances.first?.detailPresentation, .withSummary)
+    }
+
     func testLegacyCrossRowMoveKeepsPendingElementStyles() throws {
         let defaults = scratchDefaults()
         let store = SettingsStore(defaults: defaults)

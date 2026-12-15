@@ -355,6 +355,10 @@ enum MenuBarInstancesPersistence {
             legacy.nameOverride,
             baselineKnown: baseline != nil
         )
+        // detailPresentation is a newer-only field: the old build never writes
+        // it, so there is nothing to merge and the pending full value always
+        // wins. Do not route it through mergedValue, which would let the old
+        // projection's default overwrite a pending choice.
 
         guard case .lines(let fullLines) = full.content else {
             // A ring can only contribute its name, state, order and actions to
