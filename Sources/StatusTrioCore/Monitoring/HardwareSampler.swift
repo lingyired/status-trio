@@ -418,10 +418,13 @@ final class HardwareSampler: @unchecked Sendable {
                     value: value, unit: .percent, sampledAt: cpu?.sampledAt ?? date, source: .mach,
                     availability: value != nil ? .measured : (isFirstCPURead ? .collecting : .temporarilyUnavailable))
             case .cpuFrequency:
+                // One chip-wide number: the core-count-weighted average when the
+                // reader could compute it, otherwise the old P-first fallback.
                 let value = cpuFrequency.flatMap { reading in
-                    [reading.performanceGHz, reading.efficiencyGHz, reading.superGHz]
-                        .compactMap { $0 }
-                        .first
+                    reading.overallGHz
+                        ?? [reading.performanceGHz, reading.efficiencyGHz, reading.superGHz]
+                            .compactMap { $0 }
+                            .first
                 }
                 snapshot.samples[id] = HardwareMetricSample(
                     value: value, unit: .none, sampledAt: cpuFrequency?.sampledAt ?? date,

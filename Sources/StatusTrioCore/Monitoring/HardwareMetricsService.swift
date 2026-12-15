@@ -856,6 +856,14 @@ final class HardwareMetricsService: ObservableObject {
             }
             for (id, sample) in snapshot.samples where self.isRequested(id) {
                 if !memoryIsCurrent, Self.memoryUsageMetricIDs.contains(id) { continue }
+                if id == .cpuFrequency, sample.value == nil,
+                   let existing = merged.samples[id], existing.value != nil,
+                   date.timeIntervalSince(existing.sampledAt) <= HardwareMetricSample.cacheLifetime {
+                    // A frequency read that produced no value (baseline after a
+                    // reset, or a transient IOReport miss) must not blank the
+                    // last estimate; keep it until the cache lifetime ends.
+                    continue
+                }
                 if sample.availability == .collecting, sample.value == nil,
                    let existing = merged.samples[id],
                    existing.availability == .measured
@@ -886,6 +894,9 @@ final class HardwareMetricsService: ObservableObject {
                         detail.frequency = frequency
                         merged.cpuDetail = detail
                     }
+                } else if let existing = merged.cpuFrequency,
+                          date.timeIntervalSince(existing.sampledAt) <= HardwareMetricSample.cacheLifetime {
+                    // Keep the last estimate instead of flashing "--".
                 } else {
                     merged.cpuFrequency = nil
                     if var detail = merged.cpuDetail {

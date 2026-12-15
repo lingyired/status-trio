@@ -1,4 +1,5 @@
 import CoreFoundation
+import Darwin
 import Foundation
 import IOKit
 
@@ -44,10 +45,21 @@ struct CPUFrequencyReading: Equatable, Sendable {
     var efficiencyGHz: Double?
     var performanceGHz: Double?
     var superGHz: Double?
+    /// Core-count-weighted average across every readable cluster, i.e. the one
+    /// number the menu bar shows. Detail views keep the per-cluster fields.
+    var overallGHz: Double? = nil
     var sampledAt: Date
 
     /// IOReport residency is always an estimate, recorded so the UI can label it.
     var isEstimated: Bool { true }
+}
+
+/// Physical core counts per cluster type, used to weight the per-cluster
+/// averages into one chip-wide estimate (the same shape Stats reports).
+struct CPUClusterCoreCounts: Equatable, Sendable {
+    var efficiency: Double = 0
+    var performance: Double = 0
+    var superCluster: Double = 0
 }
 
 /// Owns the IOReport subscription for CPU complex performance states. Lives on
@@ -267,10 +279,75 @@ final class CPUFrequencyReader: @unchecked Sendable {
         let superFrequency = Self.averageFrequency(for: grouped[.superCluster] ?? [],
                                                    tables: frequencyTables,
                                                    preferHighestPeak: true)
-        return CPUFrequencyReading(efficiencyGHz: efficiency,
-                                   performanceGHz: performance,
-                                   superGHz: superFrequency,
-                                   sampledAt: date)
+        return CPUFrequencyReading(
+            efficiencyGHz: efficiency,
+            performanceGHz: performance,
+            superGHz: superFrequency,
+            overallGHz: Self.overallFrequency(efficiency: efficiency,
+                                             performance: performance,
+                                             superCluster: superFrequency,
+                                             coreCounts: Self.hardwareCoreCounts),
+            sampledAt: date)
+    }
+
+    /// Core-count-weighted mean of the cluster averages. E and P cores do not
+    /// share a clock domain, so a plain P-first pick overstates the chip: on a
+    /// 12P+4E M3 Max it reports the P clock (~4 GHz) while the whole chip sits
+    /// around 3.5 GHz. Counts come from `hw.perflevel*`, which macOS exposes per
+    /// core type; when no count is known the old P-first fallback is kept.
+    static func overallFrequency(efficiency: Double?, performance: Double?,
+                                 superCluster: Double?,
+                                 coreCounts: CPUClusterCoreCounts) -> Double? {
+        let entries: [(value: Double?, count: Double)] = [
+            (efficiency, coreCounts.efficiency),
+            (performance, coreCounts.performance),
+            (superCluster, coreCounts.superCluster)
+        ]
+        var weighted = 0.0
+        var total = 0.0
+        for entry in entries {
+            guard let value = entry.value, value.isFinite, value > 0, entry.count > 0 else {
+                continue
+            }
+            weighted += value * entry.count
+            total += entry.count
+        }
+        if total > 0 { return weighted / total }
+        return performance ?? efficiency ?? superCluster
+    }
+
+    /// Resolved once: core topology does not change while the app runs.
+    private static let hardwareCoreCounts: CPUClusterCoreCounts = {
+        var counts = CPUClusterCoreCounts()
+        for index in 0..<8 {
+            guard let name = sysctlString("hw.perflevel\(index).name"),
+                  let cores = sysctlInt("hw.perflevel\(index).physicalcpu"),
+                  cores > 0 else { break }
+            let count = Double(cores)
+            if name.localizedCaseInsensitiveContains("Efficiency") {
+                counts.efficiency += count
+            } else if name.localizedCaseInsensitiveContains("Super") {
+                counts.superCluster += count
+            } else if name.localizedCaseInsensitiveContains("Performance") {
+                counts.performance += count
+            }
+        }
+        return counts
+    }()
+
+    private static func sysctlString(_ name: String) -> String? {
+        var size = 0
+        guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    private static func sysctlInt(_ name: String) -> Int? {
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctlbyname(name, &value, &size, nil, 0) == 0 else { return nil }
+        return Int(value)
     }
 
     private static func resolvedTable(for clusters: [ClusterChannel],

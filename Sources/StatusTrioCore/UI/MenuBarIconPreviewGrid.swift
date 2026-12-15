@@ -326,7 +326,8 @@ struct HardwareRingStrip: View {
     /// Compact estimated CPU clock for the ring center, e.g. "3.2G".
     private func frequencyText() -> String {
         guard let frequency = hardware.snapshot.cpuFrequency else { return "--" }
-        let value = frequency.performanceGHz ?? frequency.efficiencyGHz ?? frequency.superGHz
+        let value = frequency.overallGHz
+            ?? frequency.performanceGHz ?? frequency.efficiencyGHz ?? frequency.superGHz
         guard let value, value.isFinite, value > 0 else { return "--" }
         return String(format: "%.1fG", value)
     }

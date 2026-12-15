@@ -30,6 +30,23 @@ final class HardwareRingMapperTests: XCTestCase {
         return snapshot
     }
 
+    func testCachedCPUFrequencyStaysVisibleAfterFreshnessExpires() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let cached = sample(3.2, unit: .none, availability: .stale,
+                            sampledAt: now.addingTimeInterval(-20))
+        XCTAssertEqual(HardwareRingMapper.displayValue(for: .cpuFrequency, sample: cached, at: now), 3.2)
+
+        // Other metrics keep their strict fresh-only rule.
+        let staleUsage = sample(45, unit: .percent, availability: .stale,
+                                sampledAt: now.addingTimeInterval(-20))
+        XCTAssertNil(HardwareRingMapper.displayValue(for: .cpuUsage, sample: staleUsage, at: now))
+
+        // Past the cache lifetime the number is dropped instead of shown forever.
+        let expired = sample(3.2, unit: .none, availability: .stale,
+                             sampledAt: now.addingTimeInterval(-HardwareMetricSample.cacheLifetime - 1))
+        XCTAssertNil(HardwareRingMapper.displayValue(for: .cpuFrequency, sample: expired, at: now))
+    }
+
     private let green = HardwareRingColorConfiguration.recommendedBaseColor(for: .cpuUsage)
     private let blue = HardwareRingColorConfiguration.recommendedBaseColor(for: .gpuUsage)
 

@@ -331,8 +331,7 @@ enum HardwareRingMapper {
             let scale = topValueTextScale(for: sample.unit) * configuration.topMarkerScale
             let color = topMarkerColor(for: metric, configuration: configuration,
                                        metricColors: metricColors)
-            if sample.availability == .measured, sample.isFresh(at: now),
-               let value = sample.value, value.isFinite {
+            if let value = displayValue(for: metric, sample: sample, at: now) {
                 return .text(IconTextState(text: formattedValue(value, unit: sample.unit,
                                                                 temperatureUnitStyle: configuration.temperatureUnitStyle),
                                            color: color, scale: scale))
@@ -517,14 +516,12 @@ enum HardwareRingMapper {
         let text: String
         if metric == .cpuFrequency {
             // Same compact estimated clock as the CPU ring centre ("3.5G").
-            if sample.availability == .measured, sample.isFresh(at: now),
-               let value = sample.value, value.isFinite, value > 0 {
+            if let value = displayValue(for: metric, sample: sample, at: now), value > 0 {
                 text = String(format: "%.1fG", value)
             } else {
                 text = "--"
             }
-        } else if sample.availability == .measured, sample.isFresh(at: now),
-           let value = sample.value, value.isFinite {
+        } else if let value = displayValue(for: metric, sample: sample, at: now) {
             text = formattedValue(value, unit: sample.unit,
                                   temperatureUnitStyle: configuration.temperatureUnitStyle)
         } else {
@@ -550,6 +547,21 @@ enum HardwareRingMapper {
     }
 
     // MARK: - Helpers
+
+    /// The value a surface may draw right now. A fresh measured sample qualifies
+    /// for every metric; a CPU frequency estimate also stays visible while it is
+    /// a cached (stale) reading, because dropping it between two 5 s reads only
+    /// flashes "--" without any new information.
+    static func displayValue(for metric: HardwareMonitorMetric,
+                             sample: HardwareMetricSample, at now: Date) -> Double? {
+        guard let value = sample.value, value.isFinite else { return nil }
+        if sample.availability == .measured, sample.isFresh(at: now) { return value }
+        guard metric == .cpuFrequency, sample.availability == .stale,
+              now.timeIntervalSince(sample.sampledAt) <= HardwareMetricSample.cacheLifetime else {
+            return nil
+        }
+        return value
+    }
 
     static func sample(for metric: HardwareMonitorMetric, in snapshot: HardwareMetricsSnapshot,
                        auxiliary: [HardwareMonitorMetric: HardwareMetricSample] = [:]) -> HardwareMetricSample {
