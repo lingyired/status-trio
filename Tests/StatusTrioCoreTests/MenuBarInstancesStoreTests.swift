@@ -141,6 +141,70 @@ final class MenuBarInstancesStoreTests: XCTestCase {
         )
     }
 
+    private func mergedNames(
+        baseline: [String],
+        legacy: [String]
+    ) throws -> [String] {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let instances = baseline.enumerated().map { index, name in
+            fixedInstance(
+                id: String(
+                    format: "%08x-1111-1111-1111-111111111111",
+                    index + 1
+                ),
+                name: name,
+                elementID: String(
+                    format: "AAAAAAAA-0000-0000-0000-%012x",
+                    index + 1
+                )
+            )
+        }
+        store.menuBarInstances = MenuBarInstancesConfiguration(
+            instances: instances
+        )
+        let storedLegacy = try storedLegacyConfiguration(in: defaults)
+        let byName = Dictionary(
+            uniqueKeysWithValues: storedLegacy.instances.map {
+                ($0.name, $0)
+            }
+        )
+        var nextID = 900
+        var legacyInstances: [MenuBarInstance] = []
+        for name in legacy {
+            if let existing = byName[name] {
+                legacyInstances.append(existing)
+            } else {
+                legacyInstances.append(
+                    fixedInstance(
+                        id: String(
+                            format: "%08x-2222-2222-2222-222222222222",
+                            nextID
+                        ),
+                        name: name,
+                        elementID: String(
+                            format: "BBBBBBBB-0000-0000-0000-%012x",
+                            nextID
+                        )
+                    )
+                )
+                nextID += 1
+            }
+        }
+        let oldBuild = MenuBarInstancesConfiguration(
+            schemaVersion: storedLegacy.schemaVersion,
+            instances: legacyInstances
+        )
+        defaults.set(
+            try removingNestedContent(
+                from: JSONEncoder().encode(oldBuild)
+            ),
+            forKey: SettingsStore.menuBarInstancesDefaultsKey
+        )
+        return SettingsStore(defaults: defaults).menuBarInstances.instances
+            .map(\.name)
+    }
+
     func testDefaultEmpty() {
         let store = SettingsStore(defaults: scratchDefaults())
         XCTAssertTrue(store.menuBarInstances.instances.isEmpty)
@@ -1609,5 +1673,274 @@ final class MenuBarInstancesStoreTests: XCTestCase {
             3
         )
         XCTAssertNotEqual(try storedLegacySchemaVersion(in: defaults), 3)
+    }
+
+    func testLegacyInsertBeforeKnownInstancePreservesOrderAndV3Fields() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let aID = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+        let bID = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+        let deletedID = UUID(uuidString: "33333333-3333-3333-3333-333333333333")!
+        let cID = UUID(uuidString: "44444444-4444-4444-4444-444444444444")!
+
+        var a = fixedInstance(
+            id: aID.uuidString,
+            name: "A",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        a.clickAction = .panel("battery")
+        a.detailPresentation = .withSummary
+        guard case .lines(var aLines) = a.content,
+              var aTop = aLines.top else {
+            return XCTFail("expected a text instance")
+        }
+        aTop.fontSize = 17
+        aTop.isBold = false
+        aTop.usesMonospacedDigits = true
+        aLines.top = aTop
+        a.content = .lines(aLines)
+
+        let deleted = fixedInstance(
+            id: deletedID.uuidString,
+            name: "Deleted",
+            elementID: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC"
+        )
+        var ringFields = IconLayerFields.classic
+        ringFields.outerRingContent = .hardwareMonitor
+        ringFields.hardwareRingConfiguration.primaryMetric = .gpuUsage
+        let b = MenuBarInstance(
+            id: bID,
+            name: "B Ring",
+            content: .ring(ringFields),
+            clickAction: .panel("battery"),
+            detailPresentation: .withSummary
+        )
+        store.menuBarInstances = MenuBarInstancesConfiguration(
+            instances: [a, deleted, b]
+        )
+
+        let savedLegacy = try storedLegacyConfiguration(in: defaults)
+        let oldStamp = savedLegacy.schemaVersion
+        let legacyA = try XCTUnwrap(
+            savedLegacy.instances.first { $0.id == aID }
+        )
+        let legacyB = try XCTUnwrap(
+            savedLegacy.instances.first { $0.id == bID }
+        )
+        let c = fixedInstance(
+            id: cID.uuidString,
+            name: "C",
+            elementID: "DDDDDDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD"
+        )
+        let oldBuild = MenuBarInstancesConfiguration(
+            schemaVersion: oldStamp,
+            instances: [c, legacyA, legacyB]
+        )
+        defaults.set(
+            try removingNestedContent(
+                from: JSONEncoder().encode(oldBuild)
+            ),
+            forKey: SettingsStore.menuBarInstancesDefaultsKey
+        )
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(
+            reloaded.menuBarInstances.instances.map(\.id),
+            [cID, aID, bID]
+        )
+        XCTAssertFalse(
+            reloaded.menuBarInstances.instances.contains {
+                $0.id == deletedID
+            }
+        )
+
+        let mergedA = try XCTUnwrap(
+            reloaded.menuBarInstances.instances.first { $0.id == aID }
+        )
+        XCTAssertEqual(mergedA.clickAction, .panel("battery"))
+        XCTAssertEqual(mergedA.detailPresentation, .withSummary)
+        XCTAssertEqual(mergedA.content.lines?.top?.fontSize, 17)
+        XCTAssertEqual(mergedA.content.lines?.top?.isBold, false)
+        XCTAssertEqual(
+            mergedA.content.lines?.top?.usesMonospacedDigits,
+            true
+        )
+
+        let mergedB = try XCTUnwrap(
+            reloaded.menuBarInstances.instances.first { $0.id == bID }
+        )
+        XCTAssertEqual(mergedB.content.ring, ringFields)
+        XCTAssertEqual(mergedB.detailPresentation, .withSummary)
+
+        let repairedLegacy = try storedLegacyConfiguration(in: defaults)
+        XCTAssertEqual(
+            repairedLegacy.instances.map(\.id),
+            [cID, aID, bID]
+        )
+        XCTAssertGreaterThan(repairedLegacy.schemaVersion, oldStamp)
+        XCTAssertEqual(
+            try storedLegacySchemaVersion(in: defaults),
+            repairedLegacy.schemaVersion
+        )
+        let state = try storedState(in: defaults)
+        XCTAssertEqual(
+            state.configuration.instances.map(\.id),
+            [cID, aID, bID]
+        )
+        XCTAssertEqual(
+            state.previousLegacyProjection.instances.map(\.id),
+            [cID, aID, bID]
+        )
+        XCTAssertEqual(
+            state.previousLegacyStamp,
+            repairedLegacy.schemaVersion
+        )
+        XCTAssertNil(state.pendingLegacyProjection)
+    }
+
+    func testLegacyInsertionPlacesSegmentsAroundSurvivingInstances() throws {
+        XCTAssertEqual(
+            try mergedNames(baseline: ["A", "B"], legacy: ["C", "A", "B"]),
+            ["C", "A", "B"]
+        )
+        XCTAssertEqual(
+            try mergedNames(
+                baseline: ["A", "B"],
+                legacy: ["A", "C", "D", "B"]
+            ),
+            ["A", "C", "D", "B"]
+        )
+        XCTAssertEqual(
+            try mergedNames(baseline: ["A", "B"], legacy: ["A", "B", "C"]),
+            ["A", "B", "C"]
+        )
+        XCTAssertEqual(
+            try mergedNames(baseline: ["A", "B"], legacy: ["C", "D"]),
+            ["C", "D"]
+        )
+        XCTAssertEqual(
+            try mergedNames(
+                baseline: ["A", "B", "E"],
+                legacy: ["A", "C", "B"]
+            ),
+            ["A", "C", "B"]
+        )
+    }
+
+    func testInterruptedSaveThenLegacyInsertKeepsPendingV3Fields() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let aID = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+        let bID = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+        let cID = UUID(uuidString: "44444444-4444-4444-4444-444444444444")!
+
+        let a = fixedInstance(
+            id: aID.uuidString,
+            name: "A",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        var ringFields = IconLayerFields.classic
+        ringFields.outerRingContent = .hardwareMonitor
+        ringFields.hardwareRingConfiguration.primaryMetric = .gpuUsage
+        let b = MenuBarInstance(
+            id: bID,
+            name: "B Ring",
+            content: .ring(ringFields),
+            clickAction: .panel("battery"),
+            detailPresentation: .withSummary
+        )
+        store.menuBarInstances = MenuBarInstancesConfiguration(
+            instances: [a, b]
+        )
+        let savedState = try storedState(in: defaults)
+
+        var pendingA = a
+        pendingA.name = "Pending A"
+        let pending = MenuBarInstancesConfiguration(
+            instances: [pendingA, b]
+        )
+        try writeInterruptedState(
+            configuration: pending,
+            previous: savedState.previousLegacyProjection,
+            to: defaults
+        )
+
+        let c = fixedInstance(
+            id: cID.uuidString,
+            name: "C",
+            elementID: "DDDDDDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD"
+        )
+        let oldBuild = MenuBarInstancesConfiguration(
+            schemaVersion: savedState.previousLegacyProjection.schemaVersion,
+            instances: [
+                c,
+                savedState.previousLegacyProjection.instances[0],
+                savedState.previousLegacyProjection.instances[1],
+            ]
+        )
+        defaults.set(
+            try removingNestedContent(
+                from: JSONEncoder().encode(oldBuild)
+            ),
+            forKey: SettingsStore.menuBarInstancesDefaultsKey
+        )
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(
+            reloaded.menuBarInstances.instances.map(\.id),
+            [cID, aID, bID]
+        )
+        let mergedA = try XCTUnwrap(
+            reloaded.menuBarInstances.instances.first { $0.id == aID }
+        )
+        XCTAssertEqual(mergedA.name, "Pending A")
+        let mergedB = try XCTUnwrap(
+            reloaded.menuBarInstances.instances.first { $0.id == bID }
+        )
+        XCTAssertEqual(mergedB.content.ring, ringFields)
+        XCTAssertEqual(mergedB.detailPresentation, .withSummary)
+    }
+
+    func testLegacyInsertionIsStableAcrossRepeatedLoads() throws {
+        let defaults = scratchDefaults()
+        let store = SettingsStore(defaults: defaults)
+        let a = fixedInstance(
+            id: "11111111-1111-1111-1111-111111111111",
+            name: "A",
+            elementID: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"
+        )
+        let b = fixedInstance(
+            id: "22222222-2222-2222-2222-222222222222",
+            name: "B",
+            elementID: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB"
+        )
+        store.menuBarInstances = MenuBarInstancesConfiguration(
+            instances: [a, b]
+        )
+        let savedLegacy = try storedLegacyConfiguration(in: defaults)
+        let c = fixedInstance(
+            id: "44444444-4444-4444-4444-444444444444",
+            name: "C",
+            elementID: "DDDDDDDD-DDDD-DDDD-DDDD-DDDDDDDDDDDD"
+        )
+        let oldBuild = MenuBarInstancesConfiguration(
+            schemaVersion: savedLegacy.schemaVersion,
+            instances: [c, savedLegacy.instances[0], savedLegacy.instances[1]]
+        )
+        defaults.set(
+            try removingNestedContent(
+                from: JSONEncoder().encode(oldBuild)
+            ),
+            forKey: SettingsStore.menuBarInstancesDefaultsKey
+        )
+
+        let first = SettingsStore(defaults: defaults)
+        XCTAssertEqual(first.menuBarInstances.instances.map(\.name), ["C", "A", "B"])
+        let second = SettingsStore(defaults: defaults)
+        XCTAssertEqual(second.menuBarInstances.instances.map(\.name), ["C", "A", "B"])
+        XCTAssertEqual(
+            try storedLegacyConfiguration(in: defaults).instances.map(\.id),
+            [c.id, a.id, b.id]
+        )
     }
 }

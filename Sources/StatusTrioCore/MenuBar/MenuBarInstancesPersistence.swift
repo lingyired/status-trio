@@ -181,6 +181,7 @@ enum MenuBarInstancesPersistence {
                 seen.insert(fullInstance.id)
             }
         } else {
+            var baseOrder: [UUID] = []
             for fullInstance in configuration.instances {
                 guard seen.insert(fullInstance.id).inserted else { continue }
                 if baselineByID[fullInstance.id] != nil
@@ -188,17 +189,75 @@ enum MenuBarInstancesPersistence {
                     // The old build deleted an instance it could see.
                     continue
                 }
-                orderedIDs.append(fullInstance.id)
+                baseOrder.append(fullInstance.id)
             }
-            for legacyInstance in legacy.instances
-            where fullByID[legacyInstance.id] == nil
-                && baselineByID[legacyInstance.id] == nil
-                && !seen.contains(legacyInstance.id) {
-                // The old build added an instance while the new order was
-                // otherwise preserved.
-                orderedIDs.append(legacyInstance.id)
-                seen.insert(legacyInstance.id)
+
+            // The old build can add rows while leaving the shared rows in
+            // their original order. Insert each contiguous run of added rows
+            // before the next surviving shared row, or after the previous one
+            // when that was the only anchor. A run with no anchor at all is
+            // appended in the old build's order.
+            let baseOrderSet = Set(baseOrder)
+            var legacyIDs: [UUID] = []
+            var legacySeen = Set<UUID>()
+            for instance in legacy.instances
+            where legacySeen.insert(instance.id).inserted {
+                legacyIDs.append(instance.id)
             }
+            var insertedBefore: [UUID: [UUID]] = [:]
+            var insertedAfter: [UUID: [UUID]] = [:]
+            var unanchored: [UUID] = []
+            var previousAnchor: UUID?
+            var index = 0
+            while index < legacyIDs.count {
+                let id = legacyIDs[index]
+                let isLegacyAddition = fullByID[id] == nil
+                    && baselineByID[id] == nil
+                if !isLegacyAddition {
+                    if baseOrderSet.contains(id) { previousAnchor = id }
+                    index += 1
+                    continue
+                }
+                var segment: [UUID] = []
+                while index < legacyIDs.count {
+                    let candidate = legacyIDs[index]
+                    guard fullByID[candidate] == nil,
+                          baselineByID[candidate] == nil else { break }
+                    segment.append(candidate)
+                    index += 1
+                }
+                var nextAnchor: UUID?
+                var lookahead = index
+                while lookahead < legacyIDs.count {
+                    let candidate = legacyIDs[lookahead]
+                    if baseOrderSet.contains(candidate) {
+                        nextAnchor = candidate
+                        break
+                    }
+                    lookahead += 1
+                }
+                if let nextAnchor {
+                    insertedBefore[nextAnchor, default: []].append(
+                        contentsOf: segment
+                    )
+                } else if let previousAnchor {
+                    insertedAfter[previousAnchor, default: []].append(
+                        contentsOf: segment
+                    )
+                } else {
+                    unanchored.append(contentsOf: segment)
+                }
+            }
+            for id in baseOrder {
+                if let before = insertedBefore[id] {
+                    orderedIDs.append(contentsOf: before)
+                }
+                orderedIDs.append(id)
+                if let after = insertedAfter[id] {
+                    orderedIDs.append(contentsOf: after)
+                }
+            }
+            orderedIDs.append(contentsOf: unanchored)
         }
 
         var mergedInstances: [MenuBarInstance] = []
