@@ -872,6 +872,7 @@ final class SleepControlController: ObservableObject {
         }
         guard desiredLidSleep else { return .blockedByPolicy }
         guard canEnableLidSleep else { return .blockedByPolicy }
+        if expireLidSessionIfNeeded(generation: generation) { return .superseded }
 
         // Never claim ownership of a value the user (or another tool) set first.
         // A cold helper can miss the very first read; retry the transient
@@ -881,6 +882,7 @@ final class SleepControlController: ObservableObject {
             // A successful read proves the state is reachable again, so any
             // earlier "starting"/"unreadable" notice is stale.
             clearTransientLidState()
+            if expireLidSessionIfNeeded(generation: generation) { return .superseded }
             return await applyEnableLidSleep(current: current, generation: generation)
         case .superseded:
             return .superseded
@@ -1012,9 +1014,11 @@ final class SleepControlController: ObservableObject {
             }
             return .superseded
         }
+        if expireLidSessionIfNeeded(generation: generation) { return .superseded }
         guard desiredLidSleep, !isStopped, canEnableLidSleep else {
             return .blockedByPolicy
         }
+        if expireLidSessionIfNeeded(generation: generation) { return .superseded }
         if current {
             if ownership.ownsDisableSleep {
                 isPreventingLidSleep = true
@@ -1038,6 +1042,18 @@ final class SleepControlController: ObservableObject {
 
         let stateIsKnown = confirmation.observed != nil
         let onNow = confirmation.observed == true
+        if expireLidSessionIfNeeded(generation: generation) {
+            if onNow {
+                ownership.ownsDisableSleep = true
+                lidPendingRecovery = true
+            } else if stateIsKnown {
+                ownership.ownsDisableSleep = false
+                lidPendingRecovery = false
+            } else {
+                lidPendingRecovery = ownership.ownsDisableSleep
+            }
+            return .superseded
+        }
         if generation != lidIntentGeneration || isStopped {
             if onNow {
                 lidPendingRecovery = true
@@ -1297,6 +1313,21 @@ final class SleepControlController: ObservableObject {
         lidReassertInProgress = false
         lidPreservedTimer = nil
         lidPreservedExpiry = nil
+    }
+
+    /// A recovery may still have been running when the original deadline
+    /// arrived. Re-check the current effective deadline around every await so
+    /// an expired session cannot write enable or briefly report itself active.
+    private func expireLidSessionIfNeeded(generation: Int) -> Bool {
+        guard generation == lidIntentGeneration,
+              !isStopped,
+              desiredLidSleep,
+              isPreventingLidSleep || lidReassertInProgress,
+              let expiry = lidReassertInProgress ? lidPreservedExpiry : lidExpiry,
+              now() >= expiry else { return false }
+        lidTimerFired()
+        cancelLidTimer()
+        return true
     }
 
     private func startLidVerificationLoopIfNeeded() {

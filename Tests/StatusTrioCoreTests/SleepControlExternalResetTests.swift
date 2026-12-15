@@ -878,4 +878,165 @@ final class SleepControlExternalResetTests: XCTestCase {
         XCTAssertEqual(control.notice, .turnedOffLowBattery)
         control.stop()
     }
+
+    // MARK: - Task 6: recovery must re-check the lid deadline around writes
+
+    func testRecoveryPrecheckDoesNotWriteAfterDeadlinePasses() async {
+        let clock = ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: clock
+        )
+        await startOwnedLidSleep(control)
+        control.setLidTimer(.oneHour)
+        XCTAssertNotNil(control.lidExpiry)
+
+        client.setSuspendReadOnCall(4)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.pendingReadCount == 1 }
+        XCTAssertEqual(client.setCalls, [true])
+
+        clock.advance(by: 60 * 60)
+        client.resumeRead(false)
+        await waitUntil { !control.isApplyingLidSleep }
+
+        XCTAssertEqual(client.setCalls, [true])
+        XCTAssertFalse(control.isPreventingLidSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        XCTAssertNil(control.lidExpiry)
+        XCTAssertEqual(control.notice, .timerEnded)
+        control.stop()
+    }
+
+    func testRecoveryWriteThatLandsAfterDeadlineIsClosedAgain() async {
+        let clock = ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: clock
+        )
+        await startOwnedLidSleep(control)
+        control.setLidTimer(.oneHour)
+
+        client.setSuspendSetOnCall(2)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.pendingSetCount == 1 }
+        XCTAssertEqual(client.setCalls, [true, true])
+
+        clock.advance(by: 60 * 60)
+        client.resumeSet(true)
+        await waitUntil { client.setCalls.count == 3 }
+        await waitUntil { !control.isApplyingLidSleep }
+
+        XCTAssertEqual(client.setCalls, [true, true, false])
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        XCTAssertFalse(control.isPreventingLidSleep)
+        XCTAssertNil(control.lidExpiry)
+        XCTAssertEqual(control.notice, .timerEnded)
+        control.stop()
+    }
+
+    func testRecoveryRespectsExtendedTimerAfterOldDeadline() async {
+        let clock = ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        let client = ExternalResetClient()
+        let control = make(
+            client: client,
+            owner: ExternalResetOwnership(),
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: clock
+        )
+        await startOwnedLidSleep(control)
+        control.setLidTimer(.oneHour)
+
+        client.setSuspendReadOnCall(4)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.pendingReadCount == 1 }
+
+        clock.advance(by: 60 * 60)
+        control.setLidTimer(.twoHours)
+        let extendedExpiry = try! XCTUnwrap(control.lidExpiry)
+        client.resumeRead(false)
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+
+        XCTAssertEqual(client.setCalls, [true, true])
+        XCTAssertEqual(control.lidTimer, .twoHours)
+        XCTAssertEqual(control.lidExpiry, extendedExpiry)
+        XCTAssertNil(control.notice)
+        control.stop()
+    }
+
+    func testRecoveryRespectsCanceledTimerAfterOldDeadline() async {
+        let clock = ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        let client = ExternalResetClient()
+        let control = make(
+            client: client,
+            owner: ExternalResetOwnership(),
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: clock
+        )
+        await startOwnedLidSleep(control)
+        control.setLidTimer(.oneHour)
+
+        client.setSuspendReadOnCall(4)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.pendingReadCount == 1 }
+
+        clock.advance(by: 60 * 60)
+        control.setLidTimer(.unlimited)
+        client.resumeRead(false)
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+
+        XCTAssertEqual(client.setCalls, [true, true])
+        XCTAssertNil(control.lidExpiry)
+        XCTAssertNil(control.notice)
+        control.stop()
+    }
+
+    func testRecoveryIntentChangeWinsOverDeadline() async {
+        let clock = ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: clock
+        )
+        await startOwnedLidSleep(control)
+        control.setLidTimer(.oneHour)
+
+        client.setSuspendReadOnCall(4)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+        await waitUntil { client.pendingReadCount == 1 }
+
+        clock.advance(by: 60 * 60)
+        control.setLidSleep(false)
+        client.resumeRead(false)
+        await waitUntil { !control.isApplyingLidSleep }
+        for _ in 0..<40 { await Task.yield() }
+
+        XCTAssertEqual(client.setCalls, [true])
+        XCTAssertFalse(control.isPreventingLidSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        XCTAssertNil(control.notice)
+        control.stop()
+    }
 }
