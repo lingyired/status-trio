@@ -3,7 +3,7 @@ import XCTest
 
 final class HardwareRingThresholdEngineTests: XCTestCase {
     private let cpu = HardwareMetricRingOptions.default(for: .cpuUsage)          // warn 75 / crit 90
-    private let temperature = HardwareMetricRingOptions.default(for: .cpuTemperature) // warn 85 / crit 95
+    private let temperature = HardwareMetricRingOptions.default(for: .cpuTemperature)
 
     func testEnteringWarningNeedsTwoConsecutiveSamples() {
         var engine = HardwareRingThresholdEngine()
@@ -39,12 +39,10 @@ final class HardwareRingThresholdEngineTests: XCTestCase {
 
     func testTemperatureUsesTwoDegreeMargin() {
         var engine = HardwareRingThresholdEngine()
-        _ = engine.ingest(value: 86, metric: .cpuTemperature, options: temperature)
-        XCTAssertEqual(engine.ingest(value: 86, metric: .cpuTemperature, options: temperature), .warning)
-        // warnExit = 83; 84 stays warning.
-        XCTAssertEqual(engine.ingest(value: 84, metric: .cpuTemperature, options: temperature), .warning)
-        // 82 < 83 -> normal.
-        XCTAssertEqual(engine.ingest(value: 82, metric: .cpuTemperature, options: temperature), .normal)
+        _ = engine.ingest(value: 75, metric: .cpuTemperature, options: temperature)
+        XCTAssertEqual(engine.ingest(value: 75, metric: .cpuTemperature, options: temperature), .warning)
+        XCTAssertEqual(engine.ingest(value: 73, metric: .cpuTemperature, options: temperature), .warning)
+        XCTAssertEqual(engine.ingest(value: 72, metric: .cpuTemperature, options: temperature), .normal)
     }
 
     func testUnavailableResetsToNormal() {
@@ -58,6 +56,9 @@ final class HardwareRingThresholdEngineTests: XCTestCase {
         XCTAssertEqual(HardwareRingThresholdEngine.immediateLevel(value: 76, options: cpu), .warning)
         XCTAssertEqual(HardwareRingThresholdEngine.immediateLevel(value: 91, options: cpu), .critical)
         XCTAssertEqual(HardwareRingThresholdEngine.immediateLevel(value: 10, options: cpu), .normal)
+        XCTAssertEqual(HardwareRingThresholdEngine.immediateLevel(value: 74, options: temperature), .normal)
+        XCTAssertEqual(HardwareRingThresholdEngine.immediateLevel(value: 89, options: temperature), .warning)
+        XCTAssertEqual(HardwareRingThresholdEngine.immediateLevel(value: 90, options: temperature), .critical)
     }
 
     @MainActor

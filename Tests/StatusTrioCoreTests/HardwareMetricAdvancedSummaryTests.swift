@@ -22,7 +22,7 @@ final class HardwareMetricAdvancedSummaryTests: XCTestCase {
             speedCap: 0,
             localization: localization
         )
-        XCTAssertEqual(text, "Warning threshold 85°C · Critical threshold 95°C")
+        XCTAssertEqual(text, "Warning threshold 75°C · Critical threshold 90°C")
     }
 
     func testFanSummaryUsesTheRPMFormat() {

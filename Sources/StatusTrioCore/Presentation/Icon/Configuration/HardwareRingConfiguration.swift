@@ -135,7 +135,9 @@ struct HardwareMetricRingOptions: Codable, Equatable, Hashable, Sendable {
             return .init(displayMinimum: 0, displayMaximum: 100, warningThreshold: 75, criticalThreshold: 90)
         case .gpuUsage, .memoryUsage:
             return .init(displayMinimum: 0, displayMaximum: 100, warningThreshold: 80, criticalThreshold: 95)
-        case .cpuTemperature, .gpuTemperature:
+        case .cpuTemperature:
+            return .init(displayMinimum: 30, displayMaximum: 100, warningThreshold: 75, criticalThreshold: 90)
+        case .gpuTemperature:
             return .init(displayMinimum: 30, displayMaximum: 100, warningThreshold: 85, criticalThreshold: 95)
         case .batteryTemperature:
             return .init(displayMinimum: 20, displayMaximum: 60, warningThreshold: 45, criticalThreshold: 55)
