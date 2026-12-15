@@ -1251,6 +1251,7 @@ final class StatusBarController: NSObject {
             presentInstancePanel(
                 instanceID: target.instanceID,
                 routeRaw: target.routeRaw,
+                presentation: target.presentation,
                 anchorButton: target.button,
                 presentedByHover: true
             )
