@@ -23,4 +23,19 @@ final class SettingsWindowMinimumSizeTests: XCTestCase {
             NSSize(width: SettingsView.minimumWidth, height: SettingsView.minimumHeight)
         )
     }
+
+    func testDragBelowTheDragMinimumIsClampedTo900() {
+        XCTAssertEqual(
+            SettingsWindowController.frameSizeClampedToDragMinimum(NSSize(width: 850, height: 700)),
+            NSSize(width: SettingsView.dragMinimumWidth, height: 700)
+        )
+        XCTAssertEqual(
+            SettingsWindowController.frameSizeClampedToDragMinimum(NSSize(width: 950, height: 700)),
+            NSSize(width: 950, height: 700)
+        )
+        XCTAssertEqual(
+            SettingsWindowController.frameSizeClampedToDragMinimum(NSSize(width: 1000, height: 700)),
+            NSSize(width: 1000, height: 700)
+        )
+    }
 }

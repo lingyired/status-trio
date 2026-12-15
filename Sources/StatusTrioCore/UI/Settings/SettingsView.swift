@@ -797,7 +797,7 @@ struct SettingsView: View {
     static let sidebarWidth: CGFloat = 196
     /// Default content size the first time the window opens. Once the user has
     /// resized or moved it, the window restores its saved frame instead (#304).
-    static let width: CGFloat = 940
+    static let width: CGFloat = 1000
     /// Tall enough for the full sidebar to be visible without scrolling on a
     /// normal display. Short screens clamp to their visible area.
     static let height: CGFloat = 650
@@ -808,15 +808,20 @@ struct SettingsView: View {
         let availableHeight = max(minimumHeight, visibleFrame.height - 80)
         return NSSize(width: max(minimumWidth, width), height: min(height, availableHeight))
     }
-    /// Smallest content size the user can drag the window down to, and the size
-    /// the window grows to when a saved frame is smaller.
+    /// Minimum content size the window is raised to whenever it opens: a saved
+    /// frame smaller than this is grown to it.
     ///
     /// Width leaves the detail column at its comfortable two-column editor
     /// size. The menu-bar instance list is never hidden at narrower widths: it
     /// gives up width first and the editor keeps its usable minimum. Height
     /// keeps the tallest settings page usable; pages still scroll vertically on
     /// shorter screens. Growing past this (zoom, full screen, manual resizing)
-    /// stays free (#304).
-    static let minimumWidth: CGFloat = 940
+    /// stays free (#304). A live drag may shrink below this to
+    /// `dragMinimumWidth`; the next open raises it back.
+    static let minimumWidth: CGFloat = 1000
+    /// Smallest width the user can drag the window down to during a live
+    /// resize. Opening the window still raises anything below `minimumWidth`
+    /// back to 1000; this lower floor only applies while dragging.
+    static let dragMinimumWidth: CGFloat = 900
     static let minimumHeight: CGFloat = 650
 }
