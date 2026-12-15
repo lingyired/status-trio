@@ -1703,6 +1703,7 @@
 "menubar.editor.sameAsMain" = "مثل الأيقونة الرئيسية";
 "menubar.editor.panelFormat" = "اللوحة: %@";
 "menubar.editor.detailFormat" = "تفاصيل %@";
+"menubar.editor.summaryAndDetailFormat" = "الملخص + %@";
 "menubar.editor.systemSettingsFormat" = "إعدادات النظام: %@";
 "menubar.editor.addOrSelect" = "أضف نسخة أو اخترها";
 "menubar.editor.textPlaceholder" = "(نص)";

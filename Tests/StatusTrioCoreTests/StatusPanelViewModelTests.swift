@@ -1252,10 +1252,71 @@ struct DetailEntryToggleDismissTests {
         panel.setDetailPresentation(.alongside)
         #expect(panel.isSummaryVisible)
 
-        panel.setInstanceDetailOnly(true)
+        panel.setInstancePanelMode(.detailOnly)
         #expect(panel.detailPresentation == .inline)
         #expect(!panel.isSummaryVisible)
         #expect(panel.route == .hardwareDetail(.memory))
+    }
+
+    @Test func instanceWithSummaryModeKeepsSummaryVisible() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        panel.setInstancePanelMode(.withSummary)
+        panel.setDetailPresentation(.alongside)
+        #expect(panel.isSummaryVisible)
+        #expect(!panel.isInstanceDetailOnly)
+        #expect(panel.requiresAlongsideDetail)
+    }
+
+    @Test func instanceDetailOnlyModeStillHidesSummary() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        panel.setInstancePanelMode(.withSummary)
+        panel.setDetailPresentation(.alongside)
+        #expect(panel.isSummaryVisible)
+
+        panel.setInstancePanelMode(.detailOnly)
+        #expect(panel.isInstanceDetailOnly)
+        #expect(panel.detailPresentation == .inline)
+        #expect(!panel.isSummaryVisible)
+    }
+
+    @Test func returningToSummaryEndsTheWithSummaryDeepLink() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        panel.setInstancePanelMode(.withSummary)
+        #expect(panel.requiresAlongsideDetail)
+
+        panel.showSummaryPage()
+        #expect(panel.route == .summary)
+        #expect(!panel.requiresAlongsideDetail)
+        #expect(!panel.isInstanceDetailOnly)
+    }
+
+    @Test func withSummaryDeepLinkStillSurvivesWhenHardwareModuleIsHidden() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: false)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.setInstancePanelMode(.withSummary)
+        panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+        panel.prepareForPresentation()
+        #expect(panel.route == .hardwareDetail(.cpu))
+        #expect(panel.requiresAlongsideDetail)
     }
 
     @Test func menuBarInstanceDeepLinkOpensHardwareDetailWhenSectionIsHidden() {
@@ -1323,7 +1384,7 @@ struct InstanceDeepLinkRouteAvailabilityTests {
             fixture.store.stop()
         }
 
-        panel.setInstanceDetailOnly(true)
+        panel.setInstancePanelMode(.detailOnly)
         panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
         #expect(panel.route == .hardwareDetail(.cpu))
 
@@ -1345,7 +1406,7 @@ struct InstanceDeepLinkRouteAvailabilityTests {
             fixture.store.stop()
         }
 
-        panel.setInstanceDetailOnly(true)
+        panel.setInstancePanelMode(.detailOnly)
         panel.showWiFiPage(showsDetailsInitially: false, fromMenuBarInstance: true)
         #expect(panel.route == .wifi)
 

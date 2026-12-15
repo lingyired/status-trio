@@ -1703,6 +1703,7 @@
 "menubar.editor.sameAsMain" = "メインアイコンと同じ";
 "menubar.editor.panelFormat" = "パネル：%@";
 "menubar.editor.detailFormat" = "%@ の詳細";
+"menubar.editor.summaryAndDetailFormat" = "概要 + %@";
 "menubar.editor.systemSettingsFormat" = "システム設定：%@";
 "menubar.editor.addOrSelect" = "インスタンスを追加または選択";
 "menubar.editor.textPlaceholder" = "（テキスト）";

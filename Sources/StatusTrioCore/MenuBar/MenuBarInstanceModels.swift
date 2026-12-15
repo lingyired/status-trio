@@ -475,6 +475,19 @@ enum InstanceRightClick: Codable, Equatable, Sendable {
     case quickAction(String)
 }
 
+/// How a menu-bar instance's click opens a detail route.
+///
+/// Deliberately a separate `MenuBarInstance` field rather than an
+/// `InstanceActivation` case: older builds drop a whole instance when they
+/// meet an unknown activation case, but ignore an unknown JSON key, so this
+/// shape keeps new data readable (as detail-only) by `v1.12.0`.
+enum InstanceDetailPresentation: String, Codable, Equatable, Sendable {
+    /// The detail fills the panel; the summary and footer are hidden.
+    case detailOnly
+    /// The summary stays in the main panel and the detail opens beside it.
+    case withSummary
+}
+
 /// The text-instance payload: everything schema v2 stored directly on
 /// `MenuBarInstance`.
 ///
@@ -584,6 +597,8 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
     var clickAction: InstanceActivation
     var hoverAction: InstanceActivation
     var rightClick: InstanceRightClick
+    /// Only meaningful while `clickAction` opens a detail route.
+    var detailPresentation: InstanceDetailPresentation
     /// Stable catalog id for the nine built-in presets; nil for ordinary
     /// user-created or imported instances.
     var presetID: String?
@@ -593,6 +608,13 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
 
     var isBuiltInPreset: Bool { presetID != nil }
 
+    /// True when the click action opens a detail page rather than the summary.
+    /// `detailPresentation` only means something for these routes.
+    var opensDetailRoute: Bool {
+        if case let .panel(raw) = clickAction { return raw != "summary" }
+        return false
+    }
+
     init(
         id: UUID = UUID(),
         name: String = "",
@@ -601,6 +623,7 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         clickAction: InstanceActivation = .panel("summary"),
         hoverAction: InstanceActivation = .none,
         rightClick: InstanceRightClick = .sameAsMainIcon,
+        detailPresentation: InstanceDetailPresentation = .detailOnly,
         presetID: String? = nil,
         nameOverride: String? = nil
     ) {
@@ -611,6 +634,7 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         self.clickAction = clickAction
         self.hoverAction = hoverAction
         self.rightClick = rightClick
+        self.detailPresentation = detailPresentation
         self.presetID = presetID
         self.nameOverride = nameOverride
     }
@@ -631,6 +655,7 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         clickAction: InstanceActivation = .panel("summary"),
         hoverAction: InstanceActivation = .none,
         rightClick: InstanceRightClick = .sameAsMainIcon,
+        detailPresentation: InstanceDetailPresentation = .detailOnly,
         presetID: String? = nil,
         nameOverride: String? = nil
     ) {
@@ -747,7 +772,7 @@ extension MenuBarInstance: Codable {
         // Schema v2 kept the line fields at this level. Decoding still accepts
         // them when `content` is absent; encoding writes both shapes.
         case layoutMode, top, bottom, leadingIcon, innerPadding, outerMargin, minimumWidth
-        case clickAction, hoverAction, rightClick, presetID, nameOverride
+        case clickAction, hoverAction, rightClick, detailPresentation, presetID, nameOverride
     }
 
     init(from decoder: Decoder) throws {
@@ -765,6 +790,9 @@ extension MenuBarInstance: Codable {
         self.clickAction = try container.decodeIfPresent(InstanceActivation.self, forKey: .clickAction) ?? .panel("summary")
         self.hoverAction = try container.decodeIfPresent(InstanceActivation.self, forKey: .hoverAction) ?? .none
         self.rightClick = try container.decodeIfPresent(InstanceRightClick.self, forKey: .rightClick) ?? .sameAsMainIcon
+        self.detailPresentation = try container.decodeIfPresent(
+            InstanceDetailPresentation.self, forKey: .detailPresentation
+        ) ?? .detailOnly
         self.presetID = try container.decodeIfPresent(String.self, forKey: .presetID)
         self.nameOverride = try container.decodeIfPresent(String.self, forKey: .nameOverride)
     }
@@ -811,6 +839,7 @@ extension MenuBarInstance: Codable {
         try container.encode(clickAction, forKey: .clickAction)
         try container.encode(hoverAction, forKey: .hoverAction)
         try container.encode(rightClick, forKey: .rightClick)
+        try container.encode(detailPresentation, forKey: .detailPresentation)
         try container.encodeIfPresent(presetID, forKey: .presetID)
         try container.encodeIfPresent(nameOverride, forKey: .nameOverride)
     }
@@ -897,6 +926,9 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
                 instance.content = .ring(fields.validated())
             }
             if !instance.hasVisibleContent { instance.isEnabled = false }
+            // The presentation is a detail-page property; a summary or an
+            // external-app click must not carry a stale "with summary" value.
+            if !instance.opensDetailRoute { instance.detailPresentation = .detailOnly }
             kept.append(instance)
         }
         if kept.count > limit {

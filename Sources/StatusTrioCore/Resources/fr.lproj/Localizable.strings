@@ -1703,6 +1703,7 @@
 "menubar.editor.sameAsMain" = "Comme l’icône principale";
 "menubar.editor.panelFormat" = "Panneau : %@";
 "menubar.editor.detailFormat" = "Détails de %@";
+"menubar.editor.summaryAndDetailFormat" = "Résumé + %@";
 "menubar.editor.systemSettingsFormat" = "Réglages du système : %@";
 "menubar.editor.addOrSelect" = "Ajouter ou sélectionner une instance";
 "menubar.editor.textPlaceholder" = "(texte)";

@@ -1703,6 +1703,7 @@
 "menubar.editor.sameAsMain" = "메인 아이콘과 동일";
 "menubar.editor.panelFormat" = "패널: %@";
 "menubar.editor.detailFormat" = "%@ 세부 정보";
+"menubar.editor.summaryAndDetailFormat" = "요약 + %@";
 "menubar.editor.systemSettingsFormat" = "시스템 설정: %@";
 "menubar.editor.addOrSelect" = "인스턴스 추가 또는 선택";
 "menubar.editor.textPlaceholder" = "(텍스트)";

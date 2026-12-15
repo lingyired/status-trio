@@ -417,6 +417,24 @@ instance fields and complete element rows); a malformed non-empty array is
 ignored in favor of the complete `v3` snapshot. A valid empty array still means
 the old build deleted all instances.
 
+**Detail presentation (`detailPresentation`, 2026-12-15).** A menu-bar
+instance's click action can open a detail route in two ways: `detailOnly` (the
+default, the detail owns the panel and the summary/footer are hidden) or
+`withSummary` (the summary stays in the main panel and the detail opens beside
+it via the existing attached-detail window). The setting is a field on
+`MenuBarInstance`, not a new `InstanceActivation` case, so `v1.12.0` ignores
+the unknown key and keeps the instance (opening it detail-only). It travels
+inside the same `menuBarInstances` blob and the settings export/import, and
+the downgrade merge always keeps the `v3` value because the old build never
+writes the key. The click menu in both instance editors lists the detail kinds
+twice: a detail-only group, then a「主面板 + …」group. Only detail routes carry
+the flag; selecting the summary or an external-app action resets it to
+`detailOnly`. `withSummary` forces alongside presentation even when the global
+「详情面板并排展开」 preference is off, still falls back to an inline detail
+when the screen has no room, and behaves like other instance deep links when
+the matching summary module is hidden. Returning to the summary ends the
+mode for that presentation.
+
 **Semantic catalog: intentionally not included.** Menu-bar instances — text and
 ring alike — have no `SettingsSemanticCatalog` descriptor. The value is a
 collection-shaped blob rather than a single-value setting, the existing text

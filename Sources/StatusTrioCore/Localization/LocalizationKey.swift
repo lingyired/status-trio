@@ -485,6 +485,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarEditorSameAsMain = "menubar.editor.sameAsMain"
     case menuBarEditorPanelFormat = "menubar.editor.panelFormat"
     case menuBarEditorDetailFormat = "menubar.editor.detailFormat"
+    case menuBarEditorSummaryAndDetailFormat = "menubar.editor.summaryAndDetailFormat"
     case menuBarEditorSystemSettingsFormat = "menubar.editor.systemSettingsFormat"
     case menuBarEditorAddOrSelect = "menubar.editor.addOrSelect"
     case menuBarEditorTextPlaceholder = "menubar.editor.textPlaceholder"

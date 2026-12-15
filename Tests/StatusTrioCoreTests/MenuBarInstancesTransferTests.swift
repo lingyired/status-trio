@@ -89,7 +89,8 @@ final class MenuBarInstancesTransferTests: XCTestCase {
             name: "Battery Ring",
             content: .ring(ringFields),
             clickAction: .panel("battery"),
-            hoverAction: .sameAsMainIcon
+            hoverAction: .sameAsMainIcon,
+            detailPresentation: .withSummary
         )
         source.menuBarInstances = MenuBarInstancesConfiguration(
             instances: [text, ring]
@@ -130,6 +131,7 @@ final class MenuBarInstancesTransferTests: XCTestCase {
         XCTAssertEqual(restoredRing.content.ring, ringFields)
         XCTAssertEqual(restoredRing.clickAction, .panel("battery"))
         XCTAssertEqual(restoredRing.hoverAction, .sameAsMainIcon)
+        XCTAssertEqual(restoredRing.detailPresentation, .withSummary)
     }
 
     func testLegacyFlatBackupStillImportsTextRows() throws {
