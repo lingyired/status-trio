@@ -30,8 +30,8 @@ struct SettingsView: View {
     var peekPendingMenuBarInstanceID: () -> UUID? = { nil }
     /// The instance to select when the menu-bar instances tab opens.
     var consumePendingMenuBarInstance: () -> UUID? = { nil }
-    /// Development-only helper that snaps the Settings window back to its
-    /// default size so responsive layouts can be checked at a known width.
+    /// Snaps the Settings window back to its default size so responsive
+    /// layouts can be checked at a known width.
     var onResetWindowSize: () -> Void = {}
 
     @StateObject private var navigation = SettingsNavigationModel()

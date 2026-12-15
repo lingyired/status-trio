@@ -126,8 +126,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         show(section: nil)
     }
 
-    /// Development-only test affordance: restore the default content size and
-    /// centre the window, then let the window's frame autosave keep it.
+    /// Restore the default content size and centre the window, then let the
+    /// window's frame autosave keep it.
     private func resetWindowSize() {
         guard let window else { return }
         let contentSize = SettingsView.defaultContentSize(

@@ -313,6 +313,7 @@ enum SettingsSearchIndex {
         .init(.general, .menuBarRightClickAction, reveal: "general.group.system"),
         .init(.general, .settingsLanguage, reveal: "general.group.system"),
         .init(.general, .settingsLaunchAtLogin, keywords: ["开机启动", "開機啟動", "登录自启", "登入自啟", "startup", "autostart"], reveal: "general.group.system"),
+        .init(.general, .settingsResetWindowSize, keywords: ["window", "size", "width", "窗口", "尺寸", "宽度"], reveal: "general.group.window"),
         .init(.general, .settingsUpdatesAutomatic, reveal: "general.group.updates"),
         .init(.general, .onboardingAnalyticsToggle, reveal: "general.group.analytics"),
         .init(.general, .settingsQuickActionsTitle, reveal: "general.group.quickActions", isGroup: true),

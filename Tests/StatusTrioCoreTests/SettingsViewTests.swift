@@ -443,6 +443,28 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertNil(settings.statusPanelShortcut)
     }
 
+    func testGeneralPaneOffersTheWindowSizeResetOutsideDevelopmentBuilds() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let settings = SettingsStore(defaults: suite.defaults)
+        let localization = Localization(defaults: suite.defaults, preferredLanguages: ["en"])
+        let view = GeneralSectionView(
+            store: settings,
+            localization: localization
+        )
+        let hostingView = NSHostingView(rootView: view)
+        hostingView.frame = NSRect(
+            x: 0,
+            y: 0,
+            width: SettingsView.width - SettingsView.sidebarWidth,
+            height: SettingsView.height
+        )
+        hostingView.layoutSubtreeIfNeeded()
+
+        let buttons = hostingView.descendantsForTesting().compactMap { $0 as? NSButton }
+        XCTAssertEqual(buttons.count, 1, "the General page should expose the window-size reset button")
+    }
+
     func testSectionTitlesLocalizedForAllLanguages() {
         let name = "StatusTrioCoreTests.SettingsViewTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name) ?? .standard
