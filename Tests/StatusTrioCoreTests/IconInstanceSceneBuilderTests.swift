@@ -394,7 +394,8 @@ final class IconInstanceSceneBuilderTests: XCTestCase {
         // forgets input source, power or High Power Mode now differs instead of
         // matching a main icon assembled from the same incomplete inputs.
         let inputSource = live.inputSourceState?.iconDescriptor(
-            markerStyle: store.inputSourceMarkerStyle
+            markerStyle: store.inputSourceMarkerStyle,
+            caseDisplay: store.inputSourceCaseDisplay
         )
         let main = IconPresentationViewModel(
             snapshot: snapshot,

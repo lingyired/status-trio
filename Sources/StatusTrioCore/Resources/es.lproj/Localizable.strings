@@ -103,6 +103,12 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "Icono del sistema";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "Mayúsculas y minúsculas";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "Cómo muestra el icono central las letras en las distribuciones de teclado en inglés. Seguir comprueba Bloq Mayús y Mayús; las letras fijas y Desactivado dejan de comprobar. Desactivado muestra el icono de la fuente en lugar de una letra.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Seguir Bloq Mayús / Mayús";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Siempre A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Siempre a";
+"settings.appIcon.middleIcon.inputSourceCase.off" = "Desactivado";
 "settings.network.connectionIcons" = "Estilo de los iconos de conexión";
 "settings.network.connectionIcons.description" = "Al activarlo, el estado seleccionado usa el icono estándar de señal Wi-Fi en lugar de su marca especial.";
 "settings.network.wifiIconForEthernet" = "Usar el icono de Wi-Fi para Ethernet";

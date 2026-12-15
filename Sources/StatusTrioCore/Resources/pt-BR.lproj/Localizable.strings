@@ -103,6 +103,12 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "Ícone do sistema";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "Maiúsculas e minúsculas";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "Como o ícone central mostra as letras para layouts de teclado em inglês. Seguir verifica Caps Lock e Shift; letras fixas e Desligado param a verificação. Desligado mostra o ícone da fonte em vez de uma letra.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Seguir Caps Lock / Shift";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Sempre A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Sempre a";
+"settings.appIcon.middleIcon.inputSourceCase.off" = "Desligado";
 "settings.network.connectionIcons" = "Estilo dos ícones de conexão";
 "settings.network.connectionIcons.description" = "Quando ativado, o estado selecionado usa o ícone padrão de sinal de Wi-Fi em vez da marca especial.";
 "settings.network.wifiIconForEthernet" = "Usar o ícone de Wi-Fi para Ethernet";

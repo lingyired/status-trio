@@ -103,6 +103,12 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "System icon";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "Letter case";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "How the middle icon shows letters for English keyboard layouts. Follow uses Caps Lock and Shift; fixed A or a stops watching them, and Off shows the input source icon instead of a letter.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Follow Caps Lock / Shift";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Always A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Always a";
+"settings.appIcon.middleIcon.inputSourceCase.off" = "Off";
 "settings.network.connectionIcons" = "Connection Icon Style";
 "settings.network.connectionIcons.description" = "When enabled, the selected state uses the standard Wi-Fi signal icon instead of its special mark.";
 "settings.network.wifiIconForEthernet" = "Use Wi-Fi icon for Ethernet";

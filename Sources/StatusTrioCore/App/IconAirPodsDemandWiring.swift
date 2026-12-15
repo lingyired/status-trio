@@ -143,7 +143,9 @@ final class IconAirPodsDemandWiring {
             let appearance = IconInstanceSceneBuilder.appearance(fields: fields, store: settings)
             let configuration = SettingsStore.iconConfiguration(
                 from: appearance,
-                inputSourceMarkerStyle: fields.inputSourceMarkerStyle
+                inputSourceMarkerStyle: fields.inputSourceMarkerStyle,
+                inputSourceCaseDisplay: fields.inputSourceCaseDisplay
+                    ?? settings.inputSourceCaseDisplay
             )
             merged.formUnion(
                 IconContentDependencyResolver.dependencies(

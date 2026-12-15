@@ -55,7 +55,8 @@ enum IconInstancesEditorContextFactory {
         return IconEditorContextBox(
             InstanceIconEditorContext(
                 initial: fields,
-                fallbackAppearance: .current(store)
+                fallbackAppearance: .current(store),
+                fallbackInputSourceCaseDisplay: store.inputSourceCaseDisplay
             ) { newFields in
                 guard var current = store.menuBarInstances.instances.first(where: { $0.id == id }) else {
                     return

@@ -86,6 +86,12 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "أيقونة النظام";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "حالة الأحرف";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "كيف يعرض الرمز الأوسط الأحرف لتخطيطات لوحة المفاتيح الإنجليزية. تتابع المتابعة Caps Lock وShift؛ توقف الأحرف الثابتة وإيقاف الفحص. يعرض إيقاف رمز مصدر الإدخال بدلًا من الحرف.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "متابعة Caps Lock / Shift";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "دائمًا A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "دائمًا a";
+"settings.appIcon.middleIcon.inputSourceCase.off" = "إيقاف";
 "settings.network.connectionIcons" = "نمط أيقونات الاتصال";
 "settings.network.connectionIcons.description" = "عند التمكين، تستخدم الحالة المحددة أيقونة إشارة Wi-Fi القياسية بدلًا من علامتها الخاصة.";
 "settings.network.wifiIconForEthernet" = "استخدام أيقونة Wi-Fi لإيثرنت";

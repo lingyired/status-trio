@@ -117,6 +117,23 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(SettingsStore(defaults: suite.defaults).inputSourceMarkerStyle, .systemIcon)
     }
 
+    func testInputSourceCaseDisplayDefaultsToFollowAndPersists() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let first = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(first.inputSourceCaseDisplay, .follow)
+
+        first.inputSourceCaseDisplay = .uppercase
+        let reopened = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(reopened.inputSourceCaseDisplay, .uppercase)
+
+        // Missing or unknown stored raw values keep the historical follow
+        // behaviour instead of silently turning the letter off.
+        suite.defaults.set("some-future-case", forKey: SettingsStore.inputSourceCaseDisplayDefaultsKey)
+        XCTAssertEqual(SettingsStore(defaults: suite.defaults).inputSourceCaseDisplay, .follow)
+    }
+
     func testRefreshIntervalDefaultsAndRange() {
         let store = SettingsStore(defaults: makeSuite().defaults)
 

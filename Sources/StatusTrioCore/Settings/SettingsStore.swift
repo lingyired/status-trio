@@ -254,6 +254,9 @@ final class SettingsStore: ObservableObject {
     /// to `.systemIcon`, so the Apple Pinyin 简/繁 marker stays opt-in and a
     /// downgrade never changes the shipped icon behaviour.
     static let inputSourceMarkerStyleDefaultsKey = "inputSourceMarkerStyle"
+    /// Raw value of `InputSourceCaseDisplay`. Missing or unknown values decode
+    /// to `.follow`, keeping the #279 Caps Lock / Shift behaviour by default.
+    static let inputSourceCaseDisplayDefaultsKey = "inputSourceCaseDisplay"
     /// Raw value of `PanelBackgroundStyle`. Missing or unknown values derive
     /// from the running OS, and a stored `.liquidGlass` on macOS < 26 resolves
     /// to `.classicMaterial` so a downgrade never selects an unavailable
@@ -1351,6 +1354,18 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 inputSourceMarkerStyle.rawValue,
                 forKey: Self.inputSourceMarkerStyleDefaultsKey
+            )
+        }
+    }
+
+    /// How the English-layout input source draws its letter case: follow
+    /// Caps Lock / Shift (default), a fixed `A` / `a`, or off (no letter, and
+    /// no modifier observer). See `InputSourceCaseDisplay`.
+    @Published var inputSourceCaseDisplay: InputSourceCaseDisplay {
+        didSet {
+            defaults.set(
+                inputSourceCaseDisplay.rawValue,
+                forKey: Self.inputSourceCaseDisplayDefaultsKey
             )
         }
     }
@@ -4042,6 +4057,12 @@ final class SettingsStore: ObservableObject {
         self.inputSourceMarkerStyle = storedMarkerStyle
             .flatMap(InputSourceMarkerStyle.init(rawValue:))
             ?? .systemIcon
+        let storedCaseDisplay = defaults.string(
+            forKey: Self.inputSourceCaseDisplayDefaultsKey
+        )
+        self.inputSourceCaseDisplay = storedCaseDisplay
+            .flatMap(InputSourceCaseDisplay.init(rawValue:))
+            ?? .follow
         let legacyPriorityKey: String? = switch source {
         case .inputSource: Self.prioritizesNetworkErrorsOverInputSourceDefaultsKey
         case .bluetoothDevice: Self.prioritizesNetworkErrorsOverBluetoothAudioDefaultsKey

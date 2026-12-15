@@ -577,7 +577,8 @@ struct StatusIconPreviewCard: View {
             phase: phase,
             showsChargingEffect: store.showsMenuBarChargingEffect,
             inputSource: inputSourceController?.state.iconDescriptor(
-                markerStyle: store.inputSourceMarkerStyle
+                markerStyle: store.inputSourceMarkerStyle,
+                caseDisplay: store.inputSourceCaseDisplay
             ),
             isHighPowerMode: isHighPowerMode,
             bottomIndicatorSource: store.bottomIndicatorSource,
@@ -652,7 +653,8 @@ struct StatusIconPreviewCard: View {
         let environment = IconInstanceSceneBuilder.installedEnvironment
         let liveInputs = environment.liveInputs()
         let inputSource = inputSourceController?.state.iconDescriptor(
-            markerStyle: store.inputSourceMarkerStyle
+            markerStyle: store.inputSourceMarkerStyle,
+            caseDisplay: store.inputSourceCaseDisplay
         )
         let key = IconPreviewSceneDataKey(
             store: ObjectIdentifier(store),
@@ -728,6 +730,7 @@ struct StatusIconPreviewCard: View {
             appearance: appearance,
             testsChargingEffect: store.testsChargingEffect,
             inputSourceMarkerStyle: store.inputSourceMarkerStyle,
+            inputSourceCaseDisplay: store.inputSourceCaseDisplay,
             bottomIndicatorSource: store.bottomIndicatorSource,
             bottomIndicatorMetric: store.bottomIndicatorMetric,
             bottomIndicatorStyle: store.effectiveBottomIndicatorStyle,
@@ -825,7 +828,8 @@ struct DockIconPreviewTile: View {
             backgroundStyle: resolvedBackgroundStyle,
             size: size,
             inputSource: inputSourceController?.state.iconDescriptor(
-                markerStyle: store.inputSourceMarkerStyle
+                markerStyle: store.inputSourceMarkerStyle,
+                caseDisplay: store.inputSourceCaseDisplay
             ),
             previewCache: previewCache
         )

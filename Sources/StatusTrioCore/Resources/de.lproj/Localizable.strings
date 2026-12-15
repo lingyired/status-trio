@@ -103,6 +103,12 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "Systemsymbol";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "Groß-/Kleinschreibung";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "Wie das mittlere Symbol Buchstaben für englische Tastaturlayouts zeigt. Folgen prüft Caps Lock und Umschalttaste; feste Buchstaben und Aus beenden die Prüfung. Aus zeigt das Symbol der Eingabequelle statt eines Buchstabens.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Caps Lock / Umschalt folgen";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Immer A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Immer a";
+"settings.appIcon.middleIcon.inputSourceCase.off" = "Aus";
 "settings.network.connectionIcons" = "Stil der Verbindungssymbole";
 "settings.network.connectionIcons.description" = "Wenn aktiviert, verwendet der ausgewählte Status das standardmäßige WLAN-Signal-Symbol anstelle seiner speziellen Markierung.";
 "settings.network.wifiIconForEthernet" = "WLAN-Symbol für Ethernet verwenden";

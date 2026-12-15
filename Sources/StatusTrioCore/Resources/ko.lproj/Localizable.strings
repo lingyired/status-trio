@@ -103,6 +103,12 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "시스템 아이콘";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "대소문자 표시";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "영어 키보드 배열의 가운데 아이콘 글자 표시 방식입니다. 따라가기는 Caps Lock과 Shift를 확인합니다. 고정 A/a와 끔은 확인을 중지하며, 끔은 글자 대신 입력 소스 아이콘을 표시합니다.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Caps Lock / Shift 따라가기";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "항상 A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "항상 a";
+"settings.appIcon.middleIcon.inputSourceCase.off" = "끔";
 "settings.network.connectionIcons" = "연결 아이콘 스타일";
 "settings.network.connectionIcons.description" = "활성화하면 선택한 상태가 전용 표시 대신 표준 Wi-Fi 신호 아이콘으로 표시됩니다.";
 "settings.network.wifiIconForEthernet" = "Ethernet에 Wi-Fi 아이콘 사용";
