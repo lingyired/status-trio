@@ -3508,7 +3508,7 @@
         "uiAccessible" : true
       },
       "category" : "icon",
-      "description" : "英文键盘布局的输入法中间图标如何显示字母大小写；固定字母或关闭时不监听 Caps Lock / Shift。",
+      "description" : "英文键盘布局的输入法中间图标如何显示字母大小写；固定字母时不监听 Caps Lock / Shift。",
       "id" : "icon.inputSourceCaseDisplay",
       "options" : [
         {
@@ -3525,11 +3525,6 @@
           "id" : "lowercase",
           "title" : "固定显示 a",
           "value" : "lowercase"
-        },
-        {
-          "id" : "off",
-          "title" : "关闭",
-          "value" : "off"
         }
       ],
       "provider" : "core",

@@ -104,11 +104,10 @@
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
 "settings.appIcon.middleIcon.inputSourceCase" = "大文字・小文字";
-"settings.appIcon.middleIcon.inputSourceCase.description" = "英語キーボード配列の中央アイコンの文字表示です。フォローは Caps Lock と Shift を確認します。固定表示とオフでは確認を停止し、オフでは文字の代わりに入力ソースのアイコンを表示します。";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "英語キーボード配列の中央アイコンの文字表示です。フォローは Caps Lock と Shift を確認します。固定表示では確認を停止します。";
 "settings.appIcon.middleIcon.inputSourceCase.follow" = "Caps Lock / Shift に合わせる";
 "settings.appIcon.middleIcon.inputSourceCase.uppercase" = "常に A";
 "settings.appIcon.middleIcon.inputSourceCase.lowercase" = "常に a";
-"settings.appIcon.middleIcon.inputSourceCase.off" = "オフ";
 "settings.network.connectionIcons" = "接続アイコンのスタイル";
 "settings.network.connectionIcons.description" = "有効にすると、選択した状態は専用マークではなく標準の Wi-Fi シグナルアイコンで表示されます。";
 "settings.network.wifiIconForEthernet" = "Ethernet に Wi-Fi アイコンを使用";

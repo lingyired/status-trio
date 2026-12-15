@@ -821,7 +821,6 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsInputSourceCaseFollow = "settings.appIcon.middleIcon.inputSourceCase.follow"
     case settingsInputSourceCaseUppercase = "settings.appIcon.middleIcon.inputSourceCase.uppercase"
     case settingsInputSourceCaseLowercase = "settings.appIcon.middleIcon.inputSourceCase.lowercase"
-    case settingsInputSourceCaseOff = "settings.appIcon.middleIcon.inputSourceCase.off"
     case settingsNetworkConnectionIcons = "settings.network.connectionIcons"
     case settingsNetworkConnectionIconsDescription = "settings.network.connectionIcons.description"
     case settingsNetworkDesignerEntry = "settings.network.designerEntry"

@@ -226,12 +226,10 @@ carried per ring instance with `nil` inheriting the main icon) chooses how the
 English layouts draw their letter:
 
 - `.follow` (default): the `a`/`A` behaviour above;
-- `.uppercase` / `.lowercase`: a fixed `A` / `a`, with modifiers ignored;
-- `.off`: no `A`/`a` letter; the source's own icon is kept and `shortLabel` is
-  cleared so the renderer falls back to its keyboard glyph.
+- `.uppercase` / `.lowercase`: a fixed `A` / `a`, with modifiers ignored.
 
-Only `.follow` starts `SystemInputSourceModifierObserver`. Fixed-letter and off
-modes — and the panel's input-source list — never observe Caps Lock or Shift.
+Only `.follow` starts `SystemInputSourceModifierObserver`. Fixed-letter modes —
+and the panel's input-source list — never observe Caps Lock or Shift.
 `InputSourceController.setModifierObservationEnabled(_:)` starts or stops the
 observer without stopping the input-source reads, and clears stale modifier
 state when observation is turned off. Menu Bar, Dock, ring instances and the

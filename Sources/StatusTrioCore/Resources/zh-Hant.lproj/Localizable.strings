@@ -104,11 +104,10 @@
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "簡 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
 "settings.appIcon.middleIcon.inputSourceCase" = "字母大小寫";
-"settings.appIcon.middleIcon.inputSourceCase.description" = "英文鍵盤佈局的中間圖示顯示方式。跟隨大小寫會檢查 Caps Lock 與 Shift；固定顯示或關閉後不再檢查按鍵，關閉時顯示輸入來源圖示而不是 A/a。";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "英文鍵盤佈局的中間圖示顯示方式。跟隨大小寫會檢查 Caps Lock 與 Shift；固定顯示 A 或 a 後不再檢查按鍵。";
 "settings.appIcon.middleIcon.inputSourceCase.follow" = "跟隨大小寫";
 "settings.appIcon.middleIcon.inputSourceCase.uppercase" = "固定顯示 A";
 "settings.appIcon.middleIcon.inputSourceCase.lowercase" = "固定顯示 a";
-"settings.appIcon.middleIcon.inputSourceCase.off" = "關閉";
 "settings.network.connectionIcons" = "連線圖示樣式";
 "settings.network.connectionIcons.description" = "啟用後，對應狀態會改用一般 Wi‑Fi 訊號圖示，不再顯示專用標記。";
 "settings.network.wifiIconForEthernet" = "有線連線使用 Wi‑Fi 圖示";

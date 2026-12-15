@@ -14,7 +14,7 @@ final class IconConfigurationSchemaExtensionTests: XCTestCase {
         configuration.behaviors.splitGapProgress = true
         configuration.appearance.bluetoothIconColor = BluetoothIconColorConfiguration(storageValue: "primary")
         configuration.appearance.inputSourceMarkerStyle = .script
-        configuration.appearance.inputSourceCaseDisplay = .off
+        configuration.appearance.inputSourceCaseDisplay = .lowercase
         configuration.appearance.bluetoothSymbolScale = 1.9
         configuration.appearance.batteryStatusColors = BatteryStatusColorsConfiguration(
             discharging: "preset:sky",
@@ -29,7 +29,7 @@ final class IconConfigurationSchemaExtensionTests: XCTestCase {
         XCTAssertEqual(decoded.behaviors.splitGapProgress, true)
         XCTAssertEqual(decoded.appearance.bluetoothIconColor, configuration.appearance.bluetoothIconColor)
         XCTAssertEqual(decoded.appearance.inputSourceMarkerStyle, .script)
-        XCTAssertEqual(decoded.appearance.inputSourceCaseDisplay, .off)
+        XCTAssertEqual(decoded.appearance.inputSourceCaseDisplay, .lowercase)
         XCTAssertEqual(decoded.appearance.bluetoothSymbolScale, 1.9, accuracy: 0.0001)
         XCTAssertEqual(decoded.appearance.batteryStatusColors, configuration.appearance.batteryStatusColors)
     }

@@ -104,11 +104,10 @@
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
 "settings.appIcon.middleIcon.inputSourceCase" = "Casse des lettres";
-"settings.appIcon.middleIcon.inputSourceCase.description" = "Affichage des lettres du symbole central pour les dispositions de clavier anglaises. Suivre vérifie Verr. maj et Maj ; les lettres fixes et Désactivé arrêtent la vérification. Désactivé affiche l’icône de la source au lieu d’une lettre.";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "Affichage des lettres du symbole central pour les dispositions de clavier anglaises. Suivre vérifie Verr. maj et Maj ; les lettres fixes arrêtent la vérification.";
 "settings.appIcon.middleIcon.inputSourceCase.follow" = "Suivre Verr. maj / Maj";
 "settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Toujours A";
 "settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Toujours a";
-"settings.appIcon.middleIcon.inputSourceCase.off" = "Désactivé";
 "settings.network.connectionIcons" = "Style des icônes de connexion";
 "settings.network.connectionIcons.description" = "Lorsque cette option est activée, l’état sélectionné utilise l’icône de signal Wi-Fi standard au lieu de son symbole spécifique.";
 "settings.network.wifiIconForEthernet" = "Utiliser l’icône Wi-Fi pour Ethernet";

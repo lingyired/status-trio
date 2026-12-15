@@ -76,7 +76,11 @@ final class InputSourceModifierTests: XCTestCase {
         )
     }
 
-    func testFixedCaseModesIgnoreModifiersAndKeepOnlyOffWithoutALetter() {
+    func testCaseDisplayHasOnlyFollowAndTwoFixedLetterModes() {
+        XCTAssertEqual(InputSourceCaseDisplay.allCases, [.follow, .uppercase, .lowercase])
+    }
+
+    func testFixedCaseModesIgnoreModifiers() {
         for (caps, shift) in [(false, false), (false, true), (true, false), (true, true)] {
             let mods = InputSourceModifiers(capsLock: caps, shift: shift)
             let upper = abc.applying(caseDisplay: .uppercase, modifiers: mods)
@@ -85,9 +89,6 @@ final class InputSourceModifierTests: XCTestCase {
             let lower = abc.applying(caseDisplay: .lowercase, modifiers: mods)
             XCTAssertEqual(lower.shortLabel, "a")
             XCTAssertNil(lower.iconURL)
-            let off = abc.applying(caseDisplay: .off, modifiers: mods)
-            XCTAssertNil(off.shortLabel, "off must not draw A/a")
-            XCTAssertEqual(off.iconURL, abc.iconURL, "off keeps the source's own icon")
         }
     }
 
@@ -112,16 +113,15 @@ final class InputSourceModifierTests: XCTestCase {
         XCTAssertEqual(state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .follow)?.shortLabel, "A")
         XCTAssertEqual(state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .uppercase)?.shortLabel, "A")
         XCTAssertEqual(state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .lowercase)?.shortLabel, "a")
-        XCTAssertNil(state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .off)?.shortLabel)
         XCTAssertEqual(state.iconDescriptor(markerStyle: .systemIcon)?.shortLabel, "A",
                        "default case display keeps the historical follow behaviour")
     }
 
-    func testFixedAndOffModesNeverStartTheModifierObserver() {
+    func testFixedCaseModesNeverStartTheModifierObserver() {
         let reader = ModifierSourceReader()
         let modifiers = FakeInputSourceModifierObserver()
         let controller = InputSourceController(reader: reader, modifierObserver: modifiers)
-        for mode in [InputSourceCaseDisplay.uppercase, .lowercase, .off] {
+        for mode in [InputSourceCaseDisplay.uppercase, .lowercase] {
             XCTAssertFalse(mode.observesModifiers)
             controller.start(observingModifiers: mode.observesModifiers)
             XCTAssertEqual(modifiers.startCount, 0, "\(mode) must not observe Caps Lock / Shift")
@@ -152,7 +152,10 @@ final class InputSourceModifierTests: XCTestCase {
         controller.refresh()
         XCTAssertEqual(reader.reads, readsAfterStop + 1,
                        "input-source reads keep working without the modifier observer")
-        XCTAssertNil(controller.state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .off)?.shortLabel)
+        XCTAssertEqual(
+            controller.state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .lowercase)?.shortLabel,
+            "a"
+        )
 
         modifiers.current = .init(capsLock: false, shift: true)
         controller.setModifierObservationEnabled(true)

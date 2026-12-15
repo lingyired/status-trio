@@ -7,8 +7,6 @@ import Foundation
 ///   This is the #279 behaviour and the only mode that needs
 ///   `SystemInputSourceModifierObserver`.
 /// - `.uppercase` / `.lowercase`: draw a fixed letter; no modifier observer.
-/// - `.off`: suppress the case letter; the source's own icon (or the renderer's
-///   keyboard glyph fallback) is drawn and no modifier observer runs.
 ///
 /// Every other input source — Apple Pinyin, third-party IMEs — keeps its own
 /// icon and label in every mode.
@@ -16,7 +14,6 @@ enum InputSourceCaseDisplay: String, CaseIterable, Codable, Identifiable, Sendab
     case follow
     case uppercase
     case lowercase
-    case off
 
     var id: Self { self }
 
@@ -28,7 +25,6 @@ enum InputSourceCaseDisplay: String, CaseIterable, Codable, Identifiable, Sendab
         case .follow: .settingsInputSourceCaseFollow
         case .uppercase: .settingsInputSourceCaseUppercase
         case .lowercase: .settingsInputSourceCaseLowercase
-        case .off: .settingsInputSourceCaseOff
         }
     }
 }
