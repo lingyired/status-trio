@@ -138,6 +138,174 @@ final class IconAirPodsDemandWiringTests: XCTestCase {
         wiring.stop()
     }
 
+    // MARK: - Independent ring instances
+
+    func testIndependentAirPodsRingRequestsActivationAndBatteryReadOnce() async {
+        let (settings, defaults) = makeSettings()
+        defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.outerRingContent = .systemBattery
+
+        let bluetooth = SpyBluetoothDemandSource()
+        bluetooth.setDevices([connectedAirPods])
+        let wiring = IconAirPodsDemandWiring(settings: settings, bluetooth: bluetooth)
+        wiring.start()
+        await settle()
+
+        XCTAssertTrue(bluetooth.activationRequests.isEmpty)
+        XCTAssertTrue(bluetooth.batteryRequests.isEmpty)
+
+        settings.updateMenuBarInstance(airPodsRingInstance())
+        await settle()
+        await settle()
+
+        XCTAssertEqual(bluetooth.activationRequests, [IconSourceDemandBridge.batteryLevelsToken])
+        XCTAssertEqual(bluetooth.batteryRequests, [IconSourceDemandBridge.batteryLevelsToken])
+        wiring.stop()
+    }
+
+    func testModifyingIndependentRingToAirPodsRequestsWithoutBluetoothEvent() async {
+        let (settings, defaults) = makeSettings()
+        defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.outerRingContent = .systemBattery
+
+        let bluetooth = SpyBluetoothDemandSource()
+        bluetooth.setDevices([connectedAirPods])
+        let wiring = IconAirPodsDemandWiring(settings: settings, bluetooth: bluetooth)
+        let instance = airPodsRingInstance(outerRing: .systemBattery)
+        settings.updateMenuBarInstance(instance)
+        wiring.start()
+        await settle()
+
+        XCTAssertTrue(bluetooth.activationRequests.isEmpty)
+        XCTAssertTrue(bluetooth.batteryRequests.isEmpty)
+
+        var updated = instance
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .airPodsBattery
+        updated.content = .ring(fields)
+        settings.updateMenuBarInstance(updated)
+        await settle()
+
+        XCTAssertEqual(bluetooth.activationRequests, [IconSourceDemandBridge.batteryLevelsToken])
+        XCTAssertEqual(bluetooth.batteryRequests, [IconSourceDemandBridge.batteryLevelsToken])
+        wiring.stop()
+    }
+
+    func testDisablingIndependentRingReleasesClaims() async {
+        let (settings, defaults) = makeSettings()
+        defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.outerRingContent = .systemBattery
+
+        let bluetooth = SpyBluetoothDemandSource()
+        bluetooth.setDevices([connectedAirPods])
+        let wiring = IconAirPodsDemandWiring(settings: settings, bluetooth: bluetooth)
+        let instance = airPodsRingInstance()
+        settings.updateMenuBarInstance(instance)
+        wiring.start()
+        await settle()
+        XCTAssertEqual(bluetooth.batteryRequests.count, 1)
+
+        var disabled = instance
+        disabled.isEnabled = false
+        settings.updateMenuBarInstance(disabled)
+        await settle()
+
+        XCTAssertEqual(bluetooth.activationReleases, [IconSourceDemandBridge.batteryLevelsToken])
+        XCTAssertEqual(bluetooth.batteryReleases, [IconSourceDemandBridge.batteryLevelsToken])
+        XCTAssertEqual(bluetooth.batteryRequests.count, 1)
+        wiring.stop()
+    }
+
+    func testDockOnlyPlacementReleasesIndependentRingClaims() async {
+        let (settings, defaults) = makeSettings()
+        defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.outerRingContent = .systemBattery
+
+        let bluetooth = SpyBluetoothDemandSource()
+        bluetooth.setDevices([connectedAirPods])
+        let wiring = IconAirPodsDemandWiring(settings: settings, bluetooth: bluetooth)
+        settings.updateMenuBarInstance(airPodsRingInstance())
+        wiring.start()
+        await settle()
+        XCTAssertEqual(bluetooth.batteryRequests.count, 1)
+
+        settings.appIconPlacement = .dockOnly
+        await settle()
+
+        XCTAssertEqual(bluetooth.activationReleases, [IconSourceDemandBridge.batteryLevelsToken])
+        XCTAssertEqual(bluetooth.batteryReleases, [IconSourceDemandBridge.batteryLevelsToken])
+        wiring.stop()
+    }
+
+    func testDisconnectingAirPodsReleasesOnlyIndependentRingBatteryRead() async {
+        let (settings, defaults) = makeSettings()
+        defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.outerRingContent = .systemBattery
+
+        let bluetooth = SpyBluetoothDemandSource()
+        bluetooth.setDevices([connectedAirPods])
+        let wiring = IconAirPodsDemandWiring(settings: settings, bluetooth: bluetooth)
+        settings.updateMenuBarInstance(airPodsRingInstance())
+        wiring.start()
+        await settle()
+        XCTAssertEqual(bluetooth.batteryRequests.count, 1)
+
+        bluetooth.setDevices([])
+        await settle()
+
+        XCTAssertTrue(bluetooth.activationReleases.isEmpty)
+        XCTAssertEqual(bluetooth.batteryReleases, [IconSourceDemandBridge.batteryLevelsToken])
+        wiring.stop()
+    }
+
+    func testTurningOffBatteryDisplayReleasesOnlyIndependentRingRead() async {
+        let (settings, defaults) = makeSettings()
+        defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.outerRingContent = .systemBattery
+
+        let bluetooth = SpyBluetoothDemandSource()
+        bluetooth.setDevices([connectedAirPods])
+        let wiring = IconAirPodsDemandWiring(settings: settings, bluetooth: bluetooth)
+        settings.updateMenuBarInstance(airPodsRingInstance())
+        wiring.start()
+        await settle()
+        XCTAssertEqual(bluetooth.batteryRequests.count, 1)
+
+        settings.showsBluetoothBatteryLevels = false
+        await settle()
+
+        XCTAssertTrue(bluetooth.activationReleases.isEmpty)
+        XCTAssertEqual(bluetooth.batteryReleases, [IconSourceDemandBridge.batteryLevelsToken])
+        wiring.stop()
+    }
+
+    func testHidingIndependentRingKeepsMainIconAirPodsDemand() async {
+        let (settings, defaults) = makeSettings()
+        defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.outerRingContent = .airPodsBattery
+
+        let bluetooth = SpyBluetoothDemandSource()
+        bluetooth.setDevices([connectedAirPods])
+        let wiring = IconAirPodsDemandWiring(settings: settings, bluetooth: bluetooth)
+        let instance = airPodsRingInstance()
+        settings.updateMenuBarInstance(instance)
+        wiring.start()
+        await settle()
+        XCTAssertEqual(bluetooth.activationRequests.count, 1)
+        XCTAssertEqual(bluetooth.batteryRequests.count, 1)
+
+        var disabled = instance
+        disabled.isEnabled = false
+        settings.updateMenuBarInstance(disabled)
+        await settle()
+
+        XCTAssertTrue(bluetooth.activationReleases.isEmpty)
+        XCTAssertTrue(bluetooth.batteryReleases.isEmpty)
+        XCTAssertEqual(bluetooth.activationRequests.count, 1)
+        XCTAssertEqual(bluetooth.batteryRequests.count, 1)
+        wiring.stop()
+    }
+
     // MARK: - Source snapshot hold
 
     func testHeldAirPodsBatterySurvivesTheFreshnessWindow() {
@@ -204,6 +372,14 @@ final class IconAirPodsDemandWiringTests: XCTestCase {
     private func makeSettings() -> (SettingsStore, UserDefaults) {
         let defaults = UserDefaults(suiteName: defaultsSuiteName)!
         return (SettingsStore(defaults: defaults), defaults)
+    }
+
+    private func airPodsRingInstance(
+        outerRing: OuterRingContent = .airPodsBattery
+    ) -> MenuBarInstance {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = outerRing
+        return MenuBarInstance(name: "AirPods Ring", content: .ring(fields))
     }
 
     private func settle() async {

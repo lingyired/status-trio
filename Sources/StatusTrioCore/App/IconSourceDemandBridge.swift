@@ -9,6 +9,7 @@ struct IconSourceDemandBridge {
 
     mutating func reconcile(
         configuration: IconConfigurationV1,
+        dependencies: IconContentDependencies? = nil,
         userOptedInToBackgroundBattery: Bool,
         bluetoothDevices: [BluetoothDevice],
         selectedAirPodsAddress: String?,
@@ -17,7 +18,14 @@ struct IconSourceDemandBridge {
         requestBatteryLevels: (String) -> Void,
         releaseBatteryLevels: (String) -> Void
     ) {
-        let needsMonitor = IconSourceDemandPolicy.requiresBluetoothMonitor(in: configuration)
+        let resolvedDependencies = dependencies
+            ?? IconContentDependencyResolver.dependencies(
+                configuration: configuration,
+                targetIsAudio: false
+            )
+        let needsMonitor = IconSourceDemandPolicy.requiresBluetoothMonitor(
+            in: resolvedDependencies
+        )
         if needsMonitor && !activationClaimed {
             activationClaimed = requestActivation(Self.batteryLevelsToken)
         } else if !needsMonitor && activationClaimed {
@@ -26,7 +34,7 @@ struct IconSourceDemandBridge {
         }
 
         let needsBatteryLevels = IconSourceDemandPolicy.shouldReadAirPodsBattery(
-            configuration: configuration,
+            dependencies: resolvedDependencies,
             userOptedIn: userOptedInToBackgroundBattery,
             bluetoothDevices: bluetoothDevices,
             selectedAddress: selectedAirPodsAddress
@@ -52,11 +60,19 @@ struct IconSourceDemandBridge {
 }
 
 enum IconSourceDemandPolicy {
+    static func requiresAirPodsBattery(in dependencies: IconContentDependencies) -> Bool {
+        dependencies.requiresAirPodsBattery
+    }
+
     static func requiresAirPodsBattery(in configuration: IconConfigurationV1,
                                        bindings: IconSlotBindingsV1? = nil) -> Bool {
         IconContentDependencyResolver.dependencies(
             configuration: configuration, targetIsAudio: false, bindings: bindings
         ).requiresAirPodsBattery
+    }
+
+    static func requiresBluetoothMonitor(in dependencies: IconContentDependencies) -> Bool {
+        dependencies.requiresBluetoothMonitor
     }
 
     static func requiresBluetoothMonitor(in configuration: IconConfigurationV1,
@@ -91,6 +107,20 @@ enum IconSourceDemandPolicy {
             menuBar: placement.showsMenuBarIcon ? metricIDs : nil,
             dock: placement.showsDockIcon ? metricIDs : nil
         )
+    }
+
+    static func shouldReadAirPodsBattery(
+        dependencies: IconContentDependencies,
+        userOptedIn: Bool,
+        bluetoothDevices: [BluetoothDevice],
+        selectedAddress: String?
+    ) -> Bool {
+        userOptedIn
+            && requiresAirPodsBattery(in: dependencies)
+            && AirPodsBatteryIconSnapshot.hasConnectedSelection(
+                devices: bluetoothDevices,
+                selectedAddress: selectedAddress
+            )
     }
 
     static func shouldReadAirPodsBattery(
