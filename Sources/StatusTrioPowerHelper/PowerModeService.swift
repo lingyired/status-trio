@@ -534,9 +534,12 @@ final class PowerModeService: NSObject, PowerHelperXPCProtocol {
                 reply.send(false, diagnostic.wireString(detail: error.localizedDescription))
                 return
             }
-            // Reply with the state the daemon observes after the change so the app
-            // never has to assume the write took.
-            reply.send(await runner.currentDisableSleep() ?? enabled, nil)
+            switch await runner.readDisableSleepDiagnosed() {
+            case .value(let observed):
+                reply.send(observed, nil)
+            case let .failure(diagnostic, detail):
+                reply.send(false, diagnostic.wireString(detail: detail))
+            }
         }
     }
 

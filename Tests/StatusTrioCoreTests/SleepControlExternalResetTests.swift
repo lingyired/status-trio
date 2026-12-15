@@ -275,7 +275,7 @@ final class SleepControlExternalResetTests: XCTestCase {
         control: SleepControlController
     ) async {
         client.setLandSetAndThrowOnce()
-        client.setFailReadOnCall(4)
+        client.setFailReadOnCall(5)
         client.externalSet(false)
         control.updatePowerState(battery: battery(connected: false, percentage: 99))
         await waitUntil { client.setCalls.count == 2 }
@@ -487,10 +487,12 @@ final class SleepControlExternalResetTests: XCTestCase {
         await waitUntil { client.pendingReadCount == 1 }
 
         control.setLidSleep(false)
-        await waitUntil { !control.isPreventingLidSleep }
+        await waitUntil { client.pendingReadCount == 2 }
         XCTAssertEqual(client.setCalls, [true, false])
 
         client.resumeRead(false)
+        client.resumeRead(false)
+        await waitUntil { !control.isPreventingLidSleep }
         for _ in 0..<50 { await Task.yield() }
         XCTAssertEqual(client.setCalls, [true, false], "a late verification must not re-enable")
         XCTAssertFalse(control.isPreventingLidSleep)
@@ -697,7 +699,11 @@ final class SleepControlExternalResetTests: XCTestCase {
         XCTAssertTrue(control.isPreventingLidSleep)
         XCTAssertTrue(owner.ownsDisableSleep)
         XCTAssertEqual(client.setCalls, [true])
-        XCTAssertEqual(client.readCalls, 2, "the superseded read must not enter the retry loop")
+        XCTAssertEqual(
+            client.readCalls,
+            3,
+            "the superseded read must not enter the retry loop; the write still needs confirmation"
+        )
         control.stop()
     }
 
@@ -716,7 +722,7 @@ final class SleepControlExternalResetTests: XCTestCase {
         await startOwnedLidSleep(control)
         control.setLidTimer(.oneHour)
 
-        client.setSuspendReadOnCall(3)
+        client.setSuspendReadOnCall(4)
         client.externalSet(false)
         control.updatePowerState(battery: battery(connected: false, percentage: 99))
         await waitUntil { client.pendingReadCount == 1 }
@@ -782,7 +788,7 @@ final class SleepControlExternalResetTests: XCTestCase {
         await startOwnedLidSleep(control)
         control.setLidTimer(.oneHour)
 
-        client.setSuspendReadOnCall(3)
+        client.setSuspendReadOnCall(4)
         client.externalSet(false)
         control.updatePowerState(battery: battery(connected: false, percentage: 99))
         await waitUntil { client.pendingReadCount == 1 }

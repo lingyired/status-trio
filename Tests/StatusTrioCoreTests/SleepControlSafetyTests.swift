@@ -330,7 +330,11 @@ final class SleepControlSafetyTests: XCTestCase {
         XCTAssertNil(control.lidSleepExternalState, "a recovered read must not leave a notice")
         XCTAssertNil(control.lidSleepFailureCode)
         XCTAssertEqual(client.setCalls, [true])
-        XCTAssertEqual(client.readCalls, 2, "the first timeout is retried once")
+        XCTAssertEqual(
+            client.readCalls,
+            3,
+            "the first timeout is retried once, then the write is confirmed by an independent read"
+        )
     }
 
     /// When the helper never answers, the copy must say it is starting rather
@@ -552,5 +556,89 @@ final class SleepControlSafetyTests: XCTestCase {
         XCTAssertEqual(client.setCalls, settledCalls,
                        "a stale retry must not issue another write")
         XCTAssertTrue(control.isPreventingLidSleep)
+    }
+
+    // MARK: - Old helper replies cannot replace independent readback
+
+    func testLegacyDisableReplyWithFailedReadbackKeepsOwnershipUntilReconnectConfirmsOff() async {
+        let client = ControllableClient()
+        let ownership = ProbeOwnership()
+        let readiness = ProbeReadiness(isReady: true)
+        let control = make(client: client, readiness: readiness, ownership: ownership)
+        control.start()
+        await waitUntil { control.helperCapability == .available }
+        control.setLidSleep(true)
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+        XCTAssertTrue(ownership.ownsDisableSleep)
+
+        client.setFailReadCount(99)
+        control.setLidSleep(false)
+        await waitUntil { !control.isApplyingLidSleep && control.lastError != nil }
+
+        XCTAssertTrue(
+            control.isPreventingLidSleep,
+            "an unconfirmed off must not clear the active presentation"
+        )
+        XCTAssertTrue(ownership.ownsDisableSleep,
+                      "a legacy false reply must not clear ownership while readback fails")
+        XCTAssertTrue(control.needsTerminationCleanup)
+
+        readiness.setReady(false)
+        await waitUntil { control.helperCapability == .unavailable }
+        client.setFailReadCount(0)
+        readiness.setReady(true)
+        await waitUntil { !ownership.ownsDisableSleep }
+
+        XCTAssertFalse(ownership.ownsDisableSleep)
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(control.isPreventingLidSleep)
+        XCTAssertFalse(control.needsTerminationCleanup)
+        control.stop()
+    }
+
+    func testLegacyEnableReplyWithFailedReadbackDoesNotReportEnabledAndRetainsCleanup() async {
+        let client = ControllableClient()
+        let ownership = ProbeOwnership()
+        let control = make(client: client, ownership: ownership)
+        client.setFailReadOnCall(2)
+
+        control.setLidSleep(true)
+        await waitUntil { !control.isApplyingLidSleep && control.lastError != nil }
+
+        XCTAssertFalse(control.isPreventingLidSleep,
+                       "a legacy true reply must not be presented as enabled")
+        XCTAssertTrue(ownership.ownsDisableSleep)
+        XCTAssertTrue(control.needsTerminationCleanup)
+        XCTAssertEqual(control.lidSleepExternalState, .stateUnreadable)
+        XCTAssertTrue(client.disableSleep)
+        control.stop()
+
+        let restarted = make(client: client, ownership: ownership)
+        restarted.start()
+        await waitUntil { !ownership.ownsDisableSleep }
+
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(ownership.ownsDisableSleep)
+        restarted.stop()
+    }
+
+    func testShutdownKeepsOwnershipWhileReadbackIsPending() async {
+        let client = ControllableClient()
+        let ownership = ProbeOwnership()
+        let control = make(client: client, ownership: ownership)
+        control.setLidSleep(true)
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+
+        client.setSuspendReads(true)
+        let shutdown = Task { await control.shutdown() }
+        await waitUntil { client.pendingReadCount == 1 }
+
+        XCTAssertTrue(ownership.ownsDisableSleep,
+                      "a quit wait that expires must leave the durable cleanup marker")
+        client.completeNextRead(false)
+        await shutdown.value
+
+        XCTAssertFalse(ownership.ownsDisableSleep)
+        XCTAssertFalse(client.disableSleep)
     }
 }

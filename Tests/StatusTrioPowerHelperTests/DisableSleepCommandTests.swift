@@ -3,6 +3,24 @@ import XCTest
 @testable import PowerHelperProtocol
 @testable import StatusTrioPowerHelper
 
+private final class DisableSleepServiceRunner: PmsetRunning, @unchecked Sendable {
+    var setCalls: [Bool] = []
+    var readResult: DisableSleepReadResult = .value(false)
+    private(set) var readCalls = 0
+
+    func setLowPowerMode(enabled: Bool) async throws {}
+    func currentLowPowerMode() async -> Bool? { false }
+
+    func setDisableSleep(enabled: Bool) async throws {
+        setCalls.append(enabled)
+    }
+
+    func readDisableSleepDiagnosed() async -> DisableSleepReadResult {
+        readCalls += 1
+        return readResult
+    }
+}
+
 final class DisableSleepCommandTests: XCTestCase {
     func testArgumentsEnableAndDisable() {
         XCTAssertEqual(DisableSleepCommand.arguments(enabled: true), ["-a", "disablesleep", "1"])
@@ -112,6 +130,46 @@ final class DisableSleepCommandTests: XCTestCase {
         }
         XCTAssertEqual(exitCode, .readPmsetNonZeroExit)
         XCTAssertTrue(detail.contains("boom"))
+    }
+
+    func testServiceSetDisableSleepReturnsDiagnosedReadFailure() {
+        let runner = DisableSleepServiceRunner()
+        runner.readResult = .failure(.readPmsetNonZeroExit, "boom")
+        let service = PowerModeService(runner: runner)
+        let replied = expectation(description: "reply arrives")
+
+        service.setDisableSleep(false) { observed, errorDescription in
+            XCTAssertFalse(observed)
+            XCTAssertEqual(
+                DisableSleepDiagnostic.decode(errorDescription).code,
+                .readPmsetNonZeroExit
+            )
+            XCTAssertTrue(errorDescription?.contains("boom") == true)
+            replied.fulfill()
+        }
+
+        wait(for: [replied], timeout: 2)
+        XCTAssertEqual(runner.setCalls, [false])
+        XCTAssertEqual(runner.readCalls, 1)
+    }
+
+    func testServiceSetDisableSleepRepliesWithDiagnosedReadValue() {
+        for expected in [true, false] {
+            let runner = DisableSleepServiceRunner()
+            runner.readResult = .value(expected)
+            let service = PowerModeService(runner: runner)
+            let replied = expectation(description: "reply arrives for \(expected)")
+
+            service.setDisableSleep(!expected) { observed, errorDescription in
+                XCTAssertEqual(observed, expected, "reply must carry the independent read value")
+                XCTAssertNil(errorDescription)
+                replied.fulfill()
+            }
+
+            wait(for: [replied], timeout: 2)
+            XCTAssertEqual(runner.setCalls, [!expected])
+            XCTAssertEqual(runner.readCalls, 1)
+        }
     }
 
     private func makeScript(_ body: String) throws -> URL {
