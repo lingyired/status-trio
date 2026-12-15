@@ -245,12 +245,23 @@ enum IconInstanceSceneBuilder {
             appearance: appearance,
             testsChargingEffect: store.testsChargingEffect,
             inputSourceMarkerStyle: fields.inputSourceMarkerStyle,
+            inputSourceCaseDisplay: resolvedInputSourceCaseDisplay(fields: fields, store: store),
             bottomIndicatorSource: fields.bottomIndicatorSource,
             bottomIndicatorMetric: fields.bottomIndicatorMetric,
             bottomIndicatorStyle: bottomIndicatorStyle(fields),
             bluetoothVolumeColor: fields.bluetoothVolumeColor,
             slotBindings: slotBindings
         )
+    }
+
+    /// `nil` on a ring instance keeps following the main icon's current
+    /// case-display choice, the same inheritance rule as the optional
+    /// appearance fields.
+    static func resolvedInputSourceCaseDisplay(
+        fields: IconLayerFields,
+        store: SettingsStore
+    ) -> InputSourceCaseDisplay {
+        fields.inputSourceCaseDisplay ?? store.inputSourceCaseDisplay
     }
 
     // MARK: - Live inputs
@@ -332,7 +343,8 @@ enum IconInstanceSceneBuilder {
             // `menuBarInputs` function; an instance must not assemble its own
             // copy of these mappings.
             inputSource: live.inputSourceState?.iconDescriptor(
-                markerStyle: fields.inputSourceMarkerStyle
+                markerStyle: fields.inputSourceMarkerStyle,
+                caseDisplay: resolvedInputSourceCaseDisplay(fields: fields, store: store)
             ),
             systemPower: live.systemPower,
             isHighPowerMode: live.isHighPowerMode,

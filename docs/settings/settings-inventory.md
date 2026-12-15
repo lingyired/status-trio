@@ -120,6 +120,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `iconSlotBindings` | `IconSlotBindingsV1` | `.classic` | `iconSlotBindingsV1` | SettingsStore.swift:37 | `compositePreference` | ✅ |
 | `iconSlotBindingsLoadError` | `IconSlotBindingsCodecError?` | `init` | `—` | SettingsStore.swift:44 | `internalState` | — |
 | `inputSourceMarkerStyle` | `InputSourceMarkerStyle` | `init` | `inputSourceMarkerStyle` | SettingsStore.swift:1013 | `publicPreference` | ✅ |
+| `inputSourceCaseDisplay` | `InputSourceCaseDisplay` | `init` | `inputSourceCaseDisplay` | SettingsStore.swift:1364 | `publicPreference` | ✅ |
 | `localIconPluginDirectories` | `[String]` | `[]` | `localIconPluginDirectories.v1` | SettingsStore.swift:52 | `compositePreference` | ✅ |
 | `memoryRingDisplayMode` | `RingValueDisplayMode` | `init` | `memoryRingDisplayModeV1` | SettingsStore.swift:1455 | `publicPreference` | ✅ |
 | `monochromeChargingRing` | `Bool?` | `init` | `monochromeChargingRing` | SettingsStore.swift:785 | `publicPreference` | ✅ |

@@ -165,6 +165,7 @@ enum SettingsPreferenceCatalog {
                         default: SettingsStore.defaultConnectionCenterMetric,
                         allowed: HardwareMonitorMetric.allCases),
             enumeration("inputSourceMarkerStyle", \.inputSourceMarkerStyle, default: .systemIcon),
+            enumeration("inputSourceCaseDisplay", \.inputSourceCaseDisplay, default: .follow),
             boolean("prioritizesNetworkErrors", \.prioritizesNetworkErrors, default: true),
             bluetoothColorPreference,
             // Deliberately excluded: the AirPods ring arc colours (left / right /

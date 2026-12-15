@@ -51,6 +51,7 @@ struct MiddleIconSettingsGroup: View {
             if editor.connectionCenterSource == .inputSource {
                 SettingsDivider()
                 inputSourceMarkerRow
+                inputSourceCaseRow
             }
 
             if editor.connectionCenterSource == .hardwareMetric {
@@ -315,6 +316,34 @@ struct MiddleIconSettingsGroup: View {
             .settingsMenuPickerWidth()
             .accessibilityLabel(localization.string(.settingsInputSourceMarker))
             .accessibilityIdentifier("appIcon.inputSourceMarker")
+        }
+    }
+
+    /// How the middle icon draws the letter case for English keyboard layouts.
+    /// The fixed-letter and off modes stop the Caps Lock / Shift observer.
+    private var inputSourceCaseRow: some View {
+        SettingsRow(
+            // `textformat*` symbols switch to localized glyphs in the Chinese
+            // UI (格式 / 大小 / 甲乙丙). The boxed A keeps the letter literal.
+            "a.square",
+            tint: .blue,
+            title: localization.string(.settingsInputSourceCase),
+            subtitle: localization.string(.settingsInputSourceCaseDescription)
+        ) {
+            Picker(
+                localization.string(.settingsInputSourceCase),
+                selection: context.binding(get: { $0.inputSourceCaseDisplay },
+                                           write: { $0.inputSourceCaseDisplay = $1 })
+            ) {
+                ForEach(InputSourceCaseDisplay.allCases) { display in
+                    Text(localization.string(display.titleKey)).tag(display)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .settingsMenuPickerWidth()
+            .accessibilityLabel(localization.string(.settingsInputSourceCase))
+            .accessibilityIdentifier("appIcon.inputSourceCaseDisplay")
         }
     }
 }

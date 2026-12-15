@@ -115,6 +115,11 @@ struct IconLayerFields: Codable, Equatable, Sendable {
     var prioritizesNetworkErrors: Bool
     var bluetoothAudioIconChoice: BluetoothAudioIconChoice
     var inputSourceMarkerStyle: InputSourceMarkerStyle
+    /// How the English-layout input source draws its letter case. `nil` keeps
+    /// following the main icon's current value, like the other optional
+    /// appearance fields, so instances saved before this option existed keep
+    /// decoding and inherit the main icon's `.follow` default.
+    var inputSourceCaseDisplay: InputSourceCaseDisplay? = nil
 
     // MARK: - Bottom indicator
 
@@ -236,6 +241,7 @@ extension IconLayerFields {
             prioritizesNetworkErrors: store.prioritizesNetworkErrors,
             bluetoothAudioIconChoice: store.bluetoothAudioIconChoice,
             inputSourceMarkerStyle: store.inputSourceMarkerStyle,
+            inputSourceCaseDisplay: store.inputSourceCaseDisplay,
             bottomIndicatorSource: store.bottomIndicatorSource,
             bottomIndicatorMetric: store.bottomIndicatorMetric,
             wifiBottomIndicatorStyle: store.wifiBottomIndicatorStyle,

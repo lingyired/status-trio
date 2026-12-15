@@ -74,8 +74,13 @@ final class IconInstanceDemandWiringTests: XCTestCase {
             MenuBarInstancesConfiguration(instances: instances)
         }
 
-        func instance(center: ConnectionCenterSource, enabled: Bool = true) -> MenuBarInstance {
+        func instance(
+            center: ConnectionCenterSource,
+            enabled: Bool = true,
+            caseDisplay: InputSourceCaseDisplay? = nil
+        ) -> MenuBarInstance {
             var fields = IconLayerFields.classic
+            fields.inputSourceCaseDisplay = caseDisplay
             fields.connectionCenterSource = center
             return MenuBarInstance(name: "Ring", isEnabled: enabled, content: .ring(fields))
         }
@@ -89,5 +94,48 @@ final class IconInstanceDemandWiringTests: XCTestCase {
         XCTAssertFalse(AppEnvironment.ringInstancesNeedInputSource(
             configuration([instance(center: .inputSource, enabled: false)])
         ), "a disabled instance must not keep the monitor alive")
+
+        // The Caps Lock / Shift observer is a narrower demand than the TIS
+        // reads: only `.follow` needs it. Fixed-letter modes (even though they
+        // still draw the selected input source) must not start it.
+        let panelOnly: Set<PopupSection> = [.inputSource]
+        XCTAssertTrue(AppEnvironment.inputSourceNeedsModifierObservation(
+            centerSource: .inputSource, enabledSections: [],
+            instances: configuration([]), caseDisplay: .follow
+        ))
+        XCTAssertFalse(AppEnvironment.inputSourceNeedsModifierObservation(
+            centerSource: .inputSource, enabledSections: [],
+            instances: configuration([]), caseDisplay: .uppercase
+        ))
+        XCTAssertFalse(AppEnvironment.inputSourceNeedsModifierObservation(
+            centerSource: .inputSource, enabledSections: [],
+            instances: configuration([]), caseDisplay: .lowercase
+        ))
+        XCTAssertFalse(AppEnvironment.inputSourceNeedsModifierObservation(
+            centerSource: .network, enabledSections: panelOnly,
+            instances: configuration([]), caseDisplay: .follow
+        ), "the panel's input-source list never needs the modifier observer")
+
+        // An instance with no explicit choice inherits the global one.
+        XCTAssertTrue(AppEnvironment.inputSourceNeedsModifierObservation(
+            centerSource: .network, enabledSections: [],
+            instances: configuration([instance(center: .inputSource)]), caseDisplay: .follow
+        ))
+        XCTAssertFalse(AppEnvironment.inputSourceNeedsModifierObservation(
+            centerSource: .network, enabledSections: [],
+            instances: configuration([instance(center: .inputSource)]), caseDisplay: .lowercase
+        ))
+        XCTAssertTrue(AppEnvironment.inputSourceNeedsModifierObservation(
+            centerSource: .network, enabledSections: [],
+            instances: configuration([
+                instance(center: .inputSource, caseDisplay: .follow)
+            ]), caseDisplay: .lowercase
+        ), "an instance that explicitly follows modifiers keeps the observer alive")
+        XCTAssertFalse(AppEnvironment.inputSourceNeedsModifierObservation(
+            centerSource: .network, enabledSections: [],
+            instances: configuration([
+                instance(center: .inputSource, enabled: false, caseDisplay: .follow)
+            ]), caseDisplay: .follow
+        ), "a disabled instance cannot demand the modifier observer")
     }
 }

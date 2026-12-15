@@ -11,6 +11,7 @@ final class InstanceIconEditorContext: IconEditorContext {
     private let fallbackAppearance: IconAppearanceFields
     private let fallbackCenterMetric: HardwareMonitorMetric
     private let fallbackCenterCustomIcon: MenuBarIconSpec?
+    private let fallbackInputSourceCaseDisplay: InputSourceCaseDisplay
     private let onChange: (IconLayerFields) -> Void
 
     init(
@@ -18,12 +19,14 @@ final class InstanceIconEditorContext: IconEditorContext {
         fallbackAppearance: IconAppearanceFields = .defaults,
         fallbackCenterMetric: HardwareMonitorMetric = .cpuUsage,
         fallbackCenterCustomIcon: MenuBarIconSpec? = nil,
+        fallbackInputSourceCaseDisplay: InputSourceCaseDisplay = .follow,
         onChange: @escaping (IconLayerFields) -> Void
     ) {
         current = initial
         self.fallbackAppearance = fallbackAppearance
         self.fallbackCenterMetric = fallbackCenterMetric
         self.fallbackCenterCustomIcon = fallbackCenterCustomIcon
+        self.fallbackInputSourceCaseDisplay = fallbackInputSourceCaseDisplay
         self.onChange = onChange
     }
 
@@ -226,6 +229,11 @@ final class InstanceIconEditorContext: IconEditorContext {
     var inputSourceMarkerStyle: InputSourceMarkerStyle {
         get { current.inputSourceMarkerStyle }
         set { update { $0.inputSourceMarkerStyle = newValue } }
+    }
+
+    var inputSourceCaseDisplay: InputSourceCaseDisplay {
+        get { current.inputSourceCaseDisplay ?? fallbackInputSourceCaseDisplay }
+        set { update { $0.inputSourceCaseDisplay = newValue } }
     }
 
     // MARK: - Bottom indicator

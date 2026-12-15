@@ -3508,6 +3508,43 @@
         "uiAccessible" : true
       },
       "category" : "icon",
+      "description" : "英文键盘布局的输入法中间图标如何显示字母大小写；固定字母时不监听 Caps Lock / Shift。",
+      "id" : "icon.inputSourceCaseDisplay",
+      "options" : [
+        {
+          "id" : "follow",
+          "title" : "跟随大小写",
+          "value" : "follow"
+        },
+        {
+          "id" : "uppercase",
+          "title" : "固定显示 A",
+          "value" : "uppercase"
+        },
+        {
+          "id" : "lowercase",
+          "title" : "固定显示 a",
+          "value" : "lowercase"
+        }
+      ],
+      "provider" : "core",
+      "storageKey" : "inputSourceCaseDisplay",
+      "title" : "输入法大小写显示",
+      "type" : "enumeration",
+      "uiPath" : "设置 › 应用图标 › 输入法大小写显示"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
       "description" : "输入源指示的样式。",
       "id" : "icon.inputSourceMarkerStyle",
       "options" : [

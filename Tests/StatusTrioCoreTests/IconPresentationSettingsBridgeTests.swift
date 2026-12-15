@@ -28,6 +28,7 @@ final class IconPresentationSettingsBridgeTests: XCTestCase {
             ("batterySplitGapProgress", { $0.batterySplitGapProgress = true }),
             ("bluetoothIconColor", { $0.bluetoothIconColor = .primary }),
             ("inputSourceMarkerStyle", { $0.inputSourceMarkerStyle = .zhong }),
+            ("inputSourceCaseDisplay", { $0.inputSourceCaseDisplay = .uppercase }),
             ("connectionCenterSource", { $0.connectionCenterSource = .batteryPercentage }),
             ("ringStrokeStyle", { $0.ringStrokeStyle = .bold })
         ]

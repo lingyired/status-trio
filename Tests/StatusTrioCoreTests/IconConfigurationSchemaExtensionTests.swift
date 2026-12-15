@@ -14,6 +14,7 @@ final class IconConfigurationSchemaExtensionTests: XCTestCase {
         configuration.behaviors.splitGapProgress = true
         configuration.appearance.bluetoothIconColor = BluetoothIconColorConfiguration(storageValue: "primary")
         configuration.appearance.inputSourceMarkerStyle = .script
+        configuration.appearance.inputSourceCaseDisplay = .lowercase
         configuration.appearance.bluetoothSymbolScale = 1.9
         configuration.appearance.batteryStatusColors = BatteryStatusColorsConfiguration(
             discharging: "preset:sky",
@@ -28,6 +29,7 @@ final class IconConfigurationSchemaExtensionTests: XCTestCase {
         XCTAssertEqual(decoded.behaviors.splitGapProgress, true)
         XCTAssertEqual(decoded.appearance.bluetoothIconColor, configuration.appearance.bluetoothIconColor)
         XCTAssertEqual(decoded.appearance.inputSourceMarkerStyle, .script)
+        XCTAssertEqual(decoded.appearance.inputSourceCaseDisplay, .lowercase)
         XCTAssertEqual(decoded.appearance.bluetoothSymbolScale, 1.9, accuracy: 0.0001)
         XCTAssertEqual(decoded.appearance.batteryStatusColors, configuration.appearance.batteryStatusColors)
     }
@@ -41,6 +43,7 @@ final class IconConfigurationSchemaExtensionTests: XCTestCase {
         behaviors.removeValue(forKey: "splitGapProgress")
         appearance.removeValue(forKey: "bluetoothIconColor")
         appearance.removeValue(forKey: "inputSourceMarkerStyle")
+        appearance.removeValue(forKey: "inputSourceCaseDisplay")
         appearance.removeValue(forKey: "bluetoothSymbolScale")
         appearance.removeValue(forKey: "batteryStatusColors")
         root["behaviors"] = behaviors
@@ -52,6 +55,7 @@ final class IconConfigurationSchemaExtensionTests: XCTestCase {
         XCTAssertEqual(decoded.behaviors.splitGapProgress, false)
         XCTAssertEqual(decoded.appearance.bluetoothIconColor, .classic)
         XCTAssertEqual(decoded.appearance.inputSourceMarkerStyle, .systemIcon)
+        XCTAssertEqual(decoded.appearance.inputSourceCaseDisplay, .follow)
         XCTAssertEqual(
             decoded.appearance.bluetoothSymbolScale,
             BluetoothAudioIconOptions.defaultSymbolScale,

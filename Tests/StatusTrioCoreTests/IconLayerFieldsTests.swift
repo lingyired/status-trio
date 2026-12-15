@@ -50,6 +50,42 @@ final class IconLayerFieldsTests: XCTestCase {
         snapshot.appearance = nil
         snapshot.centerMetric = nil
         snapshot.centerCustomIcon = nil
+        snapshot.inputSourceCaseDisplay = nil
         XCTAssertEqual(snapshot, IconLayerFields.classic)
+    }
+
+    /// Instances saved before the letter-case option existed must keep decoding
+    /// and inherit the main icon's choice instead of pinning `.follow`.
+    func testLegacyPayloadWithoutCaseDisplayDecodesToInherit() throws {
+        let data = try JSONEncoder().encode(IconLayerFields.classic)
+        var root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        root.removeValue(forKey: "inputSourceCaseDisplay")
+        let legacy = try JSONSerialization.data(withJSONObject: root)
+
+        let decoded = try JSONDecoder().decode(IconLayerFields.self, from: legacy)
+        XCTAssertNil(decoded.inputSourceCaseDisplay)
+        XCTAssertEqual(decoded, .classic)
+    }
+
+    func testInstanceCaseDisplayInheritsMainChoiceUntilSet() {
+        let suite = "StatusTrioCoreTests.IconLayerFieldsCase.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removeTestSuite(named: suite) }
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.inputSourceCaseDisplay, .follow)
+
+        let mainChoice = store.inputSourceCaseDisplay
+        var inherited = IconLayerFields.classic
+        XCTAssertEqual(
+            IconInstanceSceneBuilder.resolvedInputSourceCaseDisplay(fields: inherited, store: store),
+            mainChoice
+        )
+
+        inherited.inputSourceCaseDisplay = .lowercase
+        XCTAssertEqual(
+            IconInstanceSceneBuilder.resolvedInputSourceCaseDisplay(fields: inherited, store: store),
+            .lowercase
+        )
     }
 }

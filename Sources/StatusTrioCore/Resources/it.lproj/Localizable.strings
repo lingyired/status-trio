@@ -103,6 +103,11 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "Icona di sistema";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "Maiuscole e minuscole";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "Come l’icona centrale mostra le lettere per le tastiere inglesi. Segui controlla Blocco Maiuscole e Maiusc; le lettere fisse smettono di controllare.";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "Segui Blocco Maiuscole / Maiusc";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "Sempre A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "Sempre a";
 "settings.network.connectionIcons" = "Stile delle icone di connessione";
 "settings.network.connectionIcons.description" = "Se attivato, lo stato selezionato usa l’icona standard del segnale Wi-Fi invece del simbolo dedicato.";
 "settings.network.wifiIconForEthernet" = "Usa l’icona Wi-Fi per Ethernet";

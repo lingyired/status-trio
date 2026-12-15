@@ -492,12 +492,13 @@ final class AppEnvironment {
     /// default — means no TIS reads and no distributed observers at all.
     private func startInputSourceMonitoringIfNeeded() {
         guard inputSourceLifecycleCancellables.isEmpty else { return }
-        Publishers.CombineLatest3(
+        Publishers.CombineLatest4(
             settings.$connectionCenterSource.removeDuplicates(),
             settings.$enabledPopupSections.removeDuplicates(),
-            settings.$menuBarInstances.removeDuplicates()
+            settings.$menuBarInstances.removeDuplicates(),
+            settings.$inputSourceCaseDisplay.removeDuplicates()
         )
-        .sink { [weak self] centerSource, enabledSections, instances in
+        .sink { [weak self] centerSource, enabledSections, instances, caseDisplay in
             guard let self else { return }
             // A ring instance that draws the input source is a demand owner
             // too: without it the controller never started and the instance
@@ -506,7 +507,13 @@ final class AppEnvironment {
                 || enabledSections.contains(.inputSource)
                 || Self.ringInstancesNeedInputSource(instances)
             if isNeeded {
-                inputSourceController.start()
+                let observesModifiers = Self.inputSourceNeedsModifierObservation(
+                    centerSource: centerSource,
+                    enabledSections: enabledSections,
+                    instances: instances,
+                    caseDisplay: caseDisplay
+                )
+                inputSourceController.start(observingModifiers: observesModifiers)
             } else {
                 inputSourceController.stop()
             }
@@ -519,6 +526,24 @@ final class AppEnvironment {
         configuration.instances.contains { instance in
             guard instance.isEnabled, let fields = instance.content.ring else { return false }
             return fields.connectionCenterSource == .inputSource
+        }
+    }
+
+    /// The Caps Lock / Shift observer runs only when at least one surface that
+    /// draws the input source uses the `.follow` case display. Fixed-letter and
+    /// off modes, and the panel's input-source list, never need it.
+    nonisolated static func inputSourceNeedsModifierObservation(
+        centerSource: ConnectionCenterSource,
+        enabledSections: Set<PopupSection>,
+        instances: MenuBarInstancesConfiguration,
+        caseDisplay: InputSourceCaseDisplay
+    ) -> Bool {
+        if centerSource == .inputSource, caseDisplay.observesModifiers { return true }
+        return instances.instances.contains { instance in
+            guard instance.isEnabled, let fields = instance.content.ring,
+                  fields.connectionCenterSource == .inputSource else { return false }
+            let resolved = fields.inputSourceCaseDisplay ?? caseDisplay
+            return resolved.observesModifiers
         }
     }
 
@@ -766,8 +791,13 @@ final class AppEnvironment {
                 .eraseToAnyPublisher(),
             preferences: settings.iconPresentationPublisher,
             inputSources: inputSourceController.$state
-                .combineLatest(settings.$inputSourceMarkerStyle)
-                .map { state, markerStyle in state.iconDescriptor(markerStyle: markerStyle) }
+                .combineLatest(
+                    settings.$inputSourceMarkerStyle,
+                    settings.$inputSourceCaseDisplay
+                )
+                .map { state, markerStyle, caseDisplay in
+                    state.iconDescriptor(markerStyle: markerStyle, caseDisplay: caseDisplay)
+                }
                 .removeDuplicates()
                 .eraseToAnyPublisher(),
             systemPowers: store.powerSampling.$systemPower

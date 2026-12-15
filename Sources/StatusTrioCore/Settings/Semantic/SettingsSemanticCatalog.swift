@@ -1189,6 +1189,11 @@ enum SettingsSemanticCatalog {
             d.options = [opt("systemIcon", "系统图标"), opt("script", "脚本"), opt("zhong", "中")]
             d.storageKey = "inputSourceMarkerStyle"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("icon.inputSourceCaseDisplay", "输入法大小写显示", "icon", .enumeration, "英文键盘布局的输入法中间图标如何显示字母大小写；固定字母时不监听 Caps Lock / Shift。") { d in
+            d.uiPath = "设置 › 应用图标 › 输入法大小写显示"
+            d.options = [opt("follow", "跟随大小写"), opt("uppercase", "固定显示 A"), opt("lowercase", "固定显示 a")]
+            d.storageKey = "inputSourceCaseDisplay"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
         pref("icon.localPluginDirectories", "本地图标插件目录", "icon", .orderedList, "用户显式启用的本地图标包目录（路径属敏感信息）。") { d in
             d.uiPath = "设置 › 应用图标 › 插件"
             d.storageKey = "localIconPluginDirectories.v1"
