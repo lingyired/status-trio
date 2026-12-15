@@ -1902,11 +1902,11 @@
 "settings.colors.primaryHint" = "Primary: follows the system appearance - white in dark, black in light.";
 
 "quickActions.personal.cleanKeyboard" = "Key Clean";
-"quickActions.personal.cleanKeyboardHelp" = "Block typing. Click this tile again to unlock.";
+"quickActions.personal.cleanKeyboardHelp" = "Block typing. Press %@ or click this tile again to unlock.";
 "quickActions.personal.permission" = "Allow Accessibility access in System Settings, then try again.";
 "quickActions.personal.interrupted" = "System interrupted the action.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Press %@ to end screen cleaning.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Press %@ to exit cleaning.";
 "quickActions.personal.permissionShort" = "Needs access";
 "quickActions.personal.permissionTitle" = "Accessibility access needed";
 "quickActions.personal.permissionOpen" = "Open System Settings";
-"quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Turn it off in the Status Trio panel.";
+"quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Press %@ to exit, or turn it off in the Status Trio panel.";

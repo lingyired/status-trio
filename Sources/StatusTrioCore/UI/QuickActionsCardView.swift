@@ -71,6 +71,12 @@ struct QuickActionsCardView: View {
             // the app, so the panel re-reads it every time it opens.
             personal.refreshPermissions()
         }
+        .onChange(of: actions) { updatedActions in
+            personal.quickActionsVisibilityChanged(updatedActions)
+        }
+        .onDisappear {
+            personal.quickActionsDidDisappear()
+        }
     }
 
     // MARK: - Grid

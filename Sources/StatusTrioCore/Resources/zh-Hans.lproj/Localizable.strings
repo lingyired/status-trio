@@ -1903,11 +1903,11 @@
 "settings.colors.primaryHint" = "主色：跟随系统外观，深色显示白色，浅色显示黑色。";
 
 "quickActions.personal.cleanKeyboard" = "清洁键盘";
-"quickActions.personal.cleanKeyboardHelp" = "屏蔽普通键盘输入，再点此方块解锁。";
+"quickActions.personal.cleanKeyboardHelp" = "屏蔽普通键盘输入，按 %@ 或再点此方块解锁。";
 "quickActions.personal.permission" = "请在系统设置中授予辅助功能权限，然后重试。";
 "quickActions.personal.interrupted" = "操作已被系统中断。";
-"quickActions.personal.cleaningKeyboardExitHint" = "键盘清洁已开启，按 %@ 退出屏幕清洁";
+"quickActions.personal.cleaningKeyboardExitHint" = "键盘清洁已开启，按 %@ 退出清洁";
 "quickActions.personal.permissionShort" = "需授权";
 "quickActions.personal.permissionTitle" = "需要辅助功能权限";
 "quickActions.personal.permissionOpen" = "打开系统设置";
-"quickActions.personal.keyboardCleaningHint" = "当前开启了键盘清洁，请在 Status Trio 面板中关闭";
+"quickActions.personal.keyboardCleaningHint" = "当前开启了键盘清洁，按 %@ 退出，或在 Status Trio 面板中关闭";

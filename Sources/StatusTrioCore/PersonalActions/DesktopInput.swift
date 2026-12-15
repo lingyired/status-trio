@@ -2,9 +2,20 @@ import AppKit
 import Carbon
 @preconcurrency import ApplicationServices
 
+@MainActor
+protocol KeyboardEventFiltering: AnyObject {
+    func start(
+        events: [CGEventType],
+        filtering: Bool,
+        interrupted: @escaping () -> Void,
+        receive: @escaping (CGEventType, CGEvent) -> Bool
+    ) -> Bool
+    func stop()
+}
+
 // Installed on the main run loop. Filters return true only for events they consume.
 @MainActor
-final class DesktopInput {
+final class DesktopInput: KeyboardEventFiltering {
     private var port: CFMachPort?
     private var source: CFRunLoopSource?
     private var receive: ((CGEventType, CGEvent) -> Bool)?

@@ -1903,11 +1903,11 @@
 "settings.colors.primaryHint" = "Основной цвет: следует оформлению системы — белый в тёмном, чёрный в светлом.";
 
 "quickActions.personal.cleanKeyboard" = "Очистка клавиатуры";
-"quickActions.personal.cleanKeyboardHelp" = "Блокирует ввод с клавиатуры. Нажмите плитку ещё раз, чтобы разблокировать.";
+"quickActions.personal.cleanKeyboardHelp" = "Блокирует ввод с клавиатуры. Нажмите %@ или снова щёлкните плитку, чтобы разблокировать.";
 "quickActions.personal.permission" = "Разрешите доступ в разделе «Универсальный доступ» в настройках системы и повторите попытку.";
 "quickActions.personal.interrupted" = "Система прервала действие.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы завершить очистку экрана.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы завершить очистку.";
 "quickActions.personal.permissionShort" = "Нужен доступ";
 "quickActions.personal.permissionTitle" = "Требуется доступ «Универсальный доступ»";
 "quickActions.personal.permissionOpen" = "Открыть настройки системы";
-"quickActions.personal.keyboardCleaningHint" = "Очистка клавиатуры включена. Отключите её в панели Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы выйти, или отключите её в панели Status Trio.";

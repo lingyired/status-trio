@@ -1903,11 +1903,11 @@
 "settings.colors.primaryHint" = "Primärfarbe: folgt dem Systemerscheinungsbild – weiß im Dunkeln, schwarz im Hellen.";
 
 "quickActions.personal.cleanKeyboard" = "Tastatur reinigen";
-"quickActions.personal.cleanKeyboardHelp" = "Tastatureingaben blockieren. Zum Entsperren erneut auf die Kachel klicken.";
+"quickActions.personal.cleanKeyboardHelp" = "Tastatureingaben blockieren. %@ drücken oder erneut auf die Kachel klicken zum Entsperren.";
 "quickActions.personal.permission" = "Bitte in den Systemeinstellungen den Bedienungshilfen-Zugriff erlauben und erneut versuchen.";
 "quickActions.personal.interrupted" = "Das System hat die Aktion unterbrochen.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Zum Beenden der Bildschirmreinigung %@ drücken.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Zum Beenden der Reinigung %@ drücken.";
 "quickActions.personal.permissionShort" = "Zugriff nötig";
 "quickActions.personal.permissionTitle" = "Bedienungshilfen-Zugriff nötig";
 "quickActions.personal.permissionOpen" = "Systemeinstellungen öffnen";
-"quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. Schalte sie im Status Trio-Panel aus.";
+"quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. %@ drücken zum Beenden oder im Status Trio-Panel ausschalten.";

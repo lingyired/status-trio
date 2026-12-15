@@ -1903,11 +1903,11 @@
 "settings.colors.primaryHint" = "اللون الأساسي: يتبع مظهر النظام — أبيض في الداكن وأسود في الفاتح.";
 
 "quickActions.personal.cleanKeyboard" = "تنظيف لوحة المفاتيح";
-"quickActions.personal.cleanKeyboardHelp" = "احجب الكتابة. انقر على المربع مرة أخرى لإلغاء الحجب.";
+"quickActions.personal.cleanKeyboardHelp" = "احجب الكتابة. اضغط %@ أو انقر على المربع مرة أخرى لإلغاء الحجب.";
 "quickActions.personal.permission" = "امنح إذن الوصول الشامل في إعدادات النظام ثم أعد المحاولة.";
 "quickActions.personal.interrupted" = "قاطع النظام هذا الإجراء.";
-"quickActions.personal.cleaningKeyboardExitHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط على %@ لإنهاء تنظيف الشاشة.";
+"quickActions.personal.cleaningKeyboardExitHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط %@ لإنهاء التنظيف.";
 "quickActions.personal.permissionShort" = "يلزم الإذن";
 "quickActions.personal.permissionTitle" = "يلزم إذن الوصول الشامل";
 "quickActions.personal.permissionOpen" = "فتح إعدادات النظام";
-"quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. أوقفه من لوحة Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط %@ للخروج أو أوقفه من لوحة Status Trio.";

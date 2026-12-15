@@ -1,5 +1,26 @@
 import AppKit
 
+@MainActor
+protocol CleaningScreenControlling: AnyObject {
+    func show(
+        localization: Localization,
+        keyboardCleaningActive: Bool,
+        onExit: @escaping () -> Void
+    ) -> Bool
+    func updateKeyboardCleaning(_ isActive: Bool)
+    func updateDisplay()
+    func hide()
+}
+
+@MainActor
+protocol CleaningKeyboardHinting: AnyObject {
+    func show(text: String)
+    func hide()
+}
+
+extension CleaningScreen: CleaningScreenControlling {}
+extension CleaningKeyboardHint: CleaningKeyboardHinting {}
+
 /// The panel releases its view when closed. Keep active switches and the
 /// cleaning overlay alive independently of that view.
 @MainActor
@@ -17,12 +38,24 @@ final class PersonalActions: NSObject, ObservableObject {
     /// Whether the Accessibility grant the keyboard filter needs is in place.
     /// Re-read when the app becomes active again, so granting it in System
     /// Settings updates the panel and the Settings notice without a relaunch.
-    @Published private(set) var accessibilityGranted = AccessibilityPermission.isGranted
-    private let screen = CleaningScreen()
-    private let keyboard = DesktopInput()
-    private let keyboardHint = CleaningKeyboardHint()
+    @Published private(set) var accessibilityGranted: Bool
+    private let screen: CleaningScreenControlling
+    private let keyboard: KeyboardEventFiltering
+    private let keyboardHint: CleaningKeyboardHinting
+    private let permissionProvider: () -> Bool
+    private var keyboardSession = 0
 
-    override init() {
+    init(
+        screen: CleaningScreenControlling = CleaningScreen(),
+        keyboard: KeyboardEventFiltering = DesktopInput(),
+        keyboardHint: CleaningKeyboardHinting = CleaningKeyboardHint(),
+        permissionProvider: @escaping () -> Bool = { AccessibilityPermission.isGranted }
+    ) {
+        self.screen = screen
+        self.keyboard = keyboard
+        self.keyboardHint = keyboardHint
+        self.permissionProvider = permissionProvider
+        self.accessibilityGranted = permissionProvider()
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(screenChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
@@ -41,11 +74,24 @@ final class PersonalActions: NSObject, ObservableObject {
     }
 
     @objc func refreshPermissions() {
-        let granted = AccessibilityPermission.isGranted
+        let granted = permissionProvider()
         if granted != accessibilityGranted { accessibilityGranted = granted }
     }
 
     func isOn(_ action: QuickActionID) -> Bool { active.contains(action) }
+
+    func stopKeyboardCleaning() {
+        guard active.contains(.cleanKeyboard) else { return }
+        stop(.cleanKeyboard)
+    }
+
+    func quickActionsDidDisappear() {
+        stopKeyboardCleaning()
+    }
+
+    func quickActionsVisibilityChanged(_ actions: [QuickActionID]) {
+        if !actions.contains(.cleanKeyboard) { stopKeyboardCleaning() }
+    }
 
     func clearMessage() {
         if message != nil { message = nil }
@@ -59,6 +105,8 @@ final class PersonalActions: NSObject, ObservableObject {
         switch action {
         case .cleanScreen: screen.hide()
         case .cleanKeyboard:
+            guard active.contains(.cleanKeyboard) else { return }
+            keyboardSession &+= 1
             keyboard.stop()
             keyboardHint.hide()
         default: return
@@ -89,20 +137,33 @@ final class PersonalActions: NSObject, ObservableObject {
                 self?.stop(.cleanScreen)
             }
         case .cleanKeyboard:
+            keyboardSession &+= 1
+            let session = keyboardSession
+            let hint = localization.format(.personalKeyboardCleaningHint, ScreenExitHotKey.label)
             started = keyboard.start(events: [.keyDown, .keyUp, .flagsChanged], filtering: true,
                                      interrupted: interrupted) { [weak self] type, event in
-                guard let self, self.isOn(.cleanKeyboard) else { return false }
+                guard let self, self.isOn(.cleanKeyboard), self.keyboardSession == session else { return false }
                 if type == .keyDown {
-                    // Every key is swallowed here, so say why on screen. Queued
-                    // off the tap so building the first notice never risks the
-                    // event-tap timeout.
-                    let hint = localization.string(.personalKeyboardCleaningHint)
-                    DispatchQueue.main.async { [weak self] in self?.keyboardHint.show(text: hint) }
-                }
-                if self.isOn(.cleanScreen), type == .keyDown, ScreenExitHotKey.isExitKey(event),
-                   event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
-                    // Close the overlay after the event tap returns the key as consumed.
-                    DispatchQueue.main.async { [weak self] in self?.stop(.cleanScreen) }
+                    let isExit = ScreenExitHotKey.isExitKey(event)
+                        && event.getIntegerValueField(.keyboardEventAutorepeat) == 0
+                    if isExit {
+                        // Close after the event tap returns the key as consumed.
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self, self.isOn(.cleanKeyboard),
+                                  self.keyboardSession == session else { return }
+                            if self.isOn(.cleanScreen) { self.stop(.cleanScreen) }
+                            self.stopKeyboardCleaning()
+                        }
+                    } else {
+                        // Every key is swallowed here, so say why on screen.
+                        // Queued off the tap so building the notice never risks
+                        // the event-tap timeout.
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self, self.isOn(.cleanKeyboard),
+                                  self.keyboardSession == session else { return }
+                            self.keyboardHint.show(text: hint)
+                        }
+                    }
                 }
                 return true
             }

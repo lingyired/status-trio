@@ -1903,11 +1903,11 @@
 "settings.colors.primaryHint" = "기본 색상: 시스템 모양을 따르며, 다크에서는 흰색, 라이트에서는 검은색입니다.";
 
 "quickActions.personal.cleanKeyboard" = "키보드 청소";
-"quickActions.personal.cleanKeyboardHelp" = "키보드 입력을 차단합니다. 이 타일을 다시 클릭하면 해제됩니다.";
+"quickActions.personal.cleanKeyboardHelp" = "키보드 입력을 차단합니다. %@ 키를 누르거나 이 타일을 다시 클릭하면 해제됩니다.";
 "quickActions.personal.permission" = "시스템 설정에서 손쉬운 사용 권한을 허용한 뒤 다시 시도하세요.";
 "quickActions.personal.interrupted" = "시스템이 작업을 중단했습니다.";
-"quickActions.personal.cleaningKeyboardExitHint" = "키보드 청소가 켜져 있습니다. %@ 키를 눌러 화면 청소를 종료하세요.";
+"quickActions.personal.cleaningKeyboardExitHint" = "키보드 청소가 켜져 있습니다. %@ 키를 눌러 청소를 종료하세요.";
 "quickActions.personal.permissionShort" = "권한 필요";
 "quickActions.personal.permissionTitle" = "손쉬운 사용 권한 필요";
 "quickActions.personal.permissionOpen" = "시스템 설정 열기";
-"quickActions.personal.keyboardCleaningHint" = "키보드 청소가 켜져 있습니다. Status Trio 패널에서 끄세요.";
+"quickActions.personal.keyboardCleaningHint" = "키보드 청소가 켜져 있습니다. %@ 키를 눌러 종료하거나 Status Trio 패널에서 끄세요.";

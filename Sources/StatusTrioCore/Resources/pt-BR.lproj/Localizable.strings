@@ -1903,11 +1903,11 @@
 "settings.colors.primaryHint" = "Cor principal: segue a aparência do sistema — branca no escuro, preta no claro.";
 
 "quickActions.personal.cleanKeyboard" = "Limpar teclado";
-"quickActions.personal.cleanKeyboardHelp" = "Bloqueia a digitação. Clique no bloco de novo para desbloquear.";
+"quickActions.personal.cleanKeyboardHelp" = "Bloqueia a digitação. Pressione %@ ou clique no bloco de novo para desbloquear.";
 "quickActions.personal.permission" = "Permita o acesso de Acessibilidade nos Ajustes do Sistema e tente novamente.";
 "quickActions.personal.interrupted" = "O sistema interrompeu a ação.";
-"quickActions.personal.cleaningKeyboardExitHint" = "A limpeza do teclado está ativa. Pressione %@ para sair da limpeza da tela.";
+"quickActions.personal.cleaningKeyboardExitHint" = "A limpeza do teclado está ativa. Pressione %@ para sair da limpeza.";
 "quickActions.personal.permissionShort" = "Acesso necessário";
 "quickActions.personal.permissionTitle" = "Acesso de Acessibilidade necessário";
 "quickActions.personal.permissionOpen" = "Abrir Ajustes do Sistema";
-"quickActions.personal.keyboardCleaningHint" = "A limpeza do teclado está ativa. Desative-a no painel do Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "A limpeza do teclado está ativa. Pressione %@ para sair ou desative-a no painel do Status Trio.";

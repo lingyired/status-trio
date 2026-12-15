@@ -1903,11 +1903,11 @@
 "settings.colors.primaryHint" = "メインカラー：システムの外観に従い、ダークでは白、ライトでは黒になります。";
 
 "quickActions.personal.cleanKeyboard" = "キーボード清掃";
-"quickActions.personal.cleanKeyboardHelp" = "キーボード入力を一時的に遮断します。もう一度タイルをクリックすると解除されます。";
+"quickActions.personal.cleanKeyboardHelp" = "キーボード入力を一時的に遮断します。%@ を押すか、もう一度タイルをクリックすると解除されます。";
 "quickActions.personal.permission" = "システム設定でアクセシビリティを許可してから、もう一度お試しください。";
 "quickActions.personal.interrupted" = "システムにより操作が中断されました。";
-"quickActions.personal.cleaningKeyboardExitHint" = "キーボード清掃中です。%@ を押して画面清掃を終了します。";
+"quickActions.personal.cleaningKeyboardExitHint" = "キーボード清掃中です。%@ を押して清掃を終了します。";
 "quickActions.personal.permissionShort" = "要許可";
 "quickActions.personal.permissionTitle" = "アクセシビリティの許可が必要";
 "quickActions.personal.permissionOpen" = "システム設定を開く";
-"quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。Status Trio パネルでオフにしてください。";
+"quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。%@ を押して終了するか、Status Trio パネルでオフにしてください。";
