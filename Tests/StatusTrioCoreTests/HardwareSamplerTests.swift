@@ -253,6 +253,24 @@ final class HardwareSamplerTests: XCTestCase {
         XCTAssertEqual(snapshot[.cpuFrequency].value, 3.5)
     }
 
+    func testCPUFrequencyMetricUsesCoreWeightedOverallValue() {
+        let cpu = CPUReading(usage: 10, perCoreUsage: [], sampledAt: date)
+        let frequency = CPUFrequencyReading(efficiencyGHz: 2.0,
+                                            performanceGHz: 4.0,
+                                            superGHz: nil,
+                                            overallGHz: 3.2,
+                                            sampledAt: date)
+        let snapshot = HardwareSampler.collect(
+            ids: [.cpuFrequency], isFirstCPURead: false, at: date,
+            cpuProvider: { _ in cpu },
+            frequencyProvider: { _ in frequency },
+            includeCPUFrequency: true,
+            gpuProvider: { _ in nil },
+            memoryProvider: { _ in nil },
+            sensorProvider: { _, _, _, _, _ in self.sensors() })
+        XCTAssertEqual(snapshot[.cpuFrequency].value, 3.2)
+    }
+
     func testMemoryOnlyDoesNotTouchCPUOrSMC() {
         let snapshot = HardwareSampler.collect(ids: [.memoryUsage], isFirstCPURead: true, at: date,
                                                cpuProvider: { _ in XCTFail("memory must not read CPU"); return nil },

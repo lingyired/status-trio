@@ -28,6 +28,23 @@ struct CPUFrequencyReaderTests {
         #expect(decoded == [1_020, 1_320, 1_704, 2_088, 2_484, 2_568])
     }
 
+    @Test func weightsClusterAveragesByPhysicalCoreCount() {
+        let counts = CPUClusterCoreCounts(efficiency: 4, performance: 12, superCluster: 0)
+        let overall = CPUFrequencyReader.overallFrequency(efficiency: 2.0,
+                                                         performance: 4.0,
+                                                         superCluster: nil,
+                                                         coreCounts: counts)
+        #expect(overall == 3.5)
+    }
+
+    @Test func keepsPerformanceFallbackWhenCoreCountsAreUnknown() {
+        let overall = CPUFrequencyReader.overallFrequency(efficiency: 2.0,
+                                                         performance: 3.5,
+                                                         superCluster: nil,
+                                                         coreCounts: CPUClusterCoreCounts())
+        #expect(overall == 3.5)
+    }
+
     @Test func decodesKilohertzEncodedTablesFromM4AndM5() throws {
         let m4Efficiency = try #require(CPUFrequencyReader.decodeFrequencyTable(
             voltageTable([912_000, 1_044_000, 1_200_000, 1_476_000,

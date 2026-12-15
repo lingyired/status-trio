@@ -46,6 +46,20 @@ final class MenuBarMetricValueProviderTests: XCTestCase {
         XCTAssertEqual(result[.cpuUsage]?.availability, .measured)
     }
 
+    func testCachedCPUFrequencyKeepsItsTextWhileStale() {
+        var hardware = HardwareMetricsSnapshot()
+        hardware.samples[.cpuFrequency] = HardwareMetricSample(
+            value: 3.2,
+            unit: .none,
+            sampledAt: Date().addingTimeInterval(-20),
+            source: .mach,
+            availability: .stale
+        )
+        let result = provider.readings(for: [.cpuFrequency], hardware: hardware, status: status())
+        XCTAssertEqual(result[.cpuFrequency]?.text, "3.20 GHz")
+        XCTAssertEqual(result[.cpuFrequency]?.value, 3.2)
+    }
+
     func testExpandedStorageAndFrequencyMetricsFormat() {
         var hardware = HardwareMetricsSnapshot()
         hardware.samples[.memoryUsedBytes] = sample(8 * 1_073_741_824, .measured)

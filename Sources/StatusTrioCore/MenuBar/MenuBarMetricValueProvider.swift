@@ -200,7 +200,13 @@ struct MenuBarMetricValueProvider: MenuBarMetricValueProviding {
             }
             let sample = hardware.samples[hardwareID]
             let availability = sample?.availability ?? .collecting
-            guard availability == .measured, let value = sample?.value else {
+            // A CPU frequency estimate stays readable as a cached value: the
+            // next 5 s read may be late or reset, and "--" in between is worse
+            // than the last estimate. Everything else still requires a fresh read.
+            let cachedFrequency = hardwareID == .cpuFrequency
+                && availability == .stale
+                && (sample.map { Date().timeIntervalSince($0.sampledAt) <= HardwareMetricSample.cacheLifetime } ?? false)
+            guard availability == .measured || cachedFrequency, let value = sample?.value else {
                 return MenuBarMetricReading(text: Self.dash, value: nil, availability: availability)
             }
             return MenuBarMetricReading(

@@ -356,8 +356,11 @@ struct HardwareMetricsSnapshot: Equatable, Sendable {
             copy.memoryPressure = nil
         }
         if let frequency = cpuFrequency {
+            // Frequency is a cached estimate shown until a new read lands; the
+            // sample carries its own freshness, so the raw value may survive the
+            // short freshness window without being presented as live telemetry.
             let age = now.timeIntervalSince(frequency.sampledAt)
-            if age < -HardwareMetricSample.freshRange.upperBound || age > HardwareMetricSample.freshRange.upperBound {
+            if age < -HardwareMetricSample.cacheLifetime || age > HardwareMetricSample.cacheLifetime {
                 copy.cpuFrequency = nil
             }
         }

@@ -431,6 +431,43 @@ final class HardwareMetricsServiceTests: XCTestCase {
         service.stopAll()
     }
 
+    func testCPUFrequencyKeepsLastEstimateAcrossEmptyReads() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: recorder.waitingReader())
+        service.begin(.panel, metrics: [.cpuFrequency])
+        await awaitReadingStarted(recorder)
+        var first = HardwareMetricsSnapshot()
+        first.cpuFrequency = CPUFrequencyReading(efficiencyGHz: 2.0,
+                                                performanceGHz: 4.0,
+                                                superGHz: nil,
+                                                overallGHz: 3.5,
+                                                sampledAt: clock.date)
+        first.samples[.cpuFrequency] = HardwareMetricSample(
+            value: 3.5, unit: .none, sampledAt: clock.date,
+            source: .ioAccelerator, availability: .measured)
+        recorder.continuations[0].resume(returning: first)
+        await drain()
+        XCTAssertEqual(service.observable.snapshot.cpuFrequency?.overallGHz, 3.5)
+
+        clock.advance(20)
+        service.forceRefresh()
+        await awaitReadingStarted(recorder, count: 2)
+        var second = HardwareMetricsSnapshot()
+        second.samples[.cpuFrequency] = HardwareMetricSample(
+            value: nil, unit: .none, sampledAt: clock.date,
+            source: .ioAccelerator, availability: .temporarilyUnavailable)
+        recorder.continuations[1].resume(returning: second)
+        await drain()
+        XCTAssertEqual(service.observable.snapshot.cpuFrequency?.overallGHz, 3.5,
+                       "an empty read must not blank the last estimate")
+        XCTAssertEqual(service.observable.snapshot[.cpuFrequency].value, 3.5)
+        XCTAssertEqual(service.observable.snapshot[.cpuFrequency].availability, .stale)
+        service.stopAll()
+    }
+
     func testEndingDemandDiscardsLateResultAndClears() async {
         let clock = Clock()
         let recorder = Recorder()
