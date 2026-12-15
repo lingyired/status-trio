@@ -100,6 +100,186 @@ final class SettingsDeepLinkRoutingTests: XCTestCase {
 
     // MARK: - Page consumption
 
+    func testSearchingMainIconRingControlFromARingInstanceSelectsTheMainRingPage() async throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        let localization = makeLocalization(suite.defaults)
+        let ring = ringInstance(store: store)
+        store.updateMenuBarInstance(ring)
+        store.outerRingContent = .systemBattery
+        store.showsMenuBarChargingEffect = true
+        store.showsDockChargingEffect = false
+        store.showsChargingBoltHeartbeat = true
+        let originalInstance = try XCTUnwrap(
+            store.menuBarInstances.instances.first { $0.id == ring.id }
+        )
+        let link = PendingMenuBarInstanceLink()
+        let reveal = SettingsSearchReveal()
+
+        let hostingView = hostAppIconPage(
+            store: store,
+            localization: localization,
+            link: link,
+            reveal: reveal
+        )
+        defer { hostingView.removeFromSuperview() }
+
+        link.id = ring.id
+        NotificationCenter.default.post(name: .settingsSelectSection, object: nil)
+        settling(hostingView)
+        XCTAssertTrue(
+            anchors(of: hostingView).contains("appIcon.editor.instance.\(ring.id.uuidString)"),
+            "precondition: the ring instance is selected"
+        )
+
+        let entry = try XCTUnwrap(
+            SettingsSearchIndex.entries.first { $0.title == .settingsBatteryDockChargingEffect }
+        )
+        reveal.post(entry.reveal, mainIcon: entry.mainIcon)
+        await settlingAfterPublish(hostingView)
+
+        let revealedAnchors = anchors(of: hostingView)
+        XCTAssertTrue(
+            revealedAnchors.contains("appIcon.editor.main"),
+            "a main-icon search result must select the main icon"
+        )
+        XCTAssertFalse(
+            revealedAnchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
+            "the ring page must not stay on the instance"
+        )
+        XCTAssertTrue(
+            revealedAnchors.contains("appIcon.chargingEffects"),
+            "the main ring page shows the charging-effect controls"
+        )
+        XCTAssertTrue(
+            revealedAnchors.contains("appIcon.chargingEffects.dock"),
+            "the Dock charging-effect toggle is the concrete target"
+        )
+        XCTAssertEqual(store.outerRingContent, .systemBattery)
+        XCTAssertTrue(store.showsMenuBarChargingEffect)
+        XCTAssertFalse(store.showsDockChargingEffect)
+        XCTAssertTrue(store.showsChargingBoltHeartbeat)
+        XCTAssertEqual(
+            store.menuBarInstances.instances.first { $0.id == ring.id },
+            originalInstance,
+            "searching must leave the instance untouched"
+        )
+    }
+
+    func testSearchingMainIconChargingEffectWithAirPodsSourceTargetsTheRingSourceSelector() async throws {
+        try await assertNonBatterySourceTargetsRingSourceSelector(.airPodsBattery)
+    }
+
+    func testSearchingMainIconChargingEffectWithHardwareSourceTargetsTheRingSourceSelector() async throws {
+        try await assertNonBatterySourceTargetsRingSourceSelector(.hardwareMonitor)
+    }
+
+    func testRepeatedMainIconSearchReappliesTheRingTarget() async throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        let localization = makeLocalization(suite.defaults)
+        let reveal = SettingsSearchReveal()
+        let link = PendingMenuBarInstanceLink()
+        let hostingView = hostAppIconPage(
+            store: store,
+            localization: localization,
+            link: link,
+            reveal: reveal
+        )
+        defer { hostingView.removeFromSuperview() }
+
+        let entry = try XCTUnwrap(
+            SettingsSearchIndex.entries.first { $0.title == .settingsBatteryMenuBarChargingEffect }
+        )
+        reveal.post(entry.reveal, mainIcon: entry.mainIcon)
+        await settlingAfterPublish(hostingView)
+        XCTAssertTrue(anchors(of: hostingView).contains("appIcon.chargingEffects.menuBar"))
+
+        reveal.post("appIcon.segment.appearance")
+        await settlingAfterPublish(hostingView)
+        let appearanceAnchors = anchors(of: hostingView)
+        XCTAssertTrue(appearanceAnchors.contains("appIcon.appearanceGroup"))
+        XCTAssertFalse(appearanceAnchors.contains("appIcon.chargingEffects.menuBar"))
+
+        reveal.post(entry.reveal, mainIcon: entry.mainIcon)
+        await settlingAfterPublish(hostingView)
+        XCTAssertTrue(
+            anchors(of: hostingView).contains("appIcon.chargingEffects.menuBar"),
+            "selecting the same search result again must reapply the ring target"
+        )
+    }
+
+    func testCrossPageMainIconSearchAppliesWhenTheAppIconPageMounts() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        let localization = makeLocalization(suite.defaults)
+        store.outerRingContent = .systemBattery
+        let reveal = SettingsSearchReveal()
+        let entry = try XCTUnwrap(
+            SettingsSearchIndex.entries.first { $0.title == .settingsBatteryMenuBarChargingEffect }
+        )
+        reveal.post(entry.reveal, mainIcon: entry.mainIcon)
+        let link = PendingMenuBarInstanceLink()
+
+        let hostingView = hostAppIconPage(
+            store: store,
+            localization: localization,
+            link: link,
+            reveal: reveal
+        )
+        defer { hostingView.removeFromSuperview() }
+
+        let anchors = anchors(of: hostingView)
+        XCTAssertTrue(anchors.contains("appIcon.editor.main"))
+        XCTAssertTrue(
+            anchors.contains("appIcon.chargingEffects.menuBar"),
+            "a search selected on another page must land on the main ring control"
+        )
+    }
+
+    func testRingInstanceDeepLinkAfterMainIconSearchStillSelectsTheInstance() async throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        let localization = makeLocalization(suite.defaults)
+        let ring = ringInstance(store: store)
+        store.updateMenuBarInstance(ring)
+        store.outerRingContent = .systemBattery
+        let link = PendingMenuBarInstanceLink()
+        let reveal = SettingsSearchReveal()
+        let hostingView = hostAppIconPage(
+            store: store,
+            localization: localization,
+            link: link,
+            reveal: reveal
+        )
+        defer { hostingView.removeFromSuperview() }
+
+        let entry = try XCTUnwrap(
+            SettingsSearchIndex.entries.first { $0.title == .settingsBatteryDockChargingEffect }
+        )
+        reveal.post(entry.reveal, mainIcon: entry.mainIcon)
+        await settlingAfterPublish(hostingView)
+        XCTAssertTrue(anchors(of: hostingView).contains("appIcon.editor.main"))
+
+        link.id = ring.id
+        NotificationCenter.default.post(name: .settingsSelectSection, object: nil)
+        settling(hostingView)
+
+        let anchors = anchors(of: hostingView)
+        XCTAssertTrue(
+            anchors.contains("appIcon.editor.instance.\(ring.id.uuidString)"),
+            "a ring-instance deep link must still select the linked instance"
+        )
+        XCTAssertFalse(
+            anchors.contains("appIcon.editor.main"),
+            "a stale search result must not override the instance link"
+        )
+    }
+
     func testAppIconPageTakesItsRingLinkAndLeavesTheTextLink() {
         let suite = makeSuite()
         defer { clear(suite) }
@@ -218,6 +398,72 @@ final class SettingsDeepLinkRoutingTests: XCTestCase {
 
     // MARK: - Hosting
 
+    private func assertNonBatterySourceTargetsRingSourceSelector(
+        _ source: OuterRingContent
+    ) async throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        let localization = makeLocalization(suite.defaults)
+        var fields = IconLayerFields(settings: store)
+        fields.outerRingContent = .hardwareMonitor
+        fields.batteryFullThreshold = 77
+        let ring = MenuBarInstance(name: "Custom Ring", content: .ring(fields))
+        store.updateMenuBarInstance(ring)
+        store.outerRingContent = source
+        store.showsMenuBarChargingEffect = false
+        store.showsDockChargingEffect = true
+        store.showsChargingBoltHeartbeat = true
+        let originalInstance = try XCTUnwrap(
+            store.menuBarInstances.instances.first { $0.id == ring.id }
+        )
+        let link = PendingMenuBarInstanceLink()
+        let reveal = SettingsSearchReveal()
+        let hostingView = hostAppIconPage(
+            store: store,
+            localization: localization,
+            link: link,
+            reveal: reveal
+        )
+        defer { hostingView.removeFromSuperview() }
+
+        link.id = ring.id
+        NotificationCenter.default.post(name: .settingsSelectSection, object: nil)
+        settling(hostingView)
+        XCTAssertTrue(anchors(of: hostingView).contains("appIcon.editor.instance.\(ring.id.uuidString)"))
+
+        let entry = try XCTUnwrap(
+            SettingsSearchIndex.entries.first { $0.title == .settingsBatteryChargingBoltHeartbeat }
+        )
+        let target = try XCTUnwrap(entry.mainIcon)
+        XCTAssertEqual(
+            target.resolvedAnchor(for: source),
+            SettingsRevealAnchor.appIconRingContent
+        )
+        reveal.post(entry.reveal, mainIcon: target)
+        await settlingAfterPublish(hostingView)
+
+        let anchors = anchors(of: hostingView)
+        XCTAssertTrue(anchors.contains("appIcon.editor.main"))
+        XCTAssertTrue(
+            anchors.contains("appIcon.ringContent"),
+            "a non-battery source points at the outer-ring source selector"
+        )
+        XCTAssertFalse(
+            anchors.contains("appIcon.chargingEffects"),
+            "the hidden charging-effect rows are not the target while the source hides them"
+        )
+        XCTAssertEqual(store.outerRingContent, source, "search must not change the ring source")
+        XCTAssertFalse(store.showsMenuBarChargingEffect)
+        XCTAssertTrue(store.showsDockChargingEffect)
+        XCTAssertTrue(store.showsChargingBoltHeartbeat)
+        XCTAssertEqual(
+            store.menuBarInstances.instances.first { $0.id == ring.id },
+            originalInstance,
+            "search must not rewrite the instance parameters"
+        )
+    }
+
     private func hostBothPages(
         store: SettingsStore,
         localization: Localization,
@@ -261,8 +507,18 @@ final class SettingsDeepLinkRoutingTests: XCTestCase {
     private func hostAppIconPage(
         store: SettingsStore,
         localization: Localization,
-        link: PendingMenuBarInstanceLink
+        link: PendingMenuBarInstanceLink,
+        reveal: SettingsSearchReveal? = nil
     ) -> NSHostingView<AnyView> {
+        if let reveal {
+            return host(AnyView(AppIconSearchRevealHost(
+                store: store,
+                statusStore: makeStatusStore(),
+                localization: localization,
+                link: link,
+                reveal: reveal
+            )))
+        }
         let page = IconInstancesSectionView(
             store: store,
             statusStore: makeStatusStore(),
@@ -314,12 +570,47 @@ final class SettingsDeepLinkRoutingTests: XCTestCase {
         hostingView.layoutSubtreeIfNeeded()
     }
 
+    private func settlingAfterPublish(_ hostingView: NSHostingView<AnyView>) async {
+        // A headless NSHostingView propagates an environment value through the
+        // child a pass after the observed root rebuilt; pump until quiescent.
+        for _ in 0..<3 {
+            try? await Task.sleep(for: .milliseconds(20))
+            settling(hostingView)
+        }
+    }
+
     private func anchors(of hostingView: NSView) -> Set<String> {
         Set(
             hostingView.settingsDescendants()
                 .map { $0.accessibilityIdentifier() }
                 .filter { !$0.isEmpty }
         )
+    }
+}
+
+/// Re-injects the published reveal request into the environment the same way
+/// `SettingsView` does, without mounting a Settings window.
+@MainActor
+private struct AppIconSearchRevealHost: View {
+    let store: SettingsStore
+    let statusStore: SystemStatusStore
+    let localization: Localization
+    let link: PendingMenuBarInstanceLink
+    @ObservedObject var reveal: SettingsSearchReveal
+
+    var body: some View {
+        IconInstancesSectionView(
+            store: store,
+            statusStore: statusStore,
+            localization: localization,
+            previewIsDark: .constant(true),
+            onShowIconGuide: {},
+            peekPendingMenuBarInstanceID: { link.peek() },
+            consumePendingMenuBarInstance: { link.take() }
+        )
+        .environment(\.settingsSearchReveal, reveal.current)
+        .environmentObject(localization)
+        .environmentObject(ChargingEffectClock())
     }
 }
 

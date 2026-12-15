@@ -27,6 +27,13 @@ struct IconInstancesSectionView: View {
     @StateObject private var mainEditor: IconEditorContextBox
     @State private var instanceEditor: IconEditorContextBox?
     @State private var segment: IconEditorSegment = .appearance
+    /// The concrete row a sidebar-search result wants to scroll to. Kept
+    /// separate from `segment` because switching to the main icon's ring page
+    /// recreates the editor's scroll view before it can scroll.
+    @State private var pendingRevealScroll: IconRevealScroll?
+    /// The last search token applied here, so a deep link that mounts the page
+    /// cannot replay a stale search target over the linked instance.
+    @State private var appliedRevealToken = 0
     @State private var hasBatterySlice: Bool?
     @State private var instancePendingDeletion: IconInstanceRowID?
     @State private var renamingRowID: IconInstanceRowID?
@@ -87,16 +94,20 @@ struct IconInstancesSectionView: View {
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
-            applyPendingInstance()
+            let consumedInstance = applyPendingInstance()
             rebuildEditorForSelection()
-            applyRevealIfNeeded()
+            if !consumedInstance {
+                applyRevealIfNeeded()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .settingsSelectSection)) { _ in
-            applyPendingInstance()
-            applyRevealIfNeeded()
+            let consumedInstance = applyPendingInstance()
+            if !consumedInstance {
+                applyRevealIfNeeded()
+            }
         }
-        .onChange(of: revealRequest.token) { _ in
-            applyRevealIfNeeded()
+        .onChange(of: revealRequest) { request in
+            applyReveal(request)
         }
         .onChange(of: listModel.selection) { _ in rebuildEditorForSelection() }
         .onChange(of: localization.resolvedLanguage) { _ in
@@ -409,8 +420,20 @@ struct IconInstancesSectionView: View {
             set: { newValue in
                 if let newValue, newValue != listModel.selection {
                     commitEditorName()
+                    pendingRevealScroll = nil
                     listModel.selection = newValue
                 }
+            }
+        )
+    }
+
+    private var segmentBinding: Binding<IconEditorSegment> {
+        Binding(
+            get: { segment },
+            set: { newValue in
+                guard newValue != segment else { return }
+                pendingRevealScroll = nil
+                segment = newValue
             }
         )
     }
@@ -426,6 +449,7 @@ struct IconInstancesSectionView: View {
                 selectedPreviewIconID: selectedPreviewIconID,
                 onSelectPreviewIcon: { id in
                     commitEditorName()
+                    pendingRevealScroll = nil
                     listModel.selectPreviewIcon(id: id)
                 }
             )
@@ -442,7 +466,7 @@ struct IconInstancesSectionView: View {
                     .lineLimit(1)
                     .settingsRowAnchor(editorAnchorID)
 
-                Picker("", selection: $segment) {
+                Picker("", selection: segmentBinding) {
                     ForEach(availableSegments) { item in
                         Text(item.title(localization)).tag(item)
                     }
@@ -465,18 +489,22 @@ struct IconInstancesSectionView: View {
 
             Divider()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
-                    editorContent
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
+                        editorContent
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, SettingsMetrics.groupSpacing)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, SettingsMetrics.groupSpacing)
+                // A new row or segment opens at the top. Without a fresh identity
+                // the scroll view keeps the previous page's offset, so switching
+                // from a long segment lands halfway down the next one.
+                .id(editorScrollPosition)
+                .onAppear { revealScroll(proxy) }
+                .onChange(of: pendingRevealScroll) { _ in revealScroll(proxy) }
             }
-            // A new row or segment opens at the top. Without a fresh identity
-            // the scroll view keeps the previous page's offset, so switching
-            // from a long segment lands halfway down the next one.
-            .id(editorScrollPosition)
         }
     }
 
@@ -493,17 +521,63 @@ struct IconInstancesSectionView: View {
         IconEditorScrollPosition(selection: listModel.selection, segment: segment)
     }
 
-    /// Maps a sidebar-search reveal anchor to this page's editor segment. The
-    /// anchor scheme is `appIcon.segment.<segment>`; anything else belongs to a
-    /// different page and is ignored here.
+    /// Maps a sidebar-search reveal to this page's editor. Plain entries switch
+    /// to the named segment; main-icon-only entries commit any pending name
+    /// edit first, select the main icon and its segment, and then target the
+    /// concrete control (or the source selector that hides it).
     private func applyRevealIfNeeded() {
-        guard let target = revealRequest.target,
-              target.hasPrefix("appIcon.segment.") else { return }
+        applyReveal(revealRequest)
+    }
+
+    private func applyReveal(_ request: SettingsSearchRevealRequest) {
+        let token = request.token
+        guard token != 0, token != appliedRevealToken else { return }
+        guard let target = request.target,
+              target.hasPrefix("appIcon.segment.") else {
+            appliedRevealToken = token
+            return
+        }
         let name = String(target.dropFirst("appIcon.segment.".count))
-        guard let newSegment = IconEditorSegment(rawValue: name),
-              availableSegments.contains(newSegment),
-              newSegment != segment else { return }
-        segment = newSegment
+        guard let requestedSegment = IconEditorSegment(rawValue: name) else {
+            appliedRevealToken = token
+            return
+        }
+
+        if let mainIcon = request.mainIcon, mainIcon.segment == name {
+            guard IconEditorSegment.mainIconSegments.contains(requestedSegment) else {
+                return
+            }
+            // Commit before the selection changes so a rename still targets the
+            // instance whose name field was being edited.
+            commitEditorName()
+            appliedRevealToken = token
+            if listModel.selection != .main {
+                listModel.selection = .main
+            }
+            if segment != requestedSegment {
+                segment = requestedSegment
+            }
+            pendingRevealScroll = IconRevealScroll(
+                anchor: mainIcon.resolvedAnchor(for: store.outerRingContent),
+                token: token
+            )
+            return
+        }
+
+        appliedRevealToken = token
+        guard availableSegments.contains(requestedSegment),
+              requestedSegment != segment else { return }
+        segment = requestedSegment
+    }
+
+    /// Scrolls after the row/segment switch has installed the new scroll view.
+    private func revealScroll(_ proxy: ScrollViewProxy) {
+        guard let pendingRevealScroll else { return }
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo(pendingRevealScroll.anchor, anchor: .top)
+            }
+        }
     }
 
     private var sharedAppearanceNotice: some View {
@@ -619,17 +693,19 @@ struct IconInstancesSectionView: View {
 
     // MARK: - Selection
 
-    private func applyPendingInstance() {
+    @discardableResult
+    private func applyPendingInstance() -> Bool {
         // Only a ring row belongs to this page. Peek first: the text-instance
         // page owns every other link, and taking it here would clear its
         // request before that page appears.
         guard let id = peekPendingMenuBarInstanceID(),
               listModel.instance(for: .instance(id)) != nil else {
-            return
+            return false
         }
         _ = consumePendingMenuBarInstance()
         listModel.selection = .instance(id)
         rebuildEditorForSelection()
+        return true
     }
 
     /// Rebuilds the in-memory context whenever the selected row changes. A
@@ -683,4 +759,11 @@ struct IconInstancesSectionView: View {
 private struct IconEditorScrollPosition: Hashable {
     let selection: IconInstanceRowID
     let segment: IconEditorSegment
+}
+
+/// One pending sidebar-search scroll. The token keeps repeated selections of
+/// the same result distinct for `.onChange`.
+private struct IconRevealScroll: Equatable {
+    let anchor: String
+    let token: Int
 }

@@ -192,6 +192,10 @@ struct SettingsView: View {
 
     private func applyRequestedSectionIfAvailable() {
         guard let section = consumePendingSection() else { return }
+        // A window-controller route (including a ring-instance deep link) owns
+        // the destination; a stale sidebar-search target must not reselect the
+        // main icon after the instance page appears.
+        searchReveal.clear()
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
             navigation.apply(section: section)
         }
@@ -200,6 +204,7 @@ struct SettingsView: View {
     /// Moves the selection and opens the page's folder. Kept as a thin animated
     /// wrapper so the sidebar buttons and the model stay decoupled.
     private func select(_ item: SettingsSidebarItem) {
+        searchReveal.clear()
         withAnimation(reduceMotion ? nil : .easeInOut(duration: SettingsSidebarMetrics.expandAnimationDuration)) {
             navigation.select(item)
         }
@@ -439,7 +444,7 @@ struct SettingsView: View {
         // Deep-scroll to the setting's group/segment on its page. The page
         // reads this through the shared environment model, so the section
         // change and the scroll land in the same commit.
-        searchReveal.post(result.entry?.reveal)
+        searchReveal.post(result.entry?.reveal, mainIcon: result.entry?.mainIcon)
         // Keep the query and the result list visible, like System Settings:
         // selecting one result only changes the detail page, so the user can
         // step through the other matches without retyping.

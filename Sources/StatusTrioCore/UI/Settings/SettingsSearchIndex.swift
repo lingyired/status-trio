@@ -31,6 +31,9 @@ enum SettingsSearchIndex {
         /// (for example `appIcon.segment.ring`). `nil` entries only open the
         /// page without deep-scrolling.
         let reveal: String?
+        /// Set when the row is main-icon-only: selecting it must select the
+        /// main icon before revealing the segment and its concrete control.
+        let mainIcon: SettingsMainIconTarget?
         /// Set for a group-title entry ("颜色", "圆环指标", …) so the result row
         /// can label it as a section rather than a single setting.
         let isGroup: Bool
@@ -45,6 +48,7 @@ enum SettingsSearchIndex {
             keywords: [String] = [],
             relatedKeywords: [String] = [],
             reveal: String? = nil,
+            mainIcon: SettingsMainIconTarget? = nil,
             isGroup: Bool = false,
             prerequisite: Prerequisite? = nil
         ) {
@@ -53,6 +57,7 @@ enum SettingsSearchIndex {
             self.keywords = keywords.map { SettingsSearchIndex.normalized($0) }
             self.relatedKeywords = relatedKeywords.map { SettingsSearchIndex.normalized($0) }
             self.reveal = reveal
+            self.mainIcon = mainIcon
             self.isGroup = isGroup
             self.prerequisite = prerequisite
         }
@@ -164,9 +169,48 @@ enum SettingsSearchIndex {
         .init(.appIcon, .settingsNetworkWiFiIconForHotspot, reveal: "appIcon.segment.middle", prerequisite: .init(parent: .settingsMiddleIconSource, option: .settingsMiddleIconNetwork)),
         .init(.appIcon, .settingsNetworkWiFiIconForInternetSharing, reveal: "appIcon.segment.middle", prerequisite: .init(parent: .settingsMiddleIconSource, option: .settingsMiddleIconNetwork)),
         .init(.appIcon, .settingsNetworkWiFiIconForTemporaryConnection, reveal: "appIcon.segment.middle", prerequisite: .init(parent: .settingsMiddleIconSource, option: .settingsMiddleIconNetwork)),
-        .init(.appIcon, .settingsBatteryChargingBoltHeartbeat, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsBatteryDockChargingEffect, reveal: "appIcon.segment.ring"),
-        .init(.appIcon, .settingsBatteryMenuBarChargingEffect, reveal: "appIcon.segment.ring"),
+        .init(
+            .appIcon,
+            .settingsBatteryChargingBoltHeartbeat,
+            reveal: "appIcon.segment.ring",
+            mainIcon: SettingsMainIconTarget(
+                segment: IconEditorSegment.ring.rawValue,
+                anchor: SettingsRevealAnchor.appIconChargingEffectsBoltHeartbeat,
+                sourceAnchor: SettingsRevealAnchor.appIconRingContent
+            ),
+            prerequisite: .init(
+                parent: .settingsRingContentRowTitle,
+                option: .settingsRingContentSystemBattery
+            )
+        ),
+        .init(
+            .appIcon,
+            .settingsBatteryDockChargingEffect,
+            reveal: "appIcon.segment.ring",
+            mainIcon: SettingsMainIconTarget(
+                segment: IconEditorSegment.ring.rawValue,
+                anchor: SettingsRevealAnchor.appIconChargingEffectsDock,
+                sourceAnchor: SettingsRevealAnchor.appIconRingContent
+            ),
+            prerequisite: .init(
+                parent: .settingsRingContentRowTitle,
+                option: .settingsRingContentSystemBattery
+            )
+        ),
+        .init(
+            .appIcon,
+            .settingsBatteryMenuBarChargingEffect,
+            reveal: "appIcon.segment.ring",
+            mainIcon: SettingsMainIconTarget(
+                segment: IconEditorSegment.ring.rawValue,
+                anchor: SettingsRevealAnchor.appIconChargingEffectsMenuBar,
+                sourceAnchor: SettingsRevealAnchor.appIconRingContent
+            ),
+            prerequisite: .init(
+                parent: .settingsRingContentRowTitle,
+                option: .settingsRingContentSystemBattery
+            )
+        ),
         .init(.appIcon, .settingsBatteryFullThreshold, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsBatterySplitGapProgress, reveal: "appIcon.segment.ring"),
         .init(.appIcon, .settingsHardwareRingPrimaryMetric, relatedKeywords: metricVocabulary, reveal: "appIcon.segment.ring"),

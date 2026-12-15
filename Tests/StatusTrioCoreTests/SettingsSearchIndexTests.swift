@@ -358,3 +358,71 @@ extension SettingsSearchIndexTests {
                       "前提提示应插入两个占位符，实际：\(text)")
     }
 }
+
+// MARK: - Main-icon-only reveals
+
+extension SettingsSearchIndexTests {
+    func testMainIconChargingEffectEntriesCarryMainIconTargets() throws {
+        let expectations: [(LocalizationKey, String)] = [
+            (
+                .settingsBatteryMenuBarChargingEffect,
+                SettingsRevealAnchor.appIconChargingEffectsMenuBar
+            ),
+            (
+                .settingsBatteryDockChargingEffect,
+                SettingsRevealAnchor.appIconChargingEffectsDock
+            ),
+            (
+                .settingsBatteryChargingBoltHeartbeat,
+                SettingsRevealAnchor.appIconChargingEffectsBoltHeartbeat
+            ),
+        ]
+        for (title, anchor) in expectations {
+            let entry = try XCTUnwrap(
+                SettingsSearchIndex.entries.first { $0.title == title },
+                "\(title.rawValue) should be searchable"
+            )
+            XCTAssertEqual(entry.section, .appIcon)
+            XCTAssertEqual(entry.reveal, "appIcon.segment.ring")
+            let mainIcon = try XCTUnwrap(
+                entry.mainIcon,
+                "\(title.rawValue) must select the main icon"
+            )
+            XCTAssertEqual(mainIcon.segment, IconEditorSegment.ring.rawValue)
+            XCTAssertEqual(mainIcon.anchor, anchor)
+            XCTAssertEqual(mainIcon.sourceAnchor, SettingsRevealAnchor.appIconRingContent)
+            XCTAssertEqual(mainIcon.resolvedAnchor(for: .systemBattery), anchor)
+            XCTAssertEqual(
+                mainIcon.resolvedAnchor(for: .airPodsBattery),
+                SettingsRevealAnchor.appIconRingContent
+            )
+            XCTAssertEqual(
+                mainIcon.resolvedAnchor(for: .hardwareMonitor),
+                SettingsRevealAnchor.appIconRingContent
+            )
+        }
+    }
+
+    func testMainIconChargingEffectEntriesShowTheSystemBatteryPrerequisite() throws {
+        let zh = try makeLocalization(["zh-Hans"])
+        for key in [
+            LocalizationKey.settingsBatteryMenuBarChargingEffect,
+            .settingsBatteryDockChargingEffect,
+            .settingsBatteryChargingBoltHeartbeat,
+        ] {
+            let entry = try XCTUnwrap(SettingsSearchIndex.entries.first { $0.title == key })
+            let prerequisite = try XCTUnwrap(entry.prerequisite)
+            XCTAssertEqual(prerequisite.parent, .settingsRingContentRowTitle)
+            XCTAssertEqual(prerequisite.option, .settingsRingContentSystemBattery)
+            let text = zh.format(
+                .settingsSearchPrerequisite,
+                zh.string(prerequisite.parent),
+                zh.string(prerequisite.option)
+            )
+            XCTAssertTrue(
+                text.contains(zh.string(.settingsRingContentSystemBattery)),
+                "the search row names the required system battery option: \(text)"
+            )
+        }
+    }
+}

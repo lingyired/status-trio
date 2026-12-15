@@ -432,6 +432,9 @@ extension SettingsViewTests {
             [
                 "appIcon.batteryFullThreshold",
                 "appIcon.chargingEffects",
+                "appIcon.chargingEffects.boltHeartbeat",
+                "appIcon.chargingEffects.dock",
+                "appIcon.chargingEffects.menuBar",
                 "appIcon.ringContent",
             ],
             "the main ring page's key rows changed"
