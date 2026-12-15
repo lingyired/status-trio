@@ -1703,6 +1703,7 @@
 "menubar.editor.sameAsMain" = "Come l’icona principale";
 "menubar.editor.panelFormat" = "Pannello: %@";
 "menubar.editor.detailFormat" = "Dettagli di %@";
+"menubar.editor.summaryAndDetailFormat" = "Riepilogo + %@";
 "menubar.editor.systemSettingsFormat" = "Impostazioni di Sistema: %@";
 "menubar.editor.addOrSelect" = "Aggiungi o seleziona un’istanza";
 "menubar.editor.textPlaceholder" = "(testo)";

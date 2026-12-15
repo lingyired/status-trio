@@ -1703,6 +1703,7 @@
 "menubar.editor.sameAsMain" = "與主圖示一致";
 "menubar.editor.panelFormat" = "面板：%@";
 "menubar.editor.detailFormat" = "%@ 詳情";
+"menubar.editor.summaryAndDetailFormat" = "主面板 + %@";
 "menubar.editor.systemSettingsFormat" = "系統設定：%@";
 "menubar.editor.addOrSelect" = "新增或選擇一個實例";
 "menubar.editor.textPlaceholder" = "（文字）";

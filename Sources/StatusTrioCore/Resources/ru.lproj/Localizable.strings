@@ -1703,6 +1703,7 @@
 "menubar.editor.sameAsMain" = "Как основной значок";
 "menubar.editor.panelFormat" = "Панель: %@";
 "menubar.editor.detailFormat" = "Подробности %@";
+"menubar.editor.summaryAndDetailFormat" = "Сводка + %@";
 "menubar.editor.systemSettingsFormat" = "Системные настройки: %@";
 "menubar.editor.addOrSelect" = "Добавьте или выберите экземпляр";
 "menubar.editor.textPlaceholder" = "(текст)";

@@ -95,8 +95,14 @@ struct MenuBarInstanceInteractionGroup: View {
 
     private var activationRow: some View {
         SettingsRow("cursorarrow.click", tint: .pink, title: L(.menuBarEditorClick)) {
-            activationMenu(current: instance.clickAction, allowExternal: true) { action in
-                onChange(MenuBarInstanceInteractionEdits.click(action, in: instance))
+            activationMenu(current: instance.clickAction, allowExternal: true) { action, presentation in
+                onChange(
+                    MenuBarInstanceInteractionEdits.click(
+                        action,
+                        presentation: presentation,
+                        in: instance
+                    )
+                )
             }
         }
         .settingsRowAnchor("menubar.interaction.click")
@@ -164,30 +170,45 @@ struct MenuBarInstanceInteractionGroup: View {
         }
     }
 
+    /// The detail kinds the click menu offers, in menu order.
+    static let detailRouteRaws = ["cpu", "gpu", "memory", "battery", "network", "disk", "fan"]
+
     private func activationMenu(
         current: InstanceActivation,
         allowExternal: Bool,
-        onSelect: @escaping (InstanceActivation) -> Void
+        onSelect: @escaping (InstanceActivation, InstanceDetailPresentation) -> Void
     ) -> some View {
         Menu(activationLabel(current)) {
-            Button(L(.menuBarEditorNone)) { onSelect(.none) }
-            Button(L(.menuBarEditorSummaryPanel)) { onSelect(.panel("summary")) }
-            Button(detailLabel("cpu")) { onSelect(.panel("cpu")) }
-            Button(detailLabel("gpu")) { onSelect(.panel("gpu")) }
-            Button(detailLabel("memory")) { onSelect(.panel("memory")) }
-            Button(detailLabel("battery")) { onSelect(.panel("battery")) }
-            Button(detailLabel("network")) { onSelect(.panel("network")) }
-            Button(detailLabel("disk")) { onSelect(.panel("disk")) }
-            Button(detailLabel("fan")) { onSelect(.panel("fan")) }
+            Button(L(.menuBarEditorNone)) { onSelect(.none, .detailOnly) }
+            Button(L(.menuBarEditorSummaryPanel)) { onSelect(.panel("summary"), .detailOnly) }
+            Divider()
+            // A detail page on its own: the page owns the panel.
+            ForEach(Self.detailRouteRaws, id: \.self) { raw in
+                Button(detailLabel(raw)) {
+                    onSelect(.panel(raw), .detailOnly)
+                }
+            }
+            Divider()
+            // The summary stays in the panel and the detail opens beside it.
+            ForEach(Self.detailRouteRaws, id: \.self) { raw in
+                Button(summaryAndDetailLabel(raw)) {
+                    onSelect(.panel(raw), .withSummary)
+                }
+            }
             if allowExternal {
                 Divider()
-                Button(L(.menuBarEditorAppSettings)) { onSelect(.openAppSettings) }
-                Button(L(.menuBarEditorActivityMonitor)) { onSelect(.openActivityMonitor) }
-                Button(L(.menuBarEditorWifiSettings)) { onSelect(.openSystemSettings(.wifi)) }
+                Button(L(.menuBarEditorAppSettings)) { onSelect(.openAppSettings, .detailOnly) }
+                Button(L(.menuBarEditorActivityMonitor)) { onSelect(.openActivityMonitor, .detailOnly) }
+                Button(L(.menuBarEditorWifiSettings)) { onSelect(.openSystemSettings(.wifi), .detailOnly) }
             }
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
+    }
+
+    /// The label of the side-by-side variant in the click menu.
+    private func summaryAndDetailLabel(_ raw: String) -> String {
+        localization.format(.menuBarEditorSummaryAndDetailFormat, detailLabel(raw))
     }
 
     private func activationLabel(_ activation: InstanceActivation) -> String {
@@ -197,6 +218,9 @@ struct MenuBarInstanceInteractionGroup: View {
         case .panel(let raw):
             if raw == "summary" {
                 return localization.format(.menuBarEditorPanelFormat, L(.menuBarEditorSummaryPanel))
+            }
+            if instance.detailPresentation == .withSummary {
+                return summaryAndDetailLabel(raw)
             }
             return detailLabel(raw)
         case .openAppSettings: return L(.menuBarEditorAppSettings)
@@ -251,10 +275,26 @@ extension MenuBarInstanceInteractionGroup {
 /// without either one owning the other's model, and it gives the ring editor a
 /// testable transformation that leaves the ring fields untouched.
 enum MenuBarInstanceInteractionEdits {
-    static func click(_ action: InstanceActivation, in instance: MenuBarInstance) -> MenuBarInstance {
+    static func click(
+        _ action: InstanceActivation,
+        presentation: InstanceDetailPresentation = .detailOnly,
+        in instance: MenuBarInstance
+    ) -> MenuBarInstance {
         var updated = instance
         updated.clickAction = action
+        updated.detailPresentation = Self.normalizedPresentation(presentation, for: action)
         return updated
+    }
+
+    /// Only a detail route can be shown beside the summary; the summary and
+    /// external-app actions always reset to the plain detail mode so a stale
+    /// value cannot survive a change of click action.
+    static func normalizedPresentation(
+        _ presentation: InstanceDetailPresentation,
+        for action: InstanceActivation
+    ) -> InstanceDetailPresentation {
+        guard case let .panel(raw) = action, raw != "summary" else { return .detailOnly }
+        return presentation
     }
 
     static func rightClick(_ value: InstanceRightClick, in instance: MenuBarInstance) -> MenuBarInstance {

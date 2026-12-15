@@ -1703,6 +1703,7 @@
 "menubar.editor.sameAsMain" = "Wie Hauptsymbol";
 "menubar.editor.panelFormat" = "Panel: %@";
 "menubar.editor.detailFormat" = "%@-Details";
+"menubar.editor.summaryAndDetailFormat" = "Übersicht + %@";
 "menubar.editor.systemSettingsFormat" = "Systemeinstellungen: %@";
 "menubar.editor.addOrSelect" = "Instanz hinzufügen oder auswählen";
 "menubar.editor.textPlaceholder" = "(Text)";

@@ -252,6 +252,34 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         XCTAssertEqual(clicked.content, instance.content, "the click edit must leave the line alone")
     }
 
+    func testClickEditWritesPresentationTogether() {
+        let instance = lineInstance(innerPadding: 12, outerMargin: 9)
+        let detail = MenuBarInstanceInteractionEdits.click(
+            .panel("battery"),
+            presentation: .withSummary,
+            in: instance
+        )
+        XCTAssertEqual(detail.clickAction, .panel("battery"))
+        XCTAssertEqual(detail.detailPresentation, .withSummary)
+
+        // Selecting the summary or an external action cannot keep a stale
+        // "summary + detail" choice.
+        let summary = MenuBarInstanceInteractionEdits.click(
+            .panel("summary"),
+            presentation: .withSummary,
+            in: detail
+        )
+        XCTAssertEqual(summary.clickAction, .panel("summary"))
+        XCTAssertEqual(summary.detailPresentation, .detailOnly)
+
+        let detailOnly = MenuBarInstanceInteractionEdits.click(
+            .panel("battery"),
+            presentation: .detailOnly,
+            in: detail
+        )
+        XCTAssertEqual(detailOnly.detailPresentation, .detailOnly)
+    }
+
     func testApplyInteractionChangeWritesTheStoreAndKeepsTheListVisibility() throws {
         let store = scratchStore()
         let instance = lineInstance(innerPadding: 12, outerMargin: 9)
