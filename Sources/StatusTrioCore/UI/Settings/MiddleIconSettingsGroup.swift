@@ -323,10 +323,9 @@ struct MiddleIconSettingsGroup: View {
     /// The fixed-letter and off modes stop the Caps Lock / Shift observer.
     private var inputSourceCaseRow: some View {
         SettingsRow(
-            // Pictographic on purpose: `textformat.abc` picks the CJK
-            // localized glyph (甲乙丙) in the Chinese UI, which reads as an
-            // unrelated label for this letter-case option.
-            "keyboard",
+            // `textformat*` symbols switch to localized glyphs in the Chinese
+            // UI (格式 / 大小 / 甲乙丙). The boxed A keeps the letter literal.
+            "a.square",
             tint: .blue,
             title: localization.string(.settingsInputSourceCase),
             subtitle: localization.string(.settingsInputSourceCaseDescription)
