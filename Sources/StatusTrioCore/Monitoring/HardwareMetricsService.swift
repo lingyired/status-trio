@@ -403,15 +403,23 @@ final class HardwareMetricsService: ObservableObject {
 
     /// Whether the "Memory Used" figure counts purgeable pages. Off (the
     /// default) subtracts them; on matches Activity Monitor. Forwarded to the
-    /// sampler; a change refreshes the demanded families so the panel and menu
-    /// bar update at once.
+    /// sampler as a per-read snapshot; a change forces only the requested
+    /// memory-usage metrics so the panel and menu bar update at once without
+    /// re-reading unrelated collectors.
     var includesPurgeableInMemoryUsed = false {
         didSet {
             guard oldValue != includesPurgeableInMemoryUsed else { return }
-            sampler.includesPurgeableInMemory = includesPurgeableInMemoryUsed
+            memoryConfigurationVersion &+= 1
+            let memoryUsageIDs = requestedIDs.intersection(Self.memoryUsageMetricIDs)
+            guard !memoryUsageIDs.isEmpty else { return }
+            forcedIDs.formUnion(memoryUsageIDs)
             if isRunning, !isAsleep { refreshIfNeeded(forceFamilies: []) }
         }
     }
+
+    private static let memoryUsageMetricIDs: Set<HardwareMetricID> = [
+        .memoryUsage, .memoryUsedBytes, .memoryFreeBytes
+    ]
 
     static let defaultMetricIDs: Set<HardwareMetricID> = [
         .cpuUsage, .gpuUsage, .memoryUsage, .cpuTemperature, .batteryTemperature, .fanRPM(index: 0)
@@ -456,6 +464,10 @@ final class HardwareMetricsService: ObservableObject {
     private var loopTask: Task<Void, Never>?
 
     private var generation: UInt64 = 0
+    /// Bumps when the memory purgeable basis changes. Reads carry the version
+    /// they started with so an in-flight old-basis memory result is discarded
+    /// while the rest of that batch still merges.
+    private var memoryConfigurationVersion: UInt64 = 0
     /// Physical ownership survives stop/sleep. An outstanding IOKit read cannot
     /// be canceled; reopening must wait for it before starting another read.
     private var inFlight = false
@@ -797,6 +809,8 @@ final class HardwareMetricsService: ObservableObject {
         let sampler = self.sampler
         let includeDetail = detailKind
         let readCPUFrequency = due.contains(.cpuFrequency)
+        let memoryVersion = memoryConfigurationVersion
+        let includePurgeableInMemory = includesPurgeableInMemoryUsed
         let injected = reader
         Task { [weak self] in
             // A surface can close before this task reaches its first suspension.
@@ -814,7 +828,8 @@ final class HardwareMetricsService: ObservableObject {
             else {
                 snapshot = await sampler.read(ids: due, at: date,
                                               includeCPUFrequency: due.contains(.cpuFrequency),
-                                              details: includeDetail.map { [$0] } ?? [])
+                                              details: includeDetail.map { [$0] } ?? [],
+                                              includePurgeableInMemory: includePurgeableInMemory)
             }
             guard let self else { return }
             self.inFlight = false
@@ -829,6 +844,7 @@ final class HardwareMetricsService: ObservableObject {
                 return
             }
             var merged = self.observable.snapshot
+            let memoryIsCurrent = memoryVersion == self.memoryConfigurationVersion
             let includesFans = due.contains { if case .fanRPM = $0 { return true }; return false }
             var previousFanSamples: [HardwareMetricID: HardwareMetricSample] = [:]
             if includesFans {
@@ -839,6 +855,7 @@ final class HardwareMetricsService: ObservableObject {
                 }
             }
             for (id, sample) in snapshot.samples where self.isRequested(id) {
+                if !memoryIsCurrent, Self.memoryUsageMetricIDs.contains(id) { continue }
                 if sample.availability == .collecting, sample.value == nil,
                    let existing = merged.samples[id],
                    existing.availability == .measured
@@ -884,14 +901,20 @@ final class HardwareMetricsService: ObservableObject {
                 merged.cpuDetail = detail
             }
             if let detail = snapshot.gpuDetail { merged.gpuDetail = detail }
-            if let detail = snapshot.memoryDetail { merged.memoryDetail = detail }
+            if memoryIsCurrent, let detail = snapshot.memoryDetail { merged.memoryDetail = detail }
             if due.contains(.memoryPressure), self.isRequested(.memoryPressure) {
                 merged.memoryPressure = snapshot.memoryPressure
             }
             if let detail = snapshot.networkDetail { merged.networkDetail = detail }
             if let detail = snapshot.diskDetail { merged.diskDetail = detail }
             if let volumes = snapshot.diskVolumes { merged.diskVolumes = volumes }
-            self.observable.rememberDetailPayloads(from: snapshot)
+            if memoryIsCurrent {
+                self.observable.rememberDetailPayloads(from: snapshot)
+            } else {
+                var cacheable = snapshot
+                cacheable.memoryDetail = nil
+                self.observable.rememberDetailPayloads(from: cacheable)
+            }
             self.applyFreshnessWindows(to: &merged)
             self.observable.update(merged, now: self.now())
             self.refreshIfNeeded(forceFamilies: [])

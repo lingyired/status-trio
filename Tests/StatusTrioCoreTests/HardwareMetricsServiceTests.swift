@@ -1145,4 +1145,126 @@ final class HardwareMetricsServiceTests: XCTestCase {
         service.stopAll()
     }
 
+    // MARK: - Memory purgeable basis
+
+    func testChangingPurgeableBasisForcesMemoryReadAndDropsOldBasisFrame() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date },
+                                             reader: recorder.waitingReader())
+        service.cadenceProvider = { _, _ in 60 }
+        service.setDetailDemand(.memory)
+        service.begin(.panel, metrics: [.memoryUsage, .memoryUsedBytes, .cpuUsage])
+
+        await awaitReadingStarted(recorder, count: 1)
+        XCTAssertEqual(recorder.calls[0], [.memoryUsage, .memoryUsedBytes, .cpuUsage])
+        recorder.continuations[0].resume(returning: memoryFrame(
+            percent: 30, usedBytes: 300, cpu: 10, at: clock.date
+        ))
+        await awaitSettled(service, recorder)
+        XCTAssertEqual(service.observable.snapshot.samples[.memoryUsage]?.value, 30)
+        XCTAssertEqual(service.observable.snapshot.memoryDetail?.usedBytes, 300)
+
+        clock.advance(60)
+        service.refreshIfNeeded(forceFamilies: [])
+        await awaitReadingStarted(recorder, count: 2)
+        XCTAssertEqual(recorder.calls[1], [.memoryUsage, .memoryUsedBytes, .cpuUsage])
+
+        service.includesPurgeableInMemoryUsed = true
+        XCTAssertEqual(recorder.calls.count, 2, "the outstanding read still owns the sampler")
+
+        recorder.continuations[1].resume(returning: memoryFrame(
+            percent: 60, usedBytes: 600, cpu: 20, at: clock.date
+        ))
+        await awaitReadingStarted(recorder, count: 3)
+        XCTAssertEqual(
+            recorder.calls.count,
+            3,
+            "toggling the basis must schedule a new-basis read without advancing the clock"
+        )
+        guard recorder.calls.count == 3 else {
+            service.stopAll()
+            return
+        }
+        XCTAssertEqual(
+            recorder.calls[2],
+            [.memoryUsage, .memoryUsedBytes],
+            "only requested memory-usage metrics are forced"
+        )
+        XCTAssertEqual(service.observable.snapshot.samples[.memoryUsage]?.value, 30,
+                       "the old-basis frame must not overwrite memory usage")
+        XCTAssertEqual(service.observable.snapshot.samples[.memoryUsedBytes]?.value, 300)
+        XCTAssertEqual(service.observable.snapshot.memoryDetail?.usedBytes, 300)
+        XCTAssertEqual(service.observable.snapshot.samples[.cpuUsage]?.value, 20,
+                       "other metrics from the same batch still merge normally")
+
+        recorder.continuations[2].resume(returning: memoryFrame(
+            percent: 40, usedBytes: 400, cpu: nil, at: clock.date
+        ))
+        await waitUntil { service.observable.snapshot.samples[.memoryUsage]?.value == 40 }
+        XCTAssertEqual(service.observable.snapshot.samples[.memoryUsedBytes]?.value, 400)
+        XCTAssertEqual(service.observable.snapshot.memoryDetail?.usedBytes, 400)
+        XCTAssertEqual(service.observable.snapshot.samples[.cpuUsage]?.value, 20)
+        await drain()
+        XCTAssertEqual(recorder.calls.count, 3)
+        service.stopAll()
+    }
+
+    func testChangingPurgeableBasisWithoutMemoryDemandDoesNotStartRead() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date },
+                                             reader: recorder.waitingReader())
+        service.cadenceProvider = { _, _ in 60 }
+        service.begin(.panel, metrics: [.memoryPressure, .cpuUsage])
+        await awaitReadingStarted(recorder, count: 1)
+        recorder.continuations[0].resume(returning: snapshot(usage: 10, at: clock.date))
+        await awaitSettled(service, recorder)
+        XCTAssertEqual(recorder.calls.count, 1)
+
+        clock.advance(20)
+        service.includesPurgeableInMemoryUsed = true
+        await drain(80)
+
+        XCTAssertEqual(recorder.calls.count, 1)
+        XCTAssertFalse(service.isAwaitingReadForTesting)
+        service.stopAll()
+    }
+
+    private func memoryFrame(
+        percent: Double,
+        usedBytes: UInt64,
+        cpu: Double?,
+        at date: Date
+    ) -> HardwareMetricsSnapshot {
+        var snapshot = HardwareMetricsSnapshot()
+        snapshot.samples[.memoryUsage] = HardwareMetricSample(
+            value: percent, unit: .percent, sampledAt: date, source: .mach, availability: .measured
+        )
+        snapshot.samples[.memoryUsedBytes] = HardwareMetricSample(
+            value: Double(usedBytes), unit: .none, sampledAt: date, source: .mach,
+            availability: .measured
+        )
+        if let cpu {
+            snapshot.samples[.cpuUsage] = HardwareMetricSample(
+                value: cpu, unit: .percent, sampledAt: date, source: .mach,
+                availability: .measured
+            )
+        }
+        snapshot.memoryDetail = MemoryDetailReading(
+            percent: percent,
+            usedBytes: usedBytes,
+            totalBytes: 1_000,
+            appBytes: usedBytes / 2,
+            wiredBytes: usedBytes / 4,
+            compressedBytes: usedBytes / 8,
+            cachedBytes: 100,
+            swapUsedBytes: 0,
+            swapTotalBytes: 0,
+            pressure: .normal,
+            sampledAt: date
+        )
+        return snapshot
+    }
+
 }

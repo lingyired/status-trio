@@ -357,6 +357,55 @@ final class HardwareSamplerTests: XCTestCase {
         XCTAssertEqual(snapshot[.gpuTemperature].sensorLabel, "GPU area")
     }
 
+    func testFixedVMMemoryBasisMatchesUsageBytesAndDetail() {
+        let stats = MemoryReader.MemoryStatistics(
+            activeBytes: 0,
+            speculativeBytes: 20,
+            purgeableBytes: 200,
+            wiredBytes: 0,
+            compressedBytes: 0,
+            internalBytes: 300,
+            externalBytes: 50,
+            freeBytes: 100,
+            totalBytes: 1_000
+        )
+        for includePurgeable in [false, true] {
+            let expectedUsed: UInt64 = includePurgeable ? 870 : 670
+            let expectedPercent = Double(expectedUsed) / 10
+            let reading = MemoryReader.reading(
+                from: stats, at: date, includePurgeable: includePurgeable
+            )
+            let detail = MemoryReader.detail(
+                from: stats,
+                swapUsedBytes: 10,
+                swapTotalBytes: 20,
+                pressure: .normal,
+                includePurgeable: includePurgeable,
+                at: date
+            )
+            XCTAssertEqual(reading?.usedBytes, expectedUsed)
+            XCTAssertEqual(detail.usedBytes, expectedUsed)
+            XCTAssertEqual(reading?.percent ?? 0, expectedPercent, accuracy: 0.0001)
+            XCTAssertEqual(detail.percent, expectedPercent, accuracy: 0.0001)
+
+            let snapshot = HardwareSampler.map(
+                ids: [.memoryUsage, .memoryUsedBytes, .memoryFreeBytes],
+                cpu: nil,
+                gpu: nil,
+                memory: reading,
+                sensors: nil,
+                isFirstCPURead: false,
+                at: date
+            )
+            XCTAssertEqual(snapshot[.memoryUsage].value, detail.percent)
+            XCTAssertEqual(snapshot[.memoryUsedBytes].value, Double(detail.usedBytes))
+            XCTAssertEqual(
+                snapshot[.memoryFreeBytes].value,
+                Double(stats.totalBytes - detail.usedBytes)
+            )
+        }
+    }
+
     private func sensors(cpu: Double? = nil, gpu: Double? = nil, battery: Double? = nil,
                          fanCount: Int? = nil, fans: [FanReading] = []) -> SensorReading {
         SensorReading(cpuTemperature: cpu, cpuTemperatureSource: cpu == nil ? nil : .average(2),
