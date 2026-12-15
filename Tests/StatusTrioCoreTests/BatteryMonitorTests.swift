@@ -564,6 +564,138 @@ final class BatteryMonitorTests: XCTestCase {
         XCTAssertEqual(value?.chargeLimitPercent, 90)
     }
 
+    // MARK: - Bounded concurrent reads
+
+    func testTimedOutReadsCapOutstandingThreadsAndCoalesceRefreshes() async {
+        let reader = ControlledBlockingBatteryReader()
+        let sleeper = ManualReadTimeoutSleep()
+        let monitor = BatteryMonitor(
+            reader: reader,
+            lowPowerModeProvider: { false },
+            iopsRunLoopSourceFactory: { _, _ in nil },
+            readTimeout: .seconds(1),
+            readTimeoutSleep: { try await sleeper.sleep($0) }
+        )
+        defer {
+            monitor.stop()
+            sleeper.cancelAll()
+            reader.releaseAll()
+        }
+
+        monitor.start()
+        await waitUntil { reader.started == 1 && sleeper.armed == 1 }
+
+        sleeper.fireNext()
+        await waitUntil { reader.started == 2 && sleeper.armed == 2 }
+        XCTAssertEqual(reader.peak, 2)
+
+        monitor.refresh()
+        monitor.refresh()
+        NotificationCenter.default.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
+        try? await Task.sleep(for: .milliseconds(15))
+
+        sleeper.fireNext()
+        await waitUntil { sleeper.armed == 2 }
+        monitor.refresh()
+        monitor.recover()
+        NotificationCenter.default.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
+        try? await Task.sleep(for: .milliseconds(25))
+
+        XCTAssertEqual(
+            reader.started,
+            2,
+            "two timed-out reads must saturate the cap instead of starting a third"
+        )
+        XCTAssertEqual(reader.peak, 2)
+
+        reader.release(at: 0, with: makeReading(percentage: 10))
+        await waitUntil { reader.started == 3 && sleeper.armed == 3 }
+        XCTAssertEqual(reader.peak, 2)
+
+        reader.release(at: 0, with: makeReading(percentage: 11))
+        try? await Task.sleep(for: .milliseconds(25))
+        XCTAssertEqual(
+            reader.started,
+            3,
+            "one freed slot must serve only one coalesced pending refresh"
+        )
+
+        reader.releaseAll(with: makeReading(percentage: 70))
+        await waitUntil { reader.active == 0 }
+        monitor.stop()
+    }
+
+    func testNewerReadingIsNotOverwrittenByLateOlderRead() async {
+        let reader = ControlledBlockingBatteryReader()
+        let sleeper = ManualReadTimeoutSleep()
+        let monitor = BatteryMonitor(
+            reader: reader,
+            lowPowerModeProvider: { false },
+            iopsRunLoopSourceFactory: { _, _ in nil },
+            readTimeout: .seconds(1),
+            readTimeoutSleep: { try await sleeper.sleep($0) }
+        )
+        let collector = BatteryUpdateCollector(monitor.updates)
+        defer {
+            monitor.stop()
+            collector.stop()
+            sleeper.cancelAll()
+            reader.releaseAll()
+        }
+
+        monitor.start()
+        await waitUntil { reader.started == 1 && sleeper.armed == 1 }
+        sleeper.fireNext()
+        await waitUntil { reader.started == 2 && sleeper.armed == 2 }
+
+        reader.release(at: 1, with: makeReading(percentage: 80))
+        await waitUntil { collector.values.last?.percentage == 80 }
+
+        reader.release(at: 0, with: makeReading(percentage: 20))
+        try? await Task.sleep(for: .milliseconds(30))
+        await drainMainActorTasks()
+
+        XCTAssertEqual(collector.values.map(\.percentage), [80])
+        XCTAssertEqual(reader.started, 2)
+    }
+
+    func testStopPreventsNewReadsAndDropsLateResults() async {
+        let reader = ControlledBlockingBatteryReader()
+        let sleeper = ManualReadTimeoutSleep()
+        let monitor = BatteryMonitor(
+            reader: reader,
+            lowPowerModeProvider: { false },
+            iopsRunLoopSourceFactory: { _, _ in nil },
+            readTimeout: .seconds(1),
+            readTimeoutSleep: { try await sleeper.sleep($0) }
+        )
+        let collector = BatteryUpdateCollector(monitor.updates)
+        defer {
+            monitor.stop()
+            collector.stop()
+            sleeper.cancelAll()
+            reader.releaseAll()
+        }
+
+        monitor.start()
+        await waitUntil { reader.started == 1 && sleeper.armed == 1 }
+        sleeper.fireNext()
+        await waitUntil { reader.started == 2 && sleeper.armed == 2 }
+
+        monitor.refresh()
+        monitor.stop()
+        monitor.refresh()
+        sleeper.fireNext()
+
+        reader.release(at: 0, with: makeReading(percentage: 20))
+        reader.releaseAll(with: makeReading(percentage: 80))
+        try? await Task.sleep(for: .milliseconds(30))
+        await drainMainActorTasks()
+
+        XCTAssertEqual(reader.started, 2)
+        XCTAssertTrue(collector.values.isEmpty)
+    }
+
     private func makeReading(percentage: Int) -> BatteryReading {
         BatteryReading(
             currentCapacity: percentage,
@@ -576,6 +708,132 @@ final class BatteryMonitorTests: XCTestCase {
 
     private func drainMainActorTasks() async {
         await Task { @MainActor in }.value
+    }
+
+    private func waitUntil(
+        timeout: TimeInterval = 2,
+        _ condition: @escaping @MainActor () -> Bool
+    ) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() && Date() < deadline {
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+    }
+}
+
+@MainActor
+private final class BatteryUpdateCollector {
+    private(set) var values: [BatteryStatus] = []
+    private var task: Task<Void, Never>?
+
+    init(_ stream: AsyncStream<BatteryStatus>) {
+        task = Task { @MainActor [weak self] in
+            for await value in stream {
+                self?.values.append(value)
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+}
+
+private final class ControlledBlockingBatteryReader: BatteryReadingProviding, @unchecked Sendable {
+    let performsBlockingIPC = true
+
+    private final class ReadRequest: @unchecked Sendable {
+        let gate = DispatchSemaphore(value: 0)
+        var result: BatteryReading?
+        var released = false
+    }
+
+    private let lock = NSLock()
+    private var requests: [ReadRequest] = []
+    private var storedStarted = 0
+    private var storedActive = 0
+    private var storedPeak = 0
+
+    var started: Int { lock.withLock { storedStarted } }
+    var active: Int { lock.withLock { storedActive } }
+    var peak: Int { lock.withLock { storedPeak } }
+
+    func read() -> BatteryReading? {
+        let request = ReadRequest()
+        lock.withLock {
+            storedStarted += 1
+            storedActive += 1
+            storedPeak = max(storedPeak, storedActive)
+            requests.append(request)
+        }
+        request.gate.wait()
+        return lock.withLock {
+            storedActive -= 1
+            return request.result
+        }
+    }
+
+    func release(at index: Int, with reading: BatteryReading?) {
+        let request = lock.withLock { () -> ReadRequest? in
+            guard requests.indices.contains(index), !requests[index].released else { return nil }
+            requests[index].released = true
+            requests[index].result = reading
+            return requests[index]
+        }
+        request?.gate.signal()
+    }
+
+    func releaseAll(with reading: BatteryReading? = nil) {
+        let unreleased = lock.withLock { () -> [ReadRequest] in
+            var unreleased: [ReadRequest] = []
+            for request in requests where !request.released {
+                request.released = true
+                request.result = reading
+                unreleased.append(request)
+            }
+            return unreleased
+        }
+        for request in unreleased {
+            request.gate.signal()
+        }
+    }
+}
+
+private final class ManualReadTimeoutSleep: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuations: [CheckedContinuation<Void, Error>] = []
+    private var storedArmed = 0
+
+    var armed: Int { lock.withLock { storedArmed } }
+
+    func sleep(_ duration: Duration) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            lock.withLock {
+                storedArmed += 1
+                continuations.append(continuation)
+            }
+        }
+    }
+
+    func fireNext() {
+        let continuation = lock.withLock { () -> CheckedContinuation<Void, Error>? in
+            guard !continuations.isEmpty else { return nil }
+            return continuations.removeFirst()
+        }
+        continuation?.resume()
+    }
+
+    func cancelAll() {
+        let all = lock.withLock { () -> [CheckedContinuation<Void, Error>] in
+            let all = continuations
+            continuations.removeAll()
+            return all
+        }
+        for continuation in all {
+            continuation.resume(throwing: CancellationError())
+        }
     }
 }
 
