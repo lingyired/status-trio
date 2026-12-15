@@ -482,6 +482,41 @@ enum StatusIconRenderer {
         context.setLineCap(shape == .square ? .butt : .round)
     }
 
+    /// Strokes a ring's translucent inactive track without accumulating alpha.
+    ///
+    /// Only the rounded-square outline is sampled into a polyline of hundreds
+    /// of short segments. Core Graphics antialiases each segment separately, so
+    /// stroking its 22%-alpha track straight onto the context accumulates alpha
+    /// where partially covered neighbours overlap: the sampled outline shows
+    /// bright pinpoints along otherwise uniform grey ink. Painting that stroke
+    /// at full ink inside a layer of the track's own opacity makes the
+    /// overlaps opaque, and the layer composites the finished stroke once.
+    /// The circle is one true arc and the sharp square has only five vertices,
+    /// so both keep the direct stroke and its exact existing pixels.
+    private static func strokeRingTrack(
+        _ path: CGPath,
+        shape: IconRingShape,
+        color: CGColor,
+        lineWidth: CGFloat,
+        in context: CGContext
+    ) {
+        context.setLineWidth(lineWidth)
+        guard shape == .roundedSquare, color.alpha > 0 else {
+            context.setStrokeColor(color)
+            context.addPath(path)
+            context.strokePath()
+            return
+        }
+        context.saveGState()
+        context.setAlpha(color.alpha)
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        context.setStrokeColor(color.copy(alpha: 1) ?? color)
+        context.addPath(path)
+        context.strokePath()
+        context.endTransparencyLayer()
+        context.restoreGState()
+    }
+
     static func ringTopGapWidth(
         gap: RingGapStyle,
         accessory: RingAccessoryState?,
@@ -1346,16 +1381,21 @@ extension StatusIconRenderer {
         let lineWidth = min(12, 8 * CGFloat(ring.strokeScale))
         applyRingStrokeStyle(shape: ring.shape, in: context)
         if regions.contains(.ringTrack) {
-            context.setLineWidth(lineWidth)
-            context.setStrokeColor(sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette))
+            let path = CGMutablePath()
             for position in [RingSegmentPosition.left, .right] {
-                context.addPath(StatusIconGeometry.airPodsTrack(
+                path.addPath(StatusIconGeometry.airPodsTrack(
                     position: position,
                     topGapWidth: sharedTopGapWidth,
                     shape: ring.shape
                 ))
             }
-            context.strokePath()
+            strokeRingTrack(
+                path,
+                shape: ring.shape,
+                color: sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette),
+                lineWidth: lineWidth,
+                in: context
+            )
         }
         if regions.contains(.ringFill) {
             for segment in ring.segments {
@@ -1522,14 +1562,17 @@ extension StatusIconRenderer {
         let effectHighlight = effectFrame.map { _ in ChargingEffectPalette.automaticHighlight(for: arcColor) }
 
         if regions.contains(.ringTrack) {
-            context.setLineWidth(lineWidth)
-            context.setStrokeColor(sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette))
-            context.addPath(StatusIconGeometry.batteryTrack(
-                hasTopGap: hasTopGap,
-                topGapWidth: topGapWidth,
-                shape: ring.shape
-            ))
-            context.strokePath()
+            strokeRingTrack(
+                StatusIconGeometry.batteryTrack(
+                    hasTopGap: hasTopGap,
+                    topGapWidth: topGapWidth,
+                    shape: ring.shape
+                ),
+                shape: ring.shape,
+                color: sceneColor(for: ring.inactiveColor, foreground: foreground, statusPalette: statusPalette),
+                lineWidth: lineWidth,
+                in: context
+            )
         }
 
         if regions.contains(.ringFill) {
