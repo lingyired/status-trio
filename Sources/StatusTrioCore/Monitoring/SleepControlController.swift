@@ -1125,7 +1125,6 @@ final class SleepControlController: ObservableObject {
             lidExternalOwnerNames = []
             lidPendingRecovery = false
             lidDisableAttempts = 0
-            lidProtectionLost = false
             cancelLidReassertState()
             cancelLidTimer()
             clearLidErrorMessageIfOwned()

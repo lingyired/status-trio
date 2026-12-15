@@ -1039,4 +1039,75 @@ final class SleepControlExternalResetTests: XCTestCase {
         XCTAssertNil(control.notice)
         control.stop()
     }
+
+    // MARK: - Task 7: cleanup must not clear a lost-protection notice
+
+    func testAutoCleanupAfterLostReassertKeepsProtectionLostUntilReenabled() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000)),
+            recoveryRetryDelay: 0
+        )
+        await startOwnedLidSleep(control)
+
+        client.setLandSetAndThrowOnce()
+        client.setFailReadOnCall(5)
+        client.setSuspendSetOnCall(3)
+        client.externalSet(false)
+        control.updatePowerState(battery: battery(connected: false, percentage: 99))
+
+        await waitUntil { client.pendingSetCount == 1 }
+        XCTAssertTrue(control.lidProtectionLost)
+        XCTAssertTrue(owner.ownsDisableSleep)
+        client.resumeSet(false)
+
+        await waitUntil { !owner.ownsDisableSleep && !control.isApplyingLidSleep }
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        XCTAssertTrue(control.lidProtectionLost)
+        XCTAssertFalse(control.needsTerminationCleanup)
+
+        control.setLidSleep(true)
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+        XCTAssertTrue(control.isPreventingLidSleep)
+        XCTAssertFalse(control.lidProtectionLost)
+        XCTAssertTrue(client.disableSleep)
+        control.stop()
+    }
+
+    func testNormalDisableAndTimerEndNeverMarkProtectionLost() async {
+        let client = ExternalResetClient()
+        let owner = ExternalResetOwnership()
+        let control = make(
+            client: client,
+            owner: owner,
+            notifications: ManualPowerManagementNotifications(),
+            wakeCenter: NotificationCenter(),
+            clock: ExternalResetClock(Date(timeIntervalSince1970: 1_000_000))
+        )
+        await startOwnedLidSleep(control)
+
+        control.setLidSleep(false)
+        await waitUntil { !control.isPreventingLidSleep && !control.isApplyingLidSleep }
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        XCTAssertFalse(control.lidProtectionLost)
+
+        control.setLidSleep(true)
+        await waitUntil { control.isPreventingLidSleep && !control.isApplyingLidSleep }
+        XCTAssertFalse(control.lidProtectionLost)
+
+        control.lidTimerFired()
+        await waitUntil { !control.isPreventingLidSleep && !control.isApplyingLidSleep }
+        XCTAssertFalse(client.disableSleep)
+        XCTAssertFalse(owner.ownsDisableSleep)
+        XCTAssertFalse(control.lidProtectionLost)
+        XCTAssertEqual(control.notice, .timerEnded)
+        control.stop()
+    }
 }
