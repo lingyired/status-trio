@@ -1010,6 +1010,7 @@ final class MenuBarInstancesRuntime: NSObject {
             targets.append(MenuBarInstanceHoverTarget(
                 instanceID: instance.id,
                 routeRaw: raw,
+                presentation: instance.detailPresentation,
                 frame: frame,
                 button: button
             ))
@@ -1093,6 +1094,7 @@ final class MenuBarInstancesRuntime: NSObject {
                 statusBarController.presentInstancePanel(
                     instanceID: id,
                     routeRaw: raw,
+                    presentation: instance.detailPresentation,
                     anchorButton: sender,
                     presentedByHover: false
                 )

@@ -198,6 +198,8 @@ struct MenuBarInstanceHoverTarget {
     let instanceID: UUID
     /// The instance's resolved hover route; hover only ever opens panels.
     let routeRaw: String
+    /// How the instance wants a detail route presented.
+    var presentation: InstanceDetailPresentation = .detailOnly
     /// Screen-space frame of the instance's status-item button.
     let frame: NSRect
     /// The live button, used as the popover anchor.

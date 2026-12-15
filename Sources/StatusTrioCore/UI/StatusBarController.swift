@@ -1126,6 +1126,7 @@ final class StatusBarController: NSObject {
             presentInstancePanel(
                 instanceID: id,
                 routeRaw: target.routeRaw,
+                presentation: target.presentation,
                 anchorButton: target.button,
                 presentedByHover: true
             )
@@ -1412,10 +1413,11 @@ final class StatusBarController: NSObject {
             releaseDetailContentIfPresent()
             return
         }
-        let alongside = Self.detailAlongsidePreference(
-            delivered: delivered,
-            stored: settings.showsPanelDetailsAlongside
-        )
+        let alongside = panelViewModel.requiresAlongsideDetail
+            || Self.detailAlongsidePreference(
+                delivered: delivered,
+                stored: settings.showsPanelDetailsAlongside
+            )
         let decision = detailCoordinator.update(
             route: panelViewModel.route,
             enabled: alongside,
@@ -1619,6 +1621,7 @@ final class StatusBarController: NSObject {
     /// Opens the shared status panel anchored to a custom instance's button.
     func presentInstancePanel(instanceID: UUID? = nil,
                               routeRaw: String,
+                              presentation: InstanceDetailPresentation = .detailOnly,
                               anchorButton: NSStatusBarButton,
                               presentedByHover: Bool) {
         // Clicking a custom status item while its panel is open closes the panel
@@ -1631,9 +1634,15 @@ final class StatusBarController: NSObject {
            reopenSuppression.shouldSuppressReopen(at: Date()) {
             return
         }
-        let detailOnly = isInstanceDetailRoute(routeRaw)
-        panelViewModel.setInstanceDetailOnly(detailOnly)
-        if detailOnly {
+        let isDetailRoute = isInstanceDetailRoute(routeRaw)
+        let mode: InstancePanelMode?
+        if !isDetailRoute {
+            mode = nil
+        } else {
+            mode = presentation == .withSummary ? .withSummary : .detailOnly
+        }
+        panelViewModel.setInstancePanelMode(mode)
+        if mode == .detailOnly {
             panelViewModel.setDetailPresentation(.inline)
         }
         applyInstanceRoute(routeRaw)
@@ -1644,17 +1653,19 @@ final class StatusBarController: NSObject {
             activatesApplication: false,
             revealStyle: presentedByHover ? .hoverDrop : .fade,
             presentedByHover: presentedByHover,
-            instanceDetailOnly: detailOnly
+            instancePanelMode: mode
         )
         // `presentPopover` restores the user's alongside preference while
-        // laying out the summary. Re-apply the instance's solo mode afterwards;
-        // otherwise the attached detail window survives this presentation.
+        // laying out the summary. Re-apply the instance's mode afterwards;
+        // otherwise the attached detail window survives a detail-only
+        // presentation or a summary-only one drops the required side detail.
         // `presentPopover` runs `prepareForPresentation`, which may restore the
         // summary on open. Re-apply the instance's route after presentation so
         // a rapid close/reopen cannot leave the summary in front.
         applyInstanceRoute(routeRaw)
-        if detailOnly {
-            panelViewModel.setDetailPresentation(.inline)
+        if let mode {
+            panelViewModel.setInstancePanelMode(mode)
+            if mode == .detailOnly { panelViewModel.setDetailPresentation(.inline) }
             syncDetailPresentation()
         }
         presentedInstanceID = instanceID
@@ -1835,7 +1846,7 @@ final class StatusBarController: NSObject {
         revealStyle: AnchoredStatusPanel.RevealStyle = .fade,
         presentedByHover: Bool = false,
         presentedFromDock: Bool = false,
-        instanceDetailOnly: Bool = false
+        instancePanelMode: InstancePanelMode? = nil
     ) {
         hasPresentedPopover = true
         coldOpenPrewarmTask?.cancel()
@@ -1845,8 +1856,8 @@ final class StatusBarController: NSObject {
         popoverPresentedByHover = presentedByHover
         isDockPresented = presentedFromDock
         cancelPopoverContentRelease()
-        panelViewModel.setInstanceDetailOnly(instanceDetailOnly)
-        if instanceDetailOnly {
+        panelViewModel.setInstancePanelMode(instancePanelMode)
+        if instancePanelMode == .detailOnly {
             panelViewModel.setDetailPresentation(.inline)
         }
         // A fresh presentation is not the tail of a mouse-down dismissal.
@@ -1902,16 +1913,18 @@ final class StatusBarController: NSObject {
         // Render the summary on the first frame when a restored detail will be
         // hosted beside it; a geometry fallback corrects this right after show.
         panelViewModel.setDetailPresentation(
-            instanceDetailOnly
+            panelViewModel.isInstanceDetailOnly
                 ? .inline
-                : (settings.showsPanelDetailsAlongside ? .alongside : .inline)
+                : ((panelViewModel.requiresAlongsideDetail || settings.showsPanelDetailsAlongside)
+                    ? .alongside : .inline)
         )
         // With the side detail visible, a summary frame animation would make
         // the detail chase it through layout notifications; use one shared fade
         // so the two windows stay in step (#355).
         let effectiveRevealStyle = Self.resolvedRevealStyle(
             revealStyle,
-            sideDetailsEnabled: settings.showsPanelDetailsAlongside,
+            sideDetailsEnabled: settings.showsPanelDetailsAlongside
+                || panelViewModel.requiresAlongsideDetail,
             animation: settings.panelOpenAnimation
         )
         popover.show(

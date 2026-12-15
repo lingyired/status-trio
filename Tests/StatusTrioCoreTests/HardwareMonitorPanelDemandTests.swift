@@ -243,7 +243,7 @@ final class HardwareMonitorPanelDemandTests: XCTestCase {
             fixture.store.stop()
         }
 
-        panel.setInstanceDetailOnly(true)
+        panel.setInstancePanelMode(.detailOnly)
         panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
         XCTAssertEqual(panel.route, .hardwareDetail(.memory))
         XCTAssertEqual(fixture.store.hardwareMetrics.demands[.panel],

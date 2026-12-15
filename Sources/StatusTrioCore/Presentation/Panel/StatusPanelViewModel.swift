@@ -136,9 +136,20 @@ final class StatusPanelViewModel: ObservableObject {
         }
     }
     @Published private(set) var detailPresentation: StatusPanelDetailPresentation = .inline
-    /// A menu-bar instance opened a hardware detail as its whole panel. The
-    /// page fills the primary popover, hides the summary/footer and the header.
-    @Published private(set) var isInstanceDetailOnly = false
+    /// How a menu-bar instance opened this presentation, if it did. Nil for
+    /// the main icon and for ordinary panel use.
+    ///
+    /// `.detailOnly` keeps the historical behavior (the detail owns the panel,
+    /// the summary and footer are hidden). `.withSummary` keeps the summary in
+    /// the main window and hosts the detail beside it.
+    @Published private(set) var instancePanelMode: InstancePanelMode?
+
+    var isInstanceDetailOnly: Bool { instancePanelMode == .detailOnly }
+
+    /// A menu-bar instance asked for the summary plus its detail, so the
+    /// attached detail window is required even when the global alongside
+    /// preference is off. Geometry can still fall back to an inline detail.
+    var requiresAlongsideDetail: Bool { instancePanelMode == .withSummary }
 
     /// Called after `route` commits a new value, before the next render pass.
     /// The window owner places the attached detail from here; reading route
@@ -879,11 +890,12 @@ final class StatusPanelViewModel: ObservableObject {
         closeCurrentPage()
     }
 
-    /// Switches where the selected detail page is shown without closing it.
-    func setInstanceDetailOnly(_ enabled: Bool) {
-        guard isInstanceDetailOnly != enabled else { return }
-        isInstanceDetailOnly = enabled
-        if enabled { setDetailPresentation(.inline) }
+    /// Records how a menu-bar instance opened the panel and, for the
+    /// detail-only mode, forces the detail inline exactly as before.
+    func setInstancePanelMode(_ mode: InstancePanelMode?) {
+        guard instancePanelMode != mode else { return }
+        instancePanelMode = mode
+        if mode == .detailOnly { setDetailPresentation(.inline) }
     }
 
     func setDetailPresentation(_ presentation: StatusPanelDetailPresentation) {
@@ -1302,7 +1314,7 @@ final class StatusPanelViewModel: ObservableObject {
         // Instance deep links intentionally open a hardware page even when the
         // summary's hardware module is hidden; still register the detail demand
         // so that page is live rather than blank.
-        let detailAllowed = sectionOn || (isInstanceDetailOnly && detailKind != nil)
+        let detailAllowed = sectionOn || (instancePanelMode != nil && detailKind != nil)
         let summaryVisible = popoverOpen && sectionOn && isSummaryVisible
         let detailVisible = popoverOpen && detailAllowed && detailKind != nil
         // Only the visible detail page pays for its structured payload and the
@@ -1344,7 +1356,7 @@ final class StatusPanelViewModel: ObservableObject {
 
     private func updatePowerSamplingDemand(showsPowerInfoBar: Bool? = nil) {
         let panelVisible = isStarted && (visiblePopupSections.contains(.battery)
-            || (isInstanceDetailOnly && route == .battery))
+            || (instancePanelMode != nil && route == .battery))
         if panelVisible {
             store.powerSampling.begin(.panel)
         } else {
@@ -1715,6 +1727,11 @@ final class StatusPanelViewModel: ObservableObject {
         guard route != .summary else { return }
         endCurrentPageActions()
         route = .summary
+        // Returning to the summary ends the instance's alongside deep link;
+        // later card clicks are ordinary panel navigation again. Detail-only
+        // has no summary to return to, so it keeps its mode until the panel
+        // closes.
+        if instancePanelMode == .withSummary { instancePanelMode = nil }
         updateHardwareMetricsDemand()
     }
 
@@ -1740,7 +1757,7 @@ final class StatusPanelViewModel: ObservableObject {
         // the matching summary module is hidden. `show*Page(fromMenuBarInstance:)`
         // already accepts that entry; this keeps the open route consistent with
         // it. Data availability (battery present, wired connected) still applies.
-        let instanceDeepLink = isInstanceDetailOnly && self.route == route
+        let instanceDeepLink = instancePanelMode != nil && self.route == route
         switch route {
         case .summary:
             return true
