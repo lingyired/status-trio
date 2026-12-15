@@ -133,6 +133,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.footer.source",
         "icon.gpuRingCenterContent",
         "icon.inputSourceMarkerStyle",
+        "icon.inputSourceCaseDisplay",
         "icon.localPluginDirectories",
         "icon.network.wifiIconForEthernet",
         "icon.network.wifiIconForHotspot",
@@ -378,6 +379,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .string(store.ringStrokeStyle.rawValue)
         case "icon.inputSourceMarkerStyle":
             return .string(store.inputSourceMarkerStyle.rawValue)
+        case "icon.inputSourceCaseDisplay":
+            return .string(store.inputSourceCaseDisplay.rawValue)
         case "audio.volumeDisplayStyle":
             return .string(store.volumeDisplayStyle.rawValue)
         case "battery.bottomIndicatorStyle":
@@ -745,6 +748,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .string(let raw) = value, let parsed = RingStrokeStyle(rawValue: raw) { store.ringStrokeStyle = parsed }
         case "icon.inputSourceMarkerStyle":
             if case .string(let raw) = value, let parsed = InputSourceMarkerStyle(rawValue: raw) { store.inputSourceMarkerStyle = parsed }
+        case "icon.inputSourceCaseDisplay":
+            if case .string(let raw) = value, let parsed = InputSourceCaseDisplay(rawValue: raw) { store.inputSourceCaseDisplay = parsed }
         case "audio.volumeDisplayStyle":
             if case .string(let raw) = value, let parsed = VolumeDisplayStyle(rawValue: raw) { store.volumeDisplayStyle = parsed }
         case "battery.bottomIndicatorStyle":

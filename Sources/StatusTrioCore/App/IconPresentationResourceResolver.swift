@@ -144,7 +144,8 @@ enum IconPresentationResourceResolver {
             holdsAirPodsBattery: settings.outerRingContent == .airPodsBattery,
             hardwareRingTracker: hardwareRingTracker,
             inputSource: liveInputs.inputSourceState?.iconDescriptor(
-                markerStyle: settings.inputSourceMarkerStyle
+                markerStyle: settings.inputSourceMarkerStyle,
+                caseDisplay: settings.inputSourceCaseDisplay
             ),
             systemPower: liveInputs.systemPower,
             isHighPowerMode: liveInputs.isHighPowerMode,

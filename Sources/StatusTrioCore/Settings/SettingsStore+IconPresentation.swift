@@ -12,13 +12,14 @@ extension SettingsStore {
         // from the appearance here
         // (instead of combining `$iconConfiguration`) is what keeps the menu bar
         // in step with the settings surface.
-        Publishers.CombineLatest(
+        Publishers.CombineLatest3(
             Publishers.CombineLatest4(
                 iconAppearancePublisher,
                 $testsChargingEffect,
                 $inputSourceMarkerStyle,
                 $bottomIndicatorSource
             ),
+            $inputSourceCaseDisplay,
             Publishers.CombineLatest4(
                 $bottomIndicatorMetric,
                 Publishers.CombineLatest4(
@@ -29,7 +30,7 @@ extension SettingsStore {
                 $iconSlotBindings, $iconConfiguration
             )
         )
-        .map { appearanceAndFlags, metricAndBindings in
+        .map { appearanceAndFlags, caseDisplay, metricAndBindings in
             let (appearance, testsChargingEffect, markerStyle, bottomIndicatorSource) = appearanceAndFlags
             let (bottomIndicatorMetric, styles, _, _) = metricAndBindings
             let slotBindings = self.effectiveIconSlotBindings(
@@ -44,6 +45,7 @@ extension SettingsStore {
                 appearance: appearance,
                 testsChargingEffect: testsChargingEffect,
                 inputSourceMarkerStyle: markerStyle,
+                inputSourceCaseDisplay: caseDisplay,
                 bottomIndicatorSource: bottomIndicatorSource,
                 bottomIndicatorMetric: bottomIndicatorMetric,
                 bottomIndicatorStyle: Self.iconBottomIndicatorStyle(
@@ -125,6 +127,7 @@ extension SettingsStore {
         appearance: StatusIconAppearance,
         testsChargingEffect: Bool,
         inputSourceMarkerStyle: InputSourceMarkerStyle,
+        inputSourceCaseDisplay: InputSourceCaseDisplay,
         bottomIndicatorSource: BottomIndicatorSource,
         bottomIndicatorMetric: BottomIndicatorMetric,
         bottomIndicatorStyle: VolumeDisplayStyle,
@@ -143,7 +146,8 @@ extension SettingsStore {
             testsChargingEffect: testsChargingEffect,
             iconConfiguration: iconConfiguration(
                 from: appearance,
-                inputSourceMarkerStyle: inputSourceMarkerStyle
+                inputSourceMarkerStyle: inputSourceMarkerStyle,
+                inputSourceCaseDisplay: inputSourceCaseDisplay
             ),
             runtimeOptions: iconRuntimePresentationOptions(
                 appearance: appearance,

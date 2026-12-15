@@ -103,6 +103,11 @@
 "settings.appIcon.middleIcon.inputSourceMarker.systemIcon" = "系统图标";
 "settings.appIcon.middleIcon.inputSourceMarker.script" = "简 / 繁";
 "settings.appIcon.middleIcon.inputSourceMarker.zhong" = "中";
+"settings.appIcon.middleIcon.inputSourceCase" = "字母大小写";
+"settings.appIcon.middleIcon.inputSourceCase.description" = "英文键盘布局的中间图标显示方式。跟随大小写会检查 Caps Lock 和 Shift；固定显示 A 或 a 后不再检查按键。";
+"settings.appIcon.middleIcon.inputSourceCase.follow" = "跟随大小写";
+"settings.appIcon.middleIcon.inputSourceCase.uppercase" = "固定显示 A";
+"settings.appIcon.middleIcon.inputSourceCase.lowercase" = "固定显示 a";
 "settings.network.connectionIcons" = "连接图标样式";
 "settings.network.connectionIcons.description" = "启用后，对应状态改用普通 Wi‑Fi 信号图标，不再显示其专用标记。";
 "settings.network.wifiIconForEthernet" = "有线连接使用 Wi‑Fi 图标";

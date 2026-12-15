@@ -70,6 +70,7 @@ protocol IconEditorContext: ObservableObject {
     var prioritizesNetworkErrors: Bool { get set }
     var bluetoothAudioIconChoice: BluetoothAudioIconChoice { get set }
     var inputSourceMarkerStyle: InputSourceMarkerStyle { get set }
+    var inputSourceCaseDisplay: InputSourceCaseDisplay { get set }
 
     // MARK: - Bottom indicator
 

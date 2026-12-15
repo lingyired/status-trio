@@ -200,6 +200,11 @@ final class SettingsIconEditorContext: IconEditorContext {
         set { store.inputSourceMarkerStyle = newValue }
     }
 
+    var inputSourceCaseDisplay: InputSourceCaseDisplay {
+        get { store.inputSourceCaseDisplay }
+        set { store.inputSourceCaseDisplay = newValue }
+    }
+
     // MARK: - Bottom indicator
 
     var bottomIndicatorSource: BottomIndicatorSource {

@@ -20,6 +20,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `icon.gpuRingCenterContent` | GPU 环中心内容 | `enumeration` | — | gpuRingCenterContentV1 |
 | `icon.hardwareDiskRingColor` | 硬件磁盘环颜色 | `color` | — | hardwareDiskRingColorV1 |
 | `icon.hardwareRingConfiguration` | 硬件外环配置 | `object` | — | hardwareRingConfigurationV1 |
+| `icon.inputSourceCaseDisplay` | 输入法大小写显示 | `enumeration` | — | inputSourceCaseDisplay |
 | `icon.inputSourceMarkerStyle` | 输入源标记样式 | `enumeration` | — | inputSourceMarkerStyle |
 | `icon.localPluginDirectories` | 本地图标插件目录 | `orderedList` | — | localIconPluginDirectories.v1 |
 | `icon.network.wifiIconForEthernet` | 以太网用 Wi-Fi 图标 | `boolean` | — | showsWiFiIconForEthernet |

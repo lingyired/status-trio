@@ -93,7 +93,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "showsWiFiIconForEthernet", "showsWiFiIconForHotspot",
                 "showsWiFiIconForTemporaryConnection", "showsWiFiIconForInternetSharing",
                 "showsLocalIPAddress", "showsSpatialAudioControls", "showsConversationAwarenessControls",
-                "connectionCenterSource", "connectionCenterCustomIcon", "connectionCenterMetric", "inputSourceMarkerStyle", "prioritizesNetworkErrors",
+                "connectionCenterSource", "connectionCenterCustomIcon", "connectionCenterMetric", "inputSourceMarkerStyle", "inputSourceCaseDisplay", "prioritizesNetworkErrors",
                 "bluetoothIconColor", "usesBluetoothAudioVolumeColor", "bluetoothVolumeColor", "showsBluetoothBatteryLevels",
                 "showsWiFiPowerControl", "confirmsWiFiPowerOff", "showsBluetoothPowerControl",
                 "autoEnablesLowPowerMode", "autoDisablesLowPowerModeAtThreshold",

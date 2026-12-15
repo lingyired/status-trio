@@ -79,6 +79,7 @@ final class IconEditorContextTests: XCTestCase {
         fields.prioritizesNetworkErrors = false
         fields.bluetoothAudioIconChoice = .headphones
         fields.inputSourceMarkerStyle = .zhong
+        fields.inputSourceCaseDisplay = .uppercase
         // Bottom indicator.
         fields.bottomIndicatorSource = .metric
         fields.bottomIndicatorMetric = .gpuUsage
@@ -128,6 +129,7 @@ final class IconEditorContextTests: XCTestCase {
         context.prioritizesNetworkErrors = fields.prioritizesNetworkErrors
         context.bluetoothAudioIconChoice = fields.bluetoothAudioIconChoice
         context.inputSourceMarkerStyle = fields.inputSourceMarkerStyle
+        context.inputSourceCaseDisplay = fields.inputSourceCaseDisplay ?? .follow
         context.bottomIndicatorSource = fields.bottomIndicatorSource
         context.bottomIndicatorMetric = fields.bottomIndicatorMetric
         context.wifiBottomIndicatorStyle = fields.wifiBottomIndicatorStyle
@@ -177,14 +179,14 @@ final class IconEditorContextTests: XCTestCase {
 
         XCTAssertEqual(context.fields, expected)
         XCTAssertEqual(snapshots.last, expected)
-        XCTAssertEqual(snapshots.count, 40, "every distinct write reports one new snapshot")
+        XCTAssertEqual(snapshots.count, 41, "every distinct write reports one new snapshot")
         XCTAssertEqual(storeChangeCount, 0, "an instance editor must never touch the store")
         XCTAssertEqual(IconLayerFields(settings: store), before)
 
         // Writing the current value again is not a change and must not persist
         // or report anything.
         context.outerRingContent = expected.outerRingContent
-        XCTAssertEqual(snapshots.count, 40)
+        XCTAssertEqual(snapshots.count, 41)
     }
 
     /// The two contexts are independent: alternating writes never bleed across,

@@ -11,11 +11,14 @@ struct InputSourceState: Equatable, Sendable {
     var modifiers = InputSourceModifiers()
 
     /// Shared drawing input for Menu Bar, Dock, and live previews, with
-    /// `markerStyle` baked in. The source list keeps its original descriptors
-    /// and selection identity.
-    func iconDescriptor(markerStyle: InputSourceMarkerStyle) -> InputSourceDescriptor? {
+    /// `markerStyle` and the user's case-display choice baked in. The source
+    /// list keeps its original descriptors and selection identity.
+    func iconDescriptor(
+        markerStyle: InputSourceMarkerStyle,
+        caseDisplay: InputSourceCaseDisplay = .follow
+    ) -> InputSourceDescriptor? {
         selectedDescriptor?
-            .applying(modifiers)
+            .applying(caseDisplay: caseDisplay, modifiers: modifiers)
             .applying(markerStyle: markerStyle)
     }
 

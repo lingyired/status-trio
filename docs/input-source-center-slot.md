@@ -219,6 +219,23 @@ Accessibility/Input Monitoring, creates an event tap, polls, or suppresses
 input. Menu Bar, Dock and the live settings preview receive the same
 `InputSourceState.iconDescriptor`.
 
+### Case display setting
+
+`InputSourceCaseDisplay` (the global `inputSourceCaseDisplay` preference, also
+carried per ring instance with `nil` inheriting the main icon) chooses how the
+English layouts draw their letter:
+
+- `.follow` (default): the `a`/`A` behaviour above;
+- `.uppercase` / `.lowercase`: a fixed `A` / `a`, with modifiers ignored.
+
+Only `.follow` starts `SystemInputSourceModifierObserver`. Fixed-letter modes —
+and the panel's input-source list — never observe Caps Lock or Shift.
+`InputSourceController.setModifierObservationEnabled(_:)` starts or stops the
+observer without stopping the input-source reads, and clears stale modifier
+state when observation is turned off. Menu Bar, Dock, ring instances and the
+live settings previews all resolve their descriptor with the same case-display
+choice.
+
 Limitation / NOT RUN: AppKit documents that a *global* monitor for key-related
 events can require Accessibility. `.flagsChanged` may receive such an exemption
 in practice, but that is not proven on a clean TCC database. If the global

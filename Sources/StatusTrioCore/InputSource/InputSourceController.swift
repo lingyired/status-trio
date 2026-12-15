@@ -122,6 +122,9 @@ final class InputSourceController: ObservableObject {
     private var observationTokens: [NSObjectProtocol] = []
     private var confirmationGeneration = 0
     private var isStarted = false
+    /// Whether the Caps Lock / Shift observer is running. Only the `.follow`
+    /// case-display mode needs it; fixed-letter and off modes leave it stopped.
+    private var observesModifiers = false
 
     init(
         reader: any InputSourceReading = SystemInputSourceReader(),
@@ -141,24 +144,44 @@ final class InputSourceController: ObservableObject {
         self.systemEvents = systemEvents ?? SystemEventObserverBag()
     }
 
-    func start() {
-        guard !isStarted else { return }
-        isStarted = true
-        observeNotifications()
-        observeSystemEvents()
-        refresh()
+    /// Starts reading input sources and, when `observingModifiers` is true,
+    /// the Caps Lock / Shift observer. The settings wiring passes `false` for
+    /// the fixed-letter and off modes so no `.flagsChanged` monitor exists.
+    func start(observingModifiers: Bool = true) {
+        if !isStarted {
+            isStarted = true
+            observeNotifications()
+            observeSystemEvents()
+            refresh()
+        }
+        setModifierObservationEnabled(observingModifiers)
+    }
+
+    /// Enables or stops only the modifier observer while the input-source
+    /// reads keep running. Turning it off clears any stale modifier state.
+    func setModifierObservationEnabled(_ enabled: Bool) {
+        guard isStarted, enabled != observesModifiers else { return }
+        observesModifiers = enabled
         modifierGeneration &+= 1
-        let generation = modifierGeneration
-        modifierObserver.start { [weak self] modifiers in
-            guard let self, self.isStarted, self.modifierGeneration == generation,
-                  self.state.modifiers != modifiers else { return }
-            self.state.modifiers = modifiers
+        if enabled {
+            let generation = modifierGeneration
+            modifierObserver.start { [weak self] modifiers in
+                guard let self, self.isStarted, self.modifierGeneration == generation,
+                      self.state.modifiers != modifiers else { return }
+                self.state.modifiers = modifiers
+            }
+        } else {
+            modifierObserver.stop()
+            if state.modifiers != InputSourceModifiers() {
+                state.modifiers = InputSourceModifiers()
+            }
         }
     }
 
     func stop() {
         guard isStarted else { return }
         isStarted = false
+        observesModifiers = false
         modifierGeneration &+= 1
         modifierObserver.stop()
         confirmationGeneration &+= 1
@@ -170,6 +193,9 @@ final class InputSourceController: ObservableObject {
         observationTokens = []
         systemEvents.removeAll()
         selectionFailure = nil
+        if state.modifiers != InputSourceModifiers() {
+            state.modifiers = InputSourceModifiers()
+        }
     }
 
     /// Re-reads the system. Cheap (three property reads on this Mac), so the

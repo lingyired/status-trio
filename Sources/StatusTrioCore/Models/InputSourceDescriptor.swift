@@ -74,19 +74,46 @@ extension InputSourceDescriptor {
 
     /// Explicit English keyboard layouts only. An IME's language metadata does
     /// not establish its internal Latin mode, so its icon remains untouched.
-    func applying(_ modifiers: InputSourceModifiers) -> InputSourceDescriptor {
-        let englishLayouts: Set<String> = [
-            "com.apple.keylayout.abc", "com.apple.keylayout.us",
-            "com.apple.keylayout.usextended", "com.apple.keylayout.british",
-            "com.apple.keylayout.british-pc", "com.apple.keylayout.australian",
-            "com.apple.keylayout.canadian", "com.apple.keylayout.irish",
-            "com.apple.keylayout.dvorak", "com.apple.keylayout.colemak"
-        ]
-        guard englishLayouts.contains(id.lowercased()) else { return self }
+    private static let englishLayouts: Set<String> = [
+        "com.apple.keylayout.abc", "com.apple.keylayout.us",
+        "com.apple.keylayout.usextended", "com.apple.keylayout.british",
+        "com.apple.keylayout.british-pc", "com.apple.keylayout.australian",
+        "com.apple.keylayout.canadian", "com.apple.keylayout.irish",
+        "com.apple.keylayout.dvorak", "com.apple.keylayout.colemak"
+    ]
+
+    /// The descriptor with the user's case-display choice applied.
+    ///
+    /// - `.follow` draws `A`/`a` from the current modifiers.
+    /// - `.uppercase` / `.lowercase` draw that fixed letter without consulting
+    ///   the modifiers.
+    ///
+    /// The system icon URL is cleared for these layouts so a shipped icon cannot
+    /// cover the letter. Non-English input sources are returned unchanged in
+    /// every mode.
+    func applying(
+        caseDisplay: InputSourceCaseDisplay,
+        modifiers: InputSourceModifiers
+    ) -> InputSourceDescriptor {
+        guard Self.englishLayouts.contains(id.lowercased()) else { return self }
+        let label: String
+        switch caseDisplay {
+        case .follow:
+            label = modifiers.isUppercase ? "A" : "a"
+        case .uppercase:
+            label = "A"
+        case .lowercase:
+            label = "a"
+        }
         return InputSourceDescriptor(
             id: id, localizedName: localizedName, primaryLanguage: primaryLanguage,
-            iconURL: nil, shortLabel: modifiers.isUppercase ? "A" : "a"
+            iconURL: nil, shortLabel: label
         )
+    }
+
+    /// The historical follow-the-modifiers behaviour (`.follow`).
+    func applying(_ modifiers: InputSourceModifiers) -> InputSourceDescriptor {
+        applying(caseDisplay: .follow, modifiers: modifiers)
     }
 
     /// The descriptor as the icon is allowed to draw it.
