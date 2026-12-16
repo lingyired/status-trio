@@ -383,6 +383,27 @@ enum IconInstanceSceneBuilder {
         )
     }
 
+    /// The App Icon page's preview scene.
+    ///
+    /// Unlike `previewScene`, the live half is replaced with
+    /// `IconInstancePreviewSample` so the thumbnail shows complete sample
+    /// readings whether or not monitoring is enabled. The installed registry is
+    /// kept, so local plugins still resolve these sample inputs.
+    static func samplePreviewScene(
+        fields: IconLayerFields,
+        store: SettingsStore,
+        now: Date = IconInstancePreviewSample.referenceDate
+    ) -> IconSceneState {
+        let sample = IconInstancePreviewSample.liveInputs(for: store, now: now)
+        return scene(
+            fields: fields,
+            store: store,
+            now: now,
+            environment: installedEnvironment.withLiveInputs(sample),
+            tracker: HardwareRingStatusTracker()
+        )
+    }
+
     /// The main icon's resolution call for one instance, with a tracker the
     /// caller owns.
     ///

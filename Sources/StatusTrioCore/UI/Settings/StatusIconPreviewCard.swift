@@ -489,11 +489,27 @@ struct StatusIconPreviewCard: View {
         )
     }
 
+    /// The App Icon page's strip is a design surface, so its bar and thumbnails
+    /// resolve against the fixed preview sample. The other panes keep the
+    /// single-icon live preview that reflects collected status.
+    private var usesSamplePreviewData: Bool {
+        previewRingInstances != nil
+    }
+
     /// The snapshot the preview draws. A development build's no-battery
     /// simulation swaps the battery out so the menu-bar preview shows the
     /// battery-less layout (a full closed ring plus the decorative marker).
+    /// The App Icon page uses the deterministic sample instead of collected
+    /// status, so its preview never turns into "--" while monitoring is off.
     private var displaySnapshot: StatusSnapshot {
-        store.isNoBatterySimulationActive
+        if usesSamplePreviewData {
+            let sample = IconInstancePreviewSample.liveInputs(for: store).snapshot
+            return store.isNoBatterySimulationActive
+                ? sample.replacingBattery(
+                    .absent(lowPowerMode: sample.battery.isLowPowerMode))
+                : sample
+        }
+        return store.isNoBatterySimulationActive
             ? statusStore.snapshot.replacingBattery(
                 .absent(lowPowerMode: statusStore.snapshot.battery.isLowPowerMode))
             : statusStore.snapshot
@@ -540,7 +556,9 @@ struct StatusIconPreviewCard: View {
     /// the single-icon bar's status and the strip's main thumbnail, so the effect
     /// has a charging ring to animate on both surfaces.
     private var chargingPreviewSnapshot: StatusSnapshot {
-        let current = statusStore.snapshot
+        let current = usesSamplePreviewData
+            ? IconInstancePreviewSample.liveInputs(for: store).snapshot
+            : statusStore.snapshot
         let battery = BatteryStatus(
             rawPercentage: 62,
             isPresent: true,
@@ -560,6 +578,19 @@ struct StatusIconPreviewCard: View {
         MenuBarStatus(snapshot: chargingPreviewSnapshot)
     }
 
+    /// The input source the bar draws. The App Icon page's sample preview keeps
+    /// its sample keyboard layout even when the live controller has no source;
+    /// every other pane still follows the live selection.
+    private var previewInputSource: InputSourceDescriptor? {
+        let state = usesSamplePreviewData
+            ? IconInstancePreviewSample.inputSource
+            : inputSourceController?.state
+        return state?.iconDescriptor(
+            markerStyle: store.inputSourceMarkerStyle,
+            caseDisplay: store.inputSourceCaseDisplay
+        )
+    }
+
     private func previewBar(
         status: MenuBarStatus,
         phase: ChargingEffectPhase?,
@@ -576,10 +607,7 @@ struct StatusIconPreviewCard: View {
             isDarkBackground: isDarkBackground,
             phase: phase,
             showsChargingEffect: store.showsMenuBarChargingEffect,
-            inputSource: inputSourceController?.state.iconDescriptor(
-                markerStyle: store.inputSourceMarkerStyle,
-                caseDisplay: store.inputSourceCaseDisplay
-            ),
+            inputSource: previewInputSource,
             isHighPowerMode: isHighPowerMode,
             bottomIndicatorSource: store.bottomIndicatorSource,
             bottomIndicatorMetric: store.bottomIndicatorMetric,
@@ -643,16 +671,23 @@ struct StatusIconPreviewCard: View {
     /// One cache lookup per body evaluation: the strip's 20 Hz charging phase
     /// re-rasterises the main icon but never re-resolves the instance scenes —
     /// the phase is not part of the data key, only the snapshot it animates.
+    /// The strip is a design preview, not a live readout: it resolves every
+    /// thumbnail — including the main icon — from `IconInstancePreviewSample`
+    /// and ignores the collected live inputs, so instances designed while
+    /// monitoring is off still show filled slots. `mainSnapshot` stays an
+    /// argument so the charging playback can substitute its synthetic snapshot.
     @MainActor
     func previewStripItems(
         instances: [IconPreviewInstance],
         mainSnapshot: StatusSnapshot,
         mainName: String
     ) -> [IconPreviewItem] {
-        let now = Date()
-        let environment = IconInstanceSceneBuilder.installedEnvironment
+        let now = IconInstancePreviewSample.referenceDate
+        let environment = IconInstanceSceneBuilder.installedEnvironment.withLiveInputs(
+            IconInstancePreviewSample.liveInputs(for: store, now: now)
+        )
         let liveInputs = environment.liveInputs()
-        let inputSource = inputSourceController?.state.iconDescriptor(
+        let inputSource = liveInputs.inputSourceState?.iconDescriptor(
             markerStyle: store.inputSourceMarkerStyle,
             caseDisplay: store.inputSourceCaseDisplay
         )

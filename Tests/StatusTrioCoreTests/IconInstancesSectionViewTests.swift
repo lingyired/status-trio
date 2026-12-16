@@ -1177,6 +1177,50 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertFalse(anchors.contains("appIcon.preview.selected.\(main.id.uuidString)"))
     }
 
+    // MARK: - Sample previews
+
+    /// The strip is the App Icon page's design preview: even with an empty
+    /// collected status it shows the deterministic sample instead of "--".
+    func testPreviewStripUsesSampleDataWhenCollectedStatusIsEmpty() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = makeStore(suite.defaults)
+        let ring = ringInstance(name: "Ring", store: store)
+        store.updateMenuBarInstance(ring)
+        let instances = [previewInstance(ring, store: store)]
+        let statusStore = makeStatusStore()
+        let card = makePreviewCard(
+            store: store,
+            statusStore: statusStore,
+            instances: instances,
+            playback: ChargingEffectPreviewPlayback()
+        )
+
+        XCTAssertEqual(statusStore.snapshot.wifi.state, .unavailable, "precondition: no collection")
+        XCTAssertEqual(card.barSnapshot.battery.rawPercentage, 82)
+        XCTAssertEqual(card.barSnapshot.wifi.state, .connected)
+        XCTAssertEqual(card.barSnapshot.wifi.rssi, -52)
+        XCTAssertEqual(card.barSnapshot.volume.scalar, 0.65)
+        XCTAssertEqual(card.barSnapshot.volume.currentDevice?.name, "AirPods Pro")
+
+        let items = card.previewStripItems(
+            instances: instances,
+            mainSnapshot: card.barSnapshot,
+            mainName: "Main"
+        )
+        XCTAssertEqual(items.count, 2, "the main icon plus the ring instance")
+        let main = try XCTUnwrap(items.first)
+        XCTAssertNotNil(main.scene.center, "the sample status fills the centre")
+        let ringItem = try XCTUnwrap(items.last)
+        XCTAssertNotNil(ringItem.scene.outerRing, "the sample battery fills the ring")
+        if case let .text(text)? = ringItem.scene.outerRing?.accessory {
+            XCTAssertNotEqual(text.text, "--", "the ring preview must not fall back to a dash")
+        }
+        if case let .text(text)? = main.scene.outerRing?.accessory {
+            XCTAssertNotEqual(text.text, "--", "the main preview must not fall back to a dash")
+        }
+    }
+
     // MARK: - Menu bar instances page
 
     func testMenuBarInstancesPageListsOnlyTextInstances() {

@@ -166,6 +166,10 @@ struct IconInstanceRingThumbnail: View {
 
 /// One-frame rendering for the list thumbnail.
 ///
+/// The list is a design surface, not a live surface: it always resolves against
+/// the deterministic preview sample, so an instance designed while monitoring
+/// is off still shows filled slots instead of `--`.
+///
 /// The environment check keeps a view hosted outside the app (Xcode previews,
 /// a layout test that did not install a scene fixture) from tripping the scene
 /// builder's debug assertion; the row simply shows its empty plate instead.
@@ -182,10 +186,9 @@ private enum IconInstanceThumbnailRenderer {
             style: .defaultStyle,
             appearance: colorScheme == .dark ? .dark : .light
         )
-        let scene = IconInstanceSceneBuilder.previewScene(
+        let scene = IconInstanceSceneBuilder.samplePreviewScene(
             fields: fields,
-            store: store,
-            now: Date()
+            store: store
         )
         return RingIconInstanceRenderer.render(
             scene: scene,
