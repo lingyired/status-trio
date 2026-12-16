@@ -93,13 +93,18 @@ final class MenuBarInstancesRuntime: NSObject {
     private var trailingRenderTask: Task<Void, Never>?
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
-    private var templatePresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
     private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
-    /// System ink for text-only instances is written to a CALayer instead of an
-    /// NSImageView. A layer content update does not make AppKit rebuild the
-    /// status item's menu-bar replicant snapshot, which is the dominant idle
-    /// cost when several instances refresh every couple of seconds.
+    /// System ink (text only, or the template half of a mixed-colour instance)
+    /// is written to a CALayer instead of an NSImageView. A layer content update
+    /// does not make AppKit rebuild the status item's menu-bar replicant
+    /// snapshot, which is the dominant idle cost when several instances refresh
+    /// every couple of seconds.
     private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
+    /// Ring instances use the same stable transparent footprint as text
+    /// instances, with the whole ring raster written to one CALayer. Replacing
+    /// `NSStatusItem.image` on every data or charging phase tick is what made
+    /// AppKit rebuild that item's menu-bar replicant snapshot.
+    private var ringLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
     private let purgeAutosaveState: (UUID) -> Void
     /// Wall clock for ring scenes. One closure for the whole runtime keeps two
     /// instances in a frame on the same instant. The charging phase comes from
@@ -158,6 +163,14 @@ final class MenuBarInstancesRuntime: NSObject {
     /// Test-visible: how many ring scenes were resolved. Phase frames must not
     /// increment it (see `testPhaseFramesReuseTheDataScene`).
     var ringSceneBuilds: Int { scenes.sceneBuilds }
+    /// Test-visible: how many times a ring's layer actually received new
+    /// pixels. A repeated data frame must not advance this counter.
+    func ringLayerContentsUpdateCount(for id: UUID) -> Int {
+        ringLayerPresenters[id]?.contentsUpdateCount ?? 0
+    }
+    func ringLayerImageForDiagnostics(for id: UUID) -> CGImage? {
+        ringLayerPresenters[id]?.presentedImageForDiagnostics
+    }
     /// Observes the system Reduce Motion change. Removed by `stop`.
     private var reduceMotionObserver: NSObjectProtocol?
     /// Center the Reduce Motion change is observed on; injected so tests can
@@ -479,10 +492,6 @@ final class MenuBarInstancesRuntime: NSObject {
         // them so long editing sessions cannot accumulate stale references.
         buttonByInstance = buttonByInstance.filter { currentIDs.contains($0.key) }
         appearanceObservations = appearanceObservations.filter { currentIDs.contains($0.key) }
-        for id in templatePresenters.keys where !currentIDs.contains(id) {
-            templatePresenters[id]?.clear()
-        }
-        templatePresenters = templatePresenters.filter { currentIDs.contains($0.key) }
         for id in overlayPresenters.keys where !currentIDs.contains(id) {
             overlayPresenters[id]?.clear()
         }
@@ -491,6 +500,10 @@ final class MenuBarInstancesRuntime: NSObject {
             systemLayerPresenters[id]?.clear()
         }
         systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
+        for id in ringLayerPresenters.keys where !currentIDs.contains(id) {
+            ringLayerPresenters[id]?.clear()
+        }
+        ringLayerPresenters = ringLayerPresenters.filter { currentIDs.contains($0.key) }
         scenes.prune(keeping: currentIDs)
         ringRenderFailureLoggedAt = ringRenderFailureLoggedAt.filter {
             currentIDs.contains($0.key)
@@ -826,9 +839,10 @@ final class MenuBarInstancesRuntime: NSObject {
             phase: effectivePhase
         ))
         guard renderedFingerprints[instance.id] != fingerprint else { return }
-        // The status-item image carries all ring ink; drop the text path's
-        // layer presenters when an instance changes content type.
-        clearLayerPresenters(id: instance.id)
+        // The status-item image is only a stable transparent footprint now;
+        // drop the text path's presenters when an instance changes content
+        // type, but keep this instance's ring layer across data frames.
+        clearTextLayerPresenters(id: instance.id)
         guard let render = RingIconInstanceRenderer.render(
             scene: scene,
             size: size,
@@ -841,16 +855,48 @@ final class MenuBarInstancesRuntime: NSObject {
             // zero-width slot.
             renderedFingerprints[instance.id] = nil
             logRingRenderFailure(id: instance.id)
+            ringLayerPresenters.removeValue(forKey: instance.id)?.clear()
             items.update(
                 id: instance.id,
                 renderState: MenuBarRenderState(image: nil, width: 0)
             )
             return
         }
+        // Do not hand the changing raster to the status item. That assignment
+        // is what schedules AppKit's `_updateReplicantsUnlessMenuIsTracking:`
+        // work; a CALayer contents update paints the same pixels without it.
+        let footprint = footprintImage(size: render.image.size)
         items.update(
             id: instance.id,
-            renderState: MenuBarRenderState(image: render.image, width: render.width)
+            renderState: MenuBarRenderState(image: footprint, width: render.width)
         )
+        var layerInstalled = false
+        if let button = buttonByInstance[instance.id],
+           let cgImage = render.image.cgImage(
+               forProposedRect: nil,
+               context: nil,
+               hints: nil
+           ) {
+            let presenter = ringLayerPresenters[instance.id] ?? StatusBarAnimationLayerPresenter()
+            if presenter.display(
+                cgImage,
+                in: button,
+                contentSize: render.image.size,
+                backingScale: 2
+            ) != nil {
+                ringLayerPresenters[instance.id] = presenter
+                layerInstalled = true
+            }
+        }
+        if !layerInstalled {
+            // No layer host (or no CGImage): keep the previous raster path so
+            // a failed layer install can never leave an empty menu-bar slot.
+            ringLayerPresenters.removeValue(forKey: instance.id)?.clear()
+            items.update(
+                id: instance.id,
+                renderState: MenuBarRenderState(image: render.image, width: render.width)
+            )
+        }
         renderedFingerprints[instance.id] = fingerprint
     }
 
@@ -982,8 +1028,7 @@ final class MenuBarInstancesRuntime: NSObject {
         )
     }
 
-    private func clearLayerPresenters(id: UUID) {
-        templatePresenters.removeValue(forKey: id)?.clear()
+    private func clearTextLayerPresenters(id: UUID) {
         overlayPresenters.removeValue(forKey: id)?.clear()
         systemLayerPresenters.removeValue(forKey: id)?.clear()
     }
@@ -1043,6 +1088,8 @@ final class MenuBarInstancesRuntime: NSObject {
         footprintCache.removeAll(keepingCapacity: false)
         for presenter in systemLayerPresenters.values { presenter.clear() }
         systemLayerPresenters.removeAll()
+        for presenter in ringLayerPresenters.values { presenter.clear() }
+        ringLayerPresenters.removeAll()
 
         ringRenderFailureLoggedAt.removeAll()
     }
@@ -1143,59 +1190,54 @@ final class MenuBarInstancesRuntime: NSObject {
         id: UUID
     ) {
         guard let button else { return }
-        if let system = layers.system, layers.custom == nil {
-            // Text-only instances: write the already-coloured system ink to a
-            // layer. Updating an NSImageView (or the status item image) makes
-            // AppKit rebuild its replicant snapshot every tick; a layer content
-            // update does not.
-            templatePresenters[id]?.clear()
-            overlayPresenters[id]?.clear()
-            if let cgImage = system.cgImage(
-                forProposedRect: nil,
-                context: nil,
-                hints: nil
-            ) {
-                let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
-                systemLayerPresenters[id] = presenter
-                _ = presenter.display(
-                    cgImage,
-                    in: button,
-                    contentSize: system.size,
-                    backingScale: 2
-                )
-            }
+        // Ring ink lives in its own overlaid layer. Switching an instance back
+        // to text must remove it before the text presenters draw.
+        ringLayerPresenters.removeValue(forKey: id)?.clear()
+        // Both the system ink and the optional custom-colour ink go through
+        // layers. This also covers mixed-colour instances (for example the
+        // red/green network arrows): their text no longer updates an
+        // NSImageView every tick, which AppKit turns into a replicant rebuild.
+        // The system layer is below the custom overlay.
+        if let system = layers.system,
+           let cgImage = system.cgImage(
+               forProposedRect: nil,
+               context: nil,
+               hints: nil
+           ) {
+            let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
+            systemLayerPresenters[id] = presenter
+            _ = presenter.display(
+                cgImage,
+                in: button,
+                contentSize: system.size,
+                backingScale: 2,
+                zPosition: 0
+            )
         } else {
             systemLayerPresenters[id]?.clear()
-            if let system = layers.system {
-                let template = templatePresenters[id] ?? StatusBarTemplateImagePresenter()
-                templatePresenters[id] = template
-                template.display(system, in: button, contentSize: system.size)
-            } else {
-                templatePresenters[id]?.clear()
-            }
-            if let custom = layers.custom,
-               let cgImage = custom.cgImage(
-                   forProposedRect: nil,
-                   context: nil,
-                   hints: nil
-               ) {
-                let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
-                overlayPresenters[id] = overlay
-                _ = overlay.display(
-                    cgImage,
-                    in: button,
-                    contentSize: custom.size,
-                    backingScale: 2
-                )
-            } else {
-                overlayPresenters[id]?.clear()
-            }
+        }
+        if let custom = layers.custom,
+           let cgImage = custom.cgImage(
+               forProposedRect: nil,
+               context: nil,
+               hints: nil
+           ) {
+            let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
+            overlayPresenters[id] = overlay
+            _ = overlay.display(
+                cgImage,
+                in: button,
+                contentSize: custom.size,
+                backingScale: 2
+            )
+        } else {
+            overlayPresenters[id]?.clear()
         }
     }
 
     /// A clear image that only reserves the status item's footprint. The actual
-    /// ink is drawn by the template image view and the overlay layer, so this
-    /// image never needs to change when a reading does.
+    /// ink is drawn by the ink layers, so this image never needs to change when
+    /// a reading does.
     private func footprintImage(size: NSSize) -> NSImage {
         let key = FootprintKey(width: size.width, height: size.height)
         if let cached = footprintCache[key] { return cached }

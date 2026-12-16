@@ -326,9 +326,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertGreaterThan(handle.length, 0)
         XCTAssertEqual(handle.length, CGFloat(settings.iconSize), accuracy: 0.5)
 
-        let image = try XCTUnwrap(handle.image)
-        let pixels = try pixels(of: image)
-        XCTAssertTrue(pixels.bytes.contains { $0 > 0 }, "the status item carries real ink")
+        let pixels = try pixels(of: try ringLayerImage(handle))
+        XCTAssertTrue(pixels.bytes.contains { $0 > 0 }, "the ring layer carries real ink")
     }
 
     func testDisableOnlyHidesThatInstance() throws {
@@ -338,7 +337,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
         let handleA = try XCTUnwrap(bar.made.first)
         let handleB = try XCTUnwrap(bar.made.last)
-        let bImage = try XCTUnwrap(handleB.image)
+        let bImage = try ringLayerImage(handleB)
         let bWidth = handleB.length
         XCTAssertGreaterThan(bWidth, 0)
 
@@ -349,7 +348,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertFalse(handleA.isVisible)
         XCTAssertTrue(handleB.isVisible)
         XCTAssertEqual(handleB.length, bWidth)
-        let bImageAfter = try XCTUnwrap(handleB.image)
+        let bImageAfter = try ringLayerImage(handleB)
         XCTAssertEqual(try pixels(of: bImageAfter).bytes, try pixels(of: bImage).bytes)
     }
 
@@ -369,13 +368,13 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         startRuntime(instances: [instance])
 
         let handle = try XCTUnwrap(bar.made.first)
-        XCTAssertEqual(handle.imageAssignmentCount, 1)
+        XCTAssertEqual(layerUpdates(handle), 1)
 
         runtime.renderAll()
         runtime.renderAll()
 
         XCTAssertEqual(
-            handle.imageAssignmentCount,
+            layerUpdates(handle),
             1,
             "the same scene, size and theme must not rasterize again"
         )
@@ -392,13 +391,13 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         startRuntime(instances: [instance])
 
         let handle = try XCTUnwrap(bar.made.first)
-        XCTAssertEqual(handle.imageAssignmentCount, 1)
+        XCTAssertEqual(layerUpdates(handle), 1)
 
         sceneClock = sceneClock.addingTimeInterval(1)
         runtime.renderAll()
 
         XCTAssertEqual(
-            handle.imageAssignmentCount,
+            layerUpdates(handle),
             1,
             "a later clock with unchanged samples must not invalidate the cache"
         )
@@ -417,6 +416,32 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertGreaterThan(image.size.width, 0)
     }
 
+    func testMixedColourLinesInstanceUsesOrderedLayersInsteadOfTemplateImageView() throws {
+        let line = MenuBarLine(
+            elements: [MenuBarElement(content: .metric(.cpuUsage))],
+            leadingIcon: MenuBarIconSpec(source: .character("↑"), tint: true),
+            leadingIconColor: ColorValue(red: 1, green: 0, blue: 0),
+            fontSize: 12
+        )
+        startRuntime(instances: [MenuBarInstance(top: line)])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        let button = try XCTUnwrap(handle.button)
+        XCTAssertFalse(
+            button.subviews.contains { $0 is NSImageView },
+            "coloured text ink must not update a template NSImageView every tick"
+        )
+        let inkLayers = try XCTUnwrap(
+            button.layer?.sublayers?.filter { $0.contents != nil }
+        )
+        XCTAssertEqual(inkLayers.count, 2, "one system layer plus one custom-colour overlay")
+        XCTAssertEqual(
+            inkLayers.map(\.zPosition).sorted(),
+            [0, 1],
+            "the custom-colour ink must render above the system ink"
+        )
+    }
+
     /// The status-item button's own appearance decides the ink. The icon-style
     /// preference is irrelevant here, and a dark bar must burn white ink rather
     /// than the black a light fallback would leave.
@@ -425,13 +450,13 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         startRuntime(instances: [instance], appearance: NSAppearance(named: .aqua)!)
 
         let handle = try XCTUnwrap(bar.made.first)
-        let lightPixels = try pixels(of: XCTUnwrap(handle.image))
+        let lightPixels = try pixels(of: try ringLayerImage(handle))
         XCTAssertEqual(brightPixelCount(lightPixels), 0)
 
         handle.button?.appearance = NSAppearance(named: .darkAqua)
         runtime.renderAll()
 
-        let darkPixels = try pixels(of: XCTUnwrap(handle.image))
+        let darkPixels = try pixels(of: try ringLayerImage(handle))
         XCTAssertNotEqual(lightPixels.bytes, darkPixels.bytes)
         XCTAssertGreaterThan(
             brightPixelCount(darkPixels),
@@ -919,19 +944,24 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
         let handleA = try XCTUnwrap(bar.made.first)
         let handleB = try XCTUnwrap(bar.made.last)
-        let baselineA = handleA.imageAssignmentCount
-        let baselineB = handleB.imageAssignmentCount
+        let baselineA = layerUpdates(handleA)
+        let baselineB = layerUpdates(handleB)
         XCTAssertGreaterThanOrEqual(baselineA, 1)
         XCTAssertGreaterThanOrEqual(baselineB, 1)
 
         clockDate.value = now.addingTimeInterval(0.1)
         ticker.releaseNextTick()
         await settleClockTask {
-            handleA.imageAssignmentCount >= baselineA + 1 && ticker.sleepCallCount >= 2
+            layerUpdates(handleA) >= baselineA + 1 && ticker.sleepCallCount >= 2
         }
 
-        XCTAssertEqual(handleA.imageAssignmentCount, baselineA + 1, "one phase frame per item")
-        XCTAssertEqual(handleB.imageAssignmentCount, baselineB + 1, "both items ride the same tick")
+        XCTAssertEqual(layerUpdates(handleA), baselineA + 1, "one phase frame per item")
+        XCTAssertEqual(layerUpdates(handleB), baselineB + 1, "both items ride the same tick")
+        XCTAssertEqual(
+            handleA.imageAssignmentCount,
+            1,
+            "phase frames replace the layer raster, not the status-item footprint"
+        )
         XCTAssertEqual(ticker.sleepCallCount, 2)
     }
 
@@ -991,15 +1021,15 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(ticker.sleepCallCount, 0)
 
         let handle = try XCTUnwrap(bar.made.first)
-        XCTAssertEqual(handle.imageAssignmentCount, 1, "the static charging frame is still drawn")
-        XCTAssertNotNil(handle.image)
+        XCTAssertEqual(layerUpdates(handle), 1, "the static charging frame is still drawn")
+        XCTAssertNotNil(try ringLayerImage(handle))
 
         reduceMotion.value = false
         runtime.renderAll()
-        await settleClockTask { handle.imageAssignmentCount >= 2 }
+        await settleClockTask { layerUpdates(handle) >= 2 }
 
         XCTAssertTrue(clock.isRunning, "clearing Reduce Motion re-claims the clock")
-        XCTAssertEqual(handle.imageAssignmentCount, 2, "the first phase frame follows the re-claim")
+        XCTAssertEqual(layerUpdates(handle), 2, "the first phase frame follows the re-claim")
     }
 
     /// A phase frame only re-resolves the instance that can draw it. The
@@ -1028,26 +1058,26 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
         let chargingHandle = try XCTUnwrap(bar.made.first)
         let hardwareHandle = try XCTUnwrap(bar.made.last)
-        let chargingBaseline = chargingHandle.imageAssignmentCount
-        let hardwareBaseline = hardwareHandle.imageAssignmentCount
-        let hardwarePixels = try pixels(of: XCTUnwrap(hardwareHandle.image))
+        let chargingBaseline = layerUpdates(chargingHandle)
+        let hardwareBaseline = layerUpdates(hardwareHandle)
+        let hardwarePixels = try pixels(of: try ringLayerImage(hardwareHandle))
 
         clockDate.value = now.addingTimeInterval(0.1)
         ticker.releaseNextTick()
         await settleClockTask { ticker.sleepCallCount >= 2 }
 
         XCTAssertEqual(
-            chargingHandle.imageAssignmentCount,
+            layerUpdates(chargingHandle),
             chargingBaseline + 1,
             "the charging ring draws the phase frame"
         )
         XCTAssertEqual(
-            hardwareHandle.imageAssignmentCount,
+            layerUpdates(hardwareHandle),
             hardwareBaseline,
             "the hardware ring is not charging and must not repaint"
         )
         XCTAssertEqual(
-            try pixels(of: XCTUnwrap(hardwareHandle.image)).bytes,
+            try pixels(of: try ringLayerImage(hardwareHandle)).bytes,
             hardwarePixels.bytes
         )
     }
@@ -1075,8 +1105,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(ticker.sleepCallCount, 0, "no 20 Hz loop for a static surface")
 
         for handle in bar.made {
-            XCTAssertEqual(handle.imageAssignmentCount, 1, "the static charging frame is drawn")
-            XCTAssertNotNil(handle.image)
+            XCTAssertEqual(layerUpdates(handle), 1, "the static charging frame is drawn")
+            XCTAssertNotNil(try ringLayerImage(handle))
         }
         XCTAssertEqual(
             runtime.chargingRingInstanceIDs.count,
@@ -1106,8 +1136,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(ticker.sleepCallCount, 0)
 
         let handle = try XCTUnwrap(bar.made.first)
-        XCTAssertEqual(handle.imageAssignmentCount, 1, "the static charging frame is drawn")
-        XCTAssertNotNil(handle.image)
+        XCTAssertEqual(layerUpdates(handle), 1, "the static charging frame is drawn")
+        XCTAssertNotNil(try ringLayerImage(handle))
     }
 
     /// Parity with the main icon: with the menu-bar effect off and the Dock
@@ -1139,7 +1169,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(ticker.sleepCallCount, 0)
 
         let handle = try XCTUnwrap(bar.made.first)
-        XCTAssertEqual(handle.imageAssignmentCount, 1, "one static frame, no animation")
+        XCTAssertEqual(layerUpdates(handle), 1, "one static frame, no animation")
 
         settings.showsMenuBarChargingEffect = true
         XCTAssertEqual(
@@ -1148,7 +1178,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             "turning the menu-bar effect on restores the scene's effect"
         )
         XCTAssertTrue(clock.hasAnimationSurface, "and re-claims the shared clock")
-        XCTAssertGreaterThan(handle.imageAssignmentCount, 1, "the instance repaints at once")
+        XCTAssertGreaterThan(layerUpdates(handle), 1, "the instance repaints at once")
     }
 
     /// A phase frame is pure animation: the scene it draws is phase-independent
@@ -1165,7 +1195,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         await settleClockTask { ticker.sleepCallCount >= 1 }
 
         let handle = try XCTUnwrap(bar.made.first)
-        let baselineImages = handle.imageAssignmentCount
+        let baselineImages = layerUpdates(handle)
         let buildsAfterDataFrame = runtime.ringSceneBuilds
         XCTAssertEqual(buildsAfterDataFrame, 1, "one ring scene per data frame")
 
@@ -1173,13 +1203,13 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             clockDate.value = now.addingTimeInterval(Double(frame) * 0.1)
             ticker.releaseNextTick()
             await settleClockTask {
-                handle.imageAssignmentCount >= baselineImages + frame
+                layerUpdates(handle) >= baselineImages + frame
                     && ticker.sleepCallCount >= frame + 1
             }
         }
 
         XCTAssertEqual(
-            handle.imageAssignmentCount,
+            layerUpdates(handle),
             baselineImages + 3,
             "each tick still paints its frame"
         )
@@ -1212,7 +1242,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
         let handle = try XCTUnwrap(bar.made.first)
         XCTAssertFalse(clock.hasAnimationSurface, "Reduce Motion must not claim the clock")
-        let staticImages = handle.imageAssignmentCount
+        let staticImages = layerUpdates(handle)
 
         reduceMotion.value = false
         notifications.post(
@@ -1223,7 +1253,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertTrue(clock.hasAnimationSurface, "the notification re-claims the clock at once")
         XCTAssertEqual(clock.animationClaimCount, 1)
         XCTAssertGreaterThan(
-            handle.imageAssignmentCount,
+            layerUpdates(handle),
             staticImages,
             "the instance repaints immediately instead of waiting for the next data frame"
         )
@@ -1243,7 +1273,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(clock.animationClaimCount, 1)
 
         let handle = try XCTUnwrap(bar.made.first)
-        let animatedImages = handle.imageAssignmentCount
+        let animatedImages = layerUpdates(handle)
 
         settings.showsMenuBarChargingEffect = false
 
@@ -1252,7 +1282,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertFalse(clock.isRunning, "the shared clock stops as soon as the surface is static")
         XCTAssertTrue(runtime.chargingRingInstanceIDs.isEmpty)
         XCTAssertGreaterThan(
-            handle.imageAssignmentCount,
+            layerUpdates(handle),
             animatedImages,
             "the switch repaints immediately, not after the trailing throttle"
         )
@@ -1428,6 +1458,31 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         )
         return try PixelBuffer(image: cgImage)
+    }
+
+    private func pixels(of image: CGImage) throws -> PixelBuffer {
+        try PixelBuffer(image: image)
+    }
+
+    /// Ring ink lives in the instance's CALayer now; the status-item `image`
+    /// is only the transparent footprint. Resolve the layer raster by the
+    /// status button's instance identifier.
+    private func ringLayerImage(_ handle: RingRuntimeFakeHandle) throws -> CGImage {
+        let raw = try XCTUnwrap(handle.button?.identifier?.rawValue)
+        let id = try XCTUnwrap(UUID(uuidString: raw))
+        return try XCTUnwrap(runtime.ringLayerImageForDiagnostics(for: id))
+    }
+
+    /// Number of content writes to the ring layer. This replaces the old
+    /// `imageAssignmentCount`: a frame counts when the pixels were presented,
+    /// not when the status item was reassigned.
+    private func layerUpdates(_ handle: RingRuntimeFakeHandle) -> Int {
+        guard let raw = handle.button?.identifier?.rawValue,
+              let id = UUID(uuidString: raw) else {
+            XCTFail("status button has no instance identifier")
+            return -1
+        }
+        return runtime.ringLayerContentsUpdateCount(for: id)
     }
 
     private func brightPixelCount(_ pixels: PixelBuffer) -> Int {
