@@ -1,28 +1,55 @@
 import AppKit
+import Combine
 import SwiftUI
 
 struct MenuBarTraySectionView: View {
     @ObservedObject var controller: MenuBarTrayController
     var dismissPanel: () -> Void = {}
     @EnvironmentObject private var localization: Localization
+    @Environment(\.statusPanelVisibility) private var panelVisibility
     @State private var hoveredItemID: CGWindowID?
+    @State private var isExpanded = false
 
     private static let columns = Array(
         repeating: GridItem(.flexible(minimum: 44, maximum: 60), spacing: 6),
-        count: 5
+        count: MenuBarTrayGrid.columnCount
     )
 
     var body: some View {
+        let grid = MenuBarTrayGrid(controller.displayedItems) { controller.switchID(for: $0) }
         VStack(alignment: .leading, spacing: 8) {
-            headerRow
-            trayBox
+            headerRow(count: controller.draft?.count ?? grid.items.count)
+            if controller.competitorRunning {
+                hint(.menuBarTrayConflict)
+            }
+            if let notice = controller.notice { hint(notice) }
+            if controller.draft == nil, !controller.stillVisible.isEmpty {
+                let names = grid.items.filter {
+                    controller.stillVisible.contains(controller.switchID(for: $0) ?? "")
+                }.map { displayLabel(for: $0) }
+                Label(localization.string(.menuBarTrayStillVisible) + " · " + names.formatted(),
+                      systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let draft = controller.draft {
+                arrangement(draft)
+            } else {
+                trayBox(grid)
+            }
             permissionBanners
+        }
+        .onReceive(panelVisibility) { visible in
+            // The panel keeps its SwiftUI tree alive between presentations.
+            guard !visible else { return }
+            isExpanded = false
+            hoveredItemID = nil
         }
     }
 
     // MARK: - Header
 
-    private var headerRow: some View {
+    private func headerRow(count: Int) -> some View {
         HStack(spacing: 8) {
             Image(systemName: SymbolFallback.name("menubar.rectangle", "rectangle.topthird.inset.filled"))
                 .font(.system(size: 14, weight: .semibold))
@@ -30,13 +57,32 @@ struct MenuBarTraySectionView: View {
                 .frame(width: 20, height: 20)
                 .accessibilityHidden(true)
 
-            Text(headerTitle)
+            Text(headerTitle(count: count))
                 .font(.headline)
                 .lineLimit(1)
 
             Spacer()
 
-            Button(action: { controller.refresh() }) {
+            if controller.supportsHiding {
+                if controller.draft != nil {
+                    Button(localization.string(.settingsTransferCancel)) { controller.cancelArrangement() }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                } else {
+                    if controller.canRestore {
+                        Button(localization.string(.menuBarTrayShowAll)) { controller.showAll() }
+                            .controlSize(.small)
+                    } else if controller.hasSelection && !controller.competitorRunning {
+                        Button(localization.string(.menuBarTrayDoneArranging)) { controller.collapseSaved() }
+                            .controlSize(.small)
+                    }
+                    Button(localization.string(.menuBarTrayArrange)) { controller.arrange() }
+                        .controlSize(.small)
+                }
+            }
+
+            Button(action: { controller.refreshFromPanel() }) {
                 PanelActionGlyph(systemName: "arrow.clockwise", size: PanelSummaryActionMetrics.actionSlot)
             }
             .buttonStyle(.plain)
@@ -46,28 +92,95 @@ struct MenuBarTraySectionView: View {
         }
     }
 
-    private var headerTitle: String {
+    private func headerTitle(count: Int) -> String {
         let base = localization.string(.settingsPopupOrderMenuBarTray)
-        guard !controller.items.isEmpty else { return base }
-        return "\(base) (\(controller.items.count))"
+        return count == 0 ? base : "\(base) (\(count))"
+    }
+
+    private func hint(_ key: LocalizationKey) -> some View {
+        Text(localization.string(key))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func arrangement(_ draft: Set<String>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if controller.needsAccess {
+                if controller.notice != .menuBarTrayFolder { hint(.menuBarTrayFolder) }
+                Button(localization.string(.menuBarTrayGrantPermission)) { controller.authorize(localization) }
+                    .controlSize(.small)
+            } else {
+                hint(.menuBarTrayArrangingHint)
+                let ids = controller.arrangementIDs
+                if ids.isEmpty { hint(.menuBarTrayEmptyHint) }
+                ForEach(ids, id: \.self) { id in
+                    let item = controller.items.first { controller.switchID(for: $0) == id }
+                    let unavailable = controller.selectableIDs?.contains(id) != true
+                    Toggle(isOn: Binding(
+                        get: { draft.contains(id) },
+                        set: { controller.select(id, hidden: $0) }
+                    )) {
+                        HStack(spacing: 7) {
+                            if let item { itemIconView(for: item) }
+                            Text(item?.displayName ?? id)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            if unavailable || controller.stillVisible.contains(id) {
+                                Spacer(minLength: 0)
+                                Text(localization.string(unavailable ? .menuBarTrayUnavailable : .menuBarTrayStillVisible))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .toggleStyle(.checkbox)
+                    .disabled(unavailable && !draft.contains(id))
+                    .help(id)
+                }
+                HStack {
+                    Spacer()
+                    Button(localization.string(draft.isEmpty ? .guideDone : .menuBarTrayDoneArranging)) {
+                        controller.applySelection()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(!draft.isEmpty && controller.competitorRunning)
+                }
+            }
+        }
+        .padding(10)
+        .panelCardSurface(.silver(.disconnected), tint: .secondary, cornerRadius: 12)
     }
 
     // MARK: - Tray Card Box
 
     @ViewBuilder
-    private var trayBox: some View {
+    private func trayBox(_ grid: MenuBarTrayGrid) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if controller.items.isEmpty {
-                Text(localization.string(.menuBarTrayEmptyHint))
+            if grid.items.isEmpty {
+                Text(localization.string(controller.canRestore ? .menuBarTrayNoRunning : .menuBarTrayEmptyHint))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 4)
             } else {
                 LazyVGrid(columns: Self.columns, spacing: 8) {
-                    ForEach(controller.items) { item in
+                    ForEach(grid.visibleItems(expanded: isExpanded)) { item in
                         trayCell(for: item)
                     }
+                }
+                if grid.overflowCount > 0 {
+                    DeviceListExpansionButton(
+                        isExpanded: $isExpanded,
+                        expandLabel: "\(localization.string(.commonExpand)) +\(grid.overflowCount.formatted())",
+                        collapseLabel: localization.string(.commonCollapse)
+                    )
+                    .accessibilityValue(localization.string(isExpanded ? .commonExpanded : .commonCollapsed))
+                    .onDisappear { isExpanded = false }
                 }
             }
         }
@@ -122,6 +235,7 @@ struct MenuBarTraySectionView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label.isEmpty ? localization.string(.settingsPopupOrderMenuBarTray) : label)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction { controller.open(item, click: .left, dismissPanel: dismissPanel) }
     }
 
     private func displayLabel(for item: MenuBarTrayItem) -> String {

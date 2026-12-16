@@ -4,6 +4,64 @@ import XCTest
 
 @MainActor
 final class MenuBarTrayTests: XCTestCase {
+    private func trayItem(_ pid: pid_t, _ bundle: String?, positioned: Bool = true,
+                          index: Int = 0, name: String = "App") -> MenuBarTrayItem {
+        let owner = MenuBarItemOwner(pid: pid, elementIndex: index, appName: name, bundleIdentifier: bundle,
+                                     frame: CGRect(x: 800, y: 4, width: 24, height: 24), hasPosition: positioned)
+        return MenuBarTrayItem(windowID: owner.syntheticID, frame: owner.frame, owner: owner, snapshot: nil)
+    }
+
+    func testTrayGridCountsApplicationsBeforeShowingTwoRowsAndExpandsInSavedOrder() {
+        let first = (1...11).map { trayItem(pid_t($0), "example.\($0)") }
+        let helper = trayItem(12, "cn.better365.iShotHelper", positioned: false, name: "iShot")
+        let app = trayItem(13, "cn.better365.ishot", positioned: false, name: "iShot")
+        let grid = MenuBarTrayGrid(first + [helper, app]) { item in
+            item == helper ? "cn.better365.ishot" : item.owner?.bundleIdentifier
+        }
+        XCTAssertEqual(MenuBarTrayGrid.columnCount, 5)
+        XCTAssertEqual(grid.items.count, 12)
+        XCTAssertEqual(grid.overflowCount, 2)
+        XCTAssertEqual(Array(grid.visibleItems(expanded: false)), Array(first.prefix(10)))
+        XCTAssertEqual(Array(grid.visibleItems(expanded: true)), first + [app])
+        XCTAssertEqual(Array(grid.visibleItems(expanded: false)), Array(first.prefix(10)))
+    }
+
+    func testTrayGridPrefersPositionedProviderAndDoesNotMergeByName() {
+        let host = trayItem(11, "host", positioned: false)
+        let live = trayItem(12, "host.tray", index: 2)
+        let other = trayItem(13, "other")
+        let unknown = [trayItem(14, nil), trayItem(15, nil)]
+        let grid = MenuBarTrayGrid([host, other, live, live] + unknown) { item in
+            item == live ? "host" : item.owner?.bundleIdentifier
+        }
+        XCTAssertEqual(grid.items, [live, other] + unknown)
+        XCTAssertEqual(grid.items.first?.owner?.elementIndex, 2)
+        XCTAssertEqual(grid.overflowCount, 0)
+    }
+
+    func testTrayGridOnlyOffersExpansionPastTenUniqueItemsAndCanShowFourRows() {
+        for count in [0, 1, 5, 10, 11, 15, 19, 20] {
+            let apps = (0..<count).map { trayItem(pid_t($0 + 1), "app.\($0)") }
+            let grid = MenuBarTrayGrid(apps + apps) { $0.owner?.bundleIdentifier }
+            XCTAssertEqual(grid.overflowCount, max(0, count - 10))
+            XCTAssertEqual(grid.visibleItems(expanded: false).count, min(count, 10))
+            XCTAssertEqual(Array(grid.visibleItems(expanded: true)), apps)
+        }
+    }
+
+    func testTrayKeepsRealLeftToRightPositionsAheadOfDetachedPlaceholders() {
+        func owner(_ pid: pid_t, _ x: CGFloat, known: Bool = true) -> MenuBarItemOwner {
+            MenuBarItemOwner(pid: pid, elementIndex: 0, appName: "App \(pid)",
+                             bundleIdentifier: "test.\(pid)",
+                             frame: CGRect(x: x, y: 0, width: 24, height: 24), hasPosition: known)
+        }
+        let owners = MenuBarItemScanner.hiddenAXOwners(
+            [owner(3, -1000, known: false), owner(2, 850), owner(1, 750)],
+            separatorFrame: nil, ownFrame: nil
+        )
+        XCTAssertEqual(owners.map(\.pid), [1, 2, 3])
+    }
+
     func testHiddenItemsFiltersToStatusLayerLeftOfSeparatorAndSortsLeftToRight() {
         let separatorFrame = CGRect(x: 900, y: 0, width: 18, height: 33)
         let windows: [MenuBarWindowInfo] = [

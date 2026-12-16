@@ -20,6 +20,7 @@ struct MenuBarItemOwner: Equatable, Sendable {
     let bundleIdentifier: String?
     /// Global top-left-origin frame reported by `AXPosition` / `AXSize`.
     let frame: CGRect
+    var hasPosition = true
 
     var syntheticID: CGWindowID {
         let raw = (UInt64(UInt32(bitPattern: pid)) &* 31) &+ UInt64(UInt32(clamping: elementIndex + 1))
@@ -111,6 +112,7 @@ struct MenuBarItemSnapshot {
 
 enum MenuBarTrayPhase: Equatable {
     case inactive
+    case expanded
     case collapsed
     case arranging
     case blockedOwnIconHidden

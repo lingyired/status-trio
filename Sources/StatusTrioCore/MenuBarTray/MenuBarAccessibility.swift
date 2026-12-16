@@ -53,13 +53,13 @@ enum MenuBarAccessibility {
             let elements = extrasElements(pid: candidate.pid)
             for (index, element) in elements.enumerated() {
                 let itemFrame = frame(of: element)
-                    ?? CGRect(x: CGFloat(-1000 - index * 32), y: 0, width: 28, height: 24)
                 owners.append(MenuBarItemOwner(
                     pid: candidate.pid,
                     elementIndex: index,
                     appName: candidate.name,
                     bundleIdentifier: candidate.bundleIdentifier,
-                    frame: itemFrame
+                    frame: itemFrame ?? CGRect(x: CGFloat(-1000 - index * 32), y: 0, width: 28, height: 24),
+                    hasPosition: itemFrame != nil
                 ))
             }
         }
@@ -81,6 +81,39 @@ enum MenuBarAccessibility {
             }
         }
         return nil
+    }
+
+    /// Hidden extras can retain a valid-looking frame now occupied by another
+    /// app. A positive match requires an actual menu bar item of the same PID.
+    static func visibleProviders(
+        _ owners: [MenuBarItemOwner], hitTest: (CGPoint) -> pid_t? = statusItemPID
+    ) -> Set<String> {
+        var visible = Set<String>()
+        for owner in owners {
+            guard let id = owner.bundleIdentifier, owner.hasPosition,
+                  owner.frame.width > 1, owner.frame.height > 1, !visible.contains(id),
+                  hitTest(CGPoint(x: owner.frame.midX, y: owner.frame.midY)) == owner.pid else { continue }
+            visible.insert(id)
+        }
+        return visible
+    }
+
+    static func isLiveMenuItem(_ owner: MenuBarItemOwner) -> Bool {
+        guard let frame = liveFrame(for: owner) else { return false }
+        return statusItemPID(at: CGPoint(x: frame.midX, y: frame.midY)) == owner.pid
+    }
+
+    private static func statusItemPID(at center: CGPoint) -> pid_t? {
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, messagingTimeout)
+        var hit: AXUIElement?
+        var role: CFTypeRef?
+        var pid: pid_t = 0
+        guard AXUIElementCopyElementAtPosition(system, Float(center.x), Float(center.y), &hit) == .success,
+              let hit, AXUIElementGetPid(hit, &pid) == .success,
+              AXUIElementCopyAttributeValue(hit, kAXRoleAttribute as CFString, &role) == .success,
+              role as? String == kAXMenuBarItemRole else { return nil }
+        return pid
     }
 
     /// On macOS 27 (`MenuBarAgent`), collapsed overflow items are detached from

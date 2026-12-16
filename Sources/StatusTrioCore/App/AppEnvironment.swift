@@ -150,7 +150,8 @@ final class AppEnvironment {
         MenuBarTrayController.shared.start(
             settings: settings,
             popoverVisible: store.$isPopoverVisible.eraseToAnyPublisher(),
-            localization: localization
+            localization: localization,
+            allowsManagement: !backgroundUITesting.isEnabled
         )
         store.start()
         telemetryReporter.start()

@@ -4,6 +4,7 @@ import Foundation
 
 /// Discovers menu bar items without adding any spacer to the system menu bar.
 enum MenuBarItemScanner {
+    static let knownBundleIDsDefaultsKey = "menuBarTray.knownBundleIDs"
     static let statusWindowLayer = 25
     static let popUpMenuWindowLayer = 101
 
@@ -35,6 +36,7 @@ enum MenuBarItemScanner {
         "app.cyan.tinycalx",
         "org.yuanli.utools",
         "io.github.clash-verge-rev.clash-verge-rev",
+        "com.fortinet.forticlient.macos.vpn",
         "com.fortinet.forticlient.macos.vpn.tray",
         "com.termius-dmg.mac",
         "com.1password.1password",
@@ -119,6 +121,7 @@ enum MenuBarItemScanner {
                     || owner.frame.maxX <= cutoffX
             }
             .sorted { lhs, rhs in
+                if cutoffX == nil, lhs.hasPosition != rhs.hasPosition { return lhs.hasPosition }
                 if lhs.frame.minX != rhs.frame.minX {
                     return lhs.frame.minX < rhs.frame.minX
                 }
@@ -163,15 +166,13 @@ enum MenuBarItemScanner {
                 continue
             }
             let bundlePath = app.bundleURL?.path ?? ""
-            let isNestedHelper = bundlePath.components(separatedBy: ".app/").count > 2
-            guard !isNestedHelper, bundlePath.hasSuffix(".app") else { continue }
+            let isKnownMenuBarApp = !bundleID.isEmpty && knownBundleIDs.contains(bundleID)
+            guard acceptsBundle(path: bundlePath, isKnown: isKnownMenuBarApp) else { continue }
 
             let name = app.localizedName ?? bundleID
             guard !name.isEmpty, !ignoredOwnerNames.contains(name) else { continue }
 
             let isAccessoryMenuBarApp = app.activationPolicy == .accessory && activeMenuBarPIDs.contains(pid)
-            let isKnownMenuBarApp = !bundleID.isEmpty && knownBundleIDs.contains(bundleID)
-
             guard isAccessoryMenuBarApp || isKnownMenuBarApp else { continue }
 
             owners.append(MenuBarItemOwner(
@@ -179,13 +180,18 @@ enum MenuBarItemScanner {
                 elementIndex: 0,
                 appName: name,
                 bundleIdentifier: app.bundleIdentifier,
-                frame: CGRect(x: CGFloat(-1000 - owners.count * 32), y: 0, width: 28, height: 24)
+                frame: CGRect(x: CGFloat(-1000 - owners.count * 32), y: 0, width: 28, height: 24),
+                hasPosition: false
             ))
         }
 
         return owners.sorted {
             $0.appName.localizedStandardCompare($1.appName) == .orderedAscending
         }
+    }
+
+    static func acceptsBundle(path: String, isKnown: Bool) -> Bool {
+        path.hasSuffix(".app") && (isKnown || path.components(separatedBy: ".app/").count <= 2)
     }
 
     static func isOwnItemVisibleSide(ownFrame: CGRect, separatorFrame: CGRect) -> Bool {
