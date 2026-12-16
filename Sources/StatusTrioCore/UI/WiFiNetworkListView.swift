@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WiFiNetworkListView: View {
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     @Environment(\.colorScheme) private var colorScheme
     let state: WiFiPanelState
@@ -73,26 +74,20 @@ struct WiFiNetworkListView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: onOpenWiFiSettings) {
-                HStack(spacing: 0) {
-                    Text(localization.string(.wifiActionOpenSettings))
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
+                Text(localization.string(.wifiActionOpenSettings))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .panelSelectableRowHover(verticalInset: 3)
+            .buttonStyle(.panelHover)
             .accessibilityLabel(localization.string(.wifiActionOpenSettings))
             // Internet Sharing can share from the Wi-Fi connection too, so this
             // is offered here and not only on the wired details page.
             Button(action: onOpenSharingSettings) {
-                HStack(spacing: 0) {
-                    Text(localization.string(.networkActionShareInternet))
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
+                Text(localization.string(.networkActionShareInternet))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .panelSelectableRowHover(verticalInset: 3)
+            .buttonStyle(.panelHover)
             .help(localization.string(.networkActionShareInternetHelp))
         }
     }
@@ -120,7 +115,7 @@ struct WiFiNetworkListView: View {
             Button(action: onRefresh) {
                 PanelActionGlyph(systemName: "arrow.clockwise")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .disabled(!state.canRefresh)
             .accessibilityLabel(localization.string(.wifiRefresh))
         }
@@ -191,7 +186,7 @@ struct WiFiNetworkListView: View {
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(.caption.weight(.semibold))
+            .font(.caption.weight(panelBoldText ? .semibold : .regular))
             .foregroundStyle(.secondary)
     }
 
@@ -272,10 +267,9 @@ struct WiFiNetworkListView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.vertical, 3)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .disabled(!row.opensSettings)
         .overlay(alignment: .leading) {
             if row.selected && !row.opensSettings {
@@ -290,7 +284,6 @@ struct WiFiNetworkListView: View {
                     .accessibilityHidden(true)
             }
         }
-        .panelSelectableRowHover(isEnabled: true, verticalInset: 1)
         .accessibilityLabel(row.accessibilityLabel)
     }
 }
@@ -309,7 +302,7 @@ private struct WiFiDetailsView: View {
             Button(showsMore ? state.showLessTitle : state.showMoreTitle) {
                 showsMore.toggle()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
         }
         .padding(.leading, 26)
         .font(.caption)

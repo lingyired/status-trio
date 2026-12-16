@@ -114,6 +114,37 @@ struct IconMenuBarTemplateTests {
         #expect(image.isTemplate)
     }
 
+    /// AppKit snapshots a status item's button through
+    /// `CGImageForProposedRect:`. A lazily drawn handler image would re-run the
+    /// whole icon render on every snapshot, so the menu-bar entry points must
+    /// hand back an eagerly rasterized image instead.
+    @Test func menuBarTemplateBaseIsAnEagerRaster() throws {
+        let scene = mappedScene(snapshot: PresentationFixtures.snapshot())
+
+        let image = try #require(StatusIconRenderer.menuBarTemplateBase(
+            scene: scene,
+            size: 28,
+            scale: 2,
+            appearance: NSAppearance(named: .aqua)
+        ))
+
+        #expect(image.isTemplate)
+        #expect(image.representations.contains { $0 is NSCustomImageRep } == false)
+    }
+
+    @Test func menuBarImageIsAnEagerRaster() throws {
+        let scene = mappedScene(snapshot: PresentationFixtures.snapshot())
+
+        let image = try #require(StatusIconRenderer.menuBarImage(
+            scene: scene,
+            size: 28,
+            scale: 2,
+            appearance: NSAppearance(named: .darkAqua)
+        ))
+
+        #expect(image.representations.contains { $0 is NSCustomImageRep } == false)
+    }
+
     @Test func templateFlagDoesNotDependOnAppearance() throws {
         let scene = mappedScene(snapshot: PresentationFixtures.snapshot())
 

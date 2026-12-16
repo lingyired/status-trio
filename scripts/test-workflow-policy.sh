@@ -78,8 +78,8 @@ make_fixture "$invalid"
 ruby -e '
   path = ARGV[0]
   source = File.read(path)
-  needle = "`bash scripts/verify-local.sh <quick|docs|full> [swift-test-filter]`"
-  replacement = "`bash scripts/verify-local.sh <quick|full> [swift-test-filter]`"
+  needle = "`bash scripts/verify-local.sh <quick|docs|full|release> [swift-test-filter]`"
+  replacement = "`bash scripts/verify-local.sh <quick|full|release> [swift-test-filter]`"
   source.sub!(needle, replacement) or abort "missing verification mode contract"
   File.write(path, source)
 ' "$invalid/AGENTS.md"

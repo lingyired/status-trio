@@ -1,3 +1,3 @@
-"NSLocationUsageDescription" = "Used to show the current Wi-Fi network name in the popover and, when you open Wi-Fi details, to read network names, scan results, and connection information.";
-"NSLocationWhenInUseUsageDescription" = "Used to show the current Wi-Fi network name in the popover and, when you open Wi-Fi details, to read network names, scan results, and connection information.";
+"NSLocationUsageDescription" = "ポップオーバーに現在の Wi-Fi ネットワーク名を表示し、Wi-Fi の詳細を開いたときにネットワーク名、スキャン結果、接続情報を読み取るために使用します。";
+"NSLocationWhenInUseUsageDescription" = "ポップオーバーに現在の Wi-Fi ネットワーク名を表示し、Wi-Fi の詳細を開いたときにネットワーク名、スキャン結果、接続情報を読み取るために使用します。";
 "NSBluetoothAlwaysUsageDescription" = "Bluetooth の接続状態を表示し、近くの名前付きデバイスとこの Mac が信頼済みのデバイスのバッテリー/モデル情報を読み取り、対応ヘッドホンではノイズコントロールモードを切り替えます。近距離の読み取りは明示的に許可した BLE UUID のみを使用します。";

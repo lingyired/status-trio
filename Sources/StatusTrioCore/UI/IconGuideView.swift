@@ -43,14 +43,18 @@ enum IconGuidePart: CaseIterable, Identifiable {
     }
 }
 
-enum IconGuidePage: Equatable {
+enum IconGuidePage: CaseIterable, Hashable {
     case anatomy
     case states
+    /// The last page doubles as first-run setup: it writes straight to the
+    /// same settings the panel and menu-bar panes use.
+    case setup
 
     var next: Self {
         switch self {
         case .anatomy: .states
-        case .states: .states
+        case .states: .setup
+        case .setup: .setup
         }
     }
 
@@ -58,8 +62,11 @@ enum IconGuidePage: Equatable {
         switch self {
         case .anatomy: .anatomy
         case .states: .anatomy
+        case .setup: .states
         }
     }
+
+    var isLast: Bool { next == self }
 }
 
 enum IconGuidePreviewAppearance: String, CaseIterable, Identifiable {
@@ -195,6 +202,7 @@ enum IconGuideState: String, CaseIterable, Identifiable, Sendable {
             showsWiFiIconForTemporaryConnection: configured.showsWiFiIconForTemporaryConnection,
             showsWiFiIconForInternetSharing: configured.showsWiFiIconForInternetSharing,
             centerSource: source,
+            centerMetric: configured.centerMetric,
             prioritizesNetworkErrors: configured.prioritizesNetworkErrors,
             wifiScale: configured.wifiScale
         )
@@ -520,6 +528,7 @@ struct IconGuideView: View {
                     batteryOptions: demoBatteryOptions,
                     connectionOptions: settings.connectionIconOptions,
                     volumeOptions: settings.volumeIconOptions,
+                    iconShape: settings.ringShape,
                     isDarkBackground: true,
                     highlightedPart: selectedPart,
                     highlightOpacity: highlightOpacity
@@ -535,6 +544,7 @@ struct IconGuideView: View {
                     batteryOptions: demoBatteryOptions,
                     connectionOptions: settings.connectionIconOptions,
                     volumeOptions: settings.volumeIconOptions,
+                    iconShape: settings.ringShape,
                     backgroundStyle: resolvedDockBackgroundStyle,
                     isDarkBackground: true,
                     statusIconSize: 56,

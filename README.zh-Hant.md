@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/status-trio-dock-state-strip-symmetric.png" width="1000" alt="Status Trio 八種 Dock 圖示狀態，深色與淺色背景對稱排列，包含 Wi-Fi、藍牙音訊、電池、圓點和圓弧狀態">
+  <img src="screenshots/status-trio-dock-state-strip-symmetric-two-row.png" width="1000" alt="Status Trio 十六種 Dock 圖示狀態，深色與淺色背景對稱排列，包含 Wi-Fi、藍牙音訊、電池、圓點和圓弧狀態">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/menu-bar-wifi.jpg" width="1000" alt="Status Trio 選單列圖示：連接 Wi-Fi 時顯示 Wi-Fi 符號，並展開狀態彈出式視窗">
+  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="Status Trio 選單列上並排多個文字實例與圓環圖示，狀態面板展開顯示 CPU 詳情、硬體圓環、電池、藍牙裝置與音訊輸出">
 </p>
 
 Status Trio 是一款原生 macOS 狀態應用程式，把 Wi-Fi、電池和音量整合成一個精巧、可自訂的圖示，顯示在選單列、Dock，或兩處同時顯示。它的彈出式視窗比圖示本身更深入：可用 Wi-Fi 面板查看附近網路與連線詳情、用藍牙面板查看已配對的裝置、還有「電池詳細資訊」頁面，以及正在播放的音訊裝置。靈感來自 iPhone Duo 把 Wi-Fi、電池和行動網路合併顯示的狀態列圖示，並在 Mac 上以音量取代行動網路。

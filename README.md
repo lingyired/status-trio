@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/status-trio-dock-state-strip-symmetric.png" width="1000" alt="Eight Status Trio Dock icon states with symmetrically arranged dark and light backgrounds, including Wi-Fi, Bluetooth audio, battery, dots, and arc states">
+  <img src="screenshots/status-trio-dock-state-strip-symmetric-two-row.png" width="1000" alt="Sixteen Status Trio Dock icon states with symmetrically arranged dark and light backgrounds, including Wi-Fi, Bluetooth audio, battery, dots, and arc states">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/menu-bar-wifi.jpg" width="1000" alt="Status Trio menu bar icon showing the Wi-Fi glyph while connected to Wi-Fi, with its status popover open">
+  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="Status Trio with several menu bar instances and ring icons, and its status panel open showing CPU details, hardware rings, battery, Bluetooth devices, and audio output">
 </p>
 
 Status Trio is a native macOS status app that combines Wi-Fi, battery, and volume into one compact, configurable icon, shown in the menu bar, in the Dock, or in both. Its popover goes deeper than the icon: a Wi-Fi panel for nearby networks and link details, a Bluetooth panel for paired devices, a Battery Details page, and the audio devices that are playing. It is inspired by the iPhone Duo's combined status bar icon for Wi-Fi, Battery, and Cellular Data, adapted for Mac with Volume instead of Cellular Data.
@@ -63,6 +63,7 @@ Status Trio is a native macOS status app that combines Wi-Fi, battery, and volum
 - **Volume** — level, mute, and the output device, drawn as dots or an arc. Scroll the whole panel or just the control, and pick which direction turns it up.
 - **Make it yours** — icon size, symbol scale, ring thickness, status colors, and which sections the popover shows, in the order you want.
 - **Menu bar, Dock, or both** — and the Dock icon can follow the system style or stay dark or light.
+- **Multiple instances** — the main icon can be joined by text instances (network rates, power, CPU, memory, and more) and ring instances, up to 20 in total, each with its own content and click action.
 - **Native on macOS** — left-click opens the popover, right-click opens the menu, and a first-launch guide explains each part of the icon. Ethernet, a hotspot, or Internet Sharing can keep the Wi-Fi glyph if you prefer.
 - **Stays current** — status comes from system events with a slow poll as a fallback, and Sparkle updates the app through a signed feed.
 - **Also included** — twelve languages, and an optional launch at login.
@@ -144,6 +145,20 @@ The same states rendered for a dark menu bar:
 <p align="center">
   <img src="screenshots/status-trio-icon-states-dark.png" width="880" alt="The same Status Trio icon states in dark appearance: white glyphs on dark chips, green charging, red low battery and yellow Low Power Mode accents, and the brighter blue the app uses for Bluetooth audio on a dark menu bar">
 </p>
+
+## Menu bar instances
+
+The menu bar is not limited to the one combined icon. **Settings › Menu Bar Instances** adds text items of your own: network rates, power draw, CPU and GPU usage, memory, fan speed, battery, and more. Each instance sets its own font size, bold and monospaced digits, one or two lines, inner and outer padding, a leading column icon, inline row icons, and what a click opens: the summary panel, a detail page, Activity Monitor, or a settings pane. A two-line instance shares one width so both values stay aligned, and a missing reading shows `--` without moving the item.
+
+<p align="center">
+  <img src="screenshots/menu-bar-instances.png" width="532" alt="Status Trio menu bar instances showing network upload and download rates, power draw, and three ring icons for battery, network, and charging">
+  <br>
+  <sub>Network rates, power draw, and ring icons as separate menu bar items</sub>
+</p>
+
+## Multiple icon instances
+
+**Settings › App Icon** lists the main icon plus ring instances; the menu bar holds up to 20 instances in total, text and ring together. Each ring instance defines its own arc layers, center icon, bottom display, and click interaction, while size, stroke width, and type scale stay shared so the row looks consistent. Instances are enabled, renamed, and deleted independently, and every instance renders from the same system snapshot, so extra icons add no sampling or polling.
 
 ## Requirements
 
@@ -269,7 +284,7 @@ For the three icon regions, update timing, Swift examples, and extension boundar
 ## Documentation
 
 - [Known limitations](docs/known-limitations.md)
-- [Battery power flow and CPU energy impact](docs/battery-power-flow.md)
+- [Battery power flow and app energy ranking](docs/battery-power-flow.md)
 - [Charge to Full Now: behavior and verification](docs/charge-to-full-now-poc.md)
 - [Status panel global shortcut](docs/status-panel-global-shortcut.md)
 - [Automated GitHub Actions releases](docs/github-actions-release.md)

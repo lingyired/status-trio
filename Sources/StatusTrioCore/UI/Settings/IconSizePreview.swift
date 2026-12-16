@@ -20,6 +20,7 @@ struct IconSizePreview: View {
             scale: NSScreen.main?.backingScaleFactor ?? 2
         ) ?? NSImage(size: NSSize(width: size, height: size)))
         .frame(width: CGFloat(SettingsStore.iconSizeRange.upperBound))
+        .settingsRowAnchor("appIcon.sizePreview.\(Int(size.rounded()))")
         .accessibilityHidden(true)
     }
 }

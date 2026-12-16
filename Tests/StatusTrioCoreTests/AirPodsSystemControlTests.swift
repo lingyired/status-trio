@@ -34,7 +34,13 @@ final class AirPodsSystemControlTests: XCTestCase {
 
     @MainActor
     func testUnmatchedIdentityCannotOpenChannelOrWrite() async {
-        let controls = AirPodsSystemControls(target: target, name: "Test")
+        // No paired device and no current output: the route check must refuse
+        // before any channel or write. Injected so the test never calls the
+        // real IOBluetooth paired list, whose TCC check aborts the test process.
+        let controls = AirPodsSystemControls(
+            target: target, name: "Test",
+            identities: .init(pairedDevices: { [] }, outputDevices: { [] })
+        )
         do { _ = try await controls.read(); XCTFail("Unknown target accepted") }
         catch AirPodsSystemControlError.routeChanged {} catch { XCTFail("Unexpected: \(error)") }
         do { _ = try await controls.setAdaptive(50); XCTFail("Unknown target written") }

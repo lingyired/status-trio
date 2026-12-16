@@ -92,8 +92,9 @@ BRANCH=$(git branch --show-current)
 - `GIT_DIR != GIT_COMMON` → already in a linked worktree (skip creation)
 - `BRANCH` empty → detached HEAD (cannot branch/push/PR from sandbox)
 
-See `using-git-worktrees` Step 0 and `finishing-a-development-branch`
-Step 1 for how each skill uses these signals.
+See `using-git-worktrees` Step 0 for how the worktree signals are read. For
+completion, follow the project `AGENTS.md` (Local-First Change Flow and
+Risk-Based Verification) instead of a generic finishing skill.
 
 ## Codex App Finishing
 

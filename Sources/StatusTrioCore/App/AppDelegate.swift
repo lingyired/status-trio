@@ -6,6 +6,16 @@ private let singleInstanceLogger = Logger(
     category: "SingleInstance"
 )
 
+// The packaged launcher and swift run share the same AppKit entry point.
+@MainActor
+@_cdecl("StatusTrioRunApplication")
+public func runStatusTrioApplication() {
+    let application = NSApplication.shared
+    let delegate = AppDelegate()
+    application.delegate = delegate
+    application.run()
+}
+
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var environment: AppEnvironment?
@@ -45,6 +55,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         self.environment = environment
         environment.start()
         updaterManager.start(activationPolicy: environment.activationPolicy)
+        if !backgroundUITesting.isEnabled {
+            // Warm the summary panel's first SwiftUI layout while the user is
+            // not looking, so the first click is not the one paying for it.
+            environment.statusBarController.scheduleFirstOpenPrewarm()
+        }
     }
 
     /// Keeps "another copy is running" and "the lock is unusable" apart in the
@@ -151,5 +166,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func handleDockMenuSettings() {
         environment?.settingsWindowController.show()
+    }
+
+    /// AppKit warns when a state-restorable app does not opt in. The app keeps
+    /// no custom secure state to decode, so the standard behavior is safe.
+    public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
+        true
     }
 }

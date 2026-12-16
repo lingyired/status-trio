@@ -10,6 +10,24 @@ final class IconPresentationMapperTests: XCTestCase {
                        IconPresentationMapper.scene(inputs: b, configuration: .standard))
     }
 
+    func testRingShapeReachesTheSceneAndDefaultsToCircle() {
+        var configuration = IconPresentationConfiguration.standard
+        configuration.iconShape = .roundedSquare
+        let inputs = IconPresentationInputs(
+            snapshot: PresentationFixtures.snapshot(),
+            audioIcon: nil
+        )
+
+        XCTAssertEqual(
+            IconPresentationMapper.scene(inputs: inputs, configuration: configuration).outerRing?.shape,
+            .roundedSquare
+        )
+        XCTAssertEqual(
+            IconPresentationMapper.scene(inputs: inputs, configuration: .standard).outerRing?.shape,
+            .circle
+        )
+    }
+
     func testMutedArcIgnoresHiddenScalar() {
         let configuration = IconPresentationConfiguration(battery: .standard,
             connection: .standard, volume: VolumeIconOptions(displayStyle: .arc), bluetooth: .standard)
@@ -106,7 +124,7 @@ final class IconPresentationMapperTests: XCTestCase {
             monochromeCharging: false
         )
         let connectedRing = scene(snapshot: snapshot(battery: plain), batteryOptions: connectedOptions).outerRing
-        XCTAssertEqual(connectedRing?.segments, [RingSegmentState(progress: 1, color: .powered)])
+        XCTAssertEqual(connectedRing?.segments, [RingSegmentState(progress: 1, color: .connected)])
     }
 
     func testABatteryLessMacCanShowTheChosenBoltMarker() {
@@ -237,7 +255,7 @@ final class IconPresentationMapperTests: XCTestCase {
             (20, 20, true, true, .lowPower),
             (50, 20, true, true, .lowPower),
             (50, 20, false, true, .powered),
-            (50, 20, false, false, .primary)
+            (50, 20, false, false, .discharging)
         ]
         for (percentage, threshold, lowPower, connected, color) in cases {
             let battery = BatteryStatus(rawPercentage: percentage, isPresent: true, isCharging: connected,

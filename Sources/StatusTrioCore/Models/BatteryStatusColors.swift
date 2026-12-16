@@ -7,7 +7,15 @@ import Foundation
 /// and `.bluetooth`, which are not customisable), while this type is the
 /// settings-facing identity of a customisable battery state.
 enum BatteryStatusColorRole: String, CaseIterable, Hashable, Sendable {
+    /// The plain "on battery, not connected to power" state (#357). Defaults to
+    /// the system foreground colour so an existing install gains the state
+    /// without changing its saved palette.
+    case discharging
+    /// Actively charging (the battery is gaining charge).
     case charging
+    /// Connected to power without charging. Split from `charging` so the two
+    /// states can carry independent colours (#389).
+    case connected
     case lowPower
     /// High Power Mode's ring colour (#235). Defaults to the system blue so an
     /// existing install gains the state without changing its saved palette.
@@ -24,6 +32,10 @@ enum BatteryStatusColorRole: String, CaseIterable, Hashable, Sendable {
 /// both appearances, apart from the visibility floor.
 enum BatteryStatusColorSelection: Equatable, Hashable, Sendable {
     case system
+    /// 主色: the system foreground ink — white in a dark appearance, black in a
+    /// light one. Distinct from `.system`, which keeps the role's semantic
+    /// baseline colour (green while charging, red when critical, …).
+    case primary
     case preset(BatteryStatusColorPreset)
     case custom(BatteryStatusColorComponents)
 
@@ -44,6 +56,9 @@ enum BatteryStatusColorPreset: String, CaseIterable, Hashable, Sendable {
     case amber
     case rose
     case slate
+    /// Pure white. It does not adapt between appearances (white is white), but
+    /// it belongs to the shared palette so every colour row can offer it.
+    case white
 }
 
 /// An HSB triple.
@@ -73,18 +88,24 @@ struct BatteryStatusColorComponents: Equatable, Hashable, Sendable {
 /// and from there into the scene and the render environment, so the menu bar,
 /// the Dock, the popover and every settings preview resolve one shared answer.
 struct BatteryStatusColors: Equatable, Hashable, Sendable {
+    var discharging: BatteryStatusColorSelection
     var charging: BatteryStatusColorSelection
+    var connected: BatteryStatusColorSelection
     var lowPower: BatteryStatusColorSelection
     var highPower: BatteryStatusColorSelection
     var critical: BatteryStatusColorSelection
 
     init(
+        discharging: BatteryStatusColorSelection = .system,
         charging: BatteryStatusColorSelection = .system,
+        connected: BatteryStatusColorSelection = .system,
         lowPower: BatteryStatusColorSelection = .system,
         highPower: BatteryStatusColorSelection = .system,
         critical: BatteryStatusColorSelection = .system
     ) {
+        self.discharging = discharging
         self.charging = charging
+        self.connected = connected
         self.lowPower = lowPower
         self.highPower = highPower
         self.critical = critical
@@ -95,13 +116,15 @@ struct BatteryStatusColors: Equatable, Hashable, Sendable {
     /// Whether any role overrides the system colour. Used by the settings page
     /// to decide if the "follow system" reset is worth offering.
     var hasOverrides: Bool {
-        !charging.isSystem || !lowPower.isSystem || !highPower.isSystem
-            || !critical.isSystem
+        !discharging.isSystem || !charging.isSystem || !connected.isSystem
+            || !lowPower.isSystem || !highPower.isSystem || !critical.isSystem
     }
 
     func selection(for role: BatteryStatusColorRole) -> BatteryStatusColorSelection {
         switch role {
+        case .discharging: discharging
         case .charging: charging
+        case .connected: connected
         case .lowPower: lowPower
         case .highPower: highPower
         case .critical: critical
@@ -110,7 +133,9 @@ struct BatteryStatusColors: Equatable, Hashable, Sendable {
 
     mutating func setSelection(_ selection: BatteryStatusColorSelection, for role: BatteryStatusColorRole) {
         switch role {
+        case .discharging: discharging = selection
         case .charging: charging = selection
+        case .connected: connected = selection
         case .lowPower: lowPower = selection
         case .highPower: highPower = selection
         case .critical: critical = selection
@@ -127,6 +152,8 @@ extension BatteryStatusColorSelection {
         switch self {
         case .system:
             "system"
+        case .primary:
+            "primary"
         case .preset(let preset):
             "preset:\(preset.rawValue)"
         case .custom(let components):
@@ -137,6 +164,10 @@ extension BatteryStatusColorSelection {
     init(storageValue: String) {
         if storageValue == "system" {
             self = .system
+            return
+        }
+        if storageValue == "primary" {
+            self = .primary
             return
         }
         if storageValue.hasPrefix("preset:"),

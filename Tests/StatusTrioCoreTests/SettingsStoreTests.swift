@@ -13,6 +13,20 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.iconSize, 24, accuracy: 0.001)
     }
 
+    func testBackgroundUITestingHardwareMonitorOverrideDoesNotPersist() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let forced = SettingsStore(
+            defaults: suite.defaults,
+            backgroundUITestingForcesHardwareMonitor: true
+        )
+        XCTAssertTrue(forced.visiblePopupSections.contains(.hardwareMonitor))
+
+        let normal = SettingsStore(defaults: suite.defaults)
+        XCTAssertFalse(normal.enabledPopupSections.contains(.hardwareMonitor))
+    }
+
     func testConnectedPowerIndicatorDefaultsToPlugAndFeedsTheIconOptions() {
         let store = SettingsStore(defaults: makeSuite().defaults)
 
@@ -103,6 +117,23 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(SettingsStore(defaults: suite.defaults).inputSourceMarkerStyle, .systemIcon)
     }
 
+    func testInputSourceCaseDisplayDefaultsToFollowAndPersists() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let first = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(first.inputSourceCaseDisplay, .follow)
+
+        first.inputSourceCaseDisplay = .uppercase
+        let reopened = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(reopened.inputSourceCaseDisplay, .uppercase)
+
+        // Missing or unknown stored raw values keep the historical follow
+        // behaviour instead of silently turning the letter off.
+        suite.defaults.set("some-future-case", forKey: SettingsStore.inputSourceCaseDisplayDefaultsKey)
+        XCTAssertEqual(SettingsStore(defaults: suite.defaults).inputSourceCaseDisplay, .follow)
+    }
+
     func testRefreshIntervalDefaultsAndRange() {
         let store = SettingsStore(defaults: makeSuite().defaults)
 
@@ -134,11 +165,11 @@ final class SettingsStoreTests: XCTestCase {
         defer { clear(suite) }
 
         let first = SettingsStore(defaults: suite.defaults)
-        XCTAssertEqual(SettingsStore.highEnergyAppsRefreshIntervalRange, 10...60)
+        XCTAssertEqual(SettingsStore.highEnergyAppsRefreshIntervalRange, 5...60)
         XCTAssertEqual(first.highEnergyAppsRefreshIntervalSeconds, 10, accuracy: 0.001)
 
         first.highEnergyAppsRefreshIntervalSeconds = 7
-        XCTAssertEqual(first.highEnergyAppsRefreshIntervalSeconds, 10, accuracy: 0.001)
+        XCTAssertEqual(first.highEnergyAppsRefreshIntervalSeconds, 5, accuracy: 0.001)
 
         first.highEnergyAppsRefreshIntervalSeconds = 307
         XCTAssertEqual(first.highEnergyAppsRefreshIntervalSeconds, 60, accuracy: 0.001)
@@ -477,7 +508,7 @@ final class SettingsStoreTests: XCTestCase {
         let first = SettingsStore(defaults: suite.defaults)
         first.connectionCenterSource = .bluetoothDevice
         first.prioritizesNetworkErrors = false
-        first.usesBluetoothAudioVolumeColor = true
+        first.bluetoothVolumeColor = .custom(BluetoothVolumeColorSelection.legacyBlue)
         first.showsBluetoothBatteryLevels = true
         first.bluetoothSymbolScale = 1.45
 
@@ -488,10 +519,15 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertTrue(second.showsBluetoothBatteryLevels)
         XCTAssertEqual(second.bluetoothSymbolScale, 1.45, accuracy: 0.001)
         XCTAssertEqual(
+            second.bluetoothVolumeColor,
+            .custom(BluetoothVolumeColorSelection.legacyBlue)
+        )
+        XCTAssertEqual(
             second.bluetoothAudioIconOptions,
             BluetoothAudioIconOptions(
                 usesVolumeColor: true,
-                symbolScale: 1.45
+                symbolScale: 1.45,
+                volumeColorRole: .custom(BluetoothVolumeColorSelection.legacyBlue)
             )
         )
     }
@@ -631,7 +667,7 @@ final class SettingsStoreTests: XCTestCase {
         let store = SettingsStore(defaults: makeSuite().defaults)
 
         store.batterySymbolScale = 4
-        XCTAssertEqual(store.batterySymbolScale, 1.1, accuracy: 0.001)
+        XCTAssertEqual(store.batterySymbolScale, 1.2, accuracy: 0.001)
 
         store.batterySymbolScale = 0.5
         XCTAssertEqual(store.batterySymbolScale, 0.9, accuracy: 0.001)
@@ -644,7 +680,7 @@ final class SettingsStoreTests: XCTestCase {
 
         let store = SettingsStore(defaults: suite.defaults)
 
-        XCTAssertEqual(store.batterySymbolScale, 1.1, accuracy: 0.001)
+        XCTAssertEqual(store.batterySymbolScale, 1.2, accuracy: 0.001)
     }
 
     func testStoredBatteryCriticalThresholdIsClampedOnLoad() {
@@ -690,6 +726,18 @@ final class SettingsStoreTests: XCTestCase {
         store.batteryFullThreshold = 80
 
         XCTAssertEqual(store.batteryIconOptions.fullThreshold, 80)
+    }
+
+    func testChargeToFullCancelIsOptInAndPersists() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertFalse(store.enablesChargeToFullCancel)
+
+        store.enablesChargeToFullCancel = true
+
+        let reopened = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(reopened.enablesChargeToFullCancel)
     }
 
     func testChargeToFullRestoreLimitDefaultsToTheSystemLimit() {
@@ -1494,7 +1542,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.menuBarTray, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.menuBarTray, .hardwareMonitor, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
     }
 
@@ -1506,6 +1554,19 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(store.popupPanelScrollAdjustsVolume)
         XCTAssertEqual(store.popupVolumeScrollDirection, .up)
         XCTAssertFalse(store.popupVolumeNaturalScrolling)
+    }
+
+    func testPopupPanelScrollWheelSliderAdjustmentDefaultsOnAndPersists() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let first = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(first.popupPanelScrollWheelAdjustsSliders)
+
+        first.popupPanelScrollWheelAdjustsSliders = false
+
+        let second = SettingsStore(defaults: suite.defaults)
+        XCTAssertFalse(second.popupPanelScrollWheelAdjustsSliders)
     }
 
     func testPopupPanelScrollChoicePersistsAcrossStoreInstances() {
@@ -1672,13 +1733,75 @@ final class SettingsStoreTests: XCTestCase {
         let store = SettingsStore(defaults: suite.defaults)
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.volume, .battery, .menuBarTray, .quickActions, .network, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
+            [.volume, .battery, .menuBarTray, .hardwareMonitor, .quickActions, .network, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
         )
         XCTAssertFalse(store.enabledPopupSections.contains(.audioInput))
         store.setPopupSection(.audioInput, enabled: true)
         XCTAssertTrue(
             SettingsStore(defaults: suite.defaults).visiblePopupSections.contains(.audioInput)
         )
+    }
+
+    func testHardwareMonitorDefaultsOffAndMigrationPersistsWithoutChangingUserChoices() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        suite.defaults.set(
+            ["inputSource", "volume", "unknown", "volume", "battery"],
+            forKey: SettingsStore.popupSectionOrderDefaultsKey
+        )
+        suite.defaults.set(["volume"], forKey: SettingsStore.enabledPopupSectionsDefaultsKey)
+
+        let first = SettingsStore(defaults: suite.defaults)
+        let expectedOrder: [PopupSection] = [
+            .inputSource, .volume, .battery, .menuBarTray, .hardwareMonitor, .quickActions, .network, .vpn, .bluetooth, .audioInput,
+            .brightness
+        ]
+        XCTAssertEqual(first.popupSectionOrder, expectedOrder)
+        XCTAssertEqual(first.enabledPopupSections, [.volume])
+        // Main's policy: sanitize in memory but never rewrite an existing stored
+        // list, so the user's raw choices on disk stay untouched.
+        XCTAssertEqual(
+            suite.defaults.stringArray(forKey: SettingsStore.popupSectionOrderDefaultsKey),
+            ["inputSource", "volume", "unknown", "volume", "battery"]
+        )
+        let second = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(second.popupSectionOrder, expectedOrder)
+        XCTAssertFalse(second.enabledPopupSections.contains(.hardwareMonitor))
+
+        second.setPopupSection(.hardwareMonitor, enabled: true)
+        let enabled = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(enabled.enabledPopupSections.contains(.hardwareMonitor))
+        enabled.setPopupSection(.hardwareMonitor, enabled: false)
+        XCTAssertFalse(SettingsStore(defaults: suite.defaults).enabledPopupSections.contains(.hardwareMonitor))
+    }
+
+    func testTrayAndHardwareMonitorLeadTheOrderAndAreDisabledOnFreshInstall() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(Array(store.popupSectionOrder.prefix(2)), [.menuBarTray, .hardwareMonitor])
+        XCTAssertFalse(store.enabledPopupSections.contains(.menuBarTray))
+        XCTAssertFalse(store.enabledPopupSections.contains(.hardwareMonitor))
+        // A fresh install must not freeze today's default order on disk, or
+        // sections added in later releases could never reach this user.
+        XCTAssertNil(suite.defaults.stringArray(forKey: SettingsStore.popupSectionOrderDefaultsKey))
+        store.setPopupSection(.hardwareMonitor, enabled: true)
+        XCTAssertEqual(store.visiblePopupSections.first, .hardwareMonitor)
+        store.setPopupSection(.menuBarTray, enabled: true)
+        XCTAssertEqual(Array(store.visiblePopupSections.prefix(2)), [.menuBarTray, .hardwareMonitor])
+    }
+
+    func testUpdatingFromTrayBuildKeepsUserOrderAndDoesNotEnableTheHardwareCard() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let existing = ["menuBarTray", "battery", "network", "quickActions", "vpn",
+                        "bluetooth", "volume", "audioInput", "brightness", "inputSource"]
+        suite.defaults.set(existing, forKey: SettingsStore.popupSectionOrderDefaultsKey)
+        suite.defaults.set(["menuBarTray", "battery"], forKey: SettingsStore.enabledPopupSectionsDefaultsKey)
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(store.popupSectionOrder.map(\.rawValue), existing + ["hardwareMonitor"])
+        XCTAssertEqual(store.visiblePopupSections, [.menuBarTray, .battery])
+        XCTAssertEqual(suite.defaults.stringArray(forKey: SettingsStore.popupSectionOrderDefaultsKey), existing)
     }
 
     func testPopupSectionVisibilityDefaultsToEverythingExceptBluetooth() {
@@ -1704,7 +1827,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             first.popupSectionOrder,
-            [.menuBarTray, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.menuBarTray, .hardwareMonitor, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
         XCTAssertEqual(
             first.visiblePopupSections,
@@ -1718,23 +1841,23 @@ final class SettingsStoreTests: XCTestCase {
         )
     }
 
-    func testMovingPopupSectionsPersistsOrder() {
+    func testMovingPopupSectionsPersistsOrder() throws {
         let suite = makeSuite()
         defer { clear(suite) }
 
         let store = SettingsStore(defaults: suite.defaults)
         store.movePopupSections(
-            fromOffsets: IndexSet(integer: 5),
+            fromOffsets: IndexSet(integer: try XCTUnwrap(store.popupSectionOrder.firstIndex(of: .vpn))),
             toOffset: 0
         )
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.bluetooth, .menuBarTray, .battery, .quickActions, .network, .vpn, .volume, .audioInput, .brightness, .inputSource]
+            [.vpn, .menuBarTray, .hardwareMonitor, .battery, .quickActions, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
         XCTAssertEqual(
             SettingsStore(defaults: suite.defaults).popupSectionOrder,
-            [.bluetooth, .menuBarTray, .battery, .quickActions, .network, .vpn, .volume, .audioInput, .brightness, .inputSource]
+            [.vpn, .menuBarTray, .hardwareMonitor, .battery, .quickActions, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
     }
 
@@ -1751,7 +1874,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.volume, .network, .menuBarTray, .battery, .quickActions, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
+            [.volume, .network, .menuBarTray, .hardwareMonitor, .battery, .quickActions, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
         )
     }
 
@@ -1991,6 +2114,34 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(second.volumeIconOptions.ringStrokeScale, RingStrokeStyle.bold.scale)
     }
 
+    func testRingShapeDefaultsToCircle() {
+        let store = SettingsStore(defaults: makeSuite().defaults)
+        XCTAssertEqual(store.ringShape, .circle)
+        XCTAssertEqual(store.iconRuntimePresentationOptions.iconShape, .circle)
+    }
+
+    func testRingShapePersistsAndReachesTheRuntimeOptions() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let first = SettingsStore(defaults: suite.defaults)
+        first.ringShape = .roundedSquare
+        XCTAssertEqual(first.iconRuntimePresentationOptions.iconShape, .roundedSquare)
+
+        let second = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(second.ringShape, .roundedSquare)
+        XCTAssertEqual(second.iconRuntimePresentationOptions.iconShape, .roundedSquare)
+    }
+
+    func testUnknownRingShapeFallsBackToCircle() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        suite.defaults.set("hexagon", forKey: SettingsStore.ringShapeDefaultsKey)
+
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(store.ringShape, .circle)
+    }
+
     func testUnknownRingStrokeStyleFallsBackToRegular() {
         let suite = makeSuite()
         defer { clear(suite) }
@@ -2213,6 +2364,19 @@ final class SettingsStoreTests: XCTestCase {
         }
 
         XCTAssertEqual(persisted, 1.05)
+    }
+
+    func testLidCloseDisplaySleepDefaultsOnAndPersists() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let first = SettingsStore(defaults: suite.defaults)
+        XCTAssertTrue(first.turnsOffBuiltinDisplayOnLidClose)
+
+        first.turnsOffBuiltinDisplayOnLidClose = false
+
+        let second = SettingsStore(defaults: suite.defaults)
+        XCTAssertFalse(second.turnsOffBuiltinDisplayOnLidClose)
     }
 
     private func makeSuite() -> (defaults: UserDefaults, name: String) {

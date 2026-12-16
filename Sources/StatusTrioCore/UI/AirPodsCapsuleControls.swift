@@ -63,24 +63,42 @@ struct AirPodsOptionCapsuleGroup: View {
 /// wide to share a row, `ViewThatFits` falls back to two stacked rows — Spatial
 /// Audio first, then Conversation Awareness.
 struct AirPodsSpatialConversationView: View {
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @ObservedObject var model: AirPodsSystemControlsModel
+    /// The mapper's hardware decision. When set it wins over the runtime read,
+    /// so a group the model claims is supported never disappears after the
+    /// read settles and the row keeps its height.
+    var spatialSupported: Bool? = nil
+    var conversationSupported: Bool? = nil
     @EnvironmentObject private var localization: Localization
 
     /// A supported model keeps its group visible even when no options can be
     /// read (no active media client, or a failed HAL read). The group then shows
     /// the disabled "unavailable" placeholder instead of disappearing, matching
     /// both the native Sound menu and the original direct-control design.
-    static func showsSpatial(_ snapshot: AirPodsSystemSnapshot) -> Bool {
-        snapshot.supportsSpatial != false
+    static func showsSpatial(
+        _ snapshot: AirPodsSystemSnapshot,
+        hardwareSupported: Bool? = nil
+    ) -> Bool {
+        if let hardwareSupported { return hardwareSupported }
+        return snapshot.supportsSpatial != false
     }
 
-    static func showsConversation(_ snapshot: AirPodsSystemSnapshot) -> Bool {
-        snapshot.supportsConversation != false
+    static func showsConversation(
+        _ snapshot: AirPodsSystemSnapshot,
+        hardwareSupported: Bool? = nil
+    ) -> Bool {
+        if let hardwareSupported { return hardwareSupported }
+        return snapshot.supportsConversation != false
     }
 
-    private var showSpatial: Bool { Self.showsSpatial(model.snapshot) }
+    private var showSpatial: Bool {
+        Self.showsSpatial(model.snapshot, hardwareSupported: spatialSupported)
+    }
 
-    private var showConversation: Bool { Self.showsConversation(model.snapshot) }
+    private var showConversation: Bool {
+        Self.showsConversation(model.snapshot, hardwareSupported: conversationSupported)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -103,7 +121,7 @@ struct AirPodsSpatialConversationView: View {
                 Button { model.refresh() } label: {
                     Label(localization.string(.airPodsRetry), systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .disabled(model.busy || model.spatialWriting)
                 .font(.caption)
                 VStack(alignment: .leading) {
@@ -128,7 +146,7 @@ struct AirPodsSpatialConversationView: View {
         if visible {
             VStack(alignment: .leading, spacing: 4) {
                 Text(localization.string(group == .spatial ? .airPodsSpatial : .airPodsConversation))
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption2.weight(panelBoldText ? .semibold : .regular))
                     .foregroundStyle(.secondary)
                 // Reserve the width of the full option set even while showing
                 // the loading or "unavailable" stand-in. `ViewThatFits` must

@@ -161,9 +161,10 @@ struct StatusBarAnimationLayerPresenterTests {
         ))
         let pixels = try PixelBuffer(image: cgImage)
 
-        #expect(placeholder.size == NSSize(width: 22, height: 22))
+        let pad = StatusIconRenderer.menuBarArtworkBottomPad
+        #expect(placeholder.size == NSSize(width: 22, height: 22 + pad))
         #expect(cgImage.width == 44)
-        #expect(cgImage.height == 44)
+        #expect(cgImage.height == 44 + Int((pad * 2).rounded(.up)))
         #expect(pixels.bytes.allSatisfy { $0 == 0 })
     }
 

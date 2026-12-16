@@ -167,6 +167,59 @@ struct IconSceneRegionTests {
         #expect(scene.templateRegions.contains(.ringAccessory))
     }
 
+    // MARK: - Dual ring with one chromatic segment (issue #433)
+
+    /// #433: in a left/right dual ring the left battery arc resolves to the
+    /// label colour while the right Wi-Fi arc carries a real colour. The ring
+    /// fill must ride the coloured overlay as a whole; looking only at the
+    /// first segment handed the right arc to the system as template ink, so its
+    /// colour disappeared on the menu bar even though the settings showed it.
+    @Test func dualRingWithMonochromeLeftAndColouredRightKeepsRingFillChromatic() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let configuration = HardwareRingConfiguration(
+            layout: .dual,
+            primaryMetric: .batteryLevel,
+            secondaryMetric: .wifiSignal,
+            color: HardwareRingColorConfiguration(monochrome: false, thresholdColors: true)
+        )
+        let auxiliary: [HardwareMonitorMetric: HardwareMetricSample] = [
+            .batteryLevel: HardwareMetricSample(
+                value: 80, unit: .percent, sampledAt: now, source: .mach, availability: .measured),
+            .wifiSignal: HardwareMetricSample(
+                value: 70, unit: .percent, sampledAt: now, source: .network, availability: .measured),
+        ]
+        let ring = HardwareRingMapper.resolve(
+            snapshot: HardwareMetricsSnapshot(),
+            configuration: configuration,
+            auxiliarySamples: auxiliary,
+            battery: BatteryStatus(rawPercentage: 80, isPresent: true, isCharging: false,
+                                    isLowPowerMode: false, isConnectedToPower: false),
+            now: now
+        )
+        let scene = IconSceneState(outerRing: ring)
+
+        // Left battery arc stays label ink; the right Wi-Fi arc keeps its colour.
+        #expect(ring.segments.first?.color == .primary)
+        #expect(scene.chromaticRegions.contains(.ringFill))
+        #expect(!scene.templateRegions.contains(.ringFill))
+
+        let overlay = try #require(StatusIconRenderer.render(
+            scene: scene,
+            environment: StatusIconRenderEnvironment(
+                size: Self.size,
+                scale: Self.scale,
+                foreground: CGColor(gray: 1, alpha: 1),
+                criticalColor: StatusIconRenderer.defaultCriticalColor
+            ),
+            regions: scene.chromaticRegions
+        ))
+        let green = HardwareRingColorConfiguration.recommendedBaseColor(for: .wifiSignal)
+        #expect(try PixelBuffer(image: overlay).containsColor(
+            red: green.red, green: green.green, blue: green.blue,
+            tolerance: 0.12, minimumAlpha: 0.9
+        ), "The coloured overlay must paint the right Wi-Fi arc green")
+    }
+
     // MARK: - Menu bar layers
 
     @Test func menuBarLayersMarkTheBaseAsTemplate() throws {

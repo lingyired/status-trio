@@ -393,6 +393,7 @@ final class OppoControllerTests: XCTestCase {
             oppoTransport: transport,
             oppoEndpointProvider: ScriptedOppoEndpointProvider(endpointID: endpoint),
             airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: [],
             failureClearDelay: .milliseconds(1),
             previewSettleDelay: .milliseconds(1)
         )
@@ -433,6 +434,23 @@ final class OppoControllerTests: XCTestCase {
         XCTAssertEqual(controller.control(forEndpoint: 77)?.address, key)
         XCTAssertNil(controller.control(forBluetoothAddress: address))
         XCTAssertTrue(controller.huaweiBluetoothRowPresentations.isEmpty)
+    }
+
+    /// The reported OPPO Enco Air4 (新声版) case: the vendor read settles with no
+    /// drivable control, so the volume row must drop its capsule skeleton
+    /// instead of holding three empty slots forever.
+    func testOppoPlaceholderStopsAfterReadSettlesWithoutControl() async {
+        let transport = FakeOppoTransport()
+        transport.stateError = OppoListeningModeError.unsupportedModel
+        let controller = makeController(transport, endpoint: 77)
+        defer { controller.stop() }
+        controller.refresh(devices: [device(name: "OPPO Enco Air4 (新声版)")])
+        XCTAssertTrue(controller.expectsVendorControl(forEndpoint: 77))
+
+        await waitUntil { !transport.stateCalls.isEmpty }
+        await waitUntil { !controller.expectsVendorControl(forEndpoint: 77) }
+
+        XCTAssertNil(controller.control(forEndpoint: 77))
     }
 
     func testOppoSetModeRoutesThroughTransportAndConfirms() async {

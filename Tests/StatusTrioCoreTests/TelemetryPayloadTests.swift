@@ -39,7 +39,10 @@ final class TelemetryPayloadTests: XCTestCase {
         let attributes = try XCTUnwrap(json["attributes"] as? [String: Any])
         XCTAssertEqual(Set(attributes.keys), ["app_icon_placement"])
         XCTAssertEqual(attributes["app_icon_placement"] as? String, "both")
-        XCTAssertEqual(Set(AppIconPlacement.allCases.map(\.rawValue)), ["menuBar", "dock", "both"])
+        XCTAssertEqual(
+            Set(AppIconPlacement.allCases.map(\.rawValue)),
+            ["menuBar", "dock", "dockOnly", "both"]
+        )
     }
 
     func testOptionalInvalidLanguagesAreOmittedAndBuildIsIndependent() throws {

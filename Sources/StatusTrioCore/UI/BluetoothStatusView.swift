@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum BluetoothSummaryAction: CaseIterable, Equatable {
@@ -49,6 +50,7 @@ enum BluetoothSummaryActionAvailability {
 /// here instead: the refresh button beside the gear, and the one-line report of
 /// a level read that failed.
 struct BluetoothStatusView: View {
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @ObservedObject var controller: BluetoothDeviceController
     @ObservedObject var radioPower: BluetoothRadioPowerController
     @ObservedObject var mobileBatteryController: MobileBatteryController
@@ -152,7 +154,7 @@ struct BluetoothStatusView: View {
                           device.airPodsModel != nil
                             || device.name.localizedCaseInsensitiveContains("airpods")
                     else { return false }
-                    return controller.batteryLevels[
+                    return controller.displayableBatteryLevels[
                         BluetoothBatteryReader.normalizedAddress(device.id)
                     ] == nil
                 }
@@ -309,7 +311,8 @@ struct BluetoothStatusView: View {
                 } else {
                     BluetoothDeviceList(
                         devices: displayedDevices,
-                        batteryLevels: controller.batteryLevels.merging(appleProjection.batteryLevels, uniquingKeysWith: { _, apple in apple }),
+                        batteryLevels: rowBatteryLevels,
+                        orderingBatteryLevels: controller.orderingBatteryLevels,
                         nearbyReadingsByID: Dictionary(controller.nearbyBatteryDevices.map { ($0.id, $0) }, uniquingKeysWith: { old, new in
                             new.lastUpdated >= old.lastUpdated ? new : old
                         }),
@@ -417,7 +420,7 @@ struct BluetoothStatusView: View {
         )) {
             PanelActionGlyph(systemName: "arrow.clockwise", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(.secondary)
         .disabled(!BluetoothSummaryActionAvailability.isRefreshEnabled(
             availability: controller.availability,
@@ -432,7 +435,7 @@ struct BluetoothStatusView: View {
             PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(.secondary)
         .help(localization.string(.bluetoothActionOpenSettings))
         .accessibilityLabel(localization.string(.bluetoothActionOpenSettings))
@@ -453,7 +456,7 @@ struct BluetoothStatusView: View {
         } label: {
             PanelActionGlyph(systemName: presentation.symbolName, size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(powerIconColor(for: presentation.iconState))
         .disabled(!presentation.toggleEnabled)
         .help(
@@ -488,7 +491,7 @@ struct BluetoothStatusView: View {
     private var titleBlock: some View {
         if let action = summaryPresentation.rowAction {
             Button(action: { perform(action) }) { titleContent }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .accessibilityLabel(rowAccessibilityLabel)
         } else {
             titleContent
@@ -500,15 +503,21 @@ struct BluetoothStatusView: View {
     private var titleContent: some View {
         HStack(spacing: BluetoothPanelMetrics.iconTextSpacing) {
             BluetoothIcon(size: BluetoothPanelMetrics.iconColumnWidth)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(titleIconColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(localization.string(.bluetoothTitle))
-                    .font(.headline)
+                    .font(.headline.weight(panelBoldText ? .semibold : .regular))
                 subtitle
             }
             Spacer()
         }
         .contentShape(Rectangle())
+    }
+
+    /// The title glyph follows the Wi-Fi row's tint (#352): system ink while
+    /// the radio is on, secondary ink when it is off or its state is unknown.
+    private var titleIconColor: Color {
+        BluetoothTitleTintResolver.tint(for: radioPower.power).color()
     }
 
     private func perform(_ action: BluetoothSummaryRowAction) {
@@ -602,11 +611,22 @@ struct BluetoothStatusView: View {
         return "\(showsBatteryLevels)-\(controller.hasLoadedDevices)-\(controller.availability)-\(names)"
     }
 
+    /// The levels the rows draw. The setting is a display policy, not a data
+    /// policy: the controller keeps the last reading in memory so a reopen does
+    /// not wait on a read, and switching it off empties the rows here.
+    private var rowBatteryLevels: [String: BluetoothBatteryLevel] {
+        guard showsBatteryLevels else { return [:] }
+        return controller.displayableBatteryLevels.merging(
+            appleProjection.batteryLevels,
+            uniquingKeysWith: { _, apple in apple }
+        )
+    }
+
     private var summaryPresentation: BluetoothSummary {
         BluetoothSummary.presentation(
             availability: effectiveAvailability,
             devices: displayedDevices,
-            batteryLevels: controller.batteryLevels
+            batteryLevels: rowBatteryLevels
         )
     }
 
@@ -667,7 +687,7 @@ struct BluetoothStatusView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(localization.string(key), action: action)
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .font(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)

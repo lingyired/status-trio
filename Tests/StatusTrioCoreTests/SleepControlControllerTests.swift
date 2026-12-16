@@ -56,6 +56,8 @@ private final class FakeHelperReadiness: HelperReadinessProviding {
     private let subject: CurrentValueSubject<Bool, Never>
 
     var readinessPublisher: AnyPublisher<Bool, Never> { subject.eraseToAnyPublisher() }
+    let recoveryProbe = PassthroughSubject<Void, Never>()
+    var recoveryProbePublisher: AnyPublisher<Void, Never> { recoveryProbe.eraseToAnyPublisher() }
 
     init(isReady: Bool) {
         self.isReady = isReady
@@ -66,6 +68,17 @@ private final class FakeHelperReadiness: HelperReadinessProviding {
         isReady = value
         subject.send(value)
     }
+}
+
+@MainActor
+private final class FakeClamshellDisplay: ClamshellDisplayCoordinating {
+    var isEnabled = true
+    var isLidSleepActive = false
+    private(set) var startCount = 0
+    private(set) var stopCount = 0
+
+    func start() { startCount += 1 }
+    func stop() { stopCount += 1 }
 }
 
 private final class FakeOwnership: SleepOwnershipStoring {
@@ -80,13 +93,17 @@ final class SleepControlControllerTests: XCTestCase {
         assertion: FakeDisplayAssertion = FakeDisplayAssertion(),
         client: FakeDisableSleepClient = FakeDisableSleepClient(),
         readiness: FakeHelperReadiness = FakeHelperReadiness(isReady: true),
-        ownership: FakeOwnership = FakeOwnership()
+        ownership: FakeOwnership = FakeOwnership(),
+        clamshellDisplay: FakeClamshellDisplay? = nil
     ) -> SleepControlController {
         SleepControlController(
             assertion: assertion,
             client: client,
             helperReadiness: readiness,
-            ownership: ownership
+            ownership: ownership,
+            clamshellDisplay: clamshellDisplay,
+            powerManagementNotifications: PowerManagementNotificationMonitor(names: []),
+            wakeNotificationCenter: NotificationCenter()
         )
     }
 
@@ -339,6 +356,23 @@ final class SleepControlControllerTests: XCTestCase {
         XCTAssertFalse(client.disableSleep)
     }
 
+    func testHealthyProbeRetriesOwnedCleanupAfterAWriteFailure() async {
+        let client = FakeDisableSleepClient(disableSleep: true)
+        client.shouldThrow = true
+        let ownership = FakeOwnership(owns: true)
+        let readiness = FakeHelperReadiness(isReady: true)
+        let control = make(client: client, readiness: readiness, ownership: ownership)
+        control.start()
+        defer { control.stop() }
+        await waitUntil { client.readCalls > 0 && !control.isApplyingLidSleep }
+        XCTAssertTrue(ownership.ownsDisableSleep)
+
+        client.shouldThrow = false
+        readiness.recoveryProbe.send()
+        await waitUntil { !ownership.ownsDisableSleep }
+        XCTAssertFalse(client.disableSleep)
+    }
+
     func testShutdownResetsOwnedDisableSleep() async {
         let client = FakeDisableSleepClient()
         let ownership = FakeOwnership()
@@ -387,5 +421,57 @@ final class SleepControlControllerTests: XCTestCase {
         control.setDisplayTimer(.thirtyMinutes)
         XCTAssertEqual(control.displayExpiry, fixed.addingTimeInterval(30 * 60))
         XCTAssertTrue(control.isPreventingDisplaySleep)
+    }
+    // MARK: - Clamshell display integration
+
+    func testStartStartsClamshellDisplayWithSetting() {
+        let display = FakeClamshellDisplay()
+        let control = make(clamshellDisplay: display)
+        defer { control.stop() }
+        control.turnsOffBuiltinDisplayOnLidClose = false
+
+        control.start()
+
+        XCTAssertEqual(display.startCount, 1)
+        XCTAssertFalse(display.isEnabled)
+        XCTAssertFalse(display.isLidSleepActive)
+    }
+
+    func testLidSleepEnableAndDisableDriveClamshellDisplay() async {
+        let display = FakeClamshellDisplay()
+        let control = make(clamshellDisplay: display)
+        defer { control.stop() }
+        control.start()
+
+        control.setLidSleep(true)
+        await waitUntil { control.isPreventingLidSleep }
+        XCTAssertTrue(display.isLidSleepActive)
+
+        control.setLidSleep(false)
+        await waitUntil { !control.isPreventingLidSleep }
+        XCTAssertFalse(display.isLidSleepActive)
+    }
+
+    func testSettingChangePropagatesToClamshellDisplay() {
+        let display = FakeClamshellDisplay()
+        let control = make(clamshellDisplay: display)
+        control.start()
+        defer { control.stop() }
+
+        XCTAssertTrue(display.isEnabled)
+        control.turnsOffBuiltinDisplayOnLidClose = false
+        XCTAssertFalse(display.isEnabled)
+        control.turnsOffBuiltinDisplayOnLidClose = true
+        XCTAssertTrue(display.isEnabled)
+    }
+
+    func testStopStopsClamshellDisplay() {
+        let display = FakeClamshellDisplay()
+        let control = make(clamshellDisplay: display)
+        control.start()
+
+        control.stop()
+
+        XCTAssertEqual(display.stopCount, 1)
     }
 }

@@ -3,108 +3,226 @@ import XCTest
 
 @MainActor
 final class SettingsNavigationModelTests: XCTestCase {
-    func testInitialSelectionIsAppIconAppearance() {
+    func testInitialSelectionIsTheAppIconPageInsideItsOpenFolder() {
         let model = SettingsNavigationModel()
         XCTAssertEqual(model.selectedSection, .appIcon)
-        XCTAssertEqual(model.expandedSection, .appIcon)
-        XCTAssertEqual(model.selectedSubtopic, .appIconAppearance)
+        XCTAssertEqual(model.selectedItem, .page(.appIcon))
+        XCTAssertEqual(
+            model.expandedGroups,
+            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData],
+            "every folder starts open"
+        )
     }
 
-    func testSelectingAppIconOpensItsDefaultLeaf() {
+    // MARK: - Folder model
+
+    func testEveryPageBelongsToExactlyOneFolder() {
+        let listed = SettingsSidebarGroup.allCases.flatMap(\.items)
+        XCTAssertEqual(
+            Set(listed.map(\.section)),
+            Set(SettingsView.Section.allCases),
+            "every settings page must be reachable from the sidebar exactly once"
+        )
+        XCTAssertEqual(
+            listed.count,
+            SettingsView.Section.allCases.count,
+            "App Icon is a single page now, so the sidebar has exactly one row per section"
+        )
+        for item in listed {
+            XCTAssertEqual(
+                item.group,
+                SettingsSidebarGroup.group(for: item.section),
+                "\(item.id) must sit in its owning folder"
+            )
+        }
+        XCTAssertEqual(
+            SettingsSidebarGroup.iconAndMenuBar.items.map(\.section),
+            [.appIcon, .dock, .menuBarInstances, .colors]
+        )
+    }
+
+    func testFolderOrderMatchesTheAgreedSidebar() {
+        XCTAssertEqual(
+            SettingsSidebarGroup.allCases,
+            [.iconAndMenuBar, .systemAndDevices, .monitoringAndData, .panelAndApp]
+        )
+        XCTAssertEqual(
+            SettingsSidebarGroup.iconAndMenuBar.items.map(\.id),
+            ["page.appIcon", "page.dock", "page.menuBarInstances", "page.colors"]
+        )
+        XCTAssertEqual(
+            SettingsSidebarGroup.systemAndDevices.items.map(\.section),
+            [.battery, .network, .bluetooth, .audio, .brightness, .keepAwake]
+        )
+        XCTAssertEqual(SettingsSidebarGroup.monitoringAndData.items.map(\.section), [.monitor, .collection])
+        XCTAssertEqual(SettingsSidebarGroup.panelAndApp.items.map(\.section), [.popover, .general, .about])
+    }
+
+    // MARK: - Folder expansion
+
+    func testFoldersExpandAndCollapseIndependently() {
+        let model = SettingsNavigationModel(expandedGroups: [])
+
+        model.toggle(.systemAndDevices)
+        model.toggle(.monitoringAndData)
+        XCTAssertEqual(model.expandedGroups, [.systemAndDevices, .monitoringAndData])
+
+        model.toggle(.systemAndDevices)
+        XCTAssertFalse(model.isExpanded(.systemAndDevices))
+        XCTAssertTrue(model.isExpanded(.monitoringAndData), "other folders stay open")
+
+        model.toggle(.systemAndDevices)
+        XCTAssertTrue(model.isExpanded(.systemAndDevices), "each folder toggles on its own")
+    }
+
+    func testCollapsingAFolderKeepsTheCurrentPage() {
         let model = SettingsNavigationModel()
+        model.select(.battery)
+        XCTAssertTrue(model.isExpanded(.systemAndDevices))
+
+        model.toggle(.systemAndDevices)
+        XCTAssertEqual(model.selectedSection, .battery)
+        XCTAssertFalse(model.isExpanded(.systemAndDevices))
+        XCTAssertEqual(model.selectedItem, .page(.battery))
+    }
+
+    func testPinnedGroupHoldsThePanelAndAppPages() {
+        XCTAssertEqual(
+            SettingsSidebarGroup.scrollingGroups + [SettingsSidebarGroup.pinnedGroup],
+            SettingsSidebarGroup.allCases,
+            "every folder is either scrollable or pinned, never both"
+        )
+        XCTAssertEqual(SettingsSidebarGroup.pinnedGroup, .panelAndApp)
+        XCTAssertEqual(
+            SettingsSidebarGroup.pinnedGroup.items.map(\.section),
+            [.popover, .general, .about]
+        )
+    }
+
+    func testPinnedPagesNeverJoinTheExpandedFolderState() {
+        let model = SettingsNavigationModel()
+
+        model.toggle(.panelAndApp)
+        model.expand(.panelAndApp)
+        XCTAssertFalse(model.isExpanded(.panelAndApp), "the footer list is not a folder")
+        XCTAssertFalse(model.expandedGroups.contains(.panelAndApp))
+
+        model.select(.about)
+        XCTAssertEqual(model.selectedSection, .about)
+        XCTAssertFalse(model.expandedGroups.contains(.panelAndApp))
+    }
+
+    // MARK: - Selecting pages
+
+    func testSelectingPageOpensItsFolder() {
+        let model = SettingsNavigationModel()
+        model.select(.page(.network))
+        XCTAssertEqual(model.selectedSection, .network)
+        XCTAssertEqual(model.selectedItem, .page(.network))
+        XCTAssertTrue(model.isExpanded(.systemAndDevices), "selecting a page opens its folder")
+        XCTAssertTrue(model.isSelected(.page(.network)))
+        XCTAssertFalse(model.isSelected(.page(.battery)))
+    }
+
+    func testSelectingTheAppIconPageOpensTheIconFolder() {
+        let model = SettingsNavigationModel()
+        model.toggle(.iconAndMenuBar) // collapse it first
+        XCTAssertFalse(model.isExpanded(.iconAndMenuBar))
+
         model.select(.appIcon)
         XCTAssertEqual(model.selectedSection, .appIcon)
-        XCTAssertEqual(model.expandedSection, .appIcon)
-        XCTAssertEqual(model.selectedSubtopic, .appIconAppearance)
+        XCTAssertEqual(model.selectedItem, .page(.appIcon))
+        XCTAssertTrue(model.isExpanded(.iconAndMenuBar))
     }
 
-    func testBatteryAudioAndBluetoothAreSinglePane() {
+    func testEverySectionIsASingleSidebarPage() {
         let model = SettingsNavigationModel()
-        for section in [SettingsView.Section.battery, .audio, .bluetooth] {
+        for section in SettingsView.Section.allCases {
             model.select(section)
             XCTAssertEqual(model.selectedSection, section)
-            XCTAssertEqual(model.expandedSection, .appIcon, "App Icon stays expanded")
-            XCTAssertNil(model.selectedSubtopic, "\(section) has no leaf subtopic")
+            XCTAssertEqual(model.selectedItem, .page(section))
         }
     }
 
-    func testAppIconStaysExpandedWhenSwitchingCategories() {
-        let model = SettingsNavigationModel()
-        model.select(.appIcon)
-        model.selectSubtopic(.appIconRing)
-        XCTAssertEqual(model.expandedSection, .appIcon)
-        model.select(.network)
-        XCTAssertEqual(model.expandedSection, .appIcon, "the only submenu never collapses")
-        model.select(.battery)
-        XCTAssertEqual(model.expandedSection, .appIcon)
-    }
-
-    func testSelectingSimpleCategoryKeepsAppIconExpanded() {
-        let model = SettingsNavigationModel()
-        model.select(.network)
-        XCTAssertEqual(model.selectedSection, .network)
-        XCTAssertEqual(model.expandedSection, .appIcon, "App Icon keeps its submenu visible")
-        XCTAssertNil(model.selectedSubtopic)
-    }
-
-    func testSelectSubtopicExpandsParentAndSetsSection() {
-        let model = SettingsNavigationModel()
-        model.selectSubtopic(.appIconBottomIndicator)
+    func testApplyOpensTheRequestedPageAndFolder() {
+        let model = SettingsNavigationModel(expandedGroups: [])
+        model.apply(section: .appIcon)
         XCTAssertEqual(model.selectedSection, .appIcon)
-        XCTAssertEqual(model.expandedSection, .appIcon)
-        XCTAssertEqual(model.selectedSubtopic, .appIconBottomIndicator)
+        XCTAssertEqual(model.selectedItem, .page(.appIcon))
+        XCTAssertTrue(model.isExpanded(.iconAndMenuBar))
     }
 
-    func testRememberedLeafIsRestoredWhenReenteringACategory() {
-        let model = SettingsNavigationModel()
-        model.selectSubtopic(.appIconMiddleIcon)
-        model.select(.network)
-        model.select(.appIcon)
-        XCTAssertEqual(
-            model.selectedSubtopic,
-            .appIconMiddleIcon,
-            "re-entering a category should return to the leaf the user last viewed"
+    // MARK: - Menu-bar instance deep links
+
+    func testRingInstanceDeepLinkRoutesToTheAppIconPageAndKeepsTheID() {
+        let store = makeRouteStore()
+        let ring = MenuBarInstance(
+            name: "Ring",
+            content: .ring(IconLayerFields(settings: store))
         )
-    }
+        store.updateMenuBarInstance(ring)
 
-    func testApplyOpensTheRequestedLeaf() {
-        let model = SettingsNavigationModel()
-        model.apply(section: .appIcon, subtopic: .appIconRing)
-        XCTAssertEqual(model.selectedSection, .appIcon)
-        XCTAssertEqual(model.selectedSubtopic, .appIconRing)
-    }
-
-    func testApplyFallsBackToDefaultWhenLeafBelongsToAnotherCategory() {
-        let model = SettingsNavigationModel()
-        model.apply(section: .audio, subtopic: .appIconRing)
-        XCTAssertEqual(model.selectedSection, .audio)
-        XCTAssertNil(
-            model.selectedSubtopic,
-            "a stale leaf must never render the wrong category's page"
+        let route = SettingsWindowController.resolvedRoute(
+            section: .menuBarInstances,
+            menuBarInstanceID: ring.id,
+            instances: store.menuBarInstances.instances
         )
+        XCTAssertEqual(route.section, .appIcon)
+        XCTAssertEqual(route.menuBarInstanceID, ring.id)
     }
 
-    func testApplyWithoutLeafOpensTheCategoryDefault() {
-        let model = SettingsNavigationModel()
-        model.apply(section: .appIcon, subtopic: nil)
-        XCTAssertEqual(model.selectedSection, .appIcon)
-        XCTAssertEqual(model.selectedSubtopic, .appIconAppearance)
-    }
+    func testTextInstanceDeepLinkStaysOnTheMenuBarInstancesPage() {
+        let store = makeRouteStore()
+        let text = MenuBarInstance(name: "Text", content: .lines(MenuBarLineContent()))
+        store.updateMenuBarInstance(text)
 
-    func testSectionSubtopicsMatchTheLeafOwnership() {
-        XCTAssertTrue(SettingsView.Section.network.subtopics.isEmpty)
-        XCTAssertTrue(SettingsView.Section.brightness.subtopics.isEmpty)
-        XCTAssertTrue(SettingsView.Section.popover.subtopics.isEmpty)
-        XCTAssertTrue(SettingsView.Section.general.subtopics.isEmpty)
-        XCTAssertTrue(SettingsView.Section.about.subtopics.isEmpty)
-        XCTAssertTrue(SettingsView.Section.battery.subtopics.isEmpty)
-        XCTAssertTrue(SettingsView.Section.audio.subtopics.isEmpty)
-        XCTAssertTrue(SettingsView.Section.bluetooth.subtopics.isEmpty)
-
-        XCTAssertEqual(
-            SettingsView.Section.appIcon.subtopics,
-            [.appIconAppearance, .appIconRing, .appIconMiddleIcon, .appIconBottomIndicator]
+        let route = SettingsWindowController.resolvedRoute(
+            section: .menuBarInstances,
+            menuBarInstanceID: text.id,
+            instances: store.menuBarInstances.instances
         )
-        XCTAssertTrue(SettingsView.Section.appIcon.hasSubtopics)
+        XCTAssertEqual(route.section, .menuBarInstances)
+        XCTAssertEqual(route.menuBarInstanceID, text.id)
+    }
+
+    func testOtherSectionsDropAStrayInstanceID() {
+        let store = makeRouteStore()
+        let ring = MenuBarInstance(
+            name: "Ring",
+            content: .ring(IconLayerFields(settings: store))
+        )
+        store.updateMenuBarInstance(ring)
+
+        let route = SettingsWindowController.resolvedRoute(
+            section: .battery,
+            menuBarInstanceID: ring.id,
+            instances: store.menuBarInstances.instances
+        )
+        XCTAssertEqual(route.section, .battery)
+        XCTAssertNil(route.menuBarInstanceID, "an instance id must not leak into another page")
+    }
+
+    func testApplyOpensDeepLinkTargetsFolder() {
+        let model = SettingsNavigationModel(expandedGroups: [])
+
+        model.apply(section: .menuBarInstances)
+        XCTAssertEqual(model.selectedSection, .menuBarInstances)
+        XCTAssertTrue(model.isExpanded(.iconAndMenuBar))
+
+        model.apply(section: .collection)
+        XCTAssertEqual(model.selectedSection, .collection)
+        XCTAssertTrue(model.isExpanded(.monitoringAndData))
+
+        model.apply(section: .about)
+        XCTAssertEqual(model.selectedSection, .about)
+        XCTAssertEqual(model.selectedItem, .page(.about), "About selects from the fixed footer")
+        XCTAssertFalse(model.isExpanded(.panelAndApp), "the footer list does not expand")
+    }
+
+    private func makeRouteStore() -> SettingsStore {
+        let suite = "StatusTrioCoreTests.SettingsRoute.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        return SettingsStore(defaults: defaults)
     }
 }

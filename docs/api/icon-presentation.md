@@ -1,6 +1,6 @@
 # 三图形展示与更新 API
 
-适用：Status Trio 2.0 presentation refactor 分支；2026-10-01 按代码 `8a79d5d` 核对。本文描述现有实现，供仓库内功能开发、预览和未来插件宿主接入使用。类型名与示例对应当前 Swift 源码；它们目前都是模块内部类型，没有 `public` SDK、插件注册 API、JSON 协议或跨进程调用能力。
+适用：Status Trio 2.0 presentation refactor 分支；2026-10-01 按代码 `8a79d5d` 核对。本文描述现有实现，供仓库内功能开发、预览和未来插件宿主接入使用。类型名与示例对应当前 Swift 源码；它们目前都是模块内部类型，没有 `public` SDK 或跨进程调用能力。内置插件通过模块内部 registry 注册；此版本暂未开放本地 JSON 包，相关读取接口保留供未来启用。
 
 ## 1. 从哪里接入
 
@@ -10,7 +10,7 @@
 | 调整图形设置 | `SettingsStore.iconPresentationPublisher` → `IconPresentationConfiguration` | 设置由 SettingsStore 持有，不直接改 renderer |
 | 把已知状态映射成三个图形 | `IconPresentationMapper.scene(inputs:configuration:)` | 纯值转换，可用于测试与预览 |
 | 绘制自定义场景或预览 | 构造 `IconSceneState` → `StatusIconRenderer` / `DockIconRenderer` | 此入口生成图像，不会自动更新运行中的图标 |
-| 将来接入插件 | 宿主适配器 → 明确的状态/映射契约 → 同一个共享 owner | 当前只支持构造时注入映射闭包，没有注册或写入方法 |
+| 插件接入 | 宿主适配器 → 明确的状态/映射契约 → 同一个共享 owner | 内置插件走 `IconContentPluginRegistry`；本地 JSON 包只读取固定文件，不动态加载代码 |
 
 ```mermaid
 flowchart LR
@@ -59,6 +59,8 @@ struct IconSceneState: Equatable, Hashable, Sendable {
 | `RingAccessoryState` | `.symbol(IconSymbolState)` 或 `.text(IconTextState)` |
 | `RingEffectState(pulsesAccessory:tintsAccessory:)` | 记录动画意图；不记录当前帧。Mapper 只有在需要充电效果时产生 effect |
 | `strokeScale` | 默认 1.25；有限值限制到 `0.5...2.5`，非有限值恢复 1.25 |
+| `shape` | `.circle`（默认）、`.roundedSquare`（圆角方形）或 `.square`（直角）；两个方形沿用同一 120 单位占位、顶部缺口和底部开口，外框高度一致（切换形状不会改变图标高度），进度语义不变。运行时由 `IconPresentationConfiguration.iconShape` 统一应用，菜单栏与 Dock 共用 |
+| `gapProgressMode` | `.absorbed`（默认，缺口占用进度）或 `.split`（可见弧段承载完整 0–100%） |
 
 `gap` 和 `accessory` 必须由生产者组合成一致的视觉语义；构造器不会自动纠正冲突。电池顶端的百分比文本是数字，例如 `"72"`，不是 `"72%"`。
 
@@ -100,8 +102,8 @@ Dock 按图标背景外观解析。用户自定义 HSB 原值由两个外观共�
 
 | 形式 | 字段与限制 |
 | --- | --- |
-| `.dots(DotsState)` | `count`、`activeCount`、`color`、`strokeScale`；count 不小于 0，activeCount 限制到 `0...count`。现有布局最多支持 4 个点；更多点会被拒绝 |
-| `.arc(ArcState)` | `progress`、`color`、`strokeScale`；进度与 strokeScale 使用外环相同归一化规则 |
+| `.dots(DotsState)` | `count`、`activeCount`、`color`、`strokeScale`；count 不小于 0，activeCount 限制到 `0...count`。现有布局最多支持 4 个点；更多点会被拒绝。外环为 `.roundedSquare` 时四个圆点排成一条水平线，且底边贴住外环底边；`.square` 时变成直角方块，同样贴住外环底边 |
+| `.arc(ArcState)` | `progress`、`color`、`strokeScale`；进度与 strokeScale 使用外环相同归一化规则。外环为 `.roundedSquare` 或 `.square` 时绘制成同一弦长的水平直条，底边贴住外环底边，进度仍从左向右填充 |
 
 ## 3. 映射入口与当前优先级
 
@@ -159,7 +161,7 @@ struct IconPresentationOutput: Equatable, Sendable {
 
 Owner 构造参数：初始 `snapshot`、初始 `settings`、两个 publisher、`@MainActor (StatusSnapshot) -> IconPresentationInputs` 资源解析闭包、`IconSceneMapper` 场景映射闭包，以及可注入的 `IconPresentationScheduling` 调度器。`IconPresentationViewModel` 拥有发布、生命周期和防抖；`IconSceneMapper` 把解析后的 inputs 与 configuration 映射为 `IconSceneState`。默认 mapper 是 `IconPresentationMapper.scene`，由显式闭包调用。注入闭包在 MainActor 同步运行，应保持确定且轻量；它不会自动订阅闭包捕获的状态，调用方应通过既有输入 publisher 触发重新映射。
 
-替代映射闭包可用于组合、测试和未来宿主集成，但 production application 继续使用默认 mapper。此入口不是插件 API：没有动态注册、公开 SDK、外部 scene 注入或发布方法，`output` 仍为只读。
+替代映射闭包可用于组合、测试和未来宿主集成，但 production application 继续使用默认 mapper。此入口不是公开插件 API：内置 registry 在编译期构造，本地 JSON 包只能提供文本/数值读数；没有动态代码加载、公开 SDK、外部 scene 注入或写入方法，`output` 仍为只读。
 
 | 事件 | 更新语义 |
 | --- | --- |
@@ -267,7 +269,34 @@ let dockImage = DockIconRenderer.image(
 
 size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(size × scale)`。输入尺寸必须有限且大于 0。处理 nil 返回值，失败不能清除上一次成功图像或标记失败 key 为成功。通用 NSImage 不保证直接提取 CGImage 得到指定 backing representation；固定像素用 render，动画缓存帧用 preRenderedMenuBarImage。
 
+菜单栏 raster 会在图像底部追加 `menuBarArtworkBottomPad`（= 2 × `menuBarArtworkLift`，当前 1 pt）的透明行。AppKit 把整张图在状态按钮里居中，因此画面整体上移 `menuBarArtworkLift`（0.5 pt），同时顶部一行不少——图标不会被菜单栏上沿裁掉。模板底图、彩色 overlay、动画帧和透明占位图使用同一尺寸，overlay 的 `contentSize` 取 `StatusIconRenderer.menuBarPresentationSize(for:)`；Dock 图和设置预览不走这条路径，不受影响。
+
 直接绘制不会绕过场景能力限制：单 segment 外环、最多四个点、固定三个布局区域。复杂分段、多插槽、任意位置布局需要另外实现。
+
+### 每实例 scene（图标实例）
+
+主图标仍是菜单栏与 Dock 的唯一同源场景；图标实例是**菜单栏独有**的第二类场景，
+每个实例有自己的三层字段，但共用同一份全局外观与实时状态。
+
+| 步骤 | 入口 | 说明 |
+| --- | --- | --- |
+| 字段 → 外观 | `IconInstanceSceneBuilder.appearance(fields:store:)` | 三层取实例字段；`iconSize`、描边、指标颜色、网络上限、插件绑定等全局值取 store |
+| 外观 → 配置 | `IconInstanceSceneBuilder.presentationSettings(fields:store:)` | 走主图标同一份 `SettingsStore.iconPresentationSettings`；`testsChargingEffect` 只透传字段值，实例不使用测试充电合成态（该合成态只作用于主图标：菜单栏与 Dock 都消费 `menuBarTestScene`；实例既不读也不生成它），外部插件绑定仍按全局解析 |
+| 输入 → 场景 | `IconInstanceSceneBuilder.scene(fields:store:now:environment:tracker:)` | 与 `AppEnvironment.mapScene` 相同的 `IconCompositionResolver` 调用；`HardwareRingStatusTracker` 必须由渲染表面跨帧持有，否则硬件阈值永远 normal。scene 是共享数据场景，充电效果由渲染表面用 `withChargingEffectEnabled(_:)` 应用，入口不再接受效果开关参数 |
+| 场景 → 位图 | `RingIconInstanceRenderer.render(scene:size:scale:appearance:phase:)` | 复用 `StatusIconRenderer.menuBarImage`，返回 `RingIconInstanceRender(image:width:)`；非法尺寸/缩放返回 nil |
+
+实例与主图标消费同一份 `IconInstanceLiveInputs`：`inputSourceState`、
+`systemPower`、`isHighPowerMode` 与状态快照一起由
+`AppEnvironment.installIconInstanceEnvironment()` 安装，并原样经
+`IconPresentationResourceResolver.menuBarInputs` 交给
+`IconCompositionResolver`。因此实例的 `.power` 中槽画瓦数而不是电池百分比，
+`.inputSource` 中槽画输入法标记而不是回退到网络图标，电池弧颜色也随 High Power
+Mode 变化；实例页不配置插件绑定，绑定按全局值解析。
+
+预览可调用单帧的 `previewScene(fields:store:now:)`（内部新建 tracker）；生产运行时
+必须用带 tracker 的 `scene(...)`，每个实例持有一个 tracker，并在实例移除时释放。
+实例不走 `DockIconRenderer`，也不读取实例字段生成 Dock 图：Dock 仍以主图标为准。
+每个实例缓存键 = 实例 id + scene + 尺寸 + 主题 + phase；没有变化的实例不重绘。
 
 ## 6. 去重、缓存与辅助功能
 
@@ -295,7 +324,7 @@ size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(siz
 
 1. 让宿主适配器接收新 producer 的值，定义数据有效性、失效/断连行为和资源回退；跨进程数据需先转换为宿主认可的值。
 2. 若现有 `StatusSnapshot` 无法表达新数据，明确扩展 inputs 和映射策略，避免篡改现有系统状态或自行竞争绘制表面。
-3. 在同一个 Mapper/宿主组合边界生成完整场景，明确外环、中心、底部归属和优先级，交给同一个共享 owner。Owner 现在支持构造时注入映射闭包，但尚无动态注册、外部 scene 发布或插件 API。
+3. 在同一个 Mapper/宿主组合边界生成完整场景，明确外环、中心、底部归属和优先级，交给同一个共享 owner。槽位选择保存在 `IconSlotBindingsV1`；内置插件与本地 JSON 包都经 registry 解析，但对外仍不是稳定 SDK。
 4. 复用菜单栏/Dock 渲染和缓存路径；新资源或动画需定义各表面的失效策略和生命周期，不能私设轮询来强迫更新。
 5. 补齐 Mapper 值测试、owner delivered-value/防抖/停止测试，以及双表面渲染/缓存/辅助功能测试。动态注册、公共访问级别、协议版本、权限和远端传输都仍需单独设计与实现。
 
@@ -315,8 +344,11 @@ size 为逻辑点数，scale 为 backing scale，固定位图边长是 `ceil(siz
 | 资源解析 | `Sources/StatusTrioCore/App/IconPresentationResourceResolver.swift` |
 | 宿主接线 | `Sources/StatusTrioCore/App/AppEnvironment.swift` |
 | 双表面绘制与缓存 | `Sources/StatusTrioCore/UI/Icon/{StatusIconRenderer,DockIconRenderer,StatusBarRenderCache,DockIconRenderCache}.swift` |
+| 每实例 scene 与渲染 | `Sources/StatusTrioCore/MenuBar/{IconInstanceSceneBuilder,RingIconInstanceRenderer}.swift` |
+| 实例运行时（状态项/动效预算/采样） | `Sources/StatusTrioCore/App/MenuBarInstancesRuntime.swift` |
 | 图形优先级与值归一化 | `Tests/StatusTrioCoreTests/{IconPresentationMapperTests,IconSceneStateTests}.swift` |
 | 更新时序与停止 | `Tests/StatusTrioCoreTests/IconPresentationViewModelTests.swift` |
 | 菜单栏/Dock 一致性与缓存 | `Tests/StatusTrioCoreTests/{IconSurfaceIntegrationTests,IconSceneRendererParityTests}.swift` |
+| 实例等价性 / 渲染 / 运行时 | `Tests/StatusTrioCoreTests/{IconInstanceSceneBuilderTests,RingIconInstanceRendererTests,RingIconInstancesRuntimeTests}.swift` |
 
 扩展前先读 [整体架构](../presentation-state-architecture.md) 与 [行为矩阵](../presentation-state-behavior-matrix.md)，再按本文选择入口。维护 API 行为时同步更新本文、接口源码与对应测试。

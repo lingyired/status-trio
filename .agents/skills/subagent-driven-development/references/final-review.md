@@ -25,8 +25,8 @@ Adjudicate any residual findings as in the fix loop's breaker
 (references/fix-loop.md): park with rulings, or rule on the load-bearing
 ones and ledger what you decided. Only the four things that stop a running
 plan (top of SKILL.md) stop you here. There is no second fix wave —
-residual load-bearing findings surface to your human partner when
-finishing-a-development-branch presents the options.
+residual load-bearing findings surface to your human partner in the final
+message, together with the decisions they need to make about shipping.
 
 ### Finish
 
@@ -44,4 +44,9 @@ delete this plan's workspace (`rm -rf <workspace>`) — the git history is
 the record now. Sibling directories belong to other plans; leave them
 alone.
 
-Use superpowers:finishing-a-development-branch.
+Finish the branch with the project rules in `AGENTS.md`, not a generic
+finishing skill: follow the Local-First Change Flow (fetch and compare with
+`origin/main`, record the branch base), run the risk-sized
+`bash scripts/verify-local.sh` profile on the final tree, keep the branch until
+the user accepts a change that needs human testing, and merge in completion
+order without force-pushing `main`.

@@ -140,6 +140,39 @@ final class ConnectionLifetimeTests: XCTestCase {
 }
 
 /// Test clock: records scheduled work and runs it only when a test says so.
+final class IdleExitRecoveryHoldTests: XCTestCase {
+    func testStrandedChargeRecoveryKeepsTheRootDaemonAlive() {
+        let scheduler = ManualDelayedWorkScheduler()
+        let exits = ExitRecorder()
+        let monitor = IdleExitMonitor(scheduler: scheduler, exitProcess: exits.record)
+        monitor.start()
+        monitor.connectionOpened()
+        monitor.setRecoveryRequired(true)
+        monitor.connectionClosed()
+        scheduler.runScheduledWork()
+        XCTAssertEqual(exits.count, 0, "A cap awaiting recovery must not be abandoned")
+
+        monitor.setRecoveryRequired(false)
+        scheduler.runScheduledWork()
+        XCTAssertEqual(exits.count, 1)
+    }
+
+    func testRecoveryHoldAlsoBlocksAnAlreadyScheduledWindow() {
+        let scheduler = ManualDelayedWorkScheduler()
+        let exits = ExitRecorder()
+        let monitor = IdleExitMonitor(scheduler: scheduler, exitProcess: exits.record)
+        monitor.start()
+        // A window is scheduled, then recovery becomes required before it fires.
+        monitor.setRecoveryRequired(true)
+        scheduler.runScheduledWork()
+        XCTAssertEqual(exits.count, 0)
+        monitor.setRecoveryRequired(false)
+        XCTAssertEqual(scheduler.scheduledDelays.count, 2, "Recovery must schedule a new real timer")
+        scheduler.runScheduledWork()
+        XCTAssertEqual(exits.count, 1, "Clearing recovery must re-arm even after the old window fired")
+    }
+}
+
 final class ManualDelayedWorkScheduler: DelayedWorkScheduling, @unchecked Sendable {
     final class Entry: @unchecked Sendable {
         let delay: TimeInterval
@@ -223,5 +256,21 @@ final class ExitRecorder: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return recorded
+    }
+}
+
+/// The helper must agree with the app on the product scope: legacy limiting is
+/// macOS 13-14 only, so a 15+ daemon refuses even if a client asks.
+final class LegacyHelperScopeTests: XCTestCase {
+    private func version(_ major: Int) -> OperatingSystemVersion {
+        OperatingSystemVersion(majorVersion: major, minorVersion: 0, patchVersion: 0)
+    }
+
+    func testLegacyScopeIsMacOS13Through15() {
+        XCTAssertTrue(LegacyHelperEnvironment.allowsLegacyLimiter(version: version(13)))
+        XCTAssertTrue(LegacyHelperEnvironment.allowsLegacyLimiter(version: version(14)))
+        XCTAssertTrue(LegacyHelperEnvironment.allowsLegacyLimiter(version: version(15)))
+        XCTAssertFalse(LegacyHelperEnvironment.allowsLegacyLimiter(version: version(16)))
+        XCTAssertFalse(LegacyHelperEnvironment.allowsLegacyLimiter(version: version(26)))
     }
 }

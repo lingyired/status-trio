@@ -81,11 +81,14 @@ struct AudioInputVolumeDraft {
 
 struct AudioInputControlsView: View {
     @EnvironmentObject private var localization: Localization
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
 
     let state: AudioInputPanelState
     let actions: StatusPanelActions
     let scrollTargets: PopoverScrollTargets
     let onOpenSoundSettings: () -> Void
+    var fillColor: Color = .primary
+    var matchesBrightnessThickness: Bool = false
 
     @State private var volumeDraft = AudioInputVolumeDraft()
     @State private var isDeviceListExpanded = false
@@ -129,100 +132,126 @@ struct AudioInputControlsView: View {
         )
     }
 
+    @ViewBuilder
     private var controls: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Button(action: { actions.toggleInputMute() }) {
-                HStack(alignment: .center, spacing: 6) {
-                    muteIcon
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(state.muteTint.color())
-                        .frame(
-                            width: PanelSummaryActionMetrics.leadingGlyphSlot,
-                            height: PanelSummaryActionMetrics.leadingGlyphSlot
-                        )
-                        .accessibilityHidden(true)
+        if hasNoInputDevices {
+            HStack(alignment: .center, spacing: 10) {
+                PanelAudioEmptyDevicesHint(
+                    text: localization.string(.audioInputNoDevices),
+                    systemImage: "mic.slash"
+                )
+                settingsButton
+            }
+            .frame(height: PanelSummaryActionMetrics.actionSlot)
+        } else {
+            HStack(alignment: .center, spacing: 10) {
+                Button(action: { actions.toggleInputMute() }) {
+                    HStack(alignment: .center, spacing: 6) {
+                        muteIcon
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(state.muteTint.color())
+                            .frame(
+                                width: PanelSummaryActionMetrics.leadingGlyphSlot,
+                                height: PanelSummaryActionMetrics.leadingGlyphSlot
+                            )
+                            .accessibilityHidden(true)
 
-                    if state.muteState == .partial {
-                        Text(localization.string(.audioInputPartial))
-                            .font(.caption)
+                        if state.muteState == .partial {
+                            Text(localization.string(.audioInputPartial))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.panelHover)
+                .disabled(!state.canMute)
+                .help(state.muteHelp)
+                .accessibilityLabel(state.muteHelp)
+                .accessibilityValue(
+                    state.muteState == .partial ? localization.string(.audioInputPartial) : ""
+                )
+                .accessibilityHint(
+                    state.canMute ? "" : localization.string(.audioInputMuteUnavailable)
+                )
+
+                ZStack {
+                    PanelLevelSlider(
+                        value: sliderValue,
+                        isEnabled: state.canAdjust,
+                        tint: state.muteState == .muted ? Color.secondary : fillColor,
+                        accessibilityLabel: state.sliderLabel,
+                        accessibilityValue: sliderAccessibilityValue,
+                        accessibilityHint: state.canAdjust
+                            ? ""
+                            : localization.string(.audioInputVolumeUnavailable),
+                        onEditingChanged: { editing in
+                            volumeDraft.setEditing(editing)
+                        },
+                        height: matchesBrightnessThickness
+                            ? PanelLevelSliderMetrics.controlHeight
+                            : PanelLevelSliderMetrics.compactSlotHeight,
+                        barHeight: matchesBrightnessThickness
+                            ? PanelLevelSliderMetrics.barHeight
+                            : PanelLevelSliderMetrics.compactBarHeight
+                    )
+                    .help(state.canAdjust
+                        ? localization.string(.audioInputVolume)
+                        : localization.string(.audioInputVolumeUnavailable))
+
+                    if state.scalar == nil {
+                        Text("—")
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
+                            .padding(.horizontal, 4)
+                            .background(.background, in: Capsule())
+                            .accessibilityHidden(true)
                     }
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!state.canMute)
-            .help(state.muteHelp)
-            .accessibilityLabel(state.muteHelp)
-            .accessibilityValue(
-                state.muteState == .partial ? localization.string(.audioInputPartial) : ""
-            )
-            .accessibilityHint(
-                state.canMute ? "" : localization.string(.audioInputMuteUnavailable)
-            )
-
-            ZStack {
-                PanelLevelSlider(
-                    value: sliderValue,
-                    isEnabled: state.canAdjust,
-                    tint: state.muteState == .muted ? Color.secondary : Color.accentColor,
-                    accessibilityLabel: state.sliderLabel,
-                    accessibilityValue: sliderAccessibilityValue,
-                    accessibilityHint: state.canAdjust
-                        ? ""
-                        : localization.string(.audioInputVolumeUnavailable),
-                    onEditingChanged: { editing in
-                        volumeDraft.setEditing(editing)
-                    },
-                    height: PanelLevelSliderMetrics.compactSlotHeight,
-                    barHeight: PanelLevelSliderMetrics.compactBarHeight
+                .frame(maxWidth: .infinity)
+                .background(
+                    LevelSliderScrollTarget(
+                        targets: scrollTargets,
+                        target: .audioInput
+                    )
                 )
-                .help(state.canAdjust
-                    ? localization.string(.audioInputVolume)
-                    : localization.string(.audioInputVolumeUnavailable))
 
-                if state.scalar == nil {
-                    Text("—")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 4)
-                        .background(.background)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .background(
-                LevelSliderScrollTarget(
-                    targets: scrollTargets,
-                    target: .audioInput
-                )
-            )
-
-            Text(sliderAccessibilityValue)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 34, alignment: .trailing)
-                .accessibilityHidden(true)
-
-            Button(action: onOpenSoundSettings) {
-                PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
+                Text(sliderAccessibilityValue)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
-                    .opacity(state.isBusy ? 0 : 1)
+                    .frame(minWidth: 34, alignment: .trailing)
+                    .accessibilityHidden(true)
+
+                settingsButton
             }
-            .buttonStyle(.plain)
-            .overlay {
-                if state.isBusy {
-                    ProgressView()
-                        .controlSize(.small)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .help(localization.string(.audioInputOpenSettings))
-            .accessibilityLabel(localization.string(.audioInputOpenSettings))
-            .accessibilityValue(state.isBusy ? localization.string(.audioInputRefreshing) : "")
         }
+    }
+
+    /// Only an absent input means the slider has nothing to control. A real
+    /// current input stays adjustable before the device list has loaded.
+    private var hasNoInputDevices: Bool {
+        !state.hasUsableInput && state.rows.isEmpty
+    }
+
+    private var settingsButton: some View {
+        Button(action: onOpenSoundSettings) {
+            PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+                .opacity(state.isBusy ? 0 : 1)
+        }
+        .buttonStyle(.panelHover)
+        .overlay {
+            if state.isBusy {
+                ProgressView()
+                    .controlSize(.small)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .help(localization.string(.audioInputOpenSettings))
+        .accessibilityLabel(localization.string(.audioInputOpenSettings))
+        .accessibilityValue(state.isBusy ? localization.string(.audioInputRefreshing) : "")
     }
 
     @ViewBuilder
@@ -233,7 +262,7 @@ struct AudioInputControlsView: View {
             Image(systemName: "mic.fill")
                 .overlay(alignment: .topTrailing) {
                     Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 9, weight: .regular))
                 }
         } else {
             Image(systemName: state.muteSymbol)
@@ -242,10 +271,7 @@ struct AudioInputControlsView: View {
 
     @ViewBuilder
     private var deviceList: some View {
-        if state.showsDeviceList {
-            Divider()
-                .padding(.top, 2)
-
+        if state.showsDeviceList && !state.rows.isEmpty {
             VStack(spacing: 2) {
                 ForEach(state.visibleRows(expanded: isDeviceListExpanded)) { row in
                     Button {
@@ -263,7 +289,7 @@ struct AudioInputControlsView: View {
                             .accessibilityHidden(true)
 
                             Text(row.name)
-                                .font(.body.weight(row.selected ? .semibold : .regular))
+                                .font(.body.weight(row.selected && panelBoldText ? .semibold : .regular))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -274,12 +300,15 @@ struct AudioInputControlsView: View {
                                     .foregroundStyle(.orange)
                             }
                         }
-                        .padding(.vertical, 3)
+                        // Same vertical insets as the Bluetooth device row
+                        // (top 0 / bottom 5): 8pt first-row gap, matching rhythm.
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.panelHover)
+                    // Outside the button so the hover wash stays centred on
+                    // the row content (#432).
+                    .padding(.bottom, 5)
                     .disabled(!row.enabled)
-                    .panelSelectableRowHover(isEnabled: row.enabled, verticalInset: 1)
                     .help(row.helpText)
                     .accessibilityLabel(row.accessibilityLabel)
                     .accessibilityValue(row.selected ? state.usageText ?? "" : "")
@@ -294,13 +323,9 @@ struct AudioInputControlsView: View {
                     )
                 }
             }
-        } else {
-            Label(localization.string(.audioInputNoDevices), systemImage: "mic.slash")
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 4)
         }
+        // No devices: `controls` already shows the empty-device hint in the
+        // slider's place, so the list must not repeat the same sentence (#378).
     }
 
     private var sliderValue: Binding<Double> {

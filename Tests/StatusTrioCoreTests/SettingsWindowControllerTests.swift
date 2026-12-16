@@ -33,7 +33,7 @@ final class SettingsWindowControllerTests: VisibleUITestCase {
         XCTAssertTrue(window.collectionBehavior.contains(.fullScreenPrimary))
         XCTAssertEqual(
             window.contentMinSize,
-            NSSize(width: SettingsView.minimumWidth, height: SettingsView.minimumHeight)
+            NSSize(width: SettingsView.dragMinimumWidth, height: SettingsView.minimumHeight)
         )
         XCTAssertTrue(window.isVisible)
         XCTAssertEqual(activationApplication.policies, [.regular])
@@ -48,7 +48,7 @@ final class SettingsWindowControllerTests: VisibleUITestCase {
 
     func testShowRestoresSavedFrameInsteadOfDefaultSize() throws {
         // #304: after the user resizes/moves the window, reopening it must reuse
-        // the saved frame rather than snapping back to the default 720×530 and
+        // the saved frame rather than snapping back to the default 1000×650 and
         // re-centring (the old always-on `setContentSize`/`center` path).
         let suiteName = "StatusTrioCoreTests.SettingsWindowFrame.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -64,7 +64,7 @@ final class SettingsWindowControllerTests: VisibleUITestCase {
             defaults.removeTestSuite(named: suiteName)
         }
 
-        let savedContentRect = NSRect(x: 140, y: 160, width: 800, height: 620)
+        let savedContentRect = NSRect(x: 140, y: 160, width: 1000, height: 700)
         let scratch = NSWindow(
             contentRect: savedContentRect,
             styleMask: [.titled, .resizable],
@@ -91,6 +91,47 @@ final class SettingsWindowControllerTests: VisibleUITestCase {
         XCTAssertEqual(window.frame.size.height, expectedFrame.size.height, accuracy: 1)
         XCTAssertEqual(window.frame.origin.x, expectedFrame.origin.x, accuracy: 1)
         XCTAssertEqual(window.frame.origin.y, expectedFrame.origin.y, accuracy: 1)
+    }
+
+    func testShowRaisesSavedFrameBelowMinimumSize() throws {
+        // A frame saved before the minimum grew must not keep the window at a
+        // size that hides the menu-bar instance list and its switches.
+        let suiteName = "StatusTrioCoreTests.SettingsWindowFrameMinimum.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let autosaveKey = "NSWindow Frame \(SettingsWindowController.frameAutosaveName)"
+        let standard = UserDefaults.standard
+        let previousSavedFrame = standard.object(forKey: autosaveKey)
+        defer {
+            if let previousSavedFrame {
+                standard.set(previousSavedFrame, forKey: autosaveKey)
+            } else {
+                standard.removeObject(forKey: autosaveKey)
+            }
+            defaults.removeTestSuite(named: suiteName)
+        }
+
+        let scratch = NSWindow(
+            contentRect: NSRect(x: 140, y: 160, width: 700, height: 520),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        scratch.saveFrame(usingName: SettingsWindowController.frameAutosaveName)
+
+        let controller = SettingsWindowController(
+            store: SettingsStore(defaults: defaults),
+            statusStore: makeStatusStore(),
+            localization: Localization(defaults: defaults, preferredLanguages: ["en"]),
+            activationPolicy: AppActivationPolicy(application: SettingsActivationPolicyApplicationSpy()),
+            showIconGuide: {}
+        )
+        controller.show()
+        let window = try XCTUnwrap(controller.window)
+        defer { window.close() }
+
+        let content = window.contentRect(forFrameRect: window.frame).size
+        XCTAssertEqual(content.width, SettingsView.minimumWidth, accuracy: 1)
+        XCTAssertEqual(content.height, SettingsView.minimumHeight, accuracy: 1)
     }
 
     func testClosingWindowReleasesContentForNextPresentation() throws {
@@ -317,31 +358,6 @@ final class SettingsWindowControllerTests: VisibleUITestCase {
         let window = try XCTUnwrap(controller.window)
         defer { window.close() }
         XCTAssertTrue(window.isVisible)
-    }
-
-    func testShowWithSubtopicAnnouncesAndQueuesOneLeafRequest() throws {
-        let suiteName = "StatusTrioCoreTests.SettingsSubtopicRoute.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        defer { defaults.removeTestSuite(named: suiteName) }
-        let controller = SettingsWindowController(
-            store: SettingsStore(defaults: defaults),
-            statusStore: makeStatusStore(),
-            localization: Localization(defaults: defaults, preferredLanguages: ["en"]),
-            activationPolicy: AppActivationPolicy(application: SettingsActivationPolicyApplicationSpy()),
-            showIconGuide: {}
-        )
-        let request = expectation(forNotification: .settingsSelectSection, object: nil)
-
-        controller.show(subtopic: .appIconRing)
-        wait(for: [request], timeout: 1)
-
-        let window = try XCTUnwrap(controller.window)
-        defer { window.close() }
-        XCTAssertTrue(window.isVisible)
-        // The category and its leaf are consumed together, so a second read
-        // yields nothing rather than leaking a stale request into the next open.
-        XCTAssertNil(controller.takePendingSection())
-        XCTAssertNil(controller.takePendingSubtopic())
     }
 
     #if DEBUG

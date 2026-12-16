@@ -1,10 +1,11 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Settings for Bluetooth audio icon and panel behavior.
 struct BluetoothSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     /// Observed so a paired-device read that lands after the pane appeared
     /// refreshes the order list. `SystemStatusStore` holds this controller as a
     /// plain `let` and forwards nothing from it, so observing the store alone
@@ -12,11 +13,12 @@ struct BluetoothSectionView: View {
     @ObservedObject var bluetoothDevices: BluetoothDeviceController
     @ObservedObject var appleDeviceDiscovery: AppleDeviceDiscoveryController
     @Binding var previewIsDark: Bool
-    /// When non-`nil` the pane shows only that leaf subtopic beneath the
-    /// Bluetooth category; `nil` keeps the original full-pane layout.
-    var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
     @State private var settingsDemandToken: BluetoothSettingsDemandToken?
+    /// The order list needs only the store's last successful discovery IDs and
+    /// the mobile-battery snapshots; it does not need every status publish.
+    @State private var lastSuccessfulIDsSlice: Set<AppleDeviceID>?
+    @State private var mobileBatterySnapshotsSlice: [MobileBatterySnapshot]?
 
     var body: some View {
         // A concrete, stable container (not a transparent `Group`): the
@@ -46,6 +48,20 @@ struct BluetoothSectionView: View {
             statusStore.endBluetoothSettingsDemand(settingsDemandToken)
             self.settingsDemandToken = nil
         }
+        .onReceive(statusStore.$appleDeviceLastSuccessfulIDs.removeDuplicates()) {
+            lastSuccessfulIDsSlice = $0
+        }
+        .onReceive(statusStore.mobileBattery.$snapshots.removeDuplicates()) {
+            mobileBatterySnapshotsSlice = $0
+        }
+    }
+
+    private var lastSuccessfulIDs: Set<AppleDeviceID>? {
+        lastSuccessfulIDsSlice ?? statusStore.appleDeviceLastSuccessfulIDs
+    }
+
+    private var trustedSnapshots: [MobileBatterySnapshot] {
+        mobileBatterySnapshotsSlice ?? statusStore.mobileBattery.snapshots
     }
 
     @ViewBuilder
@@ -55,7 +71,10 @@ struct BluetoothSectionView: View {
         }
 
         // Show-in-panel leads, like every other pane.
-        SettingsGroup(localization.string(.settingsNetworkPanelGroup)) {
+        SettingsGroup(
+            localization.string(.settingsNetworkPanelGroup),
+            revealID: "bluetooth.group.panel"
+        ) {
             showInStatusPanelRow
         }
 
@@ -64,7 +83,10 @@ struct BluetoothSectionView: View {
 
         // Power, device batteries, Apple devices and listening mode live together
         // in one "More settings" card at the bottom.
-        SettingsGroup(localization.string(.settingsBluetoothMoreSettings)) {
+        SettingsGroup(
+            localization.string(.settingsBluetoothMoreSettings),
+            revealID: "bluetooth.group.more"
+        ) {
             powerControlRow
             batteryLevelsRow
             SettingsDivider()
@@ -180,7 +202,10 @@ struct BluetoothSectionView: View {
 
     @ViewBuilder
     private var deviceListGroup: some View {
-        SettingsGroup(localization.string(.settingsBluetoothDeviceListGroup)) {
+        SettingsGroup(
+            localization.string(.settingsBluetoothDeviceListGroup),
+            revealID: "bluetooth.group.devices"
+        ) {
             SettingsToggleRow(
                 symbol: "list.bullet.rectangle",
                 tint: .purple,
@@ -217,9 +242,10 @@ struct BluetoothSectionView: View {
     }
 
     private var deviceOrderGroup: some View {
-        SettingsGroup(
-            localization.string(.settingsBluetoothOrderTitle),
-            footnote: localization.string(.settingsBluetoothOrderFootnote)
+        SettingsGroup(localization.string(.settingsBluetoothOrderTitle),
+            titleHint: localization.string(.settingsReorderHint),
+            footnote: localization.string(.settingsBluetoothOrderFootnote),
+            revealID: "bluetooth.group.order"
         ) {
             SettingsCustomRow(
                 "slider.horizontal.3",
@@ -328,8 +354,8 @@ struct BluetoothSectionView: View {
             ? AppleDeviceCatalog.currentCandidates(
                 history: store.trustedAppleDeviceMetadata,
                 discovered: appleDeviceDiscovery.candidates,
-                lastSuccessfulIDs: statusStore.appleDeviceLastSuccessfulIDs,
-                trustedSnapshots: statusStore.mobileBattery.snapshots,
+                lastSuccessfulIDs: lastSuccessfulIDs,
+                trustedSnapshots: trustedSnapshots,
                 now: Date()
             )
                 .map { candidate in

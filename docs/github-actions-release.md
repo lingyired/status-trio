@@ -20,9 +20,10 @@
 ## 日常开发与正式发布
 
 `AGENTS.md` 的 Local-First 流程优先：普通 commit、PR 和合并使用
-`bash scripts/verify-local.sh quick <filter>`、`docs` 或 `full`。本机结果不会
-创建 Tag、Release、DMG 或 appcast 变更。`full` 生成的是非 Universal 的
-本地开发 bundle；Universal 打包仍属于正式发布。
+`bash scripts/verify-local.sh quick <filter>`、`docs` 或 `full`；涉及发布流程、
+appcast、签名或公证的改动用 `release`（在 `full` 之上加离线发布管线模拟）。
+本机结果不会创建 Tag、Release、DMG 或 appcast 变更。`full` 生成的是非
+Universal 的本地开发 bundle；Universal 打包仍属于正式发布。
 
 正式发布必须满足：
 
@@ -48,7 +49,8 @@ package job 准备并检查 `create-dmg 1.3.0`；版本不符或 Finder 布局�
 
 从 GitHub Actions 页面选择 **Build and Release macOS**，或在已认证的
 本机显式派发。`candidate_sha` 必须是小写 40 位 commit SHA，并已包含在
-`origin/main` 中：
+`origin/main` 中（这是旧兼容入口 `release.yml` 的限制；`build-candidate.yml`
+允许任意分支，见下文「候选包流水线」）：
 
 ```bash
 CANDIDATE_SHA="$(git rev-parse origin/main)"
@@ -65,7 +67,7 @@ gh workflow run release.yml \
 输入语义：
 
 - `candidate_sha`：必填；workflow checkout、manifest、验证和 Tag 都绑定到此 SHA。
-- `version`：例如 `1.2.0`；留空时读取 `Support/Info.plist`。
+- `version`：例如 `1.2.0`；留空时读取 `Support/Info.plist`（每次发版都要同步更新，见「发版必须同步 Support/Info.plist 的版本与构建号」）。
 - `build`：显式数字构建号，必须大于当前公开 appcast 的最大构建号。
 - `publish=true`：完整验证和打包后创建/恢复 Draft Release、写入 appcast，
   最后才转为公开 Release。
@@ -97,8 +99,9 @@ Developer ID 凭据存在时，`publish=true` 必须成功完成公证；若 Dev
 `distribution`。`verify` 和 `native` 不访问 Environment，也不接收签名或公证
 secrets。Environment 审批不能替代 SHA 冻结和 artifact 校验。
 
-两个 signing Environment 都只允许 `main`。`distribution` 必须保留 reviewer；
-`distribution-owner-signing` 不配置 reviewer，但必须保持同一 `main` 分支限制。
+`distribution-owner-signing` 只允许 `main`；`distribution` 必须保留 reviewer，并允许
+任意分支部署（分支候选正是通过它走人工审批）。这样非 `main` SHA 永远进不了无
+reviewer 的 owner Environment，而需要测试的分支候选仍能由 reviewer 批准后签名。
 创建 owner Environment 的命令：
 
 ```bash
@@ -289,6 +292,27 @@ sqlite3 ~/Library/Caches/com.lingsmbp.StatusTrio/Cache.db \
 
 出现 `raw.githubusercontent.com` 之外、带 `gh-proxy.com/` 或 `ghfast.top/` 前缀的记录，说明镜像回退已经接管。
 
+## 发版必须同步 Support/Info.plist 的版本与构建号
+
+`Support/Info.plist` 的 `CFBundleShortVersionString` 与 `CFBundleVersion` 是**默认构建的版本来源**：当 `build-candidate.yml` / `release.yml` 不显式传 `version` / `build` 时，就从这里读取。因此**每次正式发版都必须把它同步更新到刚发布的版本与构建号**，否则默认构建出来的包会挂着过期的版本号——例如 1.10.4 已经发布，plist 却仍停在 1.9.5，不传版本号打的包就还是 1.9.5。
+
+- 发布完成时，`CFBundleShortVersionString` 必须等于 `appcast.xml` 最新条目的
+  `sparkle:shortVersionString`，`CFBundleVersion` 必须等于最新条目的
+  `sparkle:version`（即最大构建号）。
+- 操作：发布时更新 `release-notes/<version>/`、写入 `appcast.xml` 之后，**在同一批改动里**把 `Support/Info.plist` 这两个字段改成相同的版本与构建号并提交。
+
+`scripts/check-info-plist-version-sync.sh` 有两种模式，对应两个使用场景：
+
+- **默认（`--allow-ahead`）**：日常本地验证。开发中的版本通常已经领先尚未更新的
+  `appcast.xml`，因此允许 `Info.plist` 领先；但拒绝回退（构建号或营销版本低于
+  公开源），也拒绝「同一构建号对应不同营销版本」。
+- **`--exact`**：发布/发布门禁。要求 `Info.plist` 与公开源完全一致。
+- `scripts/verify-local.sh full` 调用默认模式，并用
+  `scripts/test-info-plist-version-sync.sh` 的离线夹具覆盖领先、回退、同构建号漂移、
+  空源和非法构建号。
+- 发版收尾（`appcast.xml` 已写入之后的复查）使用 `--exact`，避免「本地放过的
+  领先版本」在公开源更新后仍被当作已对齐。
+
 ## 第一次配置
 
 ### 1. 配置 Sparkle EdDSA 私钥
@@ -390,3 +414,111 @@ PUBLISH=false bash scripts/release.sh
 workflow dispatch，确保同一 SHA 的验证、Universal package、签名/公证和发布
 记录都在 Actions 中完成。只有在 workflow 不可用且维护者明确要求手动 fallback
 时，才允许使用本地兼容入口。
+
+## Build Candidate → Publish Existing Candidate（候选包流水线）
+
+除上面的 `release.yml`（保留为兼容入口）外，发布链路提供三份拆分工作流，
+实现「同一版本只构建一次、测试通过的包与最终公开包字节一致」：
+
+1. `.github/workflows/build-candidate.yml`（**Build Candidate**）
+   - 输入 `candidate_sha`（必填）、`release_mode`（`fast` / `strict`，
+     默认 `fast`），版本/构建号可留空从 `Support/Info.plist` 和 run number 推导。
+   - `candidate_sha` 可以是**任意分支**的提交：`prepare` 判断它是否属于
+     `origin/main`，并据此决定产物是否可发布（见下）。其余仍校验 SHA、Bundle ID、
+     最低 macOS 13、SDK 26+、完整 12 语言 Release Notes、Sparkle 凭据是否存在，
+     并锁定版本/构建号/Tag。
+   - `strict` 额外运行完整 Swift 测试和 Native 契约测试；`fast` 跳过远程完整
+     测试，但安装包本身仍走 Developer ID 签名 + Apple 公证 + Sparkle 签名。
+   - `package` 以 `NOTARIZE=true`、`PUBLISH_MODE=false` 调用
+     `scripts/package-release.sh`，产出 `status-trio-release-package` Artifact：
+     - SHA 属于 `origin/main` → `CANDIDATE_TYPE=release_candidate`，manifest
+       `publishable=true`，可用于发布。
+     - SHA 不在 `origin/main`（任意分支测试）→ `CANDIDATE_TYPE=test_candidate`，
+       同样 Developer ID 签名 + Apple 公证，但 manifest `publishable=false`，
+       只能下载安装测试，**不能进入 Publish 或 Verify**。
+   - **分支候选固定走人工审批。** `package` 的 Environment 规则是：
+     - 任意非 `main` SHA：一律使用有 reviewer 的 `distribution`，触发者是谁都不例外。
+     - `main` SHA 且本次 workflow 从 `main` 派发，触发者为 `lingyired`：才允许
+       无 reviewer 的 `distribution-owner-signing`。
+     - 其他情况（他人触发、从分支重新运行、从分支派发）：使用 `distribution`。
+   - 推荐从 `main` 的 workflow 定义派发分支候选，这样运行的是已审查的 workflow，
+     同时仍构建冻结的分支 SHA：
+
+     ```bash
+     gh workflow run build-candidate.yml --ref main \
+       -f candidate_sha="$(git rev-parse <branch>)" \
+       -f release_mode=fast
+     ```
+
+     只有需要验证 workflow 文件本身的改动时，才在 *Use workflow from* 选分支，或用
+     `gh workflow run build-candidate.yml --ref <branch> -f candidate_sha="$(git rev-parse <branch>)"`；
+     这种情况下 `distribution-owner-signing` 永远不会被选中，必须人工批准。
+     构建完成后下载 `status-trio-release-package` Artifact 安装测试。
+
+2. `.github/workflows/publish-candidate.yml`（**Publish Existing Candidate**）
+   - 唯一输入 `candidate_run_id`（可选 `strict_evidence_run_id`）。
+   - 下载原始 Artifact，读取其中 manifest 自动解析 version/build/tag/source_sha，
+     用 `scripts/validate-candidate-provenance.sh` 校验来源、Artifact Digest、
+     验证等级与（可选）strict 证据，再调用 `scripts/publish-release.sh` 发布。
+   - **绝不**调用 `swift build`、`xcodebuild build`、`scripts/build-app.sh`、
+     `scripts/package-release.sh`、`codesign --sign`、`notarytool submit`、
+     `create-dmg` 或 `hdiutil create`；由
+     `scripts/check-candidate-workflow-policy.sh` 静态强制。
+   - 保留受保护的 `distribution` Environment 人工审批，并与 `release.yml` 共用
+     并发组 `status-trio-release-publish`，避免同版本并发发布。
+
+3. `.github/workflows/verify-candidate.yml`（**可选 Strict 补验**）
+   - 输入 `candidate_run_id`，对同一源 SHA 运行完整 Swift/Native 测试，写入
+     不可变的 `strict-evidence.json` 并作为 `status-trio-strict-evidence`
+     Artifact 存储；不重建、不重公证原始包。Publish 阶段可用其把 Fast 候选
+     升级为「已通过 Strict 测试」发布。
+
+### 发布后的 API 确认与公开更新源验证
+
+`scripts/publish-release.sh` 在公开 Release 之后把两类验证分开报告，避免把
+「GitHub 元数据正确」误当成「客户端已经能收到更新」：
+
+1. **API 确认（认证通道）**：用 GitHub contents API 读取刚推送的 appcast，校验
+   item 的版本、构建号、最低系统版本、enclosure URL、长度和 EdDSA 签名。API 会
+   立即反映推送的 commit；这一步失败会直接以 `API verification failed` 结束。
+2. **公开更新源验证（客户端通道）**：下载公开 DMG 并读取
+   `raw.githubusercontent.com` 上的 appcast。CDN 可能晚于推送，因此保留
+   `PUBLIC_VERIFY_ATTEMPTS` × `PUBLIC_VERIFY_DELAY_SECONDS` 的有界重试。
+   - 两边都匹配才输出 `Public verification: PASS`，并视为公开验证通过。
+   - API 已通过、公开源仍未传播时输出 `Public verification: UNCONFIRMED` 并以
+     非零退出；不会再回退到 API 读取来「证明」公开源可用。
+   - 重新运行发布必须复用同一份已验证 Artifact，不能重打包。
+
+`scripts/test-release-pipeline.sh` 用离线夹具锁定三个分支：API 未更新、API 已更新
+但公开源滞后、API 与公开源都匹配。
+
+### release_candidate 与 diagnostic
+
+`publish=false`（本次不发布）与 `publishable=false`（不可发布）是两个维度：
+
+- `release_candidate`：具备 Developer ID 签名、Apple 公证、DMG/ZIP Sparkle 签名、
+  完整 Release Notes，可测试后直接发布。任一必需条件缺失立即失败，绝不静默
+  退回 Ad-hoc。
+- `diagnostic`：仅用于诊断，永不 Promote；不要求 Sparkle 私钥。
+
+manifest 升级为 schema v2（保留 v1 兼容），新增
+`candidate.{id,source_sha,build_run_id,build_workflow,release_mode,publishable,created_at}`
+和 `verification.{level,status,evidence}`。`build_run_id` 等运行时元数据由可信 CI
+注入；manifest 哈希不是唯一信任依据，发布前仍校验原始 Run、Artifact Digest 与来源。
+
+### 验证与性能
+
+- `scripts/test-release-candidate-provenance.sh`：离线校验 fast/strict、SHA/Artifact
+  绑定、过期、自恢复、strict 证据。
+- `scripts/test-release-candidate-publish-gate.sh`：离线校验 `publish-release.sh`
+  对 schema v2 候选的门禁（不可发布 / strict 未通过 / SHA 不一致 / Ad-hoc 拒绝）。
+- `scripts/test-candidate-workflow-policy.sh`：静态断言 Publish 工作流不含任何
+  构建、签名或公证步骤；并断言分支候选无法使用无 reviewer 的
+  `distribution-owner-signing`（去掉 `on_main`、`github.ref` 或 `triggering_actor`
+  任一条都会失败）。
+- `scripts/test-info-plist-version-sync.sh`：离线版本夹具，覆盖待发版本领先、
+  回退、同构建号但营销版本不同、空源和非法构建号，并区分本地默认模式与
+  `--exact` 发布模式。
+- 性能断言：同一 Candidate 从测试到公开发布，**编译次数为 0，公证提交次数为 0**。
+  实际耗时以 GitHub Actions 日志为准，不预设固定分钟数。
+

@@ -12,6 +12,10 @@ struct BluetoothDeviceList: View {
     @Environment(\.statusPanelManagesScrolling) private var statusPanelManagesScrolling
     let devices: [BluetoothDevice]
     let batteryLevels: [String: BluetoothBatteryLevel]
+    /// The map the row order was decided with. Ranking by "has a battery reading"
+    /// against the live map would move a row the moment its level lands; the
+    /// panel passes the map it opened with so rows stay where they are.
+    var orderingBatteryLevels: [String: BluetoothBatteryLevel]?
     var nearbyReadingsByID: [UUID: NearbyBluetoothBatteryDevice] = [:]
     var mobileMetadataByDeviceID: [String: MobileBatterySnapshot] = [:]
     var nearbyRows: [NearbyBLEPanelRow] = []
@@ -64,8 +68,9 @@ struct BluetoothDeviceList: View {
     }
 
     private var displayRows: [BluetoothDisplayRow] {
+        let rankingLevels = orderingBatteryLevels ?? batteryLevels
         let orderingLevels = BluetoothDeviceListPresentation.includingRowBatteryLevels(
-            batteryLevels,
+            rankingLevels,
             nearbyRows: nearbyRows,
             appleRows: appleRows
         )
@@ -164,11 +169,15 @@ struct BluetoothDeviceList: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .foregroundStyle(.secondary)
-                    .padding(.vertical, 5)
+                    // One standard item height, like the device rows above;
+                    // the old vertical padding plus the hover wash read taller
+                    // than a row (#432).
+                    .frame(height: PanelSummaryActionMetrics.hitTarget)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .panelSelectableRowHover(verticalInset: 0)
+                // No wash inset: the 24pt frame already spaces the text, and
+                // the highlight should match a row's height exactly.
+                .buttonStyle(PanelHoverButtonStyle(washInset: 0))
             }
         }
         .coordinateSpace(name: Self.geometryCoordinateSpace)

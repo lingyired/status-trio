@@ -13,6 +13,7 @@ struct OutputDeviceRow: View {
     @Environment(\.statusPanelAnimatesDisclosures) private var animatesDisclosures
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @StateObject private var disclosure = StatusPanelResizeCoordinator()
     @State private var isPresented = true
     @State private var controlsHeight: CGFloat = 0
@@ -22,13 +23,6 @@ struct OutputDeviceRow: View {
     // actual layout height animates; hardware demand follows user intent.
     @State private var controls: AirPodsSystemControlsModel?
 
-    /// Spatial Audio and Conversation Awareness are the groups behind the
-    /// chevron. They only exist on AirPods rows that can render system controls.
-    private var hasExtraGroups: Bool {
-        state.supportsAirPodsSystemControls
-            && (state.airPodsSpatialSupported || state.airPodsConversationSupported)
-    }
-
     /// Extra groups disclose below listening controls when both are present.
     /// Without listening controls they occupy that space directly, so a row can
     /// never consist solely of an empty disclosure arrow.
@@ -36,16 +30,93 @@ struct OutputDeviceRow: View {
         hasListeningMode && spatial && conversation
     }
 
-    var showsExtraToggle: Bool {
-        state.supportsAirPodsSystemControls && Self.disclosesExtraGroups(
-            hasListeningMode: state.listeningMode?.isControllable == true,
-            spatial: state.airPodsSpatialSupported,
-            conversation: state.airPodsConversationSupported
+    /// Whether this row holds the one-line listening layout with the extra
+    /// groups behind the chevron. Only a real control or an in-flight fast
+    /// discovery keeps that layout: `expectsAirPodsListeningControl` is a
+    /// hardware-capability expectation, and once discovery has settled without
+    /// a control the row must fall back to the inline groups (or the
+    /// unavailable line) instead of reserving an empty capsule row forever
+    /// (#434).
+    static func disclosesExtraGroups(for row: PanelAudioDeviceRow) -> Bool {
+        guard row.supportsAirPodsSystemControls else { return false }
+        return disclosesExtraGroups(
+            hasListeningMode: row.listeningMode?.isControllable == true
+                || row.listeningModeIsBeingDiscovered,
+            spatial: row.airPodsSpatialSupported,
+            conversation: row.airPodsConversationSupported
         )
     }
 
+    var showsExtraToggle: Bool {
+        Self.disclosesExtraGroups(for: state)
+    }
+
+    /// The listening-related pieces this collapsed row actually draws.
+    ///
+    /// `VolumeDeviceRowMetrics` estimates the reopen skeleton's height from the
+    /// same value, so the view and the snapshot cannot drift into two
+    /// similar-but-different if/else trees. It describes what is drawn today,
+    /// never what the hardware might support later.
+    struct ListeningLayout: Hashable {
+        /// A listening capsule line: a real control, the fast-discovery
+        /// skeleton, or a vendor placeholder.
+        var showsCapsuleLine = false
+        /// Spatial / Conversation groups drawn inline because no disclosure
+        /// holds them.
+        var showsInlineExtraGroups = false
+        /// The "listening mode unavailable" caption.
+        var showsUnavailableCaption = false
+
+        static func resolve(for row: PanelAudioDeviceRow) -> ListeningLayout {
+            var layout = ListeningLayout()
+            let foldsGroups = OutputDeviceRow.disclosesExtraGroups(for: row)
+            let hasGroups = row.supportsAirPodsSystemControls
+                && (row.airPodsSpatialSupported || row.airPodsConversationSupported)
+            layout.showsCapsuleLine = row.listeningMode?.isControllable == true
+                || row.expectsBluetoothListeningControl
+                || (row.listeningModeIsBeingDiscovered && foldsGroups)
+            layout.showsInlineExtraGroups = hasGroups && !foldsGroups
+            layout.showsUnavailableCaption = row.listeningModeUnavailableText != nil
+                && !foldsGroups && !layout.showsInlineExtraGroups
+            return layout
+        }
+    }
+
+    private var listeningLayout: ListeningLayout {
+        ListeningLayout.resolve(for: state)
+    }
+
     var showsInlineExtraGroup: Bool {
-        hasExtraGroups && !showsExtraToggle
+        listeningLayout.showsInlineExtraGroups
+    }
+
+    /// The height report a row sends for the collapsed list snapshot.
+    ///
+    /// An expanded disclosure, or one still animating back to zero, reports
+    /// nothing: the snapshot describes the collapsed list, and a mid-collapse
+    /// residual height must not be cached as if it were the settled layout.
+    static func collapsedHeightReport(
+        for row: PanelAudioDeviceRow,
+        height: CGFloat,
+        width: CGFloat,
+        language: String,
+        boldText: Bool,
+        isExpanded: Bool,
+        disclosurePresentedHeight: CGFloat
+    ) -> [PanelAudioDeviceID: OutputDeviceRowHeightReport] {
+        guard !isExpanded, disclosurePresentedHeight == 0,
+              height.isFinite, height > 0, width > 0 else {
+            return [:]
+        }
+        return [row.key: OutputDeviceRowHeightReport(
+            height: height,
+            signature: OutputDeviceRowLayoutSignature.resolve(
+                for: row,
+                width: width,
+                language: language,
+                boldText: boldText
+            )
+        )]
     }
 
     /// AirPods controls align with the device icon's left edge (no text-column
@@ -81,8 +152,26 @@ struct OutputDeviceRow: View {
                 )
                 .padding(.leading, contentLeading)
                 .padding(.top, 2)
+            } else if state.expectsBluetoothListeningControl {
+                bluetoothListeningModePlaceholder
             }
         }
+        // Report the collapsed row height so the reopen skeleton can reserve
+        // exactly what was drawn, tagged with the layout it was measured for.
+        .background(GeometryReader { geometry in
+            Color.clear.preference(
+                key: OutputDeviceRowHeightKey.self,
+                value: Self.collapsedHeightReport(
+                    for: state,
+                    height: geometry.size.height,
+                    width: geometry.size.width,
+                    language: localization.resolvedLanguage.rawValue,
+                    boldText: panelBoldText,
+                    isExpanded: expanded,
+                    disclosurePresentedHeight: disclosure.presentedHeight
+                )
+            )
+        })
         .onPreferenceChange(AirPodsControlsHeightKey.self) { height in
             controlsHeight = height
             updateDisclosureTarget()
@@ -177,16 +266,26 @@ struct OutputDeviceRow: View {
             }
             .padding(.leading, contentLeading)
             .padding(.top, 2)
+        } else if state.listeningModeIsBeingDiscovered,
+            showsExtraToggle {
+            listeningModePlaceholder
         }
 
-        if showsAdaptiveBar, let controls {
+        // The Adaptive bar belongs to the expanded disclosure: collapsed rows
+        // must stay one line, so a model kept alive from an earlier expansion
+        // must not leave the bar visible on its own (#354 follow-up).
+        if expanded, showsAdaptiveBar, let controls {
             AirPodsAdaptiveBar(model: controls)
                 .padding(.leading, contentLeading)
                 .padding(.top, 2)
         }
 
         if showsExtraToggle, let controls {
-            AirPodsSpatialConversationView(model: controls)
+            AirPodsSpatialConversationView(
+                model: controls,
+                spatialSupported: state.airPodsSpatialSupported,
+                conversationSupported: state.airPodsConversationSupported
+            )
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, contentLeading)
                 .padding(.top, 4)
@@ -200,7 +299,11 @@ struct OutputDeviceRow: View {
                 .allowsHitTesting(expanded)
                 .accessibilityHidden(!expanded)
         } else if showsInlineExtraGroup, let controls {
-            AirPodsSpatialConversationView(model: controls)
+            AirPodsSpatialConversationView(
+                model: controls,
+                spatialSupported: state.airPodsSpatialSupported,
+                conversationSupported: state.airPodsConversationSupported
+            )
                 .fixedSize(horizontal: false, vertical: true)
                 // Inline controls take the listening row's place when absent.
                 .padding(.leading, contentLeading)
@@ -208,7 +311,7 @@ struct OutputDeviceRow: View {
                 .padding(.bottom, 6)
         }
 
-        if let message = state.listeningModeUnavailableText, !showsExtraToggle {
+        if listeningLayout.showsUnavailableCaption, let message = state.listeningModeUnavailableText {
             Text(message)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -218,6 +321,44 @@ struct OutputDeviceRow: View {
         }
     }
 
+    /// Skeleton for the listening-mode capsule row while discovery is in
+    /// flight. It mirrors the real row's height — the same top inset, capsule
+    /// height, and chevron — so when the control arrives the row keeps its
+    /// size instead of growing and moving the whole panel (#354).
+    private var listeningModePlaceholder: some View {
+        HStack(alignment: .center, spacing: 6) {
+            ForEach(0..<3, id: \.self) { _ in
+                Capsule(style: .continuous)
+                    .fill(Color.primary.opacity(0.08))
+                    .frame(width: 46, height: AirPodsControlMetrics.capsuleHeight)
+            }
+            Spacer(minLength: 6)
+            expandButton
+        }
+        .padding(.leading, contentLeading)
+        .padding(.top, 2)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    /// Skeleton for a vendor listening row (HUAWEI / Redmi / OPPO) while its
+    /// asynchronous read is in flight. These rows have no extra groups, so
+    /// there is no chevron; the capsule height matches the real control so the
+    /// row does not grow when the read settles.
+    private var bluetoothListeningModePlaceholder: some View {
+        HStack(alignment: .center, spacing: 6) {
+            ForEach(0..<3, id: \.self) { _ in
+                Capsule(style: .continuous)
+                    .fill(Color.primary.opacity(0.08))
+                    .frame(width: 46, height: AirPodsControlMetrics.capsuleHeight)
+            }
+        }
+        .padding(.leading, contentLeading)
+        .padding(.top, 2)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
     private var expandButton: some View {
         Button(action: { toggle() }) {
             Image(systemName: expanded ? "chevron.up" : "chevron.down")
@@ -225,7 +366,7 @@ struct OutputDeviceRow: View {
                 .frame(width: 24, height: 28)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .accessibilityLabel(localization.string(.airPodsControls))
         .accessibilityValue(expanded ? localization.string(.commonExpanded) : localization.string(.commonCollapsed))
     }
@@ -292,7 +433,7 @@ struct OutputDeviceRow: View {
                 .frame(width: 24, height: 24)
 
                 Text(state.name)
-                    .font(.body.weight(state.selected ? .semibold : .regular))
+                    .font(.body.weight(state.selected && panelBoldText ? .semibold : .regular))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -303,12 +444,16 @@ struct OutputDeviceRow: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.vertical, 3)
+            // Same vertical insets as the Bluetooth device row (top 0 /
+            // bottom 5), so the first row sits 8pt under the controls and rows
+            // keep the Bluetooth list's rhythm.
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
+        // Outside the button: the inset is list rhythm, and inside the label it
+        // pushed the hover wash below the content's centre (#432).
+        .padding(.bottom, 5)
         .disabled(!state.enabled)
-        .panelSelectableRowHover(isEnabled: state.enabled, verticalInset: 1)
         .help(state.helpText)
         .accessibilityLabel(state.accessibilityLabel)
         .accessibilityValue(state.selected ? localization.string(.volumeOutputCurrent) : "")
@@ -322,5 +467,67 @@ private struct AirPodsControlsHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())
+    }
+}
+
+/// The properties of a rendered output row that can change its collapsed
+/// height. Kept narrow on purpose: volume text, selection or a battery level
+/// change must not invalidate a cached measurement, while a listening layout,
+/// a longer caption, another language or a width change must.
+struct OutputDeviceRowLayoutSignature: Hashable, Sendable {
+    let rowKey: PanelAudioDeviceID
+    let listening: OutputDeviceRow.ListeningLayout
+    let spatialSupported: Bool
+    let conversationSupported: Bool
+    /// The caption text, but only while the caption is actually drawn.
+    let unavailableText: String?
+    let width: CGFloat
+    let language: String
+    let boldText: Bool
+
+    static func resolve(
+        for row: PanelAudioDeviceRow,
+        width: CGFloat,
+        language: String,
+        boldText: Bool
+    ) -> OutputDeviceRowLayoutSignature {
+        let listening = OutputDeviceRow.ListeningLayout.resolve(for: row)
+        return OutputDeviceRowLayoutSignature(
+            rowKey: row.key,
+            listening: listening,
+            spatialSupported: row.airPodsSpatialSupported,
+            conversationSupported: row.airPodsConversationSupported,
+            unavailableText: listening.showsUnavailableCaption
+                ? row.listeningModeUnavailableText
+                : nil,
+            width: ceil(width),
+            language: language,
+            boldText: boldText
+        )
+    }
+}
+
+/// One measured row height together with the layout it was measured for.
+struct OutputDeviceRowHeightReport: Equatable {
+    let height: CGFloat
+    let signature: OutputDeviceRowLayoutSignature
+}
+
+/// The collapsed height each rendered output row occupies, keyed by the row's
+/// stable identity, with the layout signature it belongs to.
+///
+/// The panel uses it to persist an accurate reopen skeleton instead of
+/// estimating the AirPods fallback rows (inline groups, unavailable caption)
+/// from their mapper flags alone, and the signature lets it reject a late
+/// report from a layout that is no longer on screen.
+struct OutputDeviceRowHeightKey: PreferenceKey {
+    static let defaultValue: [PanelAudioDeviceID: OutputDeviceRowHeightReport] = [:]
+    static func reduce(
+        value: inout [PanelAudioDeviceID: OutputDeviceRowHeightReport],
+        nextValue: () -> [PanelAudioDeviceID: OutputDeviceRowHeightReport]
+    ) {
+        value.merge(nextValue()) { current, next in
+            current.height >= next.height ? current : next
+        }
     }
 }

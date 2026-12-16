@@ -5,6 +5,51 @@ import XCTest
 
 @MainActor
 final class StatusIconRendererTests: XCTestCase {
+    /// The menu bar image grows by `menuBarArtworkBottomPad` below the artwork,
+    /// so AppKit's centring in the button lifts the artwork `lift` pt and keeps
+    /// its top headroom, and the pad is transparent (nothing drawn at the top).
+    func testMenuBarImagePadsBelowTheArtwork() throws {
+        let scene = IconSceneState(outerRing: OuterRingState(
+            segments: [RingSegmentState(progress: 0.62, color: .primary)],
+            gap: .value,
+            accessory: .text(IconTextState(text: "62", color: .primary, scale: 1.8)),
+            strokeScale: 1.25,
+            shape: .square
+        ))
+        let raise = StatusIconRenderer.menuBarArtworkBottomPad
+        guard raise > 0 else {
+            throw XCTSkip("menu bar raise is disabled")
+        }
+        let image = try XCTUnwrap(StatusIconRenderer.menuBarImage(scene: scene, size: 24, scale: 2))
+        XCTAssertEqual(image.size.height, 24 + raise, accuracy: 0.001)
+        XCTAssertEqual(image.size.width, 24, accuracy: 0.001)
+
+        var rect = CGRect(origin: .zero, size: image.size)
+        let cg = try XCTUnwrap(image.cgImage(forProposedRect: &rect, context: nil, hints: nil))
+        let w = cg.width, h = cg.height
+        let ptr = try XCTUnwrap(cg.dataProvider?.data)
+        let bytes = CFDataGetBytePtr(ptr)!
+        var minY = h, maxY = -1
+        for y in 0..<h {
+            var rowHasInk = false
+            for x in 0..<w where bytes[y*w*4 + x*4 + 3] > 20 {
+                rowHasInk = true
+                break
+            }
+            if rowHasInk {
+                if y < minY { minY = y }
+                if y > maxY { maxY = y }
+            }
+        }
+        XCTAssertGreaterThan(maxY, 0)
+        let scaleFactor = image.size.width / CGFloat(w)
+        // Padding is added BELOW the artwork: the ink keeps its original top
+        // at the image top, and the extra space only extends the image's height.
+        XCTAssertEqual(CGFloat(minY) * scaleFactor, 0, accuracy: 0.02, "the artwork top is unchanged")
+        XCTAssertLessThanOrEqual(CGFloat(maxY) * scaleFactor, 24 + 0.001, "the artwork bottom did not move")
+        XCTAssertEqual(CGFloat(maxY) * scaleFactor, 23.5, accuracy: 0.02)
+    }
+
     func testRendererProducesExpectedPixelSize() throws {
         let image = try XCTUnwrap(renderMenuBarFixture(
             snapshot: .placeholder,
@@ -1963,5 +2008,51 @@ final class StatusIconRendererTests: XCTestCase {
         NSGraphicsContext.restoreGraphicsState()
 
         return try PixelBuffer(image: try XCTUnwrap(bitmap.cgImage))
+    }
+
+    /// A full temperature unit keeps its whole group clear of the arc ends, so
+    /// it needs a wider top gap than the compact degree-only form.
+    func testFullTemperatureUnitWidensRingTopGap() {
+        let compact = StatusIconRenderer.ringTopGapWidth(
+            gap: .value,
+            accessory: .text(IconTextState(text: "55°", color: .primary, scale: 1.4))
+        )
+        let full = StatusIconRenderer.ringTopGapWidth(
+            gap: .value,
+            accessory: .text(IconTextState(text: "55°C", color: .primary, scale: 1.4))
+        )
+        XCTAssertGreaterThan(full, compact)
+        XCTAssertLessThan(full, 100)
+    }
+
+    /// A three-digit battery percentage opens the ring's top gap more than a
+    /// two-digit one, while the bolt and closed gaps keep their fixed widths.
+    func testThreeDigitPercentageWidensRingTopGap() {
+        let twoDigit = StatusIconRenderer.ringTopGapWidth(
+            gap: .value,
+            accessory: .text(IconTextState(text: "99", color: .primary, scale: 1.8))
+        )
+        let threeDigit = StatusIconRenderer.ringTopGapWidth(
+            gap: .value,
+            accessory: .text(IconTextState(text: "100", color: .primary, scale: 1.8))
+        )
+        XCTAssertEqual(twoDigit, StatusIconGeometry.batteryValueTopGapWidth, accuracy: 1e-9)
+        XCTAssertGreaterThan(threeDigit, twoDigit)
+
+        XCTAssertEqual(
+            StatusIconRenderer.ringTopGapWidth(
+                gap: .indicator,
+                accessory: .symbol(
+                    IconSymbolState(source: .primitive(.bolt), color: .primary, scale: 1.8)
+                )
+            ),
+            StatusIconGeometry.batteryChargingBoltTopGapWidth,
+            accuracy: 1e-9
+        )
+        XCTAssertEqual(
+            StatusIconRenderer.ringTopGapWidth(gap: .closed, accessory: nil),
+            StatusIconGeometry.batteryValueTopGapWidth,
+            accuracy: 1e-9
+        )
     }
 }

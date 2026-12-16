@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/status-trio-dock-state-strip-symmetric.png" width="1000" alt="어두운 배경과 밝은 배경이 대칭으로 배치된 여덟 가지 Status Trio Dock 아이콘 상태. Wi-Fi, Bluetooth 오디오, 배터리, 점, 호 상태를 포함합니다">
+  <img src="screenshots/status-trio-dock-state-strip-symmetric-two-row.png" width="1000" alt="어두운 배경과 밝은 배경이 대칭으로 배치된 열여섯 가지 Status Trio Dock 아이콘 상태. Wi-Fi, Bluetooth 오디오, 배터리, 점, 호 상태를 포함합니다">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/menu-bar-wifi.jpg" width="1000" alt="Wi-Fi에 연결된 상태에서 Wi-Fi 기호를 표시하는 Status Trio 메뉴 막대 아이콘과 열려 있는 상태 팝오버">
+  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="여러 메뉴 막대 인스턴스와 링 아이콘이 나란히 있는 Status Trio. 상태 패널에는 CPU 세부 정보, 하드웨어 링, 배터리, Bluetooth 기기, 오디오 출력이 펼쳐져 있다">
 </p>
 
 Status Trio는 Wi-Fi, 배터리, 볼륨을 하나의 간결하고 설정 가능한 아이콘으로 결합해 메뉴 막대, Dock 또는 두 곳 모두에 표시하는 네이티브 macOS 상태 앱입니다. 팝오버는 아이콘보다 더 깊이 들어갑니다. 주변 네트워크와 링크 세부 정보를 보여 주는 Wi-Fi 패널, 페어링된 기기를 보여 주는 Bluetooth 패널, 배터리 세부 정보 페이지, 그리고 재생 중인 오디오 기기를 제공합니다. iPhone Duo가 Wi-Fi, 배터리, 셀룰러 데이터를 하나의 상태 막대 아이콘으로 결합한 데서 영감을 받았으며, Mac에서는 셀룰러 데이터 대신 볼륨을 사용하도록 각색했습니다.

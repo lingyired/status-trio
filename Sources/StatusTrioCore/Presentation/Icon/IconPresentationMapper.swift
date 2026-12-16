@@ -1,6 +1,15 @@
 import Foundation
 
 enum IconPresentationMapper {
+    static func resolve(
+        inputs: IconResolutionInputs,
+        configuration: IconConfigurationV1,
+        bindings: IconSlotBindingsV1? = nil
+    ) -> IconResolutionOutput {
+        IconCompositionResolver.resolve(
+            inputs: inputs, configuration: configuration, bindings: bindings)
+    }
+
     static func scene(
         inputs: IconPresentationInputs,
         configuration: IconPresentationConfiguration,
@@ -24,14 +33,15 @@ enum IconPresentationMapper {
                 isHighPowerMode: inputs.isHighPowerMode,
                 options: configuration.battery,
                 closesRing: closesRing,
-                chargingStatusCenter: chargingStatusCenter
+                chargingStatusCenter: chargingStatusCenter,
+                shape: configuration.iconShape
             ),
             center: centerState(inputs: inputs, configuration: configuration, now: now),
-            footer: footerState(inputs.snapshot.volume, options: configuration.volume,
-                                bluetoothOptions: configuration.bluetooth),
+            footer: footerState(inputs: inputs, configuration: configuration),
             statusColors: configuration.battery.usesStatusColors
                 ? configuration.battery.batteryStatusColors : .standard,
-            bluetoothIconColor: configuration.bluetooth.iconColor
+            bluetoothIconColor: configuration.bluetooth.iconColor,
+            bottomIndicatorSource: inputs.bottomIndicatorSource
         )
     }
 
@@ -40,7 +50,8 @@ enum IconPresentationMapper {
         isHighPowerMode: Bool,
         options: BatteryIconOptions,
         closesRing: Bool,
-        chargingStatusCenter: Bool
+        chargingStatusCenter: Bool,
+        shape: IconRingShape
     ) -> OuterRingState? {
         // A Mac with no battery has no real level, so its ring is a full
         // decorative circle that never shows the placeholder 100%. Its colour
@@ -49,25 +60,11 @@ enum IconPresentationMapper {
         // their precedence. The top gap may carry the chosen decorative bolt or
         // plug marker (see `batteryGapContent`).
         let isPresent = battery.isPresent
-        // nil means automatic: a battery-less Mac defaults to black/white, a Mac
-        // with a battery defaults to the connected colour.
-        let monochromeCharging = options.monochromeCharging ?? !isPresent
-        let role: BatteryColorRole = options.usesStatusColors
-            ? StatusMappings.batteryColorRole(
-                battery,
-                criticalThreshold: options.criticalThreshold,
-                isHighPowerMode: isHighPowerMode,
-                treatAsConnected: !isPresent,
-                monochromeCharging: monochromeCharging
-            )
-            : .foreground
-        let color: IconColorRole = switch role {
-        case .foreground: .primary
-        case .critical: .critical
-        case .lowPower: .lowPower
-        case .highPower: .highPower
-        case .charging: .powered
-        }
+        let (role, color) = batteryColorRole(
+            battery,
+            isHighPowerMode: isHighPowerMode,
+            options: options
+        )
 
         // A Mac with no battery always reads as a full, complete ring; a real
         // battery follows `fullThreshold`. Either way the placeholder 100% never
@@ -104,28 +101,9 @@ enum IconPresentationMapper {
         // top gap closes and its own accessory (percentage/bolt/plug) is not
         // drawn — otherwise the same value would appear twice.
         let gap: RingGapStyle = closesRing ? .closed : gapStyle
-        let accessory: RingAccessoryState?
-        if closesRing {
-            accessory = nil
-        } else {
-            accessory = switch gapContent {
-            case .empty: nil
-            case .percentage:
-                .text(IconTextState(text: "\(battery.percentage)", color: .primary, scale: options.textScale))
-            case .bolt:
-                .symbol(IconSymbolState(
-                    source: .primitive(.bolt),
-                    color: .primary,
-                    scale: options.textScale
-                ))
-            case .plug:
-                .symbol(IconSymbolState(
-                    source: .primitive(.plug),
-                    color: .primary,
-                    scale: options.textScale
-                ))
-            }
-        }
+        let accessory: RingAccessoryState? = closesRing
+            ? nil
+            : gapContent.ringAccessory(battery: battery, scale: options.textScale)
         let effect: RingEffectState? = options.showsChargingEffect
                 && battery.isPresent
                 && battery.isCharging
@@ -152,7 +130,8 @@ enum IconPresentationMapper {
             strokeScale: options.ringStrokeScale,
             // `.split` only has meaning while a top gap consumes progress, so a
             // closed ring keeps the historical 0–100% arc.
-            gapProgressMode: closesRing || !options.splitGapProgress ? .absorbed : .split
+            gapProgressMode: closesRing || !options.splitGapProgress ? .absorbed : .split,
+            shape: shape
         )
     }
 
@@ -169,6 +148,21 @@ enum IconPresentationMapper {
         if connectionOptions.prioritizesNetworkErrors,
            StatusMappings.isNetworkOffline(wifi: snapshot.wifi, connection: snapshot.connection) {
             return networkState(snapshot: snapshot, options: connectionOptions)
+        }
+
+        // A custom glyph owns the centre until the user picks another source.
+        // The icon spec is runtime-only, so a menu-bar icon change does not
+        // rewrite the V1 slot binding; an empty spec draws the plus
+        // placeholder below.
+        if connectionOptions.centerSource == .customIcon {
+            if let icon = connectionOptions.centerCustomIcon,
+               let center = customCenterState(icon, scale: connectionOptions.wifiScale) {
+                return center
+            }
+            // Custom is selected but no drawable glyph is stored yet: draw a
+            // plus in the centre so the slot, its tile preview and the live
+            // menu bar all show the same "pick an icon" placeholder.
+            return customCenterPlaceholder(scale: connectionOptions.wifiScale)
         }
 
         // The user asked the centre slot to carry whole-machine watts. Its text
@@ -195,8 +189,20 @@ enum IconPresentationMapper {
             return .text(IconTextState(text: "--", color: .primary, scale: textScale))
         }
 
-        if connectionOptions.centerSource == .chargingStatus {
-            // The charging status replaces the middle glyph (#253): the level
+        // The numeric hardware centre is normally drawn by the hardware-monitor
+        // plugin, which owns the metric samples. This legacy projection has no
+        // hardware snapshot, so it keeps the slot's shape with the same "no
+        // reading" placeholder the plugin draws and never substitutes the network
+        // glyph for a reading it cannot produce.
+        if connectionOptions.centerSource == .hardwareMetric {
+            return .text(IconTextState(
+                text: "--",
+                color: .primary,
+                scale: connectionOptions.wifiScale
+            ))
+        }
+
+        if connectionOptions.centerSource == .chargingStatus {            // The charging status replaces the middle glyph (#253): the level
             // percentage while on battery, the bolt while charging, and the plug
             // whenever the machine is on power (including charged / held). A Mac
             // with no battery has no status to show, so it falls through to the
@@ -272,6 +278,49 @@ enum IconPresentationMapper {
         return networkState(snapshot: snapshot, options: connectionOptions)
     }
 
+    /// Draws a user-picked menu-bar glyph in the centre. Symbols keep the
+    /// shared centre-symbol size; characters and emoji use the value-text size
+    /// (the same baseline as percentages) and keep the chosen face so the
+    /// picker's font controls are honoured.
+    private static func customCenterState(_ icon: MenuBarIconSpec, scale: Double) -> CenterState? {
+        switch icon.source {
+        case let .sfSymbol(name):
+            return .symbol(IconSymbolState(
+                source: .symbol(
+                    name: name,
+                    variableValue: nil,
+                    fallback: "questionmark.square.dashed"
+                ),
+                color: .primary,
+                scale: scale
+            ))
+        case let .character(value):
+            // The menu-bar picker always writes a bold flag; defaulting it keeps
+            // an imported spec on the same regular face the menu bar draws.
+            return .text(IconTextState(
+                text: String(value.prefix(1)),
+                color: .primary,
+                scale: scale,
+                fontFamily: icon.fontFamily,
+                isBold: icon.isBold ?? false
+            ))
+        case let .emoji(value):
+            return .text(IconTextState(text: value, color: .primary, scale: scale))
+        case .asset:
+            // Assets resolve through the menu bar's image catalog, which the
+            // centre renderer cannot load; fall back to the network glyph.
+            return nil
+        }
+    }
+
+    private static func customCenterPlaceholder(scale: Double) -> CenterState {
+        .symbol(IconSymbolState(
+            source: .symbol(name: "plus", variableValue: nil, fallback: "plus"),
+            color: .primary,
+            scale: scale
+        ))
+    }
+
     private static func networkState(snapshot: StatusSnapshot, options connectionOptions: ConnectionIconOptions) -> CenterState {
         if snapshot.connection == .ethernet {
             if connectionOptions.showsWiFiIconForEthernet {
@@ -291,7 +340,7 @@ enum IconPresentationMapper {
     /// the slot the Wi-Fi glyph sits in, so it follows the same control from
     /// the same base — the Wi-Fi symbol's point size and the image's 42-unit
     /// box are calibrated to each other, so both grow together.
-    private static func inputSourceCenterState(
+    static func inputSourceCenterState(
         _ source: InputSourceDescriptor,
         scale: Double
     ) -> CenterState {
@@ -367,24 +416,170 @@ enum IconPresentationMapper {
         ))
     }
 
+    /// Builds the bottom indicator for the selected data source.
+    ///
+    /// The appearance (four dots or arc) is shared by every source; only the
+    /// quantity and its progress differ. `hidden` returns no footer at all.
     private static func footerState(
+        inputs: IconPresentationInputs,
+        configuration: IconPresentationConfiguration
+    ) -> FooterState? {
+        let options = configuration.volume
+        switch inputs.bottomIndicatorSource {
+        case .hidden:
+            return nil
+        case .volume:
+            return volumeFooter(
+                inputs.snapshot.volume,
+                options: options,
+                bluetoothOptions: configuration.bluetooth
+            )
+        case .wifi:
+            guard let bars = wifiFooterBars(inputs.snapshot.wifi) else { return nil }
+            return progressFooter(
+                dotSteps: wifiDotSteps(bars: bars),
+                arcProgress: Double(bars) / 3.0,
+                color: .primary,
+                options: options
+            )
+        case .battery:
+            let battery = inputs.snapshot.battery
+            guard battery.isPresent else { return nil }
+            let progress = Double(battery.percentage) / 100.0
+            // The bottom battery reuses the top ring's status colour and the
+            // same settings field (`usesStatusColors` / `batteryStatusColors`),
+            // so both surfaces always agree on the battery's colour.
+            let (_, color) = batteryColorRole(
+                battery,
+                isHighPowerMode: inputs.isHighPowerMode,
+                options: configuration.battery
+            )
+            return progressFooter(
+                dotSteps: StatusMappings.volumeSteps(scalar: progress, isMuted: false) ?? 0,
+                arcProgress: progress,
+                color: color,
+                options: options
+            )
+        case .metric:
+            // The live path renders this through the hardware-monitor footer
+            // plugin; this branch keeps the legacy mapper (previews, guide art)
+            // consistent when it is handed real hardware samples.
+            return HardwareRingMapper.footerState(
+                metric: inputs.bottomIndicatorMetric,
+                snapshot: inputs.sources.hardwareMetrics,
+                configuration: .default,
+                levels: inputs.sources.hardwareRingLevels,
+                metricColors: inputs.sources.hardwareMetricColors,
+                speedCapsMbps: inputs.sources.hardwareSpeedCapsMbps,
+                now: .now,
+                style: options.displayStyle,
+                strokeScale: options.ringStrokeScale
+            )
+        }
+    }
+
+    /// Resolves the top ring's battery status role and its icon colour. The
+    /// bottom battery footer calls this too, so both always draw the same status
+    /// colour from the same settings.
+    static func batteryColorRole(
+        _ battery: BatteryStatus,
+        isHighPowerMode: Bool,
+        options: BatteryIconOptions
+    ) -> (role: BatteryColorRole, color: IconColorRole) {
+        // nil means automatic: a battery-less Mac defaults to black/white, a Mac
+        // with a battery defaults to the connected colour.
+        let monochromeCharging = options.monochromeCharging ?? !battery.isPresent
+        let role: BatteryColorRole = options.usesStatusColors
+            ? StatusMappings.batteryColorRole(
+                battery,
+                criticalThreshold: options.criticalThreshold,
+                isHighPowerMode: isHighPowerMode,
+                treatAsConnected: !battery.isPresent,
+                monochromeCharging: monochromeCharging
+            )
+            : .foreground
+        let color: IconColorRole = switch role {
+        case .discharging: .discharging
+        case .foreground: .primary
+        case .critical: .critical
+        case .lowPower: .lowPower
+        case .highPower: .highPower
+        case .charging: .powered
+        case .connected: .connected
+        }
+        return (role, color)
+    }
+
+    private static func volumeFooter(
         _ volume: VolumeStatus,
         options: VolumeIconOptions,
         bluetoothOptions: BluetoothAudioIconOptions
     ) -> FooterState {
         let finiteScalar = volume.scalar.flatMap { $0.isFinite ? $0 : nil }
-        let mayUseBluetoothColor = bluetoothOptions.usesVolumeColor && volume.currentDevice?.isBluetoothAudio == true
+        // The custom Bluetooth audio colour applies only while a Bluetooth output
+        // is current. `nil` role keeps the normal primary colour.
+        let bluetoothColor: IconColorRole? = volume.currentDevice?.isBluetoothAudio == true
+            ? (bluetoothOptions.volumeColorRole
+                ?? (bluetoothOptions.usesVolumeColor ? .bluetooth : nil))
+            : nil
 
         switch options.displayStyle {
         case .dots:
             let steps = StatusMappings.volumeSteps(scalar: finiteScalar, isMuted: volume.isMuted) ?? 0
-            let color: IconColorRole = mayUseBluetoothColor && steps > 0 ? .bluetooth : .primary
+            let color: IconColorRole = (bluetoothColor != nil && steps > 0)
+                ? bluetoothColor! : .primary
             return .dots(DotsState(count: 4, activeCount: steps, color: color,
                                    strokeScale: options.ringStrokeScale))
         case .arc:
             let effectiveProgress = volume.isMuted ? 0 : (finiteScalar ?? 0)
-            let color: IconColorRole = mayUseBluetoothColor && effectiveProgress > 0 ? .bluetooth : .primary
+            let color: IconColorRole = (bluetoothColor != nil && effectiveProgress > 0)
+                ? bluetoothColor! : .primary
             return .arc(ArcState(progress: effectiveProgress, color: color,
+                                 strokeScale: options.ringStrokeScale))
+        }
+    }
+
+    /// Wi-Fi bar count (0...3) for the bottom indicator, reusing the icon's
+    /// existing signal-level mapping.
+    ///
+    /// Returns `nil` when there is no usable reading — off, not associated,
+    /// unavailable, or an associated interface whose RSSI is missing or
+    /// invalid. `nil` hides the footer instead of drawing a misleading empty
+    /// ("no signal") bar; a valid but very weak reading still returns 0 and is
+    /// drawn as no active dots.
+    private static func wifiFooterBars(_ wifi: WiFiStatus) -> Int? {
+        switch wifi.state {
+        case .connected, .noInternet, .hotspot, .temporary, .shared:
+            guard let rssi = wifi.rssi, rssi < 0 else { return nil }
+            return StatusMappings.wifiBars(rssi: rssi)
+        case .notAssociated, .off, .unavailable:
+            return nil
+        }
+    }
+
+    /// Maps the icon's 3-bar Wi-Fi scale onto the four-dot footer so a full
+    /// (3-bar) reading fills all four dots instead of leaving one permanently
+    /// empty. The arc keeps the natural 0–3 progress; only the discrete dots
+    /// need the 3→4 spread.
+    private static func wifiDotSteps(bars: Int) -> Int {
+        let clamped = min(3, max(0, bars))
+        return Int((Double(clamped) / 3.0 * 4.0).rounded())
+    }
+
+    /// Shared dot/arc construction for the Wi-Fi and battery sources, which
+    /// have no per-device colour of their own.
+    private static func progressFooter(
+        dotSteps: Int,
+        arcProgress: Double,
+        color: IconColorRole,
+        options: VolumeIconOptions
+    ) -> FooterState {
+        switch options.displayStyle {
+        case .dots:
+            return .dots(DotsState(count: 4, activeCount: dotSteps, color: color,
+                                   strokeScale: options.ringStrokeScale))
+        case .arc:
+            return .arc(ArcState(progress: arcProgress, color: color,
                                  strokeScale: options.ringStrokeScale))
         }
     }

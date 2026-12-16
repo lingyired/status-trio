@@ -98,6 +98,11 @@ switch. Do not install tools, grant permissions, change system settings,
 modify the app, or invent replacement tests just to bypass the gap.
 Installation of this skill is not authorization for those changes.
 
+Project-known exclusion: enabling Bluetooth through either the Bluetooth page's
+"Show in status panel" control or the status panel's Bluetooth visibility
+control explicitly activates the app. Leave those tests `NOT RUN` in background
+mode.
+
 ## 5. Release owned resources and report interference
 
 Follow project cleanup at the actual ownership boundary. Release only

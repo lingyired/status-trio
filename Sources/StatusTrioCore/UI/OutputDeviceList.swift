@@ -13,6 +13,11 @@ struct OutputDeviceList: View {
     /// An equal-height placeholder to draw while the real rows are still being
     /// re-read after the panel reopens. Only used when there are no rows yet.
     var skeleton: PanelListLayoutSnapshot? = nil
+    /// Reports the collapsed height of every rendered row, keyed by identity
+    /// and tagged with the layout it was measured for, so the panel can persist
+    /// an accurate reopen skeleton and reject stale reports. Defaults to a
+    /// no-op for previews and tests that do not snapshot layout.
+    var onRowHeightsChange: ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
 
     @State private var isExpanded = false
 
@@ -57,6 +62,9 @@ struct OutputDeviceList: View {
                         collapseLabel: collapseLabel
                     )
                 }
+            }
+            .onPreferenceChange(OutputDeviceRowHeightKey.self) { heights in
+                onRowHeightsChange(heights)
             }
         }
     }

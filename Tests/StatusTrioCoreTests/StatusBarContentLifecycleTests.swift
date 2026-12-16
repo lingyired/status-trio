@@ -156,6 +156,19 @@ final class StatusBarContentLifecycleTests: VisibleUITestCase {
         XCTAssertNotNil(harness.controller.popoverForTesting.contentViewController)
     }
 
+    func testPrewarmInstallsContentWithoutShowingAndTheFirstOpenReusesIt() throws {
+        let harness = try ContentLifecycleHarness()
+        defer { harness.cleanUp() }
+
+        XCTAssertNil(harness.controller.popoverForTesting.contentViewController)
+        harness.controller.prewarmFirstOpenContent()
+        let prewarmed = try XCTUnwrap(harness.controller.popoverForTesting.contentViewController)
+        XCTAssertFalse(harness.controller.popoverForTesting.isShown)
+
+        harness.open()
+        XCTAssertTrue(harness.controller.popoverForTesting.contentViewController === prewarmed)
+    }
+
     func testTwentyNativeCloseReopenCyclesKeepLatestValuesWithoutDuplicateSourceSubscriptions() throws {
         let harness = try ContentLifecycleHarness()
         defer { harness.cleanUp() }

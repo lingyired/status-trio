@@ -111,6 +111,55 @@ final class AirPodsSpatialObservationTests: XCTestCase {
         model.stop()
     }
 
+    @MainActor
+    func testFailedSpatialWriteRestoresPreviousSelectionInsteadOfClearingOptions() async throws {
+        let model = AirPodsSystemControlsModel(deviceID: .init(id: 42, uid: "fixture"), deviceName: "AirPods")
+        let previous = [
+            AirPodsSystemOption(title: "Off", selected: false),
+            AirPodsSystemOption(title: "Fixed", selected: true),
+            AirPodsSystemOption(title: "Head Tracked", selected: false),
+        ]
+        model.writeSpatial(rollback: previous) {
+            throw AirPodsSystemControlError.unconfirmed
+        }
+        for _ in 0..<100 where model.spatialWriting { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(model.snapshot.spatial, previous)
+        XCTAssertEqual(model.errorKey, .airPodsUnconfirmed)
+        XCTAssertFalse(model.spatialWriting)
+    }
+
+    @MainActor
+    func testFailedSpatialWriteReReadsTheModeInEffect() async throws {
+        let backend = SpatialListenerFixture()
+        let previous = [
+            AirPodsSystemOption(title: "Off", selected: false),
+            AirPodsSystemOption(title: "Fixed", selected: true),
+            AirPodsSystemOption(title: "Head Tracked", selected: false),
+        ]
+        let actual = [
+            AirPodsSystemOption(title: "Off", selected: false),
+            AirPodsSystemOption(title: "Fixed", selected: false),
+            AirPodsSystemOption(title: "Head Tracked", selected: true),
+        ]
+        var reads = 0
+        let model = AirPodsSystemControlsModel(
+            deviceID: .init(id: 42, uid: "fixture"), deviceName: "AirPods",
+            listenerBackend: backend,
+            spatialReader: { reads += 1; return actual })
+        model.start { _, _ in .init(loaded: true, spatialLoaded: true) }
+        for _ in 0..<100 where model.busy || reads == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        let readsBeforeWrite = reads
+        model.writeSpatial(rollback: previous) { throw AirPodsSystemControlError.unconfirmed }
+        for _ in 0..<100 where model.spatialWriting || reads == readsBeforeWrite {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertGreaterThan(reads, readsBeforeWrite, "a failed write must re-read the mode in effect")
+        XCTAssertEqual(model.snapshot.spatial, actual, "the re-read result must replace the rollback")
+        XCTAssertEqual(model.errorKey, .airPodsUnconfirmed, "the unconfirmed write is still reported")
+        XCTAssertFalse(model.spatialWriting)
+        model.stop()
+    }
+
     func testFailedRegistrationsAreNotRemovedAndSuccessfulOnesAreRemovedOnDeinit() {
         let backend = SpatialListenerFixture()
         backend.failSelector = 0x73706366

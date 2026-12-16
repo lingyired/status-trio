@@ -1,13 +1,18 @@
+import Combine
 import SwiftUI
 
 struct AudioSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
-    /// When non-`nil` the pane shows only that leaf subtopic beneath the Audio
-    /// category; `nil` keeps the original full-pane layout.
-    var subtopic: SettingsSubtopic? = nil
     @EnvironmentObject private var localization: Localization
+    /// The page renders device listings and control sources, never the live
+    /// scalar. These slices skip scalar-only publishes so a volume drag in the
+    /// panel or menu bar does not rebuild the Audio settings page.
+    @State private var liveVolumeSlice: VolumeStatus?
+    @State private var liveInputSlice: AudioInputStatus?
+    @State private var betterDisplayCatalogSlice: BetterDisplayCatalogUpdate?
+    @State private var snapshotOutputDevicesSlice: [AudioOutputDevice]?
 
     var body: some View {
         // The lifecycle stays on this concrete, stable container so the device
@@ -27,6 +32,81 @@ struct AudioSectionView: View {
         .onAppear {
             statusStore.refreshAll()
         }
+        .onReceive(statusStore.$liveVolume.removeDuplicates(by: Self.sameVolumePageState)) {
+            liveVolumeSlice = $0
+        }
+        .onReceive(statusStore.$liveInput.removeDuplicates(by: Self.sameInputPageState)) {
+            liveInputSlice = $0
+        }
+        .onReceive(statusStore.$betterDisplayState.removeDuplicates()) {
+            betterDisplayCatalogSlice = $0
+        }
+        .onReceive(
+            statusStore.$snapshot
+                .map { $0.volume.outputDevices }
+                .removeDuplicates(by: Self.sameDeviceListing)
+        ) {
+            snapshotOutputDevicesSlice = $0
+        }
+    }
+
+    private var volumeStatus: VolumeStatus {
+        liveVolumeSlice ?? statusStore.liveVolume
+    }
+
+    private var inputStatus: AudioInputStatus {
+        liveInputSlice ?? statusStore.liveInput
+    }
+
+    private var betterDisplayCatalog: BetterDisplayCatalogUpdate {
+        betterDisplayCatalogSlice ?? statusStore.betterDisplayState
+    }
+
+    private var snapshotOutputDevices: [AudioOutputDevice] {
+        snapshotOutputDevicesSlice ?? statusStore.snapshot.volume.outputDevices
+    }
+
+    /// Equality that ignores per-device volume changes. The Audio page draws
+    /// names, order and current markers; it never draws the scalar.
+    private static func sameVolumePageState(_ lhs: VolumeStatus, _ rhs: VolumeStatus) -> Bool {
+        lhs.controlSource == rhs.controlSource
+            && lhs.canSetVolume == rhs.canSetVolume
+            && lhs.deviceName == rhs.deviceName
+            && sameDevice(lhs.currentDevice, rhs.currentDevice)
+            && sameDeviceListing(lhs.outputDevices, rhs.outputDevices)
+    }
+
+    private static func sameInputPageState(_ lhs: AudioInputStatus, _ rhs: AudioInputStatus) -> Bool {
+        lhs.defaultDeviceID == rhs.defaultDeviceID
+            && lhs.deviceName == rhs.deviceName
+            && lhs.canSetVolume == rhs.canSetVolume
+            && lhs.isDefaultInputInUse == rhs.isDefaultInputInUse
+            && lhs.devices == rhs.devices
+    }
+
+    private static func sameDevice(_ lhs: AudioOutputDevice?, _ rhs: AudioOutputDevice?) -> Bool {
+        switch (lhs, rhs) {
+        case (nil, nil): return true
+        case let (lhs?, rhs?): return sameDeviceListing(lhs, rhs)
+        default: return false
+        }
+    }
+
+    private static func sameDeviceListing(_ lhs: [AudioOutputDevice],
+                                          _ rhs: [AudioOutputDevice]) -> Bool {
+        lhs.count == rhs.count && zip(lhs, rhs).allSatisfy(sameDeviceListing)
+    }
+
+    private static func sameDeviceListing(_ lhs: AudioOutputDevice,
+                                          _ rhs: AudioOutputDevice) -> Bool {
+        lhs.id == rhs.id
+            && lhs.name == rhs.name
+            && lhs.uid == rhs.uid
+            && lhs.isCurrent == rhs.isCurrent
+            && lhs.transport == rhs.transport
+            && lhs.dataSource == rhs.dataSource
+            && lhs.iconURL == rhs.iconURL
+            && lhs.modelUID == rhs.modelUID
     }
 
     @ViewBuilder
@@ -44,7 +124,10 @@ struct AudioSectionView: View {
     /// Quick show/hide of the audio modules (output volume and input) in the
     /// status panel.
     private var panelVisibilityGroup: some View {
-        SettingsGroup(localization.string(.settingsNetworkPanelGroup)) {
+        SettingsGroup(
+            localization.string(.settingsNetworkPanelGroup),
+            revealID: "audio.group.panel"
+        ) {
             SettingsToggleRow(
                 symbol: "speaker.wave.2",
                 tint: .cyan,
@@ -65,7 +148,10 @@ struct AudioSectionView: View {
     }
 
     private var volumeFeedbackGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioVolumeFeedbackTitle)) {
+        SettingsGroup(
+            localization.string(.settingsAudioVolumeFeedbackTitle),
+            revealID: "audio.group.feedback"
+        ) {
             SettingsToggleRow(
                 symbol: "bell.and.waves.left.and.right.fill",
                 tint: .pink,
@@ -80,7 +166,10 @@ struct AudioSectionView: View {
     }
 
     private var volumeScrollGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioVolumeScrollGroup)) {
+        SettingsGroup(
+            localization.string(.settingsAudioVolumeScrollGroup),
+            revealID: "audio.group.scroll"
+        ) {
             SettingsToggleRow(
                 symbol: "arrow.up.arrow.down.circle.fill",
                 tint: .cyan,
@@ -92,7 +181,10 @@ struct AudioSectionView: View {
     }
 
     private var displayRulesGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioDisplayRules)) {
+        SettingsGroup(
+            localization.string(.settingsAudioDisplayRules),
+            revealID: "audio.group.displayRules"
+        ) {
             SettingsToggleRow(
                 symbol: "speaker.wave.3.fill",
                 tint: .cyan,
@@ -162,9 +254,10 @@ struct AudioSectionView: View {
     }
 
     private var deviceOrderGroup: some View {
-        SettingsGroup(
-            localization.string(.settingsAudioOrderTitle),
-            footnote: localization.string(.settingsAudioActiveDeviceFootnote)
+        SettingsGroup(localization.string(.settingsAudioOrderTitle),
+            titleHint: localization.string(.settingsReorderHint),
+            footnote: localization.string(.settingsAudioActiveDeviceFootnote),
+            revealID: "audio.group.order"
         ) {
             SettingsCustomRow(
                 "slider.horizontal.3",
@@ -217,7 +310,10 @@ struct AudioSectionView: View {
     }
 
     private var inputDeviceOrderGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioInputOrderTitle)) {
+        SettingsGroup(localization.string(.settingsAudioInputOrderTitle),
+            titleHint: localization.string(.settingsReorderHint),
+            revealID: "audio.group.inputOrder"
+        ) {
             SettingsCustomRow(
                 "mic",
                 tint: .orange,
@@ -243,7 +339,7 @@ struct AudioSectionView: View {
                 } else {
                     List {
                         ForEach(orderedInputDevices) { device in
-                            let isCurrent = device.id == statusStore.liveInput.defaultDeviceID
+                            let isCurrent = device.id == inputStatus.defaultDeviceID
                             let isHidden = AudioDeviceOrder.isHidden(
                                 uid: device.uid,
                                 in: store.hiddenInputDeviceUIDs
@@ -284,7 +380,8 @@ struct AudioSectionView: View {
         let state = betterDisplaySettingsState
         return SettingsGroup(
             localization.string(.settingsAudioExternalVolumeTitle),
-            footnote: localization.string(.settingsAudioExternalVolumeFootnote)
+            footnote: localization.string(.settingsAudioExternalVolumeFootnote),
+            revealID: "audio.group.externalVolume"
         ) {
             SettingsRow(
                 "speaker.wave.2",
@@ -315,6 +412,8 @@ struct AudioSectionView: View {
                             .tag(ExternalVolumeBackend.directDDC)
                         Text(localization.string(.settingsAudioExternalVolumeBetterDisplay))
                             .tag(ExternalVolumeBackend.betterDisplay)
+                        Text(localization.string(.externalControlDisabled))
+                            .tag(ExternalVolumeBackend.disabled)
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
@@ -409,10 +508,10 @@ struct AudioSectionView: View {
         return BetterDisplayVolumeSettingsState(
             outputUID: outputUID,
             configuration: configuration,
-            devices: statusStore.betterDisplayDevices,
-            availability: statusStore.betterDisplayAvailability,
-            runtime: statusStore.betterDisplayState,
-            usesNativeVolumeControl: statusStore.liveVolume.controlSource == .native
+            devices: betterDisplayCatalog.devices,
+            availability: betterDisplayCatalog.availability,
+            runtime: betterDisplayCatalog,
+            usesNativeVolumeControl: volumeStatus.controlSource == .native
         )
     }
 
@@ -457,18 +556,18 @@ struct AudioSectionView: View {
     }
 
     private var orderedDevices: [AudioOutputDevice] {
-        store.orderedOutputDevices(statusStore.snapshot.volume.outputDevices)
+        store.orderedOutputDevices(snapshotOutputDevices)
     }
 
     private var currentOutputDevice: AudioOutputDevice? {
-        statusStore.liveVolume.currentDevice
-            ?? statusStore.liveVolume.outputDevices.first(where: \.isCurrent)
+        volumeStatus.currentDevice
+            ?? volumeStatus.outputDevices.first(where: \.isCurrent)
     }
 
     private var orderedInputDevices: [AudioInputDevice] {
         AudioInputPresentation.ordered(
-            statusStore.liveInput.devices,
-            currentID: statusStore.liveInput.defaultDeviceID,
+            inputStatus.devices,
+            currentID: inputStatus.defaultDeviceID,
             order: store.inputDeviceListPreferences.order,
             locale: localization.resolvedLanguage.locale,
             unknownName: localization.string(.audioInputUnknownDevice)
@@ -480,7 +579,7 @@ struct AudioSectionView: View {
     }
 
     private var airPodsInlineControlsGroup: some View {
-        SettingsGroup(localization.string(.settingsAudioAirPodsInlineControlsTitle)) {
+        SettingsGroup(localization.string(.settingsAudioAirPodsInlineControlsTitle), revealID: "audio.group.airPods") {
             AirPodsListeningModeSettingsRows(store: store)
 
             SettingsDivider()

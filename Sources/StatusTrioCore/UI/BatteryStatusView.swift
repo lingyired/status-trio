@@ -1,23 +1,30 @@
 import SwiftUI
 
 struct BatteryStatusView: View {
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     let state: PanelSummaryState
     var cautionColor: Color = .yellow
     let onOpenBatteryDetails: () -> Void
     let onOpenBatterySettings: () -> Void
-    /// The Low Power Mode write path, shown as a quick toggle beside the gear.
-    /// Nil in previews and layout tests, where the row stays read-only.
+    /// The Low Power Mode write path for the row's quick button. Nil in
+    /// previews and layout tests, where the row stays read-only.
     var lowPowerMode: LowPowerModeController?
+    /// Whether the row draws the Low/High Power quick buttons. The same
+    /// actions remain available in the Quick Actions grid either way.
     var showsLowPowerToggle: Bool = false
     /// Shows the High Power Mode state on the battery row. Nil in previews and
     /// layout tests, where the row stays on the plain read-only summary.
     var highPowerMode: HighPowerModeController?
-    /// High Power Mode only takes effect on a power adapter, so the quick button
-    /// is unavailable on battery instead of accepting a tap that cannot land.
+    /// High Power Mode only takes effect on a power adapter.
     var isConnectedToPower: Bool = true
     var chargeToFullNow: ChargeToFullNowPresentation = .hidden
     var onChargeToFullNow: () -> Void = {}
+    /// Legacy macOS 13-15 systems get the same one-tap full charge/cancel on
+    /// the card. Only the action is shown here, never the charge ceiling.
+    var legacyChargeAction: LegacyChargeLimitController? = nil
+    /// Low versions: whether the panel should surface the legacy full-charge button.
+    var showsLegacyChargeFullButton = false
 
     private var hasDetails: Bool { state.intent == .batteryDetails }
 
@@ -29,6 +36,12 @@ struct BatteryStatusView: View {
                 PowerInfoBarView(state: infoBar)
             }
 
+            if (showsLegacyChargeFullButton || LegacyChargeLimitController.isDemoPreviewForced),
+               isConnectedToPower,
+               (!chargeToFullNow.showsActionArea || LegacyChargeLimitController.isDemoPreviewForced),
+               hasDetails, let legacyChargeAction {
+                LegacyChargeLimitPanelRow(controller: legacyChargeAction, style: .actionOnly)
+            }
             if chargeToFullNow.showsActionArea {
                 ChargeToFullNowActionView(
                     presentation: chargeToFullNow,
@@ -59,7 +72,7 @@ struct BatteryStatusView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(state.title)
-                                .font(.headline)
+                                .font(.headline.weight(panelBoldText ? .semibold : .regular))
                                 .monospacedDigit()
                             Text(state.subtitle)
                                 .font(.caption)
@@ -69,12 +82,27 @@ struct BatteryStatusView: View {
                     }
 
                     Spacer()
+
+                    // The chevron is the row's own affordance: it opens the
+                    // same page as the row text, so it lives inside this
+                    // button instead of being a second hover target for one
+                    // action (#432). Its trailing edge still lines up with the
+                    // same affordance in the rows below.
+                    if hasDetails {
+                        PanelActionGlyph(
+                            systemName: "chevron.right",
+                            font: .caption.weight(.semibold),
+                            size: PanelSummaryActionMetrics.actionSlot
+                        )
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                        .help(localization.string(.batteryDetailsTitle))
+                    }
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
             .disabled(!hasDetails)
-            .panelSelectableRowHover(isEnabled: hasDetails, horizontalInset: 4, verticalInset: 3)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(state.accessibilityValue)
 
@@ -90,24 +118,6 @@ struct BatteryStatusView: View {
                 )
             }
 
-            // The chevron sits immediately left of the gear so its right edge
-            // lines up with the same affordance in the rows below; the leaf would
-            // otherwise push it one slot to the left.
-            if hasDetails {
-                Button(action: onOpenBatteryDetails) {
-                    PanelActionGlyph(
-                        systemName: "chevron.right",
-                        font: .caption.weight(.semibold),
-                        size: PanelSummaryActionMetrics.actionSlot
-                    )
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.tertiary)
-                .accessibilityLabel(localization.string(.batteryDetailsTitle))
-                .help(localization.string(.batteryDetailsTitle))
-            }
-
             if state.showsSettings {
                 Button(action: onOpenBatterySettings) {
                     PanelActionGlyph(
@@ -117,7 +127,7 @@ struct BatteryStatusView: View {
                     .contentShape(Rectangle())
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .foregroundStyle(.secondary)
                 .help(localization.string(.batteryActionOpenSettings))
                 .accessibilityLabel(localization.string(.batteryActionOpenSettings))
@@ -132,6 +142,7 @@ struct BatteryStatusView: View {
 /// into the subtitle. Observed through the controller so a state that arrives
 /// after the row was built (the helper answers asynchronously) still redraws it.
 private struct BatterySummaryLabel: View {
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     @ObservedObject var controller: HighPowerModeController
     let title: String
@@ -140,7 +151,7 @@ private struct BatterySummaryLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.headline)
+                .font(.headline.weight(panelBoldText ? .semibold : .regular))
                 .monospacedDigit()
             Text(
                 controller.isHighPowerMode
@@ -154,12 +165,11 @@ private struct BatterySummaryLabel: View {
     }
 }
 
+
 /// The summary row's two mode shortcuts: High Power on the left, Low Power on
-/// the right.
-///
-/// They are mutually exclusive states of one system switch, so enabling one
-/// clears the other's highlight immediately instead of waiting for the next
-/// helper read; the delayed refresh then reconciles both controllers.
+/// the right. They are mutually exclusive states of one system switch, so
+/// enabling one clears the other's highlight immediately instead of waiting for
+/// the next helper read; the delayed refresh then reconciles both controllers.
 private struct PowerModeQuickButtons: View {
     let lowController: LowPowerModeController
     let highController: HighPowerModeController?
@@ -242,10 +252,13 @@ private struct HighPowerQuickButton: View {
         Button(action: action) {
             Image(systemName: "bolt.batteryblock.fill")
                 .foregroundStyle(isSelected ? Color.blue : Color.secondary)
-                .frame(width: PanelSummaryActionMetrics.actionSlot, height: PanelSummaryActionMetrics.hitTarget)
+                .frame(
+                    width: PanelSummaryActionMetrics.actionSlot,
+                    height: PanelSummaryActionMetrics.hitTarget
+                )
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(isSelected ? Color.blue : Color.secondary)
         .help(
             localization.string(
@@ -277,12 +290,15 @@ private struct LowPowerQuickButton: View {
         Button(action: action) {
             Image(systemName: isSelected ? "leaf.fill" : "leaf")
                 .foregroundStyle(isSelected ? Color.green : Color.secondary)
-                .frame(width: PanelSummaryActionMetrics.actionSlot, height: PanelSummaryActionMetrics.hitTarget)
+                .frame(
+                    width: PanelSummaryActionMetrics.actionSlot,
+                    height: PanelSummaryActionMetrics.hitTarget
+                )
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(isSelected ? Color.green : Color.secondary)
-        .help(localization.string(.lowPowerModeToggleDescription))
+        .help(localization.string(.lowPowerModeToggle))
         .disabled(controller.isApplying)
         .accessibilityLabel(localization.string(.lowPowerModeToggle))
         .accessibilityValue(

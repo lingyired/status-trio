@@ -28,6 +28,20 @@ struct SettingsTransferDocumentTests {
         #expect(try SettingsTransferDocument.decode(data).preferences["iconSize"] == .number(30))
     }
 
+    @Test func preservesOpaquePluginExtensions() throws {
+        let pluginValue = SettingsTransferValue.object([
+            "version": .number(1),
+            "value": .string("kept")
+        ])
+        let document = SettingsTransferDocument(
+            appVersion: "2.0.0",
+            preferences: [:],
+            pluginExtensions: ["com.example.plugin": pluginValue]
+        )
+        let decoded = try SettingsTransferDocument.decode(try document.encoded())
+        #expect(decoded.pluginExtensions?["com.example.plugin"] == pluginValue)
+    }
+
     @Test(arguments: [0, 2, 999]) func refusesUnsupportedVersions(_ version: Int) throws {
         let data = Data("{\"schemaVersion\":\(version),\"appVersion\":\"new\",\"exportedAt\":\"2026-11-11T00:00:00Z\",\"preferences\":{}}".utf8)
         #expect(throws: SettingsTransferError.unsupportedVersion(version)) {
@@ -158,6 +172,121 @@ struct SettingsTransferSessionTests {
         #expect(store.popupScrollWheelStepPercent == 10)
     }
 
+    @Test func bottomIndicatorMetricAndEveryStyleRoundTripThroughAnExportedFile() throws {
+        let (source, sourceLocalization, sourceDirectory, sourceDefaults, sourceName) = try fixture()
+        let (target, targetLocalization, targetDirectory, targetDefaults, targetName) = try fixture()
+        defer {
+            sourceDefaults.removePersistentDomain(forName: sourceName)
+            targetDefaults.removePersistentDomain(forName: targetName)
+        }
+
+        source.bottomIndicatorSource = .metric
+        source.bottomIndicatorMetric = .gpuUsage
+        source.metricBottomIndicatorStyle = .dots
+        source.wifiBottomIndicatorStyle = .arc
+        source.batteryBottomIndicatorStyle = .arc
+        source.volumeDisplayStyle = .dots
+        let exporter = SettingsTransferSession(
+            store: source, localization: sourceLocalization, backupDirectory: sourceDirectory)
+        let importer = SettingsTransferSession(
+            store: target, localization: targetLocalization, backupDirectory: targetDirectory)
+
+        let preview = try importer.stageImport(exporter.exportData())
+        #expect(preview.warnings.isEmpty)
+        _ = try importer.applyImport()
+        let reloaded = SettingsStore(defaults: targetDefaults, systemChargeLimit: { nil })
+        for store in [target, reloaded] {
+            #expect(store.bottomIndicatorSource == .metric)
+            #expect(store.bottomIndicatorMetric == .gpuUsage)
+            #expect(store.effectiveBottomIndicatorStyle == .dots)
+            #expect(store.wifiBottomIndicatorStyle == .arc)
+            #expect(store.batteryBottomIndicatorStyle == .arc)
+            #expect(store.volumeDisplayStyle == .dots)
+        }
+    }
+
+    @Test func hardwareCenterSourceAndMetricRoundTripThroughAnExportedFile() throws {
+        let (source, sourceLocalization, sourceDirectory, sourceDefaults, sourceName) = try fixture()
+        let (target, targetLocalization, targetDirectory, targetDefaults, targetName) = try fixture()
+        defer {
+            sourceDefaults.removePersistentDomain(forName: sourceName)
+            targetDefaults.removePersistentDomain(forName: targetName)
+        }
+
+        source.connectionCenterSource = .hardwareMetric
+        source.connectionCenterMetric = .memoryPressure
+        let exporter = SettingsTransferSession(
+            store: source, localization: sourceLocalization, backupDirectory: sourceDirectory)
+        let importer = SettingsTransferSession(
+            store: target, localization: targetLocalization, backupDirectory: targetDirectory)
+
+        let preview = try importer.stageImport(exporter.exportData())
+        #expect(preview.warnings.isEmpty)
+        _ = try importer.applyImport()
+
+        #expect(target.connectionCenterSource == .hardwareMetric)
+        #expect(target.connectionCenterMetric == .memoryPressure)
+        #expect(SettingsStore(defaults: targetDefaults).connectionCenterSource == .hardwareMetric)
+        #expect(SettingsStore(defaults: targetDefaults).connectionCenterMetric == .memoryPressure)
+        let exported = try SettingsTransferDocument.decode(exporter.exportData())
+        #expect(exported.preferences["connectionCenterSource"] == .string("hardwareMetric"))
+        #expect(exported.preferences["connectionCenterMetric"] == .string("memoryPressure"))
+    }
+
+    @Test func importingTemperatureCoversTheCenterMetric() throws {
+        let (store, localization, directory, defaults, name) = try fixture()
+        defer { defaults.removePersistentDomain(forName: name) }
+        store.connectionCenterSource = .hardwareMetric
+        store.connectionCenterMetric = .gpuTemperature
+        let session = SettingsTransferSession(
+            store: store, localization: localization, backupDirectory: directory)
+        let document = SettingsTransferDocument(appVersion: "1.12.0", preferences: [
+            "connectionCenterSource": .string("hardwareMetric"),
+            "connectionCenterMetric": .string("gpuTemperature"),
+            "hardwareTemperatureMonitoringEnabled": .bool(false),
+        ])
+        _ = try session.stageImport(document.encoded())
+        _ = try session.applyImport()
+        #expect(store.connectionCenterMetric == .gpuUsage)
+        #expect(store.iconRuntimePresentationOptions.connectionCenterMetric == .gpuUsage)
+    }
+
+    @Test(arguments: ["memoryUsage", "memoryPressure"])
+    func memoryUsageAndPressureRoundTripAsSeparateOptions(_ rawValue: String) throws {        let (store, localization, directory, defaults, name) = try fixture()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let session = SettingsTransferSession(store: store, localization: localization, backupDirectory: directory)
+        let document = SettingsTransferDocument(appVersion: "1.10.4", preferences: [
+            "bottomIndicatorMetric": .string(rawValue),
+            "metricBottomIndicatorStyle": .string("dots"),
+        ])
+        let preview = try session.stageImport(document.encoded())
+        #expect(preview.warnings.isEmpty)
+        _ = try session.applyImport()
+        #expect(store.bottomIndicatorMetric.rawValue == rawValue)
+        #expect(store.metricBottomIndicatorStyle == .dots)
+        let exported = try SettingsTransferDocument.decode(session.exportData())
+        #expect(exported.preferences["bottomIndicatorMetric"] == .string(rawValue))
+        #expect(SettingsStore(defaults: defaults).bottomIndicatorMetric.rawValue == rawValue)
+    }
+
+    @Test(arguments: [false, true])
+    func importingTemperatureUsesTheImportedMonitoringSetting(_ enablesMonitoring: Bool) throws {
+        let (store, localization, directory, defaults, name) = try fixture()
+        defer { defaults.removePersistentDomain(forName: name) }
+        store.hardwareTemperatureMonitoringEnabled = false
+        store.bottomIndicatorSource = .metric
+        let session = SettingsTransferSession(store: store, localization: localization, backupDirectory: directory)
+
+        _ = try session.stageImport(SettingsTransferDocument(appVersion: "1.10.4", preferences: [
+            "bottomIndicatorMetric": .string("gpuTemperature"),
+            "hardwareTemperatureMonitoringEnabled": .bool(enablesMonitoring)
+        ]).encoded())
+        _ = try session.applyImport()
+        let expected: BottomIndicatorMetric = enablesMonitoring ? .gpuTemperature : .gpuUsage
+        #expect(store.iconRuntimePresentationOptions.bottomIndicatorMetric == expected)
+        #expect(defaults.string(forKey: SettingsStore.bottomIndicatorMetricDefaultsKey) == expected.rawValue)
+    }
+
     @Test func backupCanBeImportedByANewSession() throws {
         let (store, localization, directory, defaults, name) = try fixture()
         defer { defaults.removePersistentDomain(forName: name) }
@@ -208,5 +337,24 @@ struct SettingsTransferSessionTests {
         #expect(document.preferences["language"] == .string("system"))
         #expect(document.preferences["iconSize"] == .number(24))
         #expect(!String(decoding: data, as: UTF8.self).contains("never-export"))
+    }
+
+    @Test func legacyImportPreservesSideDetailsAndReopenPolarity() throws {
+        let (store, localization, directory, defaults, name) = try fixture()
+        defer { defaults.removePersistentDomain(forName: name) }
+        store.showsPanelDetailsAlongside = true
+        store.returnsToSummaryOnOpen = true
+        let session = SettingsTransferSession(store: store, localization: localization, backupDirectory: directory)
+        let data = try SettingsTransferDocument(appVersion: "1.9.5", preferences: [
+            "returnsToSummaryOnOpen": .bool(false)
+        ]).encoded()
+
+        _ = try session.stageImport(data)
+        #expect(store.returnsToSummaryOnOpen == true)
+        _ = try session.applyImport()
+
+        #expect(store.showsPanelDetailsAlongside)
+        #expect(store.restoresPanelDetailsOnOpen)
+        #expect(!store.returnsToSummaryOnOpen)
     }
 }

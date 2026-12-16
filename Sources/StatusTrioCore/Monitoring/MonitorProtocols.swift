@@ -81,6 +81,8 @@ protocol BrightnessMonitoring: AnyObject {
     /// Switches BetterDisplay-backed displays between the hardware scale and
     /// BetterDisplay's combined-brightness scale (issue #344).
     func setUseBetterDisplayCombinedBrightness(_ enabled: Bool)
+    /// Clears a cached failure for one display and probes it again.
+    func retry(displayID: String)
     func setBrightness(_ scalar: Double, forDisplayID displayID: String)
     func finishBrightnessAdjustment(displayID: String)
 }
@@ -96,6 +98,7 @@ extension BrightnessMonitoring {
         _ configurations: [String: ExternalBrightnessConfiguration]
     ) {}
     func setUseBetterDisplayCombinedBrightness(_ enabled: Bool) {}
+    func retry(displayID: String) {}
     func setBrightness(_ scalar: Double, forDisplayID displayID: String) {}
     func finishBrightnessAdjustment(displayID: String) {}
 }

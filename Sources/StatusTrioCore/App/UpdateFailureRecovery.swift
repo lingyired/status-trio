@@ -46,6 +46,9 @@ enum UpdateFailurePresenter {
                 alert.addButton(withTitle: title)
             }
             alert.buttons.last?.keyEquivalent = "\u{1b}"
+            // The updater runs outside the Settings controllers; read the
+            // persisted app appearance so its alert matches the app windows.
+            alert.applyingStatusTrioAppearance(.persisted())
             selectedButton = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         }
         guard let url = recovery.downloadURL(forButton: selectedButton) else { return }

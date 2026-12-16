@@ -3,23 +3,65 @@ import SwiftUI
 
 struct PopoverSectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
         SettingsPage {
+            // The two controls users come here for: how the panel is drawn and
+            // what it shows. Everything else is secondary and follows below.
             backgroundStyleGroup
-            scrollDirectionGroup
+            openAnimationGroup
             popupOrderGroup
+            levelSliderGroup
+            scrollDirectionGroup
             openBehaviorGroup
+        }
+    }
+
+    private var openAnimationGroup: some View {
+        SettingsGroup(
+            localization.string(.settingsPanelOpenAnimationTitle),
+            revealID: "popover.group.openAnimation"
+        ) {
+            SettingsMenuRow(
+                symbol: "sparkles",
+                tint: .purple,
+                title: localization.string(.settingsPanelOpenAnimationTitle),
+                subtitle: localization.string(.settingsPanelOpenAnimationDescription),
+                selection: $store.panelOpenAnimation,
+                options: PanelOpenAnimation.allCases,
+                label: { animation in
+                    switch animation {
+                    case .fade:
+                        return localization.string(.settingsPanelOpenAnimationFade)
+                    case .drop:
+                        return localization.string(.settingsPanelOpenAnimationDrop)
+                    case .slide:
+                        return localization.string(.settingsPanelOpenAnimationSlide)
+                    case .quick:
+                        return localization.string(.settingsPanelOpenAnimationQuick)
+                    case .none:
+                        return localization.string(.settingsPanelOpenAnimationNone)
+                    }
+                }
+            )
         }
     }
 
     private var scrollDirectionGroup: some View {
         SettingsGroup(
             localization.string(.settingsPopupVolumeScrollGroup),
-            footnote: localization.string(.settingsPopupVolumeScrollDirectionDescription)
+            footnote: localization.string(.settingsPopupVolumeScrollDirectionDescription),
+            revealID: "popover.group.scroll"
         ) {
+            SettingsToggleRow(
+                symbol: "computermouse",
+                tint: .indigo,
+                title: localization.string(.settingsPopupWheelAdjustsSliders),
+                subtitle: localization.string(.settingsPopupWheelAdjustsSlidersDescription),
+                isOn: $store.popupPanelScrollWheelAdjustsSliders
+            )
             SettingsToggleRow(
                 symbol: "arrow.up.arrow.down",
                 tint: .indigo,
@@ -59,13 +101,43 @@ struct PopoverSectionView: View {
     }
 
     private var openBehaviorGroup: some View {
-        SettingsGroup(localization.string(.settingsPanelOpenBehaviorTitle)) {
+        SettingsGroup(
+            localization.string(.settingsPanelOpenBehaviorTitle),
+            revealID: "popover.group.openBehavior"
+        ) {
+            SettingsToggleRow(
+                symbol: "cursorarrow.motionlines",
+                tint: .purple,
+                title: localization.string(.settingsPanelShowsPanelOnHover),
+                subtitle: localization.string(.settingsPanelShowsPanelOnHoverDescription),
+                isOn: $store.showsPanelOnHover
+            )
+            SettingsDivider()
+            SettingsToggleRow(
+                symbol: "rectangle.split.2x1",
+                tint: .purple,
+                title: localization.string(.settingsPanelShowsDetailsAlongside),
+                subtitle: localization.string(.settingsPanelShowsDetailsAlongsideDescription),
+                isOn: $store.showsPanelDetailsAlongside
+            )
+            SettingsDivider()
             SettingsToggleRow(
                 symbol: "arrow.uturn.backward",
                 tint: .purple,
                 title: localization.string(.settingsPanelReturnsToSummaryOnOpen),
                 subtitle: localization.string(.settingsPanelReturnsToSummaryOnOpenDescription),
-                isOn: $store.returnsToSummaryOnOpen
+                isOn: Binding(
+                    get: { store.restoresPanelDetailsOnOpen },
+                    set: { store.restoresPanelDetailsOnOpen = $0 }
+                )
+            )
+            SettingsDivider()
+            SettingsToggleRow(
+                symbol: "macwindow.on.rectangle",
+                tint: .purple,
+                title: localization.string(.settingsPanelKeepOpenForComparison),
+                subtitle: localization.string(.settingsPanelKeepOpenForComparisonDescription),
+                isOn: $store.keepsPanelOpenWhenOpeningSettings
             )
         }
     }
@@ -75,7 +147,8 @@ struct PopoverSectionView: View {
             localization.string(.settingsPanelBackgroundTitle),
             footnote: PanelBackgroundStyle.isLiquidGlassAvailable
                 ? nil
-                : localization.string(.settingsPanelBackgroundStyleLiquidGlassUnavailable)
+                : localization.string(.settingsPanelBackgroundStyleLiquidGlassUnavailable),
+            revealID: "popover.group.background"
         ) {
             SettingsPictureRow(
                 "square.on.square",
@@ -99,13 +172,84 @@ struct PopoverSectionView: View {
                     PanelBackgroundStylePreview(style: style)
                 }
             )
+            SettingsDivider()
+            // Issue #406: the appearance of the app's own windows. It lives
+            // beside the panel background because both decide how the panel is
+            // drawn; the subtitles say the menu bar and Dock icons are not
+            // affected, and the windows controller only touches window.appearance.
+            SettingsMenuRow(
+                symbol: "circle.lefthalf.filled",
+                tint: .purple,
+                title: localization.string(.settingsPageAppearance),
+                subtitle: localization.string(.settingsAppearanceDescription),
+                selection: $store.statusTrioAppearance,
+                options: StatusTrioAppearance.allCases,
+                label: { appearanceLabel($0) }
+            )
+            SettingsDivider()
+            // A single switch drives both weight tiers: on restores the old,
+            // heavier look (semibold titles/values plus medium-weight
+            // captions); off keeps today's regular weight. That is why setting
+            // it also flips `statusPanelMediumTextEnabled` — do not split it
+            // into a second row or drop the medium flag, or the panel will no
+            // longer match the classic appearance.
+            SettingsToggleRow(
+                symbol: "bold",
+                tint: .purple,
+                title: localization.string(.settingsPanelBoldText),
+                subtitle: localization.string(.settingsPanelBoldTextDescription),
+                isOn: Binding(
+                    get: { store.statusPanelBoldTextEnabled },
+                    set: { store.applyPanelBoldTextToggle($0) }
+                )
+            )
+        }
+    }
+
+    /// "Follow System" reuses the shipped language option string, so both
+    /// menus read the same in every language (#406).
+    private func appearanceLabel(_ appearance: StatusTrioAppearance) -> String {
+        switch appearance {
+        case .system: return localization.string(.settingsLanguageFollowSystem)
+        case .light: return localization.string(.settingsAppearanceLight)
+        case .dark: return localization.string(.settingsAppearanceDark)
+        }
+    }
+
+    /// How the panel's level sliders are drawn. This is secondary to the
+    /// background and the displayed items, so it sits below them.
+    private var levelSliderGroup: some View {
+        SettingsGroup(
+            localization.string(.settingsPanelLevelSliderGroup),
+            revealID: "popover.group.levelSlider"
+        ) {
+            SettingsRow(
+                "slider.horizontal.3",
+                tint: .teal,
+                title: localization.string(.settingsPanelLevelSliderColor),
+                subtitle: localization.string(.settingsPanelLevelSliderColorDescription)
+            ) {
+                PanelLevelSliderColorRow(
+                    store: store,
+                    localization: localization
+                )
+            }
+            SettingsDivider()
+            SettingsToggleRow(
+                symbol: "rectangle.portrait.arrowtriangle.2.outward",
+                tint: .teal,
+                title: localization.string(.settingsPanelLevelSliderThickness),
+                subtitle: localization.string(.settingsPanelLevelSliderThicknessDescription),
+                isOn: $store.panelLevelSliderMatchesBrightnessThickness
+            )
         }
     }
 
     private var popupOrderGroup: some View {
-        SettingsGroup(
-            localization.string(.settingsPopupOrder),
-            footnote: localization.string(.settingsPopupOrderDescription)
+        SettingsGroup(localization.string(.settingsPopupOrder),
+            titleHint: localization.string(.settingsReorderHint),
+            footnote: localization.string(.settingsPopupOrderDescription),
+            revealID: "popover.group.order"
         ) {
             SettingsCustomRow {
                 List {

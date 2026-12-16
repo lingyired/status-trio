@@ -1,3 +1,13 @@
+enum RingLayout: Equatable, Hashable, Sendable {
+    case standard
+    case leftRight
+}
+
+enum RingSegmentPosition: Equatable, Hashable, Sendable {
+    case left
+    case right
+}
+
 enum RingGapStyle: Equatable, Hashable, Sendable {
     case closed
     case indicator
@@ -23,10 +33,12 @@ enum RingAccessoryState: Equatable, Hashable, Sendable {
 struct RingSegmentState: Equatable, Hashable, Sendable {
     let progress: Double
     let color: IconColorRole
+    let position: RingSegmentPosition?
 
-    init(progress: Double, color: IconColorRole) {
+    init(progress: Double, color: IconColorRole, position: RingSegmentPosition? = nil) {
         self.progress = Self.normalizedProgress(progress)
         self.color = color
+        self.position = position
     }
 
     static func normalizedProgress(_ progress: Double) -> Double {
@@ -42,27 +54,61 @@ struct RingEffectState: Equatable, Hashable, Sendable {
 
 struct OuterRingState: Equatable, Hashable, Sendable {
     let segments: [RingSegmentState]
+    let layout: RingLayout
+    let isPartial: Bool
     let gap: RingGapStyle
     let accessory: RingAccessoryState?
     let effect: RingEffectState?
     let strokeScale: Double
+    let inactiveColor: IconColorRole
     /// Whether a top gap absorbs progress or the visible arc is split across it.
     let gapProgressMode: GapProgressMode
+    /// The outline every path in this ring is drawn as. Defaults to the
+    /// historical circle so scenes built before the option existed are
+    /// unchanged.
+    let shape: IconRingShape
 
     init(
         segments: [RingSegmentState],
         gap: RingGapStyle,
+        layout: RingLayout = .standard,
+        isPartial: Bool = false,
         accessory: RingAccessoryState? = nil,
         effect: RingEffectState? = nil,
         strokeScale: Double = 1.25,
-        gapProgressMode: GapProgressMode = .absorbed
+        inactiveColor: IconColorRole = .inactive,
+        gapProgressMode: GapProgressMode = .absorbed,
+        shape: IconRingShape = .circle
     ) {
         self.segments = segments
+        self.layout = layout
+        self.isPartial = isPartial
         self.gap = gap
         self.accessory = accessory
         self.effect = effect
         self.strokeScale = Self.normalizedStrokeScale(strokeScale)
+        self.inactiveColor = inactiveColor
         self.gapProgressMode = gapProgressMode
+        self.shape = shape
+    }
+
+    /// A copy with the outline replaced. The shape is decided once by the
+    /// presentation configuration and applied after any ring mapper, so all
+    /// ring sources (battery, AirPods, hardware, plugins) follow it.
+    func withShape(_ shape: IconRingShape) -> OuterRingState {
+        guard shape != self.shape else { return self }
+        return OuterRingState(
+            segments: segments,
+            gap: gap,
+            layout: layout,
+            isPartial: isPartial,
+            accessory: accessory,
+            effect: effect,
+            strokeScale: strokeScale,
+            inactiveColor: inactiveColor,
+            gapProgressMode: gapProgressMode,
+            shape: shape
+        )
     }
 
     static func normalizedStrokeScale(_ scale: Double) -> Double {

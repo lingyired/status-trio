@@ -1,0 +1,1719 @@
+import AppKit
+import Combine
+import XCTest
+@testable import StatusTrioCore
+
+/// A ring instance has to reach a real status item, keep its own image while a
+/// sibling is disabled, hide instead of leaving a blank slot before its first
+/// successful raster, and demand exactly the hardware samples its three layers
+/// read. These drive `MenuBarInstancesRuntime` with a fake status bar so no
+/// native menu-bar item is presented.
+@MainActor
+final class RingIconInstancesRuntimeTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_790_000_000)
+    /// The runtime reads this once per frame. Tests move it forward to prove
+    /// the render fingerprint does not include the wall clock.
+    private var sceneClock = Date(timeIntervalSince1970: 1_790_000_000)
+
+    private var suiteName = ""
+    private var defaults: UserDefaults!
+    private var settings: SettingsStore!
+    private var store: SystemStatusStore!
+    /// High Power Mode is driven through its real controller/publisher; this
+    /// fake keeps the helper off the machine.
+    private var highPowerClient: RingRuntimeHighPowerClient!
+    private var localization: Localization!
+    private var statusBarController: StatusBarController!
+    private var runtime: MenuBarInstancesRuntime!
+    private var bar: RingRuntimeFakeBar!
+    private var purged: [UUID] = []
+    /// The clock a test handed to the runtime. Kept so teardown can prove
+    /// `stop()` released the claim instead of leaving the 20 Hz loop behind.
+    private var testClock: ChargingEffectClock?
+
+    override func setUp() async throws {
+        suiteName = "StatusTrioCoreTests.RingIconInstancesRuntime.\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        settings = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        highPowerClient = RingRuntimeHighPowerClient()
+        store = SystemStatusStore(
+            batteryMonitor: RingRuntimeBatteryMonitor(),
+            wifiMonitor: RingRuntimeWiFiMonitor(),
+            volumeMonitor: RingRuntimeVolumeMonitor(),
+            powerSampling: PowerSamplingService(reader: { _ in .empty }),
+            hardwareMetrics: HardwareMetricsService(
+                automaticScheduling: false,
+                reader: { _, _ in .empty }
+            ),
+            highPowerMode: HighPowerModeController(
+                client: highPowerClient,
+                platformSupported: true
+            )
+        )
+        localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        let iconPresentation = makeTestIconPresentation(store: store, settings: settings)
+        statusBarController = StatusBarController(
+            store: store,
+            settings: settings,
+            iconPresentation: iconPresentation,
+            localization: localization,
+            isVisible: false,
+            statusItemDefaults: defaults,
+            openSettings: {},
+            quitAction: {},
+            renderMenuBarBase: { _, _, _, _ in nil }
+        )
+        InstallFixture.install(live: Self.liveInputs(now: now))
+    }
+
+    override func tearDown() async throws {
+        runtime?.stop()
+        // `stop()` is the only path that releases the runtime's clock token and
+        // its Reduce Motion observer. A leaked token would keep the shared
+        // 20 Hz loop alive with nothing left to draw it.
+        if let testClock {
+            XCTAssertEqual(
+                testClock.animationClaimCount,
+                0,
+                "stop() must release the runtime's animation claim"
+            )
+            XCTAssertFalse(
+                testClock.hasAnimationSurface,
+                "no animation surface may outlive the runtime"
+            )
+            XCTAssertFalse(testClock.isRunning, "the shared clock must not keep ticking")
+        }
+        testClock = nil
+        runtime = nil
+        // Cancel a probe a High Power Mode test may have left running; stopping
+        // the controller also drops its helper state.
+        store?.highPowerMode.setEnabled(false)
+        IconInstanceSceneBuilder.installedEnvironment = .builtin
+        defaults.removePersistentDomain(forName: suiteName)
+        defaults = nil
+        settings = nil
+        store = nil
+        highPowerClient = nil
+        localization = nil
+        statusBarController = nil
+        bar = nil
+        purged = []
+    }
+
+    private enum InstallFixture {
+        @MainActor
+        static func install(live: IconInstanceLiveInputs) {
+            IconInstanceSceneBuilder.installedEnvironment = .installed(
+                liveInputs: { live },
+                registry: { BuiltinIconPlugins.makeRegistry() }
+            )
+        }
+    }
+
+    private func makeRuntime(
+        chargingClock: ChargingEffectClock? = nil,
+        readReduceMotion: @escaping () -> Bool = { false },
+        reduceMotionNotificationCenter: NotificationCenter = NotificationCenter(),
+        inputSourceChanges: AnyPublisher<InputSourceState, Never> =
+            Empty<InputSourceState, Never>().eraseToAnyPublisher(),
+        maxAnimatedInstances: Int = 1
+    ) {
+        purged = []
+        runtime = MenuBarInstancesRuntime(
+            store: store,
+            settings: settings,
+            statusBarController: statusBarController,
+            localization: localization,
+            openSettings: {},
+            openMenuBarInstanceSettings: { _ in },
+            diskCapacityCache: DiskCapacityCacheStore(
+                defaults: defaults,
+                key: "ringRuntime.diskCapacity"
+            ),
+            purgeAutosaveState: { [weak self] id in self?.purged.append(id) },
+            sceneNow: { [unowned self] in self.sceneClock },
+            chargingEffectClock: chargingClock,
+            readReduceMotion: readReduceMotion,
+            reduceMotionNotificationCenter: reduceMotionNotificationCenter,
+            inputSourceChanges: inputSourceChanges,
+            maxAnimatedInstances: maxAnimatedInstances
+        )
+    }
+
+    private func startRuntime(
+        instances: [MenuBarInstance],
+        appearance: NSAppearance = NSAppearance(named: .aqua)!,
+        chargingClock: ChargingEffectClock? = nil,
+        readReduceMotion: @escaping () -> Bool = { false },
+        reduceMotionNotificationCenter: NotificationCenter = NotificationCenter(),
+        inputSourceChanges: AnyPublisher<InputSourceState, Never> =
+            Empty<InputSourceState, Never>().eraseToAnyPublisher(),
+        maxAnimatedInstances: Int = 1
+    ) {
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: instances)
+        bar = RingRuntimeFakeBar(appearance: appearance)
+        makeRuntimeIfNeeded(
+            chargingClock: chargingClock,
+            readReduceMotion: readReduceMotion,
+            reduceMotionNotificationCenter: reduceMotionNotificationCenter,
+            inputSourceChanges: inputSourceChanges,
+            maxAnimatedInstances: maxAnimatedInstances
+        )
+        runtime.start(statusBar: bar, seedPresets: false)
+    }
+
+    private func makeRuntimeIfNeeded(
+        chargingClock: ChargingEffectClock? = nil,
+        readReduceMotion: @escaping () -> Bool = { false },
+        reduceMotionNotificationCenter: NotificationCenter = NotificationCenter(),
+        inputSourceChanges: AnyPublisher<InputSourceState, Never> =
+            Empty<InputSourceState, Never>().eraseToAnyPublisher(),
+        maxAnimatedInstances: Int = 1
+    ) {
+        if runtime == nil {
+            makeRuntime(
+                chargingClock: chargingClock,
+                readReduceMotion: readReduceMotion,
+                reduceMotionNotificationCenter: reduceMotionNotificationCenter,
+                inputSourceChanges: inputSourceChanges,
+                maxAnimatedInstances: maxAnimatedInstances
+            )
+        }
+    }
+
+    private func ringInstance(
+        fields: IconLayerFields = .classic,
+        enabled: Bool = true,
+        name: String = "Ring"
+    ) -> MenuBarInstance {
+        MenuBarInstance(name: name, isEnabled: enabled, content: .ring(fields))
+    }
+
+
+    /// Each ring instance owns its middle icon; the second instance must not
+    /// inherit the first one's (or the main icon's) centre source.
+    func testEachRingInstanceResolvesItsOwnCentreSource() throws {
+        var percentageFields = IconLayerFields.classic
+        percentageFields.connectionCenterSource = .batteryPercentage
+        var networkFields = IconLayerFields.classic
+        networkFields.connectionCenterSource = .network
+
+        let percentage = ringInstance(fields: percentageFields, name: "First")
+        let network = ringInstance(fields: networkFields, name: "Second")
+        startRuntime(instances: [percentage, network])
+
+        guard case let .text(text)? = try XCTUnwrap(runtime.cachedRingScene(for: percentage.id)).center else {
+            return XCTFail("the battery-percentage instance must draw text, not the network glyph")
+        }
+        XCTAssertEqual(text.text, "68")
+        guard case .symbol? = try XCTUnwrap(runtime.cachedRingScene(for: network.id)).center else {
+            return XCTFail("the network instance keeps its glyph")
+        }
+    }
+
+    /// Editing one instance's middle icon after the runtime started must
+    /// repaint that instance only.
+    func testEditingARingInstancesCentreRepaintsIt() throws {
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .network
+        let instance = ringInstance(fields: fields, name: "Second")
+        startRuntime(instances: [instance])
+
+        guard case .symbol? = try XCTUnwrap(runtime.cachedRingScene(for: instance.id)).center else {
+            return XCTFail("starts on the network glyph")
+        }
+
+        var edited = instance
+        var updatedFields = fields
+        updatedFields.connectionCenterSource = .batteryPercentage
+        edited.content = .ring(updatedFields)
+        settings.updateMenuBarInstance(edited)
+
+        guard case let .text(text)? = try XCTUnwrap(runtime.cachedRingScene(for: instance.id)).center else {
+            return XCTFail("the edited centre must repaint as text")
+        }
+        XCTAssertEqual(text.text, "68")
+    }
+
+
+    /// Each ring instance renders at its own size.
+    func testEachRingInstanceRendersAtItsOwnSize() throws {
+        var large = IconLayerFields.classic
+        large.appearance = IconAppearanceFields(
+            iconSize: 32,
+            ringStrokeStyle: .regular,
+            batterySymbolScale: 1,
+            wifiSymbolScale: 1.6
+        )
+        var small = IconLayerFields.classic
+        small.appearance = IconAppearanceFields(
+            iconSize: 20,
+            ringStrokeStyle: .regular,
+            batterySymbolScale: 1,
+            wifiSymbolScale: 1.6
+        )
+
+        let first = ringInstance(fields: large, name: "Large")
+        let second = ringInstance(fields: small, name: "Small")
+        startRuntime(instances: [first, second])
+
+        let firstHandle = try XCTUnwrap(bar.made.first)
+        let secondHandle = try XCTUnwrap(bar.made.dropFirst().first)
+        XCTAssertEqual(firstHandle.length, 32, accuracy: 0.5)
+        XCTAssertEqual(secondHandle.length, 20, accuracy: 0.5)
+    }
+
+
+    /// "Dock Only" empties the menu bar: every custom instance is hidden and
+    /// its sampling stops, without deleting anything. Leaving it restores both.
+    func testDockOnlyPlacementHidesInstancesAndReleasesDemand() throws {
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .power
+        let instance = ringInstance(fields: fields)
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertTrue(store.powerSampling.demands.contains(.menuBarInstance))
+
+        settings.appIconPlacement = .dockOnly
+        XCTAssertFalse(handle.isVisible, "Dock Only hides the instance's status item")
+        XCTAssertFalse(
+            store.powerSampling.demands.contains(.menuBarInstance),
+            "a hidden surface must not keep sampling power"
+        )
+
+        settings.appIconPlacement = .both
+        XCTAssertTrue(handle.isVisible, "leaving Dock Only restores the saved status item")
+        XCTAssertTrue(store.powerSampling.demands.contains(.menuBarInstance))
+    }
+
+
+    /// Only icon-presentation settings may invalidate the cached ring scenes.
+    /// A panel/shortcut write used to bump the revision for every store change,
+    /// rebuilding every instance for settings that cannot change an icon.
+    func testUnrelatedSettingsWriteDoesNotRebuildRingScenes() throws {
+        let instance = ringInstance()
+        startRuntime(instances: [instance])
+        let builds = runtime.ringSceneBuilds
+
+        settings.returnsToSummaryOnOpen.toggle()
+        runtime.renderAll()
+        XCTAssertEqual(
+            runtime.ringSceneBuilds,
+            builds,
+            "a non-icon setting must not rebuild scenes"
+        )
+
+        settings.iconSize = 30
+        runtime.renderAll()
+        XCTAssertGreaterThan(
+            runtime.ringSceneBuilds,
+            builds,
+            "an icon setting still invalidates the cached scene"
+        )
+    }
+
+    // MARK: - Runtime dispatch
+
+    func testRingInstanceGetsImage() throws {
+        let instance = ringInstance()
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertGreaterThan(handle.length, 0)
+        XCTAssertEqual(handle.length, CGFloat(settings.iconSize), accuracy: 0.5)
+
+        let pixels = try pixels(of: try ringLayerImage(handle))
+        XCTAssertTrue(pixels.bytes.contains { $0 > 0 }, "the ring layer carries real ink")
+    }
+
+    func testDisableOnlyHidesThatInstance() throws {
+        let a = ringInstance(name: "A")
+        let b = ringInstance(name: "B")
+        startRuntime(instances: [a, b])
+
+        let handleA = try XCTUnwrap(bar.made.first)
+        let handleB = try XCTUnwrap(bar.made.last)
+        let bImage = try ringLayerImage(handleB)
+        let bWidth = handleB.length
+        XCTAssertGreaterThan(bWidth, 0)
+
+        var disabledA = a
+        disabledA.isEnabled = false
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [disabledA, b])
+
+        XCTAssertFalse(handleA.isVisible)
+        XCTAssertTrue(handleB.isVisible)
+        XCTAssertEqual(handleB.length, bWidth)
+        let bImageAfter = try ringLayerImage(handleB)
+        XCTAssertEqual(try pixels(of: bImageAfter).bytes, try pixels(of: bImage).bytes)
+    }
+
+    func testDeletePurgesAutosave() {
+        let a = ringInstance(name: "A")
+        let b = ringInstance(name: "B")
+        startRuntime(instances: [a, b])
+        XCTAssertTrue(purged.isEmpty)
+
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [b])
+
+        XCTAssertEqual(purged, [a.id])
+    }
+
+    func testUnchangedInstanceNotRerendered() throws {
+        let instance = ringInstance()
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertEqual(layerUpdates(handle), 1)
+
+        runtime.renderAll()
+        runtime.renderAll()
+
+        XCTAssertEqual(
+            layerUpdates(handle),
+            1,
+            "the same scene, size and theme must not rasterize again"
+        )
+    }
+
+    func testUnchangedDataWithLaterClockStillNotRerendered() throws {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+        let instance = ringInstance(fields: fields)
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertEqual(layerUpdates(handle), 1)
+
+        sceneClock = sceneClock.addingTimeInterval(1)
+        runtime.renderAll()
+
+        XCTAssertEqual(
+            layerUpdates(handle),
+            1,
+            "a later clock with unchanged samples must not invalidate the cache"
+        )
+    }
+
+    func testLinesInstanceStillRendersImageAndWidth() throws {
+        let instance = MenuBarInstance(
+            top: MenuBarLine(segments: [.metric(.cpuUsage)])
+        )
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertGreaterThan(handle.length, 0)
+        let image = try XCTUnwrap(handle.image, "the text path still writes a footprint image")
+        XCTAssertGreaterThan(image.size.width, 0)
+    }
+
+    func testMixedColourLinesInstanceUsesOrderedLayersInsteadOfTemplateImageView() throws {
+        let line = MenuBarLine(
+            elements: [MenuBarElement(content: .metric(.cpuUsage))],
+            leadingIcon: MenuBarIconSpec(source: .character("↑"), tint: true),
+            leadingIconColor: ColorValue(red: 1, green: 0, blue: 0),
+            fontSize: 12
+        )
+        startRuntime(instances: [MenuBarInstance(top: line)])
+
+        let handle = try XCTUnwrap(bar.made.first)
+        let button = try XCTUnwrap(handle.button)
+        XCTAssertFalse(
+            button.subviews.contains { $0 is NSImageView },
+            "coloured text ink must not update a template NSImageView every tick"
+        )
+        let inkLayers = try XCTUnwrap(
+            button.layer?.sublayers?.filter { $0.contents != nil }
+        )
+        XCTAssertEqual(inkLayers.count, 2, "one system layer plus one custom-colour overlay")
+        XCTAssertEqual(
+            inkLayers.map(\.zPosition).sorted(),
+            [0, 1],
+            "the custom-colour ink must render above the system ink"
+        )
+    }
+
+    /// The status-item button's own appearance decides the ink. The icon-style
+    /// preference is irrelevant here, and a dark bar must burn white ink rather
+    /// than the black a light fallback would leave.
+    func testDarkAppearanceRendersLightInk() throws {
+        let instance = ringInstance()
+        startRuntime(instances: [instance], appearance: NSAppearance(named: .aqua)!)
+
+        let handle = try XCTUnwrap(bar.made.first)
+        let lightPixels = try pixels(of: try ringLayerImage(handle))
+        XCTAssertEqual(brightPixelCount(lightPixels), 0)
+
+        handle.button?.appearance = NSAppearance(named: .darkAqua)
+        runtime.renderAll()
+
+        let darkPixels = try pixels(of: try ringLayerImage(handle))
+        XCTAssertNotEqual(lightPixels.bytes, darkPixels.bytes)
+        XCTAssertGreaterThan(
+            brightPixelCount(darkPixels),
+            0,
+            "dark menu bar ink must be light; a light-fallback theme would leave black ink"
+        )
+    }
+
+    func testRingTrackerIsHeldPerInstance() throws {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+        let instance = ringInstance(fields: fields)
+        startRuntime(instances: [instance])
+
+        let tracker = try XCTUnwrap(runtime.ringTrackers[instance.id])
+        runtime.renderAll()
+        XCTAssertTrue(
+            runtime.ringTrackers[instance.id] === tracker,
+            "threshold history must survive across frames"
+        )
+
+        settings.menuBarInstances = .empty
+        XCTAssertNil(runtime.ringTrackers[instance.id])
+    }
+
+    /// Switching input source is a user action that the main icon repaints
+    /// immediately. The instance reads the same controller state through its
+    /// live inputs, so it must repaint on that event too instead of waiting for
+    /// an unrelated status/hardware change.
+    ///
+    /// The trigger is the production `InputSourceController.$state` publisher,
+    /// not a fixture value written before `send`: `@Published` emits in
+    /// `willSet`, so the live inputs still read the old selection inside the
+    /// sink. The assertion is the resolved centre (the IME character), not an
+    /// image-assignment count, so a repaint that reused the cached scene fails.
+    func testInputSourceChangeRepaintsTheInstanceScene() throws {
+        let reader = RingRuntimeInputSourceReader()
+        let controller = InputSourceController(reader: reader)
+        let fixture = Self.liveInputs(now: now)
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
+            liveInputs: { [weak controller] in
+                var live = fixture
+                live.inputSourceState = controller?.state
+                return live
+            },
+            registry: { BuiltinIconPlugins.makeRegistry() }
+        )
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .inputSource
+        let instance = ringInstance(fields: fields)
+        startRuntime(
+            instances: [instance],
+            inputSourceChanges: controller.$state
+                .removeDuplicates()
+                .eraseToAnyPublisher()
+        )
+
+        let baselineScene = try XCTUnwrap(runtime.cachedRingScene(for: instance.id))
+        guard case .symbol = baselineScene.center else {
+            return XCTFail("with no selected input source the centre falls back to the network glyph")
+        }
+
+        reader.select("com.apple.inputmethod.scim.itabc")
+        controller.refresh()
+
+        let repainted = try XCTUnwrap(runtime.cachedRingScene(for: instance.id))
+        guard case let .text(text)? = repainted.center else {
+            return XCTFail("the input-source centre must draw the source's marker text")
+        }
+        XCTAssertEqual(text.text, "简", "the centre shows the selected IME, not the old scene")
+    }
+
+    /// High Power Mode reaches the instance through the same `@Published`
+    /// `willSet` path as the input source. This drives the real controller
+    /// (fake helper client) and asserts the resolved ring colour, so a repaint
+    /// that kept the cached scene cannot pass.
+    func testHighPowerModeChangeRepaintsRingSceneColor() async throws {
+        store.highPowerMode.setEnabled(true)
+        await waitUntil {
+            store.highPowerMode.hasProbed && store.highPowerMode.isSupported
+        }
+
+        // Same live-input shape as production: the environment reads the
+        // controller, so the repaint only sees the new mode through the
+        // publisher payload mirror.
+        let fixture = Self.liveInputs(now: now)
+        let statusStore = store!
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
+            liveInputs: {
+                var live = fixture
+                live.isHighPowerMode = statusStore.highPowerMode.isHighPowerMode
+                return live
+            },
+            registry: { BuiltinIconPlugins.makeRegistry() }
+        )
+        let instance = ringInstance(fields: .classic)
+        startRuntime(instances: [instance])
+
+        let baseline = try XCTUnwrap(runtime.cachedRingScene(for: instance.id))
+        let baselineSegment = try XCTUnwrap(baseline.outerRing?.segments.first)
+        XCTAssertNotEqual(
+            baselineSegment.color,
+            .highPower,
+            "the fixture starts on battery, not in High Power Mode"
+        )
+
+        store.highPowerMode.setHighPowerMode(true)
+
+        let repainted = try XCTUnwrap(runtime.cachedRingScene(for: instance.id))
+        let repaintedSegment = try XCTUnwrap(repainted.outerRing?.segments.first)
+        XCTAssertEqual(
+            repaintedSegment.color,
+            .highPower,
+            "High Power Mode recolours the battery ring on the repaint"
+        )
+    }
+
+    /// Polls a condition across main-actor turns. The High Power probe and write
+    /// settle on their own tasks; bounded iterations turn a stuck one into a
+    /// failed assertion instead of a hang.
+    private func waitUntil(
+        iterations: Int = 400,
+        _ condition: () -> Bool
+    ) async {
+        for _ in 0..<iterations {
+            if condition() { return }
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        XCTFail("condition did not become true within \(iterations) turns")
+    }
+
+    // MARK: - Demand
+
+    /// The production seam: the runtime recomputes one merged
+    /// `.menuBarCenter` demand from the enabled instances. Two instances →
+    /// disable one → the union shrinks → delete the last → the demand ends.
+    /// This drives the same store the runtime writes, not a coordinator-only
+    /// contract with no production caller.
+    func testEnabledInstancesMergeIntoOneDemandAndReleaseIt() {
+        var cpuFields = IconLayerFields.classic
+        cpuFields.outerRingContent = .hardwareMonitor
+        cpuFields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+        var gpuFields = IconLayerFields.classic
+        gpuFields.outerRingContent = .hardwareMonitor
+        gpuFields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .gpuUsage
+        )
+        let a = ringInstance(fields: cpuFields, name: "A")
+        let b = ringInstance(fields: gpuFields, name: "B")
+        startRuntime(instances: [a, b])
+
+        XCTAssertEqual(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            [.cpuUsage, .gpuUsage],
+            "two enabled instances share one merged demand"
+        )
+
+        var disabledA = a
+        disabledA.isEnabled = false
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [disabledA, b])
+        XCTAssertEqual(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            [.gpuUsage],
+            "disabling one instance must drop only its samples"
+        )
+
+        settings.menuBarInstances = .empty
+        XCTAssertNil(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            "deleting the last instance must end the merged demand"
+        )
+    }
+
+    /// The `.power` centre is part of `IconLayerFields`, not of
+    /// `demandedMetrics`; the runtime must still register the shared power
+    /// sampler for it and release it when the instance goes away.
+    func testPowerCentreRegistersAndReleasesPowerSamplingDemand() {
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .power
+        let instance = ringInstance(fields: fields)
+        startRuntime(instances: [instance])
+
+        XCTAssertTrue(
+            store.powerSampling.demands.contains(.menuBarInstance),
+            "an instance showing watts must keep the shared power sampler alive"
+        )
+
+        settings.menuBarInstances = .empty
+        XCTAssertFalse(
+            store.powerSampling.demands.contains(.menuBarInstance),
+            "deleting the last power instance must release the sampler"
+        )
+    }
+
+    /// The menu-bar instances are a menu-bar-only decision. Adding, disabling
+    /// and deleting them must not touch the main icon's resolved scene or the
+    /// Dock render input (that scene plus the cache key that carries it).
+    ///
+    /// The before/after scene comes from the same `IconPresentationViewModel`
+    /// the Dock consumes, so this compares the main icon's real scene — settings
+    /// plus live snapshot — instead of only re-deriving appearance fields.
+    func testRingInstanceLifecycleLeavesTheDockSourceUntouched() {
+        let sceneBefore = mainIconScene()
+        let keyBefore = dockRenderKey(scene: sceneBefore)
+
+        let a = ringInstance(fields: .classic, name: "A")
+        startRuntime(instances: [a])
+
+        let b = ringInstance(fields: .classic, name: "B")
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [a, b])
+
+        var disabledB = b
+        disabledB.isEnabled = false
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [a, disabledB])
+
+        settings.menuBarInstances = .empty
+
+        let sceneAfter = mainIconScene()
+        XCTAssertEqual(
+            sceneAfter,
+            sceneBefore,
+            "instance lifecycle must not alter the main icon's scene"
+        )
+        XCTAssertEqual(
+            dockRenderKey(scene: sceneAfter),
+            keyBefore,
+            "the Dock renders the main icon scene only"
+        )
+    }
+
+    /// The main icon scene the Dock path consumes: the same presentation view
+    /// model and settings→input mapping `AppEnvironment` uses.
+    private func mainIconScene() -> IconSceneState {
+        makeTestIconPresentation(store: store, settings: settings).output.scene
+    }
+
+    private func dockRenderKey(scene: IconSceneState) -> DockIconRenderKey {
+        DockIconRenderKey(
+            scene: scene,
+            backgroundStyle: .dark,
+            pixelLength: DockIconRenderer.pixelSize
+        )
+    }
+
+    func testHardwareRingSlotsDemandTheirArcMetrics() {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .dual,
+            primaryMetric: .cpuUsage,
+            secondaryMetric: .fan
+        )
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage, .fanRPM(index: 0)]
+        )
+
+        fields.hardwareRingConfiguration.layout = .single
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage],
+            "a single ring must not demand its unused secondary slot"
+        )
+
+        fields.outerRingContent = .systemBattery
+        XCTAssertTrue(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty,
+            "battery rings read the snapshot, not the hardware sampler"
+        )
+    }
+
+    func testBottomIndicatorMetricDemandsItsSample() {
+        var fields = IconLayerFields.classic
+        fields.bottomIndicatorSource = .metric
+        fields.bottomIndicatorMetric = .gpuTemperature
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.gpuTemperature]
+        )
+
+        fields.bottomIndicatorSource = .hidden
+        XCTAssertTrue(MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty)
+    }
+
+    func testCenterHardwareMetricDemandsItsSample() {
+        var fields = IconLayerFields.classic
+        fields.connectionCenterSource = .hardwareMetric
+        fields.centerMetric = .cpuFrequency
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuFrequency],
+            "a hardware-metric centre must demand its sample; otherwise a CPU-frequency centre can only draw --"
+        )
+
+        // Status-snapshot readings draw from the general snapshot, not the sampler.
+        fields.centerMetric = .volume
+        XCTAssertTrue(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty,
+            "a status-snapshot centre must not register a hardware sampler demand"
+        )
+
+        // A non-hardware centre ignores a stale metric field.
+        fields.connectionCenterSource = .network
+        fields.centerMetric = .cpuFrequency
+        XCTAssertTrue(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)).isEmpty,
+            "only the `.hardwareMetric` centre reads `centerMetric`"
+        )
+    }
+
+    func testTopMarkerMetricDemandsItsSample() {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage,
+            topContent: .value(.cpuTemperature)
+        )
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage, .cpuTemperature]
+        )
+
+        fields.hardwareRingConfiguration.topContent = .value(.batteryLevel)
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage],
+            "the battery top marker reads the snapshot"
+        )
+    }
+
+    func testTopMemoryPressureDemandsThePressureSample() {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage,
+            topContent: .memoryPressure
+        )
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage, .memoryPressure],
+            "the top pressure percentage must never fall back to a static value"
+        )
+    }
+
+    func testDualFallsBackToAnotherMetricWhenSecondaryIsUnset() {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .dual,
+            primaryMetric: .cpuUsage,
+            secondaryMetric: nil
+        )
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage, .gpuUsage],
+            "the fallback arc the renderer draws still needs its sample"
+        )
+    }
+
+    func testDualFallsBackWhenSecondaryRepeatsPrimary() {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .dual,
+            primaryMetric: .cpuUsage,
+            secondaryMetric: .cpuUsage
+        )
+        XCTAssertEqual(
+            MenuBarInstanceDemandCoordinator.hardwareMetricSet(for: ringInstance(fields: fields)),
+            [.cpuUsage, .gpuUsage],
+            "a repeated secondary is normalised to the fallback before drawing"
+        )
+    }
+
+    // MARK: - Pre-first-frame state
+
+    func testRingInstanceStaysHiddenUntilFirstSuccessfulRender() throws {
+        let bar = RingRuntimeFakeBar(appearance: NSAppearance(named: .aqua)!)
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in }
+        )
+        let instance = ringInstance()
+        controller.sync(MenuBarInstancesConfiguration(instances: [instance]))
+
+        let handle = try XCTUnwrap(controller.item(for: instance.id) as? RingRuntimeFakeHandle)
+        XCTAssertFalse(handle.isVisible, "a ring must not occupy a zero-width blank slot")
+        XCTAssertEqual(handle.length, 0)
+        XCTAssertNil(handle.image)
+
+        let image = NSImage(size: NSSize(width: 24, height: 24))
+        controller.update(
+            id: instance.id,
+            renderState: MenuBarRenderState(image: image, width: 24)
+        )
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertEqual(handle.length, 24)
+        XCTAssertNotNil(handle.image)
+
+        controller.update(
+            id: instance.id,
+            renderState: MenuBarRenderState(image: nil, width: 0)
+        )
+        XCTAssertFalse(handle.isVisible, "a failed raster hides instead of leaving a blank slot")
+    }
+
+    /// A ring's first frame writes hide-then-show in one pass. The live handle
+    /// reports KVO changes asynchronously, so the hide arrives after the show.
+    /// It is our own echo, not a drag-out, and must not disable the instance.
+    func testDelayedFirstFrameHideReportIsNotAUserRemoval() throws {
+        let bar = RingRuntimeFakeBar(appearance: NSAppearance(named: .aqua)!)
+        var removed: [UUID] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { removed.append($0) }
+        )
+        let instance = ringInstance()
+        controller.sync(MenuBarInstancesConfiguration(instances: [instance]))
+
+        let handle = try XCTUnwrap(controller.item(for: instance.id) as? RingRuntimeFakeHandle)
+        XCTAssertFalse(handle.isVisible)
+        XCTAssertEqual(handle.pendingVisibilityReports, [false])
+
+        let image = NSImage(size: NSSize(width: 24, height: 24))
+        controller.update(
+            id: instance.id,
+            renderState: MenuBarRenderState(image: image, width: 24)
+        )
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertEqual(handle.pendingVisibilityReports, [false, true])
+
+        handle.deliverPendingVisibilityReports()
+
+        XCTAssertTrue(removed.isEmpty, "the delayed false belongs to our own first-frame hide")
+        XCTAssertTrue(handle.isVisible, "the instance keeps its slot after the delayed report")
+    }
+
+    func testTextInstanceStillShowsWithoutWaitingForRaster() throws {
+        let bar = RingRuntimeFakeBar(appearance: NSAppearance(named: .aqua)!)
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in }
+        )
+        let instance = MenuBarInstance(
+            top: MenuBarLine(segments: [.metric(.cpuUsage)])
+        )
+        controller.sync(MenuBarInstancesConfiguration(instances: [instance]))
+
+        let handle = try XCTUnwrap(controller.item(for: instance.id) as? RingRuntimeFakeHandle)
+        XCTAssertTrue(handle.isVisible, "the text path keeps its existing visibility behaviour")
+    }
+
+    // MARK: - Charging effect clock
+
+    /// Two charging instances must share the one injected clock: a single
+    /// claim, a single 20 Hz loop, and one repaint per instance per frame. The
+    /// animation budget is raised for this test; the default budget of 1 is
+    /// covered by `testDefaultBudgetKeepsTwoChargingInstancesStatic`.
+    func testClockStartsOnceForTwoChargingInstances() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        let a = ringInstance(name: "A")
+        let b = ringInstance(name: "B")
+        startRuntime(instances: [a, b], chargingClock: clock, maxAnimatedInstances: 2)
+
+        XCTAssertTrue(clock.isRunning, "a visible charging ring claims the shared clock")
+        XCTAssertTrue(clock.hasAnimationSurface, "one claim, not one per instance")
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertEqual(ticker.sleepCallCount, 1, "two instances must not add a second tick loop")
+
+        let handleA = try XCTUnwrap(bar.made.first)
+        let handleB = try XCTUnwrap(bar.made.last)
+        let baselineA = layerUpdates(handleA)
+        let baselineB = layerUpdates(handleB)
+        XCTAssertGreaterThanOrEqual(baselineA, 1)
+        XCTAssertGreaterThanOrEqual(baselineB, 1)
+
+        clockDate.value = now.addingTimeInterval(0.1)
+        ticker.releaseNextTick()
+        await settleClockTask {
+            layerUpdates(handleA) >= baselineA + 1 && ticker.sleepCallCount >= 2
+        }
+
+        XCTAssertEqual(layerUpdates(handleA), baselineA + 1, "one phase frame per item")
+        XCTAssertEqual(layerUpdates(handleB), baselineB + 1, "both items ride the same tick")
+        XCTAssertEqual(
+            handleA.imageAssignmentCount,
+            1,
+            "phase frames replace the layer raster, not the status-item footprint"
+        )
+        XCTAssertEqual(ticker.sleepCallCount, 2)
+    }
+
+    /// Removing the last charging instance releases the claim and stops the
+    /// shared clock; a still-charging sibling keeps it alive.
+    func testClockStopsWhenLastChargingInstanceRemoved() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        let a = ringInstance(name: "A")
+        let b = ringInstance(name: "B")
+        startRuntime(instances: [a, b], chargingClock: clock, maxAnimatedInstances: 2)
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertTrue(clock.isRunning)
+
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [b])
+        XCTAssertTrue(clock.isRunning, "the charging sibling keeps the one shared claim")
+        XCTAssertTrue(clock.hasAnimationSurface)
+
+        let sleepsWhileRunning = ticker.sleepCallCount
+        settings.menuBarInstances = .empty
+        XCTAssertFalse(clock.hasAnimationSurface, "the last instance releases the claim")
+        XCTAssertEqual(clock.animationClaimCount, 0, "the token is released, not just stopped")
+        XCTAssertFalse(clock.isRunning, "nothing left to drive the 20 Hz loop")
+
+        await settleClockTask(yields: 20)
+        XCTAssertEqual(
+            ticker.sleepCallCount,
+            sleepsWhileRunning,
+            "the cancelled loop stops sleeping"
+        )
+    }
+
+    /// Reduce Motion keeps ring instances on the static charging frame: the
+    /// runtime never claims the clock, and once the setting clears it draws
+    /// phase frames again.
+    func testReduceMotionSkipsClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+        let reduceMotion = RingRuntimeFlag(true)
+
+        startRuntime(
+            instances: [ringInstance()],
+            chargingClock: clock,
+            readReduceMotion: { reduceMotion.value }
+        )
+        await settleClockTask(yields: 20)
+
+        XCTAssertFalse(clock.hasAnimationSurface, "Reduce Motion must not claim the clock")
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(ticker.sleepCallCount, 0)
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertEqual(layerUpdates(handle), 1, "the static charging frame is still drawn")
+        XCTAssertNotNil(try ringLayerImage(handle))
+
+        reduceMotion.value = false
+        runtime.renderAll()
+        await settleClockTask { layerUpdates(handle) >= 2 }
+
+        XCTAssertTrue(clock.isRunning, "clearing Reduce Motion re-claims the clock")
+        XCTAssertEqual(layerUpdates(handle), 2, "the first phase frame follows the re-claim")
+    }
+
+    /// A phase frame only re-resolves the instance that can draw it. The
+    /// hardware-ring sibling keeps its raster untouched.
+    func testNonChargingInstanceDoesNotRepaintOnPhaseFrames() async throws {
+        installChargingFixture()
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        startRuntime(
+            instances: [
+                ringInstance(name: "Charging"),
+                ringInstance(fields: fields, name: "Hardware"),
+            ],
+            chargingClock: clock
+        )
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+
+        let chargingHandle = try XCTUnwrap(bar.made.first)
+        let hardwareHandle = try XCTUnwrap(bar.made.last)
+        let chargingBaseline = layerUpdates(chargingHandle)
+        let hardwareBaseline = layerUpdates(hardwareHandle)
+        let hardwarePixels = try pixels(of: try ringLayerImage(hardwareHandle))
+
+        clockDate.value = now.addingTimeInterval(0.1)
+        ticker.releaseNextTick()
+        await settleClockTask { ticker.sleepCallCount >= 2 }
+
+        XCTAssertEqual(
+            layerUpdates(chargingHandle),
+            chargingBaseline + 1,
+            "the charging ring draws the phase frame"
+        )
+        XCTAssertEqual(
+            layerUpdates(hardwareHandle),
+            hardwareBaseline,
+            "the hardware ring is not charging and must not repaint"
+        )
+        XCTAssertEqual(
+            try pixels(of: try ringLayerImage(hardwareHandle)).bytes,
+            hardwarePixels.bytes
+        )
+    }
+
+    /// The phase-frame budget is a criterion, not an invisible switch. Its
+    /// default is 1: a single charging ring animates next to the main icon,
+    /// while two or more ring instances draw their static frame and no clock
+    /// claim is made, so the per-frame raster cost stays bounded.
+    func testDefaultBudgetKeepsTwoChargingInstancesStatic() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        startRuntime(
+            instances: [ringInstance(name: "A"), ringInstance(name: "B")],
+            chargingClock: clock
+        )
+        await settleClockTask(yields: 20)
+
+        XCTAssertFalse(clock.hasAnimationSurface, "over the budget nothing claims the clock")
+        XCTAssertEqual(clock.animationClaimCount, 0)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(ticker.sleepCallCount, 0, "no 20 Hz loop for a static surface")
+
+        for handle in bar.made {
+            XCTAssertEqual(layerUpdates(handle), 1, "the static charging frame is drawn")
+            XCTAssertNotNil(try ringLayerImage(handle))
+        }
+        XCTAssertEqual(
+            runtime.chargingRingInstanceIDs.count,
+            2,
+            "both instances still resolve the effect"
+        )
+    }
+
+    /// A budget of 0 is the explicit "never animate instances" configuration:
+    /// even a single charging ring keeps its static frame.
+    func testZeroAnimationBudgetDrawsStaticFrame() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        startRuntime(
+            instances: [ringInstance()],
+            chargingClock: clock,
+            maxAnimatedInstances: 0
+        )
+        await settleClockTask(yields: 20)
+
+        XCTAssertFalse(clock.hasAnimationSurface, "a zero budget must not claim the clock")
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(ticker.sleepCallCount, 0)
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertEqual(layerUpdates(handle), 1, "the static charging frame is drawn")
+        XCTAssertNotNil(try ringLayerImage(handle))
+    }
+
+    /// Parity with the main icon: with the menu-bar effect off and the Dock
+    /// effect still on, the main icon draws no effect, so the instance scene
+    /// must drop it too and never claim the clock. Switching the menu-bar
+    /// effect back on restores both the effect and the claim.
+    func testMenuBarChargingOffKeepsInstanceStaticWhileDockEffectStaysOn() async throws {
+        installChargingFixture()
+        settings.showsDockChargingEffect = true
+        settings.showsMenuBarChargingEffect = false
+        XCTAssertTrue(settings.showsDockChargingEffect, "the Dock surface still animates")
+
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+        let instance = ringInstance()
+
+        startRuntime(instances: [instance], chargingClock: clock)
+        await settleClockTask(yields: 20)
+
+        XCTAssertTrue(
+            runtime.chargingRingInstanceIDs.isEmpty,
+            "the instance scene drops the effect when the menu-bar effect is off"
+        )
+        XCTAssertFalse(clock.hasAnimationSurface, "no claim while the menu bar is static")
+        XCTAssertEqual(clock.animationClaimCount, 0)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(ticker.sleepCallCount, 0)
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertEqual(layerUpdates(handle), 1, "one static frame, no animation")
+
+        settings.showsMenuBarChargingEffect = true
+        XCTAssertEqual(
+            runtime.chargingRingInstanceIDs,
+            [instance.id],
+            "turning the menu-bar effect on restores the scene's effect"
+        )
+        XCTAssertTrue(clock.hasAnimationSurface, "and re-claims the shared clock")
+        XCTAssertGreaterThan(layerUpdates(handle), 1, "the instance repaints at once")
+    }
+
+    /// A phase frame is pure animation: the scene it draws is phase-independent
+    /// and cached by the last data frame, so three ticks under unchanged data
+    /// must not resolve a single new scene while still painting three frames.
+    func testPhaseFramesReuseTheDataScene() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        startRuntime(instances: [ringInstance()], chargingClock: clock)
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+
+        let handle = try XCTUnwrap(bar.made.first)
+        let baselineImages = layerUpdates(handle)
+        let buildsAfterDataFrame = runtime.ringSceneBuilds
+        XCTAssertEqual(buildsAfterDataFrame, 1, "one ring scene per data frame")
+
+        for frame in 1...3 {
+            clockDate.value = now.addingTimeInterval(Double(frame) * 0.1)
+            ticker.releaseNextTick()
+            await settleClockTask {
+                layerUpdates(handle) >= baselineImages + frame
+                    && ticker.sleepCallCount >= frame + 1
+            }
+        }
+
+        XCTAssertEqual(
+            layerUpdates(handle),
+            baselineImages + 3,
+            "each tick still paints its frame"
+        )
+        XCTAssertEqual(
+            runtime.ringSceneBuilds,
+            buildsAfterDataFrame,
+            "three phase frames must not rebuild the data scene"
+        )
+    }
+
+    /// Reduce Motion is a system notification, not a data sample. The runtime
+    /// re-claims the clock and repaints at once instead of waiting out the
+    /// 1–5 s data-frame floor.
+    func testReduceMotionNotificationReclainsTheClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+        let reduceMotion = RingRuntimeFlag(true)
+        let notifications = NotificationCenter()
+
+        startRuntime(
+            instances: [ringInstance()],
+            chargingClock: clock,
+            readReduceMotion: { reduceMotion.value },
+            reduceMotionNotificationCenter: notifications
+        )
+        await settleClockTask(yields: 20)
+
+        let handle = try XCTUnwrap(bar.made.first)
+        XCTAssertFalse(clock.hasAnimationSurface, "Reduce Motion must not claim the clock")
+        let staticImages = layerUpdates(handle)
+
+        reduceMotion.value = false
+        notifications.post(
+            name: ChargingEffectMotionMonitor.didChangeNotification,
+            object: nil
+        )
+
+        XCTAssertTrue(clock.hasAnimationSurface, "the notification re-claims the clock at once")
+        XCTAssertEqual(clock.animationClaimCount, 1)
+        XCTAssertGreaterThan(
+            layerUpdates(handle),
+            staticImages,
+            "the instance repaints immediately instead of waiting for the next data frame"
+        )
+    }
+
+    /// The menu-bar effect switch is a parity decision, so flipping it repaints
+    /// the instances on the same run-loop turn and releases the claim.
+    func testTurningTheMenuBarEffectOffRepaintsAndReleasesTheClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        startRuntime(instances: [ringInstance()], chargingClock: clock)
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertEqual(clock.animationClaimCount, 1)
+
+        let handle = try XCTUnwrap(bar.made.first)
+        let animatedImages = layerUpdates(handle)
+
+        settings.showsMenuBarChargingEffect = false
+
+        XCTAssertEqual(clock.animationClaimCount, 0, "the setting releases the token")
+        XCTAssertFalse(clock.hasAnimationSurface)
+        XCTAssertFalse(clock.isRunning, "the shared clock stops as soon as the surface is static")
+        XCTAssertTrue(runtime.chargingRingInstanceIDs.isEmpty)
+        XCTAssertGreaterThan(
+            layerUpdates(handle),
+            animatedImages,
+            "the switch repaints immediately, not after the trailing throttle"
+        )
+    }
+
+    /// Disabling the last charging instance releases its token.
+    func testDisablingTheChargingInstanceReleasesTheClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        var instance = ringInstance()
+        startRuntime(instances: [instance], chargingClock: clock)
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertEqual(clock.animationClaimCount, 1)
+
+        instance.isEnabled = false
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
+
+        XCTAssertEqual(clock.animationClaimCount, 0, "a disabled instance releases the token")
+        XCTAssertFalse(clock.hasAnimationSurface)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertTrue(runtime.chargingRingInstanceIDs.isEmpty)
+    }
+
+    /// Hiding the charging surface (a payload with no visible content) releases
+    /// the token even though the instance itself still exists.
+    func testHidingTheChargingInstanceReleasesTheClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        let instance = ringInstance()
+        startRuntime(instances: [instance], chargingClock: clock)
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertEqual(clock.animationClaimCount, 1)
+
+        let hidden = MenuBarInstance(
+            id: instance.id,
+            name: instance.name,
+            isEnabled: true,
+            top: nil,
+            bottom: nil
+        )
+        XCTAssertFalse(hidden.hasVisibleContent, "the payload has nothing to draw")
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [hidden])
+
+        XCTAssertEqual(
+            clock.animationClaimCount,
+            0,
+            "an instance with no visible content releases the token"
+        )
+        XCTAssertFalse(clock.hasAnimationSurface)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertTrue(runtime.chargingRingInstanceIDs.isEmpty)
+    }
+
+    /// `stop()` is teardown, not a state change: it must drop the token without
+    /// waiting for a data frame.
+    func testStoppingTheRuntimeReleasesTheClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        startRuntime(instances: [ringInstance()], chargingClock: clock)
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertEqual(clock.animationClaimCount, 1)
+        let buildsBeforeStop = runtime.ringSceneBuilds
+
+        runtime.stop()
+
+        XCTAssertEqual(clock.animationClaimCount, 0, "stop() must release the token")
+        XCTAssertFalse(clock.hasAnimationSurface)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertTrue(runtime.chargingRingInstanceIDs.isEmpty)
+        XCTAssertEqual(
+            runtime.ringSceneBuilds,
+            buildsBeforeStop,
+            "stop() does not resolve another scene"
+        )
+    }
+
+    // MARK: - Charging effect fixtures
+
+    private func makeClock(
+        ticker: RingRuntimeClockTicker,
+        date: RingRuntimeDateBox
+    ) -> ChargingEffectClock {
+        let clock = ChargingEffectClock(
+            now: { date.value },
+            sleep: { try await ticker.sleep($0) }
+        )
+        testClock = clock
+        return clock
+    }
+
+    /// The app feeds the shared clock from the live battery. The test does the
+    /// same but hides the main bar, so `isRunning` proves the runtime's claim
+    /// instead of the main icon's own surface.
+    private func primeChargingClock(_ clock: ChargingEffectClock) {
+        clock.update(
+            battery: ringRuntimeCharging,
+            enabled: true,
+            reduceMotion: false,
+            displayAsleep: false,
+            menuBarVisible: false
+        )
+    }
+
+    /// Lets the clock's tick task reach its next sleep without real time
+    /// passing. Bounded so a stuck clock fails the next assertion instead of
+    /// hanging the run.
+    private func settleClockTask(
+        yields: Int = 200,
+        until condition: () -> Bool = { false }
+    ) async {
+        for _ in 0..<yields {
+            if condition() { return }
+            await Task.yield()
+        }
+    }
+
+    // MARK: - Fixtures
+
+    private static func liveInputs(
+        now: Date,
+        battery: BatteryStatus = ringRuntimeOnBattery
+    ) -> IconInstanceLiveInputs {
+        var hardware = HardwareMetricsSnapshot()
+        hardware.samples = [
+            .cpuUsage: HardwareMetricSample(
+                value: 42,
+                unit: .percent,
+                sampledAt: now,
+                source: .mach,
+                availability: .measured
+            ),
+            .gpuUsage: HardwareMetricSample(
+                value: 31,
+                unit: .percent,
+                sampledAt: now,
+                source: .mach,
+                availability: .measured
+            ),
+        ]
+        return IconInstanceLiveInputs(
+            snapshot: StatusSnapshot(
+                battery: battery,
+                wifi: WiFiStatus(state: .connected, rssi: -56),
+                connection: .wifi,
+                volume: VolumeStatus(scalar: 0.6, isMuted: false, deviceName: nil)
+            ),
+            bluetoothDevices: [],
+            batteryLevels: [:],
+            batteryLevelsUpdatedAt: nil,
+            hardwareSnapshot: hardware
+        )
+    }
+
+    /// Swaps the installed live fixture for one whose battery is charging.
+    private func installChargingFixture() {
+        InstallFixture.install(live: Self.liveInputs(now: now, battery: ringRuntimeCharging))
+    }
+
+    private func pixels(of image: NSImage) throws -> PixelBuffer {
+        let cgImage = try XCTUnwrap(
+            image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        )
+        return try PixelBuffer(image: cgImage)
+    }
+
+    private func pixels(of image: CGImage) throws -> PixelBuffer {
+        try PixelBuffer(image: image)
+    }
+
+    /// Ring ink lives in the instance's CALayer now; the status-item `image`
+    /// is only the transparent footprint. Resolve the layer raster by the
+    /// status button's instance identifier.
+    private func ringLayerImage(_ handle: RingRuntimeFakeHandle) throws -> CGImage {
+        let raw = try XCTUnwrap(handle.button?.identifier?.rawValue)
+        let id = try XCTUnwrap(UUID(uuidString: raw))
+        return try XCTUnwrap(runtime.ringLayerImageForDiagnostics(for: id))
+    }
+
+    /// Number of content writes to the ring layer. This replaces the old
+    /// `imageAssignmentCount`: a frame counts when the pixels were presented,
+    /// not when the status item was reassigned.
+    private func layerUpdates(_ handle: RingRuntimeFakeHandle) -> Int {
+        guard let raw = handle.button?.identifier?.rawValue,
+              let id = UUID(uuidString: raw) else {
+            XCTFail("status button has no instance identifier")
+            return -1
+        }
+        return runtime.ringLayerContentsUpdateCount(for: id)
+    }
+
+    private func brightPixelCount(_ pixels: PixelBuffer) -> Int {
+        stride(from: 0, to: pixels.bytes.count - 3, by: 4).reduce(into: 0) { count, index in
+            let alpha = Double(pixels.bytes[index + 3]) / 255
+            guard alpha >= 0.8 else { return }
+            let red = Double(pixels.bytes[index]) / 255
+            let green = Double(pixels.bytes[index + 1]) / 255
+            let blue = Double(pixels.bytes[index + 2]) / 255
+            let luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+            if luminance >= 0.9 { count += 1 }
+        }
+    }
+}
+
+@MainActor
+private final class RingRuntimeFakeHandle: MenuBarStatusItemHandle {
+    let button: NSStatusBarButton?
+    var length: CGFloat = 0
+    /// Models the live handle's KVO bridge: the write happens synchronously,
+    /// the report hops to the main actor before it is delivered. A programmatic
+    /// hide-then-show leaves a delayed `false` behind, exactly like the real
+    /// status item on a ring's first frame.
+    var isVisible = true {
+        didSet {
+            guard oldValue != isVisible else { return }
+            pendingVisibilityReports.append(isVisible)
+        }
+    }
+    private(set) var pendingVisibilityReports: [Bool] = []
+    var autosaveName: String?
+    var hasRemovalBehavior = false
+    var image: NSImage? {
+        didSet {
+            if image !== oldValue { imageAssignmentCount += 1 }
+        }
+    }
+    private(set) var imageAssignmentCount = 0
+    var onVisibilityChange: ((Bool) -> Void)?
+
+    init(appearance: NSAppearance?) {
+        let button = NSStatusBarButton()
+        button.appearance = appearance
+        self.button = button
+    }
+
+    /// Replays the queued reports in write order, like the main actor draining
+    /// the KVO bridge's tasks.
+    func deliverPendingVisibilityReports() {
+        let reports = pendingVisibilityReports
+        pendingVisibilityReports.removeAll()
+        for visible in reports {
+            onVisibilityChange?(visible)
+        }
+    }
+}
+
+@MainActor
+private final class RingRuntimeFakeBar: MenuBarStatusBarProviding {
+    let appearance: NSAppearance?
+    private(set) var made: [RingRuntimeFakeHandle] = []
+
+    init(appearance: NSAppearance?) {
+        self.appearance = appearance
+    }
+
+    func makeItem() -> MenuBarStatusItemHandle {
+        let handle = RingRuntimeFakeHandle(appearance: appearance)
+        made.append(handle)
+        return handle
+    }
+}
+
+private final class RingRuntimeBatteryMonitor: BatteryMonitoring {
+    let updates = AsyncStream<BatteryStatus> { $0.finish() }
+    func start() {}
+    func stop() {}
+    func refresh() {}
+    func recover() {}
+}
+
+private final class RingRuntimeWiFiMonitor: WiFiMonitoring {
+    let updates = AsyncStream<WiFiStatus> { $0.finish() }
+    func start() {}
+    func stop() {}
+    func refresh() {}
+    func recover() {}
+    func requestNameAccess() -> WiFiNameAccessRequestResult { .notNeeded }
+}
+
+private final class RingRuntimeVolumeMonitor: VolumeMonitoring {
+    let updates = AsyncStream<VolumeStatus> { $0.finish() }
+    func start() {}
+    func stop() {}
+    func refresh() {}
+    func recover() {}
+}
+
+/// Mutable input-source reader so a test can drive the real
+/// `InputSourceController.$state` publisher without touching the system's
+/// selected source.
+private final class RingRuntimeInputSourceReader: InputSourceReading {
+    private(set) var selectedID: String?
+    let sources: [RawInputSource] = [
+        RawInputSource(
+            id: "com.apple.inputmethod.scim.itabc",
+            localizedName: "简体拼音",
+            languages: ["zh-Hans"],
+            iconImageURL: nil,
+            isEnabled: true,
+            isSelectCapable: true
+        )
+    ]
+
+    func select(_ id: String?) {
+        selectedID = id
+    }
+
+    func currentKeyboardInputSourceID() -> String? { selectedID }
+    func keyboardInputSources() -> [RawInputSource] { sources }
+}
+
+/// Keeps the privileged helper off the machine while still exercising the real
+/// `HighPowerModeController` publisher.
+private final class RingRuntimeHighPowerClient: HighPowerModeClienting, @unchecked Sendable {
+    var reads = false
+
+    func protocolVersion() async throws -> Int { 2 }
+    func highPowerModeSupported() async throws -> Bool { true }
+    func readHighPowerMode() async throws -> Bool { reads }
+    func setHighPowerMode(_ enabled: Bool) async throws -> Bool { enabled }
+    func canReadLowPowerMode() async -> Bool { true }
+}
+
+/// Deterministic stand-in for the clock's 20 Hz sleep: every tick suspends
+/// until the test releases it, so start/stop can be asserted without waiting on
+/// real time. Cancellation resumes its own continuation so a stopped clock's
+/// task exits instead of leaking a suspended tick.
+private final class RingRuntimeClockTicker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending: [UUID: CheckedContinuation<Void, Never>] = [:]
+    private var cancelled: Set<UUID> = []
+    private var sleeps = 0
+
+    var sleepCallCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return sleeps
+    }
+
+    func sleep(_ duration: Duration) async throws {
+        let id = UUID()
+        noteSleep()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                if register(continuation, id: id) {
+                    continuation.resume()
+                }
+            }
+        } onCancel: {
+            cancelSleep(id)
+        }
+        try Task.checkCancellation()
+    }
+
+    /// Resumes the clock's one suspended tick.
+    func releaseNextTick() {
+        lock.lock()
+        let key = pending.keys.first
+        let continuation = key.flatMap { pending.removeValue(forKey: $0) }
+        lock.unlock()
+        continuation?.resume()
+    }
+
+    private func noteSleep() {
+        lock.lock()
+        sleeps += 1
+        lock.unlock()
+    }
+
+    /// `true` when the task was already cancelled, so the caller resumes the
+    /// continuation immediately instead of leaving it suspended.
+    private func register(_ continuation: CheckedContinuation<Void, Never>, id: UUID) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if cancelled.remove(id) != nil { return true }
+        pending[id] = continuation
+        return false
+    }
+
+    private func cancelSleep(_ id: UUID) {
+        lock.lock()
+        let continuation = pending.removeValue(forKey: id)
+        if continuation == nil {
+            cancelled.insert(id)
+        }
+        lock.unlock()
+        continuation?.resume()
+    }
+}
+
+/// Time box for the injected clock; only touched on the main actor.
+private final class RingRuntimeDateBox {
+    var value: Date
+
+    init(_ value: Date) {
+        self.value = value
+    }
+}
+
+/// A mutable read used by the injected Reduce Motion closure.
+private final class RingRuntimeFlag {
+    var value: Bool
+
+    init(_ value: Bool) {
+        self.value = value
+    }
+}
+
+private let ringRuntimeOnBattery = BatteryStatus(
+    rawPercentage: 68,
+    isPresent: true,
+    isCharging: false,
+    isLowPowerMode: false,
+    isConnectedToPower: false
+)
+
+private let ringRuntimeCharging = BatteryStatus(
+    rawPercentage: 68,
+    isPresent: true,
+    isCharging: true,
+    isLowPowerMode: false,
+    isConnectedToPower: true
+)

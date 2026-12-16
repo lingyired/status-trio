@@ -20,6 +20,9 @@ private final class YieldingPanelPresentationUpdateScheduler: PanelPresentationU
 @MainActor
 private struct PanelSettingsFingerprint: Equatable {
     let sections: [PopupSection]
+    let quickActionIDs: [QuickActionID]
+    let quickActionColumns: QuickActionColumns
+    let quickActionTileHeight: QuickActionTileHeight
     let showsBatteryPowerInfoBar: Bool
     let batteryPowerOptions: BatteryPowerDisplayOptions
     let showsBatteryPowerFlow: Bool
@@ -28,6 +31,7 @@ private struct PanelSettingsFingerprint: Equatable {
     let returnsToSummaryOnOpen: Bool
     let hiddenBrightnessDisplayIDs: Set<String>
     let showsChargeToFullNowButton: Bool
+    let showsLegacyChargeToFullButton: Bool
     let showsBluetoothListeningMode: Bool
     let previewsBluetoothListeningMode: Bool
     let previewDeviceName: String
@@ -43,6 +47,9 @@ private struct PanelSettingsFingerprint: Equatable {
 
     init(settings: SettingsStore) {
         sections = settings.visiblePopupSections
+        quickActionIDs = settings.quickActionIDs
+        quickActionColumns = settings.quickActionColumns
+        quickActionTileHeight = settings.quickActionTileHeight
         showsBatteryPowerInfoBar = settings.showsBatteryPowerInfoBar
         batteryPowerOptions = settings.batteryPowerDisplayOptions
         showsBatteryPowerFlow = settings.showsBatteryPowerFlow
@@ -51,6 +58,7 @@ private struct PanelSettingsFingerprint: Equatable {
         returnsToSummaryOnOpen = settings.returnsToSummaryOnOpen
         hiddenBrightnessDisplayIDs = settings.hiddenBrightnessDisplayIDs
         showsChargeToFullNowButton = settings.showsChargeToFullNowButton
+        showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
         showsBluetoothListeningMode = settings.showsBluetoothListeningMode
         previewsBluetoothListeningMode = settings.previewsBluetoothListeningMode
         previewDeviceName = settings.bluetoothListeningModePreviewDeviceName
@@ -68,6 +76,7 @@ private struct PanelSettingsFingerprint: Equatable {
 
 @MainActor
 final class StatusPanelViewModel: ObservableObject {
+
     struct RefreshRegions: OptionSet {
         let rawValue: UInt16
         static let batteryDetails = Self(rawValue: 1 << 0)
@@ -115,12 +124,37 @@ final class StatusPanelViewModel: ObservableObject {
     @Published private(set) var wifiDetails: WiFiPanelState
     @Published private(set) var wiredDetails: PanelDetailState
     @Published private(set) var chargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
-    /// The battery summary card keeps honoring the Settings toggle: the row only
-    /// appears there when the user has enabled it. The battery details page uses
-    /// the ungated `chargeToFullNowPresentation` above.
-    @Published private(set) var summaryChargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
+    /// The action shown by every panel surface (summary card and battery
+    /// details page). Both honor the Settings toggle; `chargeToFullNowPresentation`
+    /// above keeps the controller state regardless of the toggle.
+    @Published private(set) var displayedChargeToFullNowPresentation: ChargeToFullNowPresentation = .hidden
     @Published private(set) var visiblePopupSections: [PopupSection]
-    @Published private(set) var route: StatusPanelRoute = .summary
+    @Published private(set) var route: StatusPanelRoute = .summary {
+        didSet {
+            guard route != oldValue else { return }
+            routeDidChange?(route)
+        }
+    }
+    @Published private(set) var detailPresentation: StatusPanelDetailPresentation = .inline
+    /// How a menu-bar instance opened this presentation, if it did. Nil for
+    /// the main icon and for ordinary panel use.
+    ///
+    /// `.detailOnly` keeps the historical behavior (the detail owns the panel,
+    /// the summary and footer are hidden). `.withSummary` keeps the summary in
+    /// the main window and hosts the detail beside it.
+    @Published private(set) var instancePanelMode: InstancePanelMode?
+
+    var isInstanceDetailOnly: Bool { instancePanelMode == .detailOnly }
+
+    /// A menu-bar instance asked for the summary plus its detail, so the
+    /// attached detail window is required even when the global alongside
+    /// preference is off. Geometry can still fall back to an inline detail.
+    var requiresAlongsideDetail: Bool { instancePanelMode == .withSummary }
+
+    /// Called after `route` commits a new value, before the next render pass.
+    /// The window owner places the attached detail from here; reading route
+    /// from a `@Published` subscriber would see the not-yet-committed value.
+    var routeDidChange: ((StatusPanelRoute) -> Void)?
     @Published private(set) var wifiDisclosure = WiFiPanelDisclosureState()
     /// The panel background actually drawn, after Reduce Transparency collapses
     /// it to `.solid`. The SwiftUI card layer reads this to pick the matching
@@ -153,6 +187,18 @@ final class StatusPanelViewModel: ObservableObject {
     /// Persisted per-list layout, shared with the views so a reopened panel can
     /// reserve last time's height while the lists re-read their rows.
     let layoutSnapshots: PanelListLayoutSnapshotStore
+    /// The last collapsed height SwiftUI actually laid out for each output row,
+    /// keyed by row identity and tagged with the layout it was measured for.
+    /// Filled from `OutputDeviceRowHeightKey`, so the reopen snapshot records
+    /// the real fallback layout (inline AirPods groups, a wrapped unavailable
+    /// caption) instead of a mapper-only estimate, and a layout change retires
+    /// the old value instead of preferring it forever.
+    private var measuredOutputRowHeights: [PanelAudioDeviceID: MeasuredOutputRowHeight] = [:]
+
+    private struct MeasuredOutputRowHeight: Equatable {
+        let height: CGFloat
+        let signature: OutputDeviceRowLayoutSignature
+    }
     private let localization: Localization
     private let inputSourceController: InputSourceController
     private let chargeToFullNow: ChargeToFullNowController?
@@ -163,6 +209,57 @@ final class StatusPanelViewModel: ObservableObject {
     private var sourceDemandCancellables: Set<AnyCancellable> = []
     private var subscribedSourceDemand: SourceDemand?
     @Published private var bluetoothPresentationRevision = 0
+    /// The card's fine-grained metrics source. Deliberately not part of the
+    /// panel's @Published snapshot: a 2-second tick must not re-render other
+    /// sections or the icon.
+    var hardwareMonitor: HardwareMonitorObservable { store.hardwareMetrics.observable }
+    var topApps: TopAppsObservable { store.topApps.observable }
+    /// Card tiles in the user's chosen order, filtered to enabled metrics.
+    @Published private(set) var hardwareMonitorMetrics: [HardwareMonitorMetric]
+    /// Shared per-metric colours shown on the card bars (same field as the ring).
+    @Published private(set) var hardwareMonitorMetricColors: [HardwareMonitorMetric: IconRGBA]
+    /// SSD ring colour. SSD usage is not a sampled metric, so it is not part of
+    /// `hardwareMonitorMetricColors`; it still comes from settings so the panel
+    /// and the settings colour row stay in sync.
+    @Published private(set) var hardwareDiskRingColor: IconRGBA
+    @Published private(set) var panelLevelSliderColor: PanelLevelSliderColorSelection
+    @Published private(set) var panelLevelSliderMatchesBrightnessThickness: Bool
+    @Published private(set) var statusPanelBoldTextEnabled: Bool
+    @Published private(set) var statusPanelMediumTextEnabled: Bool
+    /// Legacy macOS 13–15 "立即充满电" row on the battery details page. Mirrored
+    /// here so turning its setting off hides the row in an already-open panel;
+    /// reading `SettingsStore` directly left the row visible until the panel
+    /// was recreated.
+    @Published private(set) var showsLegacyChargeToFullButton: Bool
+    /// Broadband caps (Mbps) for the network-speed tiles.
+    @Published private(set) var hardwareSpeedCapsMbps: [HardwareMonitorMetric: Double]
+    /// Which hardware-summary blocks are visible.
+    @Published private(set) var showsHardwareRings: Bool
+    @Published private(set) var showsHardwareSummaryRow: Bool
+    /// Whether detail pages show the ranked top-application list.
+    @Published private(set) var showsHardwareTopApps: Bool
+    /// Which ring cards and bottom info-bar items the summary draws; hidden
+    /// items collapse so the rest divide the width evenly.
+    @Published private(set) var enabledHardwareRingSlots: Set<HardwareRingSlot>
+    @Published private(set) var enabledHardwareSummaryMetrics: Set<HardwareSummaryMetric>
+    /// Unit style for network/disk rates in the summary row and the menu bar.
+    @Published private(set) var hardwareSpeedUnitStyle: SpeedUnitStyle
+    /// Unit style for the CPU/GPU ring-centre temperatures ("61°" / "61°C").
+    @Published private(set) var hardwareTemperatureUnitStyle: TemperatureUnitStyle
+    /// Whether the RAM ring reads as consumed/remaining/pressure; SSD stays used/remaining.
+    @Published private(set) var memoryRingDisplayMode: MemoryRingDisplayMode
+    @Published private(set) var ssdRingDisplayMode: RingValueDisplayMode
+    @Published private(set) var cpuRingCenterContent: HardwareRingCenterContent
+    @Published private(set) var gpuRingCenterContent: HardwareRingCenterContent
+    @Published private(set) var hardwareTemperatureMonitoringEnabled: Bool
+    /// Whether the four panel rings split their progress across the top gap
+    /// (left half 0–50%, right half 50–100%) instead of absorbing it.
+    @Published private(set) var hardwareRingSplitGapProgress: Bool
+    /// Whether the SSD ring percentage pools ticked external volumes, and which
+    /// external volume mount paths are ticked.
+    @Published private(set) var hardwareSSDIncludeExternalInPercent: Bool
+    @Published private(set) var hardwareSSDExternalVolumePaths: Set<String>
+
     private var isStarted = false
     private var bluetoothIsExpanded = false
     /// Whether the volume section has published a real, non-empty device list
@@ -179,14 +276,18 @@ final class StatusPanelViewModel: ObservableObject {
     /// enough that the drag-tuning coalescer would only make the row lag behind
     /// the pointer, so those level changes publish on the same runloop.
     private var isWheelAdjustingVolume = false
-    /// A drag emits levels far faster than the row can usefully draw them.
-    /// Coalescing to 10 Hz stops the panel hosting view from laying out the
-    /// whole tree on every tick (#263); the slider's local draft keeps the
-    /// gesture responsive in between.
+    /// Coalesces non-gesture (background monitor) level changes to 10 Hz so the
+    /// panel hosting view does not lay out the whole tree on every poll (#263).
+    /// A user gesture — wheel or slider drag/click — bypasses this entirely and
+    /// publishes each 30 Hz slider report, so the row stays glued to the pointer.
     static let levelVolumePublishInterval: Duration = .milliseconds(100)
     private var pendingRefreshRegions: RefreshRegions = []
+    /// True while a battery tick is driving the charge-to-full demand, so the
+    /// nested presentation publish does not read a not-yet-committed snapshot.
+    private var isUpdatingChargeDemand = false
     private var lastPanelSettingsFingerprint: PanelSettingsFingerprint?
     private var panelSettingsCheckScheduled = false
+    private var hardwareDemandRecomputeScheduled = false
     private var lifecycleGeneration = 0
 
     /// Tests observe deliveries from the single popup-snapshot subscription
@@ -194,6 +295,18 @@ final class StatusPanelViewModel: ObservableObject {
     var popupSourceEventForTesting: (() -> Void)?
 
     var isShowingDetailPage: Bool { route != .summary }
+
+    /// True whenever the summary page is on screen: either it is the route, or
+    /// a selected detail page is shown alongside it.
+    var isSummaryVisible: Bool {
+        route == .summary || detailPresentation == .alongside
+    }
+
+    /// The open system-monitor detail page, if the route is one.
+    private var activeDetailKind: HardwareDetailKind? {
+        if case let .hardwareDetail(kind) = route { return kind }
+        return nil
+    }
 
     init(
         store: SystemStatusStore,
@@ -216,6 +329,34 @@ final class StatusPanelViewModel: ObservableObject {
         self.updateScheduler = updateScheduler
         self.actions = actions
         visiblePopupSections = settings.visiblePopupSections
+        hardwareMonitorMetrics = settings.visibleHardwareMetrics
+        hardwareMonitorMetricColors = settings.hardwareMonitorMetricColors
+        hardwareDiskRingColor = settings.hardwareDiskRingColor
+        panelLevelSliderColor = settings.panelLevelSliderColor
+        panelLevelSliderMatchesBrightnessThickness =
+            settings.panelLevelSliderMatchesBrightnessThickness
+        statusPanelBoldTextEnabled = settings.statusPanelBoldTextEnabled
+        statusPanelMediumTextEnabled = settings.statusPanelMediumTextEnabled
+        showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
+        showsHardwareRings = settings.showsHardwareRings
+        showsHardwareSummaryRow = settings.showsHardwareSummaryRow
+        showsHardwareTopApps = settings.showsHardwareTopApps
+        enabledHardwareRingSlots = settings.enabledHardwareRingSlots
+        enabledHardwareSummaryMetrics = settings.enabledHardwareSummaryMetrics
+        hardwareSpeedUnitStyle = settings.hardwareSpeedUnitStyle
+        hardwareTemperatureUnitStyle = settings.hardwareRingConfiguration.temperatureUnitStyle
+        memoryRingDisplayMode = settings.memoryRingDisplayMode
+        ssdRingDisplayMode = settings.ssdRingDisplayMode
+        cpuRingCenterContent = settings.cpuRingCenterContent
+        gpuRingCenterContent = settings.gpuRingCenterContent
+        hardwareTemperatureMonitoringEnabled = settings.hardwareTemperatureMonitoringEnabled
+        hardwareRingSplitGapProgress = settings.hardwareRingSplitGapProgress
+        hardwareSSDIncludeExternalInPercent = settings.hardwareSSDIncludeExternalInPercent
+        hardwareSSDExternalVolumePaths = settings.hardwareSSDExternalVolumePaths
+        hardwareSpeedCapsMbps = [
+            .downloadSpeed: settings.hardwareDownloadCapMbps,
+            .uploadSpeed: settings.hardwareUploadCapMbps
+        ]
         battery = PanelPresentationMapper.battery(
             store.popupSnapshot.battery,
             powerSample: store.powerSampling.systemPower,
@@ -298,14 +439,35 @@ final class StatusPanelViewModel: ObservableObject {
         lifecycleGeneration &+= 1
         lastPanelSettingsFingerprint = PanelSettingsFingerprint(settings: settings)
         panelSettingsCheckScheduled = false
+        hardwareDemandRecomputeScheduled = false
         let sections = settings.visiblePopupSections
         if visiblePopupSections != sections { visiblePopupSections = sections }
+        let metrics = settings.visibleHardwareMetrics
+        if hardwareMonitorMetrics != metrics { hardwareMonitorMetrics = metrics }
+        if hardwareMonitorMetricColors != settings.hardwareMonitorMetricColors {
+            hardwareMonitorMetricColors = settings.hardwareMonitorMetricColors
+        }
+        if hardwareDiskRingColor != settings.hardwareDiskRingColor {
+            hardwareDiskRingColor = settings.hardwareDiskRingColor
+        }
+        if statusPanelBoldTextEnabled != settings.statusPanelBoldTextEnabled {
+            statusPanelBoldTextEnabled = settings.statusPanelBoldTextEnabled
+        }
+        if statusPanelMediumTextEnabled != settings.statusPanelMediumTextEnabled {
+            statusPanelMediumTextEnabled = settings.statusPanelMediumTextEnabled
+        }
+        let caps: [HardwareMonitorMetric: Double] = [
+            .downloadSpeed: settings.hardwareDownloadCapMbps,
+            .uploadSpeed: settings.hardwareUploadCapMbps
+        ]
+        if hardwareSpeedCapsMbps != caps { hardwareSpeedCapsMbps = caps }
         subscribeToPopupPresentationSources()
         subscribeToChargeToFullNow()
         subscribeToEffectivePanelBackgroundStyle()
         reconcileSourceSubscriptions()
         refreshAll()
         updatePowerSamplingDemand()
+        updateHardwareMetricsDemand()
 
         // A no-battery Mac gets its panel title from the shared whole-machine
         // reading, and the provisional info bar shows the other rails; refresh
@@ -326,7 +488,7 @@ final class StatusPanelViewModel: ObservableObject {
                         showsPowerInfoBar: self.settings.showsBatteryPowerInfoBar,
                         powerInfoBarIsLoading: !self.store.powerSampling.hasCompletedFirstRead,
                         localization: self.localization,
-                        chargeToFullNow: self.summaryChargeToFullNowPresentation
+                        chargeToFullNow: self.displayedChargeToFullNowPresentation
                     )
                     if self.battery != next { self.battery = next }
                 }
@@ -344,8 +506,9 @@ final class StatusPanelViewModel: ObservableObject {
 
         store.$isPopoverVisible
             .dropFirst()
-            .sink { [weak self] _ in
+            .sink { [weak self] visible in
                 self?.coalesceControllerUpdate([.bluetooth, .volume])
+                self?.updateHardwareMetricsDemand(popoverVisible: visible)
             }
             .store(in: &cancellables)
 
@@ -356,6 +519,215 @@ final class StatusPanelViewModel: ObservableObject {
             .dropFirst()
             .sink { [weak self] order, enabled in
                 self?.settingsSectionsChanged(order: order, enabled: enabled)
+            }
+            .store(in: &cancellables)
+
+        Publishers.CombineLatest(
+            settings.$hardwareMonitorMetricOrder,
+            settings.$enabledHardwareMonitorMetrics
+        )
+            .removeDuplicates { $0.0 == $1.0 && $0.1 == $1.1 }
+            .sink { [weak self] _, _ in
+                guard let self else { return }
+                let metrics = self.settings.visibleHardwareMetrics
+                if self.hardwareMonitorMetrics != metrics { self.hardwareMonitorMetrics = metrics }
+                self.updateHardwareMetricsDemand()
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareMonitorMetricColors
+            .removeDuplicates()
+            .sink { [weak self] colors in
+                guard let self else { return }
+                if self.hardwareMonitorMetricColors != colors { self.hardwareMonitorMetricColors = colors }
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareDiskRingColor
+            .removeDuplicates()
+            .sink { [weak self] color in
+                guard let self else { return }
+                if self.hardwareDiskRingColor != color { self.hardwareDiskRingColor = color }
+            }
+            .store(in: &cancellables)
+
+        settings.samplingCadencePublisher
+            .sink { [weak self] in self?.updateHardwareMetricsDemand() }
+            .store(in: &cancellables)
+
+        settings.$hardwareTopAppsRefreshSeconds
+            .sink { [weak self] seconds in self?.updateHardwareMetricsDemand(topAppsSeconds: seconds) }
+            .store(in: &cancellables)
+
+        settings.$showsHardwareRings
+            .removeDuplicates()
+            .sink { [weak self] value in
+                guard let self, self.showsHardwareRings != value else { return }
+                self.showsHardwareRings = value
+                self.scheduleHardwareDemandRecompute()
+            }
+            .store(in: &cancellables)
+
+        settings.$showsHardwareSummaryRow
+            .removeDuplicates()
+            .sink { [weak self] value in
+                guard let self, self.showsHardwareSummaryRow != value else { return }
+                self.showsHardwareSummaryRow = value
+                self.scheduleHardwareDemandRecompute()
+            }
+            .store(in: &cancellables)
+
+        settings.$showsHardwareTopApps
+            .removeDuplicates()
+            .sink { [weak self] value in
+                guard let self, self.showsHardwareTopApps != value else { return }
+                self.showsHardwareTopApps = value
+                self.updateHardwareMetricsDemand()
+            }
+            .store(in: &cancellables)
+
+        settings.$enabledHardwareRingSlots
+            .removeDuplicates()
+            .sink { [weak self] slots in
+                guard let self, self.enabledHardwareRingSlots != slots else { return }
+                self.enabledHardwareRingSlots = slots
+                self.scheduleHardwareDemandRecompute()
+            }
+            .store(in: &cancellables)
+
+        settings.$enabledHardwareSummaryMetrics
+            .removeDuplicates()
+            .sink { [weak self] metrics in
+                guard let self, self.enabledHardwareSummaryMetrics != metrics else { return }
+                self.enabledHardwareSummaryMetrics = metrics
+                self.scheduleHardwareDemandRecompute()
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareSpeedUnitStyle
+            .removeDuplicates()
+            .sink { [weak self] style in
+                guard let self, self.hardwareSpeedUnitStyle != style else { return }
+                self.hardwareSpeedUnitStyle = style
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareRingConfiguration
+            .map(\.temperatureUnitStyle)
+            .removeDuplicates()
+            .sink { [weak self] style in
+                guard let self, self.hardwareTemperatureUnitStyle != style else { return }
+                self.hardwareTemperatureUnitStyle = style
+            }
+            .store(in: &cancellables)
+
+        settings.$memoryRingDisplayMode
+            .removeDuplicates()
+            .sink { [weak self] mode in
+                guard let self, self.memoryRingDisplayMode != mode else { return }
+                self.memoryRingDisplayMode = mode
+                // Pressure mode is the only RAM ring mode that samples the
+                // pressure reading, so the demand set changes with the mode.
+                self.scheduleHardwareDemandRecompute()
+            }
+            .store(in: &cancellables)
+
+        settings.$ssdRingDisplayMode
+            .removeDuplicates()
+            .sink { [weak self] mode in
+                guard let self, self.ssdRingDisplayMode != mode else { return }
+                self.ssdRingDisplayMode = mode
+            }
+            .store(in: &cancellables)
+
+        settings.$cpuRingCenterContent
+            .removeDuplicates()
+            .sink { [weak self] content in
+                guard let self, self.cpuRingCenterContent != content else { return }
+                self.cpuRingCenterContent = content
+            }
+            .store(in: &cancellables)
+
+        settings.$gpuRingCenterContent
+            .removeDuplicates()
+            .sink { [weak self] content in
+                guard let self, self.gpuRingCenterContent != content else { return }
+                self.gpuRingCenterContent = content
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareTemperatureMonitoringEnabled
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                guard let self, self.hardwareTemperatureMonitoringEnabled != enabled else { return }
+                self.hardwareTemperatureMonitoringEnabled = enabled
+                self.scheduleHardwareDemandRecompute()
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareRingSplitGapProgress
+            .removeDuplicates()
+            .sink { [weak self] split in
+                guard let self, self.hardwareRingSplitGapProgress != split else { return }
+                self.hardwareRingSplitGapProgress = split
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareSSDIncludeExternalInPercent
+            .removeDuplicates()
+            .sink { [weak self] include in
+                guard let self, self.hardwareSSDIncludeExternalInPercent != include else { return }
+                self.hardwareSSDIncludeExternalInPercent = include
+            }
+            .store(in: &cancellables)
+
+        settings.$hardwareSSDExternalVolumePaths
+            .removeDuplicates()
+            .sink { [weak self] paths in
+                guard let self, self.hardwareSSDExternalVolumePaths != paths else { return }
+                self.hardwareSSDExternalVolumePaths = paths
+            }
+            .store(in: &cancellables)
+
+        settings.$panelLevelSliderColor
+            .removeDuplicates()
+            .sink { [weak self] color in
+                guard let self, self.panelLevelSliderColor != color else { return }
+                self.panelLevelSliderColor = color
+            }
+            .store(in: &cancellables)
+
+        settings.$panelLevelSliderMatchesBrightnessThickness
+            .removeDuplicates()
+            .sink { [weak self] matches in
+                guard let self,
+                      self.panelLevelSliderMatchesBrightnessThickness != matches else { return }
+                self.panelLevelSliderMatchesBrightnessThickness = matches
+            }
+            .store(in: &cancellables)
+
+        settings.$statusPanelBoldTextEnabled
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                guard let self else { return }
+                if self.statusPanelBoldTextEnabled != enabled { self.statusPanelBoldTextEnabled = enabled }
+            }
+            .store(in: &cancellables)
+
+        settings.$statusPanelMediumTextEnabled
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                guard let self else { return }
+                if self.statusPanelMediumTextEnabled != enabled { self.statusPanelMediumTextEnabled = enabled }
+            }
+            .store(in: &cancellables)
+
+        Publishers.CombineLatest(settings.$hardwareDownloadCapMbps, settings.$hardwareUploadCapMbps)
+            .removeDuplicates { $0.0 == $1.0 && $0.1 == $1.1 }
+            .sink { [weak self] download, upload in
+                guard let self else { return }
+                let caps: [HardwareMonitorMetric: Double] = [.downloadSpeed: download, .uploadSpeed: upload]
+                if self.hardwareSpeedCapsMbps != caps { self.hardwareSpeedCapsMbps = caps }
             }
             .store(in: &cancellables)
         // Non-section settings are delivered from `willSet`; only queue the
@@ -383,7 +755,11 @@ final class StatusPanelViewModel: ObservableObject {
     private func subscribeToEffectivePanelBackgroundStyle() {
         settings.$panelBackgroundStyle
             .removeDuplicates()
-            .sink { [weak self] _ in self?.refreshEffectivePanelBackgroundStyle() }
+            // @Published emits in willSet, so reading settings.panelBackgroundStyle
+            // inside the sink would still return the old value. Use the emitted
+            // style so the SwiftUI card surface updates in place instead of
+            // waiting for the next panel reopen.
+            .sink { [weak self] style in self?.applyEffectivePanelBackgroundStyle(for: style) }
             .store(in: &cancellables)
         NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
@@ -393,8 +769,12 @@ final class StatusPanelViewModel: ObservableObject {
     }
 
     private func refreshEffectivePanelBackgroundStyle() {
+        applyEffectivePanelBackgroundStyle(for: settings.panelBackgroundStyle)
+    }
+
+    private func applyEffectivePanelBackgroundStyle(for style: PanelBackgroundStyle) {
         let next = PanelBackgroundStyle.renderStyle(
-            for: settings.panelBackgroundStyle,
+            for: style,
             reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         )
         if next != effectivePanelBackgroundStyle {
@@ -409,6 +789,7 @@ final class StatusPanelViewModel: ObservableObject {
         pendingRefreshRegions = []
         lastPanelSettingsFingerprint = nil
         panelSettingsCheckScheduled = false
+        hardwareDemandRecomputeScheduled = false
         volumeDeviceRowsLoaded = false
         cancelLevelVolumePublish()
         lastLiveVolumeStatus = nil
@@ -417,57 +798,110 @@ final class StatusPanelViewModel: ObservableObject {
         subscribedSourceDemand = nil
         chargeToFullNow?.clearDemand()
         chargeToFullNowPresentation = .hidden
-        summaryChargeToFullNowPresentation = .hidden
+        displayedChargeToFullNowPresentation = .hidden
         store.powerSampling.end(.panel)
         store.powerSampling.end(.powerInfoBar)
+        store.hardwareMetrics.end(.panel)
+        store.topApps.setDemand(nil)
         cancellables.removeAll()
     }
 
-    func showBatteryPage() {
-        guard settings.visiblePopupSections.contains(.battery),
-              canOpenBatteryPage else {
+    func showBatteryPage(fromMenuBarInstance: Bool = false) {
+        guard canOpenBatteryPage,
+              fromMenuBarInstance || settings.visiblePopupSections.contains(.battery) else {
             showSummaryPage()
             return
         }
-        transition(to: .battery)
+        if !fromMenuBarInstance {
+            guard !closeOpenDetailIfAlreadyShowing(.battery) else { return }
+        }
+        guard transition(to: .battery) else { return }
         actions.batteryDetailsAppeared()
         refreshBatteryDetails()
     }
 
-    func showWiFiPage(showsDetailsInitially: Bool) {
-        guard settings.visiblePopupSections.contains(.network) else {
+    func showWiFiPage(showsDetailsInitially: Bool, fromMenuBarInstance: Bool = false) {
+        guard fromMenuBarInstance || settings.visiblePopupSections.contains(.network) else {
             showSummaryPage()
             return
         }
-        wifiDisclosure = WiFiPanelDisclosureState(
-            showsDetails: showsDetailsInitially,
-            showsMore: false
-        )
-        transition(to: .wifi)
+        if !fromMenuBarInstance {
+            guard !closeOpenDetailIfAlreadyShowing(.wifi) else { return }
+        }
+        let opensNewPage = route != .wifi
+        if opensNewPage {
+            wifiDisclosure = WiFiPanelDisclosureState(
+                showsDetails: showsDetailsInitially,
+                showsMore: false
+            )
+        }
+        guard transition(to: .wifi) else { return }
         actions.wifiDetailsOpened()
         refreshWiFiDetails()
     }
 
-    func showWiredPage() {
-        guard settings.visiblePopupSections.contains(.network) else {
+    func showWiredPage(fromMenuBarInstance: Bool = false) {
+        guard fromMenuBarInstance || settings.visiblePopupSections.contains(.network) else {
             showSummaryPage()
             return
         }
-        transition(to: .ethernet)
+        if !fromMenuBarInstance {
+            guard !closeOpenDetailIfAlreadyShowing(.ethernet) else { return }
+        }
+        guard transition(to: .ethernet) else { return }
         actions.wiredDetailsOpened()
         refreshWiredDetailsAndNetwork()
     }
 
-    func showInputSourcePage() {
-        guard settings.visiblePopupSections.contains(.inputSource) else {
+    func showInputSourcePage(fromMenuBarInstance: Bool = false) {
+        guard fromMenuBarInstance || settings.visiblePopupSections.contains(.inputSource) else {
             showSummaryPage()
             return
+        }
+        if !fromMenuBarInstance {
+            guard !closeOpenDetailIfAlreadyShowing(.inputSource) else { return }
         }
         transition(to: .inputSource)
     }
 
+    /// Opens one unified system-monitor detail page. Requires the hardware
+    /// monitor section to be visible (same gate as the summary), unless a
+    /// menu-bar instance's explicit click action is the caller: that action is
+    /// an intentional deep link and must not silently fall back to the summary.
+    func showHardwareDetail(_ kind: HardwareDetailKind, fromMenuBarInstance: Bool = false) {
+        guard fromMenuBarInstance || settings.visiblePopupSections.contains(.hardwareMonitor) else {
+            showSummaryPage()
+            return
+        }
+        if fromMenuBarInstance {
+            // An instance's click action is a deep link, not the summary card's
+            // "click the same entry again to close" toggle. Reopening after a
+            // panel close must land on the same detail, not the summary.
+            if route != .hardwareDetail(kind) {
+                _ = transition(to: .hardwareDetail(kind))
+            }
+            return
+        }
+        guard !closeOpenDetailIfAlreadyShowing(.hardwareDetail(kind)) else { return }
+        transition(to: .hardwareDetail(kind))
+    }
+
     func showSummaryPage() {
         closeCurrentPage()
+    }
+
+    /// Records how a menu-bar instance opened the panel and, for the
+    /// detail-only mode, forces the detail inline exactly as before.
+    func setInstancePanelMode(_ mode: InstancePanelMode?) {
+        guard instancePanelMode != mode else { return }
+        instancePanelMode = mode
+        if mode == .detailOnly { setDetailPresentation(.inline) }
+    }
+
+    func setDetailPresentation(_ presentation: StatusPanelDetailPresentation) {
+        guard detailPresentation != presentation else { return }
+        detailPresentation = presentation
+        updateHardwareMetricsDemand()
     }
 
     func setWiFiShowsDetails(_ showsDetails: Bool) {
@@ -508,7 +942,7 @@ final class StatusPanelViewModel: ObservableObject {
         case .ethernet:
             actions.wiredDetailsOpened()
             refreshWiredDetailsAndNetwork()
-        case .inputSource:
+        case .inputSource, .hardwareDetail:
             break
         }
     }
@@ -761,7 +1195,7 @@ final class StatusPanelViewModel: ObservableObject {
     private func subscribeToChargeToFullNow() {
         guard let chargeToFullNow else {
             chargeToFullNowPresentation = .hidden
-            summaryChargeToFullNowPresentation = .hidden
+            displayedChargeToFullNowPresentation = .hidden
             return
         }
 
@@ -769,23 +1203,30 @@ final class StatusPanelViewModel: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] presentation in
                 guard let self else { return }
-                chargeToFullNowPresentation = presentation
-                refreshSummaryChargeToFullNowPresentation()
-                refreshBatterySummary()
+                // A battery tick drives `updateChargeToFullNowDemand`, which
+                // applies the resolved value with the delivered battery. A
+                // publish from inside that call happens during `@Published`
+                // willSet, so `store.popupSnapshot` is still the previous
+                // value; skip here instead of mapping a stale battery.
+                if isUpdatingChargeDemand { return }
+                applyChargeToFullNowPresentation(
+                    presentation,
+                    battery: nil,
+                    percentage: store.popupSnapshot.battery.percentage
+                )
             }
             .store(in: &cancellables)
 
-        // The Settings toggle only gates the summary card; the battery details
-        // page uses the ungated presentation. Refresh the summary immediately on
-        // toggle so turning it off/on updates the card without waiting for the
-        // next battery tick.
+        // The Settings toggle gates both the summary card and the battery
+        // details page. Refresh immediately on toggle so turning it off/on
+        // updates either surface without waiting for the next battery tick.
         settings.$showsChargeToFullNowButton
             .removeDuplicates()
             .sink { [weak self] enabled in
                 guard let self else { return }
                 // `@Published` emits before the stored property updates, so use
                 // the emitted value rather than re-reading the store here.
-                refreshSummaryChargeToFullNowPresentation(settingEnabled: enabled)
+                refreshDisplayedChargeToFullNowPresentation(settingEnabled: enabled)
                 refreshBatterySummary()
             }
             .store(in: &cancellables)
@@ -814,13 +1255,37 @@ final class StatusPanelViewModel: ObservableObject {
         .store(in: &cancellables)
     }
 
-    private func refreshSummaryChargeToFullNowPresentation(
+    /// Resolve the raw controller presentation against the displayed battery so
+    /// the summary card and the battery detail page both hide the charge-to-full
+    /// row at 100%. The controller keeps its session; only the rendered row is
+    /// affected.
+    private func applyChargeToFullNowPresentation(
+        _ presentation: ChargeToFullNowPresentation,
+        battery deliveredBattery: BatteryStatus?,
+        percentage: Int
+    ) {
+        let resolved = presentation.hidingPanelActionAtFullCharge(percentage: percentage)
+        let changed = resolved != chargeToFullNowPresentation
+        if changed {
+            chargeToFullNowPresentation = resolved
+            refreshDisplayedChargeToFullNowPresentation()
+        }
+        // On a battery tick the delivered status is authoritative; reading
+        // `store.popupSnapshot` here would see the previous value.
+        if let deliveredBattery {
+            refreshBatterySummary(status: deliveredBattery)
+        } else if changed {
+            refreshBatterySummary()
+        }
+    }
+
+    private func refreshDisplayedChargeToFullNowPresentation(
         settingEnabled: Bool? = nil
     ) {
         let enabled = settingEnabled ?? settings.showsChargeToFullNowButton
         let next = enabled ? chargeToFullNowPresentation : .hidden
-        if summaryChargeToFullNowPresentation != next {
-            summaryChargeToFullNowPresentation = next
+        if displayedChargeToFullNowPresentation != next {
+            displayedChargeToFullNowPresentation = next
         }
     }
 
@@ -834,8 +1299,64 @@ final class StatusPanelViewModel: ObservableObject {
     /// The panel summary and a no-battery page need the shared sampler only
     /// while the customer can see them. The details page registers its own
     /// demand, so closing the panel never cuts a sample it is still using.
+    /// The hardware card samples only while it is actually on screen: the
+    /// panel is open, the summary is visible (as the route or beside a detail),
+    /// and the section is visible. Switching pages, hiding the module or
+    /// closing the panel ends the demand immediately, so a closed panel never
+    /// keeps a hardware timer alive.
+    private func updateHardwareMetricsDemand(popoverVisible: Bool? = nil,
+                                             topAppsSeconds: Int? = nil) {
+        // `@Published` publishes in willSet, so a subscriber must pass the new
+        // value in rather than read `store.isPopoverVisible` (still the old one).
+        let sectionOn = visiblePopupSections.contains(.hardwareMonitor)
+        let popoverOpen = isStarted && (popoverVisible ?? store.isPopoverVisible)
+        let detailKind = activeDetailKind
+        // Instance deep links intentionally open a hardware page even when the
+        // summary's hardware module is hidden; still register the detail demand
+        // so that page is live rather than blank.
+        let detailAllowed = sectionOn || (instancePanelMode != nil && detailKind != nil)
+        let summaryVisible = popoverOpen && sectionOn && isSummaryVisible
+        let detailVisible = popoverOpen && detailAllowed && detailKind != nil
+        // Only the visible detail page pays for its structured payload and the
+        // per-page expensive work (frequency for CPU, session totals for network).
+        store.hardwareMetrics.setDetailDemand(detailVisible ? detailKind : nil)
+        // The top-app list has its own preference and per-list floors.
+        store.topApps.minimumIntervalSeconds =
+            TimeInterval(topAppsSeconds ?? settings.hardwareTopAppsRefreshSeconds)
+        store.topApps.setDemand(detailVisible && showsHardwareTopApps ? detailKind?.topAppMetric : nil)
+        // Background history belongs to the app-lifetime controller, so closing
+        // the panel (which stops this view model's subscriptions) cannot kill it.
+        let summary = HardwareMetricDemandResolver.PanelSummaryInputs(
+            showsHardwareRings: showsHardwareRings,
+            enabledRingSlots: enabledHardwareRingSlots,
+            showsHardwareSummaryRow: showsHardwareSummaryRow,
+            enabledSummaryMetrics: enabledHardwareSummaryMetrics,
+            showsCPUFrequency: showsHardwareRings
+                && enabledHardwareRingSlots.contains(.cpu)
+                && (cpuRingCenterContent == .frequency
+                    || !settings.hardwareTemperatureMonitoringEnabled),
+            memoryRingDisplayMode: memoryRingDisplayMode
+        )
+        let metrics = HardwareMetricDemandResolver.panelMetrics(
+            summary: summaryVisible ? summary : nil,
+            detailKind: detailVisible ? detailKind : nil
+        )
+        if metrics.isEmpty {
+            store.hardwareMetrics.end(.panel)
+        } else {
+            // Opening a page only registers its demand; it never forces a read.
+            // The summary snapshot already backs the page's primary values and
+            // the structured payload arrives with the next scheduled sample.
+            // Forcing one here re-read temperatures off-cadence and queried
+            // IOAccelerator twice within a frame, which reports GPU usage as 0%
+            // because utilisation covers the interval since the previous query.
+            store.hardwareMetrics.begin(.panel, metrics: metrics)
+        }
+    }
+
     private func updatePowerSamplingDemand(showsPowerInfoBar: Bool? = nil) {
-        let panelVisible = isStarted && visiblePopupSections.contains(.battery)
+        let panelVisible = isStarted && (visiblePopupSections.contains(.battery)
+            || (instancePanelMode != nil && route == .battery))
         if panelVisible {
             store.powerSampling.begin(.panel)
         } else {
@@ -854,17 +1375,17 @@ final class StatusPanelViewModel: ObservableObject {
 
     /// Re-maps the visible battery row when the charge action changes, so the
     /// subtitle reflects the click before the system's charging flag catches up.
-    private func refreshBatterySummary() {
+    private func refreshBatterySummary(status deliveredStatus: BatteryStatus? = nil) {
         guard isVisible(.battery) else { return }
         let next = PanelPresentationMapper.battery(
-            store.popupSnapshot.battery,
+            deliveredStatus ?? store.popupSnapshot.battery,
             powerSample: store.powerSampling.systemPower,
             inputPower: store.powerSampling.inputPower,
             batteryPower: store.powerSampling.batteryPower,
             showsPowerInfoBar: settings.showsBatteryPowerInfoBar,
             powerInfoBarIsLoading: !store.powerSampling.hasCompletedFirstRead,
             localization: localization,
-            chargeToFullNow: summaryChargeToFullNowPresentation
+            chargeToFullNow: displayedChargeToFullNowPresentation
         )
         if battery != next { battery = next }
     }
@@ -878,12 +1399,19 @@ final class StatusPanelViewModel: ObservableObject {
             chargeToFullNowPresentation = .hidden
             return
         }
+        isUpdatingChargeDemand = true
+        defer { isUpdatingChargeDemand = false }
         chargeToFullNow.update(
             ChargeToFullNowDemand(
                 popoverVisible: popoverVisible,
                 batterySectionVisible: batterySectionVisible,
                 battery: battery
             )
+        )
+        applyChargeToFullNowPresentation(
+            chargeToFullNow.presentation,
+            battery: battery,
+            percentage: battery.percentage
         )
     }
 
@@ -997,6 +1525,17 @@ final class StatusPanelViewModel: ObservableObject {
                     coalesceControllerUpdate(regions)
                 }
                 .store(in: &sourceDemandCancellables)
+            // Discovery settling without a control must repaint the row from the
+            // placeholder to the "unavailable" fallback (#354), so re-map when
+            // the phase changes even though no presentation was published.
+            store.bluetoothListeningModes.$airPodsDiscoveryPhase
+                .dropFirst()
+                .sink { [weak self] _ in
+                    guard let self, isStarted,
+                          isVisible(.bluetooth) || isVisible(.volume) else { return }
+                    coalesceControllerUpdate(regions)
+                }
+                .store(in: &sourceDemandCancellables)
         }
     }
 
@@ -1005,6 +1544,9 @@ final class StatusPanelViewModel: ObservableObject {
     }
 
     private func refreshAll() {
+        if showsLegacyChargeToFullButton != settings.showsLegacyChargeToFullButton {
+            showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
+        }
         applyCurrentSettingsSections()
         reconcileSourceSubscriptions()
         refreshPopupPanels()
@@ -1021,11 +1563,12 @@ final class StatusPanelViewModel: ObservableObject {
             publishAudioInput(mapInput(store.liveInput))
         }
         if isVisible(.brightness) {
-            brightness = BrightnessPanelMapper.map(
+            let next = BrightnessPanelMapper.map(
                 store.popupSnapshot.brightness,
                 localization: localization,
                 hiddenDisplayIDs: settings.hiddenBrightnessDisplayIDs
             )
+            if brightness != next { brightness = next }
         }
         if isVisible(.inputSource) {
             publishInputSource(
@@ -1051,6 +1594,7 @@ final class StatusPanelViewModel: ObservableObject {
         if visiblePopupSections != sections { visiblePopupSections = sections }
         reconcileSourceSubscriptions(deliveredSections: sections)
         updatePowerSamplingDemand()
+        updateHardwareMetricsDemand()
         if !isRouteAvailable(route) { closeCurrentPage() }
         coalesceControllerUpdate(.all)
     }
@@ -1071,7 +1615,7 @@ final class StatusPanelViewModel: ObservableObject {
                 batteryPower: store.powerSampling.batteryPower,
                 showsPowerInfoBar: settings.showsBatteryPowerInfoBar,
                 localization: localization,
-                chargeToFullNow: summaryChargeToFullNowPresentation
+                chargeToFullNow: displayedChargeToFullNowPresentation
             )
             if battery != batteryState { battery = batteryState }
         }
@@ -1155,14 +1699,43 @@ final class StatusPanelViewModel: ObservableObject {
         }
     }
 
-    private func transition(to next: StatusPanelRoute) {
-        guard route != next else { return }
-        if route != .summary { closeCurrentPage() }
+    @discardableResult
+    private func transition(to next: StatusPanelRoute) -> Bool {
+        guard route != next else { return false }
+        // Release the previous page without publishing a summary route in
+        // between: one committed change keeps an attached detail window from
+        // closing and reopening when the user switches pages beside it.
+        if route != .summary { endCurrentPageActions() }
         route = next
+        updateHardwareMetricsDemand()
+        return true
+    }
+
+    /// Issue #369: clicking the entry for the detail page that is already open
+    /// closes that detail page (returning the main panel to its summary) instead
+    /// of re-entering the same page. The side panel is closed while the main
+    /// popover stays open, matching the back button's page semantics. Hardware
+    /// details match only the same `kind`, so a different card still switches.
+    /// Returns true when the click was handled as a close.
+    private func closeOpenDetailIfAlreadyShowing(_ target: StatusPanelRoute) -> Bool {
+        guard route == target else { return false }
+        showSummaryPage()
+        return true
     }
 
     private func closeCurrentPage() {
         guard route != .summary else { return }
+        endCurrentPageActions()
+        route = .summary
+        // Returning to the summary ends the instance's alongside deep link;
+        // later card clicks are ordinary panel navigation again. Detail-only
+        // has no summary to return to, so it keeps its mode until the panel
+        // closes.
+        if instancePanelMode == .withSummary { instancePanelMode = nil }
+        updateHardwareMetricsDemand()
+    }
+
+    private func endCurrentPageActions() {
         switch route {
         case .battery:
             actions.batteryDetailsClosed()
@@ -1170,28 +1743,35 @@ final class StatusPanelViewModel: ObservableObject {
             actions.wifiDetailsClosed()
         case .ethernet:
             actions.wiredDetailsClosed()
-        case .inputSource:
+        case .inputSource, .hardwareDetail:
             break
         case .summary:
-            return
+            break
         }
-        route = .summary
     }
 
     private func isRouteAvailable(_ route: StatusPanelRoute) -> Bool {
         let sections = settings.visiblePopupSections
+        // A menu-bar instance's click action is a deliberate deep link: the
+        // page it opened must survive the popover's data refreshes even when
+        // the matching summary module is hidden. `show*Page(fromMenuBarInstance:)`
+        // already accepts that entry; this keeps the open route consistent with
+        // it. Data availability (battery present, wired connected) still applies.
+        let instanceDeepLink = instancePanelMode != nil && self.route == route
         switch route {
         case .summary:
             return true
         case .battery:
-            return sections.contains(.battery) && canOpenBatteryPage
+            return (instanceDeepLink || sections.contains(.battery)) && canOpenBatteryPage
         case .wifi:
-            return sections.contains(.network)
+            return instanceDeepLink || sections.contains(.network)
         case .ethernet:
-            return sections.contains(.network)
+            return (instanceDeepLink || sections.contains(.network))
                 && store.popupSnapshot.connection == .ethernet
         case .inputSource:
-            return sections.contains(.inputSource)
+            return instanceDeepLink || sections.contains(.inputSource)
+        case .hardwareDetail:
+            return instanceDeepLink || sections.contains(.hardwareMonitor)
         }
     }
 
@@ -1200,6 +1780,22 @@ final class StatusPanelViewModel: ObservableObject {
     /// before the value is stored, so the comparison has to happen after a
     /// yield; by then a burst of writes has settled and the newest values are
     /// read once.
+    /// Recomputes the hardware demand after settings have committed. `@Published`
+    /// publishes in willSet, so a synchronous sink would read the previous value;
+    /// yielding one turn lets the store commit, and the guard coalesces a burst of
+    /// toggles into one begin/end evaluation instead of flapping the sampler.
+    private func scheduleHardwareDemandRecompute() {
+        guard isStarted, !hardwareDemandRecomputeScheduled else { return }
+        hardwareDemandRecomputeScheduled = true
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self else { return }
+            self.hardwareDemandRecomputeScheduled = false
+            guard self.isStarted else { return }
+            self.updateHardwareMetricsDemand()
+        }
+    }
+
     private func schedulePanelSettingsCheck() {
         guard isStarted, !panelSettingsCheckScheduled else { return }
         panelSettingsCheckScheduled = true
@@ -1268,12 +1864,19 @@ final class StatusPanelViewModel: ObservableObject {
     /// availability, control source, external transition) publishes at once; a
     /// pure level change is coalesced so a drag cannot invalidate the panel on
     /// every tick (#263).
+    ///
+    /// An active user gesture — a wheel event here, or a slider drag/click
+    /// flagged on the store — bypasses the coalescer entirely so the row
+    /// follows at the slider's 30 Hz report rate instead of the 10 Hz coalesced
+    /// rate. Background monitor reads never set either flag, so they still
+    /// coalesce.
     private func receiveLiveVolume(_ status: VolumeStatus) {
         let previous = lastLiveVolumeStatus
         lastLiveVolumeStatus = status
         if let previous,
            status.changesOnlyLevel(comparedTo: previous),
-           !isWheelAdjustingVolume {
+           !isWheelAdjustingVolume,
+           !store.isVolumeGestureActive {
             pendingLevelVolumeStatus = status
             scheduleLevelVolumePublish()
         } else {
@@ -1321,13 +1924,98 @@ final class StatusPanelViewModel: ObservableObject {
             listeningModeTaskID = state.listeningModeTaskID
         }
         guard volumeControl.update(state) else { return }
+        guard !state.rows.isEmpty else {
+            // The list is gone: the persisted reopen snapshot stays valid, but
+            // no in-memory measurement may survive to be applied to a later
+            // list under a recycled identity.
+            measuredOutputRowHeights.removeAll()
+            return
+        }
         // Once real rows are back, remember the collapsed layout so the next
         // open can reserve its height, and mark the section as loaded so it stops
         // asking for the skeleton.
-        guard !state.rows.isEmpty else { return }
         volumeDeviceRowsLoaded = true
+        saveVolumeLayoutSnapshot(state)
+    }
+
+    /// Records the collapsed heights SwiftUI laid out for the output rows.
+    ///
+    /// A report is accepted only when its layout signature still matches the
+    /// row's current one: a late report from a skeleton, an inline fallback or
+    /// a previous caption must not overwrite the height of the layout now on
+    /// screen. Entries for rows that disappeared, or whose layout changed, are
+    /// retired here as well as on every volume publish, so cleanup never hangs
+    /// on a SwiftUI callback alone.
+    func recordOutputRowHeights(_ reports: [PanelAudioDeviceID: OutputDeviceRowHeightReport]) {
+        guard !reports.isEmpty else { return }
+        let state = volumeControl.volume
+        guard !state.rows.isEmpty else {
+            measuredOutputRowHeights.removeAll()
+            return
+        }
+        let expected = retireStaleMeasurements(for: state.rows)
+        for (key, report) in reports {
+            guard let signature = expected[key],
+                  report.signature == signature,
+                  report.height.isFinite, report.height > 0 else { continue }
+            measuredOutputRowHeights[key] = MeasuredOutputRowHeight(
+                height: report.height,
+                signature: signature
+            )
+        }
+        saveVolumeLayoutSnapshot(state)
+    }
+
+    /// Drops every cached measurement whose row disappeared or whose layout
+    /// changed since it was measured, and returns the signatures the current
+    /// rows would report now.
+    ///
+    /// This runs on every volume publish as well as on every SwiftUI report, so
+    /// invalidation never depends on a preference callback alone.
+    private func retireStaleMeasurements(
+        for rows: [PanelAudioDeviceRow]
+    ) -> [PanelAudioDeviceID: OutputDeviceRowLayoutSignature] {
+        let expected = expectedLayoutSignatures(for: rows)
+        measuredOutputRowHeights = measuredOutputRowHeights.filter { key, entry in
+            expected[key] == entry.signature
+        }
+        return expected
+    }
+
+    /// The layout signature each row would report right now. The row measures at
+    /// its real width; the panel is a fixed 330-point surface with a 14-point
+    /// inset, so the model side uses the same content width. A mismatch only
+    /// drops the measurement (the estimate still draws), never a wrong height.
+    private func expectedLayoutSignatures(
+        for rows: [PanelAudioDeviceRow]
+    ) -> [PanelAudioDeviceID: OutputDeviceRowLayoutSignature] {
+        let language = localization.resolvedLanguage.rawValue
+        let boldText = statusPanelBoldTextEnabled
+        return Dictionary(uniqueKeysWithValues: rows.map { row in
+            (row.key, OutputDeviceRowLayoutSignature.resolve(
+                for: row,
+                width: VolumeDeviceRowMetrics.contentWidth,
+                language: language,
+                boldText: boldText
+            ))
+        })
+    }
+
+    private func saveVolumeLayoutSnapshot(_ state: VolumePanelState) {
+        guard !state.rows.isEmpty else {
+            // The list is gone: the persisted reopen snapshot stays valid, but
+            // no in-memory measurement may survive to be applied to a later
+            // list under a recycled identity.
+            measuredOutputRowHeights.removeAll()
+            return
+        }
+        _ = retireStaleMeasurements(for: state.rows)
+        let measured = measuredOutputRowHeights.mapValues(\.height)
         let snapshot = PanelListLayoutSnapshot(
-            rowHeights: VolumeDeviceRowMetrics.rowHeights(for: state.visibleRows(expanded: false)),
+            rowHeights: VolumeDeviceRowMetrics.rowHeights(
+                for: state.visibleRows(expanded: false),
+                measured: measured
+            ),
             hasExpansionButton: state.hasHiddenRows,
             showsDeviceList: state.showsDeviceList
         )
@@ -1398,6 +2086,7 @@ private extension VolumePanelState {
             outputIdentity: outputIdentity,
             interactionIdentity: interactionIdentity,
             muted: muted,
+            isAutoMuted: isAutoMuted,
             muteState: muteState,
             canAdjust: canAdjust,
             canMute: canMute,
@@ -1424,6 +2113,7 @@ private extension VolumePanelState {
             outputIdentity: outputIdentity,
             interactionIdentity: interactionIdentity,
             muted: muted,
+            isAutoMuted: isAutoMuted,
             muteState: muteState,
             canAdjust: false,
             canMute: false,

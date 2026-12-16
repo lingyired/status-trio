@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据采集 · 面板切换 Demo</title>
+<style>
+  :root {
+    --bg: #171719;
+    --sidebar: #232326;
+    --window: #1f1f22;
+    --card: #2c2c2f;
+    --card-border: #3a3a3e;
+    --text: #f5f5f7;
+    --secondary: #a1a1a6;
+    --tertiary: #77777d;
+    --blue: #0a84ff;
+    --cyan: #64d2ff;
+    --green: #30d158;
+    --orange: #ff9f0a;
+    --purple: #bf5af2;
+    --pink: #ff375f;
+    --teal: #40c8e0;
+    --indigo: #5e5ce6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 700px at 50% -10%, #2a2a2e 0, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 34px 28px 60px;
+  }
+  button, input { font: inherit; }
+  .stage { position: relative; width: min(1120px, 100%); }
+  .window {
+    display: grid;
+    grid-template-columns: 212px minmax(0, 1fr);
+    width: 100%;
+    height: 760px;
+    background: var(--window);
+    border: 1px solid #3d3d41;
+    border-radius: 13px;
+    overflow: hidden;
+    box-shadow: 0 30px 90px rgba(0,0,0,.55), 0 2px 10px rgba(0,0,0,.3);
+  }
+  .sidebar {
+    background: var(--sidebar);
+    border-right: 1px solid #303034;
+    padding: 24px 12px 18px;
+    overflow: hidden;
+  }
+  .traffic { display: flex; gap: 7px; padding: 0 7px 18px; }
+  .traffic i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .traffic i:nth-child(1) { background: #ff5f57; }
+  .traffic i:nth-child(2) { background: #febc2e; }
+  .traffic i:nth-child(3) { background: #28c840; }
+  .side-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 7px 9px; margin: 1px 0;
+    border-radius: 7px; color: #d7d7dc; font-size: 12.5px;
+  }
+  .side-item .dot { width: 21px; height: 21px; border-radius: 6px; display: grid; place-items: center; font-size: 10px; color: #fff; flex: 0 0 auto; }
+  .side-item.active { background: #3a3a3f; color: #fff; }
+  .side-item.sub { padding-left: 39px; color: #a9a9af; font-size: 12px; }
+  .side-divider { height: 1px; background: #36363a; margin: 12px 8px; }
+  .content { overflow-y: auto; padding: 24px 28px 26px; scrollbar-width: thin; }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; }
+  .eyebrow { color: var(--cyan); font-size: 10.5px; letter-spacing: .08em; font-weight: 600; text-transform: uppercase; }
+  h1 { margin: 4px 0 5px; font-size: 23px; letter-spacing: -.02em; font-weight: 650; }
+  .page-sub { margin: 0; color: var(--secondary); font-size: 12px; line-height: 1.45; max-width: 650px; }
+  .target-note { margin: 10px 0 0; color: var(--tertiary); font-size: 11.5px; line-height: 1.45; max-width: 700px; }
+  .panel-toggle {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 2px; padding: 8px 12px;
+    background: #343438; color: #e7e7eb;
+    border: 1px solid #48484d; border-radius: 8px;
+    font-size: 12px; cursor: pointer; white-space: nowrap;
+    transition: background .16s, border-color .16s, color .16s;
+  }
+  .panel-toggle:hover { background: #3c3c42; }
+  .panel-toggle .state-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--tertiary); }
+  .panel-toggle.open { background: rgba(10,132,255,.16); border-color: rgba(10,132,255,.75); color: #8ecbff; }
+  .panel-toggle.open .state-dot { background: var(--green); box-shadow: 0 0 0 3px rgba(48,209,88,.12); }
+  .summary { display: flex; align-items: center; gap: 7px; margin-top: 17px; color: var(--secondary); font-size: 11.5px; }
+  .summary .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .summary .sep { color: #5d5d63; }
+  .group { margin-top: 19px; }
+  .group-title { font-size: 12.5px; font-weight: 600; color: #d7d7dc; margin: 0 4px 7px; }
+  .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 10px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 11px; padding: 11px 14px; min-height: 55px; }
+  .row + .row { border-top: 1px solid #37373b; }
+  .icon { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; flex: 0 0 auto; font-size: 13px; color: #fff; }
+  .row-main { min-width: 0; flex: 1; }
+  .row-title { font-size: 13px; line-height: 1.25; }
+  .row-sub { color: var(--secondary); font-size: 11px; line-height: 1.35; margin-top: 3px; }
+  .trailing { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .badge { font-size: 10px; line-height: 1; padding: 4px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+  .badge.active { color: var(--green); background: rgba(48,209,88,.13); }
+  .badge.idle { color: #9b9ba1; background: rgba(155,155,161,.13); }
+  .badge.closed { color: #8e8e94; background: rgba(142,142,148,.13); }
+  .badge.on-demand { color: #7cc7ff; background: rgba(10,132,255,.14); }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 142px; height: 18px; background: transparent; cursor: pointer; margin: 0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #5a5a60; }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 17px; height: 17px; margin-top: -6.5px;
+    border-radius: 50%; background: #fff; border: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,.4);
+  }
+  input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: #5a5a60; }
+  input[type="range"]::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 50%; background: #fff; }
+  input[type="range"]:disabled { opacity: .42; cursor: default; }
+  .value { width: 52px; text-align: right; color: #c7c7cc; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .footnote { margin: 6px 4px 0; color: var(--tertiary); font-size: 10.5px; line-height: 1.45; }
+  .segmented { display: inline-flex; background: #3a3a3e; border-radius: 7px; padding: 2px; gap: 2px; }
+  .segmented button { border: 0; background: transparent; color: #b8b8be; border-radius: 5px; padding: 4px 10px; font-size: 11.5px; cursor: pointer; }
+  .segmented button.selected { background: #58585e; color: #fff; }
+  .preset-sub { font-size: 11px; color: var(--secondary); margin-top: 2px; }
+  .switch { width: 34px; height: 20px; border-radius: 999px; border: 0; padding: 2px; background: #5a5a60; cursor: pointer; display: flex; align-items: center; transition: background .15s; }
+  .switch .knob { width: 16px; height: 16px; border-radius: 50%; background: #fff; transform: translateX(0); transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .switch.on { background: var(--blue); }
+  .switch.on .knob { transform: translateX(14px); }
+  .panel-preview {
+    position: fixed; right: 28px; bottom: 28px; width: 236px;
+    background: rgba(36,36,39,.97); border: 1px solid #49494f;
+    border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.55);
+    padding: 12px; z-index: 5; backdrop-filter: blur(16px);
+    transition: opacity .18s, transform .18s;
+  }
+  .panel-preview.hidden { opacity: 0; pointer-events: none; transform: translateY(8px); }
+  .panel-preview h2 { margin: 0; font-size: 12px; font-weight: 600; }
+  .panel-preview .hint { color: var(--tertiary); font-size: 10.5px; margin-top: 3px; }
+  .panel-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .panel-metric { background: #303034; border-radius: 7px; padding: 7px 6px; text-align: center; }
+  .panel-metric span { display: block; color: var(--tertiary); font-size: 9.5px; }
+  .panel-metric strong { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .panel-note { border-top: 1px solid #3c3c41; margin-top: 10px; padding-top: 8px; color: #8e8e94; font-size: 10px; line-height: 1.4; }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: #303034; border: 1px solid #48484d; color: #d9d9de; border-radius: 8px; padding: 8px 12px; font-size: 11px; box-shadow: 0 10px 30px rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: opacity .18s; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 980px) {
+    .window { grid-template-columns: 176px minmax(0, 1fr); }
+    .content { padding: 20px; }
+    .panel-preview { display: none; }
+    input[type="range"] { width: 110px; }
+  }
+</style>
+</head>
+<body>
+<div style="margin:16px auto;max-width:1100px;padding:12px 16px;border:1px solid #5a4a1f;border-radius:10px;background:#2b2415;color:#f0d48a;font:13px/1.5 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif">
+  旧稿提示：这个 demo 仍是单频率 + 打开/关闭面板切换。当前实现已改为前台/后台双频率、两列滑杆和归属圆点；以
+  <code>docs/superpowers/plans/2026-11-30-foreground-background-cadence.md</code> 为准。
+</div>
+<div class="stage">
+  <div class="window">
+    <aside class="sidebar">
+      <div class="traffic"><i></i><i></i><i></i></div>
+      <div class="side-item"><span class="dot" style="background:#6e6e73">◈</span>应用图标</div>
+      <div class="side-item"><span class="dot" style="background:#34c759">◐</span>电池</div>
+      <div class="side-item"><span class="dot" style="background:#0a84ff">◌</span>网络</div>
+      <div class="side-item"><span class="dot" style="background:#5e5ce6">◎</span>蓝牙</div>
+      <div class="side-item"><span class="dot" style="background:#ff9f0a">◍</span>音频</div>
+      <div class="side-item"><span class="dot" style="background:#ffcc00">☀</span>亮度</div>
+      <div class="side-item"><span class="dot" style="background:#5e5ce6">☾</span>保持唤醒</div>
+      <div class="side-item"><span class="dot" style="background:#40c8e0">↻</span>系统监控</div>
+      <div class="side-item active"><span class="dot" style="background:#40c8e0">≋</span>数据采集</div>
+      <div class="side-item"><span class="dot" style="background:#bf5af2">▤</span>状态面板</div>
+      <div class="side-divider"></div>
+      <div class="side-item"><span class="dot" style="background:#8e8e93">⚙</span>通用</div>
+      <div class="side-item"><span class="dot" style="background:#40c8e0">▣</span>菜单栏实例</div>
+      <div class="side-item"><span class="dot" style="background:#ff9f0a">ⓘ</span>关于</div>
+    </aside>
+
+    <main class="content">
+      <header class="page-head">
+        <div>
+          <div class="eyebrow">系统监控</div>
+          <h1>数据采集</h1>
+          <p class="page-sub">统一管理系统监控的数据采集频率。相同数据由多个功能共享；硬件采集器没有使用方时自动暂停。</p>
+          <p class="target-note">这里的秒数是采集器有使用方时的目标间隔；没有使用方时采集器暂停，不按这个频率轮询。</p>
+        </div>
+        <button class="panel-toggle" id="panelToggle" type="button">
+          <span class="state-dot"></span><span id="panelToggleText">打开面板</span>
+        </button>
+      </header>
+
+      <div class="summary">
+        <span class="live-dot"></span>
+        <span id="summaryText">4 个运行中 · 4 个未采集</span>
+        <span class="sep">·</span>
+        <span id="fastestText">最快 1 秒</span>
+      </div>
+
+      <section class="group">
+        <div class="group-title">界面</div>
+        <div class="card">
+          <div class="row">
+            <span class="icon" style="background:var(--blue)">▣</span>
+            <div class="row-main">
+              <div class="row-title">界面刷新间隔</div>
+              <div class="row-sub">只限制面板、菜单栏和 Dock 的重绘频率，不改变采集频率。</div>
+            </div>
+            <div class="trailing">
+              <input type="range" id="uiRefresh" min="1" max="5" step="1" value="1" aria-label="界面刷新间隔">
+              <span class="value" id="uiRefreshValue">1 秒</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-title">采样档位</div>
+        <div class="card">
+          <div class="row">
+            <span class="icon" style="background:var(--purple)">≋</span>
+            <div class="row-main">
+              <div class="row-title">整体档位</div>
+              <div class="preset-sub" id="presetSub">当前：均衡</div>
+            </div>
+            <div class="trailing">
+              <div class="segmented" id="presetButtons">
+                <button type="button" data-preset="eco">省电</button>
+                <button type="button" data-preset="balanced" class="selected">均衡</button>
+                <button type="button" data-preset="responsive">响应优先</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-title">硬件指标</div>
+        <div class="card" id="collectorRows"></div>
+        <p class="footnote">绿色「运行中」表示当前确实有人在要数据；灰色「未采集」表示采集器已停，不会按滑杆值轮询。</p>
+      </section>
+
+      <section class="group">
+        <div class="group-title">系统状态</div>
+        <div class="card">
+          <div class="row">
+            <span class="icon" style="background:var(--green)">↻</span>
+            <div class="row-main">
+              <div class="row-title">接通电源时</div>
+              <div class="row-sub">系统状态始终按电源条件轮询，不受面板开关影响。</div>
+            </div>
+            <div class="trailing">
+              <span class="badge active">当前生效</span>
+              <input type="range" min="5" max="60" step="1" value="15" aria-label="接通电源刷新间隔">
+              <span class="value">15 秒</span>
+            </div>
+          </div>
+          <div class="row">
+            <span class="icon" style="background:var(--orange)">↻</span>
+            <div class="row-main"><div class="row-title">使用电池时</div></div>
+            <div class="trailing">
+              <input type="range" min="5" max="60" step="1" value="15" aria-label="电池供电刷新间隔">
+              <span class="value">15 秒</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-title">应用列表</div>
+        <div class="card">
+          <div class="row">
+            <span class="icon" style="background:var(--purple)">≡</span>
+            <div class="row-main">
+              <div class="row-title">Top Apps</div>
+              <div class="row-sub">详情页打开时扫描；GPU 最少 1 秒，CPU/网络最少 2 秒，内存最少 6 秒。</div>
+            </div>
+            <div class="trailing">
+              <span class="badge on-demand">按需</span>
+              <input type="range" min="1" max="30" step="1" value="4" aria-label="Top Apps 刷新间隔">
+              <span class="value">4 秒</span>
+            </div>
+          </div>
+          <div class="row">
+            <span class="icon" style="background:var(--orange)">ϟ</span>
+            <div class="row-main">
+              <div class="row-title">应用能耗后台记录</div>
+              <div class="row-sub">电池页打开时固定 5 秒；关闭后按此间隔记录。</div>
+            </div>
+            <div class="trailing">
+              <span class="badge closed">已关闭</span>
+              <input type="range" min="10" max="60" step="5" value="10" aria-label="应用能耗后台间隔" disabled>
+              <span class="value">10 秒</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-title">按需采集</div>
+        <div class="card">
+          <div class="row">
+            <span class="icon" style="background:var(--orange)">▣</span>
+            <div class="row-main">
+              <div class="row-title">电池详情与功率流</div>
+              <div class="row-sub">只在电池页打开时读取（显示功率流 2 秒，否则 15 秒），关闭即停。</div>
+            </div>
+            <div class="trailing"><span class="badge on-demand">按需</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-title">历史与记录</div>
+        <div class="card">
+          <div class="row">
+            <span class="icon" style="background:#a2845e">◷</span>
+            <div class="row-main">
+              <div class="row-title">趋势时长</div>
+              <div class="row-sub">详情页曲线最多回看几分钟的数据；只影响曲线长度，不影响采样频率。</div>
+            </div>
+            <div class="trailing">
+              <input type="range" min="1" max="5" step="1" value="2" aria-label="历史趋势时长">
+              <span class="value">2 分钟</span>
+            </div>
+          </div>
+          <div class="row">
+            <span class="icon" style="background:var(--teal)">↻</span>
+            <div class="row-main">
+              <div class="row-title">保留后台历史</div>
+              <div class="row-sub">面板关闭时也继续记录，打开详情页就能看到之前的趋势；最多保留「趋势时长」那么长。</div>
+            </div>
+            <div class="trailing">
+              <button class="switch on" id="backgroundSwitch" type="button" aria-label="保留后台历史"><span class="knob"></span></button>
+            </div>
+          </div>
+        </div>
+        <p class="footnote">各源按自己的频率记录：2 秒源约 90 点 / 3 分钟，1 秒源约 180 点，4 秒源约 45 点；磁盘读写和风扇没有历史曲线，不记录。</p>
+      </section>
+    </main>
+  </div>
+
+  <aside class="panel-preview hidden" id="panelPreview">
+    <h2>状态面板</h2>
+    <div class="hint">面板已打开 · 采集状态实时变化</div>
+    <div class="panel-metrics">
+      <div class="panel-metric"><span>CPU</span><strong>18%</strong></div>
+      <div class="panel-metric"><span>GPU</span><strong>7%</strong></div>
+      <div class="panel-metric"><span>内存</span><strong>62%</strong></div>
+    </div>
+    <div class="panel-note">面板关闭后，只有后台历史或菜单栏/图标继续需要的数据会保持运行。</div>
+  </aside>
+  <div class="toast" id="toast">面板状态已切换</div>
+</div>
+
+<script>
+const collectors = [
+  { id: 'cpuUsage', name: 'CPU 占用', symbol: '▦', tint: 'var(--blue)', min: 2, max: 30, value: 2, panel: true, background: true },
+  { id: 'cpuFrequency', name: 'CPU 频率', symbol: '▦', tint: 'var(--cyan)', min: 2, max: 30, value: 5, panel: false, background: false },
+  { id: 'gpuUsage', name: 'GPU 占用', symbol: '▦', tint: 'var(--indigo)', min: 2, max: 30, value: 2, panel: true, background: true },
+  { id: 'memory', name: '内存占用', symbol: '▤', tint: 'var(--green)', min: 2, max: 30, value: 2, panel: true, background: true },
+  { id: 'network', name: '网络', symbol: '◌', tint: 'var(--blue)', min: 1, max: 30, value: 1, panel: true, background: true },
+  { id: 'diskThroughput', name: '磁盘 I/O', symbol: '▣', tint: 'var(--orange)', min: 1, max: 30, value: 1, panel: true, background: false },
+  { id: 'diskCapacity', name: '磁盘容量', symbol: '▣', tint: 'var(--teal)', min: 10, max: 300, value: 15, panel: true, background: false },
+  { id: 'temperature', name: '温度', symbol: '♨', tint: 'var(--pink)', min: 4, max: 30, value: 4, panel: true, background: false }
+];
+
+const presets = {
+  eco: { cpuUsage: 5, cpuFrequency: 10, gpuUsage: 10, memory: 5, network: 2, diskThroughput: 2, diskCapacity: 60, temperature: 10 },
+  balanced: { cpuUsage: 2, cpuFrequency: 5, gpuUsage: 2, memory: 2, network: 1, diskThroughput: 1, diskCapacity: 15, temperature: 4 },
+  responsive: { cpuUsage: 2, cpuFrequency: 2, gpuUsage: 2, memory: 2, network: 1, diskThroughput: 1, diskCapacity: 10, temperature: 4 }
+};
+
+const demoParams = new URLSearchParams(window.location.search);
+const state = {
+  panelOpen: demoParams.get('panel') === '1',
+  backgroundHistory: true,
+  preset: 'balanced',
+  values: Object.fromEntries(collectors.map(c => [c.id, c.value]))
+};
+
+const el = {
+  rows: document.getElementById('collectorRows'),
+  summary: document.getElementById('summaryText'),
+  fastest: document.getElementById('fastestText'),
+  panelToggle: document.getElementById('panelToggle'),
+  panelToggleText: document.getElementById('panelToggleText'),
+  panelPreview: document.getElementById('panelPreview'),
+  presetSub: document.getElementById('presetSub'),
+  presetButtons: document.getElementById('presetButtons'),
+  backgroundSwitch: document.getElementById('backgroundSwitch'),
+  uiRefresh: document.getElementById('uiRefresh'),
+  uiRefreshValue: document.getElementById('uiRefreshValue'),
+  toast: document.getElementById('toast')
+};
+
+function activeCollectors() {
+  return collectors.filter(c => {
+    if (!state.values[c.id]) return true;
+    if (state.panelOpen) return c.panel;
+    return state.backgroundHistory && c.background;
+  });
+}
+
+function isActive(c) {
+  return state.panelOpen ? c.panel : (state.backgroundHistory && c.background);
+}
+
+function consumersFor(c) {
+  const consumers = [];
+  if (state.panelOpen && c.panel) consumers.push('面板');
+  if (!state.panelOpen && state.backgroundHistory && c.background) consumers.push('后台记录');
+  return consumers;
+}
+
+function renderRows() {
+  el.rows.innerHTML = collectors.map(c => {
+    const active = isActive(c);
+    const consumers = consumersFor(c);
+    const value = state.values[c.id];
+    const sub = active
+      ? `当前按 ${value} 秒/次采集 · ${consumers.join(' · ')}`
+      : `当前未采集；有使用方时按 ${value} 秒/次采集`;
+    const badge = active
+      ? '<span class="badge active">运行中</span>'
+      : '<span class="badge idle">未采集</span>';
+    return `
+      <div class="row" data-collector="${c.id}">
+        <span class="icon" style="background:${c.tint}">${c.symbol}</span>
+        <div class="row-main">
+          <div class="row-title">${c.name}</div>
+          <div class="row-sub" data-sub>${sub}</div>
+        </div>
+        <div class="trailing">
+          ${badge}
+          <input type="range" min="${c.min}" max="${c.max}" step="1" value="${value}"
+                 data-slider="${c.id}" aria-label="${c.name}采集间隔" title="范围 ${c.min}–${c.max} 秒">
+          <span class="value" data-value="${c.id}">${value} 秒</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderSummary() {
+  const active = activeCollectors();
+  const total = collectors.length;
+  const fastest = active.length ? Math.min(...active.map(c => state.values[c.id])) : null;
+  el.summary.textContent = `${active.length} 个运行中 · ${total - active.length} 个未采集`;
+  el.fastest.textContent = fastest == null ? '当前没有活动采集' : `最快 ${fastest} 秒`;
+}
+
+function renderPanelState() {
+  el.panelToggle.classList.toggle('open', state.panelOpen);
+  el.panelToggleText.textContent = state.panelOpen ? '关闭面板' : '打开面板';
+  el.panelPreview.classList.toggle('hidden', !state.panelOpen);
+}
+
+function renderPreset() {
+  el.presetSub.textContent = state.preset === 'custom' ? '当前：自定义' : `当前：${({eco:'省电', balanced:'均衡', responsive:'响应优先'})[state.preset]}`;
+  [...el.presetButtons.querySelectorAll('button')].forEach(btn => {
+    btn.classList.toggle('selected', btn.dataset.preset === state.preset);
+  });
+}
+
+function renderAll() {
+  renderRows();
+  renderSummary();
+  renderPanelState();
+  renderPreset();
+}
+
+function showToast(text) {
+  el.toast.textContent = text;
+  el.toast.classList.add('show');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => el.toast.classList.remove('show'), 1500);
+}
+
+el.panelToggle.addEventListener('click', () => {
+  state.panelOpen = !state.panelOpen;
+  renderAll();
+  showToast(state.panelOpen ? '状态面板已打开：采集状态已更新' : '状态面板已关闭：按需采集已暂停');
+});
+
+el.presetButtons.addEventListener('click', event => {
+  const button = event.target.closest('button[data-preset]');
+  if (!button) return;
+  state.preset = button.dataset.preset;
+  Object.assign(state.values, presets[state.preset]);
+  renderAll();
+  showToast(`已应用「${button.textContent.trim()}」档位`);
+});
+
+el.backgroundSwitch.addEventListener('click', () => {
+  state.backgroundHistory = !state.backgroundHistory;
+  el.backgroundSwitch.classList.toggle('on', state.backgroundHistory);
+  renderAll();
+  showToast(state.backgroundHistory ? '后台历史已开启' : '后台历史已关闭');
+});
+
+el.uiRefresh.addEventListener('input', () => {
+  el.uiRefreshValue.textContent = `${el.uiRefresh.value} 秒`;
+});
+
+el.rows.addEventListener('input', event => {
+  const input = event.target.closest('input[data-slider]');
+  if (!input) return;
+  const id = input.dataset.slider;
+  state.values[id] = Number(input.value);
+  const valueLabel = el.rows.querySelector(`[data-value="${id}"]`);
+  if (valueLabel) valueLabel.textContent = `${input.value} 秒`;
+  const row = input.closest('.row');
+  const sub = row.querySelector('[data-sub]');
+  const collector = collectors.find(c => c.id === id);
+  if (sub && collector) {
+    const active = isActive(collector);
+    const consumers = consumersFor(collector);
+    sub.textContent = active
+      ? `当前按 ${input.value} 秒/次采集 · ${consumers.join(' · ')}`
+      : `当前未采集；有使用方时按 ${input.value} 秒/次采集`;
+  }
+  if (state.preset !== 'custom') {
+    const matches = Object.entries(presets[state.preset]).every(([key, value]) => state.values[key] === value);
+    if (!matches) state.preset = 'custom';
+  }
+  renderSummary();
+  renderPreset();
+});
+
+renderAll();
+</script>
+</body>
+</html>

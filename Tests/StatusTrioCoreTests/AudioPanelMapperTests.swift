@@ -631,9 +631,20 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
         let controller = BluetoothListeningModeController(
             hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
             endpointProvider: EndpointProvider([]),
-            listenerBackend: FakeListeningModeListenerBackend()
+            listenerBackend: FakeListeningModeListenerBackend(),
+            // No retry budget: one attempt settles discovery immediately, so the
+            // row can reach the "unavailable" fallback in this synchronous test.
+            airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: []
         )
         defer { controller.stop() }
+        controller.refresh(devices: [
+            BluetoothDevice(
+                id: "AA:BB:CC:DD:EE:FF", name: "AirPods Pro 2",
+                kind: .audio, isConnected: true
+            )
+        ])
+        XCTAssertEqual(controller.airPodsDiscoveryPhase, .settled)
         let airPods = AudioOutputDevice(
             id: AudioDeviceID(42), name: "AirPods Pro 2", uid: "AA-BB-CC-DD-EE-FF:output",
             isCurrent: true, transport: .bluetooth, modelUID: "2024 4c"
@@ -650,7 +661,326 @@ final class AudioPanelMapperListeningControlTests: XCTestCase {
         XCTAssertTrue(mapped.showsDeviceList, "The unavailable explanation must remain reachable")
         let row = try XCTUnwrap(mapped.rows.first)
         XCTAssertNil(row.listeningMode)
+        XCTAssertFalse(row.listeningModeIsBeingDiscovered)
         XCTAssertFalse(try XCTUnwrap(row.listeningModeUnavailableText).isEmpty)
+        XCTAssertFalse(OutputDeviceRow.disclosesExtraGroups(for: row),
+                       "No control and no extra groups means no empty disclosure layout")
+        let height = VolumeDeviceRowMetrics.estimatedHeight(for: row)
+        XCTAssertGreaterThan(height, VolumeDeviceRowMetrics.singleLineHeight,
+                             "The caption occupies more than the icon line")
+        XCTAssertNotEqual(
+            height,
+            VolumeDeviceRowMetrics.singleLineHeight + VolumeDeviceRowMetrics.listeningModeExtraHeight,
+            "No capsule row may be reserved"
+        )
+    }
+
+    /// Once discovery settles without a control, the row must release the
+    /// capsule placeholder even though the hardware (AirPods with ANC) could
+    /// still expose one later. The bounded recovery probe keeps running in the
+    /// background, but the UI falls back to the inline Spatial/Conversation
+    /// groups (#434).
+    func testSettledWithoutControlReleasesPlaceholderForExpectedHardware() throws {
+        let localization = makeLocalization()
+        let controller = BluetoothListeningModeController(
+            hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
+            endpointProvider: EndpointProvider([]),
+            listenerBackend: FakeListeningModeListenerBackend(),
+            airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: []
+        )
+        defer { controller.stop() }
+        controller.refresh(devices: [
+            BluetoothDevice(
+                id: "AA:BB:CC:DD:EE:FF", name: "AirPods Pro 2",
+                kind: .audio, isConnected: true
+            )
+        ])
+        XCTAssertEqual(controller.airPodsDiscoveryPhase, .settled)
+
+        let airPods = AudioOutputDevice(
+            id: AudioDeviceID(42), name: "AirPods Pro 2", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2024 4c"
+        )
+        let status = VolumeStatus(
+            scalar: 0.5, isMuted: false, deviceName: "AirPods Pro 2",
+            currentDevice: airPods, outputDevices: [airPods], canSetVolume: true, canMute: true
+        )
+        let row = try XCTUnwrap(
+            AudioPanelMapper.volume(
+                status, controllerAvailable: true, listeningModes: controller,
+                localization: localization
+            ).rows.first
+        )
+        XCTAssertNil(row.listeningMode)
+        XCTAssertFalse(row.listeningModeIsBeingDiscovered)
+        XCTAssertTrue(row.expectsAirPodsListeningControl,
+                      "The hardware expectation stays for the unavailable explanation")
+        XCTAssertTrue(row.airPodsSpatialSupported)
+        XCTAssertTrue(row.airPodsConversationSupported)
+        XCTAssertNil(row.listeningModeUnavailableText,
+                     "Real inline groups explain the fallback; no error line is needed")
+        XCTAssertFalse(OutputDeviceRow.disclosesExtraGroups(for: row),
+                       "A settled row without a control must not keep an empty chevron layout")
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            ceil(VolumeDeviceRowMetrics.singleLineHeight
+                + VolumeDeviceRowMetrics.inlineExtraGroupsHeight(for: row)),
+            "The inline groups reserve their block"
+        )
+        XCTAssertNotEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            VolumeDeviceRowMetrics.singleLineHeight + VolumeDeviceRowMetrics.listeningModeExtraHeight,
+            "No capsule row is drawn, so no capsule height may be reserved"
+        )
+
+        let view = OutputDeviceRow(state: row, onSelect: {}, onSelectListeningMode: { _ in })
+        XCTAssertFalse(view.showsExtraToggle, "No empty disclosure button")
+        XCTAssertTrue(view.showsInlineExtraGroup, "The real groups take the listening row's place")
+    }
+
+    /// The fast discovery phase keeps the #354 guarantee: the placeholder and
+    /// the real capsule row have the same height, so the panel does not jump
+    /// when the control arrives. Once the phase settles without a control the
+    /// placeholder is released and the row is allowed to change height through
+    /// the panel's normal resize path (#434).
+    func testAirPods5PlaceholderHeightOnlyMatchesWhileDiscovering() throws {
+        let localization = makeLocalization()
+        let device = BluetoothDevice(
+            id: "AA:BB:CC:DD:EE:FF", name: "Taco", kind: .audio, isConnected: true,
+            airPodsModel: .airPodsGen5
+        )
+        let airPods = AudioOutputDevice(
+            id: AudioDeviceID(42), name: "Taco", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2030 4c"
+        )
+        let status = VolumeStatus(
+            scalar: 0.5, isMuted: false, deviceName: "Taco",
+            currentDevice: airPods, outputDevices: [airPods], canSetVolume: true, canMute: true
+        )
+
+        let discoveringController = BluetoothListeningModeController(
+            hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
+            endpointProvider: EndpointProvider([]),
+            listenerBackend: FakeListeningModeListenerBackend(),
+            // Keep the fast phase asleep so the placeholder layout is observable.
+            airPodsDiscoverySleep: { _ in try await Task.sleep(for: .seconds(30)) }
+        )
+        defer { discoveringController.stop() }
+        discoveringController.refresh(devices: [device])
+        XCTAssertEqual(discoveringController.airPodsDiscoveryPhase, .discovering)
+        let discoveringRow = try XCTUnwrap(
+            AudioPanelMapper.volume(
+                status, controllerAvailable: true, listeningModes: discoveringController,
+                localization: localization
+            ).rows.first
+        )
+        XCTAssertTrue(discoveringRow.listeningModeIsBeingDiscovered)
+        XCTAssertTrue(OutputDeviceRow.disclosesExtraGroups(for: discoveringRow))
+
+        let settledController = BluetoothListeningModeController(
+            hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
+            endpointProvider: EndpointProvider([]),
+            listenerBackend: FakeListeningModeListenerBackend(),
+            airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: []
+        )
+        defer { settledController.stop() }
+        settledController.refresh(devices: [device])
+        XCTAssertEqual(settledController.airPodsDiscoveryPhase, .settled)
+        let settledRow = try XCTUnwrap(
+            AudioPanelMapper.volume(
+                status, controllerAvailable: true, listeningModes: settledController,
+                localization: localization
+            ).rows.first
+        )
+        XCTAssertFalse(settledRow.listeningModeIsBeingDiscovered)
+        XCTAssertTrue(settledRow.expectsAirPodsListeningControl)
+        XCTAssertFalse(OutputDeviceRow.disclosesExtraGroups(for: settledRow),
+                       "Settled without a control releases the placeholder")
+
+        let endpoint = BluetoothListeningModeEndpoint(
+            audioDeviceID: 42,
+            capability: BluetoothListeningModeCapability(
+                audioDeviceID: 42,
+                availableModes: [.noiseCancellation, .transparency, .adaptive],
+                currentMode: .noiseCancellation,
+                canSet: true
+            ),
+            isDefaultOutput: true,
+            bluetoothAddress: "aa:bb:cc:dd:ee:ff"
+        )
+        let arrivedController = BluetoothListeningModeController(
+            hal: BluetoothListeningModeHAL(
+                backend: FakeListeningModeBackend(),
+                sleeper: ImmediateListeningModeSleeper(),
+                retryAttempts: 1,
+                retryDelay: .milliseconds(1)
+            ),
+            endpointProvider: EndpointProvider([endpoint]),
+            listenerBackend: FakeListeningModeListenerBackend(),
+            failureClearDelay: .milliseconds(1)
+        )
+        defer { arrivedController.stop() }
+        arrivedController.refresh(devices: [device])
+        let arrivedRow = try XCTUnwrap(
+            AudioPanelMapper.volume(
+                status, controllerAvailable: true, listeningModes: arrivedController,
+                localization: localization
+            ).rows.first
+        )
+        XCTAssertEqual(arrivedRow.listeningMode?.isControllable, true)
+        XCTAssertTrue(OutputDeviceRow.disclosesExtraGroups(for: arrivedRow))
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: discoveringRow),
+            VolumeDeviceRowMetrics.estimatedHeight(for: arrivedRow),
+            "The fast-phase placeholder and the real capsule row must keep the same height"
+        )
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: settledRow),
+            ceil(VolumeDeviceRowMetrics.singleLineHeight
+                + VolumeDeviceRowMetrics.inlineExtraGroupsHeight(for: settledRow)),
+            "The settled fallback reserves its inline block, not a capsule row"
+        )
+        XCTAssertNotEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: settledRow),
+            VolumeDeviceRowMetrics.estimatedHeight(for: arrivedRow),
+            "Releasing the placeholder lets the fallback take its real height"
+        )
+    }
+
+    /// Hardware with no listening-mode control at all (AirPods 3) keeps the
+    /// inline groups: there is no capsule row to hold, so the groups take its
+    /// place and the row never consists of a lone chevron.
+    func testSettledWithoutListeningHardwareKeepsInlineGroups() throws {
+        let localization = makeLocalization()
+        let controller = BluetoothListeningModeController(
+            hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
+            endpointProvider: EndpointProvider([]),
+            listenerBackend: FakeListeningModeListenerBackend(),
+            airPodsDiscoveryRetryDelays: [],
+            airPodsRecoveryRetryDelays: []
+        )
+        defer { controller.stop() }
+        controller.refresh(devices: [
+            BluetoothDevice(
+                id: "AA:BB:CC:DD:EE:FF", name: "AirPods 3",
+                kind: .audio, isConnected: true
+            )
+        ])
+        XCTAssertEqual(controller.airPodsDiscoveryPhase, .settled)
+
+        let airPods = AudioOutputDevice(
+            id: AudioDeviceID(42), name: "AirPods 3", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2013 4c"
+        )
+        let status = VolumeStatus(
+            scalar: 0.5, isMuted: false, deviceName: "AirPods 3",
+            currentDevice: airPods, outputDevices: [airPods], canSetVolume: true, canMute: true
+        )
+        let row = try XCTUnwrap(
+            AudioPanelMapper.volume(
+                status, controllerAvailable: true, listeningModes: controller,
+                localization: localization
+            ).rows.first
+        )
+        XCTAssertNil(row.listeningMode)
+        XCTAssertFalse(row.listeningModeIsBeingDiscovered)
+        XCTAssertFalse(row.expectsAirPodsListeningControl)
+        XCTAssertTrue(row.airPodsSpatialSupported)
+        XCTAssertFalse(OutputDeviceRow.disclosesExtraGroups(for: row),
+                       "No listening row means the Spatial group takes that place inline")
+        XCTAssertNil(row.listeningModeUnavailableText)
+    }
+
+    /// Regression for #354: while AirPods endpoint discovery is still running the
+    /// row must hold its final layout (listening row placeholder + chevron) and
+    /// must NOT claim the listening mode is unavailable. Otherwise a freshly
+    /// opened panel draws the taller inline fallback and collapses when the
+    /// control arrives, flashing its height.
+    func testDiscoveryInFlightHoldsFinalLayoutAndSuppressesUnavailableText() throws {
+        let localization = makeLocalization()
+        let controller = BluetoothListeningModeController(
+            hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
+            endpointProvider: EndpointProvider([]),
+            listenerBackend: FakeListeningModeListenerBackend(),
+            // Keep the readiness retry asleep for the whole test so the phase
+            // stays `.discovering` while we assert the mapped row.
+            airPodsDiscoverySleep: { _ in try await Task.sleep(for: .seconds(30)) }
+        )
+        defer { controller.stop() }
+        controller.refresh(devices: [
+            BluetoothDevice(
+                id: "AA:BB:CC:DD:EE:FF", name: "AirPods Pro 2",
+                kind: .audio, isConnected: true
+            )
+        ])
+        XCTAssertEqual(controller.airPodsDiscoveryPhase, .discovering)
+
+        let airPods = AudioOutputDevice(
+            id: AudioDeviceID(42), name: "AirPods Pro 2", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2024 4c"
+        )
+        let status = VolumeStatus(
+            scalar: 0.5, isMuted: false, deviceName: "AirPods Pro 2",
+            currentDevice: airPods, outputDevices: [airPods], canSetVolume: true, canMute: true
+        )
+        let mapped = AudioPanelMapper.volume(
+            status, controllerAvailable: true, listeningModes: controller,
+            localization: localization
+        )
+        let row = try XCTUnwrap(mapped.rows.first)
+        XCTAssertNil(row.listeningMode)
+        XCTAssertTrue(row.listeningModeIsBeingDiscovered)
+        XCTAssertNil(row.listeningModeUnavailableText,
+                     "Discovery in flight must not claim the mode is unavailable")
+        XCTAssertTrue(OutputDeviceRow.disclosesExtraGroups(for: row),
+                      "Discovery must hold the chevron layout instead of the inline fallback")
+    }
+
+    /// The Settings preview is the hardware-free way to exercise this row, so it
+    /// must also hold its final layout while the synthetic control is still
+    /// pending. Otherwise the simulated build would flash exactly like #354.
+    func testPreviewRowHoldsHeightWhileSyntheticControlIsPending() throws {
+        let localization = makeLocalization()
+        let controller = BluetoothListeningModeController(
+            hal: BluetoothListeningModeHAL(backend: FakeListeningModeBackend()),
+            endpointProvider: EndpointProvider([]),
+            listenerBackend: FakeListeningModeListenerBackend()
+        )
+        defer { controller.stop() }
+        controller.previewMode = true
+        let config = ListeningModePreview.Configuration(
+            isEnabled: true, deviceName: "AirPods Pro", deviceCount: 1, languageCode: "en"
+        )
+        let previewDevices = ListeningModePreview.outputRows(for: config)
+        let status = VolumeStatus(
+            scalar: 0.4, isMuted: false, deviceName: "AirPods Pro",
+            outputDevices: previewDevices, canSetVolume: true, canMute: true
+        )
+        func map() -> VolumePanelState {
+            AudioPanelMapper.volume(
+                status, controllerAvailable: true, listeningModes: controller,
+                previewDevices: previewDevices, previewLocalization: localization,
+                localization: localization
+            )
+        }
+
+        // Before the synthetic presentation is published the row is pending.
+        let pendingRow = try XCTUnwrap(map().previewRows.first)
+        XCTAssertTrue(pendingRow.listeningModeIsBeingDiscovered)
+        XCTAssertNil(pendingRow.listeningMode)
+        let pendingHeight = VolumeDeviceRowMetrics.estimatedHeight(for: pendingRow)
+
+        controller.refresh(devices: ListeningModePreview.devices(for: config))
+
+        let resolvedRow = try XCTUnwrap(map().previewRows.first)
+        XCTAssertFalse(resolvedRow.listeningModeIsBeingDiscovered)
+        XCTAssertNotNil(resolvedRow.listeningMode)
+        XCTAssertEqual(
+            VolumeDeviceRowMetrics.estimatedHeight(for: resolvedRow), pendingHeight,
+            "The preview row must not change height when the control arrives"
+        )
     }
 
     func testAirPodsPreviewRowCarriesInlineControlsUnlessThePreferenceIsOff() {

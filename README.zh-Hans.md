@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/status-trio-dock-state-strip-symmetric.png" width="1000" alt="Status Trio 八种程序坞图标状态，深色与浅色背景对称排列，包含 Wi-Fi、蓝牙音频、电池、圆点和圆弧状态">
+  <img src="screenshots/status-trio-dock-state-strip-symmetric-two-row.png" width="1000" alt="Status Trio 十六种程序坞图标状态，深色与浅色背景对称排列，包含 Wi-Fi、蓝牙音频、电池、圆点和圆弧状态">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/menu-bar-wifi.jpg" width="1000" alt="Status Trio 菜单栏图标：连接 Wi-Fi 时显示 Wi-Fi 图标，并展开状态弹层">
+  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="Status Trio 菜单栏上并排多个文字实例和圆环图标，状态面板展开显示 CPU 详情、硬件圆环、电池、蓝牙设备和音频输出">
 </p>
 
 Status Trio 是一个原生 macOS 状态应用，将 Wi-Fi、电池和音量整合进一个紧凑、可配置的图标，可显示在菜单栏、程序坞，或两处同时显示。弹出面板比图标本身更深入：Wi-Fi 面板可查看附近网络与链路详情，蓝牙面板列出已配对设备，还有电池详情页，以及当前正在播放的音频设备。灵感源自 iPhone Duo 将 Wi-Fi、电池和蜂窝网络合并展示的状态栏图标，并在 Mac 上以音量替代蜂窝网络。
@@ -63,6 +63,7 @@ Status Trio 是一个原生 macOS 状态应用，将 Wi-Fi、电池和音量整�
 - **音量**：音量大小、静音状态和输出设备，样式可选圆点或圆弧；在面板或音量控件上滚动都能调节，方向也能选。
 - **按自己的习惯调整**：图标大小、图标缩放、圆环粗细、状态颜色，以及面板显示哪些区块、按什么顺序排列。
 - **菜单栏、程序坞或两处**：程序坞图标可以跟随系统样式，也可以固定为深色或浅色。
+- **多个实例**：主图标之外，菜单栏还能加文字实例（网络速率、功耗、CPU、内存等）和圆环实例，总共最多 20 个，每个都能单独配置内容和点击行为。
 - **原生 macOS 操作**：左键打开面板，右键打开菜单，首次启动有引导说明图标每一部分；有线连接、热点或互联网共享也可以继续显示 Wi-Fi 图标。
 - **保持最新**：状态由系统事件驱动、低频轮询兜底，Sparkle 通过已签名的更新源更新应用。
 - **其他**：十二种语言，以及可选的开机时启动。
@@ -144,6 +145,20 @@ brew upgrade --cask status-trio
 <p align="center">
   <img src="screenshots/status-trio-icon-states-dark.png" width="880" alt="Status Trio 图标状态（深色外观）：白色图标配深色底块，保留充电绿色、低电量红色和低电量模式黄色强调，蓝牙音频使用更亮的蓝色">
 </p>
+
+## 菜单栏实例
+
+菜单栏不再只能有一个三合一图标。在 **设置 › 菜单栏实例** 里可以添加任意多个文字项：网络速率、整机功耗、CPU / GPU 占用、内存、风扇转速、电池等。每个实例都能单独设置字号、粗体、等宽数字、单行或双行、内外边距、行首图标和行内图标，以及点击后打开什么：状态面板、详情页、活动监视器或某个设置页。双行实例两行共用同一宽度，数值不会错位；读不到数据时显示 `--`，图标位置也不会跳动。
+
+<p align="center">
+  <img src="screenshots/menu-bar-instances.png" width="532" alt="Status Trio 菜单栏实例：上传下载速率、整机功耗，以及电池、网络和充电三个圆环图标">
+  <br>
+  <sub>把网络速率、功耗和圆环图标拆成各自独立的菜单栏项</sub>
+</p>
+
+## 多个图标实例
+
+**设置 › 应用图标** 里列出主图标和圆环实例；菜单栏最多容纳 20 个实例，文字实例与圆环实例合计。每个实例自己决定圆弧内容、中间图标、底部显示和点击行为；尺寸、描边宽度、字号缩放这类「多大」的设置仍然共用，整排看起来才一致。实例可以单独启用、改名、删除，而且所有实例共用同一份系统快照，多几个图标不会多采样、多耗电。
 
 ## 系统要求
 
@@ -258,7 +273,7 @@ bash scripts/build-worktree.sh release
 ## 文档
 
 - [已知限制](docs/known-limitations.md)
-- [电池功率流向与 CPU 能耗影响](docs/battery-power-flow.md)
+- [电池功率流向与应用能耗排行](docs/battery-power-flow.md)
 - [立即充满电：行为与验证](docs/charge-to-full-now-poc.md)
 - [全局快捷键](docs/status-panel-global-shortcut.md)
 - [GitHub Actions 自动发布](docs/github-actions-release.md)

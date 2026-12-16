@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import CoreAudio
 import XCTest
@@ -26,6 +27,31 @@ final class StatusPanelViewModelTests: XCTestCase {
         XCTAssertFalse(fixture.store.wifiNetworks.isActive)
 
         panel.stop()
+    }
+
+    /// @Published emits in willSet, so the style sink must apply the emitted
+    /// value. Re-reading the property there left the SwiftUI card surface on the
+    /// previous style until the panel was reopened.
+    func testPanelBackgroundStyleAppliesToCardSurfaceWithoutReopen() throws {
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        guard !reduce else { throw XCTSkip("Reduce Transparency forces solid") }
+
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+        panel.start()
+
+        fixture.settings.panelBackgroundStyle = .classicMaterial
+        XCTAssertEqual(
+            panel.effectivePanelBackgroundStyle,
+            PanelBackgroundStyle.renderStyle(for: .classicMaterial, reduceTransparency: false),
+            "material applies live")
+
+        fixture.settings.panelBackgroundStyle = .solid
+        XCTAssertEqual(
+            panel.effectivePanelBackgroundStyle,
+            PanelBackgroundStyle.renderStyle(for: .solid, reduceTransparency: false),
+            "switching to solid must update the card surface without reopening the panel")
     }
 
     func testIrrelevantSettingChangeDoesNotRemapThePanel() async throws {
@@ -251,6 +277,49 @@ final class StatusPanelViewModelTests: XCTestCase {
             publications.count,
             levels.count,
             "level-only readings must coalesce instead of publishing one per tick"
+        )
+    }
+
+    /// While a pointer gesture owns the volume slider, the store flags it so the
+    /// panel skips the 10 Hz level coalescer and publishes each step the slider
+    /// reports (30 Hz). Non-gesture readings still coalesce, covered above.
+    func testDraggingVolumeBypassesTheLevelCoalescer() async throws {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        panel.start()
+        defer { panel.stop(); fixture.store.stop() }
+        fixture.store.start()
+        fixture.store.setPopoverVisible(true)
+
+        var publications: [Double] = []
+        var cancellables: Set<AnyCancellable> = []
+        panel.volumeControl.$volume
+            .dropFirst()
+            .sink { state in
+                if let scalar = state.scalar { publications.append(scalar) }
+            }
+            .store(in: &cancellables)
+
+        fixture.store.beginVolumeAdjustment()
+        defer { fixture.store.finishVolumeAdjustment() }
+        let levels = stride(from: 0.30, through: 0.79, by: 0.01).map { $0 }
+        for level in levels {
+            fixture.volume.send(
+                VolumeStatus(scalar: level, isMuted: false, deviceName: "Desk speakers")
+            )
+        }
+
+        let latest = try XCTUnwrap(levels.last)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while panel.volume.scalar != latest, ContinuousClock.now < deadline {
+            await Task.yield()
+        }
+
+        XCTAssertEqual(panel.volume.scalar, latest)
+        XCTAssertGreaterThanOrEqual(
+            publications.count,
+            levels.count - 1,
+            "a pointer drag must publish each step instead of coalescing to ~10 Hz"
         )
     }
 
@@ -526,6 +595,152 @@ final class StatusPanelViewModelTests: XCTestCase {
         fixture.updateScheduler.runScheduled()
 
         XCTAssertEqual(panel.volume.listeningModeTaskID, "BBCCDDEEFF01|outputs:|current:|visible:true|open:1")
+    }
+
+    /// The reopen skeleton is built from the heights SwiftUI actually laid out,
+    /// not from mapper flags alone: a settled AirPods fallback (inline groups or
+    /// a wrapped caption) is taller than the single-line default (#434).
+    func testMeasuredOutputRowHeightsFeedTheReopenSnapshot() async throws {
+        let airPods = AudioOutputDevice(
+            id: 42, name: "AirPods Pro", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2014 4c"
+        )
+        let fixture = PanelStoreFixture(outputDevices: [airPods])
+        let panel = fixture.makePanel()
+        panel.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        let row = try XCTUnwrap(panel.volume.rows.first)
+        XCTAssertGreaterThan(
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            VolumeDeviceRowMetrics.singleLineHeight,
+            "The settled AirPods fallback is not a single-line row"
+        )
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [Double(VolumeDeviceRowMetrics.estimatedHeight(for: row))]
+        )
+
+        panel.recordOutputRowHeights([row.key: report(for: row, height: 96, panel: panel, fixture: fixture)])
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [96],
+            "The measured height replaces the estimate"
+        )
+
+        // A late report for an identity that is no longer listed is ignored.
+        panel.recordOutputRowHeights([
+            PanelAudioDeviceID(id: 999, uid: "gone"):
+                report(for: row, height: 40, panel: panel, fixture: fixture)
+        ])
+        XCTAssertEqual(panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights, [96])
+
+        // A late report measured for another layout is ignored too, and the
+        // cached value is retired instead of winning forever.
+        fixture.localization.setPreference(.language(.german))
+        let stale = report(
+            for: row, height: 40, panel: panel, fixture: fixture,
+            language: .english
+        )
+        panel.recordOutputRowHeights([row.key: stale])
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [Double(VolumeDeviceRowMetrics.estimatedHeight(for: row))],
+            "The English measurement must not survive a language change"
+        )
+    }
+
+    /// A volume or selection change redraws text but not the row's layout, so
+    /// its cached measurement stays valid.
+    func testVolumeChangesKeepTheMeasuredRowHeight() async throws {
+        let airPods = AudioOutputDevice(
+            id: 42, name: "AirPods Pro", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2014 4c"
+        )
+        let fixture = PanelStoreFixture(outputDevices: [airPods])
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        let row = try XCTUnwrap(panel.volume.rows.first)
+        panel.recordOutputRowHeights([row.key: report(for: row, height: 96, panel: panel, fixture: fixture)])
+
+        fixture.volume.send(VolumeStatus(
+            scalar: 0.91, isMuted: false, deviceName: "AirPods Pro",
+            currentDevice: airPods, outputDevices: [airPods], canSetVolume: true, canMute: true
+        ))
+        let scaled = await waitForYields { panel.volume.scalar == 0.91 }
+        XCTAssertTrue(scaled)
+        fixture.updateScheduler.runScheduled()
+
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [96],
+            "A volume change must not invalidate the row's layout measurement"
+        )
+    }
+
+    /// Removing every output row drops the in-memory measurements but keeps the
+    /// persisted reopen snapshot. A device that comes back is estimated afresh
+    /// until SwiftUI measures it again.
+    func testEmptyOutputListClearsMeasurementsButKeepsThePersistedSnapshot() async throws {
+        let airPods = AudioOutputDevice(
+            id: 42, name: "AirPods Pro", uid: "AA-BB-CC-DD-EE-FF:output",
+            isCurrent: true, transport: .bluetooth, modelUID: "2014 4c"
+        )
+        let fixture = PanelStoreFixture(outputDevices: [airPods])
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        let row = try XCTUnwrap(panel.volume.rows.first)
+        panel.recordOutputRowHeights([row.key: report(for: row, height: 96, panel: panel, fixture: fixture)])
+        XCTAssertEqual(panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights, [96])
+
+        fixture.volume.send(VolumeStatus(
+            scalar: 0.4, isMuted: false, deviceName: nil, currentDevice: nil, outputDevices: []
+        ))
+        let emptied = await waitForYields { panel.volume.rows.isEmpty }
+        XCTAssertTrue(emptied)
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [96],
+            "The persisted reopen snapshot survives an empty live list"
+        )
+
+        fixture.volume.send(VolumeStatus(
+            scalar: 0.4, isMuted: false, deviceName: "AirPods Pro",
+            currentDevice: airPods, outputDevices: [airPods], canSetVolume: true, canMute: true
+        ))
+        let restored = await waitForYields { panel.volume.rows.count == 1 }
+        XCTAssertTrue(restored)
+        let restoredRow = try XCTUnwrap(panel.volume.rows.first)
+        XCTAssertEqual(
+            panel.layoutSnapshots.snapshot(for: .volume)?.rowHeights,
+            [Double(VolumeDeviceRowMetrics.estimatedHeight(for: restoredRow))],
+            "A reconnected device must not inherit the retired measurement"
+        )
+    }
+
+    private func report(
+        for row: PanelAudioDeviceRow,
+        height: CGFloat,
+        panel: StatusPanelViewModel,
+        fixture: PanelStoreFixture,
+        language: AppLanguage? = nil,
+        boldText: Bool? = nil
+    ) -> OutputDeviceRowHeightReport {
+        OutputDeviceRowHeightReport(
+            height: height,
+            signature: OutputDeviceRowLayoutSignature.resolve(
+                for: row,
+                width: VolumeDeviceRowMetrics.contentWidth,
+                language: (language ?? fixture.localization.resolvedLanguage).rawValue,
+                boldText: boldText ?? panel.statusPanelBoldTextEnabled
+            )
+        )
     }
 
     /// The listening-mode master switch must be a real gate on the volume rows:
@@ -855,6 +1070,29 @@ final class StatusPanelViewModelTests: XCTestCase {
         XCTAssertEqual(panel.bluetooth.summary.title, fixture.localization.string(.bluetoothTitle))
     }
 
+    /// The legacy "立即充满电" row reads a mirrored panel property; reading the
+    /// settings store directly left it visible in an already-open details page.
+    func testLegacyChargeToFullPanelButtonChangeRemapsAnOpenPanel() async {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        panel.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        XCTAssertFalse(panel.showsLegacyChargeToFullButton)
+        fixture.settings.showsLegacyChargeToFullButton = true
+
+        let queued = await waitForYields { fixture.updateScheduler.pendingCount == 1 }
+        XCTAssertTrue(queued, "turning the legacy panel button on must queue a remap")
+        fixture.updateScheduler.runScheduled()
+        XCTAssertTrue(panel.showsLegacyChargeToFullButton)
+
+        fixture.settings.showsLegacyChargeToFullButton = false
+        let queuedOff = await waitForYields { fixture.updateScheduler.pendingCount == 1 }
+        XCTAssertTrue(queuedOff, "turning the legacy panel button off must queue a remap")
+        fixture.updateScheduler.runScheduled()
+        XCTAssertFalse(panel.showsLegacyChargeToFullButton)
+    }
+
     func testBrightnessSectionIsDroppedOnlyWhenEveryDisplayIsHidden() {
         let visible: [PopupSection] = [.battery, .volume, .brightness, .inputSource]
 
@@ -885,6 +1123,295 @@ final class StatusPanelViewModelTests: XCTestCase {
             await Task.yield()
         }
         return condition()
+    }
+
+    func testSliderColorOnlyChangeInvalidatesTheOpenPanel() {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        panel.start()
+        defer { panel.stop(); fixture.store.stop() }
+
+        var panelChanges = 0
+        let observation = panel.objectWillChange.sink { panelChanges += 1 }
+        defer { observation.cancel() }
+        let custom = PanelLevelSliderColorSelection.custom(.white)
+
+        fixture.settings.panelLevelSliderColor = custom
+        XCTAssertEqual(panelChanges, 1, "a new slider color must update the panel immediately")
+
+        fixture.settings.panelLevelSliderColor = custom
+        XCTAssertEqual(panelChanges, 1, "an unchanged color must not invalidate the panel again")
+
+        fixture.settings.panelLevelSliderColor = .automatic
+        XCTAssertEqual(panelChanges, 2, "resetting the color must also update the panel immediately")
+    }
+
+    func testSliderThicknessSettingMirrorsIntoPanelModel() {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+        panel.start()
+
+        XCTAssertFalse(panel.panelLevelSliderMatchesBrightnessThickness)
+        fixture.settings.panelLevelSliderMatchesBrightnessThickness = true
+        XCTAssertTrue(panel.panelLevelSliderMatchesBrightnessThickness)
+    }
+
+    /// #412 follow-up: the status-panel CPU/GPU ring centres must follow the
+    /// same temperature unit choice as the menu bar / Dock, live.
+    func testTemperatureUnitStyleMirrorsIntoPanelModel() {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+        panel.start()
+
+        XCTAssertEqual(panel.hardwareTemperatureUnitStyle, .compact)
+
+        fixture.settings.hardwareRingConfiguration.temperatureUnitStyle = .full
+        XCTAssertEqual(panel.hardwareTemperatureUnitStyle, .full)
+
+        fixture.settings.hardwareRingConfiguration.temperatureUnitStyle = .compact
+        XCTAssertEqual(panel.hardwareTemperatureUnitStyle, .compact)
+    }
+
+    /// The Settings switch drives the two weight tiers; the panel model must
+    /// mirror both so the environment values reach every panel view.
+    func testPanelTextWeightSettingsMirrorIntoPanelModel() throws {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+        panel.start()
+
+        XCTAssertFalse(panel.statusPanelBoldTextEnabled)
+
+        fixture.settings.applyPanelBoldTextToggle(true)
+        XCTAssertTrue(panel.statusPanelBoldTextEnabled)
+        XCTAssertTrue(panel.statusPanelMediumTextEnabled)
+
+        fixture.settings.applyPanelBoldTextToggle(false)
+        XCTAssertFalse(panel.statusPanelBoldTextEnabled)
+        XCTAssertFalse(panel.statusPanelMediumTextEnabled)
+    }
+}
+
+/// Issue #369: clicking the *same* detail entry again closes that detail page
+/// (the side panel) while the main panel stays open; a different entry still
+/// switches pages.
+@MainActor
+struct DetailEntryToggleDismissTests {
+    @Test func clickingOpenHardwareEntryAgainClosesDetailToSummary() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.cpu)
+        #expect(panel.route == .hardwareDetail(.cpu))
+
+        panel.showHardwareDetail(.cpu)
+        #expect(panel.route == .summary)
+
+        // After closing, a different hardware card still switches pages.
+        panel.showHardwareDetail(.memory)
+        #expect(panel.route == .hardwareDetail(.memory))
+    }
+
+    @Test func instanceBatteryDeepLinkDoesNotToggleBackToSummaryOnReopen() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.battery, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showBatteryPage(fromMenuBarInstance: true)
+        #expect(panel.route == .battery)
+        panel.showBatteryPage(fromMenuBarInstance: true)
+        #expect(panel.route == .battery)
+    }
+
+    @Test func instanceDetailDeepLinkDoesNotToggleBackToSummaryOnReopen() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.memory))
+        // Reopening the same instance while the retained route is still memory
+        // must not take the summary card's close-on-second-click path.
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.memory))
+    }
+
+    @Test func instanceDetailOnlyModeHidesSummaryAndForcesInline() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory)
+        panel.setDetailPresentation(.alongside)
+        #expect(panel.isSummaryVisible)
+
+        panel.setInstancePanelMode(.detailOnly)
+        #expect(panel.detailPresentation == .inline)
+        #expect(!panel.isSummaryVisible)
+        #expect(panel.route == .hardwareDetail(.memory))
+    }
+
+    @Test func instanceWithSummaryModeKeepsSummaryVisible() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        panel.setInstancePanelMode(.withSummary)
+        panel.setDetailPresentation(.alongside)
+        #expect(panel.isSummaryVisible)
+        #expect(!panel.isInstanceDetailOnly)
+        #expect(panel.requiresAlongsideDetail)
+    }
+
+    @Test func instanceDetailOnlyModeStillHidesSummary() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        panel.setInstancePanelMode(.withSummary)
+        panel.setDetailPresentation(.alongside)
+        #expect(panel.isSummaryVisible)
+
+        panel.setInstancePanelMode(.detailOnly)
+        #expect(panel.isInstanceDetailOnly)
+        #expect(panel.detailPresentation == .inline)
+        #expect(!panel.isSummaryVisible)
+    }
+
+    @Test func returningToSummaryEndsTheWithSummaryDeepLink() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.memory, fromMenuBarInstance: true)
+        panel.setInstancePanelMode(.withSummary)
+        #expect(panel.requiresAlongsideDetail)
+
+        panel.showSummaryPage()
+        #expect(panel.route == .summary)
+        #expect(!panel.requiresAlongsideDetail)
+        #expect(!panel.isInstanceDetailOnly)
+    }
+
+    @Test func withSummaryDeepLinkStillSurvivesWhenHardwareModuleIsHidden() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: false)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.setInstancePanelMode(.withSummary)
+        panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+        panel.prepareForPresentation()
+        #expect(panel.route == .hardwareDetail(.cpu))
+        #expect(panel.requiresAlongsideDetail)
+    }
+
+    @Test func menuBarInstanceDeepLinkOpensHardwareDetailWhenSectionIsHidden() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.hardwareMonitor, enabled: false)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+    }
+
+    @Test func clickingOpenBatteryEntryAgainClosesDetailToSummary() {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showBatteryPage()
+        #expect(panel.route == .battery)
+        panel.showBatteryPage()
+        #expect(panel.route == .summary)
+    }
+
+    @Test func clickingOpenWiFiEntryAgainClosesDetailButWiredIsASwitch() {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showWiFiPage(showsDetailsInitially: true)
+        #expect(panel.route == .wifi)
+        panel.showWiFiPage(showsDetailsInitially: true)
+        #expect(panel.route == .summary)
+
+        panel.showWiredPage()
+        #expect(panel.route == .ethernet)
+    }
+
+    @Test func clickingOpenInputSourceEntryAgainClosesDetailToSummary() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.inputSource, enabled: true)
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+
+        panel.showInputSourcePage()
+        #expect(panel.route == .inputSource)
+        panel.showInputSourcePage()
+        #expect(panel.route == .summary)
+    }
+}
+
+/// A menu-bar instance's click action is a deep link: it may open a detail page
+/// even when that module is hidden in the summary. Once open, the popover's
+/// data refreshes must not collapse it back to the main page.
+@MainActor
+struct InstanceDeepLinkRouteAvailabilityTests {
+    @Test func instanceHardwareDeepLinkSurvivesSnapshotRefreshWhenModuleHidden() {
+        let fixture = PanelStoreFixture()
+        #expect(!fixture.settings.visiblePopupSections.contains(.hardwareMonitor))
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer {
+            fixture.store.setPopoverVisible(false)
+            panel.stop()
+            fixture.store.stop()
+        }
+
+        panel.setInstancePanelMode(.detailOnly)
+        panel.showHardwareDetail(.cpu, fromMenuBarInstance: true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+
+        // Presenting the popover publishes a fresh snapshot; that refresh
+        // re-checks the open route against the visible summary sections.
+        fixture.store.setPopoverVisible(true)
+        #expect(panel.route == .hardwareDetail(.cpu))
+    }
+
+    @Test func instanceWiFiDeepLinkSurvivesSnapshotRefreshWhenNetworkModuleHidden() {
+        let fixture = PanelStoreFixture()
+        fixture.settings.setPopupSection(.network, enabled: false)
+        let panel = fixture.makePanel()
+        panel.start()
+        fixture.store.start()
+        defer {
+            fixture.store.setPopoverVisible(false)
+            panel.stop()
+            fixture.store.stop()
+        }
+
+        panel.setInstancePanelMode(.detailOnly)
+        panel.showWiFiPage(showsDetailsInitially: false, fromMenuBarInstance: true)
+        #expect(panel.route == .wifi)
+
+        fixture.store.setPopoverVisible(true)
+        #expect(panel.route == .wifi)
     }
 }
 
@@ -1045,6 +1572,7 @@ final class PanelStoreFixture {
     let volume = PanelVolumeMonitor()
     let input = PanelInputMonitor()
     let popupSleeper: ManualEventSleeper
+    let wakeCenter = NotificationCenter()
     let scanner = PanelWiFiScanner()
     let vpn = PanelVPNMonitor()
     let updateScheduler = ManualPanelUpdateScheduler()
@@ -1060,6 +1588,8 @@ final class PanelStoreFixture {
         outputDevices: [AudioOutputDevice] = [],
         pairedDevices: [BluetoothDevice] = [],
         wifiScanner: PanelWiFiScanner = PanelWiFiScanner(),
+        hardwareMetrics: HardwareMetricsService = HardwareMetricsService(),
+        topApps: TopAppsService = TopAppsService(automaticScheduling: false),
         isDevelopmentBuild: Bool = true
     ) {
         let suiteName = "StatusPanelViewModelTests.\(UUID().uuidString)"
@@ -1104,7 +1634,10 @@ final class PanelStoreFixture {
             volumeMonitor: volume,
             inputMonitor: input,
             popupDebounceSleep: { duration in await sleeper.sleep(duration) },
+            wakeNotificationCenter: wakeCenter,
             powerSampling: PowerSamplingService(reader: { _ in .empty }),
+            hardwareMetrics: hardwareMetrics,
+            topApps: topApps,
             wifiNetworks: WiFiNetworkController(scanWorker: wifiScanner),
             bluetoothDevices: bluetoothDevices,
             bluetoothListeningModes: bluetoothListeningModes,

@@ -11,13 +11,19 @@ struct VolumeControlsSection: View {
     let actions: StatusPanelActions
     let scrollTargets: PopoverScrollTargets
     let onOpenSoundSettings: () -> Void
+    var fillColor: Color = .primary
+    var matchesBrightnessThickness: Bool = false
+    var onOutputRowHeightsChange: ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
 
     var body: some View {
         VolumeControlsView(
             state: model.volume,
             actions: actions,
             scrollTargets: scrollTargets,
-            onOpenSoundSettings: onOpenSoundSettings
+            onOpenSoundSettings: onOpenSoundSettings,
+            fillColor: fillColor,
+            matchesBrightnessThickness: matchesBrightnessThickness,
+            onOutputRowHeightsChange: onOutputRowHeightsChange
         )
     }
 }
@@ -35,6 +41,9 @@ struct VolumeControlsView: View {
     let actions: StatusPanelActions
     let scrollTargets: PopoverScrollTargets
     let onOpenSoundSettings: () -> Void
+    var fillColor: Color = .primary
+    var matchesBrightnessThickness: Bool = false
+    var onOutputRowHeightsChange: ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
 
     @State private var interaction: VolumeControlInteraction
 
@@ -42,12 +51,18 @@ struct VolumeControlsView: View {
         state: VolumePanelState,
         actions: StatusPanelActions,
         scrollTargets: PopoverScrollTargets,
-        onOpenSoundSettings: @escaping () -> Void
+        onOpenSoundSettings: @escaping () -> Void,
+        fillColor: Color = .primary,
+        matchesBrightnessThickness: Bool = false,
+        onOutputRowHeightsChange: @escaping ([PanelAudioDeviceID: OutputDeviceRowHeightReport]) -> Void = { _ in }
     ) {
         self.state = state
         self.actions = actions
         self.scrollTargets = scrollTargets
         self.onOpenSoundSettings = onOpenSoundSettings
+        self.fillColor = fillColor
+        self.matchesBrightnessThickness = matchesBrightnessThickness
+        self.onOutputRowHeightsChange = onOutputRowHeightsChange
         _interaction = State(
             initialValue: VolumeControlInteraction(
                 setVolume: { actions.setVolume($0) },
@@ -58,57 +73,64 @@ struct VolumeControlsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 10) {
-                Button(action: {
-                    VolumePanelActionGate.toggleMute(in: state) {
-                        actions.toggleMute()
-                    }
-                }) {
-                    PanelActionGlyph(
-                        systemName: state.muteSymbol,
-                        font: .system(size: 15, weight: .medium)
+            if hasNoOutputDevices {
+                HStack(alignment: .center, spacing: 10) {
+                    PanelAudioEmptyDevicesHint(
+                        text: localization.string(.volumeOutputEmpty),
+                        systemImage: "questionmark.circle"
                     )
-                        .frame(width: PanelSummaryActionMetrics.leadingGlyphSlot)
-                        .foregroundStyle(state.muted ? Color.red : Color.secondary)
-                        .contentShape(Rectangle())
+                    settingsButton
                 }
-                .buttonStyle(.plain)
-                .disabled(!state.canMute)
-                .help(state.muteHelp)
-                .accessibilityLabel(state.muteHelp)
+                .frame(height: PanelSummaryActionMetrics.actionSlot)
+            } else {
+                HStack(alignment: .center, spacing: 10) {
+                    Button(action: {
+                        VolumePanelActionGate.toggleMute(in: state) {
+                            actions.toggleMute()
+                        }
+                    }) {
+                        PanelActionGlyph(
+                            systemName: state.muteSymbol,
+                            font: .system(size: 15, weight: .medium)
+                        )
+                            .frame(width: PanelSummaryActionMetrics.leadingGlyphSlot)
+                            .foregroundStyle(state.muted ? Color.red : Color.secondary)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.panelHover)
+                    .disabled(!state.canMute)
+                    .help(state.muteHelp)
+                    .accessibilityLabel(state.muteHelp)
 
-                PanelLevelSlider(
-                    value: volumeBinding,
-                    isEnabled: state.canAdjust,
-                    tint: state.muted ? Color.secondary : Color.accentColor,
-                    accessibilityLabel: state.sliderLabel,
-                    accessibilityValue: percentageText,
-                    onEditingChanged: { isEditing in
-                        handleVolumeEditing(isEditing)
-                    },
-                    height: PanelLevelSliderMetrics.compactSlotHeight,
-                    barHeight: PanelLevelSliderMetrics.compactBarHeight
-                )
-                    .background(VolumeControlScrollTarget(targets: scrollTargets))
+                    PanelLevelSlider(
+                        value: volumeBinding,
+                        isEnabled: state.canAdjust,
+                        tint: state.muted ? Color.secondary : fillColor,
+                        accessibilityLabel: state.sliderLabel,
+                        accessibilityValue: percentageText,
+                        onEditingChanged: { isEditing in
+                            handleVolumeEditing(isEditing)
+                        },
+                        height: matchesBrightnessThickness
+                            ? PanelLevelSliderMetrics.controlHeight
+                            : PanelLevelSliderMetrics.compactSlotHeight,
+                        barHeight: matchesBrightnessThickness
+                            ? PanelLevelSliderMetrics.barHeight
+                            : PanelLevelSliderMetrics.compactBarHeight
+                    )
+                        .background(VolumeControlScrollTarget(targets: scrollTargets))
 
-                Text(percentageText)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 34, alignment: .trailing)
-                    .accessibilityHidden(true)
-
-                Button(action: onOpenSoundSettings) {
-                    PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
+                    Text(percentageText)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
+                        .frame(minWidth: 34, alignment: .trailing)
+                        .accessibilityHidden(true)
+
+                    settingsButton
                 }
-                .buttonStyle(.plain)
-                .help(localization.string(.volumeActionOpenSettings))
-                .accessibilityLabel(localization.string(.volumeActionOpenSettings))
             }
 
-            if state.showsDeviceList {
-                Divider().padding(.top, 2)
+            if state.showsDeviceList && hasDeviceListContent {
                 OutputDeviceList(
                     rows: state.rows,
                     previewRows: state.previewRows,
@@ -118,7 +140,8 @@ struct VolumeControlsView: View {
                     previewLanguageCode: state.previewLanguageCode,
                     onSelect: { actions.selectOutput($0) },
                     onSelectListeningMode: { actions.setListeningMode(address: $0, mode: $1) },
-                    skeleton: state.deviceListPlaceholder
+                    skeleton: state.deviceListPlaceholder,
+                    onRowHeightsChange: onOutputRowHeightsChange
                 )
             }
         }
@@ -126,6 +149,35 @@ struct VolumeControlsView: View {
         .onChange(of: synchronizationSnapshot) { snapshot in
             synchronizeVolume(snapshot)
         }
+    }
+
+    /// Only a truly absent output means the slider has nothing to control. A
+    /// real current output stays adjustable before the device list loads (or
+    /// when the list is disabled), and a pending skeleton keeps its layout.
+    private var hasNoOutputDevices: Bool {
+        !state.hasUsableOutput
+            && state.rows.isEmpty
+            && state.previewRows.isEmpty
+            && state.deviceListPlaceholder == nil
+    }
+
+    /// The device list only needs space once it has rows or a skeleton; an
+    /// unloaded list must not push an empty card under the live slider.
+    private var hasDeviceListContent: Bool {
+        !state.rows.isEmpty
+            || !state.previewRows.isEmpty
+            || state.deviceListPlaceholder != nil
+    }
+
+    private var settingsButton: some View {
+        Button(action: onOpenSoundSettings) {
+            PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.panelHover)
+        .help(localization.string(.volumeActionOpenSettings))
+        .accessibilityLabel(localization.string(.volumeActionOpenSettings))
     }
 
     private var percentageText: String {
@@ -150,9 +202,17 @@ struct VolumeControlsView: View {
 
     private func handleVolumeEditing(_ isEditing: Bool) {
         if isEditing {
+            // Tell the store a pointer gesture owns the slider so the panel
+            // publishes level changes without its 10 Hz coalescer.
+            actions.beginVolumeAdjustment()
             interaction.beginEditing()
         } else {
             interaction.endEditing(identity: state.interactionIdentity)
+            // endEditing flushes the draft only on some paths; calling the
+            // finish command unconditionally also clears the gesture flag so a
+            // cancelled/invalidated drag cannot leave the panel bypassing the
+            // coalescer forever.
+            actions.finishVolumeAdjustment()
         }
     }
 

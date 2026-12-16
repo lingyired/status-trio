@@ -295,7 +295,7 @@ enum AudioOutputDeviceIcon {
 
     static func symbolName(for kind: AudioOutputDeviceKind, host: HostMacKind = .current) -> String {
         symbolName(for: kind, host: host, isSymbolAvailable: { symbol in
-            NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil
+            SymbolFallback.isAvailable(symbol)
         })
     }
 

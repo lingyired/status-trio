@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct NetworkStatusView: View {
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     var showsWiFiPowerControl = false
     var wifiPowerIsOn = false
@@ -40,7 +41,7 @@ struct NetworkStatusView: View {
             Button(action: { activateRow() }) {
                 HStack(alignment: .center, spacing: 10) {
                     PanelSymbolView(source: state.symbol)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(state.tint.color(caution: .orange))
                         .frame(
                             width: PanelSummaryActionMetrics.hitTarget,
                             height: PanelSummaryActionMetrics.hitTarget
@@ -49,7 +50,7 @@ struct NetworkStatusView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(state.title)
-                            .font(.headline)
+                            .font(.headline.weight(panelBoldText ? .semibold : .regular))
                             .lineLimit(1)
                             .truncationMode(.tail)
                         subtitle
@@ -58,8 +59,7 @@ struct NetworkStatusView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .panelSelectableRowHover(isEnabled: state.intent != .none, horizontalInset: 4, verticalInset: 3)
+            .buttonStyle(.panelHover)
             .accessibilityLabel(state.accessibilityLabel)
             .accessibilityValue(state.accessibilityValue)
 
@@ -78,7 +78,7 @@ struct NetworkStatusView: View {
                         size: PanelSummaryActionMetrics.actionSlot
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
             }
@@ -88,7 +88,7 @@ struct NetworkStatusView: View {
                     PanelActionGlyph(systemName: "gearshape", size: PanelSummaryActionMetrics.actionSlot)
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
+                .buttonStyle(.panelHover)
                 .foregroundStyle(.secondary)
                 .help(localization.string(isWired ? .ethernetActionOpenSettings : .wifiActionOpenSettings))
                 .accessibilityLabel(
@@ -123,7 +123,7 @@ struct NetworkStatusView: View {
         } label: {
             PanelActionGlyph(systemName: "power", size: PanelSummaryActionMetrics.actionSlot)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.panelHover)
         .foregroundStyle(wifiPowerIsOn ? Color.accentColor : Color.secondary)
         .disabled(!wifiPowerCanSet)
         .help(

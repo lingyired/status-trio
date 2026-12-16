@@ -11,6 +11,7 @@ enum PopupSection: String, CaseIterable, Identifiable, Sendable {
     case brightness
     case audioInput
     case inputSource
+    case hardwareMonitor
 
     var id: Self { self }
 
@@ -26,6 +27,7 @@ enum PopupSection: String, CaseIterable, Identifiable, Sendable {
         case .brightness: .settingsPopupOrderBrightness
         case .audioInput: .settingsPopupOrderAudioInput
         case .inputSource: .settingsPopupOrderInputSource
+        case .hardwareMonitor: .hardwareMonitorTitle
         }
     }
 
@@ -33,7 +35,7 @@ enum PopupSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .menuBarTray: SymbolFallback.name("menubar.rectangle", "rectangle.topthird.inset.filled")
         case .battery: SymbolFallback.name("battery.100percent", "battery.100")
-        case .quickActions: "moon.zzz"
+        case .quickActions: "square.grid.2x2"
         case .network: "wifi"
         case .vpn: "lock.shield"
         case .bluetooth: "antenna.radiowaves.left.and.right"
@@ -41,6 +43,7 @@ enum PopupSection: String, CaseIterable, Identifiable, Sendable {
         case .brightness: SymbolFallback.name("sun.max", "sun.max")
         case .audioInput: "mic"
         case .inputSource: "keyboard"
+        case .hardwareMonitor: "cpu"
         }
     }
 }

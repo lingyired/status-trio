@@ -181,9 +181,9 @@ final class PanelPresentationMapperTests: XCTestCase {
         )
 
         let inputItem = row.powerInfoBar?.items.first { $0.kind == .inputDisconnected }
-        XCTAssertEqual(inputItem?.value, localization.string(.powerInfoBarNoInput),
-                       "A fresh 0 W adapter sample on battery must not read as an idle charger")
-        XCTAssertEqual(inputItem?.title, .powerInfoBarInput)
+        XCTAssertEqual(inputItem?.value, "0.0 W",
+                       "A fresh 0 W adapter sample on battery keeps the number slot; the 'No adapter' note lives in the title")
+        XCTAssertEqual(inputItem?.title, .powerInfoBarNoInput)
         XCTAssertNil(row.powerInfoBar?.items.first { $0.kind == .input },
                      "The connected-input card must not also be present")
     }
@@ -408,7 +408,7 @@ final class PanelPresentationMapperTests: XCTestCase {
             localization: localization
         )
         XCTAssertEqual(needsPermission.title, "Connected")
-        XCTAssertEqual(needsPermission.subtitle, "Tap to allow location to show the Wi-Fi name")
+        XCTAssertEqual(needsPermission.subtitle, "Allow location to show Wi-Fi name")
         XCTAssertEqual(needsPermission.intent, .requestWiFiNameAccess)
 
         let denied = PanelPresentationMapper.network(
@@ -420,7 +420,7 @@ final class PanelPresentationMapperTests: XCTestCase {
             localization: localization
         )
         XCTAssertEqual(denied.title, "Connected")
-        XCTAssertEqual(denied.subtitle, "Tap to allow location to show the Wi-Fi name")
+        XCTAssertEqual(denied.subtitle, "Allow location to show Wi-Fi name")
         XCTAssertEqual(denied.intent, .locationSettings)
     }
 
@@ -441,8 +441,8 @@ final class PanelPresentationMapperTests: XCTestCase {
                 localIPAddress: "192.168.1.20",
                 localization: localization
             )
-            XCTAssertEqual(row.title, "Connected")
-            XCTAssertEqual(row.subtitle, "Tap to allow location to show the Wi-Fi name")
+            XCTAssertEqual(row.title, "Connected · 192.168.1.20")
+            XCTAssertEqual(row.subtitle, "Allow location to show Wi-Fi name")
             XCTAssertNil(row.measurements)
             XCTAssertEqual(row.accessibilityValue, "")
             XCTAssertEqual(
@@ -466,6 +466,47 @@ final class PanelPresentationMapperTests: XCTestCase {
     /// The address rides at the front of the second line, and the Wi-Fi band and
     /// signal keep the slot they already had, so the row reads as the address
     /// first and then the network's own details.
+    func testNetworkSummaryTintFollowsConnectionState() {
+        let localization = makeLocalization(.english)
+        func tint(_ state: WiFiState) -> PanelTint {
+            PanelPresentationMapper.network(
+                wifi: WiFiStatus(state: state, rssi: -58),
+                connection: .wifi,
+                wired: nil,
+                isConstrained: false,
+                isResolvingName: false,
+                localization: localization
+            ).tint
+        }
+
+        XCTAssertEqual(tint(.connected), .primary)
+        XCTAssertEqual(tint(.hotspot), .primary)
+        XCTAssertEqual(tint(.temporary), .primary)
+        XCTAssertEqual(tint(.shared), .primary)
+        XCTAssertEqual(tint(.noInternet), .caution)
+        XCTAssertEqual(tint(.notAssociated), .secondary)
+        XCTAssertEqual(tint(.off), .secondary)
+        XCTAssertEqual(tint(.unavailable), .secondary)
+
+        let details = PrimaryLinkDetails(
+            interfaceName: "en9",
+            interfaceDisplayName: "iPhone USB",
+            ipv4Addresses: ["172.20.10.8"],
+            ipv6Addresses: [],
+            router: nil,
+            dnsServers: []
+        )
+        let wired = PanelPresentationMapper.network(
+            wifi: .placeholder,
+            connection: .ethernet,
+            wired: details,
+            isConstrained: false,
+            isResolvingName: false,
+            localization: localization
+        )
+        XCTAssertEqual(wired.tint, .primary, "a wired link is a usable connection too")
+    }
+
     func testLocalIPLeadsTheWiFiSecondLine() {
         let localization = makeLocalization(.english)
         let wifi = WiFiStatus(
@@ -508,9 +549,54 @@ final class PanelPresentationMapperTests: XCTestCase {
             localization: localization
         )
 
-        XCTAssertEqual(row.title, "Connected")
-        XCTAssertEqual(row.subtitle, "Tap to allow location to show the Wi-Fi name")
+        XCTAssertEqual(row.title, "Connected · 192.168.1.20")
+        XCTAssertEqual(row.subtitle, "Allow location to show Wi-Fi name")
+        XCTAssertEqual(
+            row.accessibilityLabel,
+            "Connected · 192.168.1.20, Allow location to show Wi-Fi name"
+        )
         XCTAssertEqual(row.intent, .requestWiFiNameAccess)
+    }
+
+    func testWiFiNamePermissionKeepsTheConnectionStateWhenNoAddressIsShown() {
+        let localization = makeLocalization(.english)
+        let row = PanelPresentationMapper.network(
+            wifi: WiFiStatus(
+                state: .connected,
+                rssi: -58,
+                nameAccess: .notDetermined,
+                band: .fiveGHz
+            ),
+            connection: .wifi,
+            wired: nil,
+            isConstrained: false,
+            isResolvingName: false,
+            localization: localization
+        )
+
+        XCTAssertEqual(row.title, "Connected")
+        XCTAssertEqual(row.subtitle, "Allow location to show Wi-Fi name")
+    }
+
+    func testWiFiNamePermissionAppendsTheAddressBehindTheLocalizedState() {
+        let localization = makeLocalization(.simplifiedChinese)
+        let row = PanelPresentationMapper.network(
+            wifi: WiFiStatus(
+                state: .connected,
+                rssi: -58,
+                nameAccess: .denied,
+                band: .fiveGHz
+            ),
+            connection: .wifi,
+            wired: nil,
+            isConstrained: false,
+            isResolvingName: false,
+            localIPAddress: "192.168.1.23",
+            localization: localization
+        )
+
+        XCTAssertEqual(row.title, "已连接 · 192.168.1.23")
+        XCTAssertEqual(row.intent, .locationSettings)
     }
 
     func testWiFiLocationSettingsActionSwapsTheLinesAndKeepsTheConnectionState() {
@@ -530,8 +616,8 @@ final class PanelPresentationMapperTests: XCTestCase {
             localization: localization
         )
 
-        XCTAssertEqual(row.title, "Connected")
-        XCTAssertEqual(row.subtitle, "Tap to allow location to show the Wi-Fi name")
+        XCTAssertEqual(row.title, "Connected · 192.168.1.20")
+        XCTAssertEqual(row.subtitle, "Allow location to show Wi-Fi name")
         XCTAssertEqual(row.intent, .locationSettings)
     }
 

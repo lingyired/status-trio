@@ -93,9 +93,12 @@ enum PanelPresentationMapper {
             // keeps its real reading.
             let unplugged = status.isPresent && !status.isConnectedToPower && abs(inputPower.watts) < 0.05
             if unplugged {
+                // The descriptor "No adapter" moves to the label line (via the
+                // .inputDisconnected kind title); the number slot keeps the
+                // truthful 0.0 W reading so every card reads "number + note".
                 items.append(PowerInfoBarItem(
                     kind: .inputDisconnected,
-                    value: localization.string(.powerInfoBarNoInput)
+                    value: watts(inputPower.watts)
                 ))
             } else {
                 items.append(PowerInfoBarItem(kind: .input, value: watts(inputPower.watts)))
@@ -158,12 +161,27 @@ enum PanelPresentationMapper {
             subtitle: subtitle,
             measurements: nil,
             symbol: .symbol(name: "cable.connector", variableValue: nil, fallback: nil),
-            tint: .secondary,
+            tint: .primary,
             accessibilityLabel: title,
             accessibilityValue: subtitle,
             showsSettings: true,
             intent: .wiredDetails
         )
+    }
+
+    /// The summary icon follows the connection state (#352): a usable link uses
+    /// the primary foreground ink (white in dark mode), an associated network
+    /// without internet warns in caution, and a radio that is off, unassociated
+    /// or unavailable stays secondary so it reads as muted rather than "on".
+    private static func wifiTint(for state: WiFiState) -> PanelTint {
+        switch state {
+        case .connected, .hotspot, .temporary, .shared:
+            return .primary
+        case .noInternet:
+            return .caution
+        case .notAssociated, .off, .unavailable:
+            return .secondary
+        }
     }
 
     private static func nonEmpty(_ value: String?) -> String? {
@@ -345,6 +363,17 @@ enum PanelPresentationMapper {
         if battery.isCharged {
             return localization.string(.batteryStateCharged)
         }
+        // macOS already reports 100% while the battery management system is
+        // still finishing the charge. `isCharged` stays false until that ends,
+        // which can take about an hour, so without this branch the panel would
+        // keep saying "Calculating time to full" for a battery that is full.
+        // This is a display-only description: it does not assert a strict
+        // hardware trickle mode, and it never recomputes the percentage.
+        if battery.isConnectedToPower,
+           battery.percentage >= 100,
+           battery.isCharging {
+            return localization.string(.batteryStateTrickleCharging)
+        }
         if battery.isCharging {
             // A known estimate always wins, including while Charge to Full Now
             // is running; the click only supplies a placeholder until then.
@@ -367,16 +396,14 @@ enum PanelPresentationMapper {
         // so never let it keep claiming a charging state on battery.
         if battery.isConnectedToPower {
             switch chargeToFullNow {
-            case .applying, .chargingToFull, .cancelling:
+            case .applying, .chargingToFull, .chargingToFullWithoutCancel,
+                 .cancelling:
                 return localization.string(.batteryStateCalculatingTimeToFull)
             case .hidden,
                  .available,
                  .failed,
                  .unavailable,
-                 .cancelConfirmationRequired,
-                 .cancelPending,
-                 .cancelFailed,
-                 .cancelLimitChangedConfirmation:
+                 .cancelFailed:
                 break
             }
         }
@@ -494,7 +521,12 @@ enum PanelPresentationMapper {
         let measurements: String?
         let intent: PanelSummaryIntent
         if permissionHidesName {
-            title = wifiSubtitle(wifi, localization: localization)
+            // The local address comes from getifaddrs and needs no Location
+            // permission, so withholding the name must not hide it too (#404).
+            // It trails the connection state because the first line is the row
+            // label, and the second line stays the access invitation.
+            let connectionState = wifiSubtitle(wifi, localization: localization)
+            title = NetworkRowSubtitle.appending(localIPAddress, to: connectionState) ?? connectionState
             subtitle = localization.string(.wifiSummaryNameAccessHint)
             measurements = nil
             intent = wifi.nameAccess == .denied || wifi.nameAccess == .restricted
@@ -559,7 +591,7 @@ enum PanelPresentationMapper {
             subtitle: subtitle,
             measurements: measurements,
             symbol: wifiSymbol(wifi),
-            tint: .secondary,
+            tint: wifiTint(for: wifi.state),
             accessibilityLabel: accessibilityLabel,
             accessibilityValue: measurements ?? "",
             showsSettings: true,

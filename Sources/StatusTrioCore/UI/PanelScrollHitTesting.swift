@@ -28,6 +28,23 @@ enum PanelScrollHitTesting {
         }
         return false
     }
+
+    /// True when the panel's own scroll surface overflows, wherever the pointer
+    /// is. The wheel must not become a volume change while the page still has
+    /// content below the fold: a pointer between rows (a separator, a card gap,
+    /// or a row that hit-tests to the hosting view) can otherwise miss the
+    /// scroll view and swallow the gesture as an inaudible volume step.
+    static func panelHasOverflowingScrollView(in rootView: NSView) -> Bool {
+        firstScrollView(in: rootView)?.hasVerticalOverflow ?? false
+    }
+
+    private static func firstScrollView(in view: NSView) -> NSScrollView? {
+        if let scrollView = view as? NSScrollView { return scrollView }
+        for subview in view.subviews {
+            if let found = firstScrollView(in: subview) { return found }
+        }
+        return nil
+    }
 }
 
 extension NSScrollView {

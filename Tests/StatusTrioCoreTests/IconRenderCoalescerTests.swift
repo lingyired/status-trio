@@ -94,6 +94,46 @@ final class IconRenderCoalescerTests: XCTestCase {
         XCTAssertEqual(redraws, ["prime"])
     }
 
+    func testExternalRenderPushesTheNextRedrawBackToTheInterval() async {
+        let sleeper = ManualEventSleeper()
+        let fixedDate = Date()
+        var redraws: [String] = []
+        let coalescer = makeCoalescer(sleeper: sleeper, now: { fixedDate })
+
+        // The settings path painted a frame outside `submit`; the data redraw
+        // that follows must wait out the floor from that frame.
+        coalescer.recordExternalRender()
+        coalescer.submit { redraws.append("data") }
+
+        XCTAssertEqual(redraws, [])
+        await sleeper.waitForCallCount(1)
+        sleeper.releaseAll()
+        await sleeper.waitForCompletionCount(1)
+        await waitUntil { redraws.count == 1 }
+        XCTAssertEqual(redraws, ["data"])
+    }
+
+    func testLoweringTheIntervalLetsTheNextRedrawRunImmediately() {
+        var now = Date()
+        var redraws: [String] = []
+        let coalescer = IconRenderCoalescer(
+            minimumInterval: 5,
+            now: { now },
+            sleep: { _ in }
+        )
+
+        coalescer.submit { redraws.append("first") }
+        now = now.addingTimeInterval(0.5)
+        coalescer.submit { redraws.append("deferred") }
+        XCTAssertEqual(redraws, ["first"])
+
+        coalescer.setMinimumInterval(0.05)
+        coalescer.submit { redraws.append("immediate") }
+
+        XCTAssertEqual(redraws, ["first", "immediate"],
+                       "The immediate redraw supersedes the pending trailing one.")
+    }
+
     private func makeCoalescer(
         sleeper: ManualEventSleeper = ManualEventSleeper(),
         now: @escaping () -> Date = { Date() }

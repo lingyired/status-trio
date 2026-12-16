@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/status-trio-dock-state-strip-symmetric.png" width="1000" alt="Acht Status Trio Dock-Symbolzustände mit symmetrisch angeordneten dunklen und hellen Hintergründen, darunter Wi-Fi-, Bluetooth-Audio-, Batterie-, Punkte- und Bogen-Zustände">
+  <img src="screenshots/status-trio-dock-state-strip-symmetric-two-row.png" width="1000" alt="Sechzehn Status Trio Dock-Symbolzustände mit symmetrisch angeordneten dunklen und hellen Hintergründen, darunter Wi-Fi-, Bluetooth-Audio-, Batterie-, Punkte- und Bogen-Zustände">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/menu-bar-wifi.jpg" width="1000" alt="Status Trio Menüleistensymbol mit dem Wi-Fi-Symbol bei bestehender Wi-Fi-Verbindung und geöffnetem Status-Popover">
+  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="Status Trio mit mehreren Menüleisten-Instanzen und Ring-Symbolen sowie geöffnetem Statusfenster mit CPU-Details, Hardware-Ringen, Batterie, Bluetooth-Geräten und Audioausgabe">
 </p>
 
 Status Trio ist eine native macOS-Status-App, die Wi-Fi, Batterie und Lautstärke in einem einzigen kompakten, konfigurierbaren Symbol vereint, das in der Menüleiste, im Dock oder an beiden Orten angezeigt wird. Das Popover bietet mehr als das Symbol: ein Wi-Fi-Bereich für Netzwerke in der Nähe und Verbindungsdetails, ein Bluetooth-Bereich für gekoppelte Geräte, eine Seite „Batteriedetails“ und die Audiogeräte, die gerade wiedergeben. Inspiriert ist sie vom kombinierten Statusleisten-Symbol des iPhone Duo für Wi-Fi, Batterie und Mobilfunkdaten, angepasst für den Mac mit Lautstärke statt Mobilfunkdaten.

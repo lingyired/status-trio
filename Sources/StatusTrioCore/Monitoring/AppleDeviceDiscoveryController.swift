@@ -124,20 +124,24 @@ final class AppleDeviceDiscoveryController: ObservableObject {
     private var isActive: Bool { isEnabled && !claims.isEmpty }
 
     private func updateLifecycle() {
-        if isActive { startDiscovery() }
+        if isActive { startDiscovery(clearingPrevious: true) }
         else { stopDiscovery(clearCandidates: false) }
     }
 
-    private func startDiscovery() {
+    /// `clearingPrevious` is only true when a new active period starts. A
+    /// periodic cycle keeps the previous answer on screen and replaces it whole
+    /// when it lands: clearing here emptied the Apple-device rows for the length
+    /// of every cycle, which read as the list flashing every minute.
+    private func startDiscovery(clearingPrevious: Bool = false) {
         guard isActive else { return }
         refreshTask?.cancel()
         refreshTask = nil
         generation &+= 1
         let currentGeneration = generation
         discoveryGeneration = currentGeneration
-        candidates = []
+        if clearingPrevious, !candidates.isEmpty { candidates = [] }
         task?.cancel()
-        isDiscovering = true
+        if !isDiscovering { isDiscovering = true }
         let reader = self.reader
         task = Task { [weak self, reader] in
             do {
@@ -164,22 +168,23 @@ final class AppleDeviceDiscoveryController: ObservableObject {
     ) {
         guard generation == currentGeneration, isActive else { return }
         let sorted = values.sorted { $0.id.rowID < $1.id.rowID }
-        candidates = sorted
-        isDiscovering = false
+        if candidates != sorted { candidates = sorted }
+        if isDiscovering { isDiscovering = false }
         task = nil
         // Only a cycle that finished without any failure is evidence about which
         // devices exist. A failed or partially failed cycle leaves the previous
         // answer in place: a device that lived only on the failed route must not
         // look absent.
         if failureCategory == nil, (routeDiagnostics?.failedRouteCount ?? 0) == 0 {
-            lastSuccessfulCandidateIDs = Set(sorted.map(\.id))
+            let ids = Set(sorted.map(\.id))
+            if lastSuccessfulCandidateIDs != ids { lastSuccessfulCandidateIDs = ids }
         }
         let diagnostics = AppleDeviceDiscoveryDiagnostics.make(
             from: sorted,
             failureCategory: failureCategory,
             routeDiagnostics: routeDiagnostics
         )
-        discoveryDiagnostics = diagnostics
+        if discoveryDiagnostics != diagnostics { discoveryDiagnostics = diagnostics }
         logIfChanged(diagnostics, candidates: sorted)
         if isActive {
             scheduleRefresh()
@@ -258,7 +263,7 @@ final class AppleDeviceDiscoveryController: ObservableObject {
         refreshTask = Task { [weak self] in
             do {
                 guard let interval = self?.refreshInterval else { return }
-                try await Task.sleep(for: interval)
+                try await Task.sleep(for: interval, tolerance: interval / 10)
             }
             catch { return }
             guard !Task.isCancelled else { return }
@@ -274,14 +279,14 @@ final class AppleDeviceDiscoveryController: ObservableObject {
         task = nil
         refreshTask?.cancel()
         refreshTask = nil
-        isDiscovering = false
+        if isDiscovering { isDiscovering = false }
         if clearCandidates {
-            candidates = []
+            if !candidates.isEmpty { candidates = [] }
             // No cycle has completed for this new active period yet. Keeping an
             // old answer would make the first frames treat "not discovered yet"
             // as "gone" and hide rows until the first cycle lands.
-            lastSuccessfulCandidateIDs = nil
-            discoveryDiagnostics = nil
+            if lastSuccessfulCandidateIDs != nil { lastSuccessfulCandidateIDs = nil }
+            if discoveryDiagnostics != nil { discoveryDiagnostics = nil }
             lastLoggedDiagnostics = nil
         }
     }

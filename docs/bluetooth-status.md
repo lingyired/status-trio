@@ -218,12 +218,14 @@ already overrides its label and needs no change.
 
 The report stays the only source of every level the panel shows, and no second
 source may change one. macOS also exposes the same accessory batteries through
-the power manager, whose only command-line form is `pmset -g accps`, and that
-view is consulted for exactly one purpose: a connected device the report carries
-no level for. It can never take a level away and never overwrite one, because the
-merge copies the report's levels through untouched and only adds an entry for an
-address that has none. A device macOS can already read is therefore never
-described by the other source.
+the power manager, and that view is consulted for two purposes: a connected
+device the report carries no level for, and the charging state the report never
+carries. `IOPSCopyPowerSourcesByType` (resolved with `dlsym`) returns the same
+description dictionaries directly; `pmset -g accps -xml` is kept as the fallback
+for when that private symbol is missing or reports nothing. It can never take a
+level away and never overwrite one, because the merge copies the report's levels
+through untouched and only adds an entry for an address that has none, or fills
+the charging fields of a level that already exists.
 
 The XML form is asked for rather than the plain-text one, because the text form
 prints an accessory it cannot resolve with an empty name — the Mac this was
@@ -246,9 +248,11 @@ reading resolves uniquely keeps its level. An unresolvable accessory therefore
 cannot suppress the levels of unrelated devices — the case that hid a mouse and
 keyboard merely because a set of AirPods reported its case and combined level
 under two identifiers (#328). This conservative rule is not a
-UUID-to-Bluetooth-address mapping. Real AirPods L/R/Case samples are still
-needed to establish whether their parts share this identifier; do not substitute
-`Group Identifier` without that evidence.
+UUID-to-Bluetooth-address mapping. A real AirPods part sample shows its
+`Group Identifier` equal to its `Accessory Identifier`, and `Combined Parts`
+nested under one parent, so a parent's `Group Identifier` is used as the
+identity only for parts that carry no `Accessory Identifier` of their own; a
+part's own capacity and charging state are never inherited from the parent.
 
 A reading is written to the channel its part names, and a part never writes the
 device-wide level: `Part Identifier = Left` fills `left`, and only a reading with
@@ -256,26 +260,55 @@ no part can fill the device-wide slot. Without that rule one bud's charge could 
 reported as the whole device's, and a merge would be less accurate than the report
 it was meant to complete.
 
-The subcommand is undocumented, so a macOS that stops answering it must cost
-coverage and nothing else: a failed read reports no accessory, which leaves the
-report as the only source, exactly as before. On a Mac where both sources agree —
-measured here, byte for byte — the second source costs nothing at all, because it
-is never consulted: with a level present for every connected device, no `pmset`
-process is started. A failed read of the report keeps its line under the list
-unless the second source actually supplied a level, so a report that failed
-outright is never quietly replaced by a partial answer.
+The charging state is a separate field the report never supplies. `Is Charging`
+is read only when it is a real boolean — an integer or a string stays unknown —
+and each part carries its own state, so the left bud, the right bud, and the case
+are never given one another's. It is a small battery-with-bolt mark before the
+percentage; a channel with
+no level is not given a state, and unknown or expired state shows no bolt.
+
+The `pmset` subcommand is undocumented, so a macOS that stops answering it must
+cost coverage and nothing else: a failed read reports no accessory, which leaves
+the report as the only source, exactly as before. On the machine this was
+measured on, IOKit and `pmset` carry the same accessory readings; when IOKit
+reports an accessory, no `pmset` process is started, and `pmset` runs only when
+the private symbol is missing or IOKit reports no accessory. A failed read of the
+report keeps its line under the list unless the second source actually supplied a
+level, so a report that failed outright is never quietly replaced by a partial
+answer.
+
+### The report and the second source are published together
+
+A level read used to publish the report first and let the second source add what
+it carried a few milliseconds later. For a device the report cannot describe — the
+mouse whose reading only the accessory source has — that briefly took the level
+off a row and put it back: at panel-open speed it read as a flash, and the
+battery-first row ranking moved the row with it. The read now asks the second
+source first and publishes one map when it answers.
+
+The wait is bounded (`BluetoothDeviceController`'s 250 ms accessory-merge
+deadline): a second source that never answers publishes the report on its own, so
+a stuck accessory read still cannot hold the list back. A read that is superseded
+by a newer one drops its pending merge, and a failed report still publishes its
+failure line.
 
 ## Levels refresh on the system's own notifications
 
-Every monitored connection event immediately clears battery levels and advances
-the connection generation, before checking the debounce latch. A device read
-captures this generation when it starts; battery reads, including repeated warm
-claims, resume only after a device snapshot from the current generation arrives.
-An older profiler completion can settle the existing read latch but cannot
-restore battery reads. Bursts still share the existing debounced device refresh;
-no additional polling or concurrent profiler process is introduced. Because a
-connection notification carries no address, other devices can briefly lose their
-battery display while the fresh snapshot is pending.
+Every monitored connection event advances the connection generation before
+checking the debounce latch, and invalidates the battery read gate so a late
+completion from the pre-change snapshot cannot publish. It does not take the
+existing levels off screen: the levels that were drawn stay drawn while the fresh
+snapshot and report land, and a device that really left is pruned by the
+connected filter on the way through. Blanking first was what made every reopen
+wait for a read, because registering the connection notification fires one of
+these events on the way in.
+
+A device read captures the generation when it starts; battery reads, including
+repeated warm claims, resume only after a device snapshot from the current
+generation arrives. An older profiler completion can settle the existing read
+latch but cannot restore battery reads. Bursts still share the existing debounced
+device refresh; no additional polling or concurrent profiler process is
+introduced.
 
 The safety-net poll stays, and is still deliberately slow, but a level that changes
 is now re-read within a few seconds. While a surface is showing levels the
@@ -302,6 +335,53 @@ be simulated. The keys live in the `com.apple.system` namespace, which an ordina
 process may register for but may not post — `notifyutil -p` reports success and
 delivers nothing, while `powerd` posts them for real. `notifyutil -1` (register and
 wait for one) does observe them, so only a real accessory event exercises this path.
+
+## A reopened panel paints the last read
+
+Reading levels means running `system_profiler`, which takes a second or two. The
+device rows and their levels both stay in memory across a close, so a reopened
+panel draws the section it drew a moment ago and starts the fresh read behind it.
+Nothing is cleared when the claim is released or the monitoring stops: the same
+reading is what the reopened panel would draw anyway, and clearing it was the
+blank on every reopen. The claim still decides whether a read runs; it no longer
+decides whether the last reading may be shown.
+
+What a surface may draw is bounded by half an hour
+(`BluetoothDeviceController.defaultBatteryLevelCacheLifetime`): past it
+`displayableBatteryLevels` returns nothing and the row waits for the fresh read
+rather than present a level from another state of use as current. The bound is
+applied at draw time, not by clearing the stored reading.
+
+Only a level read that failed withdraws what is drawn: the report could not be
+read, which is a different statement from "this device has no level". A radio
+state report does not — reopening the panel resolves through `.initializing` on
+every activation. The draw refuses while the radio is known unreachable, so
+keeping the level is safe. Levels are filtered by the connected rows before they
+are drawn, so a device that left while the panel closed never shows its old
+level. Turning the level setting off is a display policy: the row is passed an
+empty map and stops claiming the read, while the reading stays in memory for the
+next time it is switched on.
+
+There is no background refresh: while no surface claims levels, nothing reads
+them.
+
+### A reopen right after a read is throttled
+
+With the background accessory refresh switched on, the level can be seconds old
+when the panel opens. A demand-driven read inside a 30-second window
+(`BluetoothDeviceController.defaultBatteryReadThrottle`) is skipped then: the
+panel paints what is already published instead of asking `system_profiler` for
+the same reading again. The window is deliberately shorter than the 120-second
+safety net, so the poll still re-reads while the panel stays open, and the oldest
+a skipped read can leave the level is one throttle window plus one poll.
+
+The throttle only ever suppresses the read a surface asks for. A connect or
+disconnect notification, an accessory battery notification, and the user's
+refresh all set a force flag, so their reads happen inside the window. So does a
+read whose last result no longer describes the screen: a device that joined or
+left since the last read, or a summary surface that just appeared and therefore
+needs the second source for charging state. The throttle applies only while
+levels are on screen; an empty row is never left waiting on the window.
 
 ## Device levels in the list
 
@@ -493,8 +573,11 @@ connected input device while it is open.
 A connected AirPods row whose listening mode the system exposes carries a small
 capsule switch under the battery line: one capsule per selectable mode the device
 reports it supports — noise cancellation, transparency, adaptive. `off` has no
-support bit and is never drawn as its own capsule: the user turns the active mode
-off by tapping the highlighted capsule again.
+support bit; it gets a capsule only while the headset itself reports Off as the
+current mode, because switching to Off is gated by the headset's own "Allow Off"
+setting rather than by `lsms`. Tapping the already-highlighted capsule is a
+no-op on this HAL path; the mode is turned off from the system's own control
+surface or when the headset exposes Off.
 The modes and the current selection come from undocumented CoreAudio HAL
 properties read off the device's own audio endpoint: `lsms` lists the modes the
 device supports, `lstm` reports (and sets) the active one. Both are Global scope on
@@ -518,8 +601,27 @@ device controller nor its timings are disturbed. Discovery runs when the panel
 opens, connected-device membership changes, or the output list or current output
 changes. If one connected AirPods has no resolvable control yet, CoreAudio is
 rechecked after 150 ms, another 450 ms, and another 1 second, stopping as soon as
-the endpoint is ready. These finite readiness retries do not write a mode, repeat
-HUAWEI queries, or relax endpoint matching. There is no recurring discovery poll.
+the endpoint is ready. The row's placeholder is released after those probes, and a
+short bounded recovery window (2 s and 4 s later) keeps checking in case the HAL
+publishes `lstm`/`lsms` late without another notification; a control that appears
+then is shown without reopening the panel. The settled phase is a UI statement
+only: it means the skeleton and the empty disclosure layout are gone, not that
+the recovery task has finished. A row whose hardware could support listening
+modes but has no control after settling falls back to its inline Spatial /
+Conversation groups, or to the unavailable line when it has none; it never
+reserves a capsule row for a control that has not arrived. These finite
+readiness probes do not write a mode, repeat HUAWEI queries, or relax endpoint
+matching. There is no recurring discovery poll.
+
+The reopen skeleton is sized from the heights the rows actually laid out, not
+from the mapper flags alone: each output row reports its collapsed height, and
+the panel stores that per row identity. A settled fallback with inline groups or
+a wrapped unavailable caption therefore reserves its real height on the next
+open, and a row that later resolves to a real control replaces the measurement.
+Each measurement carries the layout it belongs to (listening layout, groups,
+caption text, width, language, bold text); when that layout changes, or the row
+disappears, the old height is retired and the estimate is used until the row
+reports again. Volume, selection or battery changes do not retire it.
 Closing the popover cancels discovery and subscriptions even when its SwiftUI
 content stays cached; reopening it starts a fresh discovery. A mode tap
 issues exactly one write. That write is not trusted blindly — the controller reads

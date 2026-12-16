@@ -9,16 +9,86 @@ enum IconPreviewScene {
         configuration: IconPresentationConfiguration,
         inputSource: InputSourceDescriptor? = nil,
         systemPower: SystemPowerSample? = nil,
-        isHighPowerMode: Bool = false
+        isHighPowerMode: Bool = false,
+        bottomIndicatorSource: BottomIndicatorSource = .volume
     ) -> IconSceneState {
-        IconPresentationMapper.scene(
-            inputs: IconPresentationResourceResolver.inputs(
-                snapshot: snapshot,
-                inputSource: inputSource,
-                systemPower: systemPower,
-                isHighPowerMode: isHighPowerMode
-            ),
+        var inputs = IconPresentationResourceResolver.inputs(
+            snapshot: snapshot,
+            inputSource: inputSource,
+            systemPower: systemPower,
+            isHighPowerMode: isHighPowerMode
+        )
+        inputs.bottomIndicatorSource = bottomIndicatorSource
+        let scene = IconPresentationMapper.scene(
+            inputs: inputs,
             configuration: configuration
+        )
+        guard configuration.connection.centerSource == .hardwareMetric else { return scene }
+        // The numeric hardware centre is drawn by the hardware-monitor plugin,
+        // which the legacy preview projection cannot reach. Overlay the
+        // representative reading on the rest of the preview scene so the settings
+        // cards and the guide never show an empty middle.
+        return IconSceneState(
+            outerRing: scene.outerRing,
+            center: representativeHardwareCenter(
+                metric: configuration.connection.centerMetric,
+                scale: configuration.connection.wifiScale
+            ),
+            footer: scene.footer,
+            statusColors: scene.statusColors,
+            bluetoothIconColor: scene.bluetoothIconColor,
+            bottomIndicatorSource: scene.bottomIndicatorSource
+        )
+    }
+
+    /// The middle reading a settings preview draws for `.hardwareMetric`.
+    ///
+    /// It uses the same deterministic samples as the icon designer's hardware
+    /// ring preview, so every settings surface shows the same representative
+    /// number for a given metric.
+    static func representativeHardwareCenter(
+        metric: HardwareMonitorMetric,
+        scale: Double
+    ) -> CenterState {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let preview = IconPreviewSampleValues().hardwareMonitor
+        func measured(_ value: Double, _ unit: HardwareMetricUnit,
+                      _ source: HardwareMetricSource = .smc) -> HardwareMetricSample {
+            HardwareMetricSample(value: value, unit: unit, sampledAt: now,
+                                 source: source, availability: .measured)
+        }
+        var snapshot = HardwareMetricsSnapshot()
+        snapshot.samples[.cpuUsage] = measured(preview.cpuUsage, .percent, .mach)
+        snapshot.samples[.gpuUsage] = measured(preview.gpuUsage, .percent, .ioAccelerator)
+        snapshot.samples[.memoryUsage] = measured(preview.memoryUsage, .percent, .mach)
+        snapshot.memoryPressure = MemoryPressureReading(
+            level: .normal,
+            percent: preview.memoryPressurePercent,
+            sampledAt: now
+        )
+        snapshot.samples[.cpuTemperature] = measured(preview.cpuTemperature, .celsius)
+        snapshot.samples[.gpuTemperature] = measured(48, .celsius)
+        snapshot.samples[.batteryTemperature] = measured(preview.batteryTemperature, .celsius)
+        snapshot.samples[.fanRPM(index: 0)] = HardwareMetricSample(
+            value: preview.fanRPM, unit: .rpm, sampledAt: now, source: .smc,
+            availability: .measured,
+            metadata: .init(maximum: preview.fanMaximumRPM))
+        snapshot.fanCount = 1
+        snapshot.samples[.networkDownload] = measured(12_500_000, .bytesPerSecond, .network)
+        snapshot.samples[.networkUpload] = measured(2_400_000, .bytesPerSecond, .network)
+        let auxiliary: [HardwareMonitorMetric: HardwareMetricSample] = [
+            .volume: measured(62, .percent, .mach),
+            .wifiSignal: measured(80, .percent, .mach),
+            .batteryLevel: measured(76, .percent, .mach),
+        ]
+        return HardwareRingMapper.centerValueState(
+            metric: metric,
+            snapshot: snapshot,
+            configuration: HardwareRingConfiguration(),
+            metricColors: [:],
+            auxiliarySamples: auxiliary,
+            now: now,
+            scale: scale
         )
     }
 
@@ -27,14 +97,16 @@ enum IconPreviewScene {
         configuration: IconPresentationConfiguration,
         inputSource: InputSourceDescriptor? = nil,
         systemPower: SystemPowerSample? = nil,
-        isHighPowerMode: Bool = false
+        isHighPowerMode: Bool = false,
+        bottomIndicatorSource: BottomIndicatorSource = .volume
     ) -> IconSceneState {
         make(
             snapshot: snapshot(from: status),
             configuration: configuration,
             inputSource: inputSource,
             systemPower: systemPower,
-            isHighPowerMode: isHighPowerMode
+            isHighPowerMode: isHighPowerMode,
+            bottomIndicatorSource: bottomIndicatorSource
         )
     }
 
@@ -61,6 +133,9 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
     var connectionOptions: ConnectionIconOptions = .standard
     var volumeOptions: VolumeIconOptions = .standard
     var bluetoothAudioOptions: BluetoothAudioIconOptions = .standard
+    /// The main icon's ring outline, so the settings bar preview matches what
+    /// the live menu-bar item draws.
+    var iconShape: IconRingShape = .circle
     var isDarkBackground = true
     var phase: ChargingEffectPhase?
     var showsChargingEffect = true
@@ -71,24 +146,65 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
     var inputSource: InputSourceDescriptor?
     /// The live High Power Mode state, so a preview can show its ring colour.
     var isHighPowerMode = false
+    /// The bottom indicator source/style, so the settings preview reflects the
+    /// chosen quantity (volume / Wi-Fi / battery / hardware metric) instead of
+    /// always drawing the volume bar.
+    var bottomIndicatorSource: BottomIndicatorSource = .volume
+    var bottomIndicatorMetric: BottomIndicatorMetric = .cpuUsage
+    var bottomIndicatorMetricColor: IconRGBA? = nil
+    var bottomIndicatorPressureColors = HardwareRingColorConfiguration()
+    var bottomIndicatorStyle: VolumeDisplayStyle? = nil
+    /// Optional content placed immediately before the live status icon, e.g. a
+    /// custom menu-bar instance preview.
+    var leadingAccessory: (() -> AnyView)?
+    /// Replaces the single live status icon when set, e.g. the App Icon page's
+    /// multi-icon strip. The caller draws its own thumbnails; the bar's own
+    /// scene (and its representative 60% metric footer) is only resolved by the
+    /// single-icon branch.
+    var statusIconContent: (() -> AnyView)?
     /// Rendered after `rightContext` inside the same `HStack`, so a caller's
     /// control takes part in the bar's standard 14 pt element spacing instead of
     /// needing a reserved trailing inset that its localized width cannot match.
     var trailingAccessory: () -> TrailingAccessory
 
     var scene: IconSceneState {
-        IconPreviewScene.make(
+        let base = IconPreviewScene.make(
             status: status,
             configuration: IconPresentationConfiguration(
                 battery: batteryOptions,
                 connection: connectionOptions,
-                volume: volumeOptions,
-                bluetooth: bluetoothAudioOptions
+                volume: VolumeIconOptions(
+                    displayStyle: bottomIndicatorStyle ?? volumeOptions.displayStyle,
+                    ringStrokeScale: volumeOptions.ringStrokeScale),
+                bluetooth: bluetoothAudioOptions,
+                iconShape: iconShape
             ),
             inputSource: inputSource,
-            isHighPowerMode: isHighPowerMode
+            isHighPowerMode: isHighPowerMode,
+            bottomIndicatorSource: bottomIndicatorSource
         )
-        .withChargingEffectEnabled(showsChargingEffect)
+        let resolved: IconSceneState
+        if bottomIndicatorSource == .metric {
+            // The legacy preview mapper has no hardware samples; draw the metric
+            // bar from the representative helper over the same ring + centre.
+            let style = bottomIndicatorStyle ?? volumeOptions.displayStyle
+            resolved = IconSceneState(
+                outerRing: base.outerRing,
+                center: base.center,
+                footer: BottomIndicatorMetricPreview.footerBar(
+                    metric: bottomIndicatorMetric,
+                    style: style,
+                    strokeScale: volumeOptions.ringStrokeScale,
+                    baseColor: bottomIndicatorMetricColor,
+                    pressureColors: bottomIndicatorPressureColors),
+                statusColors: base.statusColors,
+                bluetoothIconColor: base.bluetoothIconColor,
+                bottomIndicatorSource: .metric
+            )
+        } else {
+            resolved = base
+        }
+        return resolved.withChargingEffectEnabled(showsChargingEffect)
     }
 
     init(
@@ -98,6 +214,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         connectionOptions: ConnectionIconOptions = .standard,
         volumeOptions: VolumeIconOptions = .standard,
         bluetoothAudioOptions: BluetoothAudioIconOptions = .standard,
+        iconShape: IconRingShape = .circle,
         isDarkBackground: Bool = true,
         highlightedPart: IconGuidePart? = nil,
         highlightOpacity: Double = 1,
@@ -105,6 +222,13 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         showsChargingEffect: Bool = true,
         inputSource: InputSourceDescriptor? = nil,
         isHighPowerMode: Bool = false,
+        bottomIndicatorSource: BottomIndicatorSource = .volume,
+        bottomIndicatorMetric: BottomIndicatorMetric = .cpuUsage,
+        bottomIndicatorMetricColor: IconRGBA? = nil,
+        bottomIndicatorPressureColors: HardwareRingColorConfiguration = HardwareRingColorConfiguration(),
+        bottomIndicatorStyle: VolumeDisplayStyle? = nil,
+        leadingAccessory: (() -> AnyView)? = nil,
+        statusIconContent: (() -> AnyView)? = nil,
         @ViewBuilder trailingAccessory: @escaping () -> TrailingAccessory
     ) {
         self.status = status
@@ -113,6 +237,7 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         self.connectionOptions = connectionOptions
         self.volumeOptions = volumeOptions
         self.bluetoothAudioOptions = bluetoothAudioOptions
+        self.iconShape = iconShape
         self.isDarkBackground = isDarkBackground
         self.highlightedPart = highlightedPart
         self.highlightOpacity = highlightOpacity
@@ -120,6 +245,13 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
         self.showsChargingEffect = showsChargingEffect
         self.inputSource = inputSource
         self.isHighPowerMode = isHighPowerMode
+        self.bottomIndicatorSource = bottomIndicatorSource
+        self.bottomIndicatorMetric = bottomIndicatorMetric
+        self.bottomIndicatorMetricColor = bottomIndicatorMetricColor
+        self.bottomIndicatorPressureColors = bottomIndicatorPressureColors
+        self.bottomIndicatorStyle = bottomIndicatorStyle
+        self.leadingAccessory = leadingAccessory
+        self.statusIconContent = statusIconContent
         self.trailingAccessory = trailingAccessory
     }
 
@@ -132,29 +264,37 @@ struct MenuBarPreviewBar<TrailingAccessory: View>: View {
 
                 Spacer(minLength: 16)
 
-                ZStack {
-                    Image(nsImage: StatusIconPreviewCache.shared.image(
-                        scene: scene,
-                        size: iconSize,
-                        scale: NSScreen.main?.backingScaleFactor ?? 2,
-                        appearance: NSAppearance(
-                            named: isDarkBackground ? .darkAqua : .aqua
-                        ),
-                        phase: phase
-                    ) ?? NSImage(size: NSSize(width: iconSize, height: iconSize)))
-
-                    if let highlightedPart {
-                        StatusIconPartHighlight(
-                            part: highlightedPart,
-                            volumeDisplayStyle: volumeOptions.displayStyle,
-                            lineWidth: max(2.5, iconSize * 0.075)
-                        )
-                        .frame(width: iconSize, height: iconSize)
-                        .opacity(highlightOpacity)
-                    }
+                if let leadingAccessory {
+                    leadingAccessory()
                 }
-                .frame(width: iconSize, height: iconSize)
-                .accessibilityHidden(true)
+
+                if let statusIconContent {
+                    statusIconContent()
+                } else {
+                    ZStack {
+                        Image(nsImage: StatusIconPreviewCache.shared.image(
+                            scene: scene,
+                            size: iconSize,
+                            scale: NSScreen.main?.backingScaleFactor ?? 2,
+                            appearance: NSAppearance(
+                                named: isDarkBackground ? .darkAqua : .aqua
+                            ),
+                            phase: phase
+                        ) ?? NSImage(size: NSSize(width: iconSize, height: iconSize)))
+
+                        if let highlightedPart {
+                            StatusIconPartHighlight(
+                                part: highlightedPart,
+                                volumeDisplayStyle: volumeOptions.displayStyle,
+                                lineWidth: max(2.5, iconSize * 0.075)
+                            )
+                            .frame(width: iconSize, height: iconSize)
+                            .opacity(highlightOpacity)
+                        }
+                    }
+                    .frame(width: iconSize, height: iconSize)
+                    .accessibilityHidden(true)
+                }
 
                 rightContext
 
@@ -224,6 +364,7 @@ extension MenuBarPreviewBar where TrailingAccessory == EmptyView {
         connectionOptions: ConnectionIconOptions = .standard,
         volumeOptions: VolumeIconOptions = .standard,
         bluetoothAudioOptions: BluetoothAudioIconOptions = .standard,
+        iconShape: IconRingShape = .circle,
         isDarkBackground: Bool = true,
         highlightedPart: IconGuidePart? = nil,
         highlightOpacity: Double = 1,
@@ -257,6 +398,7 @@ struct DockPreviewBar: View {
     var connectionOptions: ConnectionIconOptions = .standard
     var volumeOptions: VolumeIconOptions = .standard
     var bluetoothAudioOptions: BluetoothAudioIconOptions = .standard
+    var iconShape: IconRingShape = .circle
     var backgroundStyle: DockIconBackgroundStyle = .dark
     var isDarkBackground = true
     var statusIconSize: CGFloat = 56
@@ -282,6 +424,7 @@ struct DockPreviewBar: View {
                 batteryOptions: batteryOptions,
                 connectionOptions: connectionOptions,
                 volumeOptions: volumeOptions,
+                iconShape: iconShape,
                 backgroundStyle: backgroundStyle,
                 size: statusIconSize,
                 highlightedPart: highlightedPart,
@@ -374,6 +517,7 @@ struct DockIconTile: View {
     var connectionOptions: ConnectionIconOptions = .standard
     var volumeOptions: VolumeIconOptions = .standard
     var bluetoothAudioOptions: BluetoothAudioIconOptions = .standard
+    var iconShape: IconRingShape = .circle
     var backgroundStyle: DockIconBackgroundStyle = .dark
     var size: CGFloat = 44
     var highlightedPart: IconGuidePart?
@@ -410,7 +554,8 @@ struct DockIconTile: View {
                 battery: batteryOptions,
                 connection: connectionOptions,
                 volume: volumeOptions,
-                bluetooth: bluetoothAudioOptions
+                bluetooth: bluetoothAudioOptions,
+                iconShape: iconShape
             ),
             inputSource: inputSource,
             systemPower: systemPower

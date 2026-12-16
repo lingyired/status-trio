@@ -7,6 +7,9 @@ enum SettingsMetrics {
     static let cardCorner: CGFloat = 10
     static let rowPaddingH: CGFloat = 14
     static let rowPaddingV: CGFloat = 10
+    /// Vertical padding inside one list row, shared for the same reason.
+    static let listRowPaddingV: CGFloat = 5
+
     /// Standard icon size matching System Settings.
     static let iconSize: CGFloat = 26
     static let iconCorner: CGFloat = 6.5
@@ -27,31 +30,67 @@ enum SettingsMetrics {
     static let appIconPictureOptionSpacing: CGFloat = 6
     /// Every pop-up menu in Settings keeps one width, independent of its items.
     static let menuPickerWidth: CGFloat = 160
+    /// Compact width for the data-collection cadence table, where two pickers
+    /// share one card. Ordinary settings rows keep `menuPickerWidth`.
+    static let compactMenuPickerWidth: CGFloat = 96
+    /// Shared card sizes for the wrapping picture-card pickers (the
+    /// middle-icon source chooser, the ring-content chooser and the bottom
+    /// indicator chooser).
+    ///
+    /// Cards stay between `visualChoiceCardMinWidth` and
+    /// `visualChoiceCardWidth`: a two-option row must not stretch each card to
+    /// half the pane, and the densest row wraps onto another line instead of
+    /// compressing below the minimum. The sizing rule is enforced by
+    /// `SettingsVisualChoicePickerTests`.
+    static let visualChoiceCardWidth: CGFloat = 106
+    static let visualChoiceCardMinWidth: CGFloat = 88
+    static let visualChoiceCardHeight: CGFloat = 42
+    static let visualChoiceSpacing: CGFloat = 8
 }
 
 /// A titled, rounded card group for settings rows.
 struct SettingsGroup<Content: View>: View {
     var title: String? = nil
+    /// Short interaction hint aligned to the group title's trailing edge, for
+    /// lists whose rows are reordered by dragging a handle.
+    var titleHint: String? = nil
     var footnote: String? = nil
+    /// Search-reveal anchor: when the sidebar search selects an entry owned by
+    /// this group, `SettingsPage` scrolls the matching id into view.
+    var revealID: String? = nil
     @ViewBuilder let content: Content
 
     init(
         _ title: String? = nil,
+        titleHint: String? = nil,
         footnote: String? = nil,
+        revealID: String? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
+        self.titleHint = titleHint
         self.footnote = footnote
+        self.revealID = revealID
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             if let title {
-                Text(title)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 2)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(title)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if let titleHint {
+                        Text(titleHint)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+                .padding(.horizontal, 2)
             }
 
             VStack(spacing: 0) {
@@ -73,6 +112,21 @@ struct SettingsGroup<Content: View>: View {
                     .padding(.leading, 2)
                     .padding(.top, 1)
             }
+        }
+        .modifier(SettingsRevealAnchorModifier(revealID: revealID))
+    }
+}
+
+/// Attaches the search-reveal scroll anchor only when a group declares one;
+/// a `nil` id must not touch the view's identity.
+private struct SettingsRevealAnchorModifier: ViewModifier {
+    let revealID: String?
+
+    func body(content: Content) -> some View {
+        if let revealID {
+            content.id(revealID)
+        } else {
+            content
         }
     }
 }
@@ -195,9 +249,19 @@ private struct BluetoothRuneShape: Shape {
 }
 
 /// A standardized setting row with an icon, title, optional description, and control.
+enum SettingsRowSubtitlePlacement: Equatable {
+    /// The description sits in the text column beside the title (default).
+    case inline
+    /// The description is a full-width line under the row's icon, title and
+    /// control, for rows whose trailing control is wide enough to squeeze the
+    /// text column.
+    case bottom
+}
+
 struct SettingsRow<Leading: View, Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
+    var subtitlePlacement: SettingsRowSubtitlePlacement = .inline
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
     /// A link that is concatenated onto the end of the description.
@@ -219,37 +283,52 @@ struct SettingsRow<Leading: View, Trailing: View>: View {
     var subtitleStatus: Text? = nil
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            leading
-                .frame(width: SettingsMetrics.iconSize, height: SettingsMetrics.iconSize)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                leading
+                    .frame(width: SettingsMetrics.iconSize, height: SettingsMetrics.iconSize)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13, weight: .regular))
-                if let subtitle {
-                    // The link is concatenated onto the description rather than
-                    // stacked beside it, so it flows with the sentence and
-                    // wraps with it instead of claiming its own column.
-                    (
-                        Text(subtitle)
-                            + (subtitleStatus.map { Text(" ") + $0 } ?? Text(""))
-                            + (subtitleLink.map { Text(" ") + $0 } ?? Text(""))
-                    )
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onTapGesture {
-                            subtitleLinkAction?()
-                        }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .regular))
+                    if subtitlePlacement == .inline {
+                        subtitleText
+                    }
                 }
+
+                Spacer(minLength: 12)
+
+                trailing
             }
-
-            Spacer(minLength: 12)
-
-            trailing
+            if subtitlePlacement == .bottom {
+                // Align with the title column so the line stays part of this
+                // row rather than reading as a separate hint row.
+                subtitleText
+                    .padding(.leading, SettingsMetrics.iconSize + 12)
+            }
         }
         .padding(.horizontal, SettingsMetrics.rowPaddingH)
         .padding(.vertical, SettingsMetrics.rowPaddingV)
+    }
+
+    @ViewBuilder
+    private var subtitleText: some View {
+        if let subtitle {
+            // The link is concatenated onto the description rather than
+            // stacked beside it, so it flows with the sentence and
+            // wraps with it instead of claiming its own column.
+            (
+                Text(subtitle)
+                    + (subtitleStatus.map { Text(" ") + $0 } ?? Text(""))
+                    + (subtitleLink.map { Text(" ") + $0 } ?? Text(""))
+            )
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .onTapGesture {
+                    subtitleLinkAction?()
+                }
+        }
     }
 }
 
@@ -259,6 +338,7 @@ extension SettingsRow where Leading == SettingsIcon {
         tint: Color = .accentColor,
         title: String,
         subtitle: String? = nil,
+        subtitlePlacement: SettingsRowSubtitlePlacement = .inline,
         subtitleStatus: Text? = nil,
         subtitleLink: Text? = nil,
         subtitleLinkAction: (() -> Void)? = nil,
@@ -269,6 +349,7 @@ extension SettingsRow where Leading == SettingsIcon {
             tint: tint,
             title: title,
             subtitle: subtitle,
+            subtitlePlacement: subtitlePlacement,
             subtitleStatus: subtitleStatus,
             subtitleLink: subtitleLink,
             subtitleLinkAction: subtitleLinkAction,
@@ -282,6 +363,7 @@ extension SettingsRow where Leading == SettingsIcon {
         tint: Color = .accentColor,
         title: String,
         subtitle: String? = nil,
+        subtitlePlacement: SettingsRowSubtitlePlacement = .inline,
         subtitleStatus: Text? = nil,
         subtitleLink: Text? = nil,
         subtitleLinkAction: (() -> Void)? = nil,
@@ -290,6 +372,7 @@ extension SettingsRow where Leading == SettingsIcon {
         self.init(
             title: title,
             subtitle: subtitle,
+            subtitlePlacement: subtitlePlacement,
             leading: { SettingsIcon(glyph: glyph, tint: tint) },
             trailing: trailing,
             subtitleLink: subtitleLink,
@@ -303,6 +386,7 @@ extension SettingsRow where Leading == EmptyView {
     init(
         title: String,
         subtitle: String? = nil,
+        subtitlePlacement: SettingsRowSubtitlePlacement = .inline,
         subtitleStatus: Text? = nil,
         subtitleLink: Text? = nil,
         subtitleLinkAction: (() -> Void)? = nil,
@@ -311,6 +395,7 @@ extension SettingsRow where Leading == EmptyView {
         self.init(
             title: title,
             subtitle: subtitle,
+            subtitlePlacement: subtitlePlacement,
             leading: { EmptyView() },
             trailing: trailing,
             subtitleLink: subtitleLink,
@@ -412,13 +497,50 @@ struct SettingsMenuRow<T: Hashable & Identifiable>: View {
     }
 }
 
+
+/// A menu row whose options are grouped into labelled sections.
+struct SettingsGroupedMenuRow<T: Hashable & Identifiable>: View {
+    var symbol: String? = nil
+    var tint: Color = .accentColor
+    let title: String
+    var subtitle: String? = nil
+    @Binding var selection: T
+    let groups: [(title: String, options: [T])]
+    let label: (T) -> String
+
+    var body: some View {
+        SettingsRow(
+            title: title,
+            subtitle: subtitle,
+            leading: {
+                if let symbol {
+                    SettingsIcon(symbol: symbol, tint: tint)
+                }
+            },
+            trailing: {
+                Picker("", selection: $selection) {
+                    ForEach(groups.indices, id: \.self) { index in
+                        Section(groups[index].title) {
+                            ForEach(groups[index].options) { option in
+                                Text(label(option)).tag(option)
+                            }
+                        }
+                    }
+                }
+                .labelsHidden()
+                .settingsMenuPickerWidth()
+            }
+        )
+    }
+}
+
 /// Keeps the picture-card keyboard path native on every supported release.
 ///
 /// macOS 14+ keeps the existing `onKeyPress` handling and suppresses the
 /// duplicate system focus effect. Ventura has neither API, so it keeps the
 /// system focus ring and maps arrow keys through `onMoveCommand`; Space and
 /// Return remain native `Button` activation.
-private struct SettingsPictureRowKeyboardBehavior: ViewModifier {
+struct SettingsPictureRowKeyboardBehavior: ViewModifier {
     let backwardStep: Int
     let forwardStep: Int
     let onSelect: () -> Void
@@ -473,7 +595,7 @@ private struct SettingsPictureRowKeyboardBehavior: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func settingsPictureRowKeyboardBehavior(
         backwardStep: Int,
         forwardStep: Int,
@@ -514,6 +636,174 @@ extension View {
                 RoundedRectangle(cornerRadius: cornerRadius + gap + width, style: style)
                     .strokeBorder(isOn ? Color.accentColor : Color.clear, lineWidth: width)
             )
+    }
+}
+
+/// A full-width horizontal picture-card picker with the explanatory text above
+/// the cards, shared by the middle-icon source chooser and the ring-content
+/// chooser.
+///
+/// Both surfaces used to carry their own copy of this layout, which drifted: a
+/// two-option row with `maxWidth: .infinity` stretched each card to half the
+/// pane. This component keeps one card size, spacing, corner, border, selection
+/// ring and keyboard/accessibility contract for both, and only the option model
+/// and the preview view differ.
+///
+/// It reuses `SettingsPictureRow`'s keyboard behaviour verbatim (arrow keys with
+/// wrap-around, Space/Return, system focus effect disabled on macOS 14+) without
+/// changing the rows that already use `SettingsPictureRow`.
+struct SettingsVisualChoicePicker<Option: Hashable & Identifiable, Preview: View>: View {
+    let descriptionText: String
+    let choicesAccessibilityLabel: String
+    let accessibilityIdentifier: String
+    var footnoteText: String? = nil
+
+    @Binding var selection: Option
+    let options: [Option]
+    let caption: (Option) -> String
+    let preview: (Option) -> Preview
+
+    @FocusState private var focusedOption: Option?
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        descriptionText: String,
+        choicesAccessibilityLabel: String,
+        accessibilityIdentifier: String,
+        footnoteText: String? = nil,
+        selection: Binding<Option>,
+        options: [Option],
+        caption: @escaping (Option) -> String,
+        @ViewBuilder preview: @escaping (Option) -> Preview
+    ) {
+        self.descriptionText = descriptionText
+        self.choicesAccessibilityLabel = choicesAccessibilityLabel
+        self.accessibilityIdentifier = accessibilityIdentifier
+        self.footnoteText = footnoteText
+        self._selection = selection
+        self.options = options
+        self.caption = caption
+        self.preview = preview
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(descriptionText)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // Cards keep their shared width and wrap onto another line when the
+            // row is full, so adding a source never compresses the existing
+            // ones. They run from the leading edge, so two options do not
+            // spread across the pane.
+            LazyVGrid(
+                columns: [
+                    GridItem(
+                        .adaptive(
+                            minimum: SettingsMetrics.visualChoiceCardMinWidth,
+                            maximum: SettingsMetrics.visualChoiceCardWidth
+                        ),
+                        spacing: SettingsMetrics.visualChoiceSpacing,
+                        alignment: .leading
+                    )
+                ],
+                alignment: .leading,
+                spacing: SettingsMetrics.visualChoiceSpacing
+            ) {
+                ForEach(options) { option in
+                    card(option)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(choicesAccessibilityLabel)
+
+            if let footnoteText {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+
+                    Text(footnoteText)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, SettingsMetrics.rowPaddingH)
+        .padding(.vertical, SettingsMetrics.rowPaddingV)
+        .accessibilityIdentifier(accessibilityIdentifier)
+    }
+
+    private func card(_ option: Option) -> some View {
+        let isSelected = selection == option
+        return Button {
+            selectOption(option)
+        } label: {
+            VStack(spacing: 5) {
+                preview(option)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: SettingsMetrics.visualChoiceCardHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                    )
+                    .selectionRing(isSelected, cornerRadius: 6)
+                Text(caption(option))
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .buttonStyle(.plain)
+        .focusable()
+        .focused($focusedOption, equals: option)
+        // Same native keyboard path as `SettingsPictureRow`: macOS 14+ keeps the
+        // arrow-key handling and suppresses the duplicate system focus effect;
+        // Ventura keeps the system focus ring and maps arrows via onMoveCommand.
+        .settingsPictureRowKeyboardBehavior(
+            backwardStep: backwardStep,
+            forwardStep: forwardStep,
+            onSelect: { selectOption(option) },
+            onMove: { selectRelative(offset: $0) }
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(caption(option))
+        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : [.isButton])
+    }
+
+    private var backwardStep: Int { layoutDirection == .rightToLeft ? 1 : -1 }
+    private var forwardStep: Int { layoutDirection == .rightToLeft ? -1 : 1 }
+
+    /// Selecting the whole card writes the store immediately; the only animation
+    /// is a short ring transition, skipped under Reduce Motion.
+    private func selectOption(_ option: Option) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) {
+            selection = option
+        }
+        focusedOption = option
+    }
+
+    private func selectRelative(offset: Int) {
+        let current = focusedOption ?? selection
+        guard let next = SettingsPictureRowSelection.wrapped(
+            in: options,
+            from: current,
+            offset: offset
+        ) else { return }
+        selectOption(next)
     }
 }
 
@@ -813,6 +1103,7 @@ struct SettingsDivider: View {
 struct SettingsPage<Content: View, PinnedHeader: View>: View {
     @ViewBuilder let pinnedHeader: PinnedHeader
     @ViewBuilder let content: Content
+    @Environment(\.settingsSearchReveal) private var revealRequest
 
     init(
         @ViewBuilder pinnedHeader: () -> PinnedHeader,
@@ -823,33 +1114,53 @@ struct SettingsPage<Content: View, PinnedHeader: View>: View {
     }
 
     var body: some View {
-        ScrollView {
-            if PinnedHeader.self == EmptyView.self {
-                contentColumn
-                    .padding(.top, SettingsMetrics.pageTopMargin)
-            } else {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    Section {
-                        contentColumn
-                    } header: {
-                        pinnedHeader
-                            .padding(
-                                EdgeInsets(
-                                    top: SettingsMetrics.pageTopMargin,
-                                    leading: SettingsMetrics.pageMargin,
-                                    bottom: SettingsMetrics.groupSpacing,
-                                    trailing: SettingsMetrics.pageMargin
+        ScrollViewReader { proxy in
+            ScrollView {
+                if PinnedHeader.self == EmptyView.self {
+                    contentColumn
+                        .padding(.top, SettingsMetrics.pageTopMargin)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                        Section {
+                            contentColumn
+                        } header: {
+                            pinnedHeader
+                                .padding(
+                                    EdgeInsets(
+                                        top: SettingsMetrics.pageTopMargin,
+                                        leading: SettingsMetrics.pageMargin,
+                                        bottom: SettingsMetrics.groupSpacing,
+                                        trailing: SettingsMetrics.pageMargin
+                                    )
                                 )
-                            )
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            // The groups scroll underneath the pinned preview, so
-                            // it has to paint the page's own background.
-                            .background(Color(nsColor: .windowBackgroundColor))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                // The groups scroll underneath the pinned preview, so
+                                // it has to paint the page's own background.
+                                .background(Color(nsColor: .windowBackgroundColor))
+                        }
                     }
                 }
             }
+            .background(Color(nsColor: .windowBackgroundColor))
+            // Sidebar search deep-links: when a result reveals a group on this
+            // page, scroll it into view (the reader exists as soon as the page
+            // mounts, so a reveal requested together with the section change
+            // still lands here).
+            .onChange(of: revealRequest.token) { _ in
+                revealScroll(proxy)
+            }
+            .onAppear {
+                revealScroll(proxy)
+            }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    /// Scrolls the requested anchor to the top of the page, if it exists here.
+    private func revealScroll(_ proxy: ScrollViewProxy) {
+        guard let target = revealRequest.target else { return }
+        withAnimation(.easeInOut(duration: 0.25)) {
+            proxy.scrollTo(target, anchor: .top)
+        }
     }
 
     private var contentColumn: some View {
@@ -905,13 +1216,24 @@ extension View {
         frame(width: SettingsMetrics.menuPickerWidth)
             .modifier(SettingsMenuPickerSizing())
     }
+
+    /// A fixed-width menu picker that also fills that width on macOS 26+.
+    /// The trailing alignment keeps the control against the same edge on older
+    /// systems, where the menu button still sizes to its own title.
+    func settingsMenuPickerWidth(
+        _ width: CGFloat,
+        alignment: Alignment = .center
+    ) -> some View {
+        frame(width: width, alignment: alignment)
+            .modifier(SettingsMenuPickerSizing())
+    }
 }
 
 // MARK: - Sidebar visual language
 
 /// Visual parameters for the two-level settings sidebar.
 ///
-/// Plan B: every category carries one monochrome glyph, and leaf subtopics are
+/// Plan B: every category carries one monochrome glyph, and page rows are
 /// text only. Keeping the numbers here (instead of scattering them through the
 /// row builders) makes the sidebar easy to retune without touching behaviour.
 enum SettingsSidebarMetrics {
@@ -923,16 +1245,26 @@ enum SettingsSidebarMetrics {
     static let rowHorizontalPadding: CGFloat = 8
     /// Slightly tighter inner padding for leaf rows so their text keeps a usable
     /// width despite the extra indent.
-    static let subtopicRowHorizontalPadding: CGFloat = 6
+    static let pageRowHorizontalPadding: CGFloat = 6
 
     static let categoryRowHeight: CGFloat = 32
-    static let subtopicRowHeight: CGFloat = 26
-    /// Gap between two category blocks (category plus its leaves). Kept in the
+    static let pageRowHeight: CGFloat = 26
+
+    /// Fixed height of the search field that pins above the scrolling folders.
+    static let searchFieldHeight: CGFloat = 28
+    /// Gap between the search field and the folder list below it.
+    static let searchFieldBottomPadding: CGFloat = 8
+    static let searchResultTitleFontSize: CGFloat = 12
+    static let searchResultBreadcrumbFontSize: CGFloat = 10
+    static let searchResultRowHeight: CGFloat = 34
+    static let searchGroupHeaderFontSize: CGFloat = 11
+    /// Gap between two folder blocks (folder row plus its pages). Kept in the
     /// 2–4 pt band so the list reads denser than the old 6 pt layout.
     static let categoryGroupSpacing: CGFloat = 4
     /// Vertical breathing room around the pinned app-wide group at the bottom.
     static let pinnedGroupVerticalPadding: CGFloat = 6
-    /// Leading inset of the hairline between the scrollable and pinned groups.
+    /// Leading inset of the hairline between the scrolling folders and the
+    /// pinned group.
     static let groupSeparatorInset: CGFloat = 18
 
     /// Side length of the coloured category tile in the sidebar.
@@ -946,7 +1278,7 @@ enum SettingsSidebarMetrics {
     static let runeStroke: CGFloat = 1.8
 
     static let categoryFontSize: CGFloat = 13
-    static let subtopicFontSize: CGFloat = 12
+    static let pageRowFontSize: CGFloat = 12
     static let aboutVersionFontSize: CGFloat = 10
     static let chevronPointSize: CGFloat = 10
 
@@ -954,8 +1286,8 @@ enum SettingsSidebarMetrics {
     /// the leaf *text* lines up on the same vertical column as the parent
     /// category's *text* (not its tile), so the whole group reads as one aligned
     /// text grid: outer padding + this indent + leaf row padding = parent text x.
-    static let subtopicIndent: CGFloat = 34
-    static let subtopicCornerRadius: CGFloat = 6
+    static let pageRowIndent: CGFloat = 34
+    static let pageRowCornerRadius: CGFloat = 6
     static let categoryCornerRadius: CGFloat = 6
 
     /// Lightweight expand/collapse and selection animation (0.16–0.18 s).

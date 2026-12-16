@@ -75,6 +75,97 @@ final class InputSourceModifierTests: XCTestCase {
             DockIconRenderKey(scene: highScene, backgroundStyle: .clear, pixelLength: 128)
         )
     }
+
+    func testCaseDisplayHasOnlyFollowAndTwoFixedLetterModes() {
+        XCTAssertEqual(InputSourceCaseDisplay.allCases, [.follow, .uppercase, .lowercase])
+    }
+
+    func testFixedCaseModesIgnoreModifiers() {
+        for (caps, shift) in [(false, false), (false, true), (true, false), (true, true)] {
+            let mods = InputSourceModifiers(capsLock: caps, shift: shift)
+            let upper = abc.applying(caseDisplay: .uppercase, modifiers: mods)
+            XCTAssertEqual(upper.shortLabel, "A")
+            XCTAssertNil(upper.iconURL)
+            let lower = abc.applying(caseDisplay: .lowercase, modifiers: mods)
+            XCTAssertEqual(lower.shortLabel, "a")
+            XCTAssertNil(lower.iconURL)
+        }
+    }
+
+    func testNonEnglishSourcesIgnoreEveryCaseDisplayMode() {
+        let chinese = InputSourceDescriptor(
+            id: "com.apple.inputmethod.SCIM.ITABC", localizedName: "拼音",
+            primaryLanguage: "zh-Hans", iconURL: abc.iconURL, shortLabel: "简"
+        )
+        for mode in InputSourceCaseDisplay.allCases {
+            XCTAssertEqual(
+                chinese.applying(caseDisplay: mode, modifiers: .init(capsLock: true, shift: true)),
+                chinese
+            )
+        }
+    }
+
+    func testStateIconDescriptorHonoursCaseDisplay() {
+        let state = InputSourceState(
+            selectedID: abc.id, sources: [abc],
+            modifiers: .init(capsLock: true, shift: false)
+        )
+        XCTAssertEqual(state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .follow)?.shortLabel, "A")
+        XCTAssertEqual(state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .uppercase)?.shortLabel, "A")
+        XCTAssertEqual(state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .lowercase)?.shortLabel, "a")
+        XCTAssertEqual(state.iconDescriptor(markerStyle: .systemIcon)?.shortLabel, "A",
+                       "default case display keeps the historical follow behaviour")
+    }
+
+    func testFixedCaseModesNeverStartTheModifierObserver() {
+        let reader = ModifierSourceReader()
+        let modifiers = FakeInputSourceModifierObserver()
+        let controller = InputSourceController(reader: reader, modifierObserver: modifiers)
+        for mode in [InputSourceCaseDisplay.uppercase, .lowercase] {
+            XCTAssertFalse(mode.observesModifiers)
+            controller.start(observingModifiers: mode.observesModifiers)
+            XCTAssertEqual(modifiers.startCount, 0, "\(mode) must not observe Caps Lock / Shift")
+            XCTAssertEqual(modifiers.stopCount, 0)
+        }
+        controller.start(observingModifiers: false)
+        XCTAssertEqual(modifiers.startCount, 0, "restating a non-observing start stays stopped")
+        controller.stop()
+    }
+
+    func testDisablingModifierObservationStopsObserverAndClearsStaleCase() {
+        let reader = ModifierSourceReader()
+        let modifiers = FakeInputSourceModifierObserver()
+        let controller = InputSourceController(reader: reader, modifierObserver: modifiers)
+        controller.start()
+        XCTAssertEqual(modifiers.startCount, 1)
+        modifiers.emit(.init(capsLock: true, shift: false))
+        XCTAssertEqual(
+            controller.state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .follow)?.shortLabel,
+            "A"
+        )
+
+        controller.setModifierObservationEnabled(false)
+        XCTAssertEqual(modifiers.stopCount, 1)
+        XCTAssertEqual(controller.state.modifiers, InputSourceModifiers(),
+                       "stale uppercase state is cleared when observation stops")
+        let readsAfterStop = reader.reads
+        controller.refresh()
+        XCTAssertEqual(reader.reads, readsAfterStop + 1,
+                       "input-source reads keep working without the modifier observer")
+        XCTAssertEqual(
+            controller.state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .lowercase)?.shortLabel,
+            "a"
+        )
+
+        modifiers.current = .init(capsLock: false, shift: true)
+        controller.setModifierObservationEnabled(true)
+        XCTAssertEqual(modifiers.startCount, 2)
+        XCTAssertEqual(
+            controller.state.iconDescriptor(markerStyle: .systemIcon, caseDisplay: .follow)?.shortLabel,
+            "A"
+        )
+        controller.stop()
+    }
 }
 
 private final class ModifierSourceReader: InputSourceReading {

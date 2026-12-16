@@ -4,7 +4,15 @@ import SwiftUI
 /// Per-state choices stay editable when state colouring is off, so switching it
 /// off never discards a saved palette.
 struct BatteryStatusColorsView: View {
-    @ObservedObject var store: SettingsStore
+    /// Per-role colours are layered fields; the box resolves the icon being
+    /// edited (the main icon, or one instance).
+    @ObservedObject var context: IconEditorContextBox
+    /// See `BatteryStatusColorsGroup.showsReferenceDetails`.
+    var showsReferenceDetails: Bool = true
+    /// The trailing description + "reset all" block. The shared group renders
+    /// its own copy at the bottom of the card, below the critical-threshold row,
+    /// so it passes `false` here; standalone users keep it.
+    var showsFooter: Bool = true
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
@@ -12,34 +20,41 @@ struct BatteryStatusColorsView: View {
             SettingsDivider()
             BatteryStatusColorRow(
                 role: role,
-                selection: selectionBinding(for: role)
+                selection: selectionBinding(for: role),
+                showsReferenceDetails: showsReferenceDetails
             )
         }
 
+        if showsFooter {
         SettingsDivider()
         VStack(alignment: .leading, spacing: 8) {
-            if !store.usesBatteryStatusColors {
+            if !context.context.usesBatteryStatusColors {
                 Text(localization.string(.settingsBatteryColorsInactive))
                     .foregroundStyle(.secondary)
             }
             Text(localization.string(.settingsBatteryColorsReferenceDescription))
                 .foregroundStyle(.secondary)
             Button(localization.string(.settingsBatteryColorsResetAll)) {
-                store.batteryStatusColors = .standard
+                context.context.batteryStatusColors = .standard
             }
-            .disabled(!store.batteryStatusColors.hasOverrides)
+            .disabled(!context.context.batteryStatusColors.hasOverrides)
         }
         .font(.caption)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, SettingsMetrics.dividerInset)
         .padding(.trailing, SettingsMetrics.rowPaddingH)
         .padding(.vertical, SettingsMetrics.rowPaddingV)
+        }
     }
 
     private func selectionBinding(for role: BatteryStatusColorRole) -> Binding<BatteryStatusColorSelection> {
         Binding(
-            get: { store.batteryStatusColors.selection(for: role) },
-            set: { store.batteryStatusColors.setSelection($0, for: role) }
+            get: { context.context.batteryStatusColors.selection(for: role) },
+            set: {
+                var colors = context.context.batteryStatusColors
+                colors.setSelection($0, for: role)
+                context.context.batteryStatusColors = colors
+            }
         )
     }
 }
@@ -47,6 +62,7 @@ struct BatteryStatusColorsView: View {
 private struct BatteryStatusColorRow: View {
     let role: BatteryStatusColorRole
     @Binding var selection: BatteryStatusColorSelection
+    let showsReferenceDetails: Bool
     @EnvironmentObject private var localization: Localization
     @Environment(\.colorScheme) private var colorScheme
 
@@ -62,19 +78,28 @@ private struct BatteryStatusColorRow: View {
                 tint: Color(cgColor: (colorScheme == .dark ? dark : light).color),
                 title: title
             ) {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Button {
+                        selection = .primary
+                    } label: {
+                        AdaptiveInkSwatch(isSelected: {
+                            if case .primary = selection { return true }
+                            return false
+                        }())
+                    }
+                    .buttonStyle(.plain)
+                    .help(localization.string(.settingsColorsPrimaryHint))
+                    .accessibilityLabel("\(title), \(localization.string(.settingsColorsPrimary))")
                     systemSwatch
                     ForEach(BatteryStatusColorPreset.allCases, id: \.self) { preset in
                         presetSwatch(preset)
                     }
-                    ColorPicker(
-                        localization.string(.settingsBatteryColorsCustom),
+                    CompactColorPicker(
+                        label: "\(title), \(localization.string(.settingsBatteryColorsCustom))",
                         selection: customColorBinding(startingFrom: light),
-                        supportsOpacity: false
+                        width: 40,
+                        height: 22
                     )
-                    .labelsHidden()
-                    .fixedSize()
-                    .accessibilityLabel("\(title), \(localization.string(.settingsBatteryColorsCustom))")
                     Button {
                         selection = .system
                     } label: {
@@ -88,6 +113,7 @@ private struct BatteryStatusColorRow: View {
                 }
             }
 
+            if showsReferenceDetails {
             HStack(spacing: 14) {
                 referencePreview(light, dark: false)
                 referencePreview(dark, dark: true)
@@ -110,6 +136,7 @@ private struct BatteryStatusColorRow: View {
             .padding(.leading, SettingsMetrics.dividerInset)
             .padding(.trailing, SettingsMetrics.rowPaddingH)
             .padding(.bottom, SettingsMetrics.rowPaddingV)
+            }
         }
     }
 
@@ -168,7 +195,9 @@ private struct BatteryStatusColorRow: View {
 
     private var title: String {
         let key: LocalizationKey = switch role {
+        case .discharging: .settingsBatteryColorsDischarging
         case .charging: .settingsBatteryColorsCharging
+        case .connected: .settingsBatteryColorsConnected
         case .lowPower: .settingsBatteryColorsLowPower
         case .highPower: .settingsBatteryColorsHighPower
         case .critical: .settingsBatteryColorsCritical
@@ -178,7 +207,9 @@ private struct BatteryStatusColorRow: View {
 
     private var symbol: String {
         switch role {
+        case .discharging: return "battery.75percent"
         case .charging: return "bolt.fill"
+        case .connected: return "powerplug.fill"
         case .lowPower: return "leaf.fill"
         case .highPower: return "bolt.batteryblock.fill"
         case .critical: return "exclamationmark.triangle.fill"
@@ -237,6 +268,7 @@ private struct BatteryStatusColorRow: View {
         case .amber: return .settingsBatteryColorsAmber
         case .rose: return .settingsBatteryColorsRose
         case .slate: return .settingsBatteryColorsSlate
+        case .white: return .settingsPanelLevelSliderColorWhite
         }
     }
 }

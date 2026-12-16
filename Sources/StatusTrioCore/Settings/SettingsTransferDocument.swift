@@ -19,21 +19,26 @@ struct SettingsTransferDocument: Codable, Sendable {
     let exportedAt: Date
     let appVersion: String
     let preferences: [String: SettingsTransferValue]
+    /// Plugin-owned data keyed by plugin ID. Kept opaque so an import on a
+    /// build without that plugin can round-trip it unchanged.
+    let pluginExtensions: [String: SettingsTransferValue]?
     private(set) var unknownFields: [String] = []
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case schemaVersion, exportedAt, appVersion, preferences
+        case schemaVersion, exportedAt, appVersion, preferences, pluginExtensions
     }
 
     init(
         appVersion: String,
         exportedAt: Date = Date(),
-        preferences: [String: SettingsTransferValue]
+        preferences: [String: SettingsTransferValue],
+        pluginExtensions: [String: SettingsTransferValue]? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.exportedAt = exportedAt
         self.appVersion = appVersion
         self.preferences = preferences
+        self.pluginExtensions = pluginExtensions
     }
 
     func encoded() throws -> Data {

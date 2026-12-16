@@ -17,6 +17,13 @@ struct BatteryDetailsView: View {
     private let isConnectedToPower: Bool
     private let chargeToFullNow: ChargeToFullNowPresentation
     private let onChargeToFullNow: () -> Void
+    /// Legacy macOS 13–15 ceiling. Optional so previews and layout tests keep
+    /// rendering without a controller.
+    private let legacyChargeLimit: LegacyChargeLimitController?
+    /// Whether the settings switch "在面板中显示『立即充满电』按钮" is on for the
+    /// legacy macOS 13–15 limiter. When off, the details page keeps the ceiling
+    /// status but drops the one-tap action button.
+    private let showsLegacyChargeFullButton: Bool
     /// The sensor caveats and the energy-ranking caveat live behind the header's
     /// info button instead of taking three lines under the rows.
     @State private var showsInfo = false
@@ -38,7 +45,9 @@ struct BatteryDetailsView: View {
         showsHighPowerControl: Bool = false,
         isConnectedToPower: Bool = true,
         chargeToFullNow: ChargeToFullNowPresentation = .hidden,
-        onChargeToFullNow: @escaping () -> Void = {}
+        onChargeToFullNow: @escaping () -> Void = {},
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
+        showsLegacyChargeFullButton: Bool = false
     ) {
         self.state = state
         self.onBack = onBack
@@ -53,6 +62,8 @@ struct BatteryDetailsView: View {
         self.isConnectedToPower = isConnectedToPower
         self.chargeToFullNow = chargeToFullNow
         self.onChargeToFullNow = onChargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
+        self.showsLegacyChargeFullButton = showsLegacyChargeFullButton
     }
 
     private var detailRows: [PanelDetailRow] {
@@ -123,6 +134,17 @@ struct BatteryDetailsView: View {
                 )
             }
 
+            if let legacyChargeLimit {
+                // Keep the ceiling status visible; the setting only controls
+                // the one-tap action button.
+                LegacyChargeLimitPanelRow(
+                    controller: legacyChargeLimit,
+                    style: .full,
+                    showsActions: showsLegacyChargeFullButton
+                        || LegacyChargeLimitController.isDemoPreviewForced
+                )
+            }
+
             Divider()
             VStack(alignment: .leading, spacing: 6) {
                 BatterySettingsLinkRow(
@@ -186,7 +208,7 @@ struct BatteryDetailsView: View {
             showsInfo.toggle()
         } label: {
             Image(systemName: "exclamationmark.circle")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 13, weight: .regular))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -211,12 +233,20 @@ struct BatteryDetailsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let ranking = state.energyApps {
-                Text(localization.string(ranking.basis == .cpuEnergy
-                    ? .batteryEnergyCPUExplanation : .batteryEnergyActivityExplanation))
+                Text(localization.string(explanationKey(for: ranking.basis)))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
+    }
+
+    private func explanationKey(for basis: ApplicationEnergyRanking.Basis) -> LocalizationKey {
+        switch basis {
+        case .cpuAndGPU: return .batteryEnergyCPUAndGPUExplanation
+        case .cpuEnergy: return .batteryEnergyCPUExplanation
+        case .gpuEnergy: return .batteryEnergyGPUExplanation
+        case .cpuActivity: return .batteryEnergyActivityExplanation
+        }
     }
 }

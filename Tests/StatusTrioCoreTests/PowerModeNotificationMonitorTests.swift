@@ -53,6 +53,29 @@ final class PowerModeNotificationMonitorThreadingTests: XCTestCase {
     }
 }
 
+@MainActor
+final class PowerManagementNotificationMonitorTests: XCTestCase {
+    func testDeliversPowerPreferencesAndStopsAfterStop() async throws {
+        let name = "com.lingsmbp.StatusTrioTests.\(UUID().uuidString)"
+        let monitor = PowerManagementNotificationMonitor(names: [name])
+        let received = expectation(description: "power preference delivered")
+        var deliveries = 0
+        monitor.start {
+            deliveries += 1
+            if deliveries == 1 { received.fulfill() }
+        }
+
+        notify_post(name)
+        await fulfillment(of: [received], timeout: 2)
+
+        monitor.stop()
+        let deliveredBeforeStop = deliveries
+        notify_post(name)
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(deliveries, deliveredBeforeStop)
+    }
+}
+
 private final class NotificationDeliveryCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0

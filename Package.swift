@@ -9,6 +9,7 @@ let package = Package(
         .executable(name: "StatusTrioAirPodsHelper", targets: ["StatusTrioAirPodsHelper"]),
         .library(name: "AirPodsAudioContext", type: .dynamic, targets: ["AirPodsAudioContext"]),
         .executable(name: "StatusTrio", targets: ["StatusTrio"]),
+        .library(name: "StatusTrioCore", type: .dynamic, targets: ["StatusTrioCore"]),
         .executable(name: "StatusTrioPowerHelper", targets: ["StatusTrioPowerHelper"])
     ],
     dependencies: [
@@ -43,7 +44,9 @@ let package = Package(
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("SystemConfiguration"),
                 .linkedFramework("ApplicationServices"),
-                .linkedFramework("ScreenCaptureKit")
+                .linkedFramework("ScreenCaptureKit"),
+                // IOReport (private system stub) for estimated CPU cluster frequency.
+                .linkedLibrary("IOReport")
             ]
         ),
         // Shared between the app and the privileged daemon so the daemon does
@@ -52,12 +55,23 @@ let package = Package(
             name: "PowerHelperProtocol",
             path: "Sources/PowerHelperProtocol"
         ),
+        // Minimal AppleSMC access for the legacy charge limiter. Linked only
+        // into the root helper; the write allowlist lives inside the bridge.
+        .target(
+            name: "SMCPrivateAPI",
+            path: "Sources/SMCPrivateAPI",
+            publicHeadersPath: "include",
+            linkerSettings: [
+                .linkedFramework("IOKit")
+            ]
+        ),
         .executableTarget(
             name: "StatusTrioPowerHelper",
-            dependencies: ["PowerHelperProtocol"],
+            dependencies: ["PowerHelperProtocol", "SMCPrivateAPI"],
             path: "Sources/StatusTrioPowerHelper",
             linkerSettings: [
-                .linkedFramework("Security")
+                .linkedFramework("Security"),
+                .linkedFramework("IOKit")
             ]
         ),
         .target(
@@ -85,7 +99,7 @@ let package = Package(
         // top-level code in main.swift never runs here.
         .testTarget(
             name: "StatusTrioPowerHelperTests",
-            dependencies: ["StatusTrioPowerHelper"],
+            dependencies: ["StatusTrioPowerHelper", "SMCPrivateAPI"],
             path: "Tests/StatusTrioPowerHelperTests"
         )
     ]

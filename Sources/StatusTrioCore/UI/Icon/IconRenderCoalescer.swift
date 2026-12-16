@@ -14,7 +14,7 @@ final class IconRenderCoalescer {
     /// enough that one bitmap render does not follow every frame.
     static let defaultMinimumInterval: TimeInterval = 1.0 / 20
 
-    private let minimumInterval: TimeInterval
+    private var minimumInterval: TimeInterval
     private let now: () -> Date
     private let sleep: @Sendable (Duration) async throws -> Void
 
@@ -34,6 +34,21 @@ final class IconRenderCoalescer {
         self.sleep = sleep
     }
 
+    /// Changes the floor for the next request. The static menu-bar icon keeps it
+    /// at the user's UI refresh interval; an actively animating icon drops back
+    /// to the frame cadence so the charging effect stays smooth.
+    func setMinimumInterval(_ seconds: TimeInterval) {
+        let clamped = max(0, seconds)
+        guard clamped != minimumInterval else { return }
+        minimumInterval = clamped
+    }
+
+    /// Counts a redraw that bypassed `submit` so the next queued redraw still
+    /// waits the full interval from the last painted frame.
+    func recordExternalRender(at date: Date? = nil) {
+        lastRunDate = date ?? now()
+    }
+
     /// Runs `render` now when the last redraw is old enough, otherwise keeps it
     /// as the trailing redraw for the burst in progress.
     func submit(_ render: @escaping @MainActor () -> Void) {
@@ -42,6 +57,11 @@ final class IconRenderCoalescer {
             ?? .greatestFiniteMagnitude
 
         guard elapsed < minimumInterval else {
+            // An immediate redraw supersedes a trailing one queued by an older,
+            // narrower interval (the interval can shrink between submits).
+            pendingTask?.cancel()
+            pendingTask = nil
+            pendingRender = nil
             lastRunDate = currentDate
             render()
             return

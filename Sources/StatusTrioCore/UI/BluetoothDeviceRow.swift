@@ -37,6 +37,7 @@ enum BluetoothDeviceRowExternalStatusPresentation {
 /// the row does not also spell it out or repeat it with a checkmark, which leaves
 /// its trailing space to the battery level and to whatever an action is doing.
 struct BluetoothDeviceRow: View {
+    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     let device: BluetoothDevice
     let batteryLevels: [String: BluetoothBatteryLevel]
@@ -82,12 +83,12 @@ struct BluetoothDeviceRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Button(localization.string(.bluetoothActionDisconnect), action: onPerformAction)
-                    .buttonStyle(.plain)
-                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.panelHover)
+                    .font(.caption.weight(panelBoldText ? .semibold : .regular))
                     .foregroundStyle(.red)
                     .lineLimit(1)
                 Button(localization.string(.bluetoothActionCancel), action: onCancelDisconnect)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.panelHover)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -97,18 +98,35 @@ struct BluetoothDeviceRow: View {
             Button(action: { handleTap() }) {
                 rowContent(status)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.panelHover)
+            // The component layout's extra bottom room belongs to the list
+            // rhythm, not the row content: kept inside the label it made the
+            // hover wash sit low around the text (#432).
+            .padding(.bottom, rowContentBottomPadding)
             .disabled(isActionInFlight)
-            .panelSelectableRowHover(isEnabled: !isActionInFlight, verticalInset: 2)
             .help(actionHelp)
             .accessibilityElement(children: .combine)
             .accessibilityValue(rowAccessibilityValue)
             .accessibilityHint(actionHelp)
         } else {
             rowContent(status)
-                .panelSelectableRowHover(isEnabled: true, verticalInset: 2)
+                .padding(.bottom, rowContentBottomPadding)
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(rowAccessibilityValue)
+        }
+    }
+
+    /// The extra bottom room only the two-line component layout gets. Applied
+    /// outside the row content so a hover wash stays centred on the text.
+    private var rowContentBottomPadding: CGFloat {
+        switch BluetoothDevicePresentation.batteryLayout(
+            for: device,
+            batteryLevels: batteryLevels
+        ) {
+        case .inline:
+            return showsBatteryPlaceholder ? BluetoothPanelMetrics.componentRowBottomPadding : 0
+        case .components:
+            return BluetoothPanelMetrics.componentRowBottomPadding
         }
     }
 
@@ -180,9 +198,6 @@ struct BluetoothDeviceRow: View {
             trailingStatus(status)
         }
         .contentShape(Rectangle())
-        // Only this row gets the extra bottom room; inline rows and the list's
-        // global spacing stay as compact as they are.
-        .padding(.bottom, BluetoothPanelMetrics.componentRowBottomPadding)
     }
 
     /// The row's trailing edge. Only a state the row has to say in words (an action
@@ -222,7 +237,7 @@ struct BluetoothDeviceRow: View {
 
     private var name: some View {
         Text(device.name)
-            .font(.body.weight(device.isConnected ? .semibold : .regular))
+            .font(.body.weight(device.isConnected && panelBoldText ? .semibold : .regular))
             .lineLimit(1)
             .truncationMode(.tail)
     }
@@ -317,13 +332,18 @@ struct BluetoothDeviceRow: View {
             )
         }
         let state = stateAccessibilityValue
-        guard let level = BluetoothDevicePresentation.batteryLevelSegments(
-            for: device,
-            batteryLevels: batteryLevels
-        )?.plainText else {
+        guard let level = BluetoothDevicePresentation.batteryLevel(for: device, batteryLevels: batteryLevels) else {
             return state
         }
-        return "\(state), \(level)"
+        guard let text = level.segments?.plainText else { return state }
+        // The bolt is drawn inside the text run but carries no word of its own, so
+        // the charging state is announced here, localized, instead of leaving a
+        // silent glyph. Non-charging and unknown levels read exactly as before.
+        guard level.hasVisibleCharging else {
+            return "\(state), \(text)"
+        }
+        let charging = localization.string(.settingsBatteryMarkerCharging)
+        return "\(state), \(text), \(charging)"
     }
 
     /// What this row's status says, for the accessibility value that replaced the

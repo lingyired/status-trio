@@ -30,9 +30,42 @@ final class BluetoothListeningModeController: ObservableObject {
     /// normalized address the battery levels use. Absence means "no control".
     @Published private(set) var presentations: [String: BluetoothListeningModePresentation] = [:]
 
+    /// Lifecycle of the bounded AirPods endpoint discovery for the current
+    /// panel surface. The listening-mode row reads this to decide whether it
+    /// still holds its post-discovery layout while CoreAudio has published the
+    /// Bluetooth connection but not yet the `lstm`/`lsms` properties. Without
+    /// it the row first draws the "listening mode unavailable" fallback
+    /// (Spatial / Conversation inline, taller) and collapses once the control
+    /// arrives, flashing the whole panel height (#354).
+    ///
+    /// The phase describes the UI placeholder only: `.settled` means the
+    /// placeholder is released, not that the controller has stopped looking.
+    /// A bounded recovery probe may still be running in the background (#434).
+    enum AirPodsDiscoveryPhase: Equatable {
+        /// No discovery attempted yet for the current surface. Treated like
+        /// `discovering` so the first frame already holds the final layout.
+        case idle
+        /// Discovery is running, including the fast readiness retries.
+        case discovering
+        /// The fast probes are over: the placeholder is released even if a
+        /// recovery probe is still pending. A control may or may not have been
+        /// published.
+        case settled
+    }
+
+    @Published private(set) var airPodsDiscoveryPhase: AirPodsDiscoveryPhase = .idle
+
     private let hal: BluetoothListeningModeHAL
     private let endpointProvider: any CoreAudioBluetoothEndpointProviding
+    /// The probes taken while the row still holds its post-discovery layout.
     private let airPodsDiscoveryRetryDelays: [Duration]
+    /// The probes taken after the row has been released to its fallback
+    /// layout. They exist because the HAL can publish `lstm`/`lsms` well after
+    /// the connection appears, with no further CoreAudio notification to
+    /// re-trigger discovery: without them the control stays missing until the
+    /// panel is reopened (#434). Bounded and owned by the visible panel, so
+    /// they are not a recurring poll.
+    private let airPodsRecoveryRetryDelays: [Duration]
     private let airPodsDiscoverySleep: @Sendable (Duration) async throws -> Void
     private var airPodsDiscoveryTask: Task<Void, Never>?
     private var airPodsDiscoveryToken: DeviceOperationToken?
@@ -165,6 +198,16 @@ final class BluetoothListeningModeController: ObservableObject {
     private var oppoRefreshTasks: [String: Task<Void, Never>] = [:]
     private var oppoReadTokens: [String: DeviceOperationToken] = [:]
 
+    /// Vendor addresses (HUAWEI / Redmi / OPPO) whose discovery attempt has
+    /// finished at least once since the device connected. The volume row draws a
+    /// one-line capsule skeleton only while the first read can still produce a
+    /// control; once a read settles without one (no profile, no answer, or a
+    /// model we cannot drive), the row must stop claiming a control is coming.
+    /// Without this a headset that never answers keeps three empty capsules
+    /// forever. Cleared when the device leaves the eligible set, so a reconnect
+    /// gets one fresh placeholder.
+    private var settledVendorAddresses: Set<String> = []
+
     init(
         hal: BluetoothListeningModeHAL = BluetoothListeningModeHAL(),
         endpointProvider: any CoreAudioBluetoothEndpointProviding = CoreAudioBluetoothListeningModeEndpointProvider(),
@@ -177,6 +220,7 @@ final class BluetoothListeningModeController: ObservableObject {
         oppoTransport: any OppoListeningModeTransporting = OppoRFCOMMTransport(),
         oppoEndpointProvider: any HuaweiAudioEndpointProviding = CoreAudioHuaweiAudioEndpointProvider(),
         airPodsDiscoveryRetryDelays: [Duration] = [.milliseconds(150), .milliseconds(450), .seconds(1)],
+        airPodsRecoveryRetryDelays: [Duration] = [.seconds(2), .seconds(4)],
         airPodsDiscoverySleep: @escaping @Sendable (Duration) async throws -> Void = {
             try await Task.sleep(for: $0)
         },
@@ -194,6 +238,7 @@ final class BluetoothListeningModeController: ObservableObject {
         self.oppoTransport = oppoTransport
         self.oppoEndpointProvider = oppoEndpointProvider
         self.airPodsDiscoveryRetryDelays = airPodsDiscoveryRetryDelays
+        self.airPodsRecoveryRetryDelays = airPodsRecoveryRetryDelays
         self.airPodsDiscoverySleep = airPodsDiscoverySleep
         self.failureClearDelay = failureClearDelay
         self.previewSettleDelay = previewSettleDelay
@@ -209,13 +254,25 @@ final class BluetoothListeningModeController: ObservableObject {
         cancelAirPodsDiscovery()
         if previewMode {
             refreshPreview(devices: devices)
+            airPodsDiscoveryPhase = .settled
             return
         }
         let needsRetry = refreshAirPods(devices: devices)
         refreshHuawei(devices: devices)
         refreshRedmi(devices: devices)
         refreshOppo(devices: devices)
-        if needsRetry { retryAirPodsDiscovery(devices: devices) }
+        if needsRetry {
+            // Hold the row's final layout only while there is a real chance the
+            // control appears; with no retry budget left, settle straight away.
+            if airPodsDiscoveryRetryDelays.isEmpty && airPodsRecoveryRetryDelays.isEmpty {
+                airPodsDiscoveryPhase = .settled
+            } else {
+                airPodsDiscoveryPhase = .discovering
+                retryAirPodsDiscovery(devices: devices)
+            }
+        } else {
+            airPodsDiscoveryPhase = .settled
+        }
     }
 
     private func refreshAirPods(devices: [BluetoothDevice]) -> Bool {
@@ -272,26 +329,57 @@ final class BluetoothListeningModeController: ObservableObject {
 
     /// CoreAudio can publish the Bluetooth connection before its mode properties
     /// are ready. Retry only this discovery, never HUAWEI reads or device writes.
+    ///
+    /// The first probes hold the row's post-discovery layout. Once they are
+    /// spent the phase settles, so the row stops claiming a control is coming,
+    /// but a short bounded recovery window keeps probing in case the HAL
+    /// publishes `lstm`/`lsms` later without any notification that would
+    /// re-trigger this refresh (#434). A resolved control, a new refresh, panel
+    /// close, or preview mode all end the window.
     private func retryAirPodsDiscovery(devices: [BluetoothDevice]) {
-        guard !airPodsDiscoveryRetryDelays.isEmpty else { return }
+        guard !airPodsDiscoveryRetryDelays.isEmpty || !airPodsRecoveryRetryDelays.isEmpty else { return }
         let token = DeviceOperationToken()
         airPodsDiscoveryToken = token
-        let delays = airPodsDiscoveryRetryDelays
+        let visibleDelays = airPodsDiscoveryRetryDelays
+        let recoveryDelays = airPodsRecoveryRetryDelays
         let sleep = airPodsDiscoverySleep
         airPodsDiscoveryTask = Task { [weak self] in
-            for delay in delays {
+            var isResolved = false
+            for delay in visibleDelays {
                 do {
                     try await sleep(delay)
                 } catch {
-                    break
+                    return
                 }
                 guard !Task.isCancelled, let self,
                       self.airPodsDiscoveryToken == token, !self.previewMode else { return }
-                if !self.refreshAirPods(devices: devices) { break }
+                if !self.refreshAirPods(devices: devices) {
+                    isResolved = true
+                    break
+                }
+            }
+            if !isResolved, !recoveryDelays.isEmpty {
+                // Release the placeholder now: the row falls back to its
+                // unavailable/inline layout, and a recovery probe that
+                // succeeds simply republishes the control.
+                self?.airPodsDiscoveryPhase = .settled
+                for delay in recoveryDelays {
+                    do {
+                        try await sleep(delay)
+                    } catch {
+                        return
+                    }
+                    guard !Task.isCancelled, let self,
+                          self.airPodsDiscoveryToken == token, !self.previewMode else { return }
+                    if !self.refreshAirPods(devices: devices) { break }
+                }
             }
             guard let self, self.airPodsDiscoveryToken == token else { return }
             self.airPodsDiscoveryTask = nil
             self.airPodsDiscoveryToken = nil
+            // Either the control arrived or the readiness budget is exhausted;
+            // both mean the row should stop holding the discovery placeholder.
+            self.airPodsDiscoveryPhase = .settled
         }
     }
 
@@ -321,6 +409,7 @@ final class BluetoothListeningModeController: ObservableObject {
             retireChangeToken(for: address)
             presentations[address] = nil
             resolvedEndpoints[address] = nil
+            settledVendorAddresses.remove(address)
         }
         huaweiAddresses = addresses
 
@@ -343,6 +432,7 @@ final class BluetoothListeningModeController: ObservableObject {
                     if self.huaweiReadTokens[address] == token {
                         self.huaweiRefreshTasks[address] = nil
                         self.huaweiReadTokens[address] = nil
+                        self.settledVendorAddresses.insert(address)
                     }
                 }
                 let delays = self.presentations[address] == nil
@@ -404,6 +494,7 @@ final class BluetoothListeningModeController: ObservableObject {
             retireChangeToken(for: address)
             presentations[address] = nil
             resolvedEndpoints[address] = nil
+            settledVendorAddresses.remove(address)
             // Drop the persistent RFCOMM session for a device that disconnected
             // or left the eligible set.
             redmiTransport.close(address: address)
@@ -431,6 +522,7 @@ final class BluetoothListeningModeController: ObservableObject {
                     if self.redmiReadTokens[address] == token {
                         self.redmiRefreshTasks[address] = nil
                         self.redmiReadTokens[address] = nil
+                        self.settledVendorAddresses.insert(address)
                     }
                 }
                 do {
@@ -478,6 +570,7 @@ final class BluetoothListeningModeController: ObservableObject {
             retireChangeToken(for: address)
             presentations[address] = nil
             resolvedEndpoints[address] = nil
+            settledVendorAddresses.remove(address)
             oppoTransport.close(address: address)
         }
         oppoAddresses = addresses
@@ -498,6 +591,7 @@ final class BluetoothListeningModeController: ObservableObject {
                     if self.oppoReadTokens[address] == token {
                         self.oppoRefreshTasks[address] = nil
                         self.oppoReadTokens[address] = nil
+                        self.settledVendorAddresses.insert(address)
                     }
                 }
                 do {
@@ -782,6 +876,20 @@ final class BluetoothListeningModeController: ObservableObject {
     }
 
 
+    /// Whether this endpoint belongs to a vendor headset (HUAWEI / Redmi / OPPO)
+    /// whose listening-mode control is still being read for the first time. The
+    /// volume row holds a one-line placeholder instead of growing a row when the
+    /// read settles. A read that has already settled without a control (or with
+    /// one we cannot drive) is not "still being read": the row must draw nothing
+    /// instead of holding three empty capsules forever.
+    func expectsVendorControl(forEndpoint endpoint: AudioDeviceID) -> Bool {
+        guard let address = address(forEndpoint: endpoint),
+              !settledVendorAddresses.contains(address) else { return false }
+        return huaweiAddresses.contains(address)
+            || redmiAddresses.contains(address)
+            || oppoAddresses.contains(address)
+    }
+
     /// Presentation for the Bluetooth row, used only when no CoreAudio output
     /// endpoint exists. If there is an endpoint, the volume row remains the sole
     /// visible owner of the listening-mode control.
@@ -883,6 +991,9 @@ final class BluetoothListeningModeController: ObservableObject {
         failureClearTasks.removeAll()
         presentations = [:]
         resolvedEndpoints = [:]
+        // Back to "not attempted" so the next panel open holds the final row
+        // layout again instead of flashing the unavailable fallback.
+        airPodsDiscoveryPhase = .idle
         // The panel is going away; the plan's "no residual timer or task once the
         // panel closes" applies to CoreAudio subscriptions too. `syncSubscriptions`
         // with an empty set removes every registered block.
@@ -899,6 +1010,7 @@ final class BluetoothListeningModeController: ObservableObject {
         redmiAddresses.removeAll()
         oppoTransport.closeAll()
         oppoAddresses.removeAll()
+        settledVendorAddresses.removeAll()
     }
 
     // MARK: - External `lstm` changes

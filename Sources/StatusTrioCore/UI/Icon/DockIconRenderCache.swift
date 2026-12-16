@@ -12,15 +12,20 @@ struct DockIconRenderKey: Hashable {
             outerRing: OuterRingState(
                 segments: ring.segments,
                 gap: ring.gap,
+                layout: ring.layout,
+                isPartial: ring.isPartial,
                 accessory: ring.accessory,
                 effect: nil,
                 strokeScale: ring.strokeScale,
-                gapProgressMode: ring.gapProgressMode
+                inactiveColor: ring.inactiveColor,
+                gapProgressMode: ring.gapProgressMode,
+                shape: ring.shape
             ),
             center: scene.center,
             footer: scene.footer,
             statusColors: scene.statusColors,
-            bluetoothIconColor: scene.bluetoothIconColor
+            bluetoothIconColor: scene.bluetoothIconColor,
+            bottomIndicatorSource: scene.bottomIndicatorSource
         )
     }
 

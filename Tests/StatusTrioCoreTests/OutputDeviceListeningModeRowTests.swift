@@ -110,19 +110,199 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
     private struct RenderedRow {
         let controls: [NSRect]
         let spinners: Int
+        let height: CGFloat
+        let reports: [PanelAudioDeviceID: OutputDeviceRowHeightReport]
     }
 
-    private func render(
-        device: AudioOutputDevice,
-        listeningMode: BluetoothListeningModePresentation?
-    ) async throws -> RenderedRow {
-        let suite = "StatusTrioCoreTests.OutputListeningModeRow.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removeTestSuite(named: suite) }
-        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
-        localization.setPreference(.language(.english))
+    /// The row reports its collapsed height through a preference; this reader
+    /// keeps the last value so a test can assert what the panel would receive.
+    private final class HeightReportBox {
+        var reports: [PanelAudioDeviceID: OutputDeviceRowHeightReport] = [:]
+    }
 
-        let rowState = PanelAudioDeviceRow(
+    private struct HeightReportReader<Content: View>: View {
+        let box: HeightReportBox
+        let content: Content
+
+        var body: some View {
+            content.onPreferenceChange(OutputDeviceRowHeightKey.self) { box.reports = $0 }
+        }
+    }
+
+    /// The report a row sends must describe the very height it was laid out
+    /// at, under the panel's content width, so the view model can validate it
+    /// against the layout signature it derives.
+    func testRowHeightReportCarriesMeasuredHeightAndLayoutSignature() async throws {
+        var rowState = airPodsRowState(listeningMode: nil)
+        rowState.supportsAirPodsSystemControls = true
+        rowState.airPodsSpatialSupported = true
+        let rendered = try await render(rowState)
+        let report = try XCTUnwrap(rendered.reports[rowState.key])
+        XCTAssertEqual(report.height, rendered.height, accuracy: 0.5)
+        XCTAssertEqual(report.signature.width, VolumeDeviceRowMetrics.contentWidth)
+        XCTAssertEqual(
+            report.signature.listening,
+            OutputDeviceRow.ListeningLayout.resolve(for: rowState)
+        )
+    }
+
+    /// A settled AirPods row with no control must not keep the disclosure
+    /// chevron that only makes sense beside a listening capsule row. The
+    /// hardware expectation alone is not a layout hold (#434).
+    func testSettledFallbackDrawsNoEmptyDisclosureButton() async throws {
+        var rowState = airPodsRowState(listeningMode: nil)
+        rowState.supportsAirPodsSystemControls = true
+        rowState.airPodsSpatialSupported = true
+        rowState.airPodsConversationSupported = true
+        rowState.expectsAirPodsListeningControl = true
+        rowState.listeningModeIsBeingDiscovered = false
+        let row = try await render(rowState)
+        XCTAssertEqual(row.controls.count, 1, "selection button only; no empty chevron")
+    }
+
+    /// While the fast discovery is genuinely in flight the placeholder and its
+    /// chevron are expected, so the layout stays stable until the control or
+    /// the settled fallback arrives (#354).
+    func testDiscoveringPlaceholderKeepsDisclosureButton() async throws {
+        var rowState = airPodsRowState(listeningMode: nil)
+        rowState.supportsAirPodsSystemControls = true
+        rowState.airPodsSpatialSupported = true
+        rowState.airPodsConversationSupported = true
+        rowState.expectsAirPodsListeningControl = true
+        rowState.listeningModeIsBeingDiscovered = true
+        let row = try await render(rowState)
+        XCTAssertEqual(row.controls.count, 2, "selection button plus the placeholder's chevron")
+    }
+
+    // MARK: - Settled fallback heights (#434)
+
+    /// The settled inline groups are not a single line: the estimate that feeds
+    /// the reopen snapshot must reflect the rendered height.
+    func testSettledInlineSpatialGroupIsTallerThanOneLine() async throws {
+        var rowState = airPodsRowState(listeningMode: nil)
+        rowState.supportsAirPodsSystemControls = true
+        rowState.airPodsSpatialSupported = true
+        rowState.expectsAirPodsListeningControl = true
+        let rendered = try await render(rowState)
+        XCTAssertGreaterThan(rendered.height, VolumeDeviceRowMetrics.singleLineHeight)
+        assertEstimateMatchesRender(rendered, rowState)
+    }
+
+    func testSettledInlineConversationGroupIsTallerThanOneLine() async throws {
+        var rowState = airPodsRowState(listeningMode: nil)
+        rowState.supportsAirPodsSystemControls = true
+        rowState.airPodsConversationSupported = true
+        rowState.expectsAirPodsListeningControl = true
+        let rendered = try await render(rowState)
+        XCTAssertGreaterThan(rendered.height, VolumeDeviceRowMetrics.singleLineHeight)
+        assertEstimateMatchesRender(rendered, rowState)
+    }
+
+    /// Two groups no longer fit on one line at the panel width, so the block
+    /// stacks and the estimate must grow with it.
+    func testSettledInlineBothGroupsStackTallerThanOneGroup() async throws {
+        var one = airPodsRowState(listeningMode: nil)
+        one.supportsAirPodsSystemControls = true
+        one.airPodsSpatialSupported = true
+        one.expectsAirPodsListeningControl = true
+        var both = one
+        both.airPodsConversationSupported = true
+
+        let oneRow = try await render(one)
+        let bothRow = try await render(both)
+        XCTAssertGreaterThan(bothRow.height, oneRow.height)
+        assertEstimateMatchesRender(bothRow, both)
+
+        // A narrower row keeps the stacked variant, never a shorter one.
+        let narrow = try await render(both, width: 260)
+        XCTAssertGreaterThanOrEqual(narrow.height, bothRow.height)
+    }
+
+    /// The unavailable caption wraps, so a long localized sentence must measure
+    /// taller than a short one.
+    func testUnavailableCaptionHeightFollowsWrapping() async throws {
+        var short = airPodsRowState(listeningMode: nil)
+        short.supportsAirPodsSystemControls = true
+        short.listeningModeUnavailableText = "Listening mode unavailable"
+        var long = short
+        long.listeningModeUnavailableText = String(
+            repeating: "Das Hörgerät unterstützt diesen Modus gerade nicht. ",
+            count: 4
+        )
+
+        let shortRow = try await render(short)
+        let longRow = try await render(long)
+        XCTAssertGreaterThan(shortRow.height, VolumeDeviceRowMetrics.singleLineHeight)
+        XCTAssertGreaterThan(longRow.height, shortRow.height)
+        assertEstimateMatchesRender(shortRow, short)
+        assertEstimateMatchesRender(longRow, long)
+    }
+
+    /// The #354 guarantee survives: during fast discovery the skeleton row and
+    /// the real capsule row are the same height.
+    func testFastDiscoverySkeletonMatchesRealCapsuleHeight() async throws {
+        var skeleton = airPodsRowState(listeningMode: nil)
+        skeleton.supportsAirPodsSystemControls = true
+        skeleton.airPodsSpatialSupported = true
+        skeleton.airPodsConversationSupported = true
+        skeleton.expectsAirPodsListeningControl = true
+        skeleton.listeningModeIsBeingDiscovered = true
+
+        var arrived = airPodsRowState(listeningMode: BluetoothListeningModePresentation(
+            availableModes: threeModes,
+            selectedMode: .noiseCancellation
+        ))
+        arrived.supportsAirPodsSystemControls = true
+        arrived.airPodsSpatialSupported = true
+        arrived.airPodsConversationSupported = true
+
+        let skeletonRow = try await render(skeleton)
+        let arrivedRow = try await render(arrived)
+        XCTAssertEqual(skeletonRow.height, arrivedRow.height, accuracy: 1,
+                       "The fast-discovery placeholder must keep the capsule row's height")
+    }
+
+    /// Once discovery settles, the row is allowed to be taller than the
+    /// skeleton: the placeholder is released and the real fallback is drawn.
+    func testSettledFallbackIsNotHeldToTheSkeletonHeight() async throws {
+        var skeleton = airPodsRowState(listeningMode: nil)
+        skeleton.supportsAirPodsSystemControls = true
+        skeleton.airPodsSpatialSupported = true
+        skeleton.airPodsConversationSupported = true
+        skeleton.expectsAirPodsListeningControl = true
+        skeleton.listeningModeIsBeingDiscovered = true
+
+        var settled = skeleton
+        settled.listeningModeIsBeingDiscovered = false
+
+        let skeletonRow = try await render(skeleton)
+        let settledRow = try await render(settled)
+        XCTAssertGreaterThan(settledRow.height, skeletonRow.height)
+        assertEstimateMatchesRender(settledRow, settled)
+    }
+
+    private func assertEstimateMatchesRender(
+        _ rendered: RenderedRow,
+        _ row: PanelAudioDeviceRow,
+        tolerance: CGFloat = 4,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertEqual(
+            rendered.height,
+            VolumeDeviceRowMetrics.estimatedHeight(for: row),
+            accuracy: tolerance,
+            "The snapshot estimate must stay within \(tolerance)pt of the real row",
+            file: file,
+            line: line
+        )
+    }
+
+    private func airPodsRowState(
+        listeningMode: BluetoothListeningModePresentation?
+    ) -> PanelAudioDeviceRow {
+        let device = currentAirPodsOutput()
+        return PanelAudioDeviceRow(
             key: PanelAudioDeviceID(id: device.id, uid: device.uid),
             name: device.name ?? "AirPods Pro",
             symbol: AudioPanelMapper.iconSource(for: device),
@@ -132,18 +312,49 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
             listeningModeAddress: listeningMode == nil ? nil : device.uid,
             listeningMode: listeningMode
         )
+    }
+
+    private func render(
+        device: AudioOutputDevice,
+        listeningMode: BluetoothListeningModePresentation?
+    ) async throws -> RenderedRow {
+        try await render(airPodsRowState(listeningMode: listeningMode))
+    }
+
+    private func render(
+        _ rowState: PanelAudioDeviceRow,
+        width: CGFloat = 330
+    ) async throws -> RenderedRow {
+        let heightReports = HeightReportBox()
+        let suite = "StatusTrioCoreTests.OutputListeningModeRow.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removeTestSuite(named: suite) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        localization.setPreference(.language(.english))
+
         let row = OutputDeviceRow(
             state: rowState,
             onSelect: {},
-            onSelectListeningMode: { _ in }
+            onSelectListeningMode: { _ in },
+            // Never let a row test open a real AirPods channel: the preview
+            // model settles reads from a fixture and touches no hardware.
+            controlsFactory: { state in
+                AirPodsSystemControlsModel(
+                    deviceID: state.key,
+                    deviceName: state.name,
+                    preview: AirPodsSystemSnapshot()
+                )
+            }
         )
-        .padding(14)
-        .frame(width: 330)
+        .padding(.horizontal, 14)
+        .frame(width: width)
         .background(Color(white: 0.96))
         .environmentObject(localization)
         .environment(\.colorScheme, .light)
 
-        let hosting = NSHostingView(rootView: row)
+        let hosting = NSHostingView(
+            rootView: HeightReportReader(box: heightReports, content: row)
+        )
         hosting.appearance = NSAppearance(named: .aqua)
         hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
         hosting.layoutSubtreeIfNeeded()
@@ -163,6 +374,11 @@ final class OutputDeviceListeningModeRowTests: XCTestCase {
             }
             pending.append(contentsOf: subview.subviews)
         }
-        return RenderedRow(controls: controls, spinners: spinners)
+        return RenderedRow(
+            controls: controls,
+            spinners: spinners,
+            height: hosting.fittingSize.height,
+            reports: heightReports.reports
+        )
     }
 }

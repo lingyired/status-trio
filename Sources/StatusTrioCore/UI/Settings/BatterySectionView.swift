@@ -1,18 +1,42 @@
+import AppKit
+import Combine
 import SwiftUI
 
 /// Settings for how the battery indicator is drawn in the status icon.
 struct BatterySectionView: View {
     @ObservedObject var store: SettingsStore
-    @ObservedObject var statusStore: SystemStatusStore
+    let statusStore: SystemStatusStore
     @Binding var previewIsDark: Bool
     var chargeToFullNow: ChargeToFullNowController? = nil
-    /// When non-`nil` the pane shows only that leaf subtopic beneath the Battery
-    /// category; `nil` keeps the original full-pane layout (used by tests and
-    /// by any caller that does not drive the two-level sidebar).
-    var subtopic: SettingsSubtopic? = nil
+    /// Legacy macOS 13-15 charge limit.
+    var legacyChargeLimit: LegacyChargeLimitController? = nil
     @EnvironmentObject private var localization: Localization
     @ObservedObject private var helper: PrivilegedHelperManager = .shared
+    @State private var showsCancelEnableConfirmation = false
+    /// Only the battery value is read directly; folding its subscription in
+    /// keeps volume and Wi-Fi publishes from re-rendering the whole pane.
+    @State private var batterySlice: BatteryStatus?
+    /// The icon this page's shared battery groups edit. The battery page always
+    /// edits the main icon, so the box is built from the observed store and
+    /// cannot be injected.
+    @StateObject private var iconEditor: IconEditorContextBox
 
+    init(
+        store: SettingsStore,
+        statusStore: SystemStatusStore,
+        previewIsDark: Binding<Bool>,
+        chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil
+    ) {
+        self.store = store
+        self.statusStore = statusStore
+        self._previewIsDark = previewIsDark
+        self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
+        _iconEditor = StateObject(
+            wrappedValue: IconEditorContextBox(SettingsIconEditorContext(store: store))
+        )
+    }
 
     var body: some View {
         // Battery is a single pane now: icon appearance lives under App Icon,
@@ -27,16 +51,29 @@ struct BatterySectionView: View {
         }) {
             fullBatteryContent
         }
+        .onAppear { helper.refreshForApprovalSettings() }
+        .onReceive(statusStore.$snapshot.map { $0.battery }.removeDuplicates()) {
+            batterySlice = $0
+        }
+    }
+
+    private var battery: BatteryStatus {
+        batterySlice ?? statusStore.snapshot.battery
     }
 
     @ViewBuilder
     private var fullBatteryContent: some View {
         // Any notice comes first, then the panel show/hide group.
-        if !statusStore.snapshot.battery.isPresent {
+        if !battery.isPresent {
             noBatteryNoticeGroup
         }
         panelVisibilityGroup
-        chargeManagementGroup
+        // The "Charging" group (native charge-to-full) belongs to macOS 26.4+.
+        // macOS 13–15 get their own limiter group; 16–26.3 show neither.
+        if ChargeLimitSystemVersionGate.showsNativeChargingGroup() {
+            chargeManagementGroup
+        }
+        chargeLimitGroup
         if helper.isAvailable {
             powerModesGroup
         } else {
@@ -45,11 +82,25 @@ struct BatterySectionView: View {
             }
         }
         powerFlowGroup
+        BatteryStatusColorsGroup(
+            context: iconEditor,
+            hasBattery: battery.isPresent && !store.isNoBatterySimulationActive
+        )
+        // #362: the top-marker choices mirror the App Icon page's group. Both
+        // edit the same layered fields through the main icon's store-backed
+        // context, so editing either updates both.
+        BatteryTopMarkersGroup(
+            context: iconEditor,
+            hasBattery: battery.isPresent && !store.isNoBatterySimulationActive
+        )
     }
 
     /// Quick show/hide of the battery module in the status panel.
     private var panelVisibilityGroup: some View {
-        SettingsGroup(localization.string(.settingsNetworkPanelGroup)) {
+        SettingsGroup(
+            localization.string(.settingsNetworkPanelGroup),
+            revealID: "battery.group.panel"
+        ) {
             SettingsToggleRow(
                 symbol: PopupSection.battery.systemImage,
                 tint: .green,
@@ -74,10 +125,51 @@ struct BatterySectionView: View {
         }
     }
 
-    /// "Charging" subtopic: the temporary full-charge action, its restore-limit
-    /// control, and the note when the system charge limit cannot be read.
+    /// Charge limit: PR #207's managed native cap on 26.4+, otherwise the
+    /// legacy macOS 13-15 cap. Both are separate from the charging actions
+    /// above, so the native "charge to full now" stays independent.
+    @ViewBuilder
+    private var chargeLimitGroup: some View {
+        if let legacyChargeLimit,
+                  LegacyChargeLimitPlatformEligibility.isEligibleCurrent(
+                      hasInternalBattery: statusStore.snapshot.battery.isPresent
+                  ) {
+            LegacyChargeLimitSettingsView(
+                controller: legacyChargeLimit,
+                requestHelperApproval: { helper.ensureSharedHelperRegistered() },
+                showsPanelButton: $store.showsLegacyChargeToFullButton,
+                sleepPolicy: $store.legacySleepPolicy,
+                openBatterySettings: {
+                    for url in StatusBarController.batterySettingsURLs
+                    where NSWorkspace.shared.open(url) {
+                        return
+                    }
+                }
+            )
+        }
+    }
+
+    /// Confirming an off->on transition keeps the system-limit write explicit.
+    private var chargeCancelToggle: Binding<Bool> {
+        Binding(
+            get: { store.enablesChargeToFullCancel },
+            set: { newValue in
+                if newValue, !store.enablesChargeToFullCancel {
+                    showsCancelEnableConfirmation = true
+                } else {
+                    store.enablesChargeToFullCancel = newValue
+                }
+            }
+        )
+    }
+
+    /// "Charging" group: the temporary full-charge action, its restore-limit
+    /// control, and the explanatory note.
     private var chargeManagementGroup: some View {
-        SettingsGroup(localization.string(.settingsBatteryGroupCharging)) {
+        SettingsGroup(
+            localization.string(.settingsBatteryGroupCharging),
+            revealID: "battery.group.charging"
+        ) {
             chargeManagementContent
         }
     }
@@ -88,14 +180,16 @@ struct BatterySectionView: View {
             symbol: "bolt.badge.clock.fill",
             tint: .green,
             title: localization.string(.settingsBatteryShowChargeToFullNow),
-            subtitle: localization.string(.settingsBatteryShowChargeToFullNowDescription),
+            subtitle: localization.string(.settingsBatteryShowChargeToFullNowDescription)
+                + "\n"
+                + localization.string(.settingsBatteryChargeToFullNowOptimizedNote),
             isOn: $store.showsChargeToFullNowButton
         )
 
         if let chargeToFullNow {
             ChargeToFullNowDiagnosticsView(
                 controller: chargeToFullNow,
-                battery: statusStore.snapshot.battery,
+                battery: battery,
                 batterySectionVisible: store.enabledPopupSections.contains(.battery)
                     && store.popupSectionOrder.contains(.battery),
                 enabled: store.showsChargeToFullNowButton
@@ -108,30 +202,51 @@ struct BatterySectionView: View {
                 .padding(.horizontal, SettingsMetrics.rowPaddingH)
                 .padding(.bottom, 8)
         }
-        SettingsHintRow(
-            text: localization.string(.settingsBatteryChargeToFullNowOptimizedNote)
+
+        SettingsDivider()
+
+        SettingsToggleRow(
+            symbol: "arrow.uturn.backward.circle.fill",
+            tint: .green,
+            title: localization.string(.settingsBatteryEnableChargeToFullCancel),
+            subtitle: localization.string(
+                .settingsBatteryEnableChargeToFullCancelDescription
+            ),
+            isOn: chargeCancelToggle
         )
-        // Restore-limit feature turned off for now: the "Restore Limit After
-        // Cancelling" row and its "cannot read the charge limit" note are
-        // commented out because the system does not report a usable limit.
-        // if chargeToFullNow?.isSettingAvailable == true {
-        //     chargeToFullNowContent
-        // }
-        // systemChargeLimitUnavailableNote
-    }
+        .alert(
+            localization.string(
+                .settingsBatteryEnableChargeToFullCancelConfirmTitle
+            ),
+            isPresented: $showsCancelEnableConfirmation
+        ) {
+            Button(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmAction
+                )
+            ) {
+                store.enablesChargeToFullCancel = true
+            }
+            Button(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmDecline
+                ),
+                role: .cancel
+            ) {}
+        } message: {
+            Text(
+                localization.string(
+                    .settingsBatteryEnableChargeToFullCancelConfirmMessage
+                )
+            )
+        }
 
-
-    // Commented out with the restore-limit feature (see chargeManagementContent).
-    #if false
-    @ViewBuilder
-    private var chargeToFullNowContent: some View {
-        if let chargeToFullNow, chargeToFullNow.isSettingAvailable {
+        if store.enablesChargeToFullCancel {
             SettingsDivider()
 
-            // macOS removes the persisted charge limit while the native
-            // override runs, so the cancel target is an explicit setting
-            // rather than a guess. The link fills it in from the system
-            // once; afterwards it stays a plain editable value.
+            // Cancelling writes this value back explicitly. macOS removes the
+            // persisted charge limit while its temporary override runs, so the
+            // user chooses the restore target instead of the app guessing it.
             SettingsRow(
                 "arrow.uturn.backward.circle",
                 tint: .green,
@@ -139,15 +254,6 @@ struct BatterySectionView: View {
                 subtitle: localization.string(
                     .settingsBatteryRestoreLimitDescription
                 ),
-                subtitleLink: Text(
-                    localization.string(
-                        .settingsBatteryFullThresholdUseChargeLimit
-                    )
-                )
-                .foregroundColor(Color.accentColor),
-                subtitleLinkAction: {
-                    store.applySystemChargeToFullRestoreLimit()
-                },
                 trailing: {
                     HStack(spacing: 8) {
                         Slider(
@@ -178,37 +284,25 @@ struct BatterySectionView: View {
                 }
             )
         }
-    }
 
-
-    @ViewBuilder
-    private var systemChargeLimitUnavailableNote: some View {
-        if !store.canReadSystemChargeLimit {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(.secondary)
-                Text(localization.string(
-                    .settingsBatteryFullThresholdSystemUnavailable
-                ))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, SettingsMetrics.rowPaddingH)
-            .padding(.bottom, 6)
-        }
     }
-    #endif
 
     /// The privileged power-mode control and the low-battery automation.
     private var powerModesGroup: some View {
-        SettingsGroup(localization.string(.settingsBatteryGroupPowerModes)) {
+        SettingsGroup(
+            localization.string(.settingsBatteryGroupPowerModes),
+            revealID: "battery.group.powerModes"
+        ) {
             lowPowerModeGroup
         }
     }
 
     /// Power flow and energy rankings.
     private var powerFlowGroup: some View {
-        SettingsGroup(localization.string(.settingsBatteryGroupPower)) {
+        SettingsGroup(
+            localization.string(.settingsBatteryGroupPower),
+            revealID: "battery.group.powerFlow"
+        ) {
             powerFlowContent
         }
     }
@@ -234,46 +328,8 @@ struct BatterySectionView: View {
                 title: localization.string(.batteryHighEnergyApps),
                 subtitle: localization.string(.batteryEnergyMonitoringDescription),
                 isOn: $store.showsHighEnergyApps)
-            if store.showsHighEnergyApps {
-                SettingsDivider()
-                SettingsRow(
-                    "timer",
-                    tint: .purple,
-                    title: localization.string(.settingsBatteryEnergyRefreshInterval),
-                    subtitle: localization.string(.settingsBatteryEnergyRefreshIntervalDescription)
-                ) {
-                    HStack(spacing: 8) {
-                        Slider(
-                            value: Binding(
-                                get: { store.highEnergyAppsRefreshIntervalSeconds },
-                                set: { store.highEnergyAppsRefreshIntervalSeconds = ($0 / 5).rounded() * 5 }
-                            ),
-                            in: SettingsStore.highEnergyAppsRefreshIntervalRange
-                        )
-                        .frame(width: 130)
-                        .controlSize(.small)
-                        .accessibilityLabel(
-                            localization.string(.settingsBatteryEnergyRefreshInterval)
-                        )
-                        .accessibilityValue(
-                            localization.format(
-                                .settingsRefreshIntervalValue,
-                                Int(store.highEnergyAppsRefreshIntervalSeconds)
-                            )
-                        )
-
-                        Text(
-                            localization.format(
-                                .settingsRefreshIntervalValue,
-                                Int(store.highEnergyAppsRefreshIntervalSeconds)
-                            )
-                        )
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 50, alignment: .trailing)
-                    }
-                }
-            }
+            SettingsDivider()
+            SettingsHintRow(text: localization.string(.collectionNoteAppEnergy))
             SettingsDivider()
             Text(localization.string(.settingsBatteryPowerFlowDescription))
                 .font(.caption)
@@ -354,11 +410,20 @@ struct BatterySectionView: View {
                 .padding(.bottom, 6)
             }
 
+            SettingsDivider()
+            SettingsToggleRow(
+                symbol: "switch.2",
+                tint: .teal,
+                title: localization.string(.settingsBatteryPowerModeButtons),
+                subtitle: localization.string(.settingsBatteryPowerModeButtonsDescription),
+                isOn: $store.showsBatteryPowerModeButtons
+            )
+
             // #246: the automation needs the helper-backed switch, so it stays
             // visible only while the helper can run, and disabled until the
             // user has turned the Low Power Mode control on.
             if helper.isAvailable, HighPowerModeController.supportsCurrentPlatform,
-               statusStore.snapshot.battery.isPresent {
+               battery.isPresent {
                 SettingsDivider()
                 SettingsToggleRow(
                     symbol: "battery.25",
@@ -395,6 +460,49 @@ struct BatterySectionView: View {
                             .accessibilityValue("\(Int(store.autoLowPowerThreshold))%")
 
                             Text("\(Int(store.autoLowPowerThreshold))%")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                }
+
+                // #423: the opposite direction of the automation above, with
+                // its own switch and threshold so either one can run alone.
+                SettingsDivider()
+                SettingsToggleRow(
+                    symbol: "battery.100",
+                    tint: .green,
+                    title: localization.string(.lowPowerModeAutoDisable),
+                    subtitle: localization.string(.lowPowerModeAutoDisableDescription),
+                    isOn: $store.autoDisablesLowPowerModeAtThreshold
+                )
+                .disabled(!helper.isEnabled)
+
+                if store.autoDisablesLowPowerModeAtThreshold {
+                    SettingsDivider()
+                    SettingsRow(
+                        "slider.horizontal.3",
+                        tint: .green,
+                        title: localization.string(.autoLowPowerDisableThreshold),
+                        subtitle: localization.string(.autoLowPowerDisableThresholdDescription)
+                    ) {
+                        HStack(spacing: 8) {
+                            Slider(
+                                value: Binding(
+                                    get: { store.lowPowerAutoDisableThreshold },
+                                    set: { store.lowPowerAutoDisableThreshold = $0.rounded() }
+                                ),
+                                in: SettingsStore.lowPowerAutoDisableThresholdRange
+                            )
+                            .frame(width: 130)
+                            .controlSize(.small)
+                            .accessibilityLabel(
+                                localization.string(.autoLowPowerDisableThreshold)
+                            )
+                            .accessibilityValue("\(Int(store.lowPowerAutoDisableThreshold))%")
+
+                            Text("\(Int(store.lowPowerAutoDisableThreshold))%")
                                 .font(.system(size: 12, design: .monospaced))
                                 .foregroundStyle(.secondary)
                                 .frame(width: 44, alignment: .trailing)

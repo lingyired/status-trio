@@ -7,6 +7,7 @@ final class AppEnvironment {
     let settings: SettingsStore
     let localization: Localization
     let iconPresentation: IconPresentationViewModel
+    let localIconPluginRuntime: LocalIconPluginRuntime
     let statusBarController: StatusBarController
     let settingsWindowController: SettingsWindowController
     let onboardingWindowController: OnboardingWindowController
@@ -20,6 +21,7 @@ final class AppEnvironment {
     let dockChargingAnimationPresenter: (any DockChargingAnimationPresenting)?
     let dockVisibilityMonitor: (any DockVisibilityMonitoring)?
     let telemetryReporter: any TelemetryReporting
+    let legacyChargeLimit: LegacyChargeLimitController?
     let bluetoothAudioIconOverrideSynchronizer = BluetoothAudioIconOverrideSynchronizer()
     private let bluetoothProfilerCache: BluetoothProfilerReportCache
     private let bluetoothNearbyBatteryOptOutSynchronizer = BluetoothNearbyBatteryOptOutSynchronizer()
@@ -30,6 +32,17 @@ final class AppEnvironment {
 
     private var chargingEffectCancellables = Set<AnyCancellable>()
     private var inputSourceLifecycleCancellables = Set<AnyCancellable>()
+    private var hardwareRingDemandWiring: IconHardwareDemandWiring?
+    private var airPodsDemandWiring: IconAirPodsDemandWiring?
+    private var hardwareSamplingSettingsCancellables = Set<AnyCancellable>()
+    private var menuBarInstancesRuntime: MenuBarInstancesRuntime?
+    private var localIconDemandWiring: IconLiveDemandWiring?
+    private var localIconPluginCancellables = Set<AnyCancellable>()
+    private let localIconRefreshCoalescer = IconLiveResolutionCoalescer(
+        minimumInterval: 0.25,
+        timing: .live()
+    )
+    private let hardwareBackgroundDemandController: HardwareBackgroundDemandController
     private var previewResourceLifecycleCancellables = Set<AnyCancellable>()
     private var hasSubscribedToChargingEffectInputs = false
     private var isPreviewResourceLifecycleStarted = false
@@ -59,7 +72,9 @@ final class AppEnvironment {
         memoryPressureMonitor: MemoryPressureMonitor? = nil,
         bluetoothProfilerCache: BluetoothProfilerReportCache = .shared,
         previewResourceLifecycle: PreviewResourceLifecycle? = nil,
-        backgroundUITesting: BackgroundUITestingConfiguration = .disabled
+        backgroundUITesting: BackgroundUITestingConfiguration = .disabled,
+        localIconPluginRuntime: LocalIconPluginRuntime = LocalIconPluginRuntime(directories: { [] }),
+        legacyChargeLimit: LegacyChargeLimitController? = nil
     ) {
         self.store = store
         self.settings = settings
@@ -78,21 +93,30 @@ final class AppEnvironment {
         self.dockChargingAnimationPresenter = dockChargingAnimationPresenter
         self.dockVisibilityMonitor = dockVisibilityMonitor
         self.telemetryReporter = telemetryReporter
+        self.legacyChargeLimit = legacyChargeLimit
         self.memoryPressureMonitor = memoryPressureMonitor ?? MemoryPressureMonitor()
         self.bluetoothProfilerCache = bluetoothProfilerCache
         self.previewResourceLifecycle = previewResourceLifecycle ?? PreviewResourceLifecycle()
         self.backgroundUITesting = backgroundUITesting
+        self.localIconPluginRuntime = localIconPluginRuntime
         self.menuBarChargingEffectEnabled = settings.showsMenuBarChargingEffect
         self.dockChargingEffectEnabled = settings.showsDockChargingEffect
+        self.hardwareBackgroundDemandController = HardwareBackgroundDemandController(store: store, settings: settings)
     }
 
     func start() {
+        installIconInstanceEnvironment()
         startPreviewResourceLifecycleIfNeeded()
         memoryPressureMonitor.onPressure = { [weak self] in
             self?.releaseRebuildableResources()
         }
         memoryPressureMonitor.start()
         iconPresentation.start()
+        startHardwareRingDemand()
+        startAirPodsDemand()
+        startHardwareSamplingSettings()
+        startLocalIconPluginRuntime()
+        hardwareBackgroundDemandController.start()
         startInputSourceMonitoringIfNeeded()
         // A panel test must not be blocked by first-run onboarding. The
         // Settings background route keeps its existing onboarding policy.
@@ -103,6 +127,14 @@ final class AppEnvironment {
         if backgroundUITesting.isEnabled, !presentedOnboarding {
             if backgroundUITesting.opensStatusPanel {
                 statusBarController.presentStatusPanelForBackgroundTesting()
+                if let raw = backgroundUITesting.opensHardwareDetailRaw,
+                   let detail = HardwareDetailKind(rawValue: raw) {
+                    // Present first, then route on the next main turn so the
+                    // panel's own prepare/reset cannot overwrite the page.
+                    DispatchQueue.main.async { [weak self] in
+                        self?.statusBarController.panelForTesting.showHardwareDetail(detail)
+                    }
+                }
             } else {
                 settingsWindowController.show()
             }
@@ -154,10 +186,50 @@ final class AppEnvironment {
             allowsManagement: !backgroundUITesting.isEnabled
         )
         store.start()
+        legacyChargeLimit?.onHelperDemandChanged = { required in
+            if required {
+                PrivilegedHelperManager.shared.ensureSharedHelperRegistered()
+            } else {
+                PrivilegedHelperManager.shared.releaseSharedHelperDemand()
+            }
+        }
+        // A legacy charge command can change the charging state without an IOPS
+        // notification; refresh the battery snapshot so the panel subtitle
+        // (charging vs "已连接电源") updates promptly.
+        legacyChargeLimit?.onCommandCompleted = { [weak self] in
+            self?.store.refreshBatteryBurst()
+        }
+        legacyChargeLimit?.start(
+            batteries: store.$snapshot.dropFirst().map { $0.battery }
+                .removeDuplicates().eraseToAnyPublisher()
+        )
+        let menuBarRuntime = MenuBarInstancesRuntime(
+            store: store,
+            settings: settings,
+            statusBarController: statusBarController,
+            localization: localization,
+            openSettings: { [weak self] in
+                self?.settingsWindowController.show()
+            },
+            openMenuBarInstanceSettings: { [weak self] id in
+                self?.settingsWindowController.show(section: .menuBarInstances, menuBarInstanceID: id)
+            },
+            inputSourceChanges: inputSourceController.$state
+                .removeDuplicates()
+                .eraseToAnyPublisher()
+        )
+        menuBarRuntime.start()
+        menuBarInstancesRuntime = menuBarRuntime
         telemetryReporter.start()
     }
 
     func stop() {
+        legacyChargeLimit?.stop()
+        menuBarInstancesRuntime?.stop()
+        // Reset the installed environment only after the runtime has stopped,
+        // so a scene rebuilt during stop still resolves the real live inputs
+        // instead of the inert `.builtin` placeholder.
+        IconInstanceSceneBuilder.installedEnvironment = .builtin
         settings.flushPendingPersists()
         memoryPressureMonitor.stop()
         memoryPressureMonitor.onPressure = nil
@@ -185,12 +257,198 @@ final class AppEnvironment {
         MenuBarTrayController.shared.stop()
         appIconController.stop()
         mainMenuController.stop()
+        airPodsDemandWiring?.stop()
+        airPodsDemandWiring = nil
         store.stop()
+        hardwareBackgroundDemandController.stop()
+        hardwareRingDemandWiring?.stop()
+        hardwareRingDemandWiring = nil
+        hardwareSamplingSettingsCancellables.removeAll()
+        localIconDemandWiring?.stop()
+        localIconDemandWiring = nil
+        localIconPluginRuntime.stop()
+        localIconPluginCancellables.removeAll()
+        localIconRefreshCoalescer.cancel()
+        store.hardwareMetrics.end(.menuBarArc)
+        store.hardwareMetrics.end(.dock)
         // Both profiler consumers belong to the stopped store. A pressure
         // warning alone must not invalidate a report another reader is using.
         bluetoothProfilerCache.resetIfUnused()
         iconPresentation.stop()
         releaseRebuildableResources()
+    }
+
+    /// Gives the menu-bar ring instances the same live status and plugin
+    /// registry the main icon resolves from. The scene builder takes only the
+    /// instance fields and the settings store, so the live half is installed
+    /// once here; weak captures keep the app's stores out of the global until
+    /// `AppEnvironment` itself goes away.
+    private func installIconInstanceEnvironment() {
+        let store = self.store
+        let inputSourceController = self.inputSourceController
+        let pluginRuntime = self.localIconPluginRuntime
+        IconInstanceSceneBuilder.installedEnvironment = .installed(
+            liveInputs: { [weak store, weak inputSourceController] in
+                guard let store else { return .empty }
+                return IconInstanceLiveInputs(
+                    systemStore: store,
+                    inputSourceState: inputSourceController?.state,
+                    systemPower: store.powerSampling.systemPower,
+                    isHighPowerMode: store.highPowerMode.isHighPowerMode
+                )
+            },
+            registry: { [weak pluginRuntime] in
+                pluginRuntime?.registry ?? BuiltinIconPlugins.makeRegistry()
+            }
+        )
+    }
+
+    /// Starts the local package runtime and keeps it in step with the resolved
+    /// icon demand and the enabled directory list. A package update only
+    /// re-resolves the scene; it never rewrites the saved slot bindings.
+    private func startLocalIconPluginRuntime() {
+        guard settings.isLocalIconPluginEntryAvailable else { return }
+        localIconPluginCancellables.removeAll()
+        localIconDemandWiring?.stop()
+        localIconDemandWiring = nil
+        localIconPluginRuntime.start()
+        localIconPluginRuntime.changes
+            .sink { [weak self] in
+                guard let self else { return }
+                // External readings can arrive in bursts; keep the first value
+                // immediate and coalesce the rest to at most four parses/second.
+                self.localIconRefreshCoalescer.request { [weak self] in
+                    self?.iconPresentation.refresh()
+                }
+            }
+            .store(in: &localIconPluginCancellables)
+        let demandWiring = IconLiveDemandWiring(
+            demand: iconPresentation.demand,
+            placement: settings.appIconPlacement,
+            apply: { [weak self] bindings in
+                self?.localIconPluginRuntime.updateDemand(bindings)
+            }
+        )
+        localIconDemandWiring = demandWiring
+        demandWiring.start(
+            demands: iconPresentation.$demand.eraseToAnyPublisher(),
+            placements: settings.$appIconPlacement.eraseToAnyPublisher()
+        )
+        settings.$localIconPluginDirectories
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                guard let self else { return }
+                Task { await self.localIconPluginRuntime.reloadCatalog() }
+            }
+            .store(in: &localIconPluginCancellables)
+    }
+
+    /// Demand the hardware metrics only while the System Monitoring ring is the
+    /// selected outer-ring source. This keeps the low-power contract: battery /
+    /// AirPods users never start the metric sampling loop.
+    private func startHardwareRingDemand() {
+        let wiring = IconHardwareDemandWiring(
+            demand: iconPresentation.demand,
+            placement: settings.appIconPlacement,
+            apply: { [weak self] demands in
+                guard let self else { return }
+                if let menuBar = demands.menuBar {
+                    self.store.hardwareMetrics.begin(.menuBarArc, metrics: menuBar)
+                } else {
+                    self.store.hardwareMetrics.end(.menuBarArc)
+                }
+                if let dock = demands.dock {
+                    self.store.hardwareMetrics.begin(.dock, metrics: dock)
+                } else {
+                    self.store.hardwareMetrics.end(.dock)
+                }
+            }
+        )
+        hardwareRingDemandWiring = wiring
+        wiring.start(
+            demands: iconPresentation.$demand.eraseToAnyPublisher(),
+            placements: settings.$appIconPlacement.eraseToAnyPublisher()
+        )
+    }
+
+    /// Keeps the AirPods battery ring fed while it is the outer-ring source.
+    /// The claim is driven by the live icon configuration, and every battery
+    /// update triggers a repaint so the menu bar and Dock show the new level.
+    private func startAirPodsDemand() {
+        let wiring = IconAirPodsDemandWiring(
+            settings: settings,
+            bluetooth: store.bluetoothDevices,
+            onBluetoothDemandChange: { [weak self] active in
+                self?.store.setIconBluetoothDemand(active)
+            },
+            onRefresh: { [weak self] in
+                self?.iconPresentation.refresh()
+            }
+        )
+        airPodsDemandWiring = wiring
+        wiring.start()
+    }
+
+    /// Applies the temperature-monitoring switch to the shared sampler. Keeping
+    /// it here covers the background and menu-bar demands even while the panel is
+    /// closed; the panel view model only mirrors the setting for rendering.
+    private func startHardwareSamplingSettings() {
+        store.hardwareMetrics.cadenceProvider = { [weak self] collector, context in
+            guard let settings = self?.settings else { return 0 }
+            return TimeInterval(settings.hardwareCadenceSeconds(for: collector, context: context))
+        }
+        store.hardwareMetrics.observable.setDisplayInterval(
+            TimeInterval(settings.hardwareUIRefreshIntervalSeconds))
+        settings.$hardwareUIRefreshIntervalSeconds
+            .removeDuplicates()
+            .sink { [weak self] seconds in
+                self?.store.hardwareMetrics.observable.setDisplayInterval(TimeInterval(seconds))
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
+        // Batch preset writes fire many published properties; coalesce them into
+        // one reschedule so applying a preset cannot trigger a burst of reads.
+        settings.samplingCadencePublisher
+            .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
+            .sink { [weak self] in
+                self?.store.hardwareMetrics.cadenceDidChange()
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
+        applyHardwareSamplingSettings(
+            temperatureEnabled: settings.hardwareTemperatureMonitoringEnabled,
+            cpuRingCenterContent: settings.cpuRingCenterContent)
+        store.hardwareMetrics.includesPurgeableInMemoryUsed = settings.includesPurgeableInMemoryUsed
+        settings.$includesPurgeableInMemoryUsed
+            .removeDuplicates()
+            .sink { [weak self] include in
+                self?.store.hardwareMetrics.includesPurgeableInMemoryUsed = include
+            }
+            .store(in: &hardwareSamplingSettingsCancellables)
+        // Published emits in willSet, so the sink must use the delivered values;
+        // reading the stored properties here would apply the previous toggle
+        // (off-to-on would leave sampling disabled).
+        Publishers.CombineLatest(
+            settings.$hardwareTemperatureMonitoringEnabled,
+            settings.$cpuRingCenterContent
+        )
+        .removeDuplicates { lhs, rhs in
+            lhs.0 == rhs.0 && lhs.1 == rhs.1
+        }
+        .sink { [weak self] enabled, content in
+            self?.applyHardwareSamplingSettings(
+                temperatureEnabled: enabled,
+                cpuRingCenterContent: content)
+        }
+        .store(in: &hardwareSamplingSettingsCancellables)
+    }
+
+    private func applyHardwareSamplingSettings(
+        temperatureEnabled: Bool,
+        cpuRingCenterContent: HardwareRingCenterContent
+    ) {
+        store.hardwareMetrics.temperatureMonitoringEnabled = temperatureEnabled
+        store.hardwareMetrics.wantsRingCPUFrequency =
+            !temperatureEnabled || cpuRingCenterContent == .frequency
     }
 
     private func startPreviewResourceLifecycleIfNeeded() {
@@ -242,20 +500,59 @@ final class AppEnvironment {
     /// default — means no TIS reads and no distributed observers at all.
     private func startInputSourceMonitoringIfNeeded() {
         guard inputSourceLifecycleCancellables.isEmpty else { return }
-        Publishers.CombineLatest(
+        Publishers.CombineLatest4(
             settings.$connectionCenterSource.removeDuplicates(),
-            settings.$enabledPopupSections.removeDuplicates()
+            settings.$enabledPopupSections.removeDuplicates(),
+            settings.$menuBarInstances.removeDuplicates(),
+            settings.$inputSourceCaseDisplay.removeDuplicates()
         )
-        .sink { [weak self] centerSource, enabledSections in
+        .sink { [weak self] centerSource, enabledSections, instances, caseDisplay in
             guard let self else { return }
-            let isNeeded = centerSource == .inputSource || enabledSections.contains(.inputSource)
+            // A ring instance that draws the input source is a demand owner
+            // too: without it the controller never started and the instance
+            // silently fell back to the network glyph.
+            let isNeeded = centerSource == .inputSource
+                || enabledSections.contains(.inputSource)
+                || Self.ringInstancesNeedInputSource(instances)
             if isNeeded {
-                inputSourceController.start()
+                let observesModifiers = Self.inputSourceNeedsModifierObservation(
+                    centerSource: centerSource,
+                    enabledSections: enabledSections,
+                    instances: instances,
+                    caseDisplay: caseDisplay
+                )
+                inputSourceController.start(observingModifiers: observesModifiers)
             } else {
                 inputSourceController.stop()
             }
         }
         .store(in: &inputSourceLifecycleCancellables)
+    }
+
+    /// Whether any enabled ring instance draws the current input source.
+    nonisolated static func ringInstancesNeedInputSource(_ configuration: MenuBarInstancesConfiguration) -> Bool {
+        configuration.instances.contains { instance in
+            guard instance.isEnabled, let fields = instance.content.ring else { return false }
+            return fields.connectionCenterSource == .inputSource
+        }
+    }
+
+    /// The Caps Lock / Shift observer runs only when at least one surface that
+    /// draws the input source uses the `.follow` case display. Fixed-letter and
+    /// off modes, and the panel's input-source list, never need it.
+    nonisolated static func inputSourceNeedsModifierObservation(
+        centerSource: ConnectionCenterSource,
+        enabledSections: Set<PopupSection>,
+        instances: MenuBarInstancesConfiguration,
+        caseDisplay: InputSourceCaseDisplay
+    ) -> Bool {
+        if centerSource == .inputSource, caseDisplay.observesModifiers { return true }
+        return instances.instances.contains { instance in
+            guard instance.isEnabled, let fields = instance.content.ring,
+                  fields.connectionCenterSource == .inputSource else { return false }
+            let resolved = fields.inputSourceCaseDisplay ?? caseDisplay
+            return resolved.observesModifiers
+        }
     }
 
     private func subscribeToChargingEffectInputs() {
@@ -408,10 +705,12 @@ final class AppEnvironment {
             refreshInterval: refreshInterval,
             bluetoothDevices: BluetoothDeviceController(
                 // The accessory power sources are the second battery source, read
-                // only for the devices the paired-device report carries no level
-                // for; accessory notifications are what make a level refresh
-                // between the safety-net polls.
-                accessoryBatteryReader: PmsetAccessoryBatteryWorker(),
+                // only for a level the paired-device report cannot supply and for
+                // the charging state the summary rows draw. IOKit is the cheap
+                // path; `pmset` stays as the fallback when the private symbol or
+                // its coverage is not there. Accessory notifications are what
+                // make a refresh happen between the safety-net polls.
+                accessoryBatteryReader: SystemAccessoryBatteryWorker(),
                 connectionEvents: IOBluetoothConnectionEventMonitor(),
                 accessoryBatteryEvents: AccessoryPowerNotifyEventMonitor(),
                 // Constructing the adapter is inert; its CBCentralManager is
@@ -425,14 +724,27 @@ final class AppEnvironment {
     static func live(
         backgroundUITesting: BackgroundUITestingConfiguration = .disabled
     ) -> AppEnvironment {
-        let settings = SettingsStore()
+        let settings = SettingsStore(
+            backgroundUITestingForcesHardwareMonitor:
+                backgroundUITesting.isEnabled && backgroundUITesting.opensHardwareDetailRaw != nil
+        )
         // A measurement launch can force the synthetic charging input so the
         // animation can be compared on and off on a machine that is not charging.
         if ChargingEffectTestMode.shouldForceChargingInput() {
             settings.setChargingEffectTestInputEnabled(true)
         }
+        // Apply a per-worktree development test profile after settings migration
+        // and before controllers/monitoring start, so a dev build boots already in
+        // the state the task needs. Release/App Store builds never load one.
+        if DevelopmentProfileLoader.isDevelopmentBuild() {
+            let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            let profileService = SettingsServiceFactory.make(for: settings, appVersion: appVersion)
+            let run = DevelopmentProfileBootstrap.runAtLaunch(service: profileService)
+            NSLog("StatusTrio development profile: %@", run.log.joined(separator: " | "))
+        }
+        let batteryMonitor = BatteryMonitor()
         let store = makeStore(
-            batteryMonitor: BatteryMonitor(),
+            batteryMonitor: batteryMonitor,
             wifiMonitor: WiFiMonitor(),
             connectionMonitor: NetworkConnectionMonitor(),
             vpnMonitor: VPNMonitor(),
@@ -454,6 +766,12 @@ final class AppEnvironment {
         // stay untouched; turning the toggle off restores the live battery.
         let noBatteryPreview = settings.isNoBatterySimulationActive
         let isDevelopmentBuild = settings.isDevelopmentBuild
+        let hardwareRingTracker = HardwareRingStatusTracker()
+        let localIconPluginRuntime = LocalIconPluginRuntime(
+            directories: { [weak settings] in
+                settings?.resolvedLocalIconPluginDirectories() ?? []
+            }
+        )
         let iconPresentation = IconPresentationViewModel(
             snapshot: noBatteryPreview
                 ? store.snapshot.replacingBattery(
@@ -464,7 +782,8 @@ final class AppEnvironment {
                     battery: appearance.batteryOptions,
                     connection: appearance.connectionOptions,
                     volume: appearance.volumeOptions,
-                    bluetooth: appearance.bluetoothAudioOptions
+                    bluetooth: appearance.bluetoothAudioOptions,
+                    iconShape: appearance.iconShape
                 ),
                 menuBarSize: appearance.iconSize,
                 testsChargingEffect: settings.testsChargingEffect
@@ -480,8 +799,13 @@ final class AppEnvironment {
                 .eraseToAnyPublisher(),
             preferences: settings.iconPresentationPublisher,
             inputSources: inputSourceController.$state
-                .combineLatest(settings.$inputSourceMarkerStyle)
-                .map { state, markerStyle in state.iconDescriptor(markerStyle: markerStyle) }
+                .combineLatest(
+                    settings.$inputSourceMarkerStyle,
+                    settings.$inputSourceCaseDisplay
+                )
+                .map { state, markerStyle, caseDisplay in
+                    state.iconDescriptor(markerStyle: markerStyle, caseDisplay: caseDisplay)
+                }
                 .removeDuplicates()
                 .eraseToAnyPublisher(),
             systemPowers: store.powerSampling.$systemPower
@@ -490,12 +814,44 @@ final class AppEnvironment {
             highPowerModes: store.highPowerMode.$isHighPowerMode
                 .removeDuplicates()
                 .eraseToAnyPublisher(),
-            resolveInputs: { snapshot in
-                IconPresentationResourceResolver.inputs(snapshot: snapshot)
+            // The display throttle already holds hardware redraws to the UI
+            // refresh interval for every icon surface (menu-bar icon and Dock);
+            // the status-bar controller adds the same floor for non-hardware
+            // data.
+            hardwareMetrics: store.hardwareMetrics.observable.displayPublisher,
+            resolveInputs: { [store, settings, hardwareRingTracker] snapshot in
+                // The App Icon page's main thumbnail resolves through this same
+                // function, so the preview cannot drift from the live icon.
+                IconPresentationResourceResolver.menuBarLiveInputs(
+                    snapshot: snapshot,
+                    settings: settings,
+                    liveInputs: IconInstanceLiveInputs(systemStore: store),
+                    hardwareRingTracker: hardwareRingTracker
+                )
+            },
+            mapScene: { inputs, _, iconConfiguration, slotBindings in
+                let resolution = IconCompositionResolver.resolve(
+                    inputs: IconResolutionInputs(system: inputs, sources: inputs.sources),
+                    configuration: iconConfiguration,
+                    bindings: slotBindings,
+                    registry: localIconPluginRuntime.registry
+                )
+                return IconSceneMapping(scene: resolution.scene, demand: resolution.demand)
             }
         )
         let chargingEffectClock = ChargingEffectClock()
         let chargingEffectMotionMonitor = ChargingEffectMotionMonitor()
+        // Legacy backend is independent of the native 26.4+ controller: it
+        // only becomes visible on macOS 13–15 with an internal battery.
+        let legacyChargeLimit = LegacyChargeLimitController()
+        legacyChargeLimit.sleepPolicyProvider = { [settings] in settings.legacySleepPolicy }
+        // Let the battery panel's "time to full" copy target the live legacy
+        // limit (e.g. "58 min to 80%") instead of 100% while it is held.
+        batteryMonitor.setLegacyChargeLimitPercentProvider { [weak legacyChargeLimit] in
+            guard let legacyChargeLimit else { return nil }
+            if case let .holding(limit) = legacyChargeLimit.status { return limit }
+            return nil
+        }
         let chargeToFullNow = ChargeToFullNowController(
             backend: PowerUIChargeController(),
             sessionStore: UserDefaultsChargeToFullNowSessionStore(
@@ -503,7 +859,8 @@ final class AppEnvironment {
             ),
             restoreLimit: {
                 Int(settings.chargeToFullRestoreLimit.rounded())
-            }
+            },
+            cancelEnabled: { settings.enablesChargeToFullCancel }
         )
         let dockChargingAnimationPresenter: any DockChargingAnimationPresenting =
             DockChargingAnimationRendererMode.usesApplicationIconFrames()
@@ -515,6 +872,7 @@ final class AppEnvironment {
             settings: settings,
             localization: localization,
             activationPolicy: activationPolicy,
+            statusStore: store,
             backgroundUITesting: backgroundUITesting
         )
         var settingsWindowController: SettingsWindowController?
@@ -532,7 +890,8 @@ final class AppEnvironment {
             chargingEffectClock: chargingEffectClock,
             backgroundUITesting: backgroundUITesting,
             inputSourceController: inputSourceController,
-            chargeToFullNow: chargeToFullNow
+            chargeToFullNow: chargeToFullNow,
+            legacyChargeLimit: legacyChargeLimit
         )
         let globalShortcutController = GlobalShortcutController(
             settings: settings,
@@ -553,6 +912,7 @@ final class AppEnvironment {
             inputSourceController: inputSourceController,
             globalShortcutController: globalShortcutController,
             chargeToFullNow: chargeToFullNow,
+            legacyChargeLimit: legacyChargeLimit,
             backgroundUITesting: backgroundUITesting
         )
         settingsWindowController = resolvedSettingsWindowController
@@ -627,7 +987,9 @@ final class AppEnvironment {
             dockChargingAnimationPresenter: dockChargingAnimationPresenter,
             dockVisibilityMonitor: dockVisibilityMonitor,
             telemetryReporter: telemetryReporter,
-            backgroundUITesting: backgroundUITesting
+            backgroundUITesting: backgroundUITesting,
+            localIconPluginRuntime: localIconPluginRuntime,
+            legacyChargeLimit: legacyChargeLimit
         )
     }
 

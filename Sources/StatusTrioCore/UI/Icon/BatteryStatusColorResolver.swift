@@ -52,6 +52,13 @@ enum BatteryStatusColorResolver {
                 referenceContrast: minimumContrast(of: systemBaseline),
                 wasAdjusted: false
             )
+        case .primary:
+            let ink = CGColor(gray: darkAppearance ? 1 : 0, alpha: 1)
+            return BatteryStatusColorResolution(
+                color: ink,
+                referenceContrast: minimumContrast(of: ink),
+                wasAdjusted: false
+            )
         case .preset(let preset):
             let color = presetColor(preset, darkAppearance: darkAppearance)
             return BatteryStatusColorResolution(
@@ -124,6 +131,8 @@ enum BatteryStatusColorResolver {
             return darkAppearance
                 ? BatteryStatusColorComponents(hue: 0.58, saturation: 0.22, brightness: 0.78)
                 : BatteryStatusColorComponents(hue: 0.58, saturation: 0.18, brightness: 0.45)
+        case .white:
+            return BatteryStatusColorComponents(hue: 0, saturation: 0, brightness: 1)
         }
     }
 

@@ -25,6 +25,23 @@ struct PanelAudioDeviceRow: Equatable, Identifiable, Sendable {
     /// the group can report "not available" once the read settles.
     var airPodsSpatialSupported: Bool = false
     var airPodsConversationSupported: Bool = false
+    /// True while AirPods listening-mode discovery is still running for this row
+    /// and no control has arrived yet. The row renders its final layout (a
+    /// listening-row placeholder plus chevron) instead of the "listening mode
+    /// unavailable" fallback, so the panel height does not jump when the control
+    /// arrives (#354).
+    var listeningModeIsBeingDiscovered: Bool = false
+    /// True when this row's hardware is expected to publish a listening-mode
+    /// control even if it has not arrived yet. This is a capability expectation,
+    /// not a layout hold: it feeds the "listening mode unavailable" explanation
+    /// after discovery settles, while the skeleton is owned solely by
+    /// `listeningModeIsBeingDiscovered` (#434).
+    var expectsAirPodsListeningControl: Bool = false
+    /// True for a non-AirPods vendor headset (HUAWEI / Redmi / OPPO) whose
+    /// listening-mode read is still in flight. Those rows have no Spatial /
+    /// Conversation groups, so they hold a plain one-line capsule placeholder
+    /// instead of growing a row when the read settles.
+    var expectsBluetoothListeningControl: Bool = false
 
     var id: PanelAudioDeviceID { key }
 }
@@ -50,6 +67,9 @@ struct VolumePanelState: Equatable, Sendable {
     let outputIdentity: PanelAudioDeviceID?
     let interactionIdentity: VolumeControlInteractionIdentity
     let muted: Bool
+    /// True when the muted state is the app's own automatic mute (volume driven
+    /// to exact zero), not a user's manual mute.
+    var isAutoMuted: Bool = false
     let muteState: VolumeMuteState
     let canAdjust: Bool
     let canMute: Bool
@@ -70,6 +90,12 @@ struct VolumePanelState: Equatable, Sendable {
     let collapseLabel: String
     let listeningModeTaskID: String
     let previewLanguageCode: String
+
+    /// A readable level or a named current output keeps the slider usable even
+    /// while the device list is still loading (or is hidden by preference).
+    var hasUsableOutput: Bool {
+        scalar != nil || outputIdentity != nil
+    }
 
     var hasHiddenRows: Bool {
         OutputDeviceListPresentation.canToggleExpansion(for: rows, limit: visibleLimit)

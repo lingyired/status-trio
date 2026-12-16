@@ -14,10 +14,29 @@ final class PopoverScrollTargetsTests: XCTestCase {
         let targets = PopoverScrollTargets()
         let settings = SettingsStore(defaults: defaults)
         let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        // A real output is live while its device list is still loading: the
+        // panel must keep the volume slider (and its scroll marker) usable.
+        let currentOutput = AudioOutputDevice(
+            id: 1,
+            name: "Studio Display",
+            isCurrent: true,
+            volume: 0.42
+        )
         let store = SystemStatusStore(
             batteryMonitor: MarkerBatteryMonitor(),
             wifiMonitor: MarkerWiFiMonitor(),
-            volumeMonitor: MarkerVolumeMonitor()
+            volumeMonitor: MarkerVolumeMonitor(),
+            initialSnapshot: StatusSnapshot(
+                battery: .placeholder,
+                wifi: .placeholder,
+                volume: VolumeStatus(
+                    scalar: 0.42,
+                    isMuted: false,
+                    deviceName: currentOutput.name,
+                    currentDevice: currentOutput,
+                    outputDevices: []
+                )
+            )
         )
         let panel = StatusPanelViewModel(
             store: store,
@@ -176,6 +195,34 @@ final class PopoverScrollTargetsTests: XCTestCase {
         XCTAssertEqual(
             targets.target(at: NSPoint(x: 100, y: 70), in: window),
             .volume
+        )
+    }
+
+    func testHiddenSliderDoesNotOwnTheWheel() {
+        let window = makeWindow()
+        let targets = PopoverScrollTargets()
+        let control = makeControlView(in: window)
+        targets.register(control, as: .volume)
+        control.isHidden = true
+
+        XCTAssertNil(
+            targets.target(at: NSPoint(x: 100, y: 70), in: window),
+            "a slider the page hid must not keep the wheel"
+        )
+    }
+
+    func testSliderScrolledOutOfTheWindowDoesNotOwnTheWheel() {
+        let window = makeWindow()
+        let targets = PopoverScrollTargets()
+        let control = makeControlView(in: window)
+        targets.register(control, as: .volume)
+        // The panel scrolls its page; a registered marker can end up above the
+        // visible window while its frame still holds the old coordinates.
+        control.frame.origin.y = -200
+
+        XCTAssertNil(
+            targets.target(at: NSPoint(x: 100, y: 70), in: window),
+            "a slider scrolled out of view must not keep the wheel"
         )
     }
 

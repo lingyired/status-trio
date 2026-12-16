@@ -5,6 +5,9 @@ struct IconGuideOnboardingView: View {
     static let footerHeight: CGFloat = 32
 
     @ObservedObject var settings: SettingsStore
+    /// Optional so previews and tests can render the guide without the full app
+    /// graph; the setup page uses it only for the Bluetooth authorization ask.
+    var statusStore: SystemStatusStore? = nil
     @EnvironmentObject private var localization: Localization
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: IconGuidePage = .anatomy
@@ -18,12 +21,14 @@ struct IconGuideOnboardingView: View {
 
     init(
         settings: SettingsStore,
+        statusStore: SystemStatusStore? = nil,
         initialPage: IconGuidePage = .anatomy,
         onCustomize: @escaping () -> Void,
         onDone: @escaping () -> Void,
         onContentHeightChange: @escaping (CGFloat) -> Void = { _ in }
     ) {
         self.settings = settings
+        self.statusStore = statusStore
         _page = State(initialValue: initialPage)
         self.onCustomize = onCustomize
         self.onDone = onDone
@@ -57,6 +62,11 @@ struct IconGuideOnboardingView: View {
                         )
                     case .states:
                         IconGuideStateGalleryView(settings: settings)
+                    case .setup:
+                        IconGuideSetupView(
+                            settings: settings,
+                            statusStore: statusStore
+                        )
                     }
                 }
             }
@@ -96,18 +106,21 @@ struct IconGuideOnboardingView: View {
     }
 
     private var pageIndex: Int {
-        page == .anatomy ? 0 : 1
+        IconGuidePage.allCases.firstIndex(of: page) ?? 0
     }
+
+    private var pageCount: Int { IconGuidePage.allCases.count }
 
     private var pageIndicator: some View {
         HStack(spacing: 8) {
-            Text("\(pageIndex + 1) / 2")
+            Text("\(pageIndex + 1) / \(pageCount)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 4) {
-                pageBar(for: .anatomy)
-                pageBar(for: .states)
+                ForEach(IconGuidePage.allCases, id: \.self) { item in
+                    pageBar(for: item)
+                }
             }
         }
         .accessibilityHidden(true)
@@ -123,23 +136,27 @@ struct IconGuideOnboardingView: View {
             .frame(width: page == item ? 18 : 8, height: 4)
     }
 
+    private var canGoBack: Bool { page != .anatomy }
+
     private var footer: some View {
         HStack(spacing: 10) {
             Button(localization.string(.commonBack)) {
-                show(.anatomy)
+                show(page.previous)
             }
-            .opacity(page == .states ? 1 : 0)
-            .disabled(page != .states)
-            .accessibilityHidden(page != .states)
+            .opacity(canGoBack ? 1 : 0)
+            .disabled(!canGoBack)
+            .accessibilityHidden(!canGoBack)
 
             Spacer(minLength: 8)
 
+            // The last page is the setup page, so "Customize…" belongs there:
+            // it opens Settings for everything this page does not cover.
             Button(localization.string(.guideCustomize)) {
                 completeOnboarding(onCustomize)
             }
-                .opacity(page == .states ? 1 : 0)
-                .disabled(page != .states)
-                .accessibilityHidden(page != .states)
+                .opacity(page.isLast ? 1 : 0)
+                .disabled(!page.isLast)
+                .accessibilityHidden(!page.isLast)
 
             primaryButton
         }
@@ -148,22 +165,22 @@ struct IconGuideOnboardingView: View {
 
     private var primaryButton: some View {
         Button {
-            if page == .anatomy {
-                show(.states)
-            } else {
+            if page.isLast {
                 completeOnboarding(onDone)
+            } else {
+                show(page.next)
             }
         } label: {
             ZStack {
                 Text(localization.string(.guideNext))
-                    .opacity(page == .anatomy ? 1 : 0)
+                    .opacity(page.isLast ? 0 : 1)
 
                 Text(localization.string(.guideDone))
-                    .opacity(page == .states ? 1 : 0)
+                    .opacity(page.isLast ? 1 : 0)
             }
         }
         .accessibilityLabel(
-            localization.string(page == .anatomy ? .guideNext : .guideDone)
+            localization.string(page.isLast ? .guideDone : .guideNext)
         )
         .keyboardShortcut(.defaultAction)
         .buttonStyle(.borderedProminent)

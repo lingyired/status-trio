@@ -3,6 +3,16 @@ import Combine
 import SwiftUI
 import os
 
+private let coldOpenLogger = Logger(
+    subsystem: "com.lingsmbp.StatusTrio",
+    category: "ColdOpen"
+)
+
+private let statusBarLifecycleLogger = Logger(
+    subsystem: "com.lingsmbp.StatusTrio",
+    category: "StatusBarLifecycle"
+)
+
 private struct UncheckedSendableNSEvent: @unchecked Sendable {
     let event: NSEvent
 }
@@ -10,6 +20,56 @@ private struct UncheckedSendableNSEvent: @unchecked Sendable {
 private struct StatusBarAccessibilityKey: Equatable {
     let snapshot: StatusSnapshot
     let language: AppLanguage
+}
+
+/// Debounces the menu-bar repair that follows display and system wake.
+///
+/// Both wake notifications can arrive within a few hundred milliseconds, and a
+/// wait cancelled by the newer notification must not repair the item. A plain
+/// `try?` around the sleep swallowed `CancellationError` and repaired
+/// immediately, so a cancelled wait now returns without repairing and a
+/// completed wait rechecks cancellation and the display-sleep state.
+@MainActor
+final class StatusItemWakeRepairScheduler {
+    static let delay: Duration = .milliseconds(500)
+
+    private let sleeper: @Sendable (Duration) async throws -> Void
+    private let shouldRepair: @MainActor () -> Bool
+    private let repair: @MainActor () -> Void
+    private var task: Task<Void, Never>?
+
+    init(
+        sleeper: @escaping @Sendable (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        },
+        shouldRepair: @escaping @MainActor () -> Bool,
+        repair: @escaping @MainActor () -> Void
+    ) {
+        self.sleeper = sleeper
+        self.shouldRepair = shouldRepair
+        self.repair = repair
+    }
+
+    func schedule() {
+        task?.cancel()
+        task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            // A task cancelled before it starts must not begin the wait at all.
+            guard !Task.isCancelled else { return }
+            do {
+                try await sleeper(Self.delay)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, shouldRepair() else { return }
+            repair()
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+    }
 }
 
 @MainActor
@@ -44,14 +104,76 @@ final class StatusBarController: NSObject {
         case right
     }
 
+    /// What a status-item click should do for the current panel state.
+    /// Hover-presented panels are pinned by the first click, not closed.
+    enum StatusItemClickAction: Equatable {
+        case present
+        case pin
+        case close
+    }
+
+    static func statusItemClickAction(
+        isShown: Bool,
+        presentedByHover: Bool
+    ) -> StatusItemClickAction {
+        guard isShown else { return .present }
+        return presentedByHover ? .pin : .close
+    }
+
+    /// The side detail window follows the summary's frame through layout
+    /// notifications. A summary drop animation would make it chase and jitter,
+    /// so that mode uses one shared fade for both windows instead.
+    static func resolvedRevealStyle(
+        _ requested: AnchoredStatusPanel.RevealStyle,
+        sideDetailsEnabled: Bool,
+        animation: PanelOpenAnimation = .fade
+    ) -> AnchoredStatusPanel.RevealStyle {
+        switch animation {
+        case .none:
+            return .none
+        case .drop:
+            return requested == .hoverDrop || requested == .hoverFade ? .hoverDrop : .drop
+        case .slide:
+            return .slide
+        case .quick:
+            return .quick
+        case .fade:
+            break
+        }
+        guard requested == .hoverDrop, sideDetailsEnabled else { return requested }
+        return .hoverFade
+    }
+
     private let statusItem: NSStatusItem
+    /// Defaults domain that owns the main status item's position. Injected so
+    /// tests do not write the user's real menu-bar preferences.
+    private let statusItemDefaults: UserDefaults
     private let popover = AnchoredStatusPanel()
+    /// The attached detail window shown when "show details alongside" is on.
+    private let detailPanel = AnchoredStatusPanel()
+    /// The height each detail route last kept while attached. A detail page
+    /// fills part of its content asynchronously, so its first measurement on a
+    /// reopen is short; starting from this height keeps the side window from
+    /// growing beside a summary that has already settled.
+    private var detailHeightMemory = StatusPanelDetailHeightMemory()
+    /// The route whose content the attached detail window currently shows.
+    /// A route change reaches the window before its new content has been
+    /// measured, so the frame at that instant still belongs to the previous
+    /// route and must not be recorded as the new route's height.
+    private var detailPresentedRoute: StatusPanelRoute?
+    private var detailCoordinator = StatusPanelDetailCoordinator()
+    private var detailCancellables = Set<AnyCancellable>()
+    private var isDetailPanelClosing = false
+    /// The current presentation's origin. The Dock route bounds the attached
+    /// detail to the summary's height; the menu bar route lets it grow past it.
+    private var isDockPresented = false
     private let store: SystemStatusStore
     private let settings: SettingsStore
     private let panelActions: StatusPanelActions
     /// Retained so the right-click quick action can reuse the same
     /// charge-to-full start/cancel path the panel button uses.
     private let chargeToFullNow: ChargeToFullNowController?
+    private let legacyChargeLimit: LegacyChargeLimitController?
     private let panelViewModel: StatusPanelViewModel
     private let iconPresentation: IconPresentationViewModel
     private let localization: Localization
@@ -80,8 +202,49 @@ final class StatusBarController: NSObject {
     private var powerDemandCancellable: AnyCancellable?
     private var panelBackgroundCancellable: AnyCancellable?
     private var reduceTransparencyCancellable: AnyCancellable?
-    private var helperQuiescenceCancellable: AnyCancellable?
+    /// Issue #406: forces the user's appearance on the two panel windows only.
+    private var appAppearance: AppWindowAppearance?
     private var lidPolicyCancellables: Set<AnyCancellable> = []
+    private var hoverPreferenceCancellable: AnyCancellable?
+    /// Issue #355: whether hover-to-show is active. Off unless the user opts in.
+    private var isHoverPresentationEnabled = false
+    private var hoverIntent = PopoverHoverIntent()
+    private var hoverTask: Task<Void, Never>?
+    /// True only while the panel was opened by hovering and is still in its
+    /// auto-hide form. Clicking the status item pins it into the normal,
+    /// click-opened state instead of closing it.
+    private var popoverPresentedByHover = false
+    /// The custom menu-bar instance whose click currently owns the visible
+    /// panel; nil for the main status-item click. A click on the same owner
+    /// toggles the panel closed instead of re-presenting it.
+    private(set) var presentedInstanceID: UUID?
+    /// The last instance that owned a presentation, retained across the
+    /// mouse-down close so the matching mouse-up can be recognised as a toggle.
+    private(set) var lastPresentedInstanceID: UUID?
+    /// Whether the current instance panel came from hover and a click should pin
+    /// it before the next click closes it.
+    var isInstancePanelPresentedByHover: Bool { popoverPresentedByHover }
+    /// Frames and routes of the custom menu-bar instances that hover may open,
+    /// resolved live by the instance runtime. Hover for both the classic item and
+    /// instances runs through one global mouse-moved monitor; `NSTrackingArea`
+    /// never fires on status-bar buttons.
+    var menuBarInstanceHoverProvider: (() -> [MenuBarInstanceHoverTarget])?
+    /// The reveal animation the current presentation actually uses, so the
+    /// attached detail can fade for exactly as long as the summary.
+    private var statusItemHoverTracking: PopoverHoverTracking?
+    private var panelHoverTrackings: [PopoverHoverTracking] = []
+    /// Event-driven hover detection across mirrored menu-bar items. The real
+    /// status item only tracks the display that owns it; the global monitor
+    /// covers the system-drawn clones on the other displays. Both are removed
+    /// when the setting turns off.
+    private var hoverMouseLocalMonitor: Any?
+    private var hoverMouseGlobalMonitor: Any?
+    /// Debounces enter/exit so duplicate tracking/monitor signals do not restart
+    /// the dwell timer on every mouse move. The kind identifies which target
+    /// (classic item or one instance) the pointer currently hovers.
+    private var pointerHoverTargetKind: MenuBarHoverTargetKind?
+    /// Boundary tracking for the whole hover group (icon, panels and bridge).
+    private var hoverGroupTracker = PopoverHoverGroupTracker()
     private let openSettings: () -> Void
     /// Opens Status Trio's own Settings window on the Battery tab.
     private let openAppBatterySettings: () -> Void
@@ -95,6 +258,12 @@ final class StatusBarController: NSObject {
     private let alignmentDiagnostics = StatusBarAlignmentDiagnostics()
     #endif
     private let renderCoalescer = IconRenderCoalescer()
+    /// User interactions (settings changes, input-source switches) repaint
+    /// immediately; this 20-fps coalescer keeps those frames smooth without
+    /// making the data cadence floor delay them.
+    private let preferenceRenderCoalescer = IconRenderCoalescer()
+    private var iconImmediateCancellable: AnyCancellable?
+    private var uiRefreshIntervalCancellable: AnyCancellable?
     /// The template base and button footprint, kept so a custom-raster fallback
     /// can restore the independent template presentation.
     private var staticBase: NSImage?
@@ -154,6 +323,33 @@ final class StatusBarController: NSObject {
     var isMenuBarVisible: Bool { isStatusItemVisible }
     private var accessibilityKey: StatusBarAccessibilityKey?
     private var latestIconOutput: IconPresentationOutput
+    /// While every display is asleep the status item is not visible; AppKit
+    /// snapshots and icon rasterization would be pure idle work. Wake
+    /// re-renders immediately, and a settings change during display sleep is
+    /// picked up by that same wake render.
+    private var isDisplayAsleep = false
+    /// Whether the last display-sleep sample was actually asleep. The initial
+    /// `false` from the store must not trigger a wake repair before AppKit has
+    /// installed the status item.
+    private var didObserveDisplaySleep = false
+    /// Bounds how long a missed display-wake notification can freeze the icon:
+    /// while asleep, at most one render per minute still runs.
+    private var lastAsleepRenderAt: Date?
+    private static let asleepRenderInterval: TimeInterval = 60
+    private var displayAsleepCancellable: AnyCancellable?
+    private var systemWakeCancellable: AnyCancellable?
+    private lazy var wakeRepairScheduler = StatusItemWakeRepairScheduler(
+        shouldRepair: { [weak self] in
+            guard let self else { return false }
+            return !self.isDisplayAsleep
+        },
+        repair: { [weak self] in
+            guard let self else { return }
+            self.repairStatusItemAfterWake()
+            self.renderCoalescer.cancel()
+            self.renderLatestScene()
+        }
+    )
     private var popoverDismissMonitor: Any?
     private var volumeScrollMonitor: Any?
     private var volumeScrollAdjustment = PopupVolumeScrollAdjustment()
@@ -171,6 +367,17 @@ final class StatusBarController: NSObject {
     private var popoverContentReleaseTask: Task<Void, Never>?
     private var popoverContentGeneration: UInt64 = 0
     private var isPopoverClosing = false
+    /// One-shot first-open warm-up. The panel's first SwiftUI layout costs
+    /// about 80 ms in a release build; building it while the app is idle moves
+    /// that work before the user's first click. The graph is released after the
+    /// first presentation or after the retention window, so this is not a
+    /// permanent hidden view hierarchy.
+    static let coldOpenPrewarmDelay: Duration = .seconds(8)
+    static let coldOpenPrewarmRetention: Duration = .seconds(15 * 60)
+    private var didPrewarmFirstOpenContent = false
+    private var hasPresentedPopover = false
+    private var coldOpenPrewarmTask: Task<Void, Never>?
+    private var coldOpenPrewarmExpiryTask: Task<Void, Never>?
     private var popoverWindowFocusCancellables: Set<AnyCancellable> = []
     private var applicationFocusCancellables: Set<AnyCancellable> = []
     /// Observes other app windows coming to the front so the panel closes when
@@ -191,6 +398,7 @@ final class StatusBarController: NSObject {
         iconPresentation: IconPresentationViewModel,
         localization: Localization,
         isVisible: Bool = true,
+        statusItemDefaults: UserDefaults = .standard,
         openSettings: @escaping () -> Void,
         openAppBatterySettings: @escaping () -> Void = {},
         quitAction: @escaping () -> Void,
@@ -226,12 +434,14 @@ final class StatusBarController: NSObject {
         },
         inputSourceController: InputSourceController? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
         appearanceProvider: (@MainActor () -> NSAppearance)? = nil
     ) {
         self.appearanceProvider = appearanceProvider
         self.store = store
         self.settings = settings
         self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
         let resolvedInputSourceController = inputSourceController ?? InputSourceController()
         self.inputSourceController = resolvedInputSourceController
         let panelActions = StatusPanelActions(
@@ -272,12 +482,30 @@ final class StatusBarController: NSObject {
         self.isStatusItemVisible = isVisible
         self.isMenuBarChargingEffectEnabled = settings.showsMenuBarChargingEffect
         self.latestIconOutput = iconPresentation.output
+        self.statusItemDefaults = statusItemDefaults
+        let mainStatusItemAutosaveName = StatusItemPlacement.prepareMainStatusItem(
+            defaults: statusItemDefaults,
+            maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+        )
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
+        if !isVisible {
+            StatusItemPlacement.rememberCurrentPosition(
+                defaults: statusItemDefaults,
+                maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+            )
+        }
         statusItem.isVisible = isVisible
         MenuBarTrayController.shared.ownStatusItemWindow = { [weak self] in
             self?.statusItem.button?.window
+        }
+        // macOS 26 has a known AppKit issue where setting autosaveName in the
+        // same turn as creating the item can keep it from loading after login.
+        // Defer the name by one main-queue turn; AppKit still applies the
+        // preferred-position key written before creation.
+        DispatchQueue.main.async { [weak self] in
+            self?.statusItem.autosaveName = mainStatusItemAutosaveName
         }
         configureButton()
         #if DEBUG
@@ -286,9 +514,29 @@ final class StatusBarController: NSObject {
         }
         #endif
         configurePopover()
+        configureHoverPresentation()
         observeApplicationFocusChanges()
         observeAppWindowFrontmostChanges()
         observeAppearanceChanges()
+        displayAsleepCancellable = store.$isDisplayAsleep
+            .removeDuplicates()
+            .sink { [weak self] isAsleep in
+                guard let self else { return }
+                self.isDisplayAsleep = isAsleep
+                if isAsleep {
+                    self.didObserveDisplaySleep = true
+                    self.prepareForSystemSleep()
+                } else if self.didObserveDisplaySleep {
+                    self.didObserveDisplaySleep = false
+                    renderCoalescer.cancel()
+                    self.scheduleStatusItemRepairAfterWake()
+                }
+            }
+        systemWakeCancellable = store.$systemWakeGeneration
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.scheduleStatusItemRepairAfterWake()
+            }
         scheduleInitialRender()
 
         iconPresentationCancellable = iconPresentation.$output
@@ -312,8 +560,26 @@ final class StatusBarController: NSObject {
             .sink { [weak self] isEnabled in
                 guard let self else { return }
                 isMenuBarChargingEffectEnabled = isEnabled
+                applyIconRenderCadence()
                 renderLatestScene()
             }
+
+        uiRefreshIntervalCancellable = settings.$hardwareUIRefreshIntervalSeconds
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                self?.applyIconRenderCadence()
+            }
+
+        iconImmediateCancellable = iconPresentation.immediateUpdates
+            .sink { [weak self] in
+                guard let self else { return }
+                preferenceRenderCoalescer.submit { [weak self] in
+                    guard let self else { return }
+                    renderCoalescer.recordExternalRender()
+                    renderLatestScene()
+                }
+            }
+        applyIconRenderCadence()
 
         accessibilityCancellable = Publishers.CombineLatest(
             store.$snapshot,
@@ -364,7 +630,16 @@ final class StatusBarController: NSObject {
             .removeDuplicates()
             .sink { [weak self] style in
                 self?.popover.applyBackgroundStyle(style)
+                self?.detailPanel.applyBackgroundStyle(style)
             }
+
+        // Issue #406: the status panel and its attached detail panel follow the
+        // user's app appearance. Only `window.appearance` changes, so the status
+        // item image keeps rendering from the real system appearance.
+        appAppearance = AppWindowAppearance(settings: settings) { [weak self] in
+            guard let self else { return [] }
+            return [self.popover, self.detailPanel]
+        }
 
         // Reduce Transparency changes neither the persisted style nor the panel's
         // own observers, so replay the background through the same effective-style
@@ -375,15 +650,14 @@ final class StatusBarController: NSObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.popover.refreshBackgroundForAccessibilityChange()
+                self?.detailPanel.refreshBackgroundForAccessibilityChange()
             }
 
-        // Keep the helper enabled but stretch its self-check cadence to 30 minutes
-        // when no visible panel section needs it. Hiding a section never disables
-        // the helper; a pending lid-sleep recovery keeps the normal cadence so a
-        // residual disablesleep=1 is still noticed.
         // Drive the lid-sleep battery policy from Settings.
         store.sleepControl.allowsLidSleepOnBattery = settings.allowLidSleepOnBattery
         store.sleepControl.autoDisablesLidSleepOnLowBattery = settings.autoDisableLidSleepOnLowBattery
+        store.sleepControl.turnsOffBuiltinDisplayOnLidClose =
+            settings.turnsOffBuiltinDisplayOnLidClose
         settings.$allowLidSleepOnBattery
             .sink { [weak self] value in
                 guard let self else { return }
@@ -398,20 +672,11 @@ final class StatusBarController: NSObject {
                 self.store.sleepControl.applyLidPowerPolicy()
             }
             .store(in: &lidPolicyCancellables)
-
-        helperQuiescenceCancellable = Publishers.CombineLatest3(
-            settings.$controlsLowPowerMode,
-            settings.$showsLidSleepButton,
-            settings.$enabledPopupSections
-        )
-        .receive(on: RunLoop.main)
-        .sink { [weak self] batteryOn, lidOn, sections in
-            guard let self else { return }
-            let anyVisible = (batteryOn && sections.contains(.battery))
-                || (lidOn && sections.contains(.quickActions))
-            let pending = self.store.sleepControl.hasPendingLidRecovery
-            PrivilegedHelperManager.shared.setQuiescent(!anyVisible && !pending)
-        }
+        settings.$turnsOffBuiltinDisplayOnLidClose
+            .sink { [weak self] value in
+                self?.store.sleepControl.turnsOffBuiltinDisplayOnLidClose = value
+            }
+            .store(in: &lidPolicyCancellables)
 
         screenParametersCancellable = NotificationCenter.default.publisher(
             for: NSApplication.didChangeScreenParametersNotification,
@@ -442,15 +707,43 @@ final class StatusBarController: NSObject {
         return nil
     }
 
+    /// Resolve the click for the event AppKit is currently dispatching.
+    ///
+    /// Accessibility activation (VoiceOver, `AXPress` from automation) calls the
+    /// button action without an `NSApp.currentEvent`, and keyboard/programmatic
+    /// activation can be event-less too. Both mean "open the panel", so an
+    /// absent or unrecognized event falls back to a left click instead of
+    /// silently doing nothing.
+    static func resolvedClickKind(event: NSEvent?) -> ClickKind {
+        guard let event else { return .left }
+        return clickKind(eventType: event.type, modifiers: event.modifierFlags) ?? .left
+    }
+
     func setVisible(_ isVisible: Bool) {
         guard isStatusItemVisible != isVisible else { return }
         isStatusItemVisible = isVisible
 
         if isVisible {
+            // AppKit deletes the preferred-position key when the item is
+            // hidden, so restore it before making the item visible again.
+            StatusItemPlacement.restoreCachedPosition(
+                defaults: statusItemDefaults,
+                maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+            )
+            StatusItemPlacement.prepareMainStatusItem(
+                defaults: statusItemDefaults,
+                maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+            )
             statusItem.isVisible = true
             resetStaticPresentation()
             renderLatestScene()
+            installStatusItemHoverTracking()
+            if isHoverPresentationEnabled { installHoverMouseMonitors() }
         } else {
+            StatusItemPlacement.rememberCurrentPosition(
+                defaults: statusItemDefaults,
+                maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+            )
             clearAnimationPresentation()
             // The colored presentation's non-template footprint is transparent.
             // Keep a readable template behind it while hidden so a failed first
@@ -470,6 +763,12 @@ final class StatusBarController: NSObject {
                 releasePopoverContentIfPresent()
             }
             statusItem.isVisible = false
+            removeStatusItemHoverTracking()
+            cancelHoverTransition()
+            removePanelHoverTracking()
+            // A hidden icon has no hover to track; stop the global monitor too.
+            removeHoverMouseMonitors()
+            hoverGroupTracker.reset()
         }
         visibilityDidChange?()
     }
@@ -486,6 +785,56 @@ final class StatusBarController: NSObject {
         popoverToggleGate = PopoverToggleGate(
             lockout: Self.popoverToggleLockoutInterval
         )
+    }
+
+    /// A panel left visible while the display sleeps can return as an
+    /// invisible window that swallows the first clicks. Close it before the
+    /// display goes away, and reset transient hover/click state so the next
+    /// click after wake is a clean first click.
+    private func prepareForSystemSleep() {
+        wakeRepairScheduler.cancel()
+        if popover.isShown {
+            closePopover()
+        }
+        if detailPanel.isShown {
+            detailPanel.performClose(nil)
+        }
+        store.setPopoverVisible(false)
+        isPopoverClosing = false
+        popoverPresentedByHover = false
+        cancelHoverTransition()
+        popoverToggleGate = PopoverToggleGate(lockout: Self.popoverToggleLockoutInterval)
+    }
+
+    /// Waits for AppKit to finish the wake display topology update before
+    /// deciding whether the status item lost its window. A repair this early
+    /// can toggle an item that is merely mid-install.
+    private func scheduleStatusItemRepairAfterWake() {
+        wakeRepairScheduler.schedule()
+    }
+
+    /// macOS can leave a status item without its backing window after wake
+    /// (the menu-bar item then draws but no longer receives clicks). Re-add the
+    /// same item once; the status bar re-materializes its button and the next
+    /// render restores the image.
+    private func repairStatusItemAfterWake() {
+        guard isStatusItemVisible, statusItem.button?.window == nil else { return }
+        statusBarLifecycleLogger.notice("status item was detached after wake; reinstalling")
+        StatusItemPlacement.rememberCurrentPosition(
+            defaults: statusItemDefaults,
+            maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+        )
+        statusItem.isVisible = false
+        StatusItemPlacement.restoreCachedPosition(
+            defaults: statusItemDefaults,
+            maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+        )
+        StatusItemPlacement.prepareMainStatusItem(
+            defaults: statusItemDefaults,
+            maximumPosition: StatusItemPlacement.currentScreenMaximumPosition
+        )
+        statusItem.isVisible = true
+        configureButton()
     }
 
     private func configureButton() {
@@ -513,12 +862,7 @@ final class StatusBarController: NSObject {
     }
 
     @objc private func handleClick(_ sender: NSStatusBarButton) {
-        guard
-            let event = NSApp.currentEvent,
-            let click = Self.clickKind(eventType: event.type, modifiers: event.modifierFlags)
-        else { return }
-
-        switch click {
+        switch Self.resolvedClickKind(event: NSApp.currentEvent) {
         case .left:
             togglePopover()
         case .right:
@@ -530,7 +874,7 @@ final class StatusBarController: NSObject {
     /// Resolve which custom quick action is possible right now. Each flag comes
     /// from the owning subsystem; the router falls back to the context menu for
     /// anything unavailable so the right-click never silently does nothing.
-    private var quickActionAvailability: MenuBarQuickActionAvailability {
+    var quickActionAvailability: MenuBarQuickActionAvailability {
         MenuBarQuickActionAvailability(
             lowPowerMode: settings.controlsLowPowerMode && PrivilegedHelperManager.shared.isReady,
             chargeToFullNow: chargeToFullNow?.isSettingAvailable ?? false,
@@ -546,14 +890,28 @@ final class StatusBarController: NSObject {
             for: settings.menuBarRightClickAction,
             availability: quickActionAvailability
         )
+        if !performRightClickOutcome(outcome) {
+            showMenu()
+        }
+    }
+
+    /// Runs one resolved right-click outcome.
+    ///
+    /// Returns `false` when the caller should show its own context menu: either
+    /// the outcome is `.showContextMenu`, or the chosen quick action cannot run
+    /// right now (charge-to-full on an unsupported Mac), which must never be a
+    /// silent no-op. Custom menu-bar instances share this path so both surfaces
+    /// behave the same.
+    @discardableResult
+    func performRightClickOutcome(_ outcome: MenuBarRightClickOutcome) -> Bool {
         switch outcome {
         case .showContextMenu:
-            showMenu()
+            return false
         case .toggleLowPowerMode:
             store.lowPowerMode.setLowPowerMode(!store.lowPowerMode.isLowPowerMode)
         case .toggleChargeToFullNow:
-            if chargeToFullNow?.performQuickToggle(battery: store.snapshot.battery) != true {
-                showMenu()
+            guard chargeToFullNow?.performQuickToggle(battery: store.snapshot.battery) == true else {
+                return false
             }
         case .toggleMute:
             store.toggleMute()
@@ -570,6 +928,7 @@ final class StatusBarController: NSObject {
         case .openSoundSettings:
             handleOpenSoundSettings()
         }
+        return true
     }
 
     private func configurePopover() {
@@ -577,6 +936,11 @@ final class StatusBarController: NSObject {
         // the panel's own callback instead of NSPopoverDelegate.
         popover.onClose = { [weak self] in
             self?.handlePanelDidClose()
+        }
+        // Issue #355: any click inside the panel adopts the normal click
+        // presentation, so pointer movement no longer closes it.
+        popover.onPointerDown = { [weak self] in
+            self?.pinHoverPresentedPopover()
         }
         // Issue #224 follow-up: while the app is active (regular mode), the
         // panel's focus-loss observers would close it on the status-item
@@ -586,23 +950,550 @@ final class StatusBarController: NSObject {
         popover.shouldDeferDismissalOnFocusLoss = { [weak self] in
             guard let self else { return false }
             let policy = PopoverDismissalPolicy(
-                statusItemFrame: self.statusItemButtonScreenFrame()
+                statusItemFrame: self.statusItemButtonScreenFrame(),
+                instanceFrames: (self.menuBarInstanceHoverProvider?() ?? []).map(\.frame),
+                panelFrames: self.panelWindowFrames
             )
             return !policy.shouldDismissOnFocusLoss(
                 at: NSEvent.mouseLocation,
                 isMouseButtonDown: NSEvent.pressedMouseButtons != 0
             )
         }
+        configureDetailPanel()
     }
 
-    private func installPopoverContentIfNeeded() {
-        guard popover.contentViewController == nil else { return }
+    // MARK: - Hover presentation (issue #355)
+
+    private func configureHoverPresentation() {
+        hoverPreferenceCancellable = settings.$showsPanelOnHover
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                self?.setHoverPresentationEnabled(enabled)
+            }
+    }
+
+    private func setHoverPresentationEnabled(_ enabled: Bool) {
+        guard enabled != isHoverPresentationEnabled else { return }
+        isHoverPresentationEnabled = enabled
+        if enabled {
+            installStatusItemHoverTracking()
+            installHoverMouseMonitors()
+            refreshPanelHoverTracking()
+        } else {
+            removeStatusItemHoverTracking()
+            removeHoverMouseMonitors()
+            removePanelHoverTracking()
+            cancelHoverTransition()
+            hoverGroupTracker.reset()
+        }
+    }
+
+    private func installStatusItemHoverTracking() {
+        guard isHoverPresentationEnabled,
+              statusItemHoverTracking == nil,
+              isStatusItemVisible,
+              let button = statusItem.button else { return }
+        let tracking = PopoverHoverTracking(view: button)
+        tracking.onEnter = { [weak self] in self?.refreshStatusItemHoverState() }
+        tracking.onExit = { [weak self] in self?.refreshStatusItemHoverState() }
+        statusItemHoverTracking = tracking
+    }
+
+    private func removeStatusItemHoverTracking() {
+        statusItemHoverTracking?.invalidate()
+        statusItemHoverTracking = nil
+        pointerHoverTargetKind = nil
+    }
+
+    private func installHoverMouseMonitors() {
+        guard hoverMouseLocalMonitor == nil, hoverMouseGlobalMonitor == nil else { return }
+        // Local events cover our own windows (the real status item when this app
+        // is active); global events cover the mirrored items on other displays.
+        hoverMouseLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) {
+            [weak self] event in
+            MainActor.assumeIsolated {
+                self?.refreshStatusItemHoverState()
+            }
+            return event
+        }
+        hoverMouseGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) {
+            [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshStatusItemHoverState()
+            }
+        }
+    }
+
+    private func removeHoverMouseMonitors() {
+        if let hoverMouseLocalMonitor {
+            NSEvent.removeMonitor(hoverMouseLocalMonitor)
+            self.hoverMouseLocalMonitor = nil
+        }
+        if let hoverMouseGlobalMonitor {
+            NSEvent.removeMonitor(hoverMouseGlobalMonitor)
+            self.hoverMouseGlobalMonitor = nil
+        }
+        pointerHoverTargetKind = nil
+    }
+
+    private func refreshStatusItemHoverState() {
+        guard isHoverPresentationEnabled else { return }
+        let point = NSEvent.mouseLocation
+        let regions = statusItemHoverRegions()
+        let instanceTargets = menuBarInstanceHoverProvider?() ?? []
+        let presentation = PopoverHoverPresentation(
+            statusItemFrames: regions + instanceTargets.map(\.frame),
+            panelFrames: panelWindowFrames)
+        // Group state comes first so entering any hover target from outside
+        // cancels a stale hide before the target path schedules a show.
+        switch hoverGroupTracker.update(inside: presentation.isWithinHoverArea(point)) {
+        case .cancelPending:
+            cancelHoverTransition()
+        case .scheduleHide:
+            if popover.isShown, popoverPresentedByHover {
+                scheduleHoverTransition(.hide)
+            }
+        case .none:
+            break
+        }
+        let kind = MenuBarHoverTargetResolver.kind(
+            at: point,
+            mainRects: regions,
+            instanceTargets: instanceTargets)
+        setPointerHoverTarget(kind)
+    }
+
+    private func setPointerHoverTarget(_ kind: MenuBarHoverTargetKind?) {
+        guard kind != pointerHoverTargetKind else { return }
+        pointerHoverTargetKind = kind
+        if let kind {
+            statusItemHoverDidEnter(kind)
+        } else {
+            statusItemHoverDidExit()
+        }
+    }
+
+    /// Hover entered the classic item or a custom instance's button. A pinned
+    /// (click-owned) panel is never hijacked; a hover panel moves to the new
+    /// owner instead of closing and reopening.
+    private func statusItemHoverDidEnter(_ kind: MenuBarHoverTargetKind) {
+        guard isHoverPresentationEnabled else { return }
+        cancelHoverTransition()
+        if popover.isShown, popoverPresentedByHover {
+            if kind == currentPanelOwner { return }
+            presentHoverTarget(kind)
+            return
+        }
+        guard !popover.isShown else { return }
+        scheduleHoverTransition(.show)
+    }
+
+    private func statusItemHoverDidExit() {
+        guard isHoverPresentationEnabled else { return }
+        guard popover.isShown else {
+            // No panel is up: an in-flight dwell must not present one after
+            // the pointer has left (`performHoverShow` re-resolves anyway).
+            cancelHoverTransition()
+            return
+        }
+        // A panel pinned by a click is the normal presentation now; leaving
+        // the icon must not close it.
+        guard popoverPresentedByHover else { return }
+        scheduleHoverTransition(.hide)
+    }
+
+    /// Which hover target currently owns the visible hover panel.
+    private var currentPanelOwner: MenuBarHoverTargetKind {
+        if let presentedInstanceID { return .instance(presentedInstanceID) }
+        return .mainItem
+    }
+
+    /// Presents (or switches to) the panel owned by a hover target. The show
+    /// path re-resolves at fire time, so a dwell that crosses onto another
+    /// instance opens that instance's panel, not the one first entered.
+    private func presentHoverTarget(_ kind: MenuBarHoverTargetKind) {
+        switch kind {
+        case .mainItem:
+            guard let button = statusItem.button else { return }
+            presentPopover(
+                relativeTo: button.bounds,
+                of: button,
+                preferredEdge: .minY,
+                activatesApplication: false,
+                revealStyle: .hoverDrop,
+                presentedByHover: true
+            )
+        case .instance(let id):
+            guard let target = (menuBarInstanceHoverProvider?() ?? [])
+                .first(where: { $0.instanceID == id }) else { return }
+            presentInstancePanel(
+                instanceID: id,
+                routeRaw: target.routeRaw,
+                presentation: target.presentation,
+                anchorButton: target.button,
+                presentedByHover: true
+            )
+        }
+    }
+
+    /// The real status item's screen rectangle plus its equivalent on every other
+    /// menu bar. The clones are laid out right-aligned like the real item, so the
+    /// right inset and the menu-bar centring are shared.
+    private func statusItemHoverRegions() -> [NSRect] {
+        guard isStatusItemVisible,
+              let real = statusItemButtonScreenFrame(),
+              real.width > 0, real.height > 0 else { return [] }
+        let screens = NSScreen.screens
+        guard let home = screens.first(where: { $0.frame.intersects(real) }) else {
+            return [real]
+        }
+        let rightInset = home.frame.maxX - real.maxX
+        var regions = [real]
+        for screen in screens where !screen.frame.equalTo(home.frame) {
+            let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
+            guard menuBarHeight > 1 else { continue }
+            let x = screen.frame.maxX - rightInset - real.width
+            let y = screen.frame.maxY - menuBarHeight + (menuBarHeight - real.height) / 2
+            let rect = NSRect(x: x, y: y, width: real.width, height: real.height)
+            guard rect.width > 0, rect.height > 0 else { continue }
+            regions.append(rect)
+        }
+        return regions
+    }
+
+    /// Every currently visible panel gets its own tracking area so moving from
+    /// the summary into an alongside detail window never looks like leaving.
+    private func refreshPanelHoverTracking() {
+        guard isHoverPresentationEnabled else { return }
+        if popover.isShown, let view = popover.contentView {
+            installPanelHoverTracking(on: view)
+        }
+        if detailPanel.isShown, let view = detailPanel.contentView {
+            installPanelHoverTracking(on: view)
+        }
+    }
+
+    private func installPanelHoverTracking(on view: NSView) {
+        guard !panelHoverTrackings.contains(where: { $0.view === view }) else { return }
+        let tracking = PopoverHoverTracking(view: view)
+        tracking.onEnter = { [weak self] in self?.panelHoverDidEnter() }
+        tracking.onExit = { [weak self] in self?.panelHoverDidExit() }
+        panelHoverTrackings.append(tracking)
+    }
+
+    private func removePanelHoverTracking() {
+        panelHoverTrackings.forEach { $0.invalidate() }
+        panelHoverTrackings.removeAll()
+    }
+
+    private func panelHoverDidEnter() {
+        guard isHoverPresentationEnabled else { return }
+        cancelHoverTransition()
+        _ = hoverGroupTracker.update(inside: true)
+    }
+
+    private func panelHoverDidExit() {
+        guard isHoverPresentationEnabled,
+              popover.isShown,
+              popoverPresentedByHover else { return }
+        // Re-resolve against the full group: leaving the panel into the 8 pt
+        // bridge is not leaving the hover area.
+        refreshStatusItemHoverState()
+    }
+
+    private func scheduleHoverTransition(_ transition: PopoverHoverIntent.Transition) {
+        hoverTask?.cancel()
+        let token = hoverIntent.begin(transition)
+        let delay = transition == .show
+            ? PopoverHoverPresentation.showDelay
+            : PopoverHoverPresentation.hideDelay
+        hoverTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.hoverIntent.consume(token) else { return }
+            switch transition {
+            case .show: self.performHoverShow()
+            case .hide: self.performHoverHide()
+            }
+        }
+    }
+
+    private func cancelHoverTransition() {
+        hoverTask?.cancel()
+        hoverTask = nil
+        hoverIntent.cancel()
+    }
+
+    /// Promote a hover-opened panel to the ordinary click presentation: keep it
+    /// on screen, and stop treating pointer movement as a close request.
+    private func pinHoverPresentedPopover() {
+        guard popoverPresentedByHover else { return }
+        popoverPresentedByHover = false
+        cancelHoverTransition()
+    }
+
+    /// Called by a custom instance's click handler when its hover-opened panel
+    /// should survive as an ordinary click panel.
+    func pinInstancePanelFromHover() {
+        pinHoverPresentedPopover()
+    }
+
+    private func performHoverShow() {
+        guard isHoverPresentationEnabled,
+              !popover.isShown else { return }
+        // The classic item may be hidden while custom instances still run, so
+        // no top-level visibility guard here: the target/region checks below
+        // decide whether there is anything to present from.
+        let point = NSEvent.mouseLocation
+        // The pointer may have moved during the dwell; only present from a live
+        // hover over a target (an instance button, the real item or a mirrored
+        // clone).
+        let instanceTargets = menuBarInstanceHoverProvider?() ?? []
+        if let target = instanceTargets.first(where: {
+            PopoverHoverPresentation.containsInclusive($0.frame, point)
+        }) {
+            presentInstancePanel(
+                instanceID: target.instanceID,
+                routeRaw: target.routeRaw,
+                presentation: target.presentation,
+                anchorButton: target.button,
+                presentedByHover: true
+            )
+            return
+        }
+        guard let region = statusItemHoverRegions().first(where: {
+            PopoverHoverPresentation.containsInclusive($0, point)
+        }) else { return }
+        let realFrame = statusItemButtonScreenFrame()
+        if let realFrame, region.equalTo(realFrame), let button = statusItem.button {
+            presentPopover(
+                relativeTo: button.bounds,
+                of: button,
+                preferredEdge: .minY,
+                activatesApplication: false,
+                revealStyle: .hoverDrop,
+                presentedByHover: true
+            )
+        } else {
+            // A mirrored item on another display has no real view; anchor an
+            // invisible 1×1 helper window under that icon's bottom centre.
+            let anchor = popoverAnchorView(at: NSPoint(x: region.midX, y: region.minY))
+            presentPopover(
+                relativeTo: anchor.bounds,
+                of: anchor,
+                preferredEdge: .minY,
+                activatesApplication: false,
+                revealStyle: .hoverDrop,
+                presentedByHover: true
+            )
+        }
+    }
+
+    private func performHoverHide() {
+        guard isHoverPresentationEnabled,
+              popover.isShown,
+              popoverPresentedByHover else { return }
+        // Keep the panel open while a control is being dragged, or while a menu
+        // (a separate window) owns the run loop; the pointer is temporarily
+        // outside the panel but the user is still interacting with it.
+        if NSEvent.pressedMouseButtons != 0 || RunLoop.current.currentMode == .eventTracking {
+            scheduleHoverTransition(.hide)
+            return
+        }
+        let presentation = PopoverHoverPresentation(
+            statusItemFrames: statusItemHoverRegions(),
+            panelFrames: panelWindowFrames
+        )
+        // Still inside the bridge: remember that, so moving beyond it schedules
+        // a fresh hide instead of leaving the panel stuck on screen.
+        guard !presentation.isWithinHoverArea(NSEvent.mouseLocation) else {
+            _ = hoverGroupTracker.update(inside: true)
+            return
+        }
+        closePopover()
+    }
+
+    /// Wires the attached detail window: its close path, the panel group's
+    /// Escape order, and the observations that re-evaluate presentation.
+    private func configureDetailPanel() {
+        detailPanel.onPointerDown = { [weak self] in
+            self?.pinHoverPresentedPopover()
+        }
+        detailPanel.onClose = { [weak self] in
+            guard let self, !self.isDetailPanelClosing else { return }
+            // Escape in the detail window ends the detail page, not the group,
+            // and returns focus to the summary it came from.
+            self.rememberDetailHeight()
+            self.panelViewModel.showSummaryPage()
+            self.releaseDetailContentIfPresent()
+            if self.popover.isShown { self.popover.makeKey() }
+        }
+        popover.onUnhandledEscape = { [weak self] in
+            guard let self, self.detailPanel.isShown else { return false }
+            self.detailPanel.performClose(nil)
+            return true
+        }
+        // A restored side detail fades in together with the summary so the
+        // group reads as one surface instead of two windows taking turns.
+        popover.onRevealBegin = { [weak self] animated in
+            guard let self else { return }
+            // Apply the detail's opacity inside the summary's reveal
+            // transaction so both windows fade on the same frame.
+            self.detailPanel.revealDetailInGroup(animated: animated)
+        }
+
+        settings.$showsPanelDetailsAlongside
+            .dropFirst()
+            // Combine publishes this in willSet: the stored property is still
+            // the old value inside the sink. Hand the delivered value through
+            // instead of re-reading it.
+            .sink { [weak self] enabled in self?.syncDetailPresentation(enabled: enabled) }
+            .store(in: &detailCancellables)
+        panelViewModel.routeDidChange = { [weak self] route in
+            guard let self else { return }
+            // Switching from one detail to another keeps the same side window.
+            // Its content already observes the shared view model, so touching
+            // the window here would only re-order it and make the group flicker.
+            if self.detailPanel.isShown,
+               route != .summary,
+               self.settings.showsPanelDetailsAlongside {
+                return
+            }
+            self.syncDetailPresentation()
+        }
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .sink { [weak self] _ in self?.syncDetailPresentation() }
+            .store(in: &detailCancellables)
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.publisher(for: name, object: popover)
+                .sink { [weak self] _ in self?.syncDetailPresentation() }
+                .store(in: &detailCancellables)
+        }
+        // Keep the remembered height current while the side window settles, not
+        // only at close: a page that filled in its asynchronous rows after the
+        // last close must start at that taller height next time, not the short
+        // first measurement it opened with.
+        NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: detailPanel)
+            .sink { [weak self] _ in
+                guard let self,
+                      self.detailPanel.isShown,
+                      let route = self.detailPresentedRoute,
+                      route != .summary else { return }
+                self.detailHeightMemory.record(route: route, height: self.detailPanel.frame.height)
+            }
+            .store(in: &detailCancellables)
+    }
+
+    /// The setting event carries the new value; the stored property may still
+    /// hold the previous one because @Published publishes in willSet.
+    static func detailAlongsidePreference(delivered: Bool?, stored: Bool) -> Bool {
+        delivered ?? stored
+    }
+
+    /// Records the height the attached detail currently keeps, keyed by the
+    /// route it belongs to. Reopening that route then starts at this height
+    /// instead of growing from a short first measurement.
+    private func rememberDetailHeight() {
+        guard detailPanel.isShown,
+              let route = detailPresentedRoute,
+              route != .summary else { return }
+        let height = detailPanel.frame.height
+        guard height > 0 else { return }
+        detailHeightMemory.record(route: route, height: height)
+    }
+
+    /// Places, moves or hides the attached detail window for the current route
+    /// and geometry. The panel's summary stays visible in alongside mode.
+    private func syncDetailPresentation(enabled delivered: Bool? = nil) {
+        guard popover.isShown else {
+            detailPresentedRoute = nil
+            detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
+            return
+        }
+        if panelViewModel.isInstanceDetailOnly {
+            panelViewModel.setDetailPresentation(.inline)
+            detailPresentedRoute = nil
+            detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
+            return
+        }
+        let alongside = panelViewModel.requiresAlongsideDetail
+            || Self.detailAlongsidePreference(
+                delivered: delivered,
+                stored: settings.showsPanelDetailsAlongside
+            )
+        let decision = detailCoordinator.update(
+            route: panelViewModel.route,
+            enabled: alongside,
+            summaryFrame: popover.frame,
+            screens: NSScreen.screens.map { StatusPanelScreen($0) },
+            dockInset: popover.currentDockInset,
+            limitsToSummaryHeight: isDockPresented
+        )
+        switch decision {
+        case .hidden, .inline:
+            rememberDetailHeight()
+            detailPresentedRoute = nil
+            panelViewModel.setDetailPresentation(.inline)
+            detailPanel.hideDetail()
+            releaseDetailContentIfPresent()
+        case let .alongside(placement):
+            panelViewModel.setDetailPresentation(.alongside)
+            // While the group is open, a sync caused by the summary's own
+            // resize is the moment the side window has reached its real
+            // height; keep that as the floor for the next open. A route switch
+            // also reaches this branch, but the window still carries the
+            // previous route's frame until its new content is measured.
+            if detailPanel.isShown,
+               let presented = detailPresentedRoute,
+               presented == panelViewModel.route {
+                detailHeightMemory.record(route: presented, height: detailPanel.frame.height)
+            }
+            installDetailContentIfNeeded()
+            detailPanel.disablesDismissOnResignForTesting = popover.disablesDismissOnResignForTesting
+            detailPanel.avoidsOrderFrontRegardlessForTesting = popover.avoidsOrderFrontRegardlessForTesting
+            detailPanel.disablesKeyWindowForTesting = popover.disablesKeyWindowForTesting
+            // Start the side window at the height this route kept last time, so
+            // the summary and the detail settle together instead of the detail
+            // growing beside a finished summary while its data arrives.
+            detailPanel.detailHeightFloor = detailHeightMemory.floor(for: panelViewModel.route)
+            detailPresentedRoute = panelViewModel.route
+            detailPanel.showAsDetail(
+                in: placement,
+                revealingWithSummary: popover.alphaValue < 1
+            )
+            if popover.alphaValue >= 1 {
+                detailPanel.revealDetail()
+            }
+        }
+        refreshPanelHoverTracking()
+    }
+
+    private func installDetailContentIfNeeded() {
+        guard detailPanel.contentViewController == nil else { return }
         let measurementID = UUID()
-        let rootView = LocalizedRootView(localization: localization) {
+        let rootView = makeStatusPopoverRoot(host: .detail, measurementID: measurementID)
+        let hostingController = StatusPanelHostingController(rootView: rootView)
+        detailPanel.installContent(
+            hostingController,
+            backgroundStyle: settings.panelBackgroundStyle,
+            measurementID: measurementID
+        )
+    }
+
+    /// One root-view factory for both windows, so the summary and the attached
+    /// detail share the same actions and localization.
+    private func makeStatusPopoverRoot(
+        host: StatusPopoverView.Host,
+        measurementID: UUID
+    ) -> LocalizedRootView<StatusPopoverView> {
+        let metrics = host == .detail ? detailPanel.layoutMetrics : popover.layoutMetrics
+        return LocalizedRootView(localization: localization) {
             StatusPopoverView(
                 panel: panelViewModel,
+                legacyChargeLimit: legacyChargeLimit,
                 scrollTargets: popoverScrollTargets,
-                layoutMetrics: popover.layoutMetrics,
+                layoutMetrics: metrics,
                 requestWiFiNameAccess: { self.handleRequestWiFiNameAccess() },
                 requestBluetoothAuthorization: { self.handleRequestBluetoothAuthorization() },
                 openBatterySettings: { self.handleOpenBatterySettings() },
@@ -620,15 +1511,76 @@ final class StatusBarController: NSObject {
                 openKeyboardSettings: { self.handleOpenKeyboardSettings() },
                 quit: quitAction,
                 dismissPanel: { [weak self] in self?.closePopover() },
-                contentMeasurementID: measurementID
+                contentMeasurementID: measurementID,
+                host: host
             )
         }
+    }
+    private func installPopoverContentIfNeeded() {
+        guard popover.contentViewController == nil else { return }
+        let measurementID = UUID()
+        let rootView = makeStatusPopoverRoot(host: .primary, measurementID: measurementID)
         let hostingController = StatusPanelHostingController(rootView: rootView)
         // StatusPanelLayoutMetrics owns the panel height; preferred sizing here
         // would add a second owner and can reset the measured window frame.
         popover.installContent(hostingController,
                                backgroundStyle: settings.panelBackgroundStyle,
                                measurementID: measurementID)
+    }
+
+    /// Schedules one first-open warm-up after launch. Production calls this
+    /// once; tests can call `prewarmFirstOpenContent()` directly.
+    func scheduleFirstOpenPrewarm() {
+        guard !didPrewarmFirstOpenContent, !hasPresentedPopover else { return }
+        coldOpenPrewarmTask?.cancel()
+        coldOpenPrewarmTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: Self.coldOpenPrewarmDelay,
+                                     tolerance: .seconds(2))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            self?.prewarmFirstOpenContent()
+        }
+    }
+
+    /// Builds and lays out the summary panel without showing it. The hosting
+    /// view is kept until the first presentation (or the retention window),
+    /// because the saved layout is what removes the cold first frame.
+    func prewarmFirstOpenContent() {
+        guard !didPrewarmFirstOpenContent,
+              !hasPresentedPopover,
+              popover.contentViewController == nil else { return }
+        didPrewarmFirstOpenContent = true
+        let startedAt = CFAbsoluteTimeGetCurrent()
+        installPopoverContentIfNeeded()
+        // This is the same layout pass the first `show` would run; doing it
+        // now populates the AttributeGraph and typography caches.
+        popover.contentViewController?.view.layoutSubtreeIfNeeded()
+        popover.contentView?.layoutSubtreeIfNeeded()
+        let elapsedMilliseconds = String(
+            format: "%.1f",
+            (CFAbsoluteTimeGetCurrent() - startedAt) * 1000
+        )
+        coldOpenLogger.debug("Prewarmed the summary panel in \(elapsedMilliseconds, privacy: .public) ms")
+        schedulePrewarmExpiry()
+    }
+
+    private func schedulePrewarmExpiry() {
+        coldOpenPrewarmExpiryTask?.cancel()
+        coldOpenPrewarmExpiryTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: Self.coldOpenPrewarmRetention,
+                                     tolerance: .seconds(60))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self, !self.hasPresentedPopover else { return }
+            // Never opened in the retention window: give the hidden SwiftUI
+            // graph back instead of keeping it alive for the whole session.
+            self.releasePopoverContentIfPresent()
+        }
     }
 
     func togglePopover() {
@@ -641,9 +1593,17 @@ final class StatusBarController: NSObject {
         }
         guard popoverToggleGate.shouldAccept(at: Date()) else { return }
         guard let button = statusItem.button else { return }
-        if popover.isShown {
+        switch Self.statusItemClickAction(
+            isShown: popover.isShown,
+            presentedByHover: popoverPresentedByHover
+        ) {
+        case .close:
             closePopover()
-        } else {
+        case .pin:
+            // Issue #355: a click while the panel is merely hover-shown adopts
+            // the normal click presentation instead of closing it.
+            pinHoverPresentedPopover()
+        case .present:
             // The panel is nonactivating and becomes key on its own. Forcing
             // activation here lets the next status-item press deactivate and
             // close it before mouse-up, which would reopen it (#224).
@@ -653,6 +1613,96 @@ final class StatusBarController: NSObject {
                 preferredEdge: .minY,
                 activatesApplication: false
             )
+        }
+    }
+
+    /// Closes the shared status panel if visible.
+    func dismissInstancePanel() { if popover.isShown { closePopover() } }
+
+    /// Whether the shared status panel is currently visible.
+    var isStatusPanelShown: Bool { popover.isShown }
+
+    /// Opens the shared status panel anchored to a custom instance's button.
+    func presentInstancePanel(instanceID: UUID? = nil,
+                              routeRaw: String,
+                              presentation: InstanceDetailPresentation = .detailOnly,
+                              anchorButton: NSStatusBarButton,
+                              presentedByHover: Bool) {
+        // Clicking a custom status item while its panel is open closes the panel
+        // on mouse-down through the outside-click monitor. Do not let the same
+        // click's mouse-up reopen it (the main status item already suppresses
+        // this); a different instance is still allowed to take over.
+        if !presentedByHover, let instanceID,
+           !popover.isShown,
+           lastPresentedInstanceID == instanceID,
+           reopenSuppression.shouldSuppressReopen(at: Date()) {
+            return
+        }
+        let isDetailRoute = isInstanceDetailRoute(routeRaw)
+        let mode: InstancePanelMode?
+        if !isDetailRoute {
+            mode = nil
+        } else {
+            mode = presentation == .withSummary ? .withSummary : .detailOnly
+        }
+        panelViewModel.setInstancePanelMode(mode)
+        if mode == .detailOnly {
+            panelViewModel.setDetailPresentation(.inline)
+        }
+        applyInstanceRoute(routeRaw)
+        presentPopover(
+            relativeTo: anchorButton.bounds,
+            of: anchorButton,
+            preferredEdge: .minY,
+            activatesApplication: false,
+            revealStyle: presentedByHover ? .hoverDrop : .fade,
+            presentedByHover: presentedByHover,
+            instancePanelMode: mode
+        )
+        // `presentPopover` restores the user's alongside preference while
+        // laying out the summary. Re-apply the instance's mode afterwards;
+        // otherwise the attached detail window survives a detail-only
+        // presentation or a summary-only one drops the required side detail.
+        // `presentPopover` runs `prepareForPresentation`, which may restore the
+        // summary on open. Re-apply the instance's route after presentation so
+        // a rapid close/reopen cannot leave the summary in front.
+        applyInstanceRoute(routeRaw)
+        if let mode {
+            panelViewModel.setInstancePanelMode(mode)
+            if mode == .detailOnly { panelViewModel.setDetailPresentation(.inline) }
+            syncDetailPresentation()
+        }
+        presentedInstanceID = instanceID
+        lastPresentedInstanceID = instanceID
+    }
+
+    private func isInstanceDetailRoute(_ raw: String) -> Bool {
+        switch raw {
+        case "battery", "wifi", "ethernet", "inputSource":
+            return true
+        default:
+            return HardwareDetailKind(rawValue: raw) != nil
+        }
+    }
+
+    private func applyInstanceRoute(_ raw: String) {
+        switch raw {
+        case "summary": panelViewModel.showSummaryPage()
+        case "battery":
+            panelViewModel.showBatteryPage(fromMenuBarInstance: true)
+        case "wifi":
+            panelViewModel.showWiFiPage(showsDetailsInitially: false,
+                                        fromMenuBarInstance: true)
+        case "ethernet":
+            panelViewModel.showWiredPage(fromMenuBarInstance: true)
+        case "inputSource":
+            panelViewModel.showInputSourcePage(fromMenuBarInstance: true)
+        default:
+            if let kind = HardwareDetailKind(rawValue: raw) {
+                panelViewModel.showHardwareDetail(kind, fromMenuBarInstance: true)
+            } else {
+                panelViewModel.showSummaryPage()
+            }
         }
     }
 
@@ -696,7 +1746,8 @@ final class StatusBarController: NSObject {
             // reopen callback. Re-activating can restore the existing Settings
             // window ahead of the transient popover.
             activatesApplication: false,
-            dockInset: anchor.dockInset
+            dockInset: anchor.dockInset,
+            presentedFromDock: true
         )
     }
 
@@ -795,12 +1846,30 @@ final class StatusBarController: NSObject {
         preferredEdge: NSRectEdge,
         activatesApplication: Bool = true,
         makesKeyWindow: Bool = true,
-        dockInset: NSEdgeInsets = DockReveal.noInset
+        dockInset: NSEdgeInsets = DockReveal.noInset,
+        revealStyle: AnchoredStatusPanel.RevealStyle = .fade,
+        presentedByHover: Bool = false,
+        presentedFromDock: Bool = false,
+        instancePanelMode: InstancePanelMode? = nil
     ) {
+        hasPresentedPopover = true
+        coldOpenPrewarmTask?.cancel()
+        coldOpenPrewarmTask = nil
+        coldOpenPrewarmExpiryTask?.cancel()
+        coldOpenPrewarmExpiryTask = nil
+        popoverPresentedByHover = presentedByHover
+        isDockPresented = presentedFromDock
         cancelPopoverContentRelease()
+        panelViewModel.setInstancePanelMode(instancePanelMode)
+        if instancePanelMode == .detailOnly {
+            panelViewModel.setDetailPresentation(.inline)
+        }
         // A fresh presentation is not the tail of a mouse-down dismissal.
         reopenSuppression.reset()
         store.setPopoverVisible(true)
+        // A new group presentation: the attached detail may choose its starting
+        // alpha again, once, when it is placed below.
+        detailPanel.beginDetailPresentation()
         // A retained route is lightweight. Re-enter its detail source before
         // installing or laying out content so the first frame uses fresh data.
         panelViewModel.start()
@@ -831,7 +1900,7 @@ final class StatusBarController: NSObject {
         // observers before the window is ordered in.
         let isBackgroundStatusPanel =
             backgroundUITesting.isEnabled && backgroundUITesting.opensStatusPanel
-        popover.disablesDismissOnResignForTesting = isBackgroundStatusPanel
+        popover.disablesDismissOnResignForTesting = isBackgroundStatusPanel || settings.keepsPanelOpenWhenOpeningSettings
         popover.disablesKeyWindowForTesting = isBackgroundStatusPanel
         popover.avoidsOrderFrontRegardlessForTesting = isBackgroundStatusPanel
         if isBackgroundStatusPanel {
@@ -845,11 +1914,29 @@ final class StatusBarController: NSObject {
             popover.isFloatingPanel = false
             popover.collectionBehavior = [.ignoresCycle]
         }
+        // Render the summary on the first frame when a restored detail will be
+        // hosted beside it; a geometry fallback corrects this right after show.
+        panelViewModel.setDetailPresentation(
+            panelViewModel.isInstanceDetailOnly
+                ? .inline
+                : ((panelViewModel.requiresAlongsideDetail || settings.showsPanelDetailsAlongside)
+                    ? .alongside : .inline)
+        )
+        // With the side detail visible, a summary frame animation would make
+        // the detail chase it through layout notifications; use one shared fade
+        // so the two windows stay in step (#355).
+        let effectiveRevealStyle = Self.resolvedRevealStyle(
+            revealStyle,
+            sideDetailsEnabled: settings.showsPanelDetailsAlongside
+                || panelViewModel.requiresAlongsideDetail,
+            animation: settings.panelOpenAnimation
+        )
         popover.show(
             relativeTo: rect,
             of: view,
             preferredEdge: preferredEdge,
-            dockInset: dockInset
+            dockInset: dockInset,
+            revealStyle: effectiveRevealStyle
         )
         // The popover's backing window only exists once it has been shown, and
         // without a Spaces behavior it stays on this app's desktop Space while
@@ -857,6 +1944,8 @@ final class StatusBarController: NSObject {
         let popoverWindow = popover.contentViewController?.view.window
         popoverWindow?.enableDisplayOnFullScreenSpaces()
         installPopoverWindowFocusObservers(popoverWindow)
+        syncDetailPresentation()
+        refreshPanelHoverTracking()
         if makesKeyWindow {
             popoverWindow?.makeKey()
             // Do not focus the first row on open. With keyboard navigation enabled,
@@ -952,7 +2041,7 @@ final class StatusBarController: NSObject {
               let candidateWindow = notification.object as? NSWindow else { return }
         let panelWindow = popover.contentViewController?.view.window
         let candidate = PanelFocusDismissPolicy.FocusedWindow(
-            isPanel: candidateWindow === panelWindow,
+            isPanel: candidateWindow === panelWindow || candidateWindow === detailPanel,
             isVisible: candidateWindow.isVisible,
             level: candidateWindow.level,
             hasSheetParent: candidateWindow.sheetParent != nil,
@@ -997,6 +2086,16 @@ final class StatusBarController: NSObject {
     private func closePopover() {
         guard !isPopoverClosing else { return }
         isPopoverClosing = true
+        PersonalActions.shared.stopKeyboardCleaning()
+        presentedInstanceID = nil
+        // Whole-group close keeps the route so the reopen preference can restore
+        // it; the detail window must go first so focus never lands on it.
+        if detailPanel.isShown {
+            rememberDetailHeight()
+            isDetailPanelClosing = true
+            detailPanel.performClose(nil)
+            isDetailPanelClosing = false
+        }
         popover.performClose(nil)
         // The panel's close is synchronous. If it was already off screen the
         // panel intentionally posts no close callback, so never leave the gate
@@ -1106,7 +2205,9 @@ final class StatusBarController: NSObject {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let policy = PopoverDismissalPolicy(
-                    statusItemFrame: self.statusItemButtonScreenFrame()
+                    statusItemFrame: self.statusItemButtonScreenFrame(),
+                    instanceFrames: (self.menuBarInstanceHoverProvider?() ?? []).map(\.frame),
+                    panelFrames: self.panelWindowFrames
                 )
                 // A click on the status item is the item's own toggle, not an
                 // outside click. Dismissing here would close on mouse-down and
@@ -1120,6 +2221,15 @@ final class StatusBarController: NSObject {
                 self.popover.performClose(nil)
             }
         }
+    }
+
+    /// Every visible panel of the group, in screen coordinates. A click inside
+    /// any of them belongs to the group rather than to an outside app.
+    private var panelWindowFrames: [NSRect] {
+        var frames: [NSRect] = []
+        if popover.isShown { frames.append(popover.frame) }
+        if detailPanel.isShown { frames.append(detailPanel.frame) }
+        return frames
     }
 
     /// The status item button's rectangle in screen coordinates, when the item
@@ -1162,26 +2272,68 @@ final class StatusBarController: NSObject {
     }
 
     private func shouldConsumeVolumeScrollWheel(_ event: NSEvent) -> Bool {
-        guard event.window === popover.contentViewController?.view.window else { return false }
-
+        let panelWindow = popover.contentViewController?.view.window
+        let isPanelWindow = event.window === panelWindow
         let point = event.locationInWindow
-        let window = event.window
+        let target = isPanelWindow
+            ? popoverScrollTargets.target(at: point, in: event.window)
+            : nil
+        let hit = isPanelWindow ? event.window?.contentView?.hitTest(point) : nil
+        let overScrollView = isPanelWindow && isPointerOverScrollableScrollView(event)
+        let pageOverflows = isPanelWindow && panelPageOverflows()
+
+        let consumed = decideVolumeWheel(
+            event,
+            isPanelWindow: isPanelWindow,
+            target: target,
+            hit: hit,
+            overScrollView: overScrollView,
+            pageOverflows: pageOverflows
+        )
+        return consumed
+    }
+
+    private func decideVolumeWheel(
+        _ event: NSEvent,
+        isPanelWindow: Bool,
+        target: PanelLevelScrollTarget?,
+        hit: NSView?,
+        overScrollView: Bool,
+        pageOverflows: Bool
+    ) -> Bool {
+        guard isPanelWindow else { return false }
 
         // 1. The registered slider directly under the pointer owns the wheel,
         //    before any scroll view or the panel-wide fallback (issue #256).
-        if let target = popoverScrollTargets.target(at: point, in: window) {
+        //    With wheel slider adjustment off, the event stays with the panel's
+        //    scroll view instead (issue #417).
+        switch PanelScrollSliderRouting.decision(
+            target: target,
+            wheelAdjustsSliders: settings.popupPanelScrollWheelAdjustsSliders
+        ) {
+        case .adjust(let target):
             return consumeScroll(target: target, event: event)
+        case .scrollPanel:
+            return false
+        case .notOverSlider:
+            break
         }
 
         // 1b. A control that handles the wheel itself (e.g. the compact Adaptive
         //     strength bar) keeps the event, so the panel-wide volume fallback
         //     never turns its scroll into a volume change.
-        if let hit = window?.contentView?.hitTest(point), hit.handlesScrollWheelItself {
+        if let hit, hit.handlesScrollWheelItself {
             return false
         }
 
-        // 2. A scrollable scroll view under the pointer owns the wheel.
-        if isPointerOverScrollableScrollView(event) { return false }
+        // 2. A page that overflows owns the wheel everywhere over the panel, not
+        //    only under the pointer. Between rows the pointer can miss the
+        //    scroll view in hit testing, and consuming the gesture as a volume
+        //    step left the page visibly unscrollable.
+        if pageOverflows { return false }
+
+        // 3. A scrollable scroll view under the pointer owns the wheel.
+        if overScrollView { return false }
 
         // 3. Opt-in summary-page fallback to the output volume. Sliders were
         //    handled above; detail pages never change volume (issue #324).
@@ -1339,6 +2491,13 @@ final class StatusBarController: NSObject {
         )
     }
 
+    /// Whether the panel's one scroll surface has content below the fold,
+    /// independent of where the pointer is.
+    private func panelPageOverflows() -> Bool {
+        guard let rootView = popover.contentViewController?.view else { return false }
+        return PanelScrollHitTesting.panelHasOverflowingScrollView(in: rootView)
+    }
+
     private func resetVolumeScrollSession() {
         volumeScrollSession.reset()
         brightnessScrollSession.reset()
@@ -1346,6 +2505,15 @@ final class StatusBarController: NSObject {
     }
 
     private func handlePanelDidClose() {
+        PersonalActions.shared.stopKeyboardCleaning()
+        // Any path that closes the summary also takes the attached detail with
+        // it, without letting the detail close clear the remembered route.
+        if detailPanel.isShown {
+            rememberDetailHeight()
+            isDetailPanelClosing = true
+            detailPanel.performClose(nil)
+            isDetailPanelClosing = false
+        }
         // A close while a mouse button is held is a mouse-down dismissal (the
         // outside-click monitor or a focus-loss close during the press). The
         // same click's mouse-up must not reopen the panel (issue #224 follow-up
@@ -1363,6 +2531,9 @@ final class StatusBarController: NSObject {
         )
         popoverWindowFocusCancellables.removeAll()
         isPopoverClosing = false
+        popoverPresentedByHover = false
+        cancelHoverTransition()
+        removePanelHoverTracking()
         removePopoverDismissMonitor()
         removeVolumeScrollMonitor()
         if backgroundUITesting.isEnabled && backgroundUITesting.opensStatusPanel {
@@ -1443,9 +2614,22 @@ final class StatusBarController: NSObject {
         }
         panelViewModel.stop()
         panelViewModel.releaseInactivePresentationState()
+        releaseDetailContentIfPresent()
         if endedContentOwnership {
             onPopoverContentReleased?()
         }
+    }
+
+    /// Releases the attached detail window's SwiftUI root while it is hidden.
+    ///
+    /// The detail window is built lazily and shares `panelViewModel`, so leaving
+    /// its hosting view installed keeps a second SwiftUI hierarchy observing
+    /// every hardware and status update — a hidden view graph that costs both
+    /// memory and idle CPU. Reopening rebuilds it through
+    /// `installDetailContentIfNeeded`.
+    private func releaseDetailContentIfPresent() {
+        guard !detailPanel.isShown, detailPanel.contentViewController != nil else { return }
+        detailPanel.contentViewController = nil
     }
 
     /// The backing scale a menu-bar raster should be drawn at, plus whether
@@ -1728,7 +2912,10 @@ final class StatusBarController: NSObject {
         guard animationLayerPresenter.display(
             image,
             in: context.button,
-            contentSize: CGSize(width: context.iconSize, height: context.iconSize),
+            // Match the padded menu-bar raster both halves share: the base
+            // and the chromatic overlay are nudged up together, and neither
+            // is re-sampled or clipped.
+            contentSize: StatusIconRenderer.menuBarPresentationSize(for: context.iconSize),
             backingScale: context.backingScale
         ) != nil else {
             animationLayerPresenter.clear()
@@ -1752,13 +2939,12 @@ final class StatusBarController: NSObject {
         in context: PresentationContext
     ) {
         animationLayerPresenter.clear()
-        guard let image = StatusIconRenderer.image(
+        guard let image = StatusIconRenderer.menuBarImage(
             scene: context.scene,
             size: context.iconSize,
             scale: context.backingScale,
             appearance: context.appearance,
-            phase: phase,
-            supersample: 2
+            phase: phase
         ) else {
             return
         }
@@ -1773,13 +2959,36 @@ final class StatusBarController: NSObject {
     /// includes every phase so the 20-fps stream cannot be deduplicated as static.
     private func renderAnimationPhase(_ phase: ChargingEffectPhase?) {
         currentChargingEffectPhase = phase
+        applyIconRenderCadence()
         presentMenuBar(phase: phase)
+    }
+
+    /// Keeps the static icon on the user's UI refresh interval while the
+    /// charging effect is not presenting frames. An active animation keeps the
+    /// 20-fps floor so the effect never slows to the data cadence.
+    private func applyIconRenderCadence() {
+        let animating = isMenuBarChargingEffectEnabled && currentChargingEffectPhase != nil
+        let floor = animating
+            ? IconRenderCoalescer.defaultMinimumInterval
+            : max(IconRenderCoalescer.defaultMinimumInterval,
+                  TimeInterval(settings.hardwareUIRefreshIntervalSeconds))
+        renderCoalescer.setMinimumInterval(floor)
     }
 
     /// The status, the appearance, and the window's effective appearance all feed
     /// one cached render, so the newest state wins over a redraw that is still
     /// waiting out the coalescing interval.
     private func renderLatestScene() {
+        if isDisplayAsleep {
+            let now = Date()
+            if let lastAsleepRenderAt,
+               now.timeIntervalSince(lastAsleepRenderAt) < Self.asleepRenderInterval {
+                return
+            }
+            lastAsleepRenderAt = now
+        } else {
+            lastAsleepRenderAt = nil
+        }
         presentMenuBar(phase: currentChargingEffectPhase)
     }
 
@@ -1818,7 +3027,12 @@ final class StatusBarController: NSObject {
     }
 
     @objc private func handleOpenSettings() {
-        popover.performClose(nil)
+        if settings.keepsPanelOpenWhenOpeningSettings {
+            // Keep the panel alive across the key/main handoff to Settings.
+            popover.disablesDismissOnResignForTesting = true
+        } else {
+            popover.performClose(nil)
+        }
         openSettings()
     }
 
@@ -2018,8 +3232,9 @@ final class StatusBarController: NSObject {
         let screens = NSScreen.screens.map {
             StatusPanelShortcutScreen(frame: $0.frame, visibleFrame: $0.visibleFrame)
         }
+        let anchor = visibleMenuBarAnchor()
         let decision = StatusMenuPresentationPolicy.decision(
-            menuBarRect: visibleMenuBarAnchor()?.screenRect,
+            menuBarRect: anchor?.screenRect,
             isStatusItemVisible: isStatusItemVisible,
             screens: screens,
             attempt: attempt
@@ -2039,12 +3254,22 @@ final class StatusBarController: NSObject {
             updateTarget: self,
             updateAction: #selector(handleCheckForUpdates)
         )
-        guard let button = statusItem.button else { return }
-        menu.popUp(
-            positioning: nil,
-            at: NSPoint(x: 0, y: button.bounds.maxY + 4),
-            in: button
-        )
+        guard let anchor else { return }
+        // Anchor the menu's top-left just below the status item in screen
+        // coordinates, clamped to the menu bar's lower edge. The previous
+        // `button.bounds.maxY + 4` in the button's own coordinates did not
+        // account for the status item being centred inside the menu bar: on
+        // macOS 15 the menu's top edge started inside the 38pt (notched) bar,
+        // so its first row (the version line) was clipped and AppKit turned the
+        // menu into a scrollable one with a chevron. Screen coordinates plus the
+        // clamp are independent of the button's orientation and bar height.
+        guard let point = StatusMenuPresentationPolicy.anchorPoint(
+            for: anchor.screenRect,
+            screens: screens
+        ) else {
+            return
+        }
+        menu.popUp(positioning: nil, at: point, in: nil)
     }
 }
 
