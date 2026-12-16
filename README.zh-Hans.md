@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/menu-bar-wifi.jpg" width="1000" alt="Status Trio 菜单栏图标：连接 Wi-Fi 时显示 Wi-Fi 图标，并展开状态弹层">
+  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="Status Trio 菜单栏上并排多个文字实例和圆环图标，状态面板展开显示 CPU 详情、硬件圆环、电池、蓝牙设备和音频输出">
 </p>
 
 Status Trio 是一个原生 macOS 状态应用，将 Wi-Fi、电池和音量整合进一个紧凑、可配置的图标，可显示在菜单栏、程序坞，或两处同时显示。弹出面板比图标本身更深入：Wi-Fi 面板可查看附近网络与链路详情，蓝牙面板列出已配对设备，还有电池详情页，以及当前正在播放的音频设备。灵感源自 iPhone Duo 将 Wi-Fi、电池和蜂窝网络合并展示的状态栏图标，并在 Mac 上以音量替代蜂窝网络。
@@ -159,10 +159,6 @@ brew upgrade --cask status-trio
 ## 多个图标实例
 
 **设置 › 应用图标** 里列出主图标和圆环实例；菜单栏最多容纳 20 个实例，文字实例与圆环实例合计。每个实例自己决定圆弧内容、中间图标、底部显示和点击行为；尺寸、描边宽度、字号缩放这类「多大」的设置仍然共用，整排看起来才一致。实例可以单独启用、改名、删除，而且所有实例共用同一份系统快照，多几个图标不会多采样、多耗电。
-
-<p align="center">
-  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="Status Trio 菜单栏上并排多个文字实例和圆环图标，状态面板展开显示 CPU 详情、硬件圆环、电池、蓝牙设备和音频输出">
-</p>
 
 ## 系统要求
 

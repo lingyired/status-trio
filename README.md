@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/menu-bar-wifi.jpg" width="1000" alt="Status Trio menu bar icon showing the Wi-Fi glyph while connected to Wi-Fi, with its status popover open">
+  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="Status Trio with several menu bar instances and ring icons, and its status panel open showing CPU details, hardware rings, battery, Bluetooth devices, and audio output">
 </p>
 
 Status Trio is a native macOS status app that combines Wi-Fi, battery, and volume into one compact, configurable icon, shown in the menu bar, in the Dock, or in both. Its popover goes deeper than the icon: a Wi-Fi panel for nearby networks and link details, a Bluetooth panel for paired devices, a Battery Details page, and the audio devices that are playing. It is inspired by the iPhone Duo's combined status bar icon for Wi-Fi, Battery, and Cellular Data, adapted for Mac with Volume instead of Cellular Data.
@@ -159,10 +159,6 @@ The menu bar is not limited to the one combined icon. **Settings › Menu Bar In
 ## Multiple icon instances
 
 **Settings › App Icon** lists the main icon plus ring instances; the menu bar holds up to 20 instances in total, text and ring together. Each ring instance defines its own arc layers, center icon, bottom display, and click interaction, while size, stroke width, and type scale stay shared so the row looks consistent. Instances are enabled, renamed, and deleted independently, and every instance renders from the same system snapshot, so extra icons add no sampling or polling.
-
-<p align="center">
-  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="Status Trio with several menu bar instances and ring icons, and its status panel open showing CPU details, hardware rings, battery, Bluetooth devices, and audio output">
-</p>
 
 ## Requirements
 

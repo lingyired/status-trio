@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/menu-bar-wifi.jpg" width="1000" alt="Wi-Fi に接続中で Wi-Fi グリフを表示する Status Trio のメニューバーアイコン。ステータスポップオーバーを開いた状態">
+  <img src="screenshots/status-trio-menu-bar-instances-panel.jpg" width="880" alt="複数のメニューバーインスタンスとリングアイコンが並ぶ Status Trio。ステータスパネルには CPU の詳細、ハードウェアのリング、バッテリー、Bluetooth デバイス、オーディオ出力が表示されている">
 </p>
 
 Status Trio は、Wi-Fi、バッテリー、音量を 1 つのコンパクトでカスタマイズ可能なアイコンにまとめ、メニューバー、Dock、またはその両方に表示するネイティブ macOS ステータスアプリです。ポップオーバーはアイコンよりさらに踏み込み、近くのネットワークとリンク詳細を表示する Wi-Fi パネル、ペアリング済みデバイスを表示する Bluetooth パネル、バッテリーの詳細ページ、再生中のオーディオデバイスを備えています。iPhone Duo が Wi-Fi、バッテリー、モバイル通信を 1 つのステータスバーアイコンにまとめていることに着想を得て、Mac 向けにモバイル通信の代わりに音量を使う形に合わせています。
