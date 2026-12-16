@@ -139,6 +139,9 @@ final class MenuBarTrayController: ObservableObject {
         phase = .expanded
         if canManage {
             competitorRunning = Self.iBarRunning
+            // Failure leaves outstanding claims on the normal recovery path.
+            do { try visibility.reconcileForLaunch() }
+            catch { report(error) }
             if !visibility.owned.isEmpty || (competitorRunning && visibility.wantsCollapse) {
                 // Unclean shutdown or a competing manager. Recover before allowing
                 // another collapse, without automatically taking control again.

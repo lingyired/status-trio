@@ -85,6 +85,23 @@ private struct MenuBarSwitchList {
         return locations.contains { Self.bundle($0) == id }
     }
 
+    /// macOS can replace an app's launcher path and our temporary association
+    /// with a different bundle (e.g. a test runner) and re-enable the switch.
+    /// This is evidence for retiring our journal only, never permission to
+    /// write a proxy. Duplicate owners, mixed records and disabled flags fail closed.
+    func isRestoredProxy(_ id: String) -> Bool {
+        guard providers[id] == id, let index = indices[id], let key = locationKeys[id],
+              let row = entries[index] as? [String: Any], Self.bundle(row["location"]) == id,
+              (row["menuItemLocations"] == nil) != (row["statusItemLocations"] == nil),
+              let locations = row[key] as? [Any], !locations.isEmpty,
+              let flag = row["isAllowed"] as? NSNumber, CFGetTypeID(flag) == CFBooleanGetTypeID(),
+              flag.boolValue else { return false }
+        return locations.allSatisfy { location in
+            guard let bundle = Self.bundle(location) else { return false }
+            return bundle != id && providers[bundle] == id
+        }
+    }
+
     private static func isPathLocation(_ value: Any) -> Bool {
         guard let item = value as? [String: Any], item.count == 1 else { return false }
         if let path = item["path"] as? [String: Any], let raw = path["_0"] as? String {
@@ -205,6 +222,19 @@ final class MenuBarTrayVisibility {
         try update(to: [])
     }
 
+    /// An older build may have left just an already-restored proxy behind.
+    /// A real outstanding switch must still take the recovery-only startup path.
+    func reconcileForLaunch() throws {
+        guard !owned.isDisjoint(with: supplemental) else { return }
+        try retireReplacedLinks(in: MenuBarSwitchList(store.read()))
+    }
+
+    private func retireReplacedLinks(in list: MenuBarSwitchList) throws {
+        let retired = supplemental.filter { list.isRestoredProxy($0) }
+        guard !retired.isEmpty else { return }
+        try saveRecovery(owned.subtracting(retired), additions: supplemental.subtracting(retired))
+    }
+
     var needsLocationCleanup: Bool { !supplemental.isSubset(of: owned) }
 
     /// MenuBarAgent needs the bundle association *while* processing the ON
@@ -218,6 +248,10 @@ final class MenuBarTrayVisibility {
         var removed = Set<String>()
         var resolved = Set<String>()
         for id in pending where Self.eligible(id) {
+            if list.isRestoredProxy(id) {
+                resolved.insert(id)
+                continue
+            }
             guard (try? list.allowed(id)) == true else { continue }
             if list.containsBundleLocation(id) {
                 guard list.editBundleLocation(id, adding: false) else { continue }
@@ -253,12 +287,18 @@ final class MenuBarTrayVisibility {
         guard defaults.synchronize() else { throw MenuBarSwitchError.unverified }
     }
 
-    private func update(to target: Set<String>) throws {
-        let affected = target.union(owned)
-        guard !affected.isEmpty else { return }
-        guard affected.allSatisfy({ Self.eligible($0) }) else { throw MenuBarSwitchError.incompatible }
+    private func update(to requested: Set<String>) throws {
+        guard !requested.isEmpty || !owned.isEmpty else { return }
+        guard requested.union(owned).allSatisfy({ Self.eligible($0) }) else { throw MenuBarSwitchError.incompatible }
         let original = try store.read()
         var list = try MenuBarSwitchList(original)
+        try retireReplacedLinks(in: list)
+        // Preserve the user's order and selection so the app can participate
+        // again when its own switch returns. Never accept a new proxy selection.
+        let target = requested.filter { id in
+            !selection.contains(id) || owned.contains(id) || !list.isRestoredProxy(id)
+        }
+        let affected = target.union(owned)
         var changes = [String: Bool]()
         let observed = Set(defaults.stringArray(forKey: MenuBarItemScanner.knownBundleIDsDefaultsKey) ?? [])
         var linked = Set<String>()

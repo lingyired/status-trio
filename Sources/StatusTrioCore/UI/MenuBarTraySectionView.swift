@@ -23,6 +23,18 @@ struct MenuBarTraySectionView: View {
                 hint(.menuBarTrayConflict)
             }
             if let notice = controller.notice { hint(notice) }
+            if controller.draft == nil, controller.canRestore, let selectable = controller.selectableIDs {
+                let unavailable = grid.items.filter {
+                    guard let id = controller.switchID(for: $0) else { return false }
+                    return !selectable.contains(id)
+                }.map { displayLabel(for: $0) }
+                if !unavailable.isEmpty {
+                    Label(localization.string(.menuBarTrayUnavailable) + " · " + unavailable.formatted(),
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if controller.draft == nil, !controller.stillVisible.isEmpty {
                 let names = grid.items.filter {
                     controller.stillVisible.contains(controller.switchID(for: $0) ?? "")

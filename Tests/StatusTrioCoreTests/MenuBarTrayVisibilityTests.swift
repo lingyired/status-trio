@@ -324,6 +324,74 @@ final class MenuBarTrayVisibilityTests: XCTestCase {
         }
     }
 
+    func testReassignedLauncherDoesNotBlockSavedSelectionOrChangeProtectedProvider() throws {
+        try withSession { session, store, prefs in
+            let app = "example.editor"
+            prefs.set([app], forKey: "menuBarTray.knownBundleIDs")
+            store.bytes = try encode(mapped(app, ["/Launcher"]) + record("b"))
+            try session.apply([app, "b"])
+            try session.restoreForQuit()
+            // Older builds left both recovery entries when macOS replaced a
+            // launcher path and our temporary association with a test runner.
+            prefs.set([app], forKey: "menuBarTray.restore.v1")
+            let proxy = mapped(app, ["com.apple.dt.xctest.tool"])
+            store.bytes = try encode(proxy + record("b"))
+            let reopened = MenuBarTrayVisibility(defaults: prefs, store: store)
+            try reopened.reconcileForLaunch()
+            XCTAssertTrue(reopened.owned.isEmpty)
+            XCTAssertTrue(reopened.wantsCollapse)
+            XCTAssertEqual(store.writes, 2)
+            try reopened.resume()
+            XCTAssertEqual(reopened.owned, ["b"])
+            XCTAssertEqual(reopened.selection, [app, "b"])
+            XCTAssertEqual(try reopened.availableIDs(), ["b"])
+            XCTAssertFalse(reopened.needsLocationCleanup)
+            try assertEntries(store.bytes, proxy + record("b", allowed: false))
+            try reopened.reveal("b")
+            try assertEntries(store.bytes, proxy + record("b"))
+            try reopened.apply([app, "b"])
+            try reopened.restoreForQuit()
+            try assertEntries(store.bytes, proxy + record("b"))
+            store.bytes = try encode(record(app) + record("b"))
+            try reopened.resume()
+            XCTAssertEqual(reopened.owned, [app, "b"])
+        }
+    }
+
+    func testQuitForgetsOnlyReplacedLinksAlreadyEnabledByTheSystem() throws {
+        try withSession { session, store, prefs in
+            prefs.set(["a", "b"], forKey: "menuBarTray.knownBundleIDs")
+            store.bytes = try encode(mapped("a", ["/A"]) + mapped("b", ["/B"]))
+            try session.apply(["a", "b"])
+            let external = mapped("a", ["com.apple.dt.xctest.tool"]) + mapped("b", ["proxy"], allowed: false)
+            store.bytes = try encode(external)
+            XCTAssertThrowsError(try session.restoreForQuit())
+            XCTAssertEqual(session.owned, ["b"])
+            XCTAssertEqual(prefs.stringArray(forKey: "menuBarTray.addedLocations.v1"), ["b"])
+            XCTAssertEqual(store.writes, 1)
+            try assertEntries(store.bytes, external)
+        }
+    }
+
+    func testRelaunchCannotForgetARealClaimOrAnAmbiguousOwner() throws {
+        try withSession { session, store, prefs in
+            prefs.set(["a"], forKey: "menuBarTray.knownBundleIDs")
+            store.bytes = try encode(mapped("a", ["/A"]) + record("b"))
+            try session.apply(["a", "b"])
+            let proxy = mapped("a", ["com.apple.dt.xctest.tool"])
+            store.bytes = try encode(proxy + proxy + record("b", allowed: false))
+            let reopened = MenuBarTrayVisibility(defaults: prefs, store: store)
+            try reopened.reconcileForLaunch()
+            XCTAssertEqual(reopened.owned, ["a", "b"])
+            store.bytes = try encode(proxy + record("b", allowed: false))
+            try reopened.reconcileForLaunch()
+            XCTAssertEqual(reopened.owned, ["b"])
+            XCTAssertEqual(store.writes, 1)
+            try reopened.showAll()
+            try assertEntries(store.bytes, proxy + record("b"))
+        }
+    }
+
     func testFreshCatalogExcludesDisabledAndProtectedSwitchesAndDoesNotWrite() throws {
         try withSession { session, store, _ in
             store.bytes = try encode(record("com.apple.clock") + record("cn.better365.iBar")
