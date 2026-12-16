@@ -1911,3 +1911,7 @@
 "quickActions.personal.permissionTitle" = "需要輔助使用權限";
 "quickActions.personal.permissionOpen" = "開啟系統設定";
 "quickActions.personal.keyboardCleaningHint" = "目前已開啟鍵盤清潔，按 %@ 退出，或在 Status Trio 面板中關閉";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "電池與功耗";
+"menubar.iconPreset.fanTemperature" = "風扇與溫度";
+"menubar.iconPreset.airPodsInputSource" = "AirPods 與輸入法";

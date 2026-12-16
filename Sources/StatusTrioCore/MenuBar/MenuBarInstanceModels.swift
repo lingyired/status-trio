@@ -599,8 +599,9 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
     var rightClick: InstanceRightClick
     /// Only meaningful while `clickAction` opens a detail route.
     var detailPresentation: InstanceDetailPresentation
-    /// Stable catalog id for the nine built-in presets; nil for ordinary
-    /// user-created or imported instances.
+    /// Stable catalog id for a built-in preset; nil for ordinary user-created
+    /// or imported instances. `MenuBarPreset` owns the text ids and
+    /// `IconInstancePreset` owns the `appIcon.*` ring ids.
     var presetID: String?
     /// Set only when the user renames a built-in preset. When nil, the name
     /// follows the current interface language.

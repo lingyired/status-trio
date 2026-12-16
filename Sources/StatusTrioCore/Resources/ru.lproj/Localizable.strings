@@ -1911,3 +1911,7 @@
 "quickActions.personal.permissionTitle" = "Требуется доступ «Универсальный доступ»";
 "quickActions.personal.permissionOpen" = "Открыть настройки системы";
 "quickActions.personal.keyboardCleaningHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы выйти, или отключите её в панели Status Trio.";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Аккумулятор и питание";
+"menubar.iconPreset.fanTemperature" = "Вентилятор и температура";
+"menubar.iconPreset.airPodsInputSource" = "AirPods и источник ввода";

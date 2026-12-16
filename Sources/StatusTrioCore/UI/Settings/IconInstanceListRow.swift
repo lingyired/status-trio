@@ -83,7 +83,9 @@ struct IconInstanceListRow<Actions: View>: View {
         guard let instance = row.instance else {
             return L(.settingsAppIconMainIcon)
         }
-        return instance.name.isEmpty ? L(.menuBarEditorUntitled) : instance.name
+        return MenuBarInstanceNaming.displayName(
+            for: instance, localization: localization
+        )
     }
 
     private var summary: String {

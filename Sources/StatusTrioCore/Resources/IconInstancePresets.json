@@ -1,0 +1,547 @@
+{
+  "format": "status-trio.menu-bar-instances",
+  "instances": [
+    {
+      "clickAction": {
+        "panel": {
+          "_0": "cpu"
+        }
+      },
+      "content": {
+        "ring": {
+          "airPodsLeftArcColor": "blue",
+          "airPodsRightArcColor": "primary",
+          "airPodsRingFallback": "battery",
+          "airPodsRingUsesDualRing": true,
+          "airPodsSingleArcColor": "primary",
+          "appearance": {
+            "batterySymbolScale": 1.1,
+            "iconSize": 24,
+            "ringShape": "roundedSquare",
+            "ringStrokeStyle": "regular",
+            "wifiSymbolScale": 1.35
+          },
+          "batteryBottomIndicatorStyle": "dots",
+          "batteryChargingMarker": "bolt",
+          "batteryConnectedMarker": "plug",
+          "batteryCriticalThreshold": 20,
+          "batteryFullThreshold": 100,
+          "batteryNoBatteryMarker": "bolt",
+          "batteryOnBatteryMarker": "percentage",
+          "batterySplitGapProgress": false,
+          "batteryStatusColors": {
+            "charging": "system",
+            "connected": "system",
+            "critical": "system",
+            "discharging": "system",
+            "highPower": "system",
+            "lowPower": "system"
+          },
+          "bluetoothAudioIconChoice": "automatic",
+          "bluetoothVolumeColor": "automatic",
+          "bottomIndicatorMetric": "cpuTemperature",
+          "bottomIndicatorSource": "metric",
+          "centerCustomIcon": {
+            "source": {
+              "sfSymbol": {
+                "_0": "cpu"
+              }
+            },
+            "tint": true
+          },
+          "centerMetric": "cpuFrequency",
+          "connectionCenterSource": "hardwareMetric",
+          "hardwareRingConfiguration": {
+            "color": {
+              "memoryPressureCriticalColor": {
+                "alpha": 1,
+                "blue": 0.329412,
+                "green": 0.329412,
+                "red": 0.894118
+              },
+              "memoryPressureNormalColor": {
+                "alpha": 1,
+                "blue": 0.34901960784313724,
+                "green": 0.7803921568627451,
+                "red": 0.20392156862745098
+              },
+              "memoryPressureWarningColor": {
+                "alpha": 1,
+                "blue": 0.141176,
+                "green": 0.647059,
+                "red": 0.960784
+              },
+              "monochrome": false,
+              "thresholdColors": true
+            },
+            "layout": "dual",
+            "overrides": [],
+            "primaryMetric": "cpuUsage",
+            "secondaryMetric": "cpuTemperature",
+            "temperatureUnitStyle": "compact",
+            "topContent": {
+              "kind": "hidden"
+            },
+            "topMarkerScale": 1
+          },
+          "inputSourceMarkerStyle": "script",
+          "metricBottomIndicatorStyle": "arc",
+          "outerRingContent": "hardwareMonitor",
+          "prioritizesNetworkErrors": true,
+          "showsAirPodsTopSymbolInRing": true,
+          "showsWiFiIconForEthernet": false,
+          "showsWiFiIconForHotspot": false,
+          "showsWiFiIconForInternetSharing": false,
+          "showsWiFiIconForTemporaryConnection": false,
+          "usesBatteryStatusColors": true,
+          "volumeDisplayStyle": "dots",
+          "wifiBottomIndicatorStyle": "dots"
+        },
+        "type": "ring"
+      },
+      "detailPresentation": "withSummary",
+      "hoverAction": {
+        "none": {}
+      },
+      "id": "C676765B-07DB-4C7C-824A-EC33D2C3D347",
+      "innerPadding": 0,
+      "isEnabled": false,
+      "layoutMode": "singleLine",
+      "name": "CPU",
+      "outerMargin": 4,
+      "presetID": "appIcon.cpu",
+      "rightClick": {
+        "sameAsMainIcon": {}
+      },
+      "top": {
+        "alignment": "leading",
+        "color": {
+          "systemDefault": {}
+        },
+        "elements": [
+          {
+            "content": {
+              "text": "CPU",
+              "type": "text"
+            },
+            "id": "C676765B-07DB-4C7C-824A-EC33D2C3D347"
+          }
+        ],
+        "isBold": false,
+        "leadingIconSize": 16,
+        "usesMonospacedDigits": true
+      }
+    },
+    {
+      "clickAction": {
+        "panel": {
+          "_0": "battery"
+        }
+      },
+      "content": {
+        "ring": {
+          "airPodsLeftArcColor": "blue",
+          "airPodsRightArcColor": "primary",
+          "airPodsRingFallback": "battery",
+          "airPodsRingUsesDualRing": true,
+          "airPodsSingleArcColor": "primary",
+          "appearance": {
+            "batterySymbolScale": 1.1,
+            "iconSize": 24,
+            "ringShape": "roundedSquare",
+            "ringStrokeStyle": "regular",
+            "wifiSymbolScale": 1.4
+          },
+          "batteryBottomIndicatorStyle": "dots",
+          "batteryChargingMarker": "bolt",
+          "batteryConnectedMarker": "plug",
+          "batteryCriticalThreshold": 20,
+          "batteryFullThreshold": 100,
+          "batteryNoBatteryMarker": "bolt",
+          "batteryOnBatteryMarker": "percentage",
+          "batterySplitGapProgress": false,
+          "batteryStatusColors": {
+            "charging": "system",
+            "connected": "system",
+            "critical": "system",
+            "discharging": "system",
+            "highPower": "system",
+            "lowPower": "system"
+          },
+          "bluetoothAudioIconChoice": "automatic",
+          "bluetoothVolumeColor": "automatic",
+          "bottomIndicatorMetric": "batteryTemperature",
+          "bottomIndicatorSource": "metric",
+          "centerCustomIcon": {
+            "source": {
+              "sfSymbol": {
+                "_0": "memorychip"
+              }
+            },
+            "tint": true
+          },
+          "centerMetric": "cpuUsage",
+          "connectionCenterSource": "power",
+          "hardwareRingConfiguration": {
+            "color": {
+              "memoryPressureCriticalColor": {
+                "alpha": 1,
+                "blue": 0.329412,
+                "green": 0.329412,
+                "red": 0.894118
+              },
+              "memoryPressureNormalColor": {
+                "alpha": 1,
+                "blue": 0.34901960784313724,
+                "green": 0.7803921568627451,
+                "red": 0.20392156862745098
+              },
+              "memoryPressureWarningColor": {
+                "alpha": 1,
+                "blue": 0.141176,
+                "green": 0.647059,
+                "red": 0.960784
+              },
+              "monochrome": false,
+              "thresholdColors": true
+            },
+            "layout": "single",
+            "overrides": [],
+            "primaryMetric": "memoryUsage",
+            "temperatureUnitStyle": "compact",
+            "topContent": {
+              "kind": "hidden"
+            },
+            "topMarkerScale": 1
+          },
+          "inputSourceMarkerStyle": "script",
+          "metricBottomIndicatorStyle": "arc",
+          "outerRingContent": "systemBattery",
+          "prioritizesNetworkErrors": true,
+          "showsAirPodsTopSymbolInRing": true,
+          "showsWiFiIconForEthernet": false,
+          "showsWiFiIconForHotspot": false,
+          "showsWiFiIconForInternetSharing": false,
+          "showsWiFiIconForTemporaryConnection": false,
+          "usesBatteryStatusColors": true,
+          "volumeDisplayStyle": "dots",
+          "wifiBottomIndicatorStyle": "dots"
+        },
+        "type": "ring"
+      },
+      "detailPresentation": "withSummary",
+      "hoverAction": {
+        "none": {}
+      },
+      "id": "7534B955-3AE7-4B59-932C-7224AFA75544",
+      "innerPadding": 0,
+      "isEnabled": false,
+      "layoutMode": "singleLine",
+      "name": "电池与功耗",
+      "outerMargin": 4,
+      "presetID": "appIcon.batteryPower",
+      "rightClick": {
+        "quickAction": {
+          "_0": "toggleLowPowerMode"
+        }
+      },
+      "top": {
+        "alignment": "leading",
+        "color": {
+          "systemDefault": {}
+        },
+        "elements": [
+          {
+            "content": {
+              "text": "电池与功耗",
+              "type": "text"
+            },
+            "id": "7534B955-3AE7-4B59-932C-7224AFA75544"
+          }
+        ],
+        "isBold": false,
+        "leadingIconSize": 16,
+        "usesMonospacedDigits": true
+      }
+    },
+    {
+      "clickAction": {
+        "panel": {
+          "_0": "fan"
+        }
+      },
+      "content": {
+        "ring": {
+          "airPodsLeftArcColor": "blue",
+          "airPodsRightArcColor": "primary",
+          "airPodsRingFallback": "battery",
+          "airPodsRingUsesDualRing": true,
+          "airPodsSingleArcColor": "primary",
+          "appearance": {
+            "batterySymbolScale": 1.1,
+            "iconSize": 24,
+            "ringShape": "square",
+            "ringStrokeStyle": "regular",
+            "wifiSymbolScale": 1.35
+          },
+          "batteryBottomIndicatorStyle": "dots",
+          "batteryChargingMarker": "bolt",
+          "batteryConnectedMarker": "plug",
+          "batteryCriticalThreshold": 20,
+          "batteryFullThreshold": 100,
+          "batteryNoBatteryMarker": "bolt",
+          "batteryOnBatteryMarker": "percentage",
+          "batterySplitGapProgress": false,
+          "batteryStatusColors": {
+            "charging": "system",
+            "connected": "system",
+            "critical": "system",
+            "discharging": "system",
+            "highPower": "system",
+            "lowPower": "system"
+          },
+          "bluetoothAudioIconChoice": "automatic",
+          "bluetoothVolumeColor": "automatic",
+          "bottomIndicatorMetric": "cpuTemperature",
+          "bottomIndicatorSource": "metric",
+          "centerCustomIcon": {
+            "source": {
+              "sfSymbol": {
+                "_0": "fanblades"
+              }
+            },
+            "tint": true
+          },
+          "centerMetric": "cpuUsage",
+          "connectionCenterSource": "customIcon",
+          "hardwareRingConfiguration": {
+            "color": {
+              "memoryPressureCriticalColor": {
+                "alpha": 1,
+                "blue": 0.329412,
+                "green": 0.329412,
+                "red": 0.894118
+              },
+              "memoryPressureNormalColor": {
+                "alpha": 1,
+                "blue": 0.34901960784313724,
+                "green": 0.7803921568627451,
+                "red": 0.20392156862745098
+              },
+              "memoryPressureWarningColor": {
+                "alpha": 1,
+                "blue": 0.141176,
+                "green": 0.647059,
+                "red": 0.960784
+              },
+              "monochrome": false,
+              "thresholdColors": true
+            },
+            "layout": "single",
+            "overrides": [
+              "cpuTemperature",
+              {
+                "criticalThreshold": 95,
+                "displayMaximum": 100,
+                "displayMinimum": 30,
+                "warningThreshold": 70
+              }
+            ],
+            "primaryMetric": "fan",
+            "temperatureUnitStyle": "compact",
+            "topContent": {
+              "kind": "hidden"
+            },
+            "topMarkerScale": 1
+          },
+          "inputSourceCaseDisplay": "uppercase",
+          "inputSourceMarkerStyle": "script",
+          "metricBottomIndicatorStyle": "arc",
+          "outerRingContent": "hardwareMonitor",
+          "prioritizesNetworkErrors": true,
+          "showsAirPodsTopSymbolInRing": true,
+          "showsWiFiIconForEthernet": false,
+          "showsWiFiIconForHotspot": false,
+          "showsWiFiIconForInternetSharing": false,
+          "showsWiFiIconForTemporaryConnection": false,
+          "usesBatteryStatusColors": true,
+          "volumeDisplayStyle": "dots",
+          "wifiBottomIndicatorStyle": "dots"
+        },
+        "type": "ring"
+      },
+      "detailPresentation": "withSummary",
+      "hoverAction": {
+        "none": {}
+      },
+      "id": "82AFB3A1-D506-473D-87F9-4F9DD0717910",
+      "innerPadding": 0,
+      "isEnabled": false,
+      "layoutMode": "singleLine",
+      "name": "风扇与温度",
+      "outerMargin": 4,
+      "presetID": "appIcon.fanTemperature",
+      "rightClick": {
+        "sameAsMainIcon": {}
+      },
+      "top": {
+        "alignment": "leading",
+        "color": {
+          "systemDefault": {}
+        },
+        "elements": [
+          {
+            "content": {
+              "text": "风扇与温度",
+              "type": "text"
+            },
+            "id": "82AFB3A1-D506-473D-87F9-4F9DD0717910"
+          }
+        ],
+        "isBold": false,
+        "leadingIconSize": 16,
+        "usesMonospacedDigits": true
+      }
+    },
+    {
+      "clickAction": {
+        "panel": {
+          "_0": "summary"
+        }
+      },
+      "content": {
+        "ring": {
+          "airPodsLeftArcColor": "blue",
+          "airPodsRightArcColor": "primary",
+          "airPodsRingFallback": "battery",
+          "airPodsRingUsesDualRing": true,
+          "airPodsSingleArcColor": "primary",
+          "appearance": {
+            "batterySymbolScale": 1.1,
+            "iconSize": 24,
+            "ringShape": "circle",
+            "ringStrokeStyle": "regular",
+            "wifiSymbolScale": 1.4
+          },
+          "batteryBottomIndicatorStyle": "dots",
+          "batteryChargingMarker": "bolt",
+          "batteryConnectedMarker": "plug",
+          "batteryCriticalThreshold": 20,
+          "batteryFullThreshold": 100,
+          "batteryNoBatteryMarker": "bolt",
+          "batteryOnBatteryMarker": "percentage",
+          "batterySplitGapProgress": false,
+          "batteryStatusColors": {
+            "charging": "system",
+            "connected": "system",
+            "critical": "system",
+            "discharging": "system",
+            "highPower": "system",
+            "lowPower": "system"
+          },
+          "bluetoothAudioIconChoice": "automatic",
+          "bluetoothVolumeColor": "automatic",
+          "bottomIndicatorMetric": "memoryPressure",
+          "bottomIndicatorSource": "volume",
+          "centerCustomIcon": {
+            "source": {
+              "sfSymbol": {
+                "_0": "cpu"
+              }
+            },
+            "tint": true
+          },
+          "centerMetric": "cpuUsage",
+          "connectionCenterSource": "inputSource",
+          "hardwareRingConfiguration": {
+            "color": {
+              "memoryPressureCriticalColor": {
+                "alpha": 1,
+                "blue": 0.329412,
+                "green": 0.329412,
+                "red": 0.894118
+              },
+              "memoryPressureNormalColor": {
+                "alpha": 1,
+                "blue": 0.34901960784313724,
+                "green": 0.7803921568627451,
+                "red": 0.20392156862745098
+              },
+              "memoryPressureWarningColor": {
+                "alpha": 1,
+                "blue": 0.141176,
+                "green": 0.647059,
+                "red": 0.960784
+              },
+              "monochrome": false,
+              "thresholdColors": true
+            },
+            "layout": "single",
+            "overrides": [
+              "cpuTemperature",
+              {
+                "criticalThreshold": 95,
+                "displayMaximum": 100,
+                "displayMinimum": 30,
+                "warningThreshold": 70
+              }
+            ],
+            "primaryMetric": "batteryLevel",
+            "temperatureUnitStyle": "compact",
+            "topContent": {
+              "kind": "batteryPercentage"
+            },
+            "topMarkerScale": 1
+          },
+          "inputSourceCaseDisplay": "uppercase",
+          "inputSourceMarkerStyle": "script",
+          "metricBottomIndicatorStyle": "arc",
+          "outerRingContent": "airPodsBattery",
+          "prioritizesNetworkErrors": true,
+          "showsAirPodsTopSymbolInRing": true,
+          "showsWiFiIconForEthernet": false,
+          "showsWiFiIconForHotspot": false,
+          "showsWiFiIconForInternetSharing": false,
+          "showsWiFiIconForTemporaryConnection": false,
+          "usesBatteryStatusColors": true,
+          "volumeDisplayStyle": "dots",
+          "wifiBottomIndicatorStyle": "dots"
+        },
+        "type": "ring"
+      },
+      "detailPresentation": "detailOnly",
+      "hoverAction": {
+        "none": {}
+      },
+      "id": "6A06DFA0-12F1-4370-811E-2F73DED822D6",
+      "innerPadding": 0,
+      "isEnabled": false,
+      "layoutMode": "singleLine",
+      "name": "AirPods 与输入法",
+      "outerMargin": 4,
+      "presetID": "appIcon.airPodsInputSource",
+      "rightClick": {
+        "sameAsMainIcon": {}
+      },
+      "top": {
+        "alignment": "leading",
+        "color": {
+          "systemDefault": {}
+        },
+        "elements": [
+          {
+            "content": {
+              "text": "airpods 与输入法",
+              "type": "text"
+            },
+            "id": "6A06DFA0-12F1-4370-811E-2F73DED822D6"
+          }
+        ],
+        "isBold": false,
+        "leadingIconSize": 16,
+        "usesMonospacedDigits": true
+      }
+    }
+  ],
+  "version": 1
+}

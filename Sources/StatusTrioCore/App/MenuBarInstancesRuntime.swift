@@ -263,6 +263,10 @@ final class MenuBarInstancesRuntime: NSObject {
                 store: settings,
                 localization: localization
             )
+            IconInstancePresetSeeder.ensureBuiltIns(
+                store: settings,
+                localization: localization
+            )
         }
         latestHardware = store.hardwareMetrics.observable.snapshot
         latestStatus = store.snapshot

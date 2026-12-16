@@ -112,6 +112,10 @@ struct IconInstancesSectionView: View {
         .onChange(of: listModel.selection) { _ in rebuildEditorForSelection() }
         .onChange(of: localization.resolvedLanguage) { _ in
             listModel.updateLocalization(localization)
+            // Built-in ring names follow the interface language. Keep the
+            // name field in step with the row label so focusing and leaving it
+            // cannot pin the previous language's text as a custom override.
+            refreshInstanceEditorIfChanged()
         }
         .onChange(of: store.menuBarInstances) { _ in
             listModel.synchronizeSelection()
@@ -156,7 +160,11 @@ struct IconInstancesSectionView: View {
                 instancePendingDeletion = nil
             }
         } message: { id in
-            Text(listModel.instance(for: id)?.name ?? "")
+            Text(listModel.instance(for: id).map {
+                MenuBarInstanceNaming.displayName(
+                    for: $0, localization: localization
+                )
+            } ?? "")
         }
     }
 
@@ -170,7 +178,9 @@ struct IconInstancesSectionView: View {
             guard let fields = instance.content.ring else { return nil }
             return IconPreviewInstance(
                 id: instance.id,
-                name: instance.name,
+                name: MenuBarInstanceNaming.displayName(
+                    for: instance, localization: localization
+                ),
                 fields: fields,
                 isEnabled: instance.isEnabled
             )
@@ -345,15 +355,44 @@ struct IconInstancesSectionView: View {
         }
         .disabled(!listModel.canAdd)
         Divider()
-        Button(L(.menuBarEditorDelete), role: .destructive) {
-            instancePendingDeletion = id
+        if let instance = listModel.instance(for: id), instance.isBuiltInPreset {
+            Button(L(.menuBarEditorRestorePreset)) {
+                restorePreset(instance)
+            }
+            if instance.nameOverride != nil {
+                Button(L(.menuBarEditorRestoreDefaultName)) {
+                    restoreDefaultName(instance)
+                }
+            }
+        } else {
+            Button(L(.menuBarEditorDelete), role: .destructive) {
+                instancePendingDeletion = id
+            }
         }
     }
 
     private func beginRename(_ id: IconInstanceRowID) {
         guard let instance = listModel.instance(for: id) else { return }
-        renameText = instance.name
+        renameText = MenuBarInstanceNaming.displayName(
+            for: instance, localization: localization
+        )
         renamingRowID = id
+    }
+
+    private func restorePreset(_ instance: MenuBarInstance) {
+        let alert = NSAlert()
+        alert.messageText = L(.menuBarEditorRestorePreset)
+        alert.informativeText = L(.menuBarEditorRestorePresetMessage)
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: L(.menuBarEditorRestorePreset))
+        alert.addButton(withTitle: L(.commonCancel))
+        alert.applyingStatusTrioAppearance(store.statusTrioAppearance)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        _ = listModel.restorePreset(id: .instance(instance.id))
+    }
+
+    private func restoreDefaultName(_ instance: MenuBarInstance) {
+        _ = listModel.restoreDefaultName(id: .instance(instance.id))
     }
 
     // MARK: - Import / export
@@ -409,7 +448,9 @@ struct IconInstancesSectionView: View {
 
     private var selectedName: String {
         if let instance = listModel.selectedInstance {
-            return instance.name.isEmpty ? L(.menuBarEditorUntitled) : instance.name
+            return MenuBarInstanceNaming.displayName(
+                for: instance, localization: localization
+            )
         }
         return L(.settingsAppIconMainIcon)
     }

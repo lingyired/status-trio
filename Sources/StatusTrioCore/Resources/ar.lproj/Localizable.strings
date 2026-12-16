@@ -1911,3 +1911,7 @@
 "quickActions.personal.permissionTitle" = "يلزم إذن الوصول الشامل";
 "quickActions.personal.permissionOpen" = "فتح إعدادات النظام";
 "quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط %@ للخروج أو أوقفه من لوحة Status Trio.";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "البطارية والطاقة";
+"menubar.iconPreset.fanTemperature" = "المروحة ودرجة الحرارة";
+"menubar.iconPreset.airPodsInputSource" = "AirPods ومصدر الإدخال";

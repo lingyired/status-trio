@@ -1910,3 +1910,7 @@
 "quickActions.personal.permissionTitle" = "Accessibility access needed";
 "quickActions.personal.permissionOpen" = "Open System Settings";
 "quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Press %@ to exit, or turn it off in the Status Trio panel.";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Battery & Power";
+"menubar.iconPreset.fanTemperature" = "Fan & Temperature";
+"menubar.iconPreset.airPodsInputSource" = "AirPods & Input Source";

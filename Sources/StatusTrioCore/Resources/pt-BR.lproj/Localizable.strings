@@ -1911,3 +1911,7 @@
 "quickActions.personal.permissionTitle" = "Acesso de Acessibilidade necessário";
 "quickActions.personal.permissionOpen" = "Abrir Ajustes do Sistema";
 "quickActions.personal.keyboardCleaningHint" = "A limpeza do teclado está ativa. Pressione %@ para sair ou desative-a no painel do Status Trio.";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Bateria e energia";
+"menubar.iconPreset.fanTemperature" = "Ventilador e temperatura";
+"menubar.iconPreset.airPodsInputSource" = "AirPods e fonte de entrada";

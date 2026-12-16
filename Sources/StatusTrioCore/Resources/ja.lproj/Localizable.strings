@@ -1911,3 +1911,7 @@
 "quickActions.personal.permissionTitle" = "アクセシビリティの許可が必要";
 "quickActions.personal.permissionOpen" = "システム設定を開く";
 "quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。%@ を押して終了するか、Status Trio パネルでオフにしてください。";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "バッテリーと電源";
+"menubar.iconPreset.fanTemperature" = "ファンと温度";
+"menubar.iconPreset.airPodsInputSource" = "AirPodsと入力ソース";

@@ -1911,3 +1911,7 @@
 "quickActions.personal.permissionTitle" = "Bedienungshilfen-Zugriff nötig";
 "quickActions.personal.permissionOpen" = "Systemeinstellungen öffnen";
 "quickActions.personal.keyboardCleaningHint" = "Tastaturreinigung ist aktiv. %@ drücken zum Beenden oder im Status Trio-Panel ausschalten.";
+"menubar.iconPreset.cpu" = "CPU";
+"menubar.iconPreset.batteryPower" = "Akku & Energie";
+"menubar.iconPreset.fanTemperature" = "Lüfter & Temperatur";
+"menubar.iconPreset.airPodsInputSource" = "AirPods & Eingabequelle";

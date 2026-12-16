@@ -99,7 +99,13 @@ final class IconInstancesListModel: ObservableObject {
                 outcome.overLimitCount += 1
                 continue
             }
-            store.updateMenuBarInstance(instance)
+            // Imported rings are ordinary instances, even when the exported
+            // source was a built-in preset: importing must not create a second
+            // undeletable built-in or inherit its name override.
+            var imported = instance
+            imported.presetID = nil
+            imported.nameOverride = nil
+            store.updateMenuBarInstance(imported)
             outcome.importedIDs.append(instance.id)
             remaining -= 1
         }
@@ -178,14 +184,23 @@ final class IconInstancesListModel: ObservableObject {
         return instance.id
     }
 
-    /// Copies one ring's layers into a new instance. Refused at the ceiling so
-    /// the button and the model agree on what is possible.
+    /// Copies one complete ring instance into a new ordinary one (new id and
+    /// name, no preset identity), preserving its layers and interaction state.
+    /// Refused at the ceiling so the button and the model agree on what is possible.
     @discardableResult
     func duplicate(_ id: IconInstanceRowID) -> UUID? {
-        guard canAdd, let source = instance(for: id), let fields = source.content.ring else {
+        guard canAdd, let source = instance(for: id), source.content.ring != nil else {
             return nil
         }
-        let copy = MenuBarInstance(name: nextRingName(), content: .ring(fields))
+        // Copy the whole instance, not only its layers: duplicated built-ins
+        // keep their click/hover/right-click actions, detail presentation and
+        // switch state, then become an ordinary deletable copy. This matches
+        // the text-instance page's duplicate semantics.
+        var copy = source
+        copy.id = UUID()
+        copy.presetID = nil
+        copy.nameOverride = nil
+        copy.name = nextRingName()
         store.updateMenuBarInstance(copy)
         selection = .instance(copy.id)
         return copy.id
@@ -210,14 +225,53 @@ final class IconInstancesListModel: ObservableObject {
     }
 
     /// Renames one ring. The main row has no stored name, and a blank name is
-    /// ignored instead of producing an unnamed row.
+    /// ignored instead of producing an unnamed row. A built-in keeps the
+    /// override only when the new name differs from its localized default.
     func rename(_ id: IconInstanceRowID, to name: String) {
         guard var instance = instance(for: id) else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != instance.name else { return }
+        let currentName = instance.isBuiltInPreset
+            ? MenuBarInstanceNaming.displayName(for: instance, localization: localization)
+            : instance.name
+        guard !trimmed.isEmpty, trimmed != currentName else { return }
+        if instance.isBuiltInPreset {
+            let defaultName = MenuBarInstanceNaming.defaultName(
+                for: instance, localization: localization
+            )
+            instance.nameOverride = trimmed == defaultName ? nil : trimmed
+        } else {
+            instance.nameOverride = nil
+        }
         instance.name = trimmed
-        instance.nameOverride = nil
         store.updateMenuBarInstance(instance)
+    }
+
+    /// Restores a built-in ring's template content and default name while
+    /// keeping its id, position and enabled state. Ordinary rings and unknown
+    /// future preset ids are refused.
+    @MainActor
+    @discardableResult
+    func restorePreset(id: IconInstanceRowID) -> MenuBarInstance? {
+        guard let source = instance(for: id),
+              let preset = IconInstancePreset.preset(for: source.presetID)
+        else { return nil }
+        let restored = preset.restoredInstance(source, localization: localization)
+        store.updateMenuBarInstance(restored)
+        return restored
+    }
+
+    /// Clears only a built-in's custom name, leaving its edited appearance and
+    /// switch untouched.
+    @MainActor
+    @discardableResult
+    func restoreDefaultName(id: IconInstanceRowID) -> MenuBarInstance? {
+        guard var instance = instance(for: id),
+              let preset = IconInstancePreset.preset(for: instance.presetID)
+        else { return nil }
+        instance.nameOverride = nil
+        instance.name = localization.string(preset.titleKey)
+        store.updateMenuBarInstance(instance)
+        return instance
     }
 
     /// Writes the row's switch straight to the store, preserving every other

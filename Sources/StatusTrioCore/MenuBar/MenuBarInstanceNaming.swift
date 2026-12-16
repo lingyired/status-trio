@@ -12,8 +12,8 @@ enum MenuBarInstanceNaming {
         if let override = trimmedOverride(instance.nameOverride) {
             return override
         }
-        if let preset = MenuBarPreset.preset(for: instance.presetID) {
-            return localization.string(preset.titleKey)
+        if let key = defaultNameKey(for: instance) {
+            return localization.string(key)
         }
         let name = instance.name.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? localization.string(.menuBarEditorUntitled) : name
@@ -28,8 +28,8 @@ enum MenuBarInstanceNaming {
         if let override = instance.nameOverride {
             return override
         }
-        if let preset = MenuBarPreset.preset(for: instance.presetID) {
-            return localization.string(preset.titleKey)
+        if let key = defaultNameKey(for: instance) {
+            return localization.string(key)
         }
         return instance.name
     }
@@ -38,8 +38,17 @@ enum MenuBarInstanceNaming {
         for instance: MenuBarInstance,
         localization: Localization
     ) -> String? {
-        guard let preset = MenuBarPreset.preset(for: instance.presetID) else { return nil }
-        return localization.string(preset.titleKey)
+        guard let key = defaultNameKey(for: instance) else { return nil }
+        return localization.string(key)
+    }
+
+    /// Both built-in catalogs resolve their names here: the text presets and
+    /// the App Icon page's ring presets. Their `presetID` namespaces differ.
+    private static func defaultNameKey(for instance: MenuBarInstance) -> LocalizationKey? {
+        if let preset = MenuBarPreset.preset(for: instance.presetID) {
+            return preset.titleKey
+        }
+        return IconInstancePreset.preset(for: instance.presetID)?.titleKey
     }
 
     private static func trimmedOverride(_ value: String?) -> String? {
