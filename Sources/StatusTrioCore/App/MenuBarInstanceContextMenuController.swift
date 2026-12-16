@@ -8,14 +8,14 @@ import AppKit
 @MainActor
 final class MenuBarInstanceContextMenuController: NSObject {
     private let settings: SettingsStore
-    private let statusBarController: StatusBarController
+    private let statusBarController: any MenuBarInstancePanelHosting
     private let localization: Localization
     private let openSettings: () -> Void
     private let openInstanceSettings: (UUID) -> Void
 
     init(
         settings: SettingsStore,
-        statusBarController: StatusBarController,
+        statusBarController: any MenuBarInstancePanelHosting,
         localization: Localization,
         openSettings: @escaping () -> Void,
         openInstanceSettings: @escaping (UUID) -> Void

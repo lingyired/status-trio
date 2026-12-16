@@ -83,9 +83,10 @@ SH
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'build-app %s %s %s %s\n' "$*" "${BUNDLE_ID:-}" "${APP_NAME:-}" "${UNIVERSAL_BUILD:-}" >> "${VERIFY_BUNDLE_TRACE:?}"
-mkdir -p "$PWD/dist/StatusTrio.app/Contents/MacOS"
-printf '#!/bin/sh\nexit 0\n' > "$PWD/dist/StatusTrio.app/Contents/MacOS/StatusTrio"
-chmod +x "$PWD/dist/StatusTrio.app/Contents/MacOS/StatusTrio"
+output="${APP_OUTPUT_PATH:-$PWD/dist/StatusTrio.app}"
+mkdir -p "$output/Contents/MacOS"
+printf '#!/bin/sh\nexit 0\n' > "$output/Contents/MacOS/StatusTrio"
+chmod +x "$output/Contents/MacOS/StatusTrio"
 SH
     cat > "$fixture/scripts/verify-platform-version.sh" <<'SH'
 #!/usr/bin/env bash
@@ -145,6 +146,18 @@ helper_line="$(grep -nF "helper-bundle dist/StatusTrio.app" "$VERIFY_BUNDLE_TRAC
 if [[ -s "$WORK/repo/.build/local-verification/status.txt" ]]; then
     fail "successful bundle verification wrote a failure record"
 fi
+
+dev="$WORK/repo/dist/StatusTrio.app/Contents"
+plutil -create xml1 "$dev/Info.plist"
+plutil -insert STDevelopmentCodename -string "Local Development" "$dev/Info.plist"
+printf 'running development build\n' > "$dev/MacOS/StatusTrio"
+: > "$VERIFY_BUNDLE_TRACE"
+bash "$WORK/repo/scripts/verify-local.sh" full >"$WORK/isolated.log" 2>&1 || fail "isolated verification failed"
+grep -Fxq 'running development build' "$dev/MacOS/StatusTrio" || fail "verification replaced the development app"
+for expected in "platform .build/local-verification/StatusTrio.app/Contents/MacOS/StatusTrio 13.0 26" \
+    "mobile-bundle .build/local-verification/StatusTrio.app" "helper-bundle .build/local-verification/StatusTrio.app"; do
+    grep -Fq "$expected" "$VERIFY_BUNDLE_TRACE" || fail "isolated verification did not run $expected"
+done
 
 cat > "$WORK/repo/scripts/verify-mobile-battery-bundle.sh" <<'SH'
 #!/usr/bin/env bash

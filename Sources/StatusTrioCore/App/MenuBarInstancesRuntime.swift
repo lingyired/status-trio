@@ -7,6 +7,26 @@ private let menuBarInstancesRuntimeLogger = Logger(
     category: "menu-bar-instances"
 )
 
+/// The instance runtime needs the primary panel's interactions and clock,
+/// without requiring its host to create an AppKit status item.
+@MainActor
+protocol MenuBarInstancePanelHosting: AnyObject {
+    var chargingEffectClock: ChargingEffectClock { get }
+    var menuBarInstanceHoverProvider: (() -> [MenuBarInstanceHoverTarget])? { get set }
+    var quickActionAvailability: MenuBarQuickActionAvailability { get }
+    var isStatusPanelShown: Bool { get }
+    var presentedInstanceID: UUID? { get }
+    var isInstancePanelPresentedByHover: Bool { get }
+    func performRightClickOutcome(_ outcome: MenuBarRightClickOutcome) -> Bool
+    func togglePopover()
+    func pinInstancePanelFromHover()
+    func dismissInstancePanel()
+    func presentInstancePanel(instanceID: UUID?, routeRaw: String, presentation: InstanceDetailPresentation,
+                              anchorButton: NSStatusBarButton, presentedByHover: Bool)
+}
+
+extension StatusBarController: MenuBarInstancePanelHosting {}
+
 /// Bridges persisted menu-bar instances to real `NSStatusItem`s: creates/updates
 /// items, renders their two lines from live snapshots, registers sampling demand
 /// and routes clicks. The dashboard settings UI edits the same store this reads.
@@ -14,7 +34,7 @@ private let menuBarInstancesRuntimeLogger = Logger(
 final class MenuBarInstancesRuntime: NSObject {
     private let store: SystemStatusStore
     private let settings: SettingsStore
-    private let statusBarController: StatusBarController
+    private let statusBarController: any MenuBarInstancePanelHosting
     private let contextMenu: MenuBarInstanceContextMenuController
     private let localization: Localization
     private let diskCapacityCache: DiskCapacityCacheStore
@@ -181,7 +201,7 @@ final class MenuBarInstancesRuntime: NSObject {
     init(
         store: SystemStatusStore,
         settings: SettingsStore,
-        statusBarController: StatusBarController,
+        statusBarController: any MenuBarInstancePanelHosting,
         localization: Localization,
         openSettings: @escaping () -> Void,
         openMenuBarInstanceSettings: @escaping (UUID) -> Void,
