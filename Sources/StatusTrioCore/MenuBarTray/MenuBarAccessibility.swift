@@ -66,6 +66,28 @@ enum MenuBarAccessibility {
         return owners
     }
 
+    /// A hidden extra may have no usable screen position. Its AX element
+    /// still has to be a real menu bar item owned by the candidate process.
+    static func verifiedExtraOwner(
+        for id: String?, in candidates: [AppCandidate],
+        hasExtra: (pid_t) -> Bool = ownsMenuBarExtra
+    ) -> AppCandidate? {
+        guard let id else { return nil }
+        let matches = candidates.filter { $0.bundleIdentifier == id }
+        guard matches.count == 1, let app = matches.first, hasExtra(app.pid) else { return nil }
+        return app
+    }
+
+    private static func ownsMenuBarExtra(_ pid: pid_t) -> Bool {
+        extrasElements(pid: pid).contains { extra in
+            var owner: pid_t = 0
+            var role: CFTypeRef?
+            return AXUIElementGetPid(extra, &owner) == .success && owner == pid &&
+                AXUIElementCopyAttributeValue(extra, kAXRoleAttribute as CFString, &role) == .success &&
+                role as? String == kAXMenuBarItemRole
+        }
+    }
+
     static func liveFrame(for owner: MenuBarItemOwner) -> CGRect? {
         let elements = extrasElements(pid: owner.pid)
         guard !elements.isEmpty else { return nil }

@@ -316,15 +316,20 @@ final class MenuBarTrayController: ObservableObject {
                 let candidates = MenuBarAccessibility.candidates()
                 let owned = self.visibility.owned
                 let catalog = self.catalog
-                let (axOwners, hits) = await Task.detached(priority: .userInitiated) {
+                let testHost = catalog?.testRunnerHost.flatMap { id in
+                    self.visibility.wantsCollapse && self.visibility.selection.contains(id) ? id : nil
+                }
+                let (axOwners, hits, verified) = await Task.detached(priority: .userInitiated) {
                     let owners = MenuBarAccessibility.resolveOwners(candidates)
                     let managed = owners.filter { item in
                         guard let id = item.bundleIdentifier else { return false }
                         return owned.contains(catalog?.switchID(for: id) ?? id)
                     }
-                    return (owners, MenuBarAccessibility.visibleProviders(managed))
+                    return (owners, MenuBarAccessibility.visibleProviders(managed),
+                            MenuBarAccessibility.verifiedExtraOwner(for: testHost, in: candidates))
                 }.value
                 guard !Task.isCancelled else { return }
+                if let verified { self.collapseVerifiedTestHost(verified) }
                 remaining = Set(hits.map { catalog?.switchID(for: $0) ?? $0 })
 
                 // Persist every bundle ID observed in AXExtrasMenuBar so it
@@ -348,6 +353,18 @@ final class MenuBarTrayController: ObservableObject {
             if self.stillVisible != remaining { self.stillVisible = remaining }
             self.publish(owners: resolvedOwners)
         }
+    }
+
+    private func collapseVerifiedTestHost(_ app: MenuBarAccessibility.AppCandidate) {
+        guard isActive, canManage, draft == nil, let id = app.bundleIdentifier,
+              catalog?.testRunnerHost == id, !Self.iBarRunning, MenuBarAccessibility.isTrusted(),
+              let current = NSRunningApplication(processIdentifier: app.pid),
+              !current.isTerminated, current.bundleIdentifier == id else { return }
+        do {
+            guard try visibility.collapseVerifiedTestHost(id) else { return }
+            catalog = try visibility.catalog()
+            verifyAfterLayout()
+        } catch { report(error) }
     }
 
     /// Opens an item's menu or app window when clicked in the tray.

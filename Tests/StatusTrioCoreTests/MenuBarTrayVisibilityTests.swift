@@ -358,6 +358,81 @@ final class MenuBarTrayVisibilityTests: XCTestCase {
         }
     }
 
+    func testExtraConfirmationRequiresOneMatchingLiveProcessAndItsOwnMenuItem() {
+        let app = MenuBarAccessibility.AppCandidate(pid: 15, name: "Example", bundleIdentifier: "host")
+        let other = MenuBarAccessibility.AppCandidate(pid: 21, name: "Example", bundleIdentifier: "helper")
+        let duplicate = MenuBarAccessibility.AppCandidate(pid: 33, name: "Example", bundleIdentifier: "host")
+        let candidates = [app, other]
+        XCTAssertNil(MenuBarAccessibility.verifiedExtraOwner(for: "missing", in: candidates) { _ in true })
+        XCTAssertNil(MenuBarAccessibility.verifiedExtraOwner(for: "host", in: candidates) { $0 == other.pid })
+        XCTAssertNil(MenuBarAccessibility.verifiedExtraOwner(for: "host", in: candidates + [duplicate]) { _ in true })
+        XCTAssertEqual(MenuBarAccessibility.verifiedExtraOwner(for: "host", in: candidates) { $0 == 15 }?.pid, 15)
+    }
+
+    func testConfirmedExtraReplacesOnlyTheObsoleteTestRunnerAndSupportsRevealAndQuit() throws {
+        try withSession { session, store, prefs in
+            let app = "com.openai.codex"
+            let runner = "com.apple.dt.xctest.tool"
+            prefs.set([app], forKey: MenuBarItemScanner.knownBundleIDsDefaultsKey)
+            store.bytes = try encode(record(app) + record("b"))
+            try session.apply([app, "b"])
+            try session.restoreForQuit()
+            let other = record("b", allowed: false)
+            store.bytes = try encode(mapped(app, [runner]) + record("b"))
+            try session.resume()
+            let before = store.writes
+            XCTAssertEqual(try session.catalog().testRunnerHost, app)
+            XCTAssertFalse(try session.availableIDs().contains(app))
+            try assertEntries(store.bytes, mapped(app, [runner]) + other)
+            XCTAssertFalse(try session.collapseVerifiedTestHost("other"))
+            XCTAssertEqual(store.writes, before)
+            XCTAssertTrue(try session.collapseVerifiedTestHost(app))
+            XCTAssertEqual(store.writes, before + 1)
+            XCTAssertEqual(session.owned, [app, "b"])
+            XCTAssertNil(try session.catalog().testRunnerHost)
+            XCTAssertTrue(try session.availableIDs().contains(app))
+            try assertEntries(store.bytes, mapped(app, [app], allowed: false) + other)
+            XCTAssertFalse(try session.collapseVerifiedTestHost(app))
+            try session.reveal(app)
+            try assertEntries(store.bytes, mapped(app, [app]) + other)
+            try session.resume()
+            try session.restoreForQuit()
+            try session.finishRestoration()
+            XCTAssertTrue(session.owned.isEmpty)
+            XCTAssertFalse(session.needsLocationCleanup)
+            try assertEntries(store.bytes, mapped(app, [app]) + record("b"))
+        }
+    }
+
+    func testNoTestRunnerCorrectionForOtherProxiesMixedClaimsOrStaleReads() throws {
+        try withSession { session, store, _ in
+            let runner = "com.apple.dt.xctest.tool"
+            let proxy = mapped("a", [runner])
+            try session.apply(["a"])
+            try session.showAll()
+            XCTAssertFalse(session.wantsCollapse)
+            store.bytes = try encode(proxy)
+            XCTAssertFalse(try session.collapseVerifiedTestHost("a"))
+            try session.resume()
+            XCTAssertTrue(session.wantsCollapse)
+            let before = store.writes
+            for invalid in [mapped("a", ["com.apple.controlcenter"]), mapped("a", ["other"]),
+                            mapped("a", [runner, "/bin/test"]), mapped("a", [runner, "other"]),
+                            mapped("a", [runner], allowed: false), proxy + proxy, proxy + record(runner),
+                            proxy + mapped("b", ["b", "a"]), mapped("com.apple.system", [runner])] {
+                store.bytes = try encode(invalid)
+                XCTAssertNil(try session.catalog().testRunnerHost)
+                XCTAssertFalse(try session.collapseVerifiedTestHost("a"))
+            }
+            store.bytes = try encode(proxy)
+            store.nextRead = try encode(record("a") + record("changed"))
+            XCTAssertThrowsError(try session.collapseVerifiedTestHost("a"))
+            XCTAssertTrue(session.owned.isEmpty)
+            XCTAssertEqual(store.writes, before)
+            try assertEntries(store.bytes, record("a") + record("changed"))
+        }
+    }
+
     func testQuitForgetsOnlyReplacedLinksAlreadyEnabledByTheSystem() throws {
         try withSession { session, store, prefs in
             prefs.set(["a", "b"], forKey: "menuBarTray.knownBundleIDs")

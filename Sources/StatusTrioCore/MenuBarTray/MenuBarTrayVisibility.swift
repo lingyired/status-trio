@@ -13,6 +13,7 @@ enum MenuBarSwitchError: Error {
 struct MenuBarSwitchCatalog: Equatable {
     let selectable: Set<String>
     let owners: [String: String]
+    let testRunnerHost: String?
 
     func switchID(for provider: String) -> String { owners[provider] ?? provider }
 }
@@ -76,7 +77,31 @@ private struct MenuBarSwitchList {
             return on || owned.contains(id)
         })
         return MenuBarSwitchCatalog(selectable: selectable,
-                                    owners: providers.filter { selectable.contains($0.value) })
+                                    owners: providers.filter { selectable.contains($0.value) },
+                                    testRunnerHost: testRunnerHost)
+    }
+
+    /// A test process can replace its launcher in the system's provider list.
+    /// Only recognize the single, unshared XCTest entry, never an arbitrary
+    /// helper, a system-owned switch, a mixed list or a switch already off.
+    private var testRunnerHost: String? {
+        guard let id = providers["com.apple.dt.xctest.tool"],
+              MenuBarTrayVisibility.eligible(id), isRestoredProxy(id),
+              let index = indices[id], let key = locationKeys[id],
+              let row = entries[index] as? [String: Any],
+              let locations = row[key] as? [Any], locations.count == 1 else { return nil }
+        return id
+    }
+
+    mutating func replaceTestRunner(with id: String) throws -> Bool {
+        guard testRunnerHost == id, let index = indices[id], let key = locationKeys[id],
+              var row = entries[index] as? [String: Any] else { return false }
+        // Copy the existing owner key. Rebuild all claims before any switch
+        // can be changed. Do not reinstall the stale test runner on quit.
+        row[key] = [entries[index - 1]]
+        entries[index] = row
+        self = try MenuBarSwitchList(encoded())
+        return true
     }
 
     func containsBundleLocation(_ id: String) -> Bool {
@@ -208,6 +233,13 @@ final class MenuBarTrayVisibility {
         setEnabled(!selection.isEmpty)
     }
 
+    /// Called only after a fresh AXExtrasMenuBar check of the running app.
+    /// Keep any temporary reveal intact and recheck the record at write time.
+    func collapseVerifiedTestHost(_ id: String) throws -> Bool {
+        guard wantsCollapse, selection.contains(id), !owned.contains(id) else { return false }
+        return try update(to: owned.union([id]), correctingTestHost: id)
+    }
+
     func reveal(_ id: String) throws {
         guard wantsCollapse, selection.contains(id) else { return }
         try update(to: Set(selection).subtracting([id]))
@@ -287,11 +319,13 @@ final class MenuBarTrayVisibility {
         guard defaults.synchronize() else { throw MenuBarSwitchError.unverified }
     }
 
-    private func update(to requested: Set<String>) throws {
-        guard !requested.isEmpty || !owned.isEmpty else { return }
+    @discardableResult
+    private func update(to requested: Set<String>, correctingTestHost: String? = nil) throws -> Bool {
+        guard !requested.isEmpty || !owned.isEmpty else { return false }
         guard requested.union(owned).allSatisfy({ Self.eligible($0) }) else { throw MenuBarSwitchError.incompatible }
         let original = try store.read()
         var list = try MenuBarSwitchList(original)
+        if let id = correctingTestHost, try !list.replaceTestRunner(with: id) { return false }
         try retireReplacedLinks(in: list)
         // Preserve the user's order and selection so the app can participate
         // again when its own switch returns. Never accept a new proxy selection.
@@ -302,6 +336,7 @@ final class MenuBarTrayVisibility {
         var changes = [String: Bool]()
         let observed = Set(defaults.stringArray(forKey: MenuBarItemScanner.knownBundleIDsDefaultsKey) ?? [])
         var linked = Set<String>()
+        if let id = correctingTestHost { linked.insert(id) }
         var additions = supplemental
         var unresolved = Set<String>()
         for id in affected {
@@ -352,5 +387,6 @@ final class MenuBarTrayVisibility {
         let remaining = target.union(unresolved)
         if remaining != owned { try saveRecovery(remaining, additions: additions) }
         if !unresolved.isEmpty { throw MenuBarSwitchError.incompatible }
+        return true
     }
 }
