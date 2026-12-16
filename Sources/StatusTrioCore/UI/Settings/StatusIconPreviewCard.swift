@@ -211,12 +211,33 @@ struct IconPreviewStrip: View {
 
     @MainActor
     private var row: some View {
-        HStack(spacing: Self.spacing) {
-            ForEach(items) { item in
-                thumbnail(for: item)
-                    .id(item.id)
-            }
+        let resolved = items.map { item in
+            IconPreviewResolvedItem(
+                item: item,
+                image: renderedImage(for: item),
+                itemSize: itemSize,
+                onSelect: onSelect
+            )
         }
+        // SwiftUI measures ViewThatFits candidates on its DisplayLink layout
+        // thread. A closure formed in a View body inherits that body's
+        // MainActor isolation and traps when SwiftUI calls it there, so keep
+        // this content closure nonisolated: all main-actor work (rasterising
+        // through the shared cache) has already happened above.
+        let content: @Sendable (IconPreviewResolvedItem) -> IconPreviewThumbnail = { item in
+            IconPreviewStrip.thumbnail(for: item)
+        }
+        return HStack(spacing: Self.spacing) {
+            ForEach(resolved, content: content)
+        }
+    }
+
+    /// Builds the view for one already-resolved item without touching the
+    /// cache or any main-actor state. SwiftUI may call the `ForEach` content
+    /// closure while measuring `ViewThatFits` on its DisplayLink layout thread,
+    /// so this step must stay nonisolated.
+    nonisolated static func thumbnail(for resolved: IconPreviewResolvedItem) -> IconPreviewThumbnail {
+        IconPreviewThumbnail(resolved: resolved)
     }
 
     /// The overflow path: a visible horizontal scroller and a scroll position
@@ -246,54 +267,6 @@ struct IconPreviewStrip: View {
         proxy.scrollTo(selectedItemID, anchor: .center)
     }
 
-    @MainActor
-    @ViewBuilder
-    private func thumbnail(for item: IconPreviewItem) -> some View {
-        let image = renderedImage(for: item)
-        Button {
-            onSelect(item.id)
-        } label: {
-            ZStack {
-                if let image {
-                    Image(nsImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: itemSize, height: itemSize)
-                } else {
-                    placeholder
-                }
-            }
-            .frame(width: itemSize, height: itemSize)
-            .padding(3)
-            .background(
-                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                    .strokeBorder(Color.accentColor, lineWidth: 2)
-                    .opacity(item.isSelected ? 1 : 0)
-            )
-            .contentShape(Rectangle())
-            .opacity(Self.opacity(for: item))
-        }
-        .buttonStyle(.plain)
-        .help(item.name)
-        .accessibilityLabel(item.name)
-        .accessibilityAddTraits(item.isSelected ? .isSelected : [])
-        .settingsRowAnchor("appIcon.preview.item.\(item.id.uuidString)")
-        .settingsRowAnchor(Self.stateAnchor(for: item, hasRaster: image != nil))
-    }
-
-    private var placeholder: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(Color.primary.opacity(0.1))
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
-            Image(systemName: "questionmark")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.secondary)
-        }
-    }
-
     /// Resolves one thumbnail through the same bounded preview cache the single
     /// icon bar uses, so every item is one `StatusIconRenderer` raster.
     @MainActor
@@ -306,6 +279,75 @@ struct IconPreviewStrip: View {
             appearance: NSAppearance(named: isDarkBackground ? .darkAqua : .aqua),
             phase: item.id == IconPreviewItem.mainIconID ? phase : nil
         )
+    }
+}
+
+/// One strip item after its main-actor-only raster has been resolved.
+///
+/// `ForEach` builds `IconPreviewThumbnail` from this value on whatever thread
+/// SwiftUI uses for layout, so it must not carry work that needs the cache or
+/// the view's main-actor state. Its identity is a plain UUID; the raster and
+/// callback stay inside the value, produced on the main actor and only read
+/// back inside the thumbnail's `body`, which SwiftUI runs on the main actor.
+struct IconPreviewResolvedItem: Identifiable, @unchecked Sendable {
+    let item: IconPreviewItem
+    let image: NSImage?
+    let itemSize: CGFloat
+    let onSelect: (UUID) -> Void
+
+    var id: UUID { item.id }
+}
+
+struct IconPreviewThumbnail: View {
+    let resolved: IconPreviewResolvedItem
+
+    private var item: IconPreviewItem { resolved.item }
+
+    var body: some View {
+        Button {
+            resolved.onSelect(item.id)
+        } label: {
+            ZStack {
+                if let image = resolved.image {
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: resolved.itemSize, height: resolved.itemSize)
+                } else {
+                    placeholder
+                }
+            }
+            .frame(width: resolved.itemSize, height: resolved.itemSize)
+            .padding(3)
+            .background(
+                RoundedRectangle(cornerRadius: IconPreviewStrip.cornerRadius, style: .continuous)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+                    .opacity(item.isSelected ? 1 : 0)
+            )
+            .contentShape(Rectangle())
+            .opacity(IconPreviewStrip.opacity(for: item))
+        }
+        .buttonStyle(.plain)
+        .help(item.name)
+        .accessibilityLabel(item.name)
+        .accessibilityAddTraits(item.isSelected ? .isSelected : [])
+        .settingsRowAnchor("appIcon.preview.item.\(item.id.uuidString)")
+        .settingsRowAnchor(
+            IconPreviewStrip.stateAnchor(for: item, hasRaster: resolved.image != nil)
+        )
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(Color.primary.opacity(0.1))
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
+            Image(systemName: "questionmark")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
