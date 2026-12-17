@@ -167,6 +167,53 @@ final class IconInstancesListModel: ObservableObject {
         }
     }
 
+    // MARK: - Reorder
+
+    /// Reorders one ring row using `onMove` coordinates in `rows`, where row 0
+    /// is the synthesized main icon.
+    ///
+    /// The main icon never moves: it owns the primary status item, so a ring
+    /// dragged above it becomes the first ring instead of rewriting which item
+    /// is the main one. Only ring rows are written back, and text instances
+    /// keep their relative order, so this page cannot disturb the Menu Bar
+    /// Layout page's rows.
+    func move(from source: Int, to destination: Int) {
+        let rings = ringInstances
+        let ringSource = source - 1
+        guard source > 0, rings.indices.contains(ringSource) else { return }
+        // `destination` is the `onMove` insertion index in the list as it was
+        // before the removal, but the mapping below needs the index after the
+        // row was removed. Moving down therefore shifts by one; moving up
+        // already names the surviving row above.
+        let insertion = destination > source ? destination - 1 : destination
+        let ringTarget = min(max(0, insertion - 1), rings.count - 1)
+        guard ringTarget != ringSource else { return }
+
+        var reordered = rings
+        let moved = reordered.remove(at: ringSource)
+        reordered.insert(moved, at: ringTarget)
+
+        // Map the visible ring rows to the store's full array, so hidden text
+        // rows cannot shift a ring.
+        var all = store.menuBarInstances.instances
+        guard let sourceIndex = all.firstIndex(where: { $0.id == moved.id }) else { return }
+        all.remove(at: sourceIndex)
+
+        // Anchor on the ring that now follows the moved one, else on the one
+        // before it, so text rows between rings keep their relative order.
+        let successor = ringTarget + 1 < reordered.count ? reordered[ringTarget + 1] : nil
+        let predecessor = successor == nil ? reordered[ringTarget - 1] : nil
+        let destinationIndex: Int
+        if let successor, let index = all.firstIndex(where: { $0.id == successor.id }) {
+            destinationIndex = index
+        } else if let predecessor, let index = all.firstIndex(where: { $0.id == predecessor.id }) {
+            destinationIndex = index + 1
+        } else {
+            return
+        }
+        store.moveMenuBarInstance(from: sourceIndex, to: destinationIndex)
+    }
+
     // MARK: - Mutations
 
     /// Creates a ring from the current main icon's layers, selects it, and

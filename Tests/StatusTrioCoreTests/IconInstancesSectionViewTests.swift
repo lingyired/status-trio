@@ -221,6 +221,117 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertEqual(store.menuBarInstances.instances.first?.name, "Ring")
     }
 
+    // MARK: - Reorder
+
+    /// `onMove` indices are row indices in `rows`, so the main row shifts every
+    /// ring index by one. A drag is a reorder of the ring rows only: the text
+    /// row keeps its relative place and the store keeps owning the order.
+    func testMovingARingRowReordersOnlyTheRingRows() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let first = ringInstance(name: "First", store: store)
+        let text = lineInstance()
+        let second = ringInstance(name: "Second", store: store)
+        let third = ringInstance(name: "Third", store: store)
+        for instance in [first, text, second, third] {
+            store.updateMenuBarInstance(instance)
+        }
+        let list = model(store, localization)
+        list.selection = .instance(second.id)
+
+        XCTAssertEqual(list.rows.map(\.id), [.main, .instance(first.id), .instance(second.id), .instance(third.id)])
+
+        // Drop the first ring past the second one: destination 3 is the
+        // pre-removal insertion index for "after the next row".
+        list.move(from: 1, to: 3)
+
+        XCTAssertEqual(
+            list.ringInstances.map(\.id),
+            [second.id, first.id, third.id],
+            "the dragged ring keeps its new slot in the stored order"
+        )
+        XCTAssertEqual(list.rows.first?.id, .main, "the main icon stays the first row")
+        XCTAssertEqual(list.selection, .instance(second.id), "a reorder must not change the selection")
+        XCTAssertEqual(
+            store.menuBarInstances.instances.filter { !$0.content.isRing }.map(\.id),
+            [text.id],
+            "the text row is never dropped or duplicated"
+        )
+    }
+
+    func testMainRowCannotBeMoved() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let first = ringInstance(name: "First", store: store)
+        let second = ringInstance(name: "Second", store: store)
+        for instance in [first, second] {
+            store.updateMenuBarInstance(instance)
+        }
+        let list = model(store, localization)
+        let before = store.menuBarInstances.instances.map(\.id)
+
+        list.move(from: 0, to: 2)
+
+        XCTAssertEqual(store.menuBarInstances.instances.map(\.id), before)
+        XCTAssertEqual(list.rows.first?.id, .main)
+    }
+
+    func testDraggingARingAboveTheMainIconMakesItTheFirstRing() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let first = ringInstance(name: "First", store: store)
+        let second = ringInstance(name: "Second", store: store)
+        let third = ringInstance(name: "Third", store: store)
+        for instance in [first, second, third] {
+            store.updateMenuBarInstance(instance)
+        }
+        let list = model(store, localization)
+
+        list.move(from: 3, to: 0)
+
+        XCTAssertEqual(
+            list.ringInstances.map(\.id),
+            [third.id, first.id, second.id],
+            "a ring dropped above the main row lands first instead of replacing it"
+        )
+        XCTAssertEqual(list.rows.first?.id, .main)
+    }
+
+    func testMoveUpAndDownStepOneRingAtATime() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        let store = makeStore(suite.defaults)
+        let first = ringInstance(name: "First", store: store)
+        let second = ringInstance(name: "Second", store: store)
+        let third = ringInstance(name: "Third", store: store)
+        for instance in [first, second, third] {
+            store.updateMenuBarInstance(instance)
+        }
+        let list = model(store, localization)
+
+        // The row menu's "move down" passes `index + 2`, the same convention
+        // the Menu Bar Layout page uses for its own menu items.
+        list.move(from: 1, to: 3)
+        XCTAssertEqual(list.ringInstances.map(\.id), [second.id, first.id, third.id])
+
+        list.move(from: 2, to: 4)
+        XCTAssertEqual(
+            list.ringInstances.map(\.id),
+            [second.id, third.id, first.id],
+            "one step down from a middle row moves it past exactly one ring"
+        )
+
+        list.move(from: 3, to: 2)
+        XCTAssertEqual(list.ringInstances.map(\.id), [second.id, first.id, third.id])
+    }
+
     func testRenameAndEnableWriteThroughTheStore() {
         let suite = makeSuite()
         defer { clear(suite) }

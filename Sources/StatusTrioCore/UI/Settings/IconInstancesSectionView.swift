@@ -247,7 +247,14 @@ struct IconInstancesSectionView: View {
             List(selection: selectionBinding) {
                 ForEach(listModel.rows) { row in
                     rowView(row)
+                        // The main icon owns the primary status item, so only
+                        // the ring rows below it are draggable.
+                        .moveDisabled(row.isMain)
                         .tag(row.id)
+                }
+                .onMove { offsets, destination in
+                    guard let source = offsets.first else { return }
+                    listModel.move(from: source, to: destination)
                 }
             }
             .listStyle(.inset)
@@ -354,6 +361,19 @@ struct IconInstancesSectionView: View {
             listModel.duplicate(id)
         }
         .disabled(!listModel.canAdd)
+        Divider()
+        // Keyboard and pointer fallback for the drag above, with the same
+        // wording and the same `onMove` coordinates as the Menu Bar Layout page.
+        let rowIndex = listModel.rows.firstIndex { $0.id == id } ?? 0
+        Button(L(.menuBarEditorMoveUp)) {
+            listModel.move(from: rowIndex, to: rowIndex - 1)
+        }
+        .disabled(rowIndex <= 1)
+        Button(L(.menuBarEditorMoveDown)) {
+            // One step down is past the following row, i.e. `index + 2`.
+            listModel.move(from: rowIndex, to: rowIndex + 2)
+        }
+        .disabled(rowIndex >= listModel.rows.count - 1)
         Divider()
         if let instance = listModel.instance(for: id), instance.isBuiltInPreset {
             Button(L(.menuBarEditorRestorePreset)) {
