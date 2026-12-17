@@ -233,13 +233,15 @@ struct HardwareRingStrip: View {
         case .cpu:
             let useTemperature = temperatureMonitoringEnabled && cpuCenterContent == .temperature
             let center = useTemperature ? temperatureText(.cpuTemperature) : frequencyText()
-            return RingSlotSpec(top: percentText(.cpuUsage), center: center, progress: percent(.cpuUsage),
+            let percent = HardwareRingValuePresentation.percent(sample(.cpuUsage))
+            return RingSlotSpec(top: percent.topText, center: center, progress: percent.progress,
                                 color: color(.cpuUsage), centerScale: fittedCenterScale(center, base: 1.05),
                                 footerPrimary: nil, footerSecondary: nil)
         case .gpu:
             let useTemperature = temperatureMonitoringEnabled && gpuCenterContent == .temperature
             let center = useTemperature ? temperatureText(.gpuTemperature) : "--"
-            return RingSlotSpec(top: percentText(.gpuUsage), center: center, progress: percent(.gpuUsage),
+            let percent = HardwareRingValuePresentation.percent(sample(.gpuUsage))
+            return RingSlotSpec(top: percent.topText, center: center, progress: percent.progress,
                                 color: color(.gpuUsage), centerScale: fittedCenterScale(center, base: 1.05),
                                 footerPrimary: nil, footerSecondary: nil)
         case .ram:
@@ -293,22 +295,10 @@ struct HardwareRingStrip: View {
         snapshot.samples[id]
     }
 
-    private func percent(_ id: HardwareMetricID) -> Double {
-        guard let sample = sample(id), let value = sample.value, value.isFinite else { return 0 }
-        return min(1, max(0, value / 100))
-    }
-
     private func fittedCenterScale(_ text: String, base: Double) -> Double {
         let count = text.count
         guard count > 4 else { return base }
         return max(0.52, base * 4.0 / Double(count))
-    }
-
-    private func percentText(_ id: HardwareMetricID?) -> String {
-        if let id {
-            return "\(Int((percent(id) * 100).rounded()))%"
-        }
-        return "\(Int(((disk.usedFraction ?? 0) * 100).rounded()))%"
     }
 
     private func temperatureText(_ id: HardwareMetricID) -> String {

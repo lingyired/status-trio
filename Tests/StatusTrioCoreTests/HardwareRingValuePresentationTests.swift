@@ -23,9 +23,52 @@ final class HardwareRingValuePresentationTests: XCTestCase {
     func testMemoryMissingSampleIsPlaceholderNotZero() {
         let spec = HardwareRingValuePresentation.memory(
             usedPercent: nil, totalBytes: 128 * gib, mode: .used)
-        XCTAssertEqual(spec.topText, "0%")
+        XCTAssertEqual(spec.topText, "--")
         XCTAssertEqual(spec.centerText, "--")
         XCTAssertEqual(spec.progress, 0)
+    }
+
+    func testDiskMissingCapacityIsPlaceholderNotZero() {
+        let spec = HardwareRingValuePresentation.disk(
+            usedFraction: nil, totalBytes: nil, freeBytes: nil, mode: .used)
+        XCTAssertEqual(spec.topText, "--")
+        XCTAssertEqual(spec.centerText, "--")
+        XCTAssertEqual(spec.progress, 0)
+    }
+
+    /// A CPU/GPU ring has no sample at all for the first moments after launch or
+    /// a long panel close: the reader's first frame only rebaselines. That is not
+    /// a measured idle CPU, so the gap must show the placeholder the centre uses.
+    func testUsagePercentWithoutASampleIsPlaceholderNotZero() {
+        let spec = HardwareRingValuePresentation.percent(nil)
+        XCTAssertEqual(spec.topText, "--")
+        XCTAssertEqual(spec.progress, 0)
+
+        let collecting = HardwareMetricSample(
+            unit: .percent, source: .mach, availability: .collecting)
+        let collectingSpec = HardwareRingValuePresentation.percent(collecting)
+        XCTAssertEqual(collectingSpec.topText, "--")
+        XCTAssertEqual(collectingSpec.progress, 0)
+    }
+
+    func testUsagePercentReadsTheMeasuredSample() {
+        let measured = HardwareMetricSample(
+            value: 42, unit: .percent, sampledAt: Date(),
+            source: .mach, availability: .measured)
+        let spec = HardwareRingValuePresentation.percent(measured)
+        XCTAssertEqual(spec.topText, "42%")
+        XCTAssertEqual(spec.progress, 0.42, accuracy: 0.0001)
+    }
+
+    /// A stale sample keeps its cached reading, exactly like the panel's metric
+    /// tiles: reopening the panel is not a blank flash while a fresh read lands.
+    func testUsagePercentKeepsACachedStaleReading() {
+        let stale = HardwareMetricSample(
+            value: 17, unit: .percent, sampledAt: Date().addingTimeInterval(-30),
+            source: .mach, availability: .stale)
+        let spec = HardwareRingValuePresentation.percent(stale)
+        XCTAssertEqual(spec.topText, "17%")
+        XCTAssertEqual(spec.progress, 0.17, accuracy: 0.0001)
     }
 
     func testMemoryPressureModeShowsPressurePercentAndLabel() {
