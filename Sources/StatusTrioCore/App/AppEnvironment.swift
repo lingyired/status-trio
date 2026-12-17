@@ -179,6 +179,12 @@ final class AppEnvironment {
         store.bindBluetoothSettings(settings)
         store.bindExternalVolumeSettings(settings)
         store.bindExternalBrightnessSettings(settings)
+        MenuBarTrayController.shared.start(
+            settings: settings,
+            popoverVisible: store.$isPopoverVisible.eraseToAnyPublisher(),
+            localization: localization,
+            allowsManagement: !backgroundUITesting.isEnabled
+        )
         store.start()
         legacyChargeLimit?.onHelperDemandChanged = { required in
             if required {
@@ -248,6 +254,7 @@ final class AppEnvironment {
         lowPowerModeControlSynchronizer.stop()
         inputSourceLifecycleCancellables.removeAll()
         inputSourceController.stop()
+        MenuBarTrayController.shared.stop()
         appIconController.stop()
         mainMenuController.stop()
         airPodsDemandWiring?.stop()
@@ -479,6 +486,7 @@ final class AppEnvironment {
     private func releaseRebuildableResources() {
         appIconController.releaseCachedImages()
         statusBarController.trimForMemoryPressure()
+        MenuBarTrayController.shared.trimForMemoryPressure()
         dockChargingAnimationPresenter?.trimForMemoryPressure()
         previewResourceLifecycle.releaseIfIdle()
         IconImageDecodeCache.shared.reset()

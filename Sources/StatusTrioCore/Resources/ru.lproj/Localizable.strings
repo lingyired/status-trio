@@ -1915,3 +1915,22 @@
 "menubar.iconPreset.batteryPower" = "Аккумулятор и питание";
 "menubar.iconPreset.fanTemperature" = "Вентилятор и температура";
 "menubar.iconPreset.airPodsInputSource" = "AirPods и источник ввода";
+
+"settings.popup.order.menuBarTray" = "Menu Bar Tray";
+"menuBarTray.arrange" = "Изменить";
+"menuBarTray.doneArranging" = "Скрыть";
+"menuBarTray.refresh" = "Обновить значки";
+"menuBarTray.arrangingHint" = "Выберите приложения. Все значки приложения скрываются вместе. Нажмите для временного показа.";
+"menuBarTray.emptyHint" = "Приложения не найдены. Обновите список или проверьте универсальный доступ.";
+"menuBarTray.blockedOwnIconNotice" = "Status Trio is to the left of ‹ and would be hidden too. ⌘-drag Status Trio to the right of ‹.";
+"menuBarTray.screenRecordingPrompt" = "Grant Screen Recording to capture live menu bar icons";
+"menuBarTray.accessibilityPrompt" = "Для открытия меню разрешите универсальный доступ.";
+"menuBarTray.grantPermission" = "Разрешить";
+"menuBarTray.showAll" = "Показать все";
+"menuBarTray.folder" = "Выберите папку group.com.apple.controlcenter. Status Trio меняет настройки строки меню только для выбранных приложений и восстанавливает их при обычном выходе.";
+"menuBarTray.conflict" = "Закройте iBar перед скрытием значков.";
+"menuBarTray.failure" = "Не удалось проверить изменения. Нажмите «Показать все» и проверьте строку меню в системных настройках.";
+"menuBarTray.stillVisible" = "Всё ещё в строке меню";
+"menuBarTray.unavailable" = "Нет переключателя";
+"menuBarTray.noRunning" = "Выбранные приложения не запущены.";
+"menuBarTray.separatorHelp" = "Status Trio Menu Bar Tray Divider (Click to collapse, ⌘-drag to reposition)";

@@ -9,6 +9,8 @@ import Foundation
 /// `enablesChargeToFullCancel` is deliberately device-local too: enabling it
 /// writes a system charge limit on cancel, so it keeps the confirmation the
 /// Settings switch exists for instead of arriving through an import.
+/// Menu bar tray app identities, order, access bookmark and switch recovery
+/// are local to this Mac. Importing preferences must never hide another app.
 @MainActor
 enum SettingsPreferenceCatalog {
     private typealias Value = SettingsTransferValue

@@ -497,6 +497,9 @@ final class StatusBarController: NSObject {
             )
         }
         statusItem.isVisible = isVisible
+        MenuBarTrayController.shared.ownStatusItemWindow = { [weak self] in
+            self?.statusItem.button?.window
+        }
         // macOS 26 has a known AppKit issue where setting autosaveName in the
         // same turn as creating the item can keep it from loading after login.
         // Defer the name by one main-queue turn; AppKit still applies the

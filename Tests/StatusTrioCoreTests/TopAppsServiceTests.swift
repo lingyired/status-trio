@@ -426,6 +426,11 @@ struct TopAppsServiceTests {
         service.setDemand(nil)
         #expect(service.observable.state == .idle)
         await sampler.releaseNextRead()
+        // Releasing the reader resumes a continuation. Wait for the close
+        // reset before observing that no fresh read starts during the idle gap.
+        let closed: [FakeTopAppsSampler.Event] = [.readFinished(.gpu), .resetStarted, .resetFinished]
+        try await waitFor { await sampler.eventLog().suffix(3).elementsEqual(closed) }
+        #expect(await sampler.eventLog().suffix(3).elementsEqual(closed))
         try await Task.sleep(for: .milliseconds(30))
         #expect(await sampler.readCount() == 1)
         #expect(!service.isReadInFlightForTesting)

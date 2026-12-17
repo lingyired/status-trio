@@ -1542,7 +1542,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.hardwareMonitor, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.menuBarTray, .hardwareMonitor, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
     }
 
@@ -1733,7 +1733,7 @@ final class SettingsStoreTests: XCTestCase {
         let store = SettingsStore(defaults: suite.defaults)
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.volume, .battery, .hardwareMonitor, .quickActions, .network, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
+            [.volume, .battery, .menuBarTray, .hardwareMonitor, .quickActions, .network, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
         )
         XCTAssertFalse(store.enabledPopupSections.contains(.audioInput))
         store.setPopupSection(.audioInput, enabled: true)
@@ -1753,7 +1753,7 @@ final class SettingsStoreTests: XCTestCase {
 
         let first = SettingsStore(defaults: suite.defaults)
         let expectedOrder: [PopupSection] = [
-            .inputSource, .volume, .battery, .hardwareMonitor, .quickActions, .network, .vpn, .bluetooth, .audioInput,
+            .inputSource, .volume, .battery, .menuBarTray, .hardwareMonitor, .quickActions, .network, .vpn, .bluetooth, .audioInput,
             .brightness
         ]
         XCTAssertEqual(first.popupSectionOrder, expectedOrder)
@@ -1775,15 +1775,33 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(SettingsStore(defaults: suite.defaults).enabledPopupSections.contains(.hardwareMonitor))
     }
 
-    func testHardwareMonitorIsFirstAndDisabledOnFreshInstall() {
+    func testTrayAndHardwareMonitorLeadTheOrderAndAreDisabledOnFreshInstall() {
         let suite = makeSuite()
         defer { clear(suite) }
         let store = SettingsStore(defaults: suite.defaults)
-        XCTAssertEqual(store.popupSectionOrder.first, .hardwareMonitor)
+        XCTAssertEqual(Array(store.popupSectionOrder.prefix(2)), [.menuBarTray, .hardwareMonitor])
+        XCTAssertFalse(store.enabledPopupSections.contains(.menuBarTray))
         XCTAssertFalse(store.enabledPopupSections.contains(.hardwareMonitor))
         // A fresh install must not freeze today's default order on disk, or
         // sections added in later releases could never reach this user.
         XCTAssertNil(suite.defaults.stringArray(forKey: SettingsStore.popupSectionOrderDefaultsKey))
+        store.setPopupSection(.hardwareMonitor, enabled: true)
+        XCTAssertEqual(store.visiblePopupSections.first, .hardwareMonitor)
+        store.setPopupSection(.menuBarTray, enabled: true)
+        XCTAssertEqual(Array(store.visiblePopupSections.prefix(2)), [.menuBarTray, .hardwareMonitor])
+    }
+
+    func testUpdatingFromTrayBuildKeepsUserOrderAndDoesNotEnableTheHardwareCard() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let existing = ["menuBarTray", "battery", "network", "quickActions", "vpn",
+                        "bluetooth", "volume", "audioInput", "brightness", "inputSource"]
+        suite.defaults.set(existing, forKey: SettingsStore.popupSectionOrderDefaultsKey)
+        suite.defaults.set(["menuBarTray", "battery"], forKey: SettingsStore.enabledPopupSectionsDefaultsKey)
+        let store = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(store.popupSectionOrder.map(\.rawValue), existing + ["hardwareMonitor"])
+        XCTAssertEqual(store.visiblePopupSections, [.menuBarTray, .battery])
+        XCTAssertEqual(suite.defaults.stringArray(forKey: SettingsStore.popupSectionOrderDefaultsKey), existing)
     }
 
     func testPopupSectionVisibilityDefaultsToEverythingExceptBluetooth() {
@@ -1809,7 +1827,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             first.popupSectionOrder,
-            [.hardwareMonitor, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.menuBarTray, .hardwareMonitor, .battery, .quickActions, .network, .vpn, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
         XCTAssertEqual(
             first.visiblePopupSections,
@@ -1823,23 +1841,23 @@ final class SettingsStoreTests: XCTestCase {
         )
     }
 
-    func testMovingPopupSectionsPersistsOrder() {
+    func testMovingPopupSectionsPersistsOrder() throws {
         let suite = makeSuite()
         defer { clear(suite) }
 
         let store = SettingsStore(defaults: suite.defaults)
         store.movePopupSections(
-            fromOffsets: IndexSet(integer: 4),
+            fromOffsets: IndexSet(integer: try XCTUnwrap(store.popupSectionOrder.firstIndex(of: .vpn))),
             toOffset: 0
         )
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.vpn, .hardwareMonitor, .battery, .quickActions, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.vpn, .menuBarTray, .hardwareMonitor, .battery, .quickActions, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
         XCTAssertEqual(
             SettingsStore(defaults: suite.defaults).popupSectionOrder,
-            [.vpn, .hardwareMonitor, .battery, .quickActions, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
+            [.vpn, .menuBarTray, .hardwareMonitor, .battery, .quickActions, .network, .bluetooth, .volume, .audioInput, .brightness, .inputSource]
         )
     }
 
@@ -1856,7 +1874,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             store.popupSectionOrder,
-            [.volume, .network, .hardwareMonitor, .battery, .quickActions, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
+            [.volume, .network, .menuBarTray, .hardwareMonitor, .battery, .quickActions, .vpn, .bluetooth, .audioInput, .brightness, .inputSource]
         )
     }
 

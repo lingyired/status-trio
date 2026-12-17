@@ -1915,3 +1915,22 @@
 "menubar.iconPreset.batteryPower" = "البطارية والطاقة";
 "menubar.iconPreset.fanTemperature" = "المروحة ودرجة الحرارة";
 "menubar.iconPreset.airPodsInputSource" = "AirPods ومصدر الإدخال";
+
+"settings.popup.order.menuBarTray" = "Menu Bar Tray";
+"menuBarTray.arrange" = "تعديل";
+"menuBarTray.doneArranging" = "إخفاء";
+"menuBarTray.refresh" = "تحديث الأيقونات";
+"menuBarTray.arrangingHint" = "حدّد التطبيقات لإخفاء كل أيقونات كل تطبيق معًا. انقر لعرضها مؤقتًا.";
+"menuBarTray.emptyHint" = "لم يتم العثور على تطبيقات. حدّث القائمة أو تحقق من تسهيلات الاستخدام.";
+"menuBarTray.blockedOwnIconNotice" = "Status Trio is to the left of ‹ and would be hidden too. ⌘-drag Status Trio to the right of ‹.";
+"menuBarTray.screenRecordingPrompt" = "Grant Screen Recording to capture live menu bar icons";
+"menuBarTray.accessibilityPrompt" = "اسمح بتسهيلات الاستخدام لفتح القوائم.";
+"menuBarTray.grantPermission" = "السماح";
+"menuBarTray.showAll" = "إظهار الكل";
+"menuBarTray.folder" = "اختر مجلد group.com.apple.controlcenter. يغيّر Status Trio إعدادات شريط القائمة للتطبيقات المختارة فقط ويستعيدها عند الإنهاء العادي.";
+"menuBarTray.conflict" = "أغلق iBar قبل إخفاء الأيقونات.";
+"menuBarTray.failure" = "تعذر التحقق من التغييرات. انقر على إظهار الكل وراجع شريط القائمة في إعدادات النظام.";
+"menuBarTray.stillVisible" = "لا يزال في شريط القوائم";
+"menuBarTray.unavailable" = "لا يتوفر مفتاح تبديل";
+"menuBarTray.noRunning" = "لا توجد تطبيقات محددة قيد التشغيل.";
+"menuBarTray.separatorHelp" = "Status Trio Menu Bar Tray Divider (Click to collapse, ⌘-drag to reposition)";

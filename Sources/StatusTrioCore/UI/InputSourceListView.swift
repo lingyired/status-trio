@@ -39,9 +39,13 @@ struct InputSourceListView: View {
             }
 
             Divider()
-            Button(state.openSettingsLabel, action: onOpenKeyboardSettings)
-                .buttonStyle(.panelHover)
-                .accessibilityLabel(state.openSettingsLabel)
+            Button(action: onOpenKeyboardSettings) {
+                Text(state.openSettingsLabel)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.panelHover)
+            .accessibilityLabel(state.openSettingsLabel)
         }
     }
 

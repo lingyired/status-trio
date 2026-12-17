@@ -73,14 +73,22 @@ struct WiFiNetworkListView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(localization.string(.wifiActionOpenSettings), action: onOpenWiFiSettings)
-                .buttonStyle(.panelHover)
-                .accessibilityLabel(localization.string(.wifiActionOpenSettings))
+            Button(action: onOpenWiFiSettings) {
+                Text(localization.string(.wifiActionOpenSettings))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.panelHover)
+            .accessibilityLabel(localization.string(.wifiActionOpenSettings))
             // Internet Sharing can share from the Wi-Fi connection too, so this
             // is offered here and not only on the wired details page.
-            Button(localization.string(.networkActionShareInternet), action: onOpenSharingSettings)
-                .buttonStyle(.panelHover)
-                .help(localization.string(.networkActionShareInternetHelp))
+            Button(action: onOpenSharingSettings) {
+                Text(localization.string(.networkActionShareInternet))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.panelHover)
+            .help(localization.string(.networkActionShareInternetHelp))
         }
     }
 

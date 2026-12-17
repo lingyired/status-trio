@@ -43,6 +43,8 @@ let package = Package(
                 .linkedFramework("Security"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("SystemConfiguration"),
+                .linkedFramework("ApplicationServices"),
+                .linkedFramework("ScreenCaptureKit"),
                 // IOReport (private system stub) for estimated CPU cluster frequency.
                 .linkedLibrary("IOReport")
             ]

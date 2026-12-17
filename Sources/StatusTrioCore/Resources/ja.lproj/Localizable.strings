@@ -1915,3 +1915,22 @@
 "menubar.iconPreset.batteryPower" = "バッテリーと電源";
 "menubar.iconPreset.fanTemperature" = "ファンと温度";
 "menubar.iconPreset.airPodsInputSource" = "AirPodsと入力ソース";
+
+"settings.popup.order.menuBarTray" = "Menu Bar Tray";
+"menuBarTray.arrange" = "編集";
+"menuBarTray.doneArranging" = "隠す";
+"menuBarTray.refresh" = "アイコンを更新";
+"menuBarTray.arrangingHint" = "選択したアプリのすべてのアイコンを隠します。クリックで一時的に表示します。";
+"menuBarTray.emptyHint" = "アプリが見つかりません。更新するか、アクセシビリティ権限を確認してください。";
+"menuBarTray.blockedOwnIconNotice" = "Status Trio is to the left of ‹ and would be hidden too. ⌘-drag Status Trio to the right of ‹.";
+"menuBarTray.screenRecordingPrompt" = "Grant Screen Recording to capture live menu bar icons";
+"menuBarTray.accessibilityPrompt" = "メニューを開くにはアクセシビリティを許可してください。";
+"menuBarTray.grantPermission" = "許可";
+"menuBarTray.showAll" = "すべて表示";
+"menuBarTray.folder" = "group.com.apple.controlcenter フォルダを選択してください。選択したアプリのメニューバー設定だけを変更し、通常終了時に元に戻します。";
+"menuBarTray.conflict" = "アイコンを隠す前に iBar を終了してください。";
+"menuBarTray.failure" = "変更を確認できません。「すべて表示」を押し、システム設定のメニューバーを確認してください。";
+"menuBarTray.stillVisible" = "メニューバーに表示中";
+"menuBarTray.unavailable" = "切り替え不可";
+"menuBarTray.noRunning" = "選択したアプリは起動していません。";
+"menuBarTray.separatorHelp" = "Status Trio Menu Bar Tray Divider (Click to collapse, ⌘-drag to reposition)";

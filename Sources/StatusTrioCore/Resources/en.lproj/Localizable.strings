@@ -1914,3 +1914,22 @@
 "menubar.iconPreset.batteryPower" = "Battery & Power";
 "menubar.iconPreset.fanTemperature" = "Fan & Temperature";
 "menubar.iconPreset.airPodsInputSource" = "AirPods & Input Source";
+
+"settings.popup.order.menuBarTray" = "Menu Bar Tray";
+"menuBarTray.arrange" = "Edit";
+"menuBarTray.doneArranging" = "Hide";
+"menuBarTray.refresh" = "Refresh icons";
+"menuBarTray.arrangingHint" = "Select apps to hide. All icons of an app move together. Click an icon to reveal it briefly.";
+"menuBarTray.emptyHint" = "No menu bar apps found. Refresh or check Accessibility access.";
+"menuBarTray.blockedOwnIconNotice" = "Status Trio is to the left of ‹ and would be hidden too. ⌘-drag Status Trio to the right of ‹.";
+"menuBarTray.screenRecordingPrompt" = "Grant Screen Recording to capture live menu bar icons";
+"menuBarTray.accessibilityPrompt" = "Allow Device Control and Data Access or Accessibility to open menus.";
+"menuBarTray.grantPermission" = "Allow access";
+"menuBarTray.showAll" = "Show all";
+"menuBarTray.folder" = "Select the group.com.apple.controlcenter folder. Status Trio changes only the selected apps’ menu bar switches and restores them on normal quit.";
+"menuBarTray.conflict" = "Quit iBar before hiding icons.";
+"menuBarTray.failure" = "Could not verify every change. Use Show all to restore icons, then check Menu Bar in System Settings.";
+"menuBarTray.stillVisible" = "Still in menu bar";
+"menuBarTray.unavailable" = "No switch available";
+"menuBarTray.noRunning" = "No selected apps are running.";
+"menuBarTray.separatorHelp" = "Status Trio Menu Bar Tray Divider (Click to collapse, ⌘-drag to reposition)";

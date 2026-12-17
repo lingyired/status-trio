@@ -1915,3 +1915,22 @@
 "menubar.iconPreset.batteryPower" = "Batterie et alimentation";
 "menubar.iconPreset.fanTemperature" = "Ventilateur et température";
 "menubar.iconPreset.airPodsInputSource" = "AirPods et source de saisie";
+
+"settings.popup.order.menuBarTray" = "Menu Bar Tray";
+"menuBarTray.arrange" = "Modifier";
+"menuBarTray.doneArranging" = "Masquer";
+"menuBarTray.refresh" = "Actualiser les icônes";
+"menuBarTray.arrangingHint" = "Choisissez des apps. Leurs icônes sont masquées ensemble. Cliquez pour les afficher brièvement.";
+"menuBarTray.emptyHint" = "Aucune app trouvée. Actualisez ou vérifiez les autorisations d’accessibilité.";
+"menuBarTray.blockedOwnIconNotice" = "Status Trio is to the left of ‹ and would be hidden too. ⌘-drag Status Trio to the right of ‹.";
+"menuBarTray.screenRecordingPrompt" = "Grant Screen Recording to capture live menu bar icons";
+"menuBarTray.accessibilityPrompt" = "Autorisez l’accessibilité pour ouvrir les menus.";
+"menuBarTray.grantPermission" = "Autoriser";
+"menuBarTray.showAll" = "Tout afficher";
+"menuBarTray.folder" = "Sélectionnez le dossier group.com.apple.controlcenter. Status Trio ne modifie que les réglages de barre des apps choisies et les rétablit à la fermeture normale.";
+"menuBarTray.conflict" = "Quittez iBar avant de masquer les icônes.";
+"menuBarTray.failure" = "Vérification impossible. Cliquez sur Tout afficher puis vérifiez la barre des menus dans Réglages Système.";
+"menuBarTray.stillVisible" = "Toujours dans la barre des menus";
+"menuBarTray.unavailable" = "Option indisponible";
+"menuBarTray.noRunning" = "Aucune app sélectionnée en cours.";
+"menuBarTray.separatorHelp" = "Status Trio Menu Bar Tray Divider (Click to collapse, ⌘-drag to reposition)";

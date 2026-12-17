@@ -1915,3 +1915,22 @@
 "menubar.iconPreset.batteryPower" = "배터리 및 전원";
 "menubar.iconPreset.fanTemperature" = "팬 및 온도";
 "menubar.iconPreset.airPodsInputSource" = "AirPods 및 입력 소스";
+
+"settings.popup.order.menuBarTray" = "Menu Bar Tray";
+"menuBarTray.arrange" = "편집";
+"menuBarTray.doneArranging" = "숨기기";
+"menuBarTray.refresh" = "아이콘 새로 고침";
+"menuBarTray.arrangingHint" = "선택한 앱의 모든 아이콘이 함께 숨겨집니다. 클릭하면 잠시 표시됩니다.";
+"menuBarTray.emptyHint" = "앱을 찾을 수 없습니다. 새로 고치거나 손쉬운 사용 권한을 확인하세요.";
+"menuBarTray.blockedOwnIconNotice" = "Status Trio is to the left of ‹ and would be hidden too. ⌘-drag Status Trio to the right of ‹.";
+"menuBarTray.screenRecordingPrompt" = "Grant Screen Recording to capture live menu bar icons";
+"menuBarTray.accessibilityPrompt" = "메뉴를 열려면 손쉬운 사용 권한을 허용하세요.";
+"menuBarTray.grantPermission" = "허용";
+"menuBarTray.showAll" = "모두 표시";
+"menuBarTray.folder" = "group.com.apple.controlcenter 폴더를 선택하세요. 선택한 앱의 메뉴 막대 설정만 변경하며 정상 종료 시 복원합니다.";
+"menuBarTray.conflict" = "아이콘을 숨기기 전에 iBar를 종료하세요.";
+"menuBarTray.failure" = "변경 사항을 확인할 수 없습니다. 모두 표시를 누르고 시스템 설정의 메뉴 막대를 확인하세요.";
+"menuBarTray.stillVisible" = "메뉴 막대에 표시 중";
+"menuBarTray.unavailable" = "스위치 없음";
+"menuBarTray.noRunning" = "실행 중인 선택 앱이 없습니다.";
+"menuBarTray.separatorHelp" = "Status Trio Menu Bar Tray Divider (Click to collapse, ⌘-drag to reposition)";

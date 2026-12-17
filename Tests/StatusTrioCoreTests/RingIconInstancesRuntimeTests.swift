@@ -3,7 +3,7 @@ import Combine
 import XCTest
 @testable import StatusTrioCore
 
-/// A ring instance has to reach a real status item, keep its own image while a
+/// A ring instance has to reach its status item, keep its own image while a
 /// sibling is disabled, hide instead of leaving a blank slot before its first
 /// successful raster, and demand exactly the hardware samples its three layers
 /// read. These drive `MenuBarInstancesRuntime` with a fake status bar so no
@@ -23,7 +23,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     /// fake keeps the helper off the machine.
     private var highPowerClient: RingRuntimeHighPowerClient!
     private var localization: Localization!
-    private var statusBarController: StatusBarController!
+    private var panelHost: RingRuntimePanelHost!
     private var runtime: MenuBarInstancesRuntime!
     private var bar: RingRuntimeFakeBar!
     private var purged: [UUID] = []
@@ -52,18 +52,9 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             )
         )
         localization = Localization(defaults: defaults, preferredLanguages: ["en"])
-        let iconPresentation = makeTestIconPresentation(store: store, settings: settings)
-        statusBarController = StatusBarController(
-            store: store,
-            settings: settings,
-            iconPresentation: iconPresentation,
-            localization: localization,
-            isVisible: false,
-            statusItemDefaults: defaults,
-            openSettings: {},
-            quitAction: {},
-            renderMenuBarBase: { _, _, _, _ in nil }
-        )
+        // Even a hidden StatusBarController registers a real item with macOS
+        // before setting isVisible. Keep the primary item out of XCTest too.
+        panelHost = RingRuntimePanelHost()
         InstallFixture.install(live: Self.liveInputs(now: now))
     }
 
@@ -96,7 +87,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         store = nil
         highPowerClient = nil
         localization = nil
-        statusBarController = nil
+        XCTAssertNil(panelHost.menuBarInstanceHoverProvider)
+        panelHost = nil
         bar = nil
         purged = []
     }
@@ -123,7 +115,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         runtime = MenuBarInstancesRuntime(
             store: store,
             settings: settings,
-            statusBarController: statusBarController,
+            statusBarController: panelHost,
             localization: localization,
             openSettings: {},
             openMenuBarInstanceSettings: { _ in },
@@ -161,6 +153,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             maxAnimatedInstances: maxAnimatedInstances
         )
         runtime.start(statusBar: bar, seedPresets: false)
+        XCTAssertNotNil(panelHost.menuBarInstanceHoverProvider)
     }
 
     private func makeRuntimeIfNeeded(
@@ -1537,6 +1530,29 @@ private final class RingRuntimeFakeHandle: MenuBarStatusItemHandle {
         for visible in reports {
             onVisibilityChange?(visible)
         }
+    }
+}
+
+@MainActor
+private final class RingRuntimePanelHost: MenuBarInstancePanelHosting {
+    let chargingEffectClock = ChargingEffectClock()
+    var menuBarInstanceHoverProvider: (() -> [MenuBarInstanceHoverTarget])?
+    let quickActionAvailability = MenuBarQuickActionAvailability(
+        lowPowerMode: false, chargeToFullNow: false, mute: false, wifi: false
+    )
+    let isStatusPanelShown = false
+    let presentedInstanceID: UUID? = nil
+    let isInstancePanelPresentedByHover = false
+    func performRightClickOutcome(_ outcome: MenuBarRightClickOutcome) -> Bool {
+        XCTFail("Unexpected right click")
+        return false
+    }
+    func togglePopover() { XCTFail("Unexpected popover") }
+    func pinInstancePanelFromHover() { XCTFail("Unexpected hover pin") }
+    func dismissInstancePanel() { XCTFail("Unexpected dismissal") }
+    func presentInstancePanel(instanceID: UUID?, routeRaw: String, presentation: InstanceDetailPresentation,
+                              anchorButton: NSStatusBarButton, presentedByHover: Bool) {
+        XCTFail("Unexpected panel presentation")
     }
 }
 

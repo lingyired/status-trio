@@ -16,6 +16,12 @@ import Testing
 /// the descendant only releases the pipe when this test says so. No fixed sleeps:
 /// the test waits on the child's exit (via `kill(pid, 0)`) and then signals the
 /// descendant through a FIFO.
+///
+/// Run these process trees one at a time. Launching all of their shells, pipe
+/// writers and FIFO readers together can consume the one-second deadline
+/// before the fixture publishes its PID. Each case still exercises concurrent
+/// drain, cancellation and exit callbacks with the original deadlines.
+@Suite(.serialized)
 struct BoundedProcessDrainTests {
     /// Roughly 150 KB: well past the 64 KB pipe buffer, with a sentinel at the
     /// very end so a truncated tail is unmissable rather than a shorter string.
