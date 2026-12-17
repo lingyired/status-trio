@@ -95,14 +95,15 @@ final class MenuBarInstancesRuntime: NSObject {
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
     private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
     /// System ink (text only, or the template half of a mixed-colour instance)
-    /// goes through a template image view, exactly like the main icon.
+    /// is written to a CALayer instead of a template image view.
     ///
-    /// A CALayer would be cheaper to update, but its contents are baked pixels:
-    /// during a Space swipe or a wallpaper change the menu bar re-tints template
-    /// masks live, while a baked raster keeps the ink it was drawn with and only
-    /// catches up on the next appearance-driven re-render. That showed up as a
-    /// flash of the wrong ink colour mid-swipe.
-    private var templatePresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
+    /// A template mask would let AppKit re-tint the ink itself, but the menu
+    /// bar's tint resolves to `labelColor` at ~85% strength: measured ink peaks
+    /// at 241/255 where the system's own items and this app's explicit-colour
+    /// ink reach 255, which reads as washed out next to Stats. An opaque raster
+    /// reaches full strength; the appearance-driven repaint below is what keeps
+    /// it in step with the bar during a Space swipe.
+    private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
     /// Ring instances use the same stable transparent footprint as text
     /// instances, with the whole ring raster written to one CALayer. Replacing
     /// `NSStatusItem.image` on every data or charging phase tick is what made
@@ -174,6 +175,16 @@ final class MenuBarInstancesRuntime: NSObject {
     func ringLayerImageForDiagnostics(for id: UUID) -> CGImage? {
         ringLayerPresenters[id]?.presentedImageForDiagnostics
     }
+    /// Test-visible: how many times a text instance's system ink layer received
+    /// new pixels. A repaint for the same measurement and readings writes none.
+    func textLayerContentsUpdateCount(for id: UUID) -> Int {
+        systemLayerPresenters[id]?.contentsUpdateCount ?? 0
+    }
+    /// Observes a Space switch. The addressed raster carries the ink colour it
+    /// was drawn with, so the item needs one repaint as soon as the bar has a
+    /// new backdrop — the appearance observation covers the change itself, this
+    /// is the guaranteed follow-up if it landed late. Removed by `stop`.
+    private var spaceChangeObserver: NSObjectProtocol?
     /// Observes the system Reduce Motion change. Removed by `stop`.
     private var reduceMotionObserver: NSObjectProtocol?
     /// Center the Reduce Motion change is observed on; injected so tests can
@@ -297,6 +308,16 @@ final class MenuBarInstancesRuntime: NSObject {
         // published setting. Waiting for the next 1–5 s data frame would leave
         // a ring animating after the user already switched it off, so the claim
         // is re-evaluated and the items repainted at once.
+        spaceChangeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.renderAll()
+            }
+        }
+
         reduceMotionObserver = reduceMotionNotificationCenter.addObserver(
             forName: ChargingEffectMotionMonitor.didChangeNotification,
             object: nil,
@@ -503,10 +524,10 @@ final class MenuBarInstancesRuntime: NSObject {
             overlayPresenters[id]?.clear()
         }
         overlayPresenters = overlayPresenters.filter { currentIDs.contains($0.key) }
-        for id in templatePresenters.keys where !currentIDs.contains(id) {
-            templatePresenters[id]?.clear()
+        for id in systemLayerPresenters.keys where !currentIDs.contains(id) {
+            systemLayerPresenters[id]?.clear()
         }
-        templatePresenters = templatePresenters.filter { currentIDs.contains($0.key) }
+        systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
         for id in ringLayerPresenters.keys where !currentIDs.contains(id) {
             ringLayerPresenters[id]?.clear()
         }
@@ -533,7 +554,12 @@ final class MenuBarInstancesRuntime: NSObject {
             appearanceObservations[id]?.invalidate()
             appearanceObservations[id] = button.observe(\.effectiveAppearance, options: [.new]) {
                 [weak self] _, _ in
-                Task { @MainActor in self?.scheduleRender() }
+                // The menu bar's appearance is what the baked ink resolves
+                // against, so a change must reach the raster on this run-loop
+                // turn. `scheduleRender` holds every pass to the user's refresh
+                // interval, which showed up as ink staying the old colour until
+                // a Space swipe had already finished.
+                Task { @MainActor in self?.renderAll() }
             }
         }
         updateDemand(config)
@@ -1048,7 +1074,7 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     private func clearTextLayerPresenters(id: UUID) {
-        templatePresenters.removeValue(forKey: id)?.clear()
+        systemLayerPresenters.removeValue(forKey: id)?.clear()
         overlayPresenters.removeValue(forKey: id)?.clear()
     }
 
@@ -1094,6 +1120,10 @@ final class MenuBarInstancesRuntime: NSObject {
         // surface also stops the clock, and a stopped clock must not paint one
         // more frame into a runtime that is going away.
         chargingPhaseCancellable = nil
+        if let spaceChangeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(spaceChangeObserver)
+            self.spaceChangeObserver = nil
+        }
         if let reduceMotionObserver {
             reduceMotionNotificationCenter.removeObserver(reduceMotionObserver)
             self.reduceMotionObserver = nil
@@ -1105,8 +1135,8 @@ final class MenuBarInstancesRuntime: NSObject {
         trailingRenderTask = nil
         cancelableRemoveAll()
         footprintCache.removeAll(keepingCapacity: false)
-        for presenter in templatePresenters.values { presenter.clear() }
-        templatePresenters.removeAll()
+        for presenter in systemLayerPresenters.values { presenter.clear() }
+        systemLayerPresenters.removeAll()
         for presenter in ringLayerPresenters.values { presenter.clear() }
         ringLayerPresenters.removeAll()
 
@@ -1218,16 +1248,23 @@ final class MenuBarInstancesRuntime: NSObject {
         // red/green network arrows): their text no longer updates an
         // NSImageView every tick, which AppKit turns into a replicant rebuild.
         // The system layer is below the custom overlay.
-        if let system = layers.system {
-            // A template image, not a layer: AppKit re-tints it against the
-            // menu bar's current background, so the ink follows a Space swipe
-            // or a wallpaper change immediately instead of keeping the colour
-            // it was rasterized with.
-            let presenter = templatePresenters[id] ?? StatusBarTemplateImagePresenter()
-            templatePresenters[id] = presenter
-            presenter.display(system, in: button, contentSize: system.size)
+        if let system = layers.system,
+           let cgImage = system.cgImage(
+               forProposedRect: nil,
+               context: nil,
+               hints: nil
+           ) {
+            let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
+            systemLayerPresenters[id] = presenter
+            _ = presenter.display(
+                cgImage,
+                in: button,
+                contentSize: system.size,
+                backingScale: scale,
+                zPosition: 0
+            )
         } else {
-            templatePresenters.removeValue(forKey: id)?.clear()
+            systemLayerPresenters.removeValue(forKey: id)?.clear()
         }
         if let custom = layers.custom,
            let cgImage = custom.cgImage(

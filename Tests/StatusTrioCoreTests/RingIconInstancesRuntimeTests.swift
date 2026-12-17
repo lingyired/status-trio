@@ -416,9 +416,10 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertGreaterThan(image.size.width, 0)
     }
 
-    /// System ink stays a template mask so the menu bar re-tints it live (Space
-    /// swipes, wallpaper changes); the chromatic half is a layer above it.
-    func testMixedColourLinesInstanceKeepsSystemInkTemplateAndColourInALayer() throws {
+    /// Default ink keeps full-strength pixels (a template mask would let the
+    /// menu bar tint it at ~85%, measured 241/255 next to the system's 255), so
+    /// both halves are layers and the appearance repaint keeps them in step.
+    func testMixedColourLinesInstanceKeepsBothHalvesInLayers() throws {
         let line = MenuBarLine(
             elements: [MenuBarElement(content: .metric(.cpuUsage))],
             leadingIcon: MenuBarIconSpec(source: .character("↑"), tint: true),
@@ -429,20 +430,49 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
         let handle = try XCTUnwrap(bar.made.first)
         let button = try XCTUnwrap(handle.button)
-        let templateView = try XCTUnwrap(
-            button.subviews.compactMap { $0 as? NSImageView }.first,
-            "default ink is a template image the system can re-tint"
-        )
-        XCTAssertEqual(
-            templateView.image?.isTemplate,
-            true,
-            "a baked raster would keep the ink colour it was drawn with"
+        XCTAssertFalse(
+            button.subviews.contains { $0 is NSImageView },
+            "a template image view would hand the ink to the menu bar's 85% tint"
         )
         let inkLayers = try XCTUnwrap(
             button.layer?.sublayers?.filter { $0.contents != nil }
         )
-        XCTAssertEqual(inkLayers.count, 1, "only the custom-colour ink needs a layer")
-        XCTAssertEqual(inkLayers.map(\.zPosition), [1])
+        XCTAssertEqual(inkLayers.count, 2, "one system layer plus one custom-colour overlay")
+        XCTAssertEqual(
+            inkLayers.map(\.zPosition).sorted(),
+            [0, 1],
+            "the custom-colour ink must render above the system ink"
+        )
+    }
+
+    /// A Space switch between a dark and a light wallpaper must correct the ink
+    /// at once: the appearance observation used to go through `scheduleRender`,
+    /// which holds every pass to the user's refresh interval, so the ink stayed
+    /// the old colour until the swipe was already over.
+    func testAppearanceChangeRepaintsWithoutWaitingForTheRefreshInterval() async throws {
+        let instance = MenuBarInstance(top: MenuBarLine(segments: [.metric(.cpuUsage)]))
+        startRuntime(instances: [instance], appearance: NSAppearance(named: .aqua)!)
+        let handle = try XCTUnwrap(bar.made.first)
+        let id = try XCTUnwrap(handle.button?.identifier?.rawValue).self
+        let instanceID = try XCTUnwrap(UUID(uuidString: String(id)))
+        let baseline = runtime.textLayerContentsUpdateCount(for: instanceID)
+        XCTAssertGreaterThan(baseline, 0, "the first frame must have painted ink")
+
+        // An hour-long floor: only an immediate repaint can pass this test.
+        settings.hardwareUIRefreshIntervalSeconds = 3600
+        handle.button?.appearance = NSAppearance(named: .darkAqua)
+
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline,
+              runtime.textLayerContentsUpdateCount(for: instanceID) == baseline {
+            await Task.yield()
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertGreaterThan(
+            runtime.textLayerContentsUpdateCount(for: instanceID),
+            baseline,
+            "the ink must be redrawn for the new menu-bar appearance right away"
+        )
     }
 
     /// The status-item button's own appearance decides the ink. The icon-style
