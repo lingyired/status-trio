@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "고정 빨강";
 "menubar.editor.spacing" = "간격 및 상호 작용";
 "menubar.editor.innerPadding" = "안쪽 여백";
+"menubar.editor.lineSpacing" = "줄 간격";
 "menubar.editor.outerMargin" = "바깥 여백";
 "menubar.editor.click" = "클릭";
 "menubar.editor.hover" = "호버";

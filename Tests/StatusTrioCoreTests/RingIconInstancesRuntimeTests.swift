@@ -416,7 +416,9 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertGreaterThan(image.size.width, 0)
     }
 
-    func testMixedColourLinesInstanceUsesOrderedLayersInsteadOfTemplateImageView() throws {
+    /// Text ink is a live view, the Stats model: no cached raster and no layer,
+    /// so the ink is resolved again whenever the bar redraws.
+    func testMixedColourLinesInstanceDrawsThroughTheLiveView() throws {
         let line = MenuBarLine(
             elements: [MenuBarElement(content: .metric(.cpuUsage))],
             leadingIcon: MenuBarIconSpec(source: .character("↑"), tint: true),
@@ -427,18 +429,64 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
         let handle = try XCTUnwrap(bar.made.first)
         let button = try XCTUnwrap(handle.button)
+        XCTAssertTrue(
+            button.subviews.contains { $0 is MenuBarInstanceTextView },
+            "the instance draws its ink live instead of caching a bitmap"
+        )
         XCTAssertFalse(
             button.subviews.contains { $0 is NSImageView },
-            "coloured text ink must not update a template NSImageView every tick"
+            "a template image view would hand the ink to the menu bar's 85% tint"
         )
-        let inkLayers = try XCTUnwrap(
-            button.layer?.sublayers?.filter { $0.contents != nil }
+        XCTAssertTrue(
+            button.layer?.sublayers?.contains { $0.contents != nil } != true,
+            "no baked ink layer: the view is the only ink source"
         )
-        XCTAssertEqual(inkLayers.count, 2, "one system layer plus one custom-colour overlay")
+    }
+
+    /// The ink is drawn with the appearance that is current at draw time, which
+    /// is what lets a Space swipe re-resolve it instead of keeping the old ink.
+    func testLiveInkRedrawsForANewAppearance() throws {
+        let instance = MenuBarInstance(top: MenuBarLine(segments: [.metric(.cpuUsage)]))
+        startRuntime(instances: [instance], appearance: NSAppearance(named: .aqua)!)
+        let handle = try XCTUnwrap(bar.made.first)
+        let button = try XCTUnwrap(handle.button)
+        let id = try XCTUnwrap(UUID(uuidString: String(try XCTUnwrap(button.identifier?.rawValue))))
+        let view = try XCTUnwrap(runtime.textInkView(for: id))
+
+        try draw(view)
+        XCTAssertEqual(runtime.textInkAppearanceName(for: id), NSAppearance.Name.aqua.rawValue)
+        let firstDraws = runtime.textLayerContentsUpdateCount(for: id)
+
+        handle.button?.appearance = NSAppearance(named: .darkAqua)
+        try draw(view)
+        XCTAssertEqual(runtime.textInkAppearanceName(for: id), NSAppearance.Name.darkAqua.rawValue)
+        XCTAssertGreaterThan(runtime.textLayerContentsUpdateCount(for: id), firstDraws)
+    }
+
+    /// The appearance observation must not mark the ink dirty itself.
+    ///
+    /// AppKit redraws a status item's menu-bar replicant when the bar's
+    /// appearance changes, and that redraw is what draws the live ink with the
+    /// new appearance. Invalidating from inside the observation fed the redraw
+    /// straight back into the observation: measured 88% CPU and a replicant
+    /// rebuild on every pass until the hook was removed.
+    func testAppearanceObservationDoesNotInvalidateTheInkItself() async throws {
+        let instance = MenuBarInstance(top: MenuBarLine(segments: [.metric(.cpuUsage)]))
+        startRuntime(instances: [instance], appearance: NSAppearance(named: .aqua)!)
+        let handle = try XCTUnwrap(bar.made.first)
+        let button = try XCTUnwrap(handle.button)
+        let id = try XCTUnwrap(UUID(uuidString: String(try XCTUnwrap(button.identifier?.rawValue))))
+        let baseline = runtime.textInkInvalidationCount(for: id)
+
+        handle.button?.appearance = NSAppearance(named: .darkAqua)
+        for _ in 0..<10 {
+            await Task.yield()
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
         XCTAssertEqual(
-            inkLayers.map(\.zPosition).sorted(),
-            [0, 1],
-            "the custom-colour ink must render above the system ink"
+            runtime.textInkInvalidationCount(for: id),
+            baseline,
+            "the replicant redraw owns the appearance change; the observation must not dirty the view"
         )
     }
 
@@ -1476,6 +1524,29 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     /// Number of content writes to the ring layer. This replaces the old
     /// `imageAssignmentCount`: a frame counts when the pixels were presented,
     /// not when the status item was reassigned.
+    /// Renders the live view into an offscreen bitmap. The view has no window in
+    /// a test, so `display()` alone would never reach `draw(_:)`.
+    private func draw(_ view: NSView) throws {
+        let size = view.bounds.size
+        let rep = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: max(1, Int(size.width * 2)),
+            pixelsHigh: max(1, Int(size.height * 2)),
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ))
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        view.draw(view.bounds)
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
     private func layerUpdates(_ handle: RingRuntimeFakeHandle) -> Int {
         guard let raw = handle.button?.identifier?.rawValue,
               let id = UUID(uuidString: raw) else {

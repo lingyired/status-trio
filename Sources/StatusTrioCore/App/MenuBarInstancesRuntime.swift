@@ -93,13 +93,15 @@ final class MenuBarInstancesRuntime: NSObject {
     private var trailingRenderTask: Task<Void, Never>?
     private var buttonByInstance: [UUID: NSStatusBarButton] = [:]
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
-    private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
-    /// System ink (text only, or the template half of a mixed-colour instance)
-    /// is written to a CALayer instead of an NSImageView. A layer content update
-    /// does not make AppKit rebuild the status item's menu-bar replicant
-    /// snapshot, which is the dominant idle cost when several instances refresh
-    /// every couple of seconds.
-    private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
+
+    /// Text instances draw their ink live through this view, the way Stats does.
+    ///
+    /// A cached layer or image keeps the colour it was rasterized with, so a
+    /// Space swipe left the ink stale until the swipe had already ended. A view
+    /// that draws in `draw(_:)` re-resolves the ink against the appearance that
+    /// is current when the bar redraws, and the ink is rasterized once into the
+    /// button's own backing store instead of being composited from a bitmap.
+    private var textViews: [UUID: MenuBarInstanceTextView] = [:]
     /// Ring instances use the same stable transparent footprint as text
     /// instances, with the whole ring raster written to one CALayer. Replacing
     /// `NSStatusItem.image` on every data or charging phase tick is what made
@@ -171,6 +173,27 @@ final class MenuBarInstancesRuntime: NSObject {
     func ringLayerImageForDiagnostics(for id: UUID) -> CGImage? {
         ringLayerPresenters[id]?.presentedImageForDiagnostics
     }
+    /// Test-visible: how many times a text instance's live ink was drawn.
+    func textLayerContentsUpdateCount(for id: UUID) -> Int {
+        textViews[id]?.drawCount ?? 0
+    }
+    /// Test-visible: the appearance the instance's ink was last drawn with.
+    func textInkAppearanceName(for id: UUID) -> String? {
+        textViews[id]?.lastDrawnAppearanceName
+    }
+    /// Test-visible: how many times the instance's live ink was marked stale.
+    func textInkInvalidationCount(for id: UUID) -> Int {
+        textViews[id]?.invalidationCount ?? 0
+    }
+    /// Test-visible: the live ink view, so a test can force one draw.
+    func textInkView(for id: UUID) -> NSView? {
+        textViews[id]
+    }
+    /// Observes a Space switch. The addressed raster carries the ink colour it
+    /// was drawn with, so the item needs one repaint as soon as the bar has a
+    /// new backdrop — the appearance observation covers the change itself, this
+    /// is the guaranteed follow-up if it landed late. Removed by `stop`.
+    private var spaceChangeObserver: NSObjectProtocol?
     /// Observes the system Reduce Motion change. Removed by `stop`.
     private var reduceMotionObserver: NSObjectProtocol?
     /// Center the Reduce Motion change is observed on; injected so tests can
@@ -294,6 +317,18 @@ final class MenuBarInstancesRuntime: NSObject {
         // published setting. Waiting for the next 1–5 s data frame would leave
         // a ring animating after the user already switched it off, so the claim
         // is re-evaluated and the items repainted at once.
+        spaceChangeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                for view in self.textViews.values { view.invalidateInk() }
+                self.scheduleRender()
+            }
+        }
+
         reduceMotionObserver = reduceMotionNotificationCenter.addObserver(
             forName: ChargingEffectMotionMonitor.didChangeNotification,
             object: nil,
@@ -496,14 +531,10 @@ final class MenuBarInstancesRuntime: NSObject {
         // them so long editing sessions cannot accumulate stale references.
         buttonByInstance = buttonByInstance.filter { currentIDs.contains($0.key) }
         appearanceObservations = appearanceObservations.filter { currentIDs.contains($0.key) }
-        for id in overlayPresenters.keys where !currentIDs.contains(id) {
-            overlayPresenters[id]?.clear()
+        for id in textViews.keys where !currentIDs.contains(id) {
+            textViews[id]?.removeFromSuperview()
         }
-        overlayPresenters = overlayPresenters.filter { currentIDs.contains($0.key) }
-        for id in systemLayerPresenters.keys where !currentIDs.contains(id) {
-            systemLayerPresenters[id]?.clear()
-        }
-        systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
+        textViews = textViews.filter { currentIDs.contains($0.key) }
         for id in ringLayerPresenters.keys where !currentIDs.contains(id) {
             ringLayerPresenters[id]?.clear()
         }
@@ -530,7 +561,19 @@ final class MenuBarInstancesRuntime: NSObject {
             appearanceObservations[id]?.invalidate()
             appearanceObservations[id] = button.observe(\.effectiveAppearance, options: [.new]) {
                 [weak self] _, _ in
-                Task { @MainActor in self?.scheduleRender() }
+                // The live text view resolves its ink from the appearance it is
+                // drawn with, so a change only has to make it redraw; the data
+                // pass that follows brings ring rasters (which are baked) up to
+                // date. Rendering synchronously here fed AppKit's menu-bar
+                // replicant rebuild straight back into this observation.
+                Task { @MainActor in
+                    guard let self else { return }
+                    // Deliberately no `invalidateInk()` here: the menu-bar
+                    // replicant redraws this item when the appearance changes, and
+                    // marking the view dirty from inside that observation made the
+                    // redraw and the observation feed each other.
+                    self.scheduleRender()
+                }
             }
         }
         updateDemand(config)
@@ -687,13 +730,21 @@ final class MenuBarInstancesRuntime: NSObject {
                 isHighPowerMode: store.highPowerMode.isHighPowerMode,
                 options: settings.batteryIconOptions
             )
+            // The raster must match the display the item actually sits on:
+            // a 2x bitmap stretched onto a 1x menu bar is resampled, and a 1x
+            // bitmap on a Retina bar loses every sub-pixel edge. The fallback
+            // covers the first pass of a freshly shown item, whose button has
+            // no window yet.
+            let backingScale = item.button?.window?.backingScaleFactor
+                ?? NSScreen.main?.backingScaleFactor
+                ?? MenuBarInstanceRenderer.rasterScale
             let fingerprint = RenderFingerprint.lines(.init(
                 instance: instance,
                 readingText: readings.mapValues(\.text),
                 batteryContext: batteryContext,
                 colors: settings.hardwareMonitorMetricColors,
                 appearance: appearance.name.rawValue,
-                scale: 2
+                scale: backingScale
             ))
             if renderedFingerprints[instance.id] == fingerprint { continue }
             let input = MenuBarRenderInput(
@@ -702,24 +753,20 @@ final class MenuBarInstancesRuntime: NSObject {
                 colorOverrides: settings.hardwareMonitorMetricColors,
                 batteryContext: batteryContext
             )
-            let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
-            let layers = MenuBarInstanceRenderer.renderLayers(
+            let measurement = MenuBarInstanceRenderer.measure(
                 input,
                 appearance: appearance,
-                scale: 2,
-                measurement: measurement
+                scale: backingScale
             )
-            let footprint: NSImage?
-            if layers.system != nil || layers.custom != nil {
-                footprint = footprintImage(size: layers.size)
-            } else {
-                footprint = nil
-            }
+            let footprint = footprintImage(size: NSSize(
+                width: CGFloat(measurement.totalWidth),
+                height: CGFloat(measurement.totalHeight)
+            ))
             items.update(
                 id: instance.id,
                 renderState: MenuBarRenderState(image: footprint, width: CGFloat(measurement.totalWidth))
             )
-            presentLayerImages(layers, in: item.button, id: instance.id)
+            presentLiveInk(input, measurement: measurement, in: item.button, scale: backingScale, id: instance.id)
             renderedFingerprints[instance.id] = fingerprint
         }
         refreshChargingClockClaim()
@@ -1033,8 +1080,7 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     private func clearTextLayerPresenters(id: UUID) {
-        overlayPresenters.removeValue(forKey: id)?.clear()
-        systemLayerPresenters.removeValue(forKey: id)?.clear()
+        textViews.removeValue(forKey: id)?.removeFromSuperview()
     }
 
     // MARK: - Clicks
@@ -1079,6 +1125,10 @@ final class MenuBarInstancesRuntime: NSObject {
         // surface also stops the clock, and a stopped clock must not paint one
         // more frame into a runtime that is going away.
         chargingPhaseCancellable = nil
+        if let spaceChangeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(spaceChangeObserver)
+            self.spaceChangeObserver = nil
+        }
         if let reduceMotionObserver {
             reduceMotionNotificationCenter.removeObserver(reduceMotionObserver)
             self.reduceMotionObserver = nil
@@ -1090,8 +1140,8 @@ final class MenuBarInstancesRuntime: NSObject {
         trailingRenderTask = nil
         cancelableRemoveAll()
         footprintCache.removeAll(keepingCapacity: false)
-        for presenter in systemLayerPresenters.values { presenter.clear() }
-        systemLayerPresenters.removeAll()
+        for view in textViews.values { view.removeFromSuperview() }
+        textViews.removeAll()
         for presenter in ringLayerPresenters.values { presenter.clear() }
         ringLayerPresenters.removeAll()
 
@@ -1188,55 +1238,46 @@ final class MenuBarInstancesRuntime: NSObject {
             NSWorkspace.shared.open(url)
         }
     }
-    private func presentLayerImages(
-        _ layers: MenuBarRenderedLayers,
+    /// Installs or updates the live-drawing ink view for one text instance.
+    ///
+    /// The view draws in `draw(_:)`, so the ink re-resolves against the menu bar
+    /// appearance whenever the bar redraws (a Space swipe included) instead of
+    /// keeping the colour it was rasterized with. It is centred like the image
+    /// the status item used to carry, and snapped to the device pixel grid.
+    private func presentLiveInk(
+        _ input: MenuBarRenderInput,
+        measurement: MenuBarInstanceMeasurement,
         in button: NSStatusBarButton?,
+        scale: CGFloat,
         id: UUID
     ) {
-        guard let button else { return }
-        // Ring ink lives in its own overlaid layer. Switching an instance back
-        // to text must remove it before the text presenters draw.
+        // Switching an instance to a ring drops its text ink first.
         ringLayerPresenters.removeValue(forKey: id)?.clear()
-        // Both the system ink and the optional custom-colour ink go through
-        // layers. This also covers mixed-colour instances (for example the
-        // red/green network arrows): their text no longer updates an
-        // NSImageView every tick, which AppKit turns into a replicant rebuild.
-        // The system layer is below the custom overlay.
-        if let system = layers.system,
-           let cgImage = system.cgImage(
-               forProposedRect: nil,
-               context: nil,
-               hints: nil
-           ) {
-            let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
-            systemLayerPresenters[id] = presenter
-            _ = presenter.display(
-                cgImage,
-                in: button,
-                contentSize: system.size,
-                backingScale: 2,
-                zPosition: 0
-            )
-        } else {
-            systemLayerPresenters[id]?.clear()
+        guard let button else { return }
+        let view = textViews[id] ?? MenuBarInstanceTextView(input: input, measurement: measurement)
+        if view.superview !== button {
+            view.removeFromSuperview()
+            button.addSubview(view)
         }
-        if let custom = layers.custom,
-           let cgImage = custom.cgImage(
-               forProposedRect: nil,
-               context: nil,
-               hints: nil
-           ) {
-            let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
-            overlayPresenters[id] = overlay
-            _ = overlay.display(
-                cgImage,
-                in: button,
-                contentSize: custom.size,
-                backingScale: 2
-            )
-        } else {
-            overlayPresenters[id]?.clear()
+        textViews[id] = view
+        view.update(input: input, measurement: measurement)
+        let frame = StatusIconGeometry.contentFrame(
+            in: button.bounds,
+            contentSize: NSSize(
+                width: CGFloat(measurement.totalWidth),
+                height: CGFloat(measurement.totalHeight)
+            ),
+            snappingTo: scale
+        )
+        if !Self.sizesMatch(view.frame, frame) {
+            view.frame = frame
         }
+        view.needsDisplay = true
+    }
+
+    private static func sizesMatch(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
+        abs(lhs.minX - rhs.minX) <= 0.01 && abs(lhs.minY - rhs.minY) <= 0.01
+            && abs(lhs.width - rhs.width) <= 0.01 && abs(lhs.height - rhs.height) <= 0.01
     }
 
     /// A clear image that only reserves the status item's footprint. The actual

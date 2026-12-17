@@ -277,6 +277,82 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertEqual(result.totalHeight, result.lineHeights[0], accuracy: 0.001)
     }
 
+    // MARK: - Line spacing
+
+    private func spacedInstance(_ spacing: Double, layoutMode: MenuBarLayoutMode = .doubleLine) -> MenuBarInstance {
+        MenuBarInstance(
+            layoutMode: layoutMode,
+            top: MenuBarLine(segments: [.text("CPU")]),
+            bottom: MenuBarLine(segments: [.text("45%")]),
+            lineSpacing: spacing
+        )
+    }
+
+    func testLineSpacingOpensTheGapBetweenRows() {
+        let tight = MenuBarInstanceRenderer.measure(
+            MenuBarRenderInput(instance: spacedInstance(0), readings: [:]),
+            appearance: appearance
+        )
+        let spaced = MenuBarInstanceRenderer.measure(
+            MenuBarRenderInput(instance: spacedInstance(6), readings: [:]),
+            appearance: appearance
+        )
+        XCTAssertEqual(spaced.totalHeight - tight.totalHeight, 6, accuracy: 0.001)
+        // Row heights themselves are untouched; only the gap grows.
+        XCTAssertEqual(spaced.lineHeights, tight.lineHeights)
+    }
+
+    func testSingleLineIgnoresLineSpacing() {
+        var instance = spacedInstance(8, layoutMode: .singleLine)
+        XCTAssertNotNil(instance.content.lines)
+        let tight = MenuBarInstanceRenderer.measure(
+            MenuBarRenderInput(instance: instance, readings: [:]),
+            appearance: appearance
+        )
+        if case .lines(var lines) = instance.content {
+            lines.lineSpacing = 0
+            instance.content = .lines(lines)
+        }
+        let zero = MenuBarInstanceRenderer.measure(
+            MenuBarRenderInput(instance: instance, readings: [:]),
+            appearance: appearance
+        )
+        XCTAssertEqual(tight.totalHeight, zero.totalHeight, accuracy: 0.001)
+    }
+
+    func testRenderedRasterCoversWholeDevicePixels() {
+        let renderInput = input(top: MenuBarLine(segments: [.text("CPU 45%")]))
+        let measurement = MenuBarInstanceRenderer.measure(renderInput, appearance: appearance, scale: 2)
+        let image = MenuBarInstanceRenderer.render(renderInput, appearance: appearance, scale: 2)
+        let cgImage = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        XCTAssertEqual(Double(cgImage?.width ?? 0), measurement.totalWidth * 2, accuracy: 0.001)
+        XCTAssertEqual(Double(cgImage?.height ?? 0), measurement.totalHeight * 2, accuracy: 0.001)
+        // The nominal point size stays the measured item size, so the layer
+        // presenting this bitmap maps it 1:1 instead of resampling it.
+        XCTAssertEqual(Double(image?.size.width ?? 0), measurement.totalWidth, accuracy: 0.001)
+        XCTAssertEqual(Double(image?.size.height ?? 0), measurement.totalHeight, accuracy: 0.001)
+    }
+
+    /// The system ink used to resolve to `labelColor`, whose 0.847 alpha made
+    /// every menu-bar glyph 15% translucent against the system's own items.
+    func testDefaultInkIsFullyOpaque() throws {
+        let layers = MenuBarInstanceRenderer.renderLayers(
+            input(top: MenuBarLine(segments: [.text("CPU")])),
+            appearance: appearance,
+            scale: 2
+        )
+        let image = try XCTUnwrap(layers.system)
+        let cgImage = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let rep = try XCTUnwrap(NSBitmapImageRep(cgImage: cgImage))
+        var peakAlpha: CGFloat = 0
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                peakAlpha = max(peakAlpha, rep.colorAt(x: x, y: y)?.alphaComponent ?? 0)
+            }
+        }
+        XCTAssertEqual(peakAlpha, 1, accuracy: 0.01)
+    }
+
     func testMinimumWidthWidensMeasurement() {
         var instance = MenuBarInstance(top: MenuBarLine(segments: [.text("CPU")]))
         if case .lines(var lines) = instance.content {
@@ -303,7 +379,11 @@ final class MenuBarInstanceRendererTests: XCTestCase {
             appearance: appearance
         )
         XCTAssertGreaterThan(measurement.totalWidth, 220)
-        XCTAssertEqual(measurement.totalWidth, measurement.contentWidth, accuracy: 0.001)
+        // The item width is rounded up to the next whole device pixel so the
+        // raster maps 1:1 onto the display; the natural width is still the
+        // lower bound it grows from.
+        XCTAssertGreaterThanOrEqual(measurement.totalWidth, measurement.contentWidth)
+        XCTAssertLessThan(measurement.totalWidth - measurement.contentWidth, 0.5)
     }
 
     func testLeadingIconSizeGrowsTheRow() {

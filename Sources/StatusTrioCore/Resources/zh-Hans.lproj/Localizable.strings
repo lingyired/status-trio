@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "固定红色";
 "menubar.editor.spacing" = "间距与交互";
 "menubar.editor.innerPadding" = "内边距";
+"menubar.editor.lineSpacing" = "行距";
 "menubar.editor.outerMargin" = "外边距";
 "menubar.editor.click" = "点击";
 "menubar.editor.hover" = "悬浮";

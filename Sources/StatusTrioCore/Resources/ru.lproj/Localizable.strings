@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "Постоянный красный";
 "menubar.editor.spacing" = "Отступы и взаимодействие";
 "menubar.editor.innerPadding" = "Внутренний отступ";
+"menubar.editor.lineSpacing" = "Межстрочный интервал";
 "menubar.editor.outerMargin" = "Внешний отступ";
 "menubar.editor.click" = "Нажатие";
 "menubar.editor.hover" = "Наведение";

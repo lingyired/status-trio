@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "固定レッド";
 "menubar.editor.spacing" = "間隔と操作";
 "menubar.editor.innerPadding" = "内側の余白";
+"menubar.editor.lineSpacing" = "行間隔";
 "menubar.editor.outerMargin" = "外側の余白";
 "menubar.editor.click" = "クリック";
 "menubar.editor.hover" = "ホバー";
