@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import SwiftUI
 
@@ -58,6 +59,11 @@ struct GeneralSectionView: View {
             }
         }
         .onAppear {
+            launchAtLogin.refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // The login item is managed in System Settings; re-read on return
+            // so the toggle and a stale failure row follow the system.
             launchAtLogin.refresh()
         }
         .onReceive(canMutePublisher) { canMuteSlice = $0 }

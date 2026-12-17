@@ -1,6 +1,12 @@
 import Combine
+import OSLog
 import ServiceManagement
 import SwiftUI
+
+private let launchAtLoginLogger = Logger(
+    subsystem: "com.lingsmbp.StatusTrio",
+    category: "launchAtLogin"
+)
 
 /// The app's login item registration as reported by the system.
 enum LaunchAtLoginStatus: Equatable, Sendable {
@@ -76,6 +82,8 @@ final class LaunchAtLoginManager: ObservableObject {
     @Published private(set) var didFailLastOperation = false
 
     private let service: LaunchAtLoginServicing
+    private let followUpDelays: [Duration]
+    private var followUpTask: Task<Void, Never>?
 
     /// The opt-in value whose last attempt failed.
     ///
@@ -86,8 +94,12 @@ final class LaunchAtLoginManager: ObservableObject {
     /// touch the toggle again.
     private var failedOperationTarget: Bool?
 
-    init(service: LaunchAtLoginServicing = SystemLaunchAtLoginService()) {
+    init(
+        service: LaunchAtLoginServicing = SystemLaunchAtLoginService(),
+        followUpDelays: [Duration] = [.milliseconds(200), .milliseconds(800), .seconds(2)]
+    ) {
         self.service = service
+        self.followUpDelays = followUpDelays
         self.status = service.status
     }
 
@@ -111,6 +123,8 @@ final class LaunchAtLoginManager: ObservableObject {
 
     func setEnabled(_ enabled: Bool) {
         guard isAvailable else { return }
+        followUpTask?.cancel()
+        followUpTask = nil
         didFailLastOperation = false
         failedOperationTarget = nil
 
@@ -123,11 +137,64 @@ final class LaunchAtLoginManager: ObservableObject {
                 try service.unregister()
             }
         } catch {
-            didFailLastOperation = true
-            failedOperationTarget = enabled
+            if Self.isAlreadyInRequestedState(error, enabled: enabled) {
+                launchAtLoginLogger.notice(
+                    "launch-at-login operation was already satisfied by the system"
+                )
+            } else {
+                let nsError = error as NSError
+                launchAtLoginLogger.error(
+                    "launch-at-login operation failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code, privacy: .public)"
+                )
+                didFailLastOperation = true
+                failedOperationTarget = enabled
+            }
         }
 
         refresh()
+
+        // BTM can take a moment to publish the result of the call above, and
+        // the immediate read can still show the old state. Re-read a bounded
+        // number of times for the user's explicit toggle only; at rest nothing
+        // polls, and returning from System Settings refreshes via app activation.
+        let matchesRequest = enabled ? isEnabled : !isEnabled
+        if didFailLastOperation || !matchesRequest {
+            scheduleFollowUpRefresh(expectedEnabled: enabled)
+        }
+    }
+
+    /// `register()` can report that the item is already registered, and
+    /// `unregister()` that there is no job left to remove. Neither is a failed
+    /// update: the system is already in the requested state. Other errors stay
+    /// visible; in particular a rejected register that lands in
+    /// `requiresApproval` must not masquerade as success.
+    private static func isAlreadyInRequestedState(_ error: Error, enabled: Bool) -> Bool {
+        let nsError = error as NSError
+        guard nsError.domain == "SMAppServiceErrorDomain" else { return false }
+        let expectedCode = enabled ? Int(kSMErrorAlreadyRegistered) : Int(kSMErrorJobNotFound)
+        return nsError.code == expectedCode
+    }
+
+    private func scheduleFollowUpRefresh(expectedEnabled: Bool) {
+        guard !followUpDelays.isEmpty else { return }
+
+        followUpTask = Task { [weak self] in
+            for delay in self?.followUpDelays ?? [] {
+                do {
+                    try await Task.sleep(for: delay)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, let self else { return }
+                self.refresh()
+                if !self.didFailLastOperation {
+                    let matchesRequest = expectedEnabled ? self.isEnabled : !self.isEnabled
+                    if matchesRequest {
+                        return
+                    }
+                }
+            }
+        }
     }
 
     /// Re-reads the system state and retires a failure the system has since
@@ -136,7 +203,10 @@ final class LaunchAtLoginManager: ObservableObject {
     /// state, so the banner stays until the item is really `.enabled`. A failed
     /// unregister is settled by the item disappearing.
     func refresh() {
-        status = service.status
+        let nextStatus = service.status
+        if status != nextStatus {
+            status = nextStatus
+        }
 
         guard let target = failedOperationTarget else { return }
         let satisfied = target ? status == .enabled : status == .notRegistered
