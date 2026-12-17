@@ -360,10 +360,7 @@ enum MenuBarInstanceRenderer {
         let measurement = measurementOverride ?? measure(input, appearance: appearance, scale: scale)
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0, scale.isFinite, scale > 0 else { return nil }
-        let instance = input.instance
-        guard let lineContent = instance.content.lines else { return nil }
-        let twoLine = lineContent.layoutMode.isDoubleLine && lineContent.top != nil && lineContent.bottom != nil
-        let lines: [MenuBarLine?] = twoLine ? [lineContent.top, lineContent.bottom] : [lineContent.top, nil]
+        guard input.instance.content.lines != nil else { return nil }
 
         // Draw into a bitmap whose pixel size is exactly `size * scale`.
         //
@@ -396,6 +393,37 @@ enum MenuBarInstanceRenderer {
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = graphicsContext
             defer { NSGraphicsContext.restoreGraphicsState() }
+            didDraw = drawContent(
+                input,
+                size: size,
+                layer: layer,
+                scale: scale,
+                darkAppearance: darkAppearance
+            )
+        }
+        guard didDraw, let cgImage = context.makeImage() else { return nil }
+        // Point size stays `size` so callers keep using it as the item's
+        // measurement; at `scale` it maps onto whole device pixels.
+        return NSImage(cgImage: cgImage, size: size)
+    }
+
+
+    /// Draws the instance's ink into the current graphics context.
+    ///
+    /// Shared by the cached bitmap path (settings previews, thumbnails) and the
+    /// live menu-bar view, so both put every element in the same place.
+    private static func drawContent(
+        _ input: MenuBarRenderInput,
+        size: NSSize,
+        layer: MenuBarInkLayer,
+        scale: CGFloat,
+        darkAppearance: Bool
+    ) -> Bool {
+        let instance = input.instance
+        guard let lineContent = instance.content.lines else { return false }
+        let twoLine = lineContent.layoutMode.isDoubleLine && lineContent.top != nil && lineContent.bottom != nil
+        let lines: [MenuBarLine?] = twoLine ? [lineContent.top, lineContent.bottom] : [lineContent.top, nil]
+        var didDraw = false
             let columnWidth = leadingColumnWidth(for: lines)
             let inner = CGFloat(lineContent.innerPadding)
             let contentWidth = size.width - inner * 2 - columnWidth
@@ -450,11 +478,41 @@ enum MenuBarInstanceRenderer {
                     didDraw = true
                 }
             }
-        }
-        guard didDraw, let cgImage = context.makeImage() else { return nil }
-        // Point size stays `size` so callers keep using it as the item's
-        // measurement; at `scale` it maps onto whole device pixels.
-        return NSImage(cgImage: cgImage, size: size)
+        
+        return didDraw
+    }
+
+    /// Draws the instance's ink straight into the current graphics context.
+    ///
+    /// The menu-bar text view uses this instead of a cached bitmap: the ink is
+    /// then rasterized once, into the button's own backing store, with the
+    /// appearance that is current at draw time. That is the model Stats uses and
+    /// why its text keeps up with a Space swipe — a cached bitmap keeps the
+    /// colour it was drawn with.
+    @discardableResult
+    static func drawLive(
+        _ input: MenuBarRenderInput,
+        measurement: MenuBarInstanceMeasurement,
+        appearance: NSAppearance,
+        scale: CGFloat
+    ) -> Bool {
+        let size = NSSize(
+            width: CGFloat(measurement.totalWidth),
+            height: CGFloat(measurement.totalHeight)
+        )
+        guard size.width > 0, size.height > 0, scale.isFinite, scale > 0 else { return false }
+        let darkAppearance = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        // No `performAsCurrentDrawingAppearance` here: the live view draws inside
+        // AppKit's own display pass, where the current appearance already is the
+        // view's. Pushing another appearance there made AppKit keep the status
+        // item dirty, which rebuilt its menu-bar snapshot on every pass.
+        return drawContent(
+            input,
+            size: size,
+            layer: .all,
+            scale: scale,
+            darkAppearance: darkAppearance
+        )
     }
 
     @discardableResult
