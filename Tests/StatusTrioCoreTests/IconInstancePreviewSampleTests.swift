@@ -132,6 +132,38 @@ final class IconInstancePreviewSampleTests: XCTestCase {
         )
     }
 
+    /// The built-in CPU preset is the one design a fresh install sees first: a
+    /// dual hardware ring with a CPU-frequency centre. Its thumbnail must draw
+    /// filled arcs and a real centre in the list, not the empty "--" plate a
+    /// disabled, never-sampled install would otherwise show.
+    func testCPUPresetPreviewDrawsSampleArcsAndCentreWithEmptyLiveStatus() throws {
+        installEmptyLiveEnvironment()
+        let fields = try XCTUnwrap(IconInstancePreset.cpu.makeInstance().content.ring)
+
+        let live = IconInstanceSceneBuilder.previewScene(
+            fields: fields,
+            store: store,
+            now: IconInstancePreviewSample.referenceDate
+        )
+        let preview = IconInstanceSceneBuilder.samplePreviewScene(fields: fields, store: store)
+
+        let segments = preview.outerRing?.segments ?? []
+        XCTAssertEqual(segments.count, 2, "the dual CPU preset draws usage and temperature")
+        XCTAssertEqual(
+            try XCTUnwrap(segments.first?.progress), 0.42, accuracy: 0.0001,
+            "the CPU arc is filled from the sample usage"
+        )
+        XCTAssertNotNil(preview.center, "the sample CPU frequency fills the centre")
+        guard case let .text(centre)? = preview.center else {
+            return XCTFail("the CPU-frequency centre must draw text, got \(String(describing: preview.center))")
+        }
+        XCTAssertNotEqual(centre.text, "--", "a 3.5 GHz sample must not fall back to the dash")
+        XCTAssertEqual(centre.text, "3.5G")
+        if case let .text(liveCentre)? = live.center {
+            XCTAssertEqual(liveCentre.text, "--", "the empty live status is what the sample replaces")
+        }
+    }
+
     func testSamplePreviewSceneFillsClassicBatteryRingWithEmptyLiveStatus() throws {
         installEmptyLiveEnvironment()
         let preview = IconInstanceSceneBuilder.samplePreviewScene(
