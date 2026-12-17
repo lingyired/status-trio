@@ -117,6 +117,16 @@ struct CoreSettingsProviderTests {
         #expect(provider.value(for: "quickActions.appearanceKeepsAutomatic") == .bool(true))
     }
 
+    @Test("Blocking the pointer while cleaning the keyboard round-trips through the provider")
+    func cleanKeyboardBlocksPointerRoundTrip() {
+        let (store, _) = makeStore()
+        let provider = CoreSettingsProvider(store: store)
+        #expect(provider.value(for: "quickActions.cleanKeyboardBlocksPointer") == .bool(false))
+        provider.setValue(.bool(true), for: "quickActions.cleanKeyboardBlocksPointer")
+        #expect(store.cleanKeyboardBlocksPointer == true)
+        #expect(provider.value(for: "quickActions.cleanKeyboardBlocksPointer") == .bool(true))
+    }
+
     @Test("Every core descriptor is handled by CoreSettingsProvider")
     func allCoreDescriptorsHandled() {
         let registry = SettingsSemanticCatalog.makeRegistry()

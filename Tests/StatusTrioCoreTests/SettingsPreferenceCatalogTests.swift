@@ -67,6 +67,27 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         }
     }
 
+    func testCleanKeyboardBlocksPointerRoundTrips() {
+        withStore { source, defaults in
+            // Blocking the pointer is opt-in: the shipped default keeps it free.
+            XCTAssertFalse(source.cleanKeyboardBlocksPointer)
+            XCTAssertEqual(
+                SettingsPreferenceCatalog.snapshot(source)["cleanKeyboardBlocksPointer"],
+                .bool(false)
+            )
+            source.cleanKeyboardBlocksPointer = true
+            XCTAssertEqual(
+                defaults.object(forKey: "cleanKeyboardBlocksPointer") as? Bool,
+                true
+            )
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertTrue(target.cleanKeyboardBlocksPointer)
+            }
+        }
+    }
+
     func testSnapshotUsesAnExplicitPortableAllowlist() {
         withStore { store, defaults in
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
@@ -77,6 +98,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
                 "popupPanelScrollWheelAdjustsSliders",
                 "quickActionColumns", "quickActionTileHeight", "appearanceToggleKeepsAutomatic",
+                "cleanKeyboardBlocksPointer",
                 "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker",
                 "batteryChargingMarker", "batteryConnectedMarker", "batteryNoBatteryMarker",
                 "showsBatteryPowerFlow", "showsBatteryPowerInfoBar", "showsHighEnergyApps",

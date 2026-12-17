@@ -29,7 +29,7 @@ final class CleaningKeyboardHint {
         )
     }
 
-    func show(text: String) {
+    func show(text: String, sticky: Bool = false) {
         guard let screen else { return }
         let panel = panel ?? makePanel()
         let host = NSHostingView(rootView: CleaningKeyboardHintView(text: text))
@@ -40,6 +40,8 @@ final class CleaningKeyboardHint {
         panel.orderFrontRegardless()
 
         hideTask?.cancel()
+        hideTask = nil
+        guard !sticky else { return }
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: Self.displayDuration)
             guard !Task.isCancelled else { return }

@@ -163,6 +163,9 @@ final class SettingsStore: ObservableObject {
     /// appearance policy and only overrides the rendered theme temporarily
     /// (#439), like Control Center.
     static let appearanceToggleKeepsAutomaticDefaultsKey = "appearanceToggleKeepsAutomatic"
+    /// Whether cleaning the keyboard also swallows pointer input, so wiping the
+    /// trackpad cannot click or scroll anything (#449).
+    static let cleanKeyboardBlocksPointerDefaultsKey = "cleanKeyboardBlocksPointer"
     /// Records which quick-action migration ran. Version 2 introduces the full
     /// ordered list; a stored list is authoritative whatever the value is.
     static let quickActionConfigurationVersionDefaultsKey = "quickActionConfigurationVersion"
@@ -864,6 +867,16 @@ final class SettingsStore: ObservableObject {
             defaults.set(
                 appearanceToggleKeepsAutomatic,
                 forKey: Self.appearanceToggleKeepsAutomaticDefaultsKey
+            )
+        }
+    }
+    /// When on, the keyboard-cleaning action also blocks the trackpad and
+    /// mouse so wiping the keyboard cannot click or scroll anything (#449).
+    @Published var cleanKeyboardBlocksPointer: Bool = false {
+        didSet {
+            defaults.set(
+                cleanKeyboardBlocksPointer,
+                forKey: Self.cleanKeyboardBlocksPointerDefaultsKey
             )
         }
     }
@@ -4303,6 +4316,9 @@ final class SettingsStore: ObservableObject {
             ?? .standard
         self.appearanceToggleKeepsAutomatic = defaults.object(
             forKey: Self.appearanceToggleKeepsAutomaticDefaultsKey
+        ) as? Bool ?? false
+        self.cleanKeyboardBlocksPointer = defaults.object(
+            forKey: Self.cleanKeyboardBlocksPointerDefaultsKey
         ) as? Bool ?? false
         if storedQuickActionOrder != resolvedQuickActions.order.map(\.rawValue) {
             defaults.set(

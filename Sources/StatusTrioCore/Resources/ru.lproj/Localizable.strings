@@ -1903,7 +1903,7 @@
 "settings.colors.primaryHint" = "Основной цвет: следует оформлению системы — белый в тёмном, чёрный в светлом.";
 
 "quickActions.personal.cleanKeyboard" = "Очистка клавиатуры";
-"quickActions.personal.cleanKeyboardHelp" = "Блокирует ввод с клавиатуры. Нажмите %@ или снова щёлкните плитку, чтобы разблокировать.";
+"quickActions.personal.cleanKeyboardHelp" = "Блокирует ввод с клавиатуры, включая F1–F12. Нажмите %@, чтобы разблокировать.";
 "quickActions.personal.permission" = "Разрешите доступ в разделе «Универсальный доступ» в настройках системы и повторите попытку.";
 "quickActions.personal.interrupted" = "Система прервала действие.";
 "quickActions.personal.cleaningKeyboardExitHint" = "Очистка клавиатуры включена. Нажмите %@, чтобы завершить очистку.";
@@ -1915,3 +1915,8 @@
 "menubar.iconPreset.batteryPower" = "Аккумулятор и питание";
 "menubar.iconPreset.fanTemperature" = "Вентилятор и температура";
 "menubar.iconPreset.airPodsInputSource" = "AirPods и источник ввода";
+"settings.quickActions.keyboardCleaning" = "Очистка клавиатуры";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Также блокировать трекпад и мышь";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Во время очистки клавиатуры клики, перетаскивания и прокрутка трекпада и мыши игнорируются, чтобы при протирании ничего не сработало. Нажмите %@, чтобы выйти.";
+"settings.quickActions.keyboardCleaning.footnote" = "Действует, только когда «Очистка клавиатуры» включена в панели состояния.";
+"quickActions.personal.keyboardCleaningPointerHint" = "Очистка клавиатуры включена; трекпад и мышь заблокированы. Нажмите %@, чтобы выйти.";

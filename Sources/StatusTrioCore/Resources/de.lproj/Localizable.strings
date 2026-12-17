@@ -1903,7 +1903,7 @@
 "settings.colors.primaryHint" = "Primärfarbe: folgt dem Systemerscheinungsbild – weiß im Dunkeln, schwarz im Hellen.";
 
 "quickActions.personal.cleanKeyboard" = "Tastatur reinigen";
-"quickActions.personal.cleanKeyboardHelp" = "Tastatureingaben blockieren. %@ drücken oder erneut auf die Kachel klicken zum Entsperren.";
+"quickActions.personal.cleanKeyboardHelp" = "Blockiert Tastatureingaben einschließlich F1–F12. %@ drücken zum Entsperren.";
 "quickActions.personal.permission" = "Bitte in den Systemeinstellungen den Bedienungshilfen-Zugriff erlauben und erneut versuchen.";
 "quickActions.personal.interrupted" = "Das System hat die Aktion unterbrochen.";
 "quickActions.personal.cleaningKeyboardExitHint" = "Tastaturreinigung ist aktiv. Zum Beenden der Reinigung %@ drücken.";
@@ -1915,3 +1915,8 @@
 "menubar.iconPreset.batteryPower" = "Akku & Energie";
 "menubar.iconPreset.fanTemperature" = "Lüfter & Temperatur";
 "menubar.iconPreset.airPodsInputSource" = "AirPods & Eingabequelle";
+"settings.quickActions.keyboardCleaning" = "Tastaturreinigung";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Trackpad und Maus ebenfalls blockieren";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Während der Tastaturreinigung werden Klicks, Ziehen und Scrollen von Trackpad und Maus ignoriert, damit beim Abwischen nichts ausgelöst wird. %@ drücken zum Beenden.";
+"settings.quickActions.keyboardCleaning.footnote" = "Gilt nur, wenn „Tastatur reinigen“ im Statuspanel aktiviert ist.";
+"quickActions.personal.keyboardCleaningPointerHint" = "Tastaturreinigung ist aktiv; Trackpad und Maus sind blockiert. %@ drücken zum Beenden.";

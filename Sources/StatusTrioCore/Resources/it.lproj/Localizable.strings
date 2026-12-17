@@ -1903,7 +1903,7 @@
 "settings.colors.primaryHint" = "Colore principale: segue l'aspetto del sistema — bianco in scuro, nero in chiaro.";
 
 "quickActions.personal.cleanKeyboard" = "Pulisci tastiera";
-"quickActions.personal.cleanKeyboardHelp" = "Blocca la digitazione. Premi %@ o fai clic di nuovo sul riquadro per sbloccare.";
+"quickActions.personal.cleanKeyboardHelp" = "Blocca la tastiera, inclusi F1–F12. Premi %@ per sbloccare.";
 "quickActions.personal.permission" = "Consenti l’accesso Accessibilità in Impostazioni di Sistema, poi riprova.";
 "quickActions.personal.interrupted" = "Il sistema ha interrotto l’azione.";
 "quickActions.personal.cleaningKeyboardExitHint" = "La pulizia della tastiera è attiva. Premi %@ per uscire dalla pulizia.";
@@ -1915,3 +1915,8 @@
 "menubar.iconPreset.batteryPower" = "Batteria e alimentazione";
 "menubar.iconPreset.fanTemperature" = "Ventola e temperatura";
 "menubar.iconPreset.airPodsInputSource" = "AirPods e sorgente di input";
+"settings.quickActions.keyboardCleaning" = "Pulizia tastiera";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Blocca anche trackpad e mouse";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Durante la pulizia della tastiera, clic, trascinamenti e scorrimento di trackpad e mouse vengono ignorati per evitare azioni accidentali. Premi %@ per uscire.";
+"settings.quickActions.keyboardCleaning.footnote" = "Si applica solo quando «Pulisci tastiera» è attiva nel pannello di stato.";
+"quickActions.personal.keyboardCleaningPointerHint" = "La pulizia della tastiera è attiva; trackpad e mouse sono bloccati. Premi %@ per uscire.";

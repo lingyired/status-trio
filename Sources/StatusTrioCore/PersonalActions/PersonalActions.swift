@@ -14,7 +14,9 @@ protocol CleaningScreenControlling: AnyObject {
 
 @MainActor
 protocol CleaningKeyboardHinting: AnyObject {
-    func show(text: String)
+    /// `sticky` keeps the notice up until `hide()`: needed when pointer input
+    /// is blocked, because the notice is the only visible way back out.
+    func show(text: String, sticky: Bool)
     func hide()
 }
 
@@ -114,7 +116,7 @@ final class PersonalActions: NSObject, ObservableObject {
         active.remove(action)
     }
 
-    func toggle(_ action: QuickActionID, localization: Localization) {
+    func toggle(_ action: QuickActionID, localization: Localization, blocksPointer: Bool = false) {
         clearMessage()
         if isOn(action) { stop(action); return }
         if action == .cleanKeyboard, !accessibilityGranted {
@@ -140,9 +142,23 @@ final class PersonalActions: NSObject, ObservableObject {
             keyboardSession &+= 1
             let session = keyboardSession
             let hint = localization.format(.personalKeyboardCleaningHint, ScreenExitHotKey.label)
-            started = keyboard.start(events: [.keyDown, .keyUp, .flagsChanged], filtering: true,
-                                     interrupted: interrupted) { [weak self] type, event in
+            let pointerHint = localization.format(
+                .personalKeyboardCleaningPointerHint, ScreenExitHotKey.label
+            )
+            started = keyboard.start(
+                events: CGEventType.keyboardCleaning
+                    + (blocksPointer ? CGEventType.pointerInput : []),
+                filtering: true,
+                interrupted: interrupted
+            ) { [weak self] type, event in
                 guard let self, self.isOn(.cleanKeyboard), self.keyboardSession == session else { return false }
+                if type == .systemDefined {
+                    // F1–F12: brightness, volume, playback, Mission Control…
+                    // Power/sleep/restart events share the event type but use
+                    // other subtypes and stay untouched.
+                    return SystemDefinedEvent.isMediaKey(event)
+                }
+                if type.isPointerInput { return blocksPointer }
                 if type == .keyDown {
                     let isExit = ScreenExitHotKey.isExitKey(event)
                         && event.getIntegerValueField(.keyboardEventAutorepeat) == 0
@@ -161,11 +177,19 @@ final class PersonalActions: NSObject, ObservableObject {
                         DispatchQueue.main.async { [weak self] in
                             guard let self, self.isOn(.cleanKeyboard),
                                   self.keyboardSession == session else { return }
-                            self.keyboardHint.show(text: hint)
+                            self.keyboardHint.show(
+                                text: blocksPointer ? pointerHint : hint,
+                                sticky: blocksPointer
+                            )
                         }
                     }
                 }
                 return true
+            }
+            // The pointer cannot click anything while it is blocked, so the
+            // exit shortcut has to be visible before the first key press.
+            if started, blocksPointer {
+                keyboardHint.show(text: pointerHint, sticky: true)
             }
         default:
             return

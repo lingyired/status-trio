@@ -1903,7 +1903,7 @@
 "settings.colors.primaryHint" = "Color principal: sigue la apariencia del sistema — blanco en oscuro, negro en claro.";
 
 "quickActions.personal.cleanKeyboard" = "Limpiar teclado";
-"quickActions.personal.cleanKeyboardHelp" = "Bloquea la escritura. Pulsa %@ o haz clic de nuevo en el recuadro para desbloquear.";
+"quickActions.personal.cleanKeyboardHelp" = "Bloquea el teclado, incluidas las teclas F1–F12. Pulsa %@ para desbloquear.";
 "quickActions.personal.permission" = "Permite el acceso de Accesibilidad en Ajustes del Sistema y vuelve a intentarlo.";
 "quickActions.personal.interrupted" = "El sistema interrumpió la acción.";
 "quickActions.personal.cleaningKeyboardExitHint" = "La limpieza del teclado está activa. Pulsa %@ para salir de la limpieza.";
@@ -1915,3 +1915,8 @@
 "menubar.iconPreset.batteryPower" = "Batería y alimentación";
 "menubar.iconPreset.fanTemperature" = "Ventilador y temperatura";
 "menubar.iconPreset.airPodsInputSource" = "AirPods y fuente de entrada";
+"settings.quickActions.keyboardCleaning" = "Limpieza del teclado";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Bloquear también el trackpad y el ratón";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Mientras se limpia el teclado, se ignoran los clics, arrastres y desplazamientos del trackpad y el ratón para evitar toques accidentales al limpiarlo. Pulsa %@ para salir.";
+"settings.quickActions.keyboardCleaning.footnote" = "Solo se aplica cuando «Limpiar teclado» está activado en el panel de estado.";
+"quickActions.personal.keyboardCleaningPointerHint" = "La limpieza del teclado está activa; el trackpad y el ratón están bloqueados. Pulsa %@ para salir.";

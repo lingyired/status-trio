@@ -1903,7 +1903,7 @@
 "settings.colors.primaryHint" = "主色：跟随系统外观，深色显示白色，浅色显示黑色。";
 
 "quickActions.personal.cleanKeyboard" = "清洁键盘";
-"quickActions.personal.cleanKeyboardHelp" = "屏蔽普通键盘输入，按 %@ 或再点此方块解锁。";
+"quickActions.personal.cleanKeyboardHelp" = "屏蔽键盘输入（包括 F1–F12 功能键），按 %@ 退出。";
 "quickActions.personal.permission" = "请在系统设置中授予辅助功能权限，然后重试。";
 "quickActions.personal.interrupted" = "操作已被系统中断。";
 "quickActions.personal.cleaningKeyboardExitHint" = "键盘清洁已开启，按 %@ 退出清洁";
@@ -1915,3 +1915,8 @@
 "menubar.iconPreset.batteryPower" = "电池与功耗";
 "menubar.iconPreset.fanTemperature" = "风扇与温度";
 "menubar.iconPreset.airPodsInputSource" = "AirPods 与输入法";
+"settings.quickActions.keyboardCleaning" = "键盘清洁";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "同时屏蔽触控板与鼠标";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "清洁键盘期间忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触。按 %@ 退出清洁。";
+"settings.quickActions.keyboardCleaning.footnote" = "仅在状态面板启用「清洁键盘」时生效。";
+"quickActions.personal.keyboardCleaningPointerHint" = "键盘清洁已开启，触控板与鼠标已屏蔽；按 %@ 退出。";

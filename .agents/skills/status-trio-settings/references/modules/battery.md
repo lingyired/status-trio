@@ -47,6 +47,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `keepAwake.lidControl` | 显示“盒盖不睡眠”快捷操作 | `boolean` | — | — |
 | `keepAwake.turnOffBuiltinDisplayOnLidClose` | 合盖时关闭内建显示器 | `boolean` | — | turnsOffBuiltinDisplayOnLidClose |
 | `quickActions.appearanceKeepsAutomatic` | 切换深色模式时保留「自动」外观 | `boolean` | false | appearanceToggleKeepsAutomatic |
+| `quickActions.cleanKeyboardBlocksPointer` | 清理键盘时同时屏蔽触控板 | `boolean` | false | cleanKeyboardBlocksPointer |
 | `quickActions.columns` | 每行快捷操作数量 | `enumeration` | `four` | quickActionColumns |
 | `quickActions.enabledIDs` | 显示的快捷操作 | `orderedList` | — | quickActionIDs |
 | `quickActions.order` | 快捷操作列表顺序 | `orderedList` | — | quickActionOrder |

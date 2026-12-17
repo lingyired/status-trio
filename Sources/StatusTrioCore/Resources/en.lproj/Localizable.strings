@@ -1902,7 +1902,7 @@
 "settings.colors.primaryHint" = "Primary: follows the system appearance - white in dark, black in light.";
 
 "quickActions.personal.cleanKeyboard" = "Key Clean";
-"quickActions.personal.cleanKeyboardHelp" = "Block typing. Press %@ or click this tile again to unlock.";
+"quickActions.personal.cleanKeyboardHelp" = "Block the keyboard, including F1–F12. Press %@ to unlock.";
 "quickActions.personal.permission" = "Allow Accessibility access in System Settings, then try again.";
 "quickActions.personal.interrupted" = "System interrupted the action.";
 "quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Press %@ to exit cleaning.";
@@ -1914,3 +1914,8 @@
 "menubar.iconPreset.batteryPower" = "Battery & Power";
 "menubar.iconPreset.fanTemperature" = "Fan & Temperature";
 "menubar.iconPreset.airPodsInputSource" = "AirPods & Input Source";
+"settings.quickActions.keyboardCleaning" = "Keyboard cleaning";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Also block the trackpad and mouse";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Ignore trackpad and mouse clicks, drags and scrolling while cleaning the keyboard, so wiping it cannot trigger anything. Press %@ to exit.";
+"settings.quickActions.keyboardCleaning.footnote" = "Only applies while Key Clean is enabled in the status panel.";
+"quickActions.personal.keyboardCleaningPointerHint" = "Keyboard cleaning is on; the trackpad and mouse are blocked. Press %@ to exit.";

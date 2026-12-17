@@ -1903,7 +1903,7 @@
 "settings.colors.primaryHint" = "Couleur principale : suit l'apparence du système — blanche en sombre, noire en clair.";
 
 "quickActions.personal.cleanKeyboard" = "Nettoyer le clavier";
-"quickActions.personal.cleanKeyboardHelp" = "Bloque la saisie clavier. Appuyez sur %@ ou cliquez à nouveau sur la tuile pour déverrouiller.";
+"quickActions.personal.cleanKeyboardHelp" = "Bloque le clavier, y compris F1–F12. Appuyez sur %@ pour déverrouiller.";
 "quickActions.personal.permission" = "Autorisez l’accès Accessibilité dans Réglages Système, puis réessayez.";
 "quickActions.personal.interrupted" = "Le système a interrompu l’action.";
 "quickActions.personal.cleaningKeyboardExitHint" = "Le nettoyage du clavier est actif. Appuyez sur %@ pour quitter le nettoyage.";
@@ -1915,3 +1915,8 @@
 "menubar.iconPreset.batteryPower" = "Batterie et alimentation";
 "menubar.iconPreset.fanTemperature" = "Ventilateur et température";
 "menubar.iconPreset.airPodsInputSource" = "AirPods et source de saisie";
+"settings.quickActions.keyboardCleaning" = "Nettoyage du clavier";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "Bloquer aussi le trackpad et la souris";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Pendant le nettoyage du clavier, les clics, glissements et défilements du trackpad et de la souris sont ignorés pour éviter toute action en essuyant. Appuyez sur %@ pour quitter.";
+"settings.quickActions.keyboardCleaning.footnote" = "S’applique uniquement lorsque « Nettoyer le clavier » est activé dans le panneau d’état.";
+"quickActions.personal.keyboardCleaningPointerHint" = "Le nettoyage du clavier est actif ; le trackpad et la souris sont bloqués. Appuyez sur %@ pour quitter.";

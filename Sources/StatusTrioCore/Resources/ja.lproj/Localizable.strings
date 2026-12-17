@@ -1903,7 +1903,7 @@
 "settings.colors.primaryHint" = "メインカラー：システムの外観に従い、ダークでは白、ライトでは黒になります。";
 
 "quickActions.personal.cleanKeyboard" = "キーボード清掃";
-"quickActions.personal.cleanKeyboardHelp" = "キーボード入力を一時的に遮断します。%@ を押すか、もう一度タイルをクリックすると解除されます。";
+"quickActions.personal.cleanKeyboardHelp" = "F1〜F12 を含むキーボード入力を遮断します。%@ を押すと解除されます。";
 "quickActions.personal.permission" = "システム設定でアクセシビリティを許可してから、もう一度お試しください。";
 "quickActions.personal.interrupted" = "システムにより操作が中断されました。";
 "quickActions.personal.cleaningKeyboardExitHint" = "キーボード清掃中です。%@ を押して清掃を終了します。";
@@ -1915,3 +1915,8 @@
 "menubar.iconPreset.batteryPower" = "バッテリーと電源";
 "menubar.iconPreset.fanTemperature" = "ファンと温度";
 "menubar.iconPreset.airPodsInputSource" = "AirPodsと入力ソース";
+"settings.quickActions.keyboardCleaning" = "キーボード清掃";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "トラックパッドとマウスも無効にする";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "キーボード清掃中はトラックパッドとマウスのクリック、ドラッグ、スクロールを無視し、拭くときの誤操作を防ぎます。%@ を押すと終了します。";
+"settings.quickActions.keyboardCleaning.footnote" = "ステータスパネルで「キーボード清掃」を有効にしているときだけ適用されます。";
+"quickActions.personal.keyboardCleaningPointerHint" = "キーボード清掃中です。トラックパッドとマウスは無効になっています。%@ を押して終了してください。";

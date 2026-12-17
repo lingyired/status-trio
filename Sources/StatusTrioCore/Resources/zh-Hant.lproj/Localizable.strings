@@ -1903,7 +1903,7 @@
 "settings.colors.primaryHint" = "主色：跟隨系統外觀，深色顯示白色，淺色顯示黑色。";
 
 "quickActions.personal.cleanKeyboard" = "清潔鍵盤";
-"quickActions.personal.cleanKeyboardHelp" = "封鎖一般鍵盤輸入，按 %@ 或再點此方塊解除。";
+"quickActions.personal.cleanKeyboardHelp" = "封鎖鍵盤輸入（包括 F1–F12 功能鍵），按 %@ 退出。";
 "quickActions.personal.permission" = "請在系統設定中授予輔助使用權限，然後重試。";
 "quickActions.personal.interrupted" = "操作已被系統中斷。";
 "quickActions.personal.cleaningKeyboardExitHint" = "鍵盤清潔已開啟，按 %@ 退出清潔";
@@ -1915,3 +1915,8 @@
 "menubar.iconPreset.batteryPower" = "電池與功耗";
 "menubar.iconPreset.fanTemperature" = "風扇與溫度";
 "menubar.iconPreset.airPodsInputSource" = "AirPods 與輸入法";
+"settings.quickActions.keyboardCleaning" = "鍵盤清潔";
+"settings.quickActions.keyboardCleaning.blocksPointer" = "同時封鎖觸控板與滑鼠";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "清潔鍵盤期間忽略觸控板與滑鼠的點擊、拖曳和捲動，避免擦拭時誤觸。按 %@ 退出清潔。";
+"settings.quickActions.keyboardCleaning.footnote" = "僅在狀態面板啟用「清潔鍵盤」時生效。";
+"quickActions.personal.keyboardCleaningPointerHint" = "鍵盤清潔已開啟，觸控板與滑鼠已封鎖；按 %@ 退出。";

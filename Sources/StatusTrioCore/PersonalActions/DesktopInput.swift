@@ -85,6 +85,47 @@ extension CGEventFlags {
     static let shortcutModifiers: Self = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
 }
 
+extension CGEventType {
+    /// `NX_SYSDEFINED` (14). CoreGraphics does not export a named constant for
+    /// it, but the event tap can still subscribe to and consume it.
+    static let systemDefined = CGEventType(rawValue: 14)!
+
+    /// What a keyboard-cleaning session consumes. Modifier keys arrive as
+    /// `flagsChanged`; F1–F12 and the media keys arrive as `systemDefined`
+    /// (`NX_SYSDEFINED`), not as ordinary key events.
+    static let keyboardCleaning: [CGEventType] = [
+        .keyDown, .keyUp, .flagsChanged, .systemDefined
+    ]
+
+    /// Pointer input. CGEvent does not expose a public way to tell a trackpad
+    /// event from a mouse event, so the optional "block the trackpad too"
+    /// setting has to block every pointing device.
+    static let pointerInput: [CGEventType] = [
+        .mouseMoved,
+        .leftMouseDown, .leftMouseUp, .leftMouseDragged,
+        .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+        .otherMouseDown, .otherMouseUp, .otherMouseDragged,
+        .scrollWheel, .tabletPointer, .tabletProximity
+    ]
+
+    var isPointerInput: Bool { Self.pointerInput.contains(self) }
+}
+
+/// The system-defined event family carries the function-row keys. Only
+/// `NX_SUBTYPE_AUX_CONTROL_BUTTONS` (8) is a media/function key; the same
+/// event type also carries the power, sleep, restart and shutdown events,
+/// which cleaning must never swallow.
+enum SystemDefinedEvent {
+    static let mediaKeySubtype: Int16 = 8
+
+    static func isMediaKey(_ event: CGEvent) -> Bool {
+        guard let event = NSEvent(cgEvent: event), event.type == .systemDefined else {
+            return false
+        }
+        return event.subtype.rawValue == mediaKeySubtype
+    }
+}
+
 /// The Accessibility grant the keyboard filter needs. Kept here so the panel,
 /// Settings and the tests share one check and one System Settings route.
 enum AccessibilityPermission {

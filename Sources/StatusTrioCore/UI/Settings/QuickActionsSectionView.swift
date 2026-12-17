@@ -43,6 +43,7 @@ struct QuickActionsSectionView: View {
             if needsAccessibilityNotice { accessibilityNotice }
             panelGroup
             actionsGroup
+            keyboardCleaningGroup
             lidOptionsGroup
         }
         .onAppear {
@@ -197,6 +198,27 @@ struct QuickActionsSectionView: View {
     }
 
     // MARK: - Lid-sleep options and helper
+
+    /// Keyboard cleaning has one optional extra: swallowing pointer input as
+    /// well, so wiping the keyboard or trackpad cannot click or scroll (#449).
+    private var keyboardCleaningGroup: some View {
+        SettingsGroup(
+            localization.string(.settingsQuickActionsKeyboardCleaning),
+            footnote: localization.string(.settingsQuickActionsKeyboardCleaningFootnote),
+            revealID: "keepAwake.group.keyboardCleaning"
+        ) {
+            SettingsToggleRow(
+                symbol: "hand.tap",
+                tint: .indigo,
+                title: localization.string(.settingsQuickActionsKeyboardCleaningBlocksPointer),
+                subtitle: localization.format(
+                    .settingsQuickActionsKeyboardCleaningBlocksPointerDescription,
+                    ScreenExitHotKey.label
+                ),
+                isOn: $store.cleanKeyboardBlocksPointer
+            )
+        }
+    }
 
     private var lidOptionsGroup: some View {
         SettingsGroup(

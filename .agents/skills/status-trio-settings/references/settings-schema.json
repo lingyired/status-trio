@@ -4657,6 +4657,27 @@
         "uiAccessible" : true
       },
       "category" : "battery",
+      "defaultValue" : false,
+      "description" : "开启后，清洁键盘期间会忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触；按 ⌃⌥⇧⌘ + Return 仍可退出清洁。CGEvent 无法区分触控板与鼠标，因此两者会一起被屏蔽。",
+      "id" : "quickActions.cleanKeyboardBlocksPointer",
+      "provider" : "core",
+      "storageKey" : "cleanKeyboardBlocksPointer",
+      "title" : "清理键盘时同时屏蔽触控板",
+      "type" : "boolean",
+      "uiPath" : "设置 › 快捷操作 › 键盘清洁"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "battery",
       "defaultValue" : "four",
       "description" : "状态面板快捷操作网格每行显示的方块数量，可选 2 到 5 个。只决定方块宽度，高度由 quickActions.tileHeight 单独决定。",
       "id" : "quickActions.columns",

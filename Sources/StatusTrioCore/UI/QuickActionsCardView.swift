@@ -31,6 +31,8 @@ struct QuickActionsCardView: View {
     /// Keep the system's Automatic appearance policy when the dark-mode tile is
     /// toggled (#439). Off pins an explicit light/dark choice.
     var appearanceToggleKeepsAutomatic: Bool = true
+    /// Also swallow trackpad/mouse input while keyboard cleaning is on (#449).
+    var cleanKeyboardBlocksPointer: Bool = false
     /// Settings → Battery power-mode authorization and helper readiness, used
     /// to present (not hide) an action that cannot act right now.
     let controlsLowPowerMode: Bool
@@ -171,7 +173,11 @@ struct QuickActionsCardView: View {
         case .screenSaver:
             sessionActions.startScreenSaver()
         case .cleanScreen, .cleanKeyboard:
-            personal.toggle(action, localization: localization)
+            personal.toggle(
+                action,
+                localization: localization,
+                blocksPointer: cleanKeyboardBlocksPointer
+            )
         }
     }
 

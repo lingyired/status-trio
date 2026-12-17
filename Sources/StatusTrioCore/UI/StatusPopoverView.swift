@@ -311,6 +311,7 @@ struct StatusPopoverView: View {
                 columns: panel.settings.quickActionColumns,
                 tileHeight: panel.settings.quickActionTileHeight,
                 appearanceToggleKeepsAutomatic: panel.settings.appearanceToggleKeepsAutomatic,
+                cleanKeyboardBlocksPointer: panel.settings.cleanKeyboardBlocksPointer,
                 controlsLowPowerMode: panel.settings.controlsLowPowerMode,
                 helperIsReady: helper.isReady,
                 isConnectedToPower: panel.store.popupSnapshot.battery.isConnectedToPower

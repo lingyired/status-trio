@@ -823,6 +823,13 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
+        pref("quickActions.cleanKeyboardBlocksPointer", "清理键盘时同时屏蔽触控板", "battery", .boolean, "开启后，清洁键盘期间会忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触；按 ⌃⌥⇧⌘ + Return 仍可退出清洁。CGEvent 无法区分触控板与鼠标，因此两者会一起被屏蔽。") { d in
+            d.uiPath = "设置 › 快捷操作 › 键盘清洁"
+            d.defaultValue = b(false)
+            d.storageKey = "cleanKeyboardBlocksPointer"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+        },
         pref("keepAwake.allowLidSleepOnBattery", "使用电池时允许盒盖不睡眠", "battery", .boolean, "在电池供电时允许合盖不睡眠。具有真实系统影响。") { d in
             d.uiPath = "设置 › 快捷操作 › 电池供电"
             d.storageKey = "allowLidSleepOnBattery"
