@@ -23,12 +23,13 @@ enum StatusIconGeometry {
 
     /// The same centred rect, moved onto the device pixel grid.
     ///
-    /// Both menu-bar surfaces present a pre-rasterized bitmap. If that bitmap
-    /// lands a fraction of a pixel off the grid — which a centred rect in a
-    /// fractional-width button does — the compositor resamples every glyph and
-    /// the text reads soft no matter how it was drawn. The size is left alone:
-    /// callers hand us a bitmap that already covers whole pixels, so only the
-    /// origin needs snapping.
+    /// Only the menu-bar **instance text** view uses this. A cached instance
+    /// raster whose origin sits a fraction of a pixel off the grid is resampled
+    /// by the compositor, which softens every glyph. The main icon and the ring
+    /// instances keep the exact centred rect: their artwork is not affected by
+    /// that resampling the way small text is, and their alignment contracts are
+    /// tuned against the unrounded frame. The size is left alone: callers hand
+    /// us a raster that already covers whole pixels, so only the origin snaps.
     static func contentFrame(
         in bounds: CGRect,
         contentSize: CGSize,

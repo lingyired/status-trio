@@ -17,11 +17,7 @@ final class StatusBarTemplateImagePresenter {
             imageView = view
         }
         imageView?.image = image
-        imageView?.frame = StatusIconGeometry.contentFrame(
-            in: host.bounds,
-            contentSize: contentSize,
-            snappingTo: host.window?.backingScaleFactor ?? 2
-        )
+        imageView?.frame = StatusIconGeometry.contentFrame(in: host.bounds, contentSize: contentSize)
     }
 
     func clear() {
