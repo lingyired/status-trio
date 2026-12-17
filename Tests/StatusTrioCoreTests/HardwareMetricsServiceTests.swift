@@ -113,6 +113,58 @@ final class HardwareMetricsServiceTests: XCTestCase {
         for _ in 0..<count { await Task.yield() }
     }
 
+    /// Waits in wall-clock time, for behaviour scheduled with a real delay
+    /// rather than with the fixture clock.
+    private func waitInRealTime(_ condition: @escaping () -> Bool,
+                                timeout: TimeInterval = 3,
+                                file: StaticString = #filePath,
+                                line: UInt = #line) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return }
+            try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTFail("condition not met within \(timeout)s", file: file, line: line)
+    }
+
+    /// Reader that answers nothing on its first call (a baseline read) and a
+    /// measured value afterwards, like the CPU tick reader after a long pause.
+    private final class BaselineReader: @unchecked Sendable {
+        private let queue = DispatchQueue(label: "HardwareMetricsServiceTests.BaselineReader")
+        private var storedCalls = 0
+
+        var calls: Int {
+            queue.sync { storedCalls }
+        }
+
+        func reader(value: Double = 42) -> HardwareMetricsService.Reader {
+            { _, date in
+                let index = self.queue.sync { () -> Int in
+                    let current = self.storedCalls
+                    self.storedCalls += 1
+                    return current
+                }
+                let sample = index == 0
+                    ? HardwareMetricSample(value: nil, unit: .percent, sampledAt: date,
+                                           source: .mach, availability: .collecting)
+                    : HardwareMetricSample(value: value, unit: .percent, sampledAt: date,
+                                           source: .mach, availability: .measured)
+                return HardwareMetricsSnapshot(samples: [.cpuUsage: sample])
+            }
+        }
+
+        /// Reader that never reports a value, like an unsupported sensor.
+        func silentReader() -> HardwareMetricsService.Reader {
+            { _, date in
+                self.queue.sync { self.storedCalls += 1 }
+                return HardwareMetricsSnapshot(samples: [
+                    .cpuUsage: HardwareMetricSample(value: nil, unit: .percent, sampledAt: date,
+                                                    source: .mach, availability: .collecting)
+                ])
+            }
+        }
+    }
+
     /// Lets the service's detached read task run until `condition` holds.
     private func waitUntil(_ condition: @escaping () -> Bool,
                            file: StaticString = #filePath,
@@ -1302,6 +1354,44 @@ final class HardwareMetricsServiceTests: XCTestCase {
             sampledAt: date
         )
         return snapshot
+    }
+
+    /// Opening the panel with no cached reading used to leave the rings empty
+    /// until the next full cadence (2 s), because the first read after a pause
+    /// only rebuilds the baseline. The priming read lands `primingDelay` later.
+    func testBaselineOnlyReadIsFollowedByAPrimingRead() async {
+        let clock = Clock()
+        let baseline = BaselineReader()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: baseline.reader())
+        defer { service.stopAll() }
+
+        service.begin(.panel, metrics: [.cpuUsage])
+        await waitUntil { baseline.calls == 1 && !service.isAwaitingReadForTesting }
+        XCTAssertNil(service.observable.snapshot.samples[.cpuUsage]?.value,
+                     "a baseline read answers nothing, so the ring must stay empty")
+
+        await waitInRealTime { baseline.calls >= 2 && !service.isAwaitingReadForTesting }
+        XCTAssertEqual(service.observable.snapshot.samples[.cpuUsage]?.value, 42,
+                       "the priming read delivers the panel's first real number")
+    }
+
+    /// A metric this Mac never reports (fanless fan, unsupported GPU) must not
+    /// keep the priming read alive into a fast polling loop.
+    func testPrimingGivesUpWhenTheMetricNeverReports() async {
+        let clock = Clock()
+        let baseline = BaselineReader()
+        let service = HardwareMetricsService(automaticScheduling: false,
+                                             now: { clock.date },
+                                             reader: baseline.silentReader())
+        defer { service.stopAll() }
+
+        service.begin(.panel, metrics: [.cpuUsage])
+        await waitInRealTime { baseline.calls >= 3 && !service.isAwaitingReadForTesting }
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        XCTAssertEqual(baseline.calls, 3,
+                       "one baseline read plus the two capped priming attempts")
     }
 
 }

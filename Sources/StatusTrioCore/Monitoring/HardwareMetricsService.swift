@@ -475,6 +475,18 @@ final class HardwareMetricsService: ObservableObject {
     private var displayWakeRecoveryAt: ContinuousClock.Instant?
     private var lastRead: [HardwareMetricID: Date] = [:]
     private var forcedIDs: Set<HardwareMetricID> = []
+    /// One short follow-up read for a metric whose first read only rebuilt its
+    /// baseline. Delta-based readings (CPU/GPU usage, throughput) cannot answer
+    /// on their first tick, so without this the panel stays empty until the next
+    /// full cadence — 2 s by default.
+    private var primingTask: Task<Void, Never>?
+    private var primingAttempts: [HardwareMetricID: Int] = [:]
+    /// How long after a baseline read the priming read lands. Long enough for the
+    /// counters to produce a real delta, short enough to read as immediate.
+    static let primingDelay: TimeInterval = 0.4
+    /// A metric that never reports (fanless fan, unsupported GPU) must not keep
+    /// a priming read alive; each baseline gets at most this many attempts.
+    private static let maxPrimingAttempts = 2
     /// Which detail page (if any) is open; drives the structured payloads and
     /// the per-page expensive work (CPU frequency, network session totals).
     private(set) var detailKind: HardwareDetailKind?
@@ -487,7 +499,10 @@ final class HardwareMetricsService: ObservableObject {
         self.reader = reader
     }
 
-    deinit { loopTask?.cancel() }
+    deinit {
+        loopTask?.cancel()
+        primingTask?.cancel()
+    }
 
     private var requestedIDs: Set<HardwareMetricID> {
         var ids = demands.values.reduce(into: Set<HardwareMetricID>()) { $0.formUnion($1) }
@@ -627,6 +642,7 @@ final class HardwareMetricsService: ObservableObject {
         generation &+= 1
         loopTask?.cancel()
         loopTask = nil
+        cancelPriming()
         needReaderReset = true
         lastRead.removeAll()
         forcedIDs = requestedIDs
@@ -676,6 +692,7 @@ final class HardwareMetricsService: ObservableObject {
         isRunning = false
         loopTask?.cancel()
         loopTask = nil
+        cancelPriming()
         lastRead.removeAll()
         forcedIDs.removeAll()
         observable.pruneInactive([.memoryPressure], now: now())
@@ -928,6 +945,12 @@ final class HardwareMetricsService: ObservableObject {
             }
             self.applyFreshnessWindows(to: &merged)
             self.observable.update(merged, now: self.now())
+            // A delta-based metric that answered nothing on this read has only
+            // rebuilt its baseline. One short follow-up read turns that into the
+            // panel's first real number instead of an empty ring for a cadence.
+            let answered = due.filter { merged.samples[$0]?.value != nil }
+            for id in answered { self.primingAttempts[id] = nil }
+            self.schedulePrimingRead(for: due.subtracting(answered))
             self.refreshIfNeeded(forceFamilies: [])
             self.restartLoopAfterRead()
         }
@@ -953,6 +976,41 @@ final class HardwareMetricsService: ObservableObject {
         loopTask?.cancel()
         loopTask = nil
         startLoopIfNeeded()
+    }
+
+    /// Schedules the one follow-up read that turns a freshly rebuilt baseline
+    /// into a real first sample.
+    ///
+    /// Only metrics that answered nothing are primed, and each baseline gets at
+    /// most `maxPrimingAttempts`, so a metric this Mac cannot read (fanless fan,
+    /// unsupported GPU) cannot turn this into a fast polling loop.
+    private func schedulePrimingRead(for ids: Set<HardwareMetricID>) {
+        primingTask?.cancel()
+        primingTask = nil
+        guard !ids.isEmpty else { return }
+        var primed: Set<HardwareMetricID> = []
+        for id in ids {
+            let attempts = primingAttempts[id] ?? 0
+            guard attempts < Self.maxPrimingAttempts else { continue }
+            primingAttempts[id] = attempts + 1
+            primed.insert(id)
+        }
+        guard !primed.isEmpty else { return }
+        primingTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(Self.primingDelay * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.isRunning, !self.isAsleep else { return }
+            self.forcedIDs.formUnion(primed.intersection(self.requestedIDs))
+            self.refreshIfNeeded(forceFamilies: [])
+            self.restartLoopAfterRead()
+        }
+    }
+
+    /// Drops any pending priming read: a stopped or sleeping sampler must not
+    /// wake up for one.
+    private func cancelPriming() {
+        primingTask?.cancel()
+        primingTask = nil
+        primingAttempts.removeAll()
     }
 
     private var tickInterval: TimeInterval {
