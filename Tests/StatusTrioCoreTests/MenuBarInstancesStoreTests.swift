@@ -76,7 +76,7 @@ final class MenuBarInstancesStoreTests: XCTestCase {
         var root = object
         var instances = try XCTUnwrap(root["instances"] as? [[String: Any]])
         let legacyKeys = [
-            "layoutMode", "top", "bottom", "leadingIcon",
+            "layoutMode", "top", "bottom", "leadingIcon", "lineSpacing",
             "innerPadding", "outerMargin", "minimumWidth",
         ]
         for index in instances.indices {

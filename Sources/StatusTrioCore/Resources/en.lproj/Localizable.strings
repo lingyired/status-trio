@@ -1695,6 +1695,7 @@
 "menubar.editor.fixedRed" = "Fixed red";
 "menubar.editor.spacing" = "Spacing & interaction";
 "menubar.editor.innerPadding" = "Inner padding";
+"menubar.editor.lineSpacing" = "Line spacing";
 "menubar.editor.outerMargin" = "Outer margin";
 "menubar.editor.click" = "Click";
 "menubar.editor.hover" = "Hover";

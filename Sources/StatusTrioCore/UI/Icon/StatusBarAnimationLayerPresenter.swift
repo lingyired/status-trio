@@ -129,7 +129,11 @@ final class StatusBarAnimationLayerPresenter {
         // The status item centres its image in the button, so anchor the overlay
         // to the same centre. Using the icon's own size instead of the button's
         // bounds keeps the two aligned even before AppKit has resized the item.
-        let frame = StatusIconGeometry.contentFrame(in: view.bounds, contentSize: contentSize)
+        let frame = StatusIconGeometry.contentFrame(
+            in: view.bounds,
+            contentSize: contentSize,
+            snappingTo: backingScale
+        )
         // CALayer autoresizing can move the layer without an explicit update;
         // compare the actual frame too so a resize still counts as a change.
         let frameChanged = presentedFrame != frame || !Self.framesMatch(layer.frame, frame)

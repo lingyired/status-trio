@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "Rouge fixe";
 "menubar.editor.spacing" = "Espacement et interaction";
 "menubar.editor.innerPadding" = "Marge intérieure";
+"menubar.editor.lineSpacing" = "Interligne";
 "menubar.editor.outerMargin" = "Marge extérieure";
 "menubar.editor.click" = "Clic";
 "menubar.editor.hover" = "Survol";

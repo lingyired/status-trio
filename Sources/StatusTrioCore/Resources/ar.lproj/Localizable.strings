@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "أحمر ثابت";
 "menubar.editor.spacing" = "التباعد والتفاعل";
 "menubar.editor.innerPadding" = "الحشو الداخلي";
+"menubar.editor.lineSpacing" = "المسافة بين السطور";
 "menubar.editor.outerMargin" = "الهامش الخارجي";
 "menubar.editor.click" = "نقر";
 "menubar.editor.hover" = "تمرير المؤشر";

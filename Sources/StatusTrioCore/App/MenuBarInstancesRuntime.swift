@@ -687,13 +687,21 @@ final class MenuBarInstancesRuntime: NSObject {
                 isHighPowerMode: store.highPowerMode.isHighPowerMode,
                 options: settings.batteryIconOptions
             )
+            // The raster must match the display the item actually sits on:
+            // a 2x bitmap stretched onto a 1x menu bar is resampled, and a 1x
+            // bitmap on a Retina bar loses every sub-pixel edge. The fallback
+            // covers the first pass of a freshly shown item, whose button has
+            // no window yet.
+            let backingScale = item.button?.window?.backingScaleFactor
+                ?? NSScreen.main?.backingScaleFactor
+                ?? MenuBarInstanceRenderer.rasterScale
             let fingerprint = RenderFingerprint.lines(.init(
                 instance: instance,
                 readingText: readings.mapValues(\.text),
                 batteryContext: batteryContext,
                 colors: settings.hardwareMonitorMetricColors,
                 appearance: appearance.name.rawValue,
-                scale: 2
+                scale: backingScale
             ))
             if renderedFingerprints[instance.id] == fingerprint { continue }
             let input = MenuBarRenderInput(
@@ -702,11 +710,15 @@ final class MenuBarInstancesRuntime: NSObject {
                 colorOverrides: settings.hardwareMonitorMetricColors,
                 batteryContext: batteryContext
             )
-            let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
+            let measurement = MenuBarInstanceRenderer.measure(
+                input,
+                appearance: appearance,
+                scale: backingScale
+            )
             let layers = MenuBarInstanceRenderer.renderLayers(
                 input,
                 appearance: appearance,
-                scale: 2,
+                scale: backingScale,
                 measurement: measurement
             )
             let footprint: NSImage?
@@ -719,7 +731,7 @@ final class MenuBarInstancesRuntime: NSObject {
                 id: instance.id,
                 renderState: MenuBarRenderState(image: footprint, width: CGFloat(measurement.totalWidth))
             )
-            presentLayerImages(layers, in: item.button, id: instance.id)
+            presentLayerImages(layers, in: item.button, id: instance.id, scale: backingScale)
             renderedFingerprints[instance.id] = fingerprint
         }
         refreshChargingClockClaim()
@@ -1191,7 +1203,8 @@ final class MenuBarInstancesRuntime: NSObject {
     private func presentLayerImages(
         _ layers: MenuBarRenderedLayers,
         in button: NSStatusBarButton?,
-        id: UUID
+        id: UUID,
+        scale: CGFloat
     ) {
         guard let button else { return }
         // Ring ink lives in its own overlaid layer. Switching an instance back
@@ -1214,7 +1227,7 @@ final class MenuBarInstancesRuntime: NSObject {
                 cgImage,
                 in: button,
                 contentSize: system.size,
-                backingScale: 2,
+                backingScale: scale,
                 zPosition: 0
             )
         } else {
@@ -1232,7 +1245,7 @@ final class MenuBarInstancesRuntime: NSObject {
                 cgImage,
                 in: button,
                 contentSize: custom.size,
-                backingScale: 2
+                backingScale: scale
             )
         } else {
             overlayPresenters[id]?.clear()
