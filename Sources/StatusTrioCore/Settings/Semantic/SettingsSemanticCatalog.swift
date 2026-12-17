@@ -823,7 +823,7 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .transferable
             d.provider = "core"
         },
-        pref("quickActions.cleanKeyboardBlocksPointer", "清理键盘时同时屏蔽触控板", "battery", .boolean, "开启后，清洁键盘期间会忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触；按 ⌃⌥⇧⌘ + Return 仍可退出清洁。CGEvent 无法区分触控板与鼠标，因此两者会一起被屏蔽。") { d in
+        pref("quickActions.cleanKeyboardBlocksPointer", "清理键盘时同时屏蔽触控板", "battery", .boolean, "开启后，清洁键盘期间会忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触；按住 Esc 3 秒仍可退出清洁。CGEvent 无法区分触控板与鼠标，因此两者会一起被屏蔽。") { d in
             d.uiPath = "设置 › 快捷操作 › 键盘清洁"
             d.defaultValue = b(false)
             d.storageKey = "cleanKeyboardBlocksPointer"

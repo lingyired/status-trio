@@ -211,9 +211,8 @@ struct QuickActionsSectionView: View {
                 symbol: "hand.tap",
                 tint: .indigo,
                 title: localization.string(.settingsQuickActionsKeyboardCleaningBlocksPointer),
-                subtitle: localization.format(
-                    .settingsQuickActionsKeyboardCleaningBlocksPointerDescription,
-                    ScreenExitHotKey.label
+                subtitle: localization.string(
+                    .settingsQuickActionsKeyboardCleaningBlocksPointerDescription
                 ),
                 isOn: $store.cleanKeyboardBlocksPointer
             )

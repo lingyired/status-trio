@@ -1902,20 +1902,20 @@
 "settings.colors.primaryHint" = "Primary: follows the system appearance - white in dark, black in light.";
 
 "quickActions.personal.cleanKeyboard" = "Key Clean";
-"quickActions.personal.cleanKeyboardHelp" = "Block the keyboard, including F1–F12. Press %@ to unlock.";
+"quickActions.personal.cleanKeyboardHelp" = "Block the keyboard, including F1–F12. Hold Esc for 3 seconds to unlock.";
 "quickActions.personal.permission" = "Allow Accessibility access in System Settings, then try again.";
 "quickActions.personal.interrupted" = "System interrupted the action.";
-"quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Press %@ to exit cleaning.";
+"quickActions.personal.cleaningKeyboardExitHint" = "Keyboard cleaning is on. Hold Esc for 3 seconds to exit cleaning.";
 "quickActions.personal.permissionShort" = "Needs access";
 "quickActions.personal.permissionTitle" = "Accessibility access needed";
 "quickActions.personal.permissionOpen" = "Open System Settings";
-"quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Press %@ to exit, or turn it off in the Status Trio panel.";
+"quickActions.personal.keyboardCleaningHint" = "Keyboard cleaning is on. Hold Esc for 3 seconds to exit.";
 "menubar.iconPreset.cpu" = "CPU";
 "menubar.iconPreset.batteryPower" = "Battery & Power";
 "menubar.iconPreset.fanTemperature" = "Fan & Temperature";
 "menubar.iconPreset.airPodsInputSource" = "AirPods & Input Source";
 "settings.quickActions.keyboardCleaning" = "Keyboard cleaning";
 "settings.quickActions.keyboardCleaning.blocksPointer" = "Also block the trackpad and mouse";
-"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Ignore trackpad and mouse clicks, drags and scrolling while cleaning the keyboard, so wiping it cannot trigger anything. Press %@ to exit.";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Ignore trackpad and mouse clicks, drags and scrolling while cleaning the keyboard, so wiping it cannot trigger anything. Hold Esc for 3 seconds to exit.";
 "settings.quickActions.keyboardCleaning.footnote" = "Only applies while Key Clean is enabled in the status panel.";
-"quickActions.personal.keyboardCleaningPointerHint" = "Keyboard cleaning is on; the trackpad and mouse are blocked. Press %@ to exit.";
+"quickActions.personal.keyboardCleaningPointerHint" = "Keyboard cleaning is on; the trackpad and mouse are blocked. Hold Esc for 3 seconds to exit.";

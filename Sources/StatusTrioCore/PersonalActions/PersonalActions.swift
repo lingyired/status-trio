@@ -45,18 +45,22 @@ final class PersonalActions: NSObject, ObservableObject {
     private let keyboard: KeyboardEventFiltering
     private let keyboardHint: CleaningKeyboardHinting
     private let permissionProvider: () -> Bool
+    private let escapeHoldDuration: Duration
     private var keyboardSession = 0
+    private var escapeHoldTask: Task<Void, Never>?
 
     init(
         screen: CleaningScreenControlling = CleaningScreen(),
         keyboard: KeyboardEventFiltering = DesktopInput(),
         keyboardHint: CleaningKeyboardHinting = CleaningKeyboardHint(),
-        permissionProvider: @escaping () -> Bool = { AccessibilityPermission.isGranted }
+        permissionProvider: @escaping () -> Bool = { AccessibilityPermission.isGranted },
+        escapeHoldDuration: Duration = KeyboardCleaningExit.holdDuration
     ) {
         self.screen = screen
         self.keyboard = keyboard
         self.keyboardHint = keyboardHint
         self.permissionProvider = permissionProvider
+        self.escapeHoldDuration = escapeHoldDuration
         self.accessibilityGranted = permissionProvider()
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(screenChanged),
@@ -109,6 +113,7 @@ final class PersonalActions: NSObject, ObservableObject {
         case .cleanKeyboard:
             guard active.contains(.cleanKeyboard) else { return }
             keyboardSession &+= 1
+            cancelEscapeHold()
             keyboard.stop()
             keyboardHint.hide()
         default: return
@@ -141,10 +146,8 @@ final class PersonalActions: NSObject, ObservableObject {
         case .cleanKeyboard:
             keyboardSession &+= 1
             let session = keyboardSession
-            let hint = localization.format(.personalKeyboardCleaningHint, ScreenExitHotKey.label)
-            let pointerHint = localization.format(
-                .personalKeyboardCleaningPointerHint, ScreenExitHotKey.label
-            )
+            let hint = localization.string(.personalKeyboardCleaningHint)
+            let pointerHint = localization.string(.personalKeyboardCleaningPointerHint)
             started = keyboard.start(
                 events: CGEventType.keyboardCleaning
                     + (blocksPointer ? CGEventType.pointerInput : []),
@@ -160,29 +163,28 @@ final class PersonalActions: NSObject, ObservableObject {
                 }
                 if type.isPointerInput { return blocksPointer }
                 if type == .keyDown {
-                    let isExit = ScreenExitHotKey.isExitKey(event)
-                        && event.getIntegerValueField(.keyboardEventAutorepeat) == 0
-                    if isExit {
-                        // Close after the event tap returns the key as consumed.
-                        DispatchQueue.main.async { [weak self] in
-                            guard let self, self.isOn(.cleanKeyboard),
-                                  self.keyboardSession == session else { return }
-                            if self.isOn(.cleanScreen) { self.stop(.cleanScreen) }
-                            self.stopKeyboardCleaning()
-                        }
+                    let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+                    if KeyboardCleaningExit.isEscape(event) {
+                        // Key repeat must not restart the three-second count.
+                        if !isRepeat { beginEscapeHold(session: session) }
                     } else {
-                        // Every key is swallowed here, so say why on screen.
-                        // Queued off the tap so building the notice never risks
-                        // the event-tap timeout.
-                        DispatchQueue.main.async { [weak self] in
-                            guard let self, self.isOn(.cleanKeyboard),
-                                  self.keyboardSession == session else { return }
-                            self.keyboardHint.show(
-                                text: blocksPointer ? pointerHint : hint,
-                                sticky: blocksPointer
-                            )
-                        }
+                        // Any other key makes this a deliberate Esc hold, not
+                        // an accidental brush against the key.
+                        cancelEscapeHold()
                     }
+                    // Every key is swallowed here, so say why on screen.
+                    // Queued off the tap so building the notice never risks
+                    // the event-tap timeout.
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.isOn(.cleanKeyboard),
+                              self.keyboardSession == session else { return }
+                        self.keyboardHint.show(
+                            text: blocksPointer ? pointerHint : hint,
+                            sticky: blocksPointer
+                        )
+                    }
+                } else if type == .keyUp, KeyboardCleaningExit.isEscape(event) {
+                    cancelEscapeHold()
                 }
                 return true
             }
@@ -195,5 +197,27 @@ final class PersonalActions: NSObject, ObservableObject {
             return
         }
         if started { active.insert(action) } else { message = .personalUnavailable }
+    }
+
+    private func beginEscapeHold(session: Int) {
+        cancelEscapeHold()
+        let duration = escapeHoldDuration
+        escapeHoldTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: duration)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self,
+                  self.isOn(.cleanKeyboard), self.keyboardSession == session else { return }
+            self.escapeHoldTask = nil
+            if self.isOn(.cleanScreen) { self.stop(.cleanScreen) }
+            self.stopKeyboardCleaning()
+        }
+    }
+
+    private func cancelEscapeHold() {
+        escapeHoldTask?.cancel()
+        escapeHoldTask = nil
     }
 }

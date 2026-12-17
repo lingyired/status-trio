@@ -1903,20 +1903,20 @@
 "settings.colors.primaryHint" = "اللون الأساسي: يتبع مظهر النظام — أبيض في الداكن وأسود في الفاتح.";
 
 "quickActions.personal.cleanKeyboard" = "تنظيف لوحة المفاتيح";
-"quickActions.personal.cleanKeyboardHelp" = "احجب إدخال لوحة المفاتيح، بما في ذلك مفاتيح F1–F12. اضغط %@ لإلغاء الحجب.";
+"quickActions.personal.cleanKeyboardHelp" = "احجب إدخال لوحة المفاتيح، بما في ذلك مفاتيح F1–F12. استمر في الضغط على Esc لمدة 3 ثوانٍ لإلغاء الحجب.";
 "quickActions.personal.permission" = "امنح إذن الوصول الشامل في إعدادات النظام ثم أعد المحاولة.";
 "quickActions.personal.interrupted" = "قاطع النظام هذا الإجراء.";
-"quickActions.personal.cleaningKeyboardExitHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط %@ لإنهاء التنظيف.";
+"quickActions.personal.cleaningKeyboardExitHint" = "تنظيف لوحة المفاتيح قيد التشغيل. استمر في الضغط على Esc لمدة 3 ثوانٍ للخروج.";
 "quickActions.personal.permissionShort" = "يلزم الإذن";
 "quickActions.personal.permissionTitle" = "يلزم إذن الوصول الشامل";
 "quickActions.personal.permissionOpen" = "فتح إعدادات النظام";
-"quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. اضغط %@ للخروج أو أوقفه من لوحة Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "تنظيف لوحة المفاتيح قيد التشغيل. استمر في الضغط على Esc لمدة 3 ثوانٍ للخروج.";
 "menubar.iconPreset.cpu" = "CPU";
 "menubar.iconPreset.batteryPower" = "البطارية والطاقة";
 "menubar.iconPreset.fanTemperature" = "المروحة ودرجة الحرارة";
 "menubar.iconPreset.airPodsInputSource" = "AirPods ومصدر الإدخال";
 "settings.quickActions.keyboardCleaning" = "تنظيف لوحة المفاتيح";
 "settings.quickActions.keyboardCleaning.blocksPointer" = "حجب لوحة التتبع والفأرة أيضًا";
-"settings.quickActions.keyboardCleaning.blocksPointer.description" = "أثناء تنظيف لوحة المفاتيح، يتم تجاهل النقر والسحب والتمرير من لوحة التتبع والفأرة لتجنب التشغيل العرضي عند المسح. اضغط %@ للخروج.";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "أثناء تنظيف لوحة المفاتيح، يتم تجاهل النقر والسحب والتمرير من لوحة التتبع والفأرة لتجنب التشغيل العرضي عند المسح. استمر في الضغط على Esc لمدة 3 ثوانٍ للخروج.";
 "settings.quickActions.keyboardCleaning.footnote" = "يُطبَّق فقط عندما يكون «تنظيف لوحة المفاتيح» مفعّلًا في لوحة الحالة.";
-"quickActions.personal.keyboardCleaningPointerHint" = "تنظيف لوحة المفاتيح قيد التشغيل؛ لوحة التتبع والفأرة محجوبتان. اضغط %@ للخروج.";
+"quickActions.personal.keyboardCleaningPointerHint" = "تنظيف لوحة المفاتيح قيد التشغيل؛ لوحة التتبع والفأرة محجوبتان. استمر في الضغط على Esc لمدة 3 ثوانٍ للخروج.";

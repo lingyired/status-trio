@@ -1903,20 +1903,20 @@
 "settings.colors.primaryHint" = "Color principal: sigue la apariencia del sistema — blanco en oscuro, negro en claro.";
 
 "quickActions.personal.cleanKeyboard" = "Limpiar teclado";
-"quickActions.personal.cleanKeyboardHelp" = "Bloquea el teclado, incluidas las teclas F1–F12. Pulsa %@ para desbloquear.";
+"quickActions.personal.cleanKeyboardHelp" = "Bloquea el teclado, incluidas las teclas F1–F12. Mantén pulsada Esc durante 3 segundos para desbloquear.";
 "quickActions.personal.permission" = "Permite el acceso de Accesibilidad en Ajustes del Sistema y vuelve a intentarlo.";
 "quickActions.personal.interrupted" = "El sistema interrumpió la acción.";
-"quickActions.personal.cleaningKeyboardExitHint" = "La limpieza del teclado está activa. Pulsa %@ para salir de la limpieza.";
+"quickActions.personal.cleaningKeyboardExitHint" = "La limpieza del teclado está activa. Mantén pulsada Esc durante 3 segundos para salir.";
 "quickActions.personal.permissionShort" = "Acceso requerido";
 "quickActions.personal.permissionTitle" = "Se requiere acceso de Accesibilidad";
 "quickActions.personal.permissionOpen" = "Abrir Ajustes del Sistema";
-"quickActions.personal.keyboardCleaningHint" = "La limpieza del teclado está activa. Pulsa %@ para salir o desactívala en el panel de Status Trio.";
+"quickActions.personal.keyboardCleaningHint" = "La limpieza del teclado está activa. Mantén pulsada Esc durante 3 segundos para salir.";
 "menubar.iconPreset.cpu" = "CPU";
 "menubar.iconPreset.batteryPower" = "Batería y alimentación";
 "menubar.iconPreset.fanTemperature" = "Ventilador y temperatura";
 "menubar.iconPreset.airPodsInputSource" = "AirPods y fuente de entrada";
 "settings.quickActions.keyboardCleaning" = "Limpieza del teclado";
 "settings.quickActions.keyboardCleaning.blocksPointer" = "Bloquear también el trackpad y el ratón";
-"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Mientras se limpia el teclado, se ignoran los clics, arrastres y desplazamientos del trackpad y el ratón para evitar toques accidentales al limpiarlo. Pulsa %@ para salir.";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "Mientras se limpia el teclado, se ignoran los clics, arrastres y desplazamientos del trackpad y el ratón para evitar toques accidentales al limpiarlo. Mantén pulsada Esc durante 3 segundos para salir.";
 "settings.quickActions.keyboardCleaning.footnote" = "Solo se aplica cuando «Limpiar teclado» está activado en el panel de estado.";
-"quickActions.personal.keyboardCleaningPointerHint" = "La limpieza del teclado está activa; el trackpad y el ratón están bloqueados. Pulsa %@ para salir.";
+"quickActions.personal.keyboardCleaningPointerHint" = "La limpieza del teclado está activa; el trackpad y el ratón están bloqueados. Mantén pulsada Esc durante 3 segundos para salir.";

@@ -1,5 +1,4 @@
 import AppKit
-import Carbon
 @preconcurrency import ApplicationServices
 
 @MainActor
@@ -79,10 +78,6 @@ final class DesktopInput: KeyboardEventFiltering {
             return receive?(type, event) ?? false
         }
     }
-}
-
-extension CGEventFlags {
-    static let shortcutModifiers: Self = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
 }
 
 extension CGEventType {

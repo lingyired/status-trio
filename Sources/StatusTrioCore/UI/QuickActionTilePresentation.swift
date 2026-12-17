@@ -561,9 +561,7 @@ struct QuickActionTilePresentation: Equatable {
         case .instantToggle: hintKey = .quickActionsTileHelpNightShift
         case .momentaryCommand: hintKey = .quickActionsTileHelpMomentary
         }
-        let description = action == .cleanKeyboard
-            ? localization.format(.personalCleanKeyboardHelp, ScreenExitHotKey.label)
-            : localization.string(action.descriptionKey)
+        let description = localization.string(action.descriptionKey)
         return [
             title,
             description,

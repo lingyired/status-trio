@@ -98,12 +98,11 @@ struct CleaningScreenView: View {
     var keyboardCleaningActive: Bool
     let exit: () -> Void
 
-    /// While keyboard cleaning is on, the keyboard's own Return hotkey is
-    /// consumed by the event tap, so the hint names that shortcut instead of
-    /// the window's Cmd-W.
+    /// While keyboard cleaning is on, the event tap consumes the overlay's
+    /// Cmd-W, so the hint names the hold-to-exit gesture instead.
     var shortcutHint: String {
         if keyboardCleaningActive {
-            localization.format(.personalCleaningKeyboardExitHint, ScreenExitHotKey.label)
+            localization.string(.personalCleaningKeyboardExitHint)
         } else {
             localization.format(.personalCleaningExitHint, "⌘W")
         }

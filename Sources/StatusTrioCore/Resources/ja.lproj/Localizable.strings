@@ -1903,20 +1903,20 @@
 "settings.colors.primaryHint" = "メインカラー：システムの外観に従い、ダークでは白、ライトでは黒になります。";
 
 "quickActions.personal.cleanKeyboard" = "キーボード清掃";
-"quickActions.personal.cleanKeyboardHelp" = "F1〜F12 を含むキーボード入力を遮断します。%@ を押すと解除されます。";
+"quickActions.personal.cleanKeyboardHelp" = "F1〜F12 を含むキーボード入力を遮断します。Esc を 3 秒間押し続けると解除されます。";
 "quickActions.personal.permission" = "システム設定でアクセシビリティを許可してから、もう一度お試しください。";
 "quickActions.personal.interrupted" = "システムにより操作が中断されました。";
-"quickActions.personal.cleaningKeyboardExitHint" = "キーボード清掃中です。%@ を押して清掃を終了します。";
+"quickActions.personal.cleaningKeyboardExitHint" = "キーボード清掃中です。Esc を 3 秒間押し続けると終了します。";
 "quickActions.personal.permissionShort" = "要許可";
 "quickActions.personal.permissionTitle" = "アクセシビリティの許可が必要";
 "quickActions.personal.permissionOpen" = "システム設定を開く";
-"quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。%@ を押して終了するか、Status Trio パネルでオフにしてください。";
+"quickActions.personal.keyboardCleaningHint" = "キーボード清掃中です。Esc を 3 秒間押し続けると終了します。";
 "menubar.iconPreset.cpu" = "CPU";
 "menubar.iconPreset.batteryPower" = "バッテリーと電源";
 "menubar.iconPreset.fanTemperature" = "ファンと温度";
 "menubar.iconPreset.airPodsInputSource" = "AirPodsと入力ソース";
 "settings.quickActions.keyboardCleaning" = "キーボード清掃";
 "settings.quickActions.keyboardCleaning.blocksPointer" = "トラックパッドとマウスも無効にする";
-"settings.quickActions.keyboardCleaning.blocksPointer.description" = "キーボード清掃中はトラックパッドとマウスのクリック、ドラッグ、スクロールを無視し、拭くときの誤操作を防ぎます。%@ を押すと終了します。";
+"settings.quickActions.keyboardCleaning.blocksPointer.description" = "キーボード清掃中はトラックパッドとマウスのクリック、ドラッグ、スクロールを無視し、拭くときの誤操作を防ぎます。Esc を 3 秒間押し続けると終了します。";
 "settings.quickActions.keyboardCleaning.footnote" = "ステータスパネルで「キーボード清掃」を有効にしているときだけ適用されます。";
-"quickActions.personal.keyboardCleaningPointerHint" = "キーボード清掃中です。トラックパッドとマウスは無効になっています。%@ を押して終了してください。";
+"quickActions.personal.keyboardCleaningPointerHint" = "キーボード清掃中です。トラックパッドとマウスは無効になっています。Esc を 3 秒間押し続けると終了します。";

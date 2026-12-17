@@ -1,23 +1,16 @@
 import AppKit
 import Carbon
 
-/// The overlay's keyboard escape hatch. The window also handles Cmd-W; this
-/// hotkey keeps an exit available if another window owns the keyboard focus.
+/// The clean-screen overlay's keyboard escape hatch. The window also handles
+/// Cmd-W; this hotkey keeps an exit available if another window owns the
+/// keyboard focus. Keyboard cleaning uses `KeyboardCleaningExit` instead,
+/// because the event tap consumes the keys before a Carbon hotkey can see them.
 @MainActor
 final class ScreenExitHotKey {
-    static let label = "⌃⌥⇧⌘ + Return"
     private static let identifier = EventHotKeyID(signature: 0x4E41_5249, id: 1)
     private var hotKey: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private var perform: (() -> Void)?
-
-    /// Whether a key event is this hotkey's Return with exactly the four
-    /// modifiers, used to close the overlay while keyboard cleaning consumes
-    /// the event before the Carbon hotkey can see it.
-    static func isExitKey(_ event: CGEvent) -> Bool {
-        event.getIntegerValueField(.keyboardEventKeycode) == kVK_Return &&
-        event.flags.intersection(.shortcutModifiers) == .shortcutModifiers
-    }
 
     func start(_ perform: @escaping () -> Void) -> Bool {
         stop()
@@ -54,5 +47,17 @@ final class ScreenExitHotKey {
         hotKey = nil
         handler = nil
         perform = nil
+    }
+}
+
+/// Exiting keyboard cleaning is a deliberate long hold rather than a shortcut:
+/// every key is swallowed during cleaning, and wiping the keyboard must not
+/// release it by accident. Holding Esc for three seconds works even while the
+/// pointer is blocked, when the panel cannot be clicked.
+enum KeyboardCleaningExit {
+    static let holdDuration: Duration = .seconds(3)
+
+    static func isEscape(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_Escape)
     }
 }

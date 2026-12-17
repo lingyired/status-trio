@@ -4658,7 +4658,7 @@
       },
       "category" : "battery",
       "defaultValue" : false,
-      "description" : "开启后，清洁键盘期间会忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触；按 ⌃⌥⇧⌘ + Return 仍可退出清洁。CGEvent 无法区分触控板与鼠标，因此两者会一起被屏蔽。",
+      "description" : "开启后，清洁键盘期间会忽略触控板与鼠标的点击、拖动和滚动，避免擦拭时误触；按住 Esc 3 秒仍可退出清洁。CGEvent 无法区分触控板与鼠标，因此两者会一起被屏蔽。",
       "id" : "quickActions.cleanKeyboardBlocksPointer",
       "provider" : "core",
       "storageKey" : "cleanKeyboardBlocksPointer",
