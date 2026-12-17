@@ -416,7 +416,9 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertGreaterThan(image.size.width, 0)
     }
 
-    func testMixedColourLinesInstanceUsesOrderedLayersInsteadOfTemplateImageView() throws {
+    /// System ink stays a template mask so the menu bar re-tints it live (Space
+    /// swipes, wallpaper changes); the chromatic half is a layer above it.
+    func testMixedColourLinesInstanceKeepsSystemInkTemplateAndColourInALayer() throws {
         let line = MenuBarLine(
             elements: [MenuBarElement(content: .metric(.cpuUsage))],
             leadingIcon: MenuBarIconSpec(source: .character("↑"), tint: true),
@@ -427,19 +429,20 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
 
         let handle = try XCTUnwrap(bar.made.first)
         let button = try XCTUnwrap(handle.button)
-        XCTAssertFalse(
-            button.subviews.contains { $0 is NSImageView },
-            "coloured text ink must not update a template NSImageView every tick"
+        let templateView = try XCTUnwrap(
+            button.subviews.compactMap { $0 as? NSImageView }.first,
+            "default ink is a template image the system can re-tint"
+        )
+        XCTAssertEqual(
+            templateView.image?.isTemplate,
+            true,
+            "a baked raster would keep the ink colour it was drawn with"
         )
         let inkLayers = try XCTUnwrap(
             button.layer?.sublayers?.filter { $0.contents != nil }
         )
-        XCTAssertEqual(inkLayers.count, 2, "one system layer plus one custom-colour overlay")
-        XCTAssertEqual(
-            inkLayers.map(\.zPosition).sorted(),
-            [0, 1],
-            "the custom-colour ink must render above the system ink"
-        )
+        XCTAssertEqual(inkLayers.count, 1, "only the custom-colour ink needs a layer")
+        XCTAssertEqual(inkLayers.map(\.zPosition), [1])
     }
 
     /// The status-item button's own appearance decides the ink. The icon-style

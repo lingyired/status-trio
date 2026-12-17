@@ -95,11 +95,14 @@ final class MenuBarInstancesRuntime: NSObject {
     private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
     private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
     /// System ink (text only, or the template half of a mixed-colour instance)
-    /// is written to a CALayer instead of an NSImageView. A layer content update
-    /// does not make AppKit rebuild the status item's menu-bar replicant
-    /// snapshot, which is the dominant idle cost when several instances refresh
-    /// every couple of seconds.
-    private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
+    /// goes through a template image view, exactly like the main icon.
+    ///
+    /// A CALayer would be cheaper to update, but its contents are baked pixels:
+    /// during a Space swipe or a wallpaper change the menu bar re-tints template
+    /// masks live, while a baked raster keeps the ink it was drawn with and only
+    /// catches up on the next appearance-driven re-render. That showed up as a
+    /// flash of the wrong ink colour mid-swipe.
+    private var templatePresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
     /// Ring instances use the same stable transparent footprint as text
     /// instances, with the whole ring raster written to one CALayer. Replacing
     /// `NSStatusItem.image` on every data or charging phase tick is what made
@@ -500,10 +503,10 @@ final class MenuBarInstancesRuntime: NSObject {
             overlayPresenters[id]?.clear()
         }
         overlayPresenters = overlayPresenters.filter { currentIDs.contains($0.key) }
-        for id in systemLayerPresenters.keys where !currentIDs.contains(id) {
-            systemLayerPresenters[id]?.clear()
+        for id in templatePresenters.keys where !currentIDs.contains(id) {
+            templatePresenters[id]?.clear()
         }
-        systemLayerPresenters = systemLayerPresenters.filter { currentIDs.contains($0.key) }
+        templatePresenters = templatePresenters.filter { currentIDs.contains($0.key) }
         for id in ringLayerPresenters.keys where !currentIDs.contains(id) {
             ringLayerPresenters[id]?.clear()
         }
@@ -1045,8 +1048,8 @@ final class MenuBarInstancesRuntime: NSObject {
     }
 
     private func clearTextLayerPresenters(id: UUID) {
+        templatePresenters.removeValue(forKey: id)?.clear()
         overlayPresenters.removeValue(forKey: id)?.clear()
-        systemLayerPresenters.removeValue(forKey: id)?.clear()
     }
 
     // MARK: - Clicks
@@ -1102,8 +1105,8 @@ final class MenuBarInstancesRuntime: NSObject {
         trailingRenderTask = nil
         cancelableRemoveAll()
         footprintCache.removeAll(keepingCapacity: false)
-        for presenter in systemLayerPresenters.values { presenter.clear() }
-        systemLayerPresenters.removeAll()
+        for presenter in templatePresenters.values { presenter.clear() }
+        templatePresenters.removeAll()
         for presenter in ringLayerPresenters.values { presenter.clear() }
         ringLayerPresenters.removeAll()
 
@@ -1215,23 +1218,16 @@ final class MenuBarInstancesRuntime: NSObject {
         // red/green network arrows): their text no longer updates an
         // NSImageView every tick, which AppKit turns into a replicant rebuild.
         // The system layer is below the custom overlay.
-        if let system = layers.system,
-           let cgImage = system.cgImage(
-               forProposedRect: nil,
-               context: nil,
-               hints: nil
-           ) {
-            let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
-            systemLayerPresenters[id] = presenter
-            _ = presenter.display(
-                cgImage,
-                in: button,
-                contentSize: system.size,
-                backingScale: scale,
-                zPosition: 0
-            )
+        if let system = layers.system {
+            // A template image, not a layer: AppKit re-tints it against the
+            // menu bar's current background, so the ink follows a Space swipe
+            // or a wallpaper change immediately instead of keeping the colour
+            // it was rasterized with.
+            let presenter = templatePresenters[id] ?? StatusBarTemplateImagePresenter()
+            templatePresenters[id] = presenter
+            presenter.display(system, in: button, contentSize: system.size)
         } else {
-            systemLayerPresenters[id]?.clear()
+            templatePresenters.removeValue(forKey: id)?.clear()
         }
         if let custom = layers.custom,
            let cgImage = custom.cgImage(
