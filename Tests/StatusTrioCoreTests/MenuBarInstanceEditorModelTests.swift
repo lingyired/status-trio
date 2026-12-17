@@ -209,6 +209,24 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         )
     }
 
+    /// A half-point gap would move the second row off the device pixel grid, so
+    /// the edit rounds instead of keeping the slider's fractional value.
+    func testLineSpacingEditRoundsAndClamps() {
+        let instance = lineInstance(innerPadding: 0)
+        XCTAssertEqual(
+            MenuBarInstanceInteractionEdits.lineSpacing(3.4, in: instance).content.lines?.lineSpacing,
+            3
+        )
+        XCTAssertEqual(
+            MenuBarInstanceInteractionEdits.lineSpacing(99, in: instance).content.lines?.lineSpacing,
+            8
+        )
+        XCTAssertEqual(
+            MenuBarInstanceInteractionEdits.lineSpacing(-2, in: instance).content.lines?.lineSpacing,
+            0
+        )
+    }
+
     func testMinimumWidthEditUsesTheSameClampAndZeroMeansUnset() {
         let instance = lineInstance(innerPadding: 12, outerMargin: 9)
         let cases: [(input: Double, expected: Double?)] = [

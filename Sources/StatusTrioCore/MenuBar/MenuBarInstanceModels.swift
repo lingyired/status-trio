@@ -499,6 +499,12 @@ struct MenuBarLineContent: Equatable, Sendable {
     var top: MenuBarLine?
     var bottom: MenuBarLine?
     var leadingIcon: MenuBarIconSpec?
+    /// Extra space between the two text rows, in points.
+    ///
+    /// The rows keep their own heights; this value only opens the gap between
+    /// them, so a two-line item can be told apart at a glance and the user can
+    /// trade menu-bar height for legibility. `0` is the historical tight stack.
+    var lineSpacing: Double
     var innerPadding: Double
     var outerMargin: Double
     var minimumWidth: Double?
@@ -508,6 +514,7 @@ struct MenuBarLineContent: Equatable, Sendable {
         top: MenuBarLine? = nil,
         bottom: MenuBarLine? = nil,
         leadingIcon: MenuBarIconSpec? = nil,
+        lineSpacing: Double = 0,
         innerPadding: Double = 0,
         outerMargin: Double = 4,
         minimumWidth: Double? = nil
@@ -516,13 +523,48 @@ struct MenuBarLineContent: Equatable, Sendable {
         self.top = top
         self.bottom = bottom
         self.leadingIcon = leadingIcon
+        self.lineSpacing = lineSpacing
         self.innerPadding = innerPadding
         self.outerMargin = outerMargin
         self.minimumWidth = minimumWidth
     }
 }
 
-extension MenuBarLineContent: Codable {}
+extension MenuBarLineContent: Codable {
+    /// `lineSpacing` arrived after the first `.lines` payloads were stored, so a
+    /// missing key means the historical tight stack rather than a decode
+    /// failure. The synthesized decoder would reject every stored instance.
+    private enum CodingKeys: String, CodingKey {
+        case layoutMode, top, bottom, leadingIcon, lineSpacing, innerPadding, outerMargin, minimumWidth
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            layoutMode: try container.decodeIfPresent(MenuBarLayoutMode.self, forKey: .layoutMode) ?? .doubleLine,
+            top: try container.decodeIfPresent(MenuBarLine.self, forKey: .top),
+            bottom: try container.decodeIfPresent(MenuBarLine.self, forKey: .bottom),
+            leadingIcon: try container.decodeIfPresent(MenuBarIconSpec.self, forKey: .leadingIcon),
+            lineSpacing: try container.decodeIfPresent(Double.self, forKey: .lineSpacing) ?? 0,
+            innerPadding: try container.decodeIfPresent(Double.self, forKey: .innerPadding) ?? 0,
+            outerMargin: try container.decodeIfPresent(Double.self, forKey: .outerMargin) ?? 4,
+            minimumWidth: try container.decodeIfPresent(Double.self, forKey: .minimumWidth)
+        )
+    }
+}
+
+extension MenuBarLineContent {
+    /// The editable range of `lineSpacing`, shared by the editor, the store's
+    /// validation and the renderer's clamps.
+    static let lineSpacingRange: ClosedRange<Double> = 0...8
+
+    /// Clamps one spacing value into `lineSpacingRange`; a non-finite stored
+    /// value falls back to the tight stack.
+    static func clampedLineSpacing(_ value: Double) -> Double {
+        guard value.isFinite else { return lineSpacingRange.lowerBound }
+        return min(lineSpacingRange.upperBound, max(lineSpacingRange.lowerBound, value))
+    }
+}
 
 extension MenuBarLineContent {
     var legacyReadableProjection: MenuBarLineContent {
@@ -531,6 +573,7 @@ extension MenuBarLineContent {
             top: top?.legacyReadableProjection,
             bottom: bottom?.legacyReadableProjection,
             leadingIcon: leadingIcon,
+            lineSpacing: lineSpacing,
             innerPadding: innerPadding,
             outerMargin: outerMargin,
             minimumWidth: minimumWidth
@@ -650,6 +693,7 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
         top: MenuBarLine? = nil,
         bottom: MenuBarLine? = nil,
         leadingIcon: MenuBarIconSpec? = nil,
+        lineSpacing: Double = 0,
         innerPadding: Double = 0,
         outerMargin: Double = 4,
         minimumWidth: Double? = nil,
@@ -669,6 +713,7 @@ struct MenuBarInstance: Equatable, Identifiable, Sendable {
                 top: top,
                 bottom: bottom,
                 leadingIcon: leadingIcon,
+                lineSpacing: lineSpacing,
                 innerPadding: innerPadding,
                 outerMargin: outerMargin,
                 minimumWidth: minimumWidth
@@ -772,7 +817,7 @@ extension MenuBarInstance: Codable {
         case id, name, isEnabled, content
         // Schema v2 kept the line fields at this level. Decoding still accepts
         // them when `content` is absent; encoding writes both shapes.
-        case layoutMode, top, bottom, leadingIcon, innerPadding, outerMargin, minimumWidth
+        case layoutMode, top, bottom, leadingIcon, lineSpacing, innerPadding, outerMargin, minimumWidth
         case clickAction, hoverAction, rightClick, detailPresentation, presetID, nameOverride
     }
 
@@ -815,6 +860,7 @@ extension MenuBarInstance: Codable {
             top: top,
             bottom: bottom,
             leadingIcon: try container.decodeIfPresent(MenuBarIconSpec.self, forKey: .leadingIcon),
+            lineSpacing: try container.decodeIfPresent(Double.self, forKey: .lineSpacing) ?? 0,
             innerPadding: try container.decodeIfPresent(Double.self, forKey: .innerPadding) ?? 0,
             outerMargin: try container.decodeIfPresent(Double.self, forKey: .outerMargin) ?? 4,
             minimumWidth: try container.decodeIfPresent(Double.self, forKey: .minimumWidth)
@@ -833,6 +879,7 @@ extension MenuBarInstance: Codable {
         try container.encodeIfPresent(legacy.top, forKey: .top)
         try container.encodeIfPresent(legacy.bottom, forKey: .bottom)
         try container.encodeIfPresent(legacy.leadingIcon, forKey: .leadingIcon)
+        try container.encode(legacy.lineSpacing, forKey: .lineSpacing)
         try container.encode(legacy.innerPadding, forKey: .innerPadding)
         try container.encode(legacy.outerMargin, forKey: .outerMargin)
         try container.encodeIfPresent(legacy.minimumWidth, forKey: .minimumWidth)
@@ -914,6 +961,7 @@ struct MenuBarInstancesConfiguration: Codable, Equatable, Sendable {
             case .lines(var lines):
                 lines.innerPadding = lines.innerPadding.clamped(to: 0...24)
                 lines.outerMargin = lines.outerMargin.clamped(to: 0...24)
+                lines.lineSpacing = MenuBarLineContent.clampedLineSpacing(lines.lineSpacing)
                 if let width = lines.minimumWidth {
                     lines.minimumWidth = width.clamped(to: 20...400)
                 }

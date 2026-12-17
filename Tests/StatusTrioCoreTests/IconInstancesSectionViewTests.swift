@@ -661,7 +661,32 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.innerPadding"))
         XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.minimumWidth"))
         XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.minimumWidthHint"))
+        XCTAssertTrue(
+            group.rowAnchors.contains("menubar.interaction.lineSpacing"),
+            "a two-line text instance can adjust the gap between its rows"
+        )
         XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.click"))
+    }
+
+    /// A single-line instance has no gap to adjust, so the row disappears
+    /// instead of offering a value that cannot change anything.
+    func testSingleLineInstanceHidesTheLineSpacingRow() throws {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let localization = makeLocalization(suite.defaults)
+        var instance = lineInstance()
+        if case .lines(var lines) = instance.content {
+            lines.layoutMode = .singleLine
+            instance.content = .lines(lines)
+        }
+
+        let group = renderInteractionGroup(
+            instance: instance,
+            showsLineSpacingRows: true,
+            localization: localization
+        )
+        XCTAssertFalse(group.rowAnchors.contains("menubar.interaction.lineSpacing"))
+        XCTAssertTrue(group.rowAnchors.contains("menubar.interaction.innerPadding"))
     }
 
     /// The ring page's interaction segment wires its group straight into the

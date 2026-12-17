@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "固定紅色";
 "menubar.editor.spacing" = "間距與互動";
 "menubar.editor.innerPadding" = "內邊距";
+"menubar.editor.lineSpacing" = "行距";
 "menubar.editor.outerMargin" = "外邊距";
 "menubar.editor.click" = "點擊";
 "menubar.editor.hover" = "懸浮";

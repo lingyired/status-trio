@@ -15,6 +15,7 @@ final class MenuBarInstanceTransferTests: XCTestCase {
                 alignment: .trailing
             ),
             bottom: MenuBarLine(elements: [MenuBarElement(content: .metric(.networkDownload))]),
+            lineSpacing: 4,
             innerPadding: 3,
             minimumWidth: 120
         )
@@ -34,6 +35,7 @@ final class MenuBarInstanceTransferTests: XCTestCase {
         XCTAssertEqual(decoded.content.lines?.layoutMode, original.content.lines?.layoutMode)
         XCTAssertEqual(decoded.isEnabled, original.isEnabled)
         XCTAssertEqual(decoded.content.lines?.innerPadding, original.content.lines?.innerPadding)
+        XCTAssertEqual(decoded.content.lines?.lineSpacing, 4)
         XCTAssertEqual(decoded.content.lines?.minimumWidth, original.content.lines?.minimumWidth)
         XCTAssertEqual(top(decoded)?.leadingIcon, top(original)?.leadingIcon)
         XCTAssertEqual(top(decoded)?.leadingIconSize, 14)
@@ -135,5 +137,35 @@ final class MenuBarInstanceTransferTests: XCTestCase {
         let result = try MenuBarInstanceTransfer.decodeAllLenient(Data(raw.utf8))
         XCTAssertEqual(result.instances.map(\.name), ["CPU"])
         XCTAssertEqual(result.skipped, 1)
+    }
+
+    /// Payloads stored before `lineSpacing` existed must keep decoding; the
+    /// synthesized decoder would have rejected the missing key and dropped
+    /// every stored instance.
+    func testStoredPayloadWithoutLineSpacingDecodesToTheTightStack() throws {
+        let instance = makeInstance()
+        let data = try JSONEncoder().encode(instance)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var root = object
+        root.removeValue(forKey: "lineSpacing")
+        if var content = root["content"] as? [String: Any],
+           var lines = content["lines"] as? [String: Any] {
+            lines.removeValue(forKey: "lineSpacing")
+            content["lines"] = lines
+            root["content"] = content
+        }
+        let stripped = try JSONSerialization.data(withJSONObject: root)
+        let decoded = try JSONDecoder().decode(MenuBarInstance.self, from: stripped)
+        XCTAssertEqual(decoded.content.lines?.lineSpacing, 0)
+    }
+
+    func testLineSpacingIsClampedByValidation() {
+        var instance = MenuBarInstance(name: "Spaced", top: MenuBarLine(), bottom: MenuBarLine())
+        if case .lines(var lines) = instance.content {
+            lines.lineSpacing = 99
+            instance.content = .lines(lines)
+        }
+        let validated = MenuBarInstancesConfiguration(instances: [instance]).validated()
+        XCTAssertEqual(validated.config.instances.first?.content.lines?.lineSpacing, 8)
     }
 }

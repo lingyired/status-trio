@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "Festes Rot";
 "menubar.editor.spacing" = "Abstand & Interaktion";
 "menubar.editor.innerPadding" = "Innenabstand";
+"menubar.editor.lineSpacing" = "Zeilenabstand";
 "menubar.editor.outerMargin" = "Außenabstand";
 "menubar.editor.click" = "Klicken";
 "menubar.editor.hover" = "Darauf zeigen";

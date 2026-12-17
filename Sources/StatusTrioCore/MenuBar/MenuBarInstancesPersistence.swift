@@ -462,6 +462,11 @@ enum MenuBarInstancesPersistence {
                 legacy.leadingIcon,
                 baselineKnown: baselineKnown
             ),
+            lineSpacing: mergedValue(
+                full.lineSpacing,
+                baseline?.lineSpacing,
+                legacy.lineSpacing
+            ),
             innerPadding: mergedValue(
                 full.innerPadding,
                 baseline?.innerPadding,

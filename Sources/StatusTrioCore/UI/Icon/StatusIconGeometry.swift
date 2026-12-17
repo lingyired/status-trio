@@ -21,6 +21,28 @@ enum StatusIconGeometry {
         )
     }
 
+    /// The same centred rect, moved onto the device pixel grid.
+    ///
+    /// Only the menu-bar **instance text** view uses this. A cached instance
+    /// raster whose origin sits a fraction of a pixel off the grid is resampled
+    /// by the compositor, which softens every glyph. The main icon and the ring
+    /// instances keep the exact centred rect: their artwork is not affected by
+    /// that resampling the way small text is, and their alignment contracts are
+    /// tuned against the unrounded frame. The size is left alone: callers hand
+    /// us a raster that already covers whole pixels, so only the origin snaps.
+    static func contentFrame(
+        in bounds: CGRect,
+        contentSize: CGSize,
+        snappingTo scale: CGFloat?
+    ) -> CGRect {
+        let centered = contentFrame(in: bounds, contentSize: contentSize)
+        guard let scale, scale.isFinite, scale > 1 else { return centered }
+        var snapped = centered
+        snapped.origin.x = (centered.origin.x * scale).rounded() / scale
+        snapped.origin.y = (centered.origin.y * scale).rounded() / scale
+        return snapped
+    }
+
     /// The x coordinate every element of the icon is centred on.
     ///
     /// This is deliberately **not** `canvas.midX`. The artwork is drawn on a

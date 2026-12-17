@@ -30,6 +30,10 @@ struct MenuBarInstanceInteractionGroup: View {
     var body: some View {
         SettingsGroup(L(titleKey)) {
             if showsLineSpacingRows {
+                if isDoubleLine {
+                    lineSpacingRow
+                    SettingsDivider()
+                }
                 innerPaddingRow
                 SettingsDivider()
                 minimumWidthRow
@@ -44,6 +48,29 @@ struct MenuBarInstanceInteractionGroup: View {
     }
 
     // MARK: - Line spacing
+
+    private var isDoubleLine: Bool {
+        instance.content.lines?.layoutMode.isDoubleLine ?? false
+    }
+
+    /// Only a two-row instance has a gap to adjust; a single line hides the row
+    /// instead of offering a value that would change nothing.
+    private var lineSpacingRow: some View {
+        spacingSliderRow(
+            symbol: "arrow.up.and.down.text.horizontal",
+            tint: .indigo,
+            title: L(.menuBarEditorLineSpacing),
+            value: Binding(
+                get: { instance.content.lines?.lineSpacing ?? 0 },
+                set: { value in
+                    onChange(MenuBarInstanceInteractionEdits.lineSpacing(value, in: instance))
+                }
+            ),
+            range: MenuBarLineContent.lineSpacingRange,
+            display: "\(Int((instance.content.lines?.lineSpacing ?? 0).rounded()))"
+        )
+        .settingsRowAnchor("menubar.interaction.lineSpacing")
+    }
 
     private var innerPaddingRow: some View {
         spacingSliderRow(
@@ -306,6 +333,16 @@ enum MenuBarInstanceInteractionEdits {
     static func innerPadding(_ value: Double, in instance: MenuBarInstance) -> MenuBarInstance {
         guard var lines = instance.content.lines else { return instance }
         lines.innerPadding = min(24, max(0, value))
+        var updated = instance
+        updated.content = .lines(lines)
+        return updated
+    }
+
+    /// Rounds the gap to whole points: a half-point gap on a 2x display shifts
+    /// the second row off the pixel grid and undoes the crisp rows it separates.
+    static func lineSpacing(_ value: Double, in instance: MenuBarInstance) -> MenuBarInstance {
+        guard var lines = instance.content.lines else { return instance }
+        lines.lineSpacing = MenuBarLineContent.clampedLineSpacing(value.rounded())
         var updated = instance
         updated.content = .lines(lines)
         return updated

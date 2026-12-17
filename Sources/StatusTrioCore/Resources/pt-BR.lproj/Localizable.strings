@@ -1696,6 +1696,7 @@
 "menubar.editor.fixedRed" = "Vermelho fixo";
 "menubar.editor.spacing" = "Espaçamento e interação";
 "menubar.editor.innerPadding" = "Preenchimento interno";
+"menubar.editor.lineSpacing" = "Espaçamento entre linhas";
 "menubar.editor.outerMargin" = "Margem externa";
 "menubar.editor.click" = "Clique";
 "menubar.editor.hover" = "Passar o cursor";
