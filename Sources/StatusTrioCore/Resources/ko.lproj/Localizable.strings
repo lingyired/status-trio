@@ -298,6 +298,7 @@
 "settings.battery.colors.reset" = "재설정";
 "settings.battery.colors.resetAll" = "모든 색상 재설정";
 "settings.battery.colors.inactive" = "상태 색상이 꺼져 있습니다. 선택한 설정은 저장되며 다시 켜면 적용됩니다.";
+"settings.battery.colors.monochromeOverride" = "‘충전·전원 연결 시 흑백’이 켜져 있어 충전 중과 전원 연결 상태가 강제로 흑백 표시됩니다.";
 "settings.battery.colors.referenceContrast" = "참조 최소 대비 · %.2f:1";
 "settings.battery.colors.previews" = "밝은 모드와 어두운 모드 색상 미리보기";
 "settings.battery.colors.adjusted" = "가시성에 맞게 조정됨";

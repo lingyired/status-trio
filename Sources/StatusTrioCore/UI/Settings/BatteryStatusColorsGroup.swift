@@ -16,6 +16,7 @@ struct BatteryStatusColorsGroup: View {
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
+        let monochromeCharging = context.context.monochromeChargingRing ?? !hasBattery
         SettingsGroup(
             localization.string(.settingsBatteryGroupColors),
             revealID: "battery.group.colors"
@@ -29,7 +30,7 @@ struct BatteryStatusColorsGroup: View {
                 title: localization.string(.settingsBatteryMonochromeCharging),
                 subtitle: localization.string(.settingsBatteryMonochromeChargingDescription),
                 isOn: Binding(
-                    get: { context.context.monochromeChargingRing ?? !hasBattery },
+                    get: { monochromeCharging },
                     set: { context.context.monochromeChargingRing = $0 }
                 )
             )
@@ -49,6 +50,7 @@ struct BatteryStatusColorsGroup: View {
 
             BatteryStatusColorsView(
                 context: context,
+                monochromeCharging: monochromeCharging,
                 showsReferenceDetails: showsReferenceDetails,
                 showsFooter: false
             )

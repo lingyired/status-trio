@@ -298,6 +298,7 @@
 "settings.battery.colors.reset" = "Zurücksetzen";
 "settings.battery.colors.resetAll" = "Alle Farben zurücksetzen";
 "settings.battery.colors.inactive" = "Statusfarben sind ausgeschaltet. Ihre Auswahl bleibt gespeichert und wird beim Einschalten wieder angewendet.";
+"settings.battery.colors.monochromeOverride" = "Die Option „Schwarz-weiß beim Laden oder am Netz“ ist aktiv, daher werden die Zustände „Wird geladen“ und „Verbunden (lädt nicht)“ immer in Schwarz oder Weiß angezeigt.";
 "settings.battery.colors.referenceContrast" = "Minimaler Referenzkontrast · %.2f:1";
 "settings.battery.colors.previews" = "Farbvorschau für helle und dunkle Darstellung";
 "settings.battery.colors.adjusted" = "Für Sichtbarkeit angepasst";

@@ -298,6 +298,7 @@
 "settings.battery.colors.reset" = "重置";
 "settings.battery.colors.resetAll" = "重置全部颜色";
 "settings.battery.colors.inactive" = "状态颜色已关闭。配置会保留，再次开启后生效。";
+"settings.battery.colors.monochromeOverride" = "已开启「充电 / 连接电源时用黑白」，因此充电中和已连接电源状态强制显示黑白。";
 "settings.battery.colors.referenceContrast" = "参考最小对比度 · %.2f:1";
 "settings.battery.colors.previews" = "浅色与深色颜色预览";
 "settings.battery.colors.adjusted" = "已按可见性调整";

@@ -298,6 +298,7 @@
 "settings.battery.colors.reset" = "Reset";
 "settings.battery.colors.resetAll" = "Reset all colors";
 "settings.battery.colors.inactive" = "State colors are off. Your choices are saved and will apply when enabled again.";
+"settings.battery.colors.monochromeOverride" = "The black & white charging option is on, so the Charging and Connected states are forced to black or white.";
 "settings.battery.colors.referenceContrast" = "Minimum reference contrast · %.2f:1";
 "settings.battery.colors.previews" = "Light and dark color previews";
 "settings.battery.colors.adjusted" = "Adjusted for visibility";

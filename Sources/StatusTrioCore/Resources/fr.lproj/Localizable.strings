@@ -298,6 +298,7 @@
 "settings.battery.colors.reset" = "Réinitialiser";
 "settings.battery.colors.resetAll" = "Réinitialiser toutes les couleurs";
 "settings.battery.colors.inactive" = "Les couleurs d’état sont désactivées. Vos choix sont conservés et s’appliqueront à la réactivation.";
+"settings.battery.colors.monochromeOverride" = "L’option « Noir et blanc en charge ou sur secteur » est activée ; les états « En charge » et « Connecté (ne charge pas) » s’affichent donc toujours en noir ou blanc.";
 "settings.battery.colors.referenceContrast" = "Contraste minimal de référence · %.2f:1";
 "settings.battery.colors.previews" = "Aperçus des couleurs claires et sombres";
 "settings.battery.colors.adjusted" = "Ajusté pour la visibilité";

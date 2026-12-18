@@ -106,6 +106,7 @@ struct AppIconBottomIndicatorView: View {
     /// source can be tuned without jumping to the ring page.
     @ViewBuilder
     private var batteryColorOptions: some View {
+        let monochromeCharging = editor.monochromeChargingRing ?? !effectiveHasBattery
         SettingsDivider()
         SettingsToggleRow(
             symbol: "circle.lefthalf.filled",
@@ -113,7 +114,7 @@ struct AppIconBottomIndicatorView: View {
             title: localization.string(.settingsBatteryMonochromeCharging),
             subtitle: localization.string(.settingsBatteryMonochromeChargingDescription),
             isOn: Binding(
-                get: { editor.monochromeChargingRing ?? !effectiveHasBattery },
+                get: { monochromeCharging },
                 set: { editor.monochromeChargingRing = $0 }
             )
         )
@@ -128,7 +129,7 @@ struct AppIconBottomIndicatorView: View {
                                   write: { $0.usesBatteryStatusColors = $1 })
         )
 
-        BatteryStatusColorsView(context: context)
+        BatteryStatusColorsView(context: context, monochromeCharging: monochromeCharging)
 
         if editor.usesBatteryStatusColors {
             SettingsDivider()

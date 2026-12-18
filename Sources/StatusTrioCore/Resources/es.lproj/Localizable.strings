@@ -298,6 +298,7 @@
 "settings.battery.colors.reset" = "Restablecer";
 "settings.battery.colors.resetAll" = "Restablecer todos los colores";
 "settings.battery.colors.inactive" = "Los colores de estado están desactivados. Tus opciones se guardan y se aplicarán al volver a activarlos.";
+"settings.battery.colors.monochromeOverride" = "La opción «Blanco y negro al cargar o con corriente» está activada, así que los estados «Cargando» y «Conectado (sin cargar)» se muestran siempre en blanco o negro.";
 "settings.battery.colors.referenceContrast" = "Contraste mínimo de referencia · %.2f:1";
 "settings.battery.colors.previews" = "Vistas previas de color clara y oscura";
 "settings.battery.colors.adjusted" = "Ajustado por visibilidad";

@@ -298,6 +298,7 @@
 "settings.battery.colors.reset" = "リセット";
 "settings.battery.colors.resetAll" = "すべての色をリセット";
 "settings.battery.colors.inactive" = "状態別の色はオフです。選択内容は保存され、再びオンにすると適用されます。";
+"settings.battery.colors.monochromeOverride" = "「充電・電源接続時は白黒」がオンのため、充電中と電源接続の状態は白黒で強制表示されます。";
 "settings.battery.colors.referenceContrast" = "基準となる最小コントラスト · %.2f:1";
 "settings.battery.colors.previews" = "ライトとダークの色プレビュー";
 "settings.battery.colors.adjusted" = "見やすさのため調整済み";

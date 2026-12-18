@@ -281,6 +281,7 @@
 "settings.battery.colors.reset" = "إعادة تعيين";
 "settings.battery.colors.resetAll" = "إعادة تعيين كل الألوان";
 "settings.battery.colors.inactive" = "ألوان الحالة معطلة. تُحفظ اختياراتك وتُطبّق عند تفعيلها مجددًا.";
+"settings.battery.colors.monochromeOverride" = "خيار «أبيض وأسود أثناء الشحن أو توصيل الطاقة» مفعّل، لذا تُعرض حالتا «يشحن» و«موصول بالطاقة (لا يشحن)» بالأبيض والأسود دائمًا.";
 "settings.battery.colors.referenceContrast" = "أدنى تباين مرجعي · %.2f:1";
 "settings.battery.colors.previews" = "معاينة الألوان في المظهرين الفاتح والداكن";
 "settings.battery.colors.adjusted" = "عُدّل لتحسين الوضوح";

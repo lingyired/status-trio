@@ -75,6 +75,96 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
         )
     }
 
+    /// With the black-and-white charging option on, only the Charging and
+    /// Connected rows stop accepting edits; their saved colours stay intact and
+    /// the explanation adds a row beneath them.
+    func testMonochromeChargingDisablesOnlyChargingAndConnectedColourRows() {
+        let suite = "BatterySectionSharedGroupsTests.monochrome.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { TestUserDefaults.removeSuite(named: suite) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        let store = SettingsStore(defaults: defaults)
+        store.usesBatteryStatusColors = true
+        store.batteryStatusColors = BatteryStatusColors(
+            charging: .preset(.amber),
+            connected: .preset(.lavender)
+        )
+        let context = IconEditorContextBox(SettingsIconEditorContext(store: store))
+        let saved = store.batteryStatusColors
+
+        let editable = renderColourControls(
+            context,
+            localization: localization,
+            monochromeCharging: false
+        )
+        XCTAssertEqual(editable.colorWellCount, BatteryStatusColorRole.allCases.count)
+        XCTAssertEqual(editable.disabledColorWellCount, 0)
+
+        let monochrome = renderColourControls(
+            context,
+            localization: localization,
+            monochromeCharging: true
+        )
+        XCTAssertEqual(
+            monochrome.colorWellCount, BatteryStatusColorRole.allCases.count,
+            "disabled rows keep their pickers visible, just disabled"
+        )
+        XCTAssertEqual(
+            monochrome.disabledColorWellCount, 2,
+            "only the Charging and Connected colour rows are covered by black & white"
+        )
+        XCTAssertGreaterThan(
+            monochrome.height, editable.height,
+            "the forced black & white explanation is shown beneath the disabled rows"
+        )
+        XCTAssertEqual(
+            store.batteryStatusColors, saved,
+            "disabling the rows must not discard the saved charging and connected colours"
+        )
+    }
+
+    /// The shared card resolves the optional stored value the same way it draws
+    /// the toggle: nil means on for a battery-less Mac and off otherwise, while
+    /// an explicit value wins.
+    func testSharedGroupUsesEffectiveMonochromeChargingValue() {
+        let suite = "BatterySectionSharedGroupsTests.effectiveMonochrome.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { TestUserDefaults.removeSuite(named: suite) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        let store = SettingsStore(defaults: defaults)
+        store.usesBatteryStatusColors = true
+        let context = IconEditorContextBox(SettingsIconEditorContext(store: store))
+
+        store.monochromeChargingRing = false
+        XCTAssertEqual(
+            renderGroup(context, localization: localization, hasBattery: true)
+                .disabledColorWellCount,
+            0
+        )
+
+        store.monochromeChargingRing = nil
+        XCTAssertEqual(
+            renderGroup(context, localization: localization, hasBattery: true)
+                .disabledColorWellCount,
+            0,
+            "nil defaults to off on a Mac with a battery"
+        )
+        XCTAssertEqual(
+            renderGroup(context, localization: localization, hasBattery: false)
+                .disabledColorWellCount,
+            2,
+            "nil defaults to on on a battery-less Mac"
+        )
+
+        store.monochromeChargingRing = true
+        XCTAssertEqual(
+            renderGroup(context, localization: localization, hasBattery: true)
+                .disabledColorWellCount,
+            2,
+            "an explicit on value disables the two state colours"
+        )
+    }
+
     /// The battery page keeps the top-marker rows and the status-colour card of
     /// its previous layout: embedding the store-backed context renders both
     /// wrappers, and the three-marker battery form stays taller than the single
@@ -115,11 +205,15 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
 
     private func renderColourControls(
         _ context: IconEditorContextBox,
-        localization: Localization
-    ) -> (height: CGFloat, colorWellCount: Int) {
+        localization: Localization,
+        monochromeCharging: Bool = false
+    ) -> (height: CGFloat, colorWellCount: Int, disabledColorWellCount: Int) {
         let hosting = NSHostingView(
             rootView: AnyView(
-                BatteryStatusColorsView(context: context)
+                BatteryStatusColorsView(
+                    context: context,
+                    monochromeCharging: monochromeCharging
+                )
                     .environmentObject(localization)
             )
         )
@@ -127,8 +221,33 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
         hosting.layoutSubtreeIfNeeded()
         // The SwiftUI colour picker bridges to an `NSColorWell` subclass, so
         // counting the public class stays independent of its private name.
-        let wells = hosting.iconEditorDescendants().compactMap { $0 as? NSColorWell }.count
-        return (hosting.fittingSize.height, wells)
+        let wells = hosting.iconEditorDescendants().compactMap { $0 as? NSColorWell }
+        return (
+            hosting.fittingSize.height,
+            wells.count,
+            wells.filter { !$0.isEnabled }.count
+        )
+    }
+
+    private func renderGroup(
+        _ context: IconEditorContextBox,
+        localization: Localization,
+        hasBattery: Bool
+    ) -> (height: CGFloat, colorWellCount: Int, disabledColorWellCount: Int) {
+        let hosting = NSHostingView(
+            rootView: AnyView(
+                BatteryStatusColorsGroup(context: context, hasBattery: hasBattery)
+                    .environmentObject(localization)
+            )
+        )
+        hosting.frame = NSRect(x: 0, y: 0, width: 560, height: 1200)
+        hosting.layoutSubtreeIfNeeded()
+        let wells = hosting.iconEditorDescendants().compactMap { $0 as? NSColorWell }
+        return (
+            hosting.fittingSize.height,
+            wells.count,
+            wells.filter { !$0.isEnabled }.count
+        )
     }
 }
 

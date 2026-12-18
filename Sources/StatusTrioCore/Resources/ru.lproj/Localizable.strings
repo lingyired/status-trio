@@ -298,6 +298,7 @@
 "settings.battery.colors.reset" = "Сбросить";
 "settings.battery.colors.resetAll" = "Сбросить все цвета";
 "settings.battery.colors.inactive" = "Цвета состояний выключены. Ваш выбор сохранён и будет применён после включения.";
+"settings.battery.colors.monochromeOverride" = "Параметр «Чёрно-белый при зарядке или питании» включён, поэтому состояния «Заряжается» и «Подключено (не заряжается)» всегда отображаются чёрно-белыми.";
 "settings.battery.colors.referenceContrast" = "Минимальный эталонный контраст · %.2f:1";
 "settings.battery.colors.previews" = "Просмотр цветов в светлом и тёмном оформлении";
 "settings.battery.colors.adjusted" = "Скорректировано для видимости";

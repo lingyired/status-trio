@@ -1373,6 +1373,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case settingsBatteryColorsReset = "settings.battery.colors.reset"
     case settingsBatteryColorsResetAll = "settings.battery.colors.resetAll"
     case settingsBatteryColorsInactive = "settings.battery.colors.inactive"
+    case settingsBatteryColorsMonochromeOverride = "settings.battery.colors.monochromeOverride"
     case settingsBatteryColorsReferenceContrast = "settings.battery.colors.referenceContrast"
     case settingsBatteryColorsPreviews = "settings.battery.colors.previews"
     case settingsBatteryColorsAdjusted = "settings.battery.colors.adjusted"

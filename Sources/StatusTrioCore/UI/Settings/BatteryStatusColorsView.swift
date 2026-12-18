@@ -7,6 +7,10 @@ struct BatteryStatusColorsView: View {
     /// Per-role colours are layered fields; the box resolves the icon being
     /// edited (the main icon, or one instance).
     @ObservedObject var context: IconEditorContextBox
+    /// Effective value of the shared "black & white when charging or on power"
+    /// option. While it is on, charging and connected draw the foreground colour,
+    /// so their per-role pickers are disabled and the reason is shown beneath them.
+    let monochromeCharging: Bool
     /// See `BatteryStatusColorsGroup.showsReferenceDetails`.
     var showsReferenceDetails: Bool = true
     /// The trailing description + "reset all" block. The shared group renders
@@ -23,6 +27,10 @@ struct BatteryStatusColorsView: View {
                 selection: selectionBinding(for: role),
                 showsReferenceDetails: showsReferenceDetails
             )
+            .disabled(monochromeCharging && role.isCoveredByMonochromeCharging)
+            if monochromeCharging && role == .connected {
+                SettingsHintRow(text: localization.string(.settingsBatteryColorsMonochromeOverride))
+            }
         }
 
         if showsFooter {
@@ -56,6 +64,14 @@ struct BatteryStatusColorsView: View {
                 context.context.batteryStatusColors = colors
             }
         )
+    }
+}
+
+private extension BatteryStatusColorRole {
+    /// The roles whose drawn colour is replaced by the foreground when the
+    /// black-and-white charging option is on.
+    var isCoveredByMonochromeCharging: Bool {
+        self == .charging || self == .connected
     }
 }
 
