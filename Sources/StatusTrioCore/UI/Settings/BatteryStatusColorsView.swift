@@ -22,8 +22,11 @@ struct BatteryStatusColorsView: View {
     var body: some View {
         let statusColorsEnabled = context.context.usesBatteryStatusColors
         ForEach(BatteryStatusColorRole.allCases, id: \.self) { role in
-            let isDimmed = !statusColorsEnabled
-                || (monochromeCharging && role.isCoveredByMonochromeCharging)
+            let reasonKey = role.disabledExplanationKey(
+                statusColorsEnabled: statusColorsEnabled,
+                monochromeCharging: monochromeCharging
+            )
+            let isDimmed = reasonKey != nil
             SettingsDivider()
             BatteryStatusColorRow(
                 role: role,
@@ -32,6 +35,14 @@ struct BatteryStatusColorsView: View {
                 isDimmed: isDimmed
             )
             .disabled(isDimmed)
+            // A disabled row no longer reacts to its own controls, so keep a
+            // transparent layer above it to explain the disabled state on click
+            // (and as a hover tooltip) instead of silently swallowing the click.
+            .overlay {
+                if let reasonKey {
+                    DisabledRowExplanation(reason: localization.string(reasonKey))
+                }
+            }
             if statusColorsEnabled && monochromeCharging && role == .connected {
                 SettingsHintRow(text: localization.string(.settingsBatteryColorsMonochromeOverride))
             }
@@ -70,11 +81,53 @@ struct BatteryStatusColorsView: View {
     }
 }
 
-private extension BatteryStatusColorRole {
+extension BatteryStatusColorRole {
     /// The roles whose drawn colour is replaced by the foreground when the
     /// black-and-white charging option is on.
     var isCoveredByMonochromeCharging: Bool {
         self == .charging || self == .connected
+    }
+
+    /// Why this colour row cannot be edited right now, or nil when it is active.
+    /// Turning off all state colouring is the wider reason, so it wins over the
+    /// monochrome-charging lock on the charging and connected rows.
+    func disabledExplanationKey(
+        statusColorsEnabled: Bool,
+        monochromeCharging: Bool
+    ) -> LocalizationKey? {
+        if !statusColorsEnabled { return .settingsBatteryColorsInactive }
+        if monochromeCharging && isCoveredByMonochromeCharging {
+            return .settingsBatteryColorsMonochromeOverride
+        }
+        return nil
+    }
+}
+
+/// Transparent hit area over a disabled colour row. SwiftUI disables the row's
+/// controls without explaining why, so a click opens a native popover with the
+/// same message shown under the colour list; hovering shows it as a tooltip.
+private struct DisabledRowExplanation: View {
+    let reason: String
+    @State private var isPresented = false
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { isPresented = true }
+            .popover(isPresented: $isPresented) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text(reason)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .frame(width: 320, alignment: .leading)
+            }
+            .help(reason)
     }
 }
 

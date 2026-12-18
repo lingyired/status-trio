@@ -259,6 +259,45 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
         )
     }
 
+    /// Clicking a disabled colour row must name the reason that actually locks
+    /// it: the master switch wins when it is off, otherwise only monochrome
+    /// charging locks the Charging and Connected rows.
+    func testDisabledColourRowsUseTheReasonThatLocksThem() {
+        for role in BatteryStatusColorRole.allCases {
+            XCTAssertNil(
+                role.disabledExplanationKey(
+                    statusColorsEnabled: true,
+                    monochromeCharging: false
+                ),
+                "\(role) is editable with state colouring on and monochrome off"
+            )
+            for monochromeCharging in [false, true] {
+                XCTAssertEqual(
+                    role.disabledExplanationKey(
+                        statusColorsEnabled: false,
+                        monochromeCharging: monochromeCharging
+                    ),
+                    .settingsBatteryColorsInactive,
+                    "\(role) must blame the master switch first"
+                )
+            }
+        }
+
+        let monochromeLocked: Set<BatteryStatusColorRole> = [.charging, .connected]
+        for role in BatteryStatusColorRole.allCases {
+            XCTAssertEqual(
+                role.disabledExplanationKey(
+                    statusColorsEnabled: true,
+                    monochromeCharging: true
+                ),
+                monochromeLocked.contains(role)
+                    ? .settingsBatteryColorsMonochromeOverride
+                    : nil,
+                "\(role) has the wrong monochrome-charging explanation"
+            )
+        }
+    }
+
     /// The battery page keeps the top-marker rows and the status-colour card of
     /// its previous layout: embedding the store-backed context renders both
     /// wrappers, and the three-marker battery form stays taller than the single
