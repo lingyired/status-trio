@@ -46,6 +46,16 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
             "every per-state colour keeps its picker in the store-backed mirror"
         )
         XCTAssertEqual(storeRendered.colorWellCount, instanceRendered.colorWellCount)
+        XCTAssertEqual(
+            storeRendered.disabledColorWellCount,
+            BatteryStatusColorRole.allCases.count,
+            "every state colour is disabled while the edited context has state colouring off"
+        )
+        XCTAssertEqual(
+            instanceRendered.disabledColorWellCount,
+            0,
+            "the instance has state colouring on, so its copy stays editable"
+        )
 
         // Flip both sides: the rendering follows the context each one edits.
         store.usesBatteryStatusColors = true
@@ -72,6 +82,16 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
         XCTAssertEqual(
             IconLayerFields(settings: store), storedBefore,
             "rendering must not write any layered field back to the store"
+        )
+        XCTAssertEqual(
+            flippedStore.disabledColorWellCount,
+            0,
+            "the store copy becomes editable once its state colouring is on"
+        )
+        XCTAssertEqual(
+            flippedInstance.disabledColorWellCount,
+            BatteryStatusColorRole.allCases.count,
+            "the instance copy disables every state colour once its state colouring is off"
         )
     }
 
@@ -120,6 +140,80 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
         XCTAssertEqual(
             store.batteryStatusColors, saved,
             "disabling the rows must not discard the saved charging and connected colours"
+        )
+    }
+
+    /// Turning the master state-colouring switch off disables all six per-state
+    /// rows, shows the reuse note on every page that renders them, and keeps the
+    /// saved palette for when the switch comes back on.
+    func testStateColouringOffDisablesEveryColourRowAndExplainsWhy() {
+        let suite = "BatterySectionSharedGroupsTests.stateColoursOff.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { TestUserDefaults.removeSuite(named: suite) }
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        let store = SettingsStore(defaults: defaults)
+        store.usesBatteryStatusColors = true
+        store.monochromeChargingRing = false
+        store.batteryStatusColors = BatteryStatusColors(
+            charging: .preset(.rose),
+            connected: .preset(.mint)
+        )
+        let context = IconEditorContextBox(SettingsIconEditorContext(store: store))
+        let saved = store.batteryStatusColors
+
+        let on = renderColourControls(
+            context,
+            localization: localization,
+            showsFooter: false
+        )
+        XCTAssertEqual(on.colorWellCount, BatteryStatusColorRole.allCases.count)
+        XCTAssertEqual(on.disabledColorWellCount, 0)
+
+        store.usesBatteryStatusColors = false
+        let off = renderColourControls(
+            context,
+            localization: localization,
+            showsFooter: false
+        )
+        XCTAssertEqual(off.colorWellCount, BatteryStatusColorRole.allCases.count)
+        XCTAssertEqual(
+            off.disabledColorWellCount,
+            BatteryStatusColorRole.allCases.count,
+            "all six state colours are inert and disabled when the master switch is off"
+        )
+        XCTAssertGreaterThan(
+            off.height, on.height,
+            "the shared rows show the inactive note without relying on the standalone footer"
+        )
+        XCTAssertEqual(
+            store.batteryStatusColors, saved,
+            "turning state colouring off must not discard the saved palette"
+        )
+
+        // The master switch dominates: monochrome charging cannot make the two
+        // state rows editable while state colouring itself is off.
+        let offWithMonochrome = renderColourControls(
+            context,
+            localization: localization,
+            monochromeCharging: true,
+            showsFooter: false
+        )
+        XCTAssertEqual(
+            offWithMonochrome.disabledColorWellCount,
+            BatteryStatusColorRole.allCases.count
+        )
+
+        store.monochromeChargingRing = true
+        let sharedOff = renderGroup(
+            context,
+            localization: localization,
+            hasBattery: true
+        )
+        XCTAssertEqual(sharedOff.colorWellCount, BatteryStatusColorRole.allCases.count)
+        XCTAssertEqual(
+            sharedOff.disabledColorWellCount,
+            BatteryStatusColorRole.allCases.count,
+            "the shared card also disables every state colour while the master switch is off"
         )
     }
 
@@ -206,13 +300,15 @@ final class BatterySectionSharedGroupsTests: XCTestCase {
     private func renderColourControls(
         _ context: IconEditorContextBox,
         localization: Localization,
-        monochromeCharging: Bool = false
+        monochromeCharging: Bool = false,
+        showsFooter: Bool = true
     ) -> (height: CGFloat, colorWellCount: Int, disabledColorWellCount: Int) {
         let hosting = NSHostingView(
             rootView: AnyView(
                 BatteryStatusColorsView(
                     context: context,
-                    monochromeCharging: monochromeCharging
+                    monochromeCharging: monochromeCharging,
+                    showsFooter: showsFooter
                 )
                     .environmentObject(localization)
             )

@@ -1,15 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// Per-state choices stay editable when state colouring is off, so switching it
-/// off never discards a saved palette.
+/// Per-state choices are disabled while state colouring is off, with a note that
+/// the saved palette is reused once state colouring is turned back on.
 struct BatteryStatusColorsView: View {
     /// Per-role colours are layered fields; the box resolves the icon being
     /// edited (the main icon, or one instance).
     @ObservedObject var context: IconEditorContextBox
     /// Effective value of the shared "black & white when charging or on power"
-    /// option. While it is on, charging and connected draw the foreground colour,
-    /// so their per-role pickers are disabled and the reason is shown beneath them.
+    /// option. While state colouring is on and this is on, charging and connected
+    /// draw the foreground colour, so those rows are disabled and explained.
     let monochromeCharging: Bool
     /// See `BatteryStatusColorsGroup.showsReferenceDetails`.
     var showsReferenceDetails: Bool = true
@@ -20,8 +20,10 @@ struct BatteryStatusColorsView: View {
     @EnvironmentObject private var localization: Localization
 
     var body: some View {
+        let statusColorsEnabled = context.context.usesBatteryStatusColors
         ForEach(BatteryStatusColorRole.allCases, id: \.self) { role in
-            let isDimmed = monochromeCharging && role.isCoveredByMonochromeCharging
+            let isDimmed = !statusColorsEnabled
+                || (monochromeCharging && role.isCoveredByMonochromeCharging)
             SettingsDivider()
             BatteryStatusColorRow(
                 role: role,
@@ -30,18 +32,17 @@ struct BatteryStatusColorsView: View {
                 isDimmed: isDimmed
             )
             .disabled(isDimmed)
-            if monochromeCharging && role == .connected {
+            if statusColorsEnabled && monochromeCharging && role == .connected {
                 SettingsHintRow(text: localization.string(.settingsBatteryColorsMonochromeOverride))
             }
+        }
+        if !statusColorsEnabled {
+            SettingsHintRow(text: localization.string(.settingsBatteryColorsInactive))
         }
 
         if showsFooter {
         SettingsDivider()
         VStack(alignment: .leading, spacing: 8) {
-            if !context.context.usesBatteryStatusColors {
-                Text(localization.string(.settingsBatteryColorsInactive))
-                    .foregroundStyle(.secondary)
-            }
             Text(localization.string(.settingsBatteryColorsReferenceDescription))
                 .foregroundStyle(.secondary)
             Button(localization.string(.settingsBatteryColorsResetAll)) {

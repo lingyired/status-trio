@@ -513,6 +513,17 @@ extension SettingsViewTests {
             monochrome.colorWells.filter { !$0.isEnabled }.count, 2,
             "only the Charging and Connected colour wells are disabled"
         )
+
+        // The master state-colouring switch dominates the monochrome option:
+        // when it is off every per-state colour well is inactive and disabled.
+        store.usesBatteryStatusColors = false
+        let statusColoursOff = render()
+        XCTAssertEqual(statusColoursOff.colorWellCount, BatteryStatusColorRole.allCases.count)
+        XCTAssertEqual(
+            statusColoursOff.colorWells.filter { !$0.isEnabled }.count,
+            BatteryStatusColorRole.allCases.count,
+            "turning off state colouring disables every colour well, including charging and connected"
+        )
     }
 }
 
