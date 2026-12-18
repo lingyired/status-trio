@@ -116,3 +116,50 @@ menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in:
 测试：`StatusMenuPresentationPolicyTests` 增加居中推导与「取较低值」的用例。
 真实菜单仍需人工在多显示器、菜单栏自动隐藏、全屏与不同桌面下验收；本地单测只覆盖
 几何计算。
+
+## 2026-12-18：主屏在下方、外接屏在上方时主屏菜单仍折叠（macOS 27）
+
+现象（1.13.0，macOS 27.3，1800×1169 内置 Retina 屏在下方并作为主屏，2560×1440
+外接屏在上方）：
+
+- 在内置屏菜单栏右键主图标，菜单顶部出现向上箭头，版本号首行被折叠；鼠标移到
+  箭头上后版本号才出现，同时菜单框向下移动。
+- 在上方外接屏右键正常。
+
+根因不是「当前屏幕上方有另一块屏幕」。实测 macOS 27.3 的 AppKit 会把 Liquid Glass
+菜单窗口画在 `NSMenu.popUp(positioning:at:in:)` 传入点的**上方约 5pt**；旧公式把传入点钳到
+`visibleFrame.maxY`（菜单栏下沿），于是菜单实际顶边落进菜单栏内部：
+
+- 内置主屏：`frame=(0,0,1800,1169)`、`visibleFrame.maxY=1130`（39pt 菜单栏）。
+  旧锚点为 y=1130，菜单实际顶边约在 y=1135，高于 `visibleFrame.maxY`；AppKit
+  把第一行判为被裁切，转成带向上箭头的可滚动菜单。
+- 上方外接屏：`frame=(-760,1169,2560,1440)`，`visibleFrame` 未扣除 30pt 菜单栏
+  （`visibleFrame.maxY=2609`）。旧锚点在 y=2576.5，菜单实际顶边约 2581.5，
+  仍低于 `visibleFrame.maxY=2609`，没有被 AppKit 判为裁切，因此看起来正常。
+
+修复：在 `StatusMenuPresentationPolicy` 中按 macOS 主版本处理 `menuTopPadding`，
+版本默认取 `ProcessInfo.processInfo.operatingSystemVersion.majorVersion`，也可注入
+以便单测覆盖各版本：
+
+- macOS 26 及以后（Liquid Glass 菜单样式）：`menuTopPadding = 5`，表示 AppKit 画出的
+  菜单可见顶边比 popUp 点高 5pt。
+- macOS 13–15（旧菜单样式）：`menuTopPadding = 0`。这些版本把菜单顶边放在 popUp 点；
+  保留此前针对 macOS 15 钳到菜单栏下沿的公式（0 偏移），避免菜单栏与菜单之间多出
+  5pt 空隙。
+
+`anchorPoint` 先算菜单可见顶边 `min(状态项下沿 − gap, 菜单栏下沿)`，再返回
+`menuTop − menuTopPadding` 作为 popUp 点；主图标与实例图标右键菜单共用该路径。
+实际菜单顶边落在菜单栏下沿或更低：
+
+- 内置主屏（macOS 27，39pt 菜单栏）：popUp 点从 1130 下移到 1125，可见顶边为 1130。
+- 上方外接屏（macOS 27）：popUp 点从 2576.5 下移到 2571.5，可见顶边为 2576.5，
+  落在实际 30pt 菜单栏下沿（2579）以下。
+- macOS 13–15 沿用既有公式：同一几何下 popUp 点保持在 1130，不新增 5pt 偏移。
+
+测试：`StatusMenuPresentationPolicyTests` 覆盖版本分档（13/15 → 0pt，26/27 → 5pt）、
+AppKit 5pt 上方偏移后的锚点换算，并加入本次真实布局（内置主屏 + 上方外接屏）以及
+副屏在主屏下方（负坐标）的回归用例。主图标与实例图标右键菜单共用该锚点路径，一并生效。
+真实菜单交互仍需人工在多显示器下验收；本地单测只覆盖几何计算。
+
+macOS 26 目前按 Liquid Glass 菜单样式边界与 27 同档处理，尚未在 26 真机上实测菜单位置；
+macOS 13/14 的运行时矩阵仍为 NOT RUN，13–15 保持既有公式不变。
