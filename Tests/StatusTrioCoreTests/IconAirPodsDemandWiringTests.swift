@@ -140,6 +140,32 @@ final class IconAirPodsDemandWiringTests: XCTestCase {
 
     // MARK: - Independent ring instances
 
+    func testDisablingGroupReleasesAirPodsDemandAndEnablingRestoresIt() async {
+        let (settings, defaults) = makeSettings()
+        defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }
+        settings.outerRingContent = .systemBattery
+        let ring = airPodsRingInstance()
+        settings.updateMenuBarInstance(ring)
+        var group = MenuBarGroup(name: "Audio", members: [.instance(ring.id)])
+        settings.updateMenuBarGroup(group)
+        let bluetooth = SpyBluetoothDemandSource()
+        bluetooth.setDevices([connectedAirPods])
+        let wiring = IconAirPodsDemandWiring(settings: settings, bluetooth: bluetooth)
+        wiring.start()
+        defer { wiring.stop() }
+        await settle()
+        XCTAssertEqual(bluetooth.batteryRequests.count, 1)
+        group.isEnabled = false
+        settings.updateMenuBarGroup(group)
+        await settle()
+        XCTAssertEqual(bluetooth.batteryReleases.count, 1)
+        XCTAssertEqual(bluetooth.activationReleases.count, 1)
+        group.isEnabled = true
+        settings.updateMenuBarGroup(group)
+        await settle()
+        XCTAssertEqual(bluetooth.batteryRequests.count, 2)
+    }
+
     func testIndependentAirPodsRingRequestsActivationAndBatteryReadOnce() async {
         let (settings, defaults) = makeSettings()
         defer { defaults.removePersistentDomain(forName: defaultsSuiteName) }

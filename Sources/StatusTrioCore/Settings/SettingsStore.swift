@@ -63,6 +63,7 @@ final class SettingsStore: ObservableObject {
     @Published var menuBarInstances: MenuBarInstancesConfiguration = .empty {
         didSet {
             MenuBarInstancesPersistence.save(menuBarInstances, to: defaults)
+            pruneMenuBarGroups(against: menuBarInstances.instances)
         }
     }
 
@@ -94,6 +95,135 @@ final class SettingsStore: ObservableObject {
         let index = min(max(0, destination), config.instances.count)
         config.instances.insert(item, at: index)
         menuBarInstances = config.validated().config
+    }
+
+    /// Merged menu-bar items (issue #454). Groups reference instances by id and
+    /// never own their configuration. Store mutations and imports normalize
+    /// against the live instance list so stale members cannot survive an
+    /// import or a replaced instance configuration.
+    @Published var menuBarGroups: MenuBarGroupsConfiguration = .empty {
+        didSet {
+            MenuBarGroupsPersistence.save(menuBarGroups, to: defaults)
+        }
+    }
+
+    private var liveMenuBarInstanceIDs: Set<UUID> {
+        Set(menuBarInstances.instances.map(\.id))
+    }
+
+    private func normalizedMenuBarGroups(
+        _ config: MenuBarGroupsConfiguration
+    ) -> MenuBarGroupsConfiguration {
+        config.validated(liveInstanceIDs: liveMenuBarInstanceIDs).config
+    }
+
+    /// Appends an empty group and returns it. An empty group claims no status
+    /// item, so this never puts an invisible slot in the menu bar.
+    @discardableResult
+    func addMenuBarGroup(name: String? = nil) -> MenuBarGroup? {
+        var config = normalizedMenuBarGroups(menuBarGroups)
+        guard config.groups.count < MenuBarGroupsConfiguration.maximumGroups else { return nil }
+        let group = MenuBarGroup(name: name ?? "", members: [])
+        config.groups.append(group)
+        menuBarGroups = normalizedMenuBarGroups(config)
+        return menuBarGroups.group(id: group.id)
+    }
+
+    func updateMenuBarGroup(_ group: MenuBarGroup) {
+        var config = menuBarGroups
+        if let index = config.groups.firstIndex(where: { $0.id == group.id }) {
+            config.groups[index] = group
+        } else {
+            config.groups.append(group)
+        }
+        let next = normalizedMenuBarGroups(config)
+        guard next != menuBarGroups else { return }
+        menuBarGroups = next
+    }
+
+    /// Dissolving a group never touches its members: they simply become their
+    /// own status items again.
+    func deleteMenuBarGroup(id: UUID) {
+        var config = menuBarGroups
+        config.groups.removeAll { $0.id == id }
+        menuBarGroups = normalizedMenuBarGroups(config)
+    }
+
+    /// Moves a member into `groupID` (at the end), taking it out of whatever
+    /// group it belonged to. A member can only ever be in one group. A full
+    /// target rejects the move without removing the member from its old group.
+    @discardableResult
+    func addMenuBarGroupMember(_ member: MenuBarGroupMember, to groupID: UUID) -> Bool {
+        if let id = member.instanceID, !liveMenuBarInstanceIDs.contains(id) {
+            return false
+        }
+        var config = normalizedMenuBarGroups(menuBarGroups)
+        guard let targetIndex = config.groups.firstIndex(where: { $0.id == groupID }) else { return false }
+        guard !config.groups[targetIndex].members.contains(member),
+              config.groups[targetIndex].members.count < MenuBarGroupsConfiguration.maximumMembersPerGroup else {
+            return false
+        }
+        for index in config.groups.indices {
+            config.groups[index].members.removeAll { $0 == member }
+        }
+        config.groups[targetIndex].members.append(member)
+        let next = normalizedMenuBarGroups(config)
+        guard next != menuBarGroups else { return false }
+        menuBarGroups = next
+        return true
+    }
+
+    /// Pulls a member out of its group; the instance keeps its own status item.
+    func removeMenuBarGroupMember(_ member: MenuBarGroupMember) {
+        var config = menuBarGroups
+        for index in config.groups.indices {
+            config.groups[index].members.removeAll { $0 == member }
+        }
+        let next = normalizedMenuBarGroups(config)
+        guard next != menuBarGroups else { return }
+        menuBarGroups = next
+    }
+
+    /// Drag-and-drop ordering: move `member` to `position` inside its group.
+    ///
+    /// `position` is the index of the row it was dropped on, counted before the
+    /// move; removing the source first shifts every later index down by one, so
+    /// a forward move subtracts one to land where the user dropped it.
+    func moveMenuBarGroupMember(
+        _ member: MenuBarGroupMember,
+        toPosition position: Int,
+        in groupID: UUID
+    ) {
+        var config = menuBarGroups
+        guard let index = config.groups.firstIndex(where: { $0.id == groupID }) else { return }
+        var members = config.groups[index].members
+        guard let source = members.firstIndex(of: member) else { return }
+        members.remove(at: source)
+        let target = source < position ? position - 1 : position
+        members.insert(member, at: min(max(0, target), members.count))
+        config.groups[index].members = members
+        let next = normalizedMenuBarGroups(config)
+        guard next != menuBarGroups else { return }
+        menuBarGroups = next
+    }
+
+    func moveMenuBarGroupMember(in groupID: UUID, from source: Int, to destination: Int) {
+        var config = menuBarGroups
+        guard let index = config.groups.firstIndex(where: { $0.id == groupID }),
+              config.groups[index].members.indices.contains(source) else { return }
+        let member = config.groups[index].members.remove(at: source)
+        let target = min(max(0, destination), config.groups[index].members.count)
+        config.groups[index].members.insert(member, at: target)
+        menuBarGroups = normalizedMenuBarGroups(config)
+    }
+
+    /// Removes members whose instance no longer exists. Called after an
+    /// instance is deleted or replaced so a group never holds a dangling id.
+    func pruneMenuBarGroups(against instances: [MenuBarInstance]) {
+        let liveIDs = Set(instances.map(\.id))
+        let next = menuBarGroups.validated(liveInstanceIDs: liveIDs).config
+        guard next != menuBarGroups else { return }
+        menuBarGroups = next
     }
 
     static let hasCompletedIconGuideOnboardingDefaultsKey = "hasCompletedIconGuideOnboarding.v1"
@@ -4430,7 +4560,16 @@ final class SettingsStore: ObservableObject {
             // both resolve to the battery fallback now that "no fallback" is gone.
             self.airPodsRingFallback = .battery
         }
-        self.menuBarInstances = MenuBarInstancesPersistence.load(from: defaults)
+        let loadedMenuBarInstances = MenuBarInstancesPersistence.load(from: defaults)
+        self.menuBarInstances = loadedMenuBarInstances
+        let storedMenuBarGroups = MenuBarGroupsPersistence.load(from: defaults)
+        let loadedMenuBarGroups = storedMenuBarGroups.validated(
+            liveInstanceIDs: Set(loadedMenuBarInstances.instances.map(\.id))
+        ).config
+        self.menuBarGroups = loadedMenuBarGroups
+        if loadedMenuBarGroups != storedMenuBarGroups {
+            MenuBarGroupsPersistence.save(loadedMenuBarGroups, to: defaults)
+        }
         if let data = defaults.data(forKey: Self.hardwareRingConfigurationDefaultsKey),
            let decoded = try? JSONDecoder().decode(HardwareRingConfiguration.self, from: data) {
             self.hardwareRingConfiguration = decoded.normalized().migratingLegacyTopIcon()

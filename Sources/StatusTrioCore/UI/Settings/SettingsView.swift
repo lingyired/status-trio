@@ -97,6 +97,7 @@ struct SettingsView: View {
         case popover
         case general
         case menuBarInstances
+        case menuBarGroups
         case about
 
         var id: String { rawValue }
@@ -122,6 +123,7 @@ struct SettingsView: View {
             case .popover: return .symbol("list.bullet.rectangle")
             case .general: return .symbol("gearshape.fill")
             case .menuBarInstances: return .symbol("menubar.rectangle")
+            case .menuBarGroups: return .symbol("rectangle.3.group")
             case .about:   return .symbol("info.circle.fill")
             }
         }
@@ -144,6 +146,7 @@ struct SettingsView: View {
             case .popover: return .purple
             case .general: return .gray
             case .menuBarInstances: return .teal
+            case .menuBarGroups: return .teal
             case .about:   return .orange
             }
         }
@@ -165,6 +168,7 @@ struct SettingsView: View {
             case .popover: return localization.string(.settingsTabPanel)
             case .general: return localization.string(.settingsPageGeneral)
             case .menuBarInstances: return localization.string(.settingsTabMenuBarInstances)
+            case .menuBarGroups: return localization.string(.settingsTabMenuBarGroups)
             case .about:   return localization.string(.settingsTabAbout)
             }
         }
@@ -793,6 +797,12 @@ struct SettingsView: View {
                 previewIsDark: previewIsDarkBinding,
                 peekPendingMenuBarInstanceID: peekPendingMenuBarInstanceID,
                 consumePendingMenuBarInstance: consumePendingMenuBarInstance
+            )
+        case .menuBarGroups:
+            MenuBarGroupsSectionView(
+                store: store,
+                statusStore: statusStore,
+                localization: localization
             )
         case .about:
             AboutSectionView()

@@ -37,7 +37,7 @@ final class SettingsNavigationModelTests: XCTestCase {
         }
         XCTAssertEqual(
             SettingsSidebarGroup.iconAndMenuBar.items.map(\.section),
-            [.appIcon, .dock, .menuBarInstances, .colors]
+            [.appIcon, .dock, .menuBarInstances, .menuBarGroups, .colors]
         )
     }
 
@@ -48,7 +48,7 @@ final class SettingsNavigationModelTests: XCTestCase {
         )
         XCTAssertEqual(
             SettingsSidebarGroup.iconAndMenuBar.items.map(\.id),
-            ["page.appIcon", "page.dock", "page.menuBarInstances", "page.colors"]
+            ["page.appIcon", "page.dock", "page.menuBarInstances", "page.menuBarGroups", "page.colors"]
         )
         XCTAssertEqual(
             SettingsSidebarGroup.systemAndDevices.items.map(\.section),

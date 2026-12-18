@@ -13,6 +13,7 @@ struct IconInstanceListRow<Actions: View>: View {
     let localization: Localization
     /// `nil` on the main row, which has no persisted enable state of its own.
     var isEnabled: Binding<Bool>? = nil
+    var nameLineLimit: Int? = 1
     @ViewBuilder var actions: () -> Actions
 
     private func L(_ key: LocalizationKey) -> String {
@@ -38,8 +39,9 @@ struct IconInstanceListRow<Actions: View>: View {
                 HStack(spacing: 5) {
                     Text(name)
                         .font(.system(size: 12.5, weight: .medium))
-                        .lineLimit(1)
+                        .lineLimit(nameLineLimit)
                         .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: nameLineLimit == nil)
                         .help(name)
 
                     if row.isMain {

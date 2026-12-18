@@ -89,6 +89,7 @@ final class IconAirPodsDemandWiring {
             settings.$_refreshesAirPodsBatteryForIcon.map { _ in () }.eraseToAnyPublisher(),
             settings.$_airPodsIconDeviceAddress.map { _ in () }.eraseToAnyPublisher(),
             settings.$showsBluetoothBatteryLevels.map { _ in () }.eraseToAnyPublisher(),
+            settings.$menuBarGroups.map { _ in () }.eraseToAnyPublisher(),
             settings.$menuBarInstances.map { _ in () }.eraseToAnyPublisher(),
             settings.$appIconPlacement.map { _ in () }.eraseToAnyPublisher(),
             bluetooth.devicesPublisher.map { _ in () }.eraseToAnyPublisher(),
@@ -142,7 +143,9 @@ final class IconAirPodsDemandWiring {
         var merged = IconContentDependencies()
         guard settings.appIconPlacement.showsMenuBarInstances else { return merged }
         for instance in settings.menuBarInstances.instances {
-            guard instance.isEnabled, let fields = instance.content.ring else { continue }
+            guard instance.isEnabled, let fields = instance.content.ring,
+                  settings.menuBarGroups.group(containingInstance: instance.id)?.isEnabled != false
+            else { continue }
             let appearance = IconInstanceSceneBuilder.appearance(fields: fields, store: settings)
             let configuration = SettingsStore.iconConfiguration(
                 from: appearance,

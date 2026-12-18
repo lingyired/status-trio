@@ -1080,6 +1080,34 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(layerUpdates(handle), 2, "the first phase frame follows the re-claim")
     }
 
+    func testGroupedChargingRingRepaintsAndDisablingGroupReleasesClock() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+        let ring = ringInstance()
+        var group = MenuBarGroup(name: "Power", members: [.instance(ring.id)])
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
+        startRuntime(instances: [ring], chargingClock: clock)
+        await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertEqual(bar.made.count, 1)
+        XCTAssertEqual(bar.made.first?.autosaveName, "statusTrio.menuBarGroup.\(group.id.uuidString)")
+        let updates = runtime.groupLayerContentsUpdateCount(for: group.id)
+        let image = try XCTUnwrap(runtime.groupLayerImageForDiagnostics(for: group.id))
+        clockDate.value = now.addingTimeInterval(0.1)
+        ticker.releaseNextTick()
+        await settleClockTask { ticker.sleepCallCount >= 2 }
+        XCTAssertGreaterThan(runtime.groupLayerContentsUpdateCount(for: group.id), updates)
+        let next = try XCTUnwrap(runtime.groupLayerImageForDiagnostics(for: group.id))
+        XCTAssertNotEqual(try pixels(of: image).bytes, try pixels(of: next).bytes)
+        group.isEnabled = false
+        settings.updateMenuBarGroup(group)
+        XCTAssertFalse(clock.hasAnimationSurface)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(bar.made.first?.isVisible, false)
+    }
+
     /// A phase frame only re-resolves the instance that can draw it. The
     /// hardware-ring sibling keeps its raster untouched.
     func testNonChargingInstanceDoesNotRepaintOnPhaseFrames() async throws {

@@ -38,7 +38,7 @@ final class SettingsViewTests: XCTestCase {
     }
 
     func testSettingsViewDimensionsAndSections() {
-        XCTAssertEqual(SettingsView.Section.allCases.count, 15)
+        XCTAssertEqual(SettingsView.Section.allCases.count, 16)
         XCTAssertEqual(SettingsView.sidebarWidth, 196)
         XCTAssertEqual(SettingsView.width, 1000)
         XCTAssertEqual(SettingsView.height, 650)
@@ -505,7 +505,7 @@ final class SettingsViewTests: XCTestCase {
     func testAppIconIsASinglePageLikeEveryOtherSection() {
         XCTAssertEqual(
             SettingsSidebarGroup.iconAndMenuBar.items.map(\.section),
-            [.appIcon, .dock, .menuBarInstances, .colors]
+            [.appIcon, .dock, .menuBarInstances, .menuBarGroups, .colors]
         )
         for section in SettingsView.Section.allCases {
             let rows = SettingsSidebarGroup.allCases

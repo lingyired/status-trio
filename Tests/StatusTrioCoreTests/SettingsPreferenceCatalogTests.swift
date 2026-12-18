@@ -129,6 +129,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "enabledPopupSections", "useBetterDisplayCombinedBrightness",
                 "popupPanelScrollAdjustsVolume", "returnsToSummaryOnOpen",
                 "popupVolumeNaturalScrolling", "popupVolumeScrollFeedbackOverride", "popupScrollWheelStepPercent", "menuBarInstances",
+                "menuBarGroups",
                 "showsLegacyChargeToFullButton", "legacySleepPolicy"
             ]
             XCTAssertEqual(Set(snapshot.keys), expected)

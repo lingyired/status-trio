@@ -11,6 +11,7 @@ struct MenuBarInstanceRowContent<Actions: View>: View {
     @ObservedObject var store: SettingsStore
     let localization: Localization
     @Binding var isEnabled: Bool
+    var nameLineLimit: Int? = 2
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
@@ -27,7 +28,7 @@ struct MenuBarInstanceRowContent<Actions: View>: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(displayName)
                     .font(.system(size: 12.5, weight: .medium))
-                    .lineLimit(2)
+                    .lineLimit(nameLineLimit)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .help(displayName)

@@ -104,6 +104,7 @@ enum SettingsSearchIndex {
         .appIcon: ["icon", "ring", "外观", "圆环"],
         .dock: ["dock", "图标"],
         .menuBarInstances: ["instance", "instances", "menubar", "菜单栏", "布局"],
+        .menuBarGroups: ["group", "groups", "merge", "merged", "gap", "spacing", "分组", "合并", "间隙"],
         .battery: ["battery", "charge", "power", "电池", "充电"],
         .network: ["network", "wifi", "ethernet", "vpn", "ssid", "ip"],
         .bluetooth: ["bluetooth", "airpods", "耳机", "设备"],
