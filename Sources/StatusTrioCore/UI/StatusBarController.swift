@@ -3252,14 +3252,16 @@ final class StatusBarController: NSObject {
             updateAction: #selector(handleCheckForUpdates)
         )
         guard let anchor else { return }
-        // Anchor the menu's top-left just below the status item in screen
-        // coordinates, clamped to the menu bar's lower edge. The previous
+        // Anchor the menu just below the status item in screen coordinates,
+        // clamped to the menu bar's lower edge. The previous
         // `button.bounds.maxY + 4` in the button's own coordinates did not
         // account for the status item being centred inside the menu bar: on
         // macOS 15 the menu's top edge started inside the 38pt (notched) bar,
         // so its first row (the version line) was clipped and AppKit turned the
         // menu into a scrollable one with a chevron. Screen coordinates plus the
-        // clamp are independent of the button's orientation and bar height.
+        // clamp are independent of the button's orientation and bar height; the
+        // policy also compensates for AppKit drawing the macOS 26+ menu above
+        // the popUp point.
         guard let point = StatusMenuPresentationPolicy.anchorPoint(
             for: anchor.screenRect,
             screens: screens
