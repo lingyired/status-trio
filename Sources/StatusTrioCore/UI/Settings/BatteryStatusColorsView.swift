@@ -21,13 +21,15 @@ struct BatteryStatusColorsView: View {
 
     var body: some View {
         ForEach(BatteryStatusColorRole.allCases, id: \.self) { role in
+            let isDimmed = monochromeCharging && role.isCoveredByMonochromeCharging
             SettingsDivider()
             BatteryStatusColorRow(
                 role: role,
                 selection: selectionBinding(for: role),
-                showsReferenceDetails: showsReferenceDetails
+                showsReferenceDetails: showsReferenceDetails,
+                isDimmed: isDimmed
             )
-            .disabled(monochromeCharging && role.isCoveredByMonochromeCharging)
+            .disabled(isDimmed)
             if monochromeCharging && role == .connected {
                 SettingsHintRow(text: localization.string(.settingsBatteryColorsMonochromeOverride))
             }
@@ -79,6 +81,9 @@ private struct BatteryStatusColorRow: View {
     let role: BatteryStatusColorRole
     @Binding var selection: BatteryStatusColorSelection
     let showsReferenceDetails: Bool
+    /// `.disabled` dims the controls an AppKit bridge draws, but not this
+    /// row's leading glyph tile or title; callers dim those here too.
+    let isDimmed: Bool
     @EnvironmentObject private var localization: Localization
     @Environment(\.colorScheme) private var colorScheme
 
@@ -91,7 +96,9 @@ private struct BatteryStatusColorRow: View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsRow(
                 symbol,
-                tint: Color(cgColor: (colorScheme == .dark ? dark : light).color),
+                tint: isDimmed
+                    ? .secondary
+                    : Color(cgColor: (colorScheme == .dark ? dark : light).color),
                 title: title
             ) {
                 HStack(spacing: 6) {
@@ -128,6 +135,7 @@ private struct BatteryStatusColorRow: View {
                     .accessibilityLabel("\(title), \(localization.string(.settingsBatteryColorsReset))")
                 }
             }
+            .foregroundStyle(isDimmed ? Color.secondary : Color.primary)
 
             if showsReferenceDetails {
             HStack(spacing: 14) {
