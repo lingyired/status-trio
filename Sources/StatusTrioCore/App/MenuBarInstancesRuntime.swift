@@ -1510,31 +1510,17 @@ final class MenuBarInstancesRuntime: NSObject {
             // button's own centre, so the event cannot say which member was
             // hit. The pointer's real position can.
             let point = groupClickPoint(sender: sender, event: event)
-            if let member = groupCompositions[id]?.member(at: point.x) {
-                switch member {
-                case .mainIcon:
-                    // Inside a group the main icon keeps its own click, but the
-                    // panel must open under the group's button: the main item
-                    // itself is hidden and has no window to anchor to.
-                    statusBarController.togglePopover(anchoredTo: sender)
-                    return
-                case .instance(let instanceID):
-                    if let instance = configuration.instances.first(where: { $0.id == instanceID }) {
-                        performClick(instance: instance, button: sender)
-                        return
-                    }
-                }
-            }
-            // The gap between members belongs to whichever member is nearest,
-            // so a click never lands on a dead strip.
-            if let nearest = nearestMember(of: group, at: point.x) {
-                switch nearest {
-                case .mainIcon:
-                    statusBarController.togglePopover(anchoredTo: sender)
-                case .instance(let instanceID):
-                    if let instance = configuration.instances.first(where: { $0.id == instanceID }) {
-                        performClick(instance: instance, button: sender)
-                    }
+            let frame = overlayPresenters[id]?.currentContentFrame
+                ?? systemLayerPresenters[id]?.currentContentFrame
+            guard let member = groupCompositions[id]?.clickTarget(
+                buttonX: point.x, bounds: sender.bounds, layerFrame: frame
+            ) else { return }
+            switch member {
+            case .mainIcon:
+                statusBarController.togglePopover(anchoredTo: sender, groupedMainIcon: true)
+            case .instance(let instanceID):
+                if let instance = configuration.instances.first(where: { $0.id == instanceID }) {
+                    performClick(instance: instance, button: sender)
                 }
             }
             return
@@ -1614,22 +1600,6 @@ final class MenuBarInstancesRuntime: NSObject {
             return sender.convert(pointer, from: nil)
         }
         return sender.convert(event?.locationInWindow ?? .zero, from: nil)
-    }
-
-    /// The member whose horizontal range is closest to `x`.
-    ///
-    /// Used for a click on the space between two members: the group has no
-    /// action of its own any more, and a gap is only ever a few points wide, so
-    /// the member the pointer is nearest to is the one the user meant.
-    private func nearestMember(of group: MenuBarGroup, at x: CGFloat) -> MenuBarGroupMember? {
-        guard let ranges = groupCompositions[group.id]?.memberRanges, !ranges.isEmpty else {
-            return nil
-        }
-        func distance(to range: Range<CGFloat>) -> CGFloat {
-            if range.contains(x) { return 0 }
-            return min(abs(x - range.lowerBound), abs(x - range.upperBound))
-        }
-        return ranges.min { distance(to: $0.range) < distance(to: $1.range) }?.member
     }
 
     private func showRightClickMenu(instance: MenuBarInstance, button: NSStatusBarButton) {

@@ -1602,7 +1602,7 @@
 "menubar.instance.editStyle" = "修改样式…";
 "settings.tab.menuBarInstances" = "菜单栏布局";
 "settings.tab.menuBarGroups" = "菜单栏分组";
-"menubar.groups.instances" = "实例";
+"menubar.groups.instances" = "共 %d 个实例";
 "menubar.groups.rename" = "重命名分组";
 "menubar.groups.dragHint" = "拖动实例到右侧分组即可合并";
 "menubar.groups.dragIntoGroup" = "把左侧实例拖到这里，它会合并进本组";

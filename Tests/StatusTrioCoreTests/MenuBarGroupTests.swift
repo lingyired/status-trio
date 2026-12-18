@@ -119,7 +119,30 @@ final class MenuBarGroupTests: XCTestCase {
         XCTAssertEqual(composition?.size.height, 12)
     }
 
-    func testClickInsideGapResolvesToTheGroupItself() {
+    func testGroupedMainClickUsesActualInkFrameAndNearestGap() throws {
+        let cpu = MenuBarGroupMember.instance(UUID())
+        let battery = MenuBarGroupMember.instance(UUID())
+        let inks = [cpu, battery, .mainIcon].map {
+            MenuBarGroupMemberInk(member: $0, system: image(width: 20, height: 20),
+                                  custom: nil, size: NSSize(width: 20, height: 20))
+        }
+        let composition = try XCTUnwrap(MenuBarGroupRenderer.compose(inks, gap: 7))
+        let bounds = CGRect(x: 0, y: 0, width: 58, height: 24)
+        func hit(_ x: CGFloat, frame: CGRect? = nil) -> MenuBarGroupMember? {
+            composition.clickTarget(buttonX: x, bounds: bounds, layerFrame: frame)
+        }
+        // Centering a 74 pt strip in 58 pt shifts its first pixel to -8.
+        XCTAssertEqual(hit(46), .mainIcon)
+        XCTAssertEqual(hit(42), battery)
+        XCTAssertEqual(hit(43), .mainIcon)
+        XCTAssertEqual(hit(19), battery)
+        XCTAssertEqual(hit(0), cpu)
+        let resized = CGRect(x: 6, y: 2, width: 74, height: 20)
+        XCTAssertEqual(hit(56, frame: resized), battery)
+        XCTAssertEqual(hit(60, frame: resized), .mainIcon)
+    }
+
+    func testRawMemberLookupExcludesGaps() {
         let first = MenuBarGroupMember.instance(UUID())
         let second = MenuBarGroupMember.instance(UUID())
         let inks = [

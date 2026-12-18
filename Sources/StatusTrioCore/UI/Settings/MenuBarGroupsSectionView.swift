@@ -46,10 +46,6 @@ struct MenuBarGroupsSectionView: View {
         ungroupedInstances.count + (mainIconGroup == nil ? 1 : 0)
     }
 
-    private var groupedCount: Int {
-        allInstances.count + 1 - ungroupedCount
-    }
-
     var body: some View {
         GeometryReader { geometry in
             HStack(spacing: 0) {
@@ -85,23 +81,27 @@ struct MenuBarGroupsSectionView: View {
 
     private var instanceColumn: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 7) {
-                Text(L(.menuBarGroupsInstances))
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(L(.menuBarGroupsUngrouped))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
-                Text("\(allInstances.count)")
-                    .font(.system(size: 10.5))
+                Text("\(ungroupedCount)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Text(localization.format(.menuBarGroupsInstances, allInstances.count))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
-                Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .font(.system(size: 10.5))
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .padding(.vertical, SettingsMetrics.rowPaddingV)
 
             Divider()
 
             List {
-                Section {
+                Section(footer: instanceFooter) {
                     if mainIconGroup == nil {
                         MenuBarGroupInstanceRow(instance: nil, store: store, localization: localization) {
                             mainIconMenu
@@ -119,14 +119,6 @@ struct MenuBarGroupsSectionView: View {
                         }
                         .draggable(MenuBarGroupMemberDragPayload.instance(instance.id))
                     }
-                } header: {
-                    columnHeader(L(.menuBarGroupsUngrouped), ungroupedCount)
-                } footer: {
-                    if ungroupedCount > 0 {
-                        Text(L(.menuBarGroupsDragHint))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.tertiary)
-                    }
                 }
             }
             .listStyle(.inset)
@@ -142,13 +134,11 @@ struct MenuBarGroupsSectionView: View {
         }
     }
 
-    private func columnHeader(_ title: String, _ count: Int) -> some View {
-        HStack(spacing: 6) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-            Text("\(count)")
-                .font(.system(size: 10))
-                .monospacedDigit()
+    @ViewBuilder
+    private var instanceFooter: some View {
+        if ungroupedCount > 0 {
+            Text(L(.menuBarGroupsDragHint))
+                .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
         }
     }
@@ -515,7 +505,7 @@ struct MenuBarGroupsSectionView: View {
                 gapRow(group)
                 rightClickRow(group)
             }
-            VStack(spacing: 12) {
+            VStack(alignment: .trailing, spacing: 12) {
                 gapRow(group)
                 rightClickRow(group)
             }
@@ -553,7 +543,6 @@ struct MenuBarGroupsSectionView: View {
     private func rightClickRow(_ group: MenuBarGroup) -> some View {
         HStack(spacing: 8) {
             Text(L(.menuBarGroupsRightClick))
-            Spacer(minLength: 0)
             Picker(L(.menuBarGroupsRightClick), selection: rightClickBinding(for: group)) {
                 Text(L(.menuBarGroupsFollowMainIcon)).tag(MenuBarGroupRightClickChoice.followMainIcon)
                 ForEach(MenuBarRightClickAction.allCases.filter { $0 != .contextMenu }) { action in
@@ -563,7 +552,8 @@ struct MenuBarGroupsSectionView: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
-            .frame(minWidth: 112, idealWidth: 132, maxWidth: 190)
+            .frame(maxWidth: 190, alignment: .trailing)
+            .fixedSize(horizontal: true, vertical: false)
         }
         .help(L(.menuBarGroupsRightClickHint))
     }

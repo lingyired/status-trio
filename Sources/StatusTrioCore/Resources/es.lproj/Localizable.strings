@@ -1602,7 +1602,7 @@
 "menubar.instance.editStyle" = "Editar estilo…";
 "settings.tab.menuBarInstances" = "Distribución de la barra de menús";
 "settings.tab.menuBarGroups" = "Grupos de la barra de menús";
-"menubar.groups.instances" = "Elementos";
+"menubar.groups.instances" = "Total: %d";
 "menubar.groups.rename" = "Cambiar nombre del grupo";
 "menubar.groups.dragHint" = "Arrastra un elemento a un grupo para unirlo";
 "menubar.groups.dragIntoGroup" = "Arrastra un elemento aquí para unirlo a este grupo";

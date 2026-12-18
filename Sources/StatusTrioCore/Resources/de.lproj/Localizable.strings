@@ -1602,7 +1602,7 @@
 "menubar.instance.editStyle" = "Stil bearbeiten…";
 "settings.tab.menuBarInstances" = "Menüleisten-Layout";
 "settings.tab.menuBarGroups" = "Menüleisten-Gruppen";
-"menubar.groups.instances" = "Elemente";
+"menubar.groups.instances" = "Gesamt: %d";
 "menubar.groups.rename" = "Gruppe umbenennen";
 "menubar.groups.dragHint" = "Element auf eine Gruppe ziehen, um es mit ihr zusammenzuführen";
 "menubar.groups.dragIntoGroup" = "Element hierher ziehen, um es in diese Gruppe aufzunehmen";

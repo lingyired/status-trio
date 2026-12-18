@@ -1601,7 +1601,7 @@
 "menubar.instance.editStyle" = "Edit Style…";
 "settings.tab.menuBarInstances" = "Menu Bar Layout";
 "settings.tab.menuBarGroups" = "Menu Bar Groups";
-"menubar.groups.instances" = "Items";
+"menubar.groups.instances" = "Total: %d";
 "menubar.groups.rename" = "Rename Group";
 "menubar.groups.dragHint" = "Drag an item onto a group to merge it";
 "menubar.groups.dragIntoGroup" = "Drag an item here to merge it into this group";

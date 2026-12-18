@@ -1602,7 +1602,7 @@
 "menubar.instance.editStyle" = "스타일 편집…";
 "settings.tab.menuBarInstances" = "메뉴 막대 레이아웃";
 "settings.tab.menuBarGroups" = "메뉴 막대 그룹";
-"menubar.groups.instances" = "항목";
+"menubar.groups.instances" = "총 %d개";
 "menubar.groups.rename" = "그룹 이름 변경";
 "menubar.groups.dragHint" = "항목을 그룹으로 끌어서 병합하세요";
 "menubar.groups.dragIntoGroup" = "항목을 여기로 끌어서 이 그룹에 병합하세요";

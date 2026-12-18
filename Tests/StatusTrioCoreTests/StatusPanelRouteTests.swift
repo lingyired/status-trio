@@ -66,6 +66,33 @@ final class StatusPanelRouteTests: XCTestCase {
         XCTAssertEqual(wiredCloses, 1)
     }
 
+    func testGroupedMainIconDoesNotRestoreAdjacentBatteryInstance() {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel(actions: StatusPanelActions(store: fixture.store, settings: fixture.settings))
+        fixture.settings.returnsToSummaryOnOpen = false
+        fixture.store.start()
+        fixture.store.setPopoverVisible(true)
+        panel.start()
+        defer {
+            panel.showSummaryPage()
+            panel.stop()
+            fixture.store.setPopoverVisible(false)
+            fixture.store.stop()
+        }
+        for mode in [InstancePanelMode.detailOnly, .withSummary] {
+            panel.setInstancePanelMode(mode)
+            panel.showBatteryPage(fromMenuBarInstance: true)
+            XCTAssertEqual(panel.route, .battery)
+            panel.prepareForGroupedMainIcon()
+            panel.prepareForPresentation()
+            XCTAssertEqual(panel.route, .summary)
+            XCTAssertNil(panel.instancePanelMode)
+        }
+        panel.showBatteryPage()
+        panel.prepareForGroupedMainIcon()
+        XCTAssertEqual(panel.route, .battery)
+    }
+
     func testBatteryRouteSurvivesReleasedContentWithoutKeepingCollectionActive() {
         let fixture = PanelStoreFixture()
         let actions = StatusPanelActions(store: fixture.store, settings: fixture.settings)

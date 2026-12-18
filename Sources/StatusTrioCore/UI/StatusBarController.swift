@@ -1680,13 +1680,14 @@ final class StatusBarController: NSObject {
     ///
     /// A main icon merged into a menu-bar group has no visible item of its own,
     /// so its own button cannot anchor the panel; the group's button can.
-    func togglePopover(anchoredTo button: NSStatusBarButton) {
-        if !popover.isShown, reopenSuppression.shouldSuppressReopen(at: Date()) {
+    func togglePopover(anchoredTo button: NSStatusBarButton, groupedMainIcon: Bool = false) {
+        let switchingFromInstance = groupedMainIcon && panelViewModel.instancePanelMode != nil
+        if !switchingFromInstance, !popover.isShown, reopenSuppression.shouldSuppressReopen(at: Date()) {
             return
         }
         guard popoverToggleGate.shouldAccept(at: Date()) else { return }
         switch Self.statusItemClickAction(
-            isShown: popover.isShown,
+            isShown: popover.isShown && !switchingFromInstance,
             presentedByHover: popoverPresentedByHover
         ) {
         case .close:
@@ -1694,6 +1695,11 @@ final class StatusBarController: NSObject {
         case .pin:
             pinHoverPresentedPopover()
         case .present:
+            if groupedMainIcon {
+                presentedInstanceID = nil
+                lastPresentedInstanceID = nil
+                panelViewModel.prepareForGroupedMainIcon()
+            }
             presentPopover(
                 relativeTo: button.bounds,
                 of: button,

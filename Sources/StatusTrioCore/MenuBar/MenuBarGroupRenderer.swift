@@ -23,13 +23,26 @@ struct MenuBarGroupComposition {
     var layers: MenuBarRenderedLayers
     /// Start-inclusive, end-exclusive x ranges in points, measured from the
     /// left edge of the composed image. The gap between two members belongs to
-    /// neither, so it resolves to the group's own click action.
+    /// neither; clicks in a gap go to the nearest visible member.
     var memberRanges: [(member: MenuBarGroupMember, range: Range<CGFloat>)]
     var size: NSSize
 
     /// The member under `x`, or nil when the point lands on a gap or an edge.
     func member(at x: CGFloat) -> MenuBarGroupMember? {
         memberRanges.first { $0.range.contains(x) }?.member
+    }
+
+    /// Member ranges start at the image edge, not the status button edge.
+    /// Use the layer's live frame after AppKit resizes the button.
+    func clickTarget(buttonX: CGFloat, bounds: CGRect, layerFrame: CGRect?) -> MenuBarGroupMember? {
+        let frame = layerFrame ?? StatusIconGeometry.contentFrame(in: bounds, contentSize: size)
+        guard buttonX.isFinite, frame.width > 0 else { return nil }
+        let x = (buttonX - frame.minX) * (size.width / frame.width)
+        if let hit = member(at: x) { return hit }
+        func distance(_ range: Range<CGFloat>) -> CGFloat {
+            min(abs(x - range.lowerBound), abs(x - range.upperBound))
+        }
+        return memberRanges.min { distance($0.range) < distance($1.range) }?.member
     }
 }
 

@@ -1602,7 +1602,7 @@
 "menubar.instance.editStyle" = "修改樣式…";
 "settings.tab.menuBarInstances" = "選單列版面";
 "settings.tab.menuBarGroups" = "選單列分組";
-"menubar.groups.instances" = "項目";
+"menubar.groups.instances" = "共 %d 個項目";
 "menubar.groups.rename" = "重新命名分組";
 "menubar.groups.dragHint" = "將項目拖曳到分組即可合併";
 "menubar.groups.dragIntoGroup" = "將項目拖曳到這裡，合併進本分組";

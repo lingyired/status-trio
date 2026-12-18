@@ -1602,7 +1602,7 @@
 "menubar.instance.editStyle" = "تعديل النمط…";
 "settings.tab.menuBarInstances" = "تخطيط شريط القوائم";
 "settings.tab.menuBarGroups" = "مجموعات شريط القوائم";
-"menubar.groups.instances" = "العناصر";
+"menubar.groups.instances" = "المجموع: %d";
 "menubar.groups.rename" = "إعادة تسمية المجموعة";
 "menubar.groups.dragHint" = "اسحب عنصرًا إلى مجموعة لدمجه";
 "menubar.groups.dragIntoGroup" = "اسحب عنصرًا إلى هنا لدمجه في هذه المجموعة";

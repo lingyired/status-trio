@@ -1602,7 +1602,7 @@
 "menubar.instance.editStyle" = "スタイルを編集…";
 "settings.tab.menuBarInstances" = "メニューバーのレイアウト";
 "settings.tab.menuBarGroups" = "メニューバーのグループ";
-"menubar.groups.instances" = "項目";
+"menubar.groups.instances" = "全 %d 件";
 "menubar.groups.rename" = "グループ名を変更";
 "menubar.groups.dragHint" = "項目をグループにドラッグしてまとめる";
 "menubar.groups.dragIntoGroup" = "項目をここにドラッグしてこのグループにまとめる";

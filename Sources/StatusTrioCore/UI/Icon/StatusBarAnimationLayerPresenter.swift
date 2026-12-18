@@ -89,10 +89,11 @@ final class StatusBarAnimationLayerPresenter {
     }
 
     var isInstalled: Bool { contentsLayer != nil }
+    var currentContentFrame: CGRect? { contentsLayer?.frame }
     /// The layer contents most recently written by this presenter.
     var presentedImageForDiagnostics: CGImage? { presentedImage }
     #if DEBUG
-    var frameForDiagnostics: CGRect? { contentsLayer?.frame }
+    var frameForDiagnostics: CGRect? { currentContentFrame }
     var contentsScaleForDiagnostics: CGFloat? { contentsLayer?.contentsScale }
     #endif
 

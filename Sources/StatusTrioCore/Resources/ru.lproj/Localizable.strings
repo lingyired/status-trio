@@ -1602,7 +1602,7 @@
 "menubar.instance.editStyle" = "Изменить стиль…";
 "settings.tab.menuBarInstances" = "Раскладка строки меню";
 "settings.tab.menuBarGroups" = "Группы строки меню";
-"menubar.groups.instances" = "Элементы";
+"menubar.groups.instances" = "Всего: %d";
 "menubar.groups.rename" = "Переименовать группу";
 "menubar.groups.dragHint" = "Перетащите элемент на группу, чтобы объединить их";
 "menubar.groups.dragIntoGroup" = "Перетащите элемент сюда, чтобы объединить его с этой группой";

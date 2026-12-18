@@ -886,6 +886,14 @@ final class StatusPanelViewModel: ObservableObject {
         transition(to: .hardwareDetail(kind))
     }
 
+    /// A detail opened directly by a neighbouring instance is not navigation
+    /// inside the main panel. Keep manually chosen main-panel routes intact.
+    func prepareForGroupedMainIcon() {
+        guard instancePanelMode != nil else { return }
+        setInstancePanelMode(nil)
+        showSummaryPage()
+    }
+
     func showSummaryPage() {
         closeCurrentPage()
     }
