@@ -796,6 +796,23 @@ enum StatusIconGeometry {
     static let airPodsMaximumGapWidth: CGFloat = 24
     static let airPodsGapWidth: CGFloat = 18
 
+    /// Vertical lift that makes a split circular ring's top match a closed
+    /// single ring at the same size while keeping its top gap. The gap removes
+    /// a small slice at the apex, so the arc endpoints sit slightly below the
+    /// circle's top; lifting by that sagitta restores the silhouette without
+    /// bridging the gap (#457).
+    static func airPodsTopGapVerticalCompensation(
+        gapWidth: CGFloat = airPodsGapWidth,
+        shape: IconRingShape = .circle
+    ) -> CGFloat {
+        guard shape == .circle else { return 0 }
+        let safeGap = gapWidth.isFinite
+            ? min(airPodsMaximumGapWidth, max(airPodsMinimumGapWidth, gapWidth))
+            : airPodsGapWidth
+        let halfAngle = safeGap / (2 * batteryRadius)
+        return batteryRadius * (1 - cos(halfAngle))
+    }
+
     static func airPodsTrack(
         position: RingSegmentPosition,
         gapWidth: CGFloat = airPodsGapWidth,

@@ -277,6 +277,89 @@ final class AirPodsRingGeometryTests: XCTestCase {
         XCTAssertGreaterThan(StatusIconGeometry.airPodsGapWidth, 12)
     }
 
+    func testDualRingWithoutAccessoryKeepsTopGapWhileMatchingClosedSingleRingSilhouette() throws {
+        let environment = StatusIconRenderEnvironment(
+            size: 120,
+            scale: 4,
+            foreground: CGColor(gray: 1, alpha: 1),
+            criticalColor: StatusIconRenderer.defaultCriticalColor
+        )
+        let single = IconSceneState(outerRing: OuterRingState(
+            segments: [RingSegmentState(progress: 1, color: .primary)],
+            gap: .closed
+        ))
+        let dual = IconSceneState(outerRing: OuterRingState(
+            segments: [
+                RingSegmentState(progress: 1, color: .primary, position: .left),
+                RingSegmentState(progress: 1, color: .primary, position: .right),
+            ],
+            gap: .closed,
+            layout: .leftRight
+        ))
+        let singlePixels = try PixelBuffer(image: try XCTUnwrap(
+            StatusIconRenderer.render(scene: single, environment: environment)
+        ))
+        let dualPixels = try PixelBuffer(image: try XCTUnwrap(
+            StatusIconRenderer.render(scene: dual, environment: environment)
+        ))
+
+        XCTAssertEqual(
+            topmostInkRow(dualPixels, minimumAlpha: 24),
+            topmostInkRow(singlePixels, minimumAlpha: 24),
+            "An accessory-free dual ring must not sit lower than a closed single ring."
+        )
+        XCTAssertTrue(
+            centerColumnHasInk(singlePixels, inTopFraction: 0.3, minimumAlpha: 24),
+            "A closed single ring should draw through its top centre."
+        )
+        XCTAssertFalse(
+            centerColumnHasInk(dualPixels, inTopFraction: 0.3, minimumAlpha: 24),
+            "A left/right dual ring must keep its top-centre gap when no accessory is shown."
+        )
+    }
+
+    func testSquareDualRingVisibleTopGapMatchesRoundShapes() throws {
+        let environment = StatusIconRenderEnvironment(
+            size: 120,
+            scale: 4,
+            foreground: CGColor(gray: 1, alpha: 1),
+            criticalColor: StatusIconRenderer.defaultCriticalColor
+        )
+        let row = Int((StatusIconGeometry.batteryTrack().boundingBoxOfPath.minY * 4).rounded())
+        let centerX = Int((StatusIconGeometry.artworkCenterX / StatusIconGeometry.canvas.width * 480).rounded())
+
+        func topGapWidth(shape: IconRingShape) throws -> Int {
+            let scene = IconSceneState(outerRing: OuterRingState(
+                segments: [
+                    RingSegmentState(progress: 1, color: .primary, position: .left),
+                    RingSegmentState(progress: 1, color: .primary, position: .right),
+                ],
+                gap: .closed,
+                layout: .leftRight,
+                shape: shape
+            ))
+            let pixels = try PixelBuffer(image: try XCTUnwrap(
+                StatusIconRenderer.render(scene: scene, environment: environment)
+            ))
+            XCTAssertLessThan(
+                pixels.rgba(x: centerX, y: row).alpha,
+                24,
+                "\(shape) should leave the top-centre gap empty."
+            )
+            var left = centerX
+            while left > 0, pixels.rgba(x: left - 1, y: row).alpha < 24 { left -= 1 }
+            var right = centerX
+            while right + 1 < pixels.width, pixels.rgba(x: right + 1, y: row).alpha < 24 { right += 1 }
+            return right - left + 1
+        }
+
+        let circleGap = try topGapWidth(shape: .circle)
+        let roundedGap = try topGapWidth(shape: .roundedSquare)
+        let squareGap = try topGapWidth(shape: .square)
+        XCTAssertLessThanOrEqual(abs(squareGap - circleGap), 2)
+        XCTAssertLessThanOrEqual(abs(squareGap - roundedGap), 2)
+    }
+
     func testClassicSingleRingSceneKeepsItsDefaultLayoutAndCacheIdentity() throws {
         let snapshot = StatusSnapshot.placeholder
         let scene = IconPresentationMapper.scene(inputs: IconPresentationInputs(snapshot: snapshot, audioIcon: nil), configuration: .standard)
@@ -290,6 +373,27 @@ final class AirPodsRingGeometryTests: XCTestCase {
         var rect = CGRect(origin: .zero, size: image.size)
         let cgImage = try XCTUnwrap(image.cgImage(forProposedRect: &rect, context: nil, hints: nil))
         return try PixelBuffer(image: cgImage)
+    }
+
+    private func topmostInkRow(_ pixels: PixelBuffer, minimumAlpha: UInt8) -> Int {
+        for y in 0..<pixels.height {
+            for x in 0..<pixels.width where pixels.rgba(x: x, y: y).alpha >= minimumAlpha {
+                return y
+            }
+        }
+        return pixels.height
+    }
+
+    private func centerColumnHasInk(
+        _ pixels: PixelBuffer,
+        inTopFraction fraction: Double,
+        minimumAlpha: UInt8
+    ) -> Bool {
+        let x = Int((StatusIconGeometry.artworkCenterX / StatusIconGeometry.canvas.width * CGFloat(pixels.width)).rounded())
+        let limit = Int(Double(pixels.height) * fraction)
+        return (0..<limit).contains { y in
+            pixels.rgba(x: min(pixels.width - 1, max(0, x)), y: y).alpha >= minimumAlpha
+        }
     }
 
     private func state(main: Int?, left: Int?, right: Int?, behavior: AirPodsRingBehavior = .single) throws -> OuterRingState {

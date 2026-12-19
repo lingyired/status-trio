@@ -1379,13 +1379,30 @@ extension StatusIconRenderer {
             ? nil
             : ringTopGapWidth(gap: .value, accessory: ring.accessory, shape: ring.shape)
         let lineWidth = min(12, 8 * CGFloat(ring.strokeScale))
+        // Round caps consume one line width from the 18-unit gap on circle and
+        // rounded-square rings. Square rings use butt caps, so shorten their
+        // centreline gap by the same amount to keep the visible gap matching.
+        let renderedTopGapWidth: CGFloat?
+        if ring.accessory == nil, ring.shape == .square {
+            renderedTopGapWidth = max(0, StatusIconGeometry.airPodsGapWidth - lineWidth)
+        } else {
+            renderedTopGapWidth = sharedTopGapWidth
+        }
+        context.saveGState()
+        defer { context.restoreGState() }
+        if ring.accessory == nil {
+            let compensation = StatusIconGeometry.airPodsTopGapVerticalCompensation(shape: ring.shape)
+            if compensation > 0 {
+                context.translateBy(x: 0, y: -compensation)
+            }
+        }
         applyRingStrokeStyle(shape: ring.shape, in: context)
         if regions.contains(.ringTrack) {
             let path = CGMutablePath()
             for position in [RingSegmentPosition.left, .right] {
                 path.addPath(StatusIconGeometry.airPodsTrack(
                     position: position,
-                    topGapWidth: sharedTopGapWidth,
+                    topGapWidth: renderedTopGapWidth,
                     shape: ring.shape
                 ))
             }
@@ -1405,7 +1422,7 @@ extension StatusIconRenderer {
                 context.addPath(StatusIconGeometry.airPodsArc(
                     position: position,
                     progress: segment.progress,
-                    topGapWidth: sharedTopGapWidth,
+                    topGapWidth: renderedTopGapWidth,
                     shape: ring.shape
                 ))
                 context.strokePath()
