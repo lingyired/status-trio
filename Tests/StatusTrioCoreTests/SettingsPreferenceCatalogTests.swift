@@ -4,6 +4,49 @@ import XCTest
 
 @MainActor
 final class SettingsPreferenceCatalogTests: XCTestCase {
+    func testMenuBarGroupPreferencesRoundTripWithoutRegrouping() {
+        withStore { source, _ in
+            let independent = MenuBarPreset.network.makeInstance()
+            let grouped = MenuBarPreset.cpuTemperature.makeInstance()
+            source.updateMenuBarInstance(independent)
+            source.setAutoJoinDefaultGroup(true, applyToExisting: false)
+            source.updateMenuBarInstance(grouped)
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            let prepared = SettingsPreferenceCatalog.prepare(snapshot)
+            XCTAssertTrue(prepared.warnings.isEmpty)
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(prepared.values, to: target)
+                XCTAssertTrue(target.menuBarGroups.autoJoinDefaultGroup)
+                XCTAssertEqual(target.menuBarGroups.groups, source.menuBarGroups.groups)
+                XCTAssertTrue(target.menuBarGroups.groupedInstanceIDs.contains(grouped.id))
+                XCTAssertFalse(target.menuBarGroups.groupedInstanceIDs.contains(independent.id))
+            }
+        }
+    }
+
+    func testImportedIndependentInstanceJoinsOnlyWhenBulkAddIsChosen() {
+        withStore { source, _ in
+            let legacy = MenuBarPreset.network.makeInstance()
+            let independent = MenuBarPreset.cpuTemperature.makeInstance()
+            source.menuBarInstances = MenuBarInstancesConfiguration(instances: [legacy])
+            source.updateMenuBarInstance(independent)
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(snapshot, to: target)
+                XCTAssertFalse(target.menuBarGroups.autoJoinDefaultGroup)
+                target.setAutoJoinDefaultGroup(true, applyToExisting: false)
+                target.applyAutoJoinToUnassignedInstances()
+                XCTAssertEqual(target.menuBarGroups.groupedInstanceIDs, [legacy.id])
+                target.setAutoJoinDefaultGroup(true, applyToExisting: true)
+                XCTAssertEqual(
+                    target.menuBarGroups.groupedInstanceIDs,
+                    [legacy.id, independent.id]
+                )
+                XCTAssertTrue(target.menuBarGroups.explicitlyIndependentInstanceIDs.isEmpty)
+            }
+        }
+    }
+
     func testSlotBindingsRoundTripIncludingAnUnknownExternalID() {
         withStore { source, _ in
             source.setIconSlotBinding(

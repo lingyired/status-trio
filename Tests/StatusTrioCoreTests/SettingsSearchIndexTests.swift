@@ -36,6 +36,13 @@ final class SettingsSearchIndexTests: XCTestCase {
 
     // MARK: - Setting matches (Simplified Chinese)
 
+    func testAutoJoinSearchRevealsMenuBarGroupSwitch() throws {
+        let localization = try makeLocalization(["en"])
+        let match = results(localization.string(.menuBarGroupsAutoJoin), localization).first
+        XCTAssertEqual(match?.section, .menuBarGroups)
+        XCTAssertEqual(match?.entry?.reveal, "menubar.groups.autoJoinToggle")
+    }
+
     func testFindsSettingByLocalizedTitle() throws {
         let zh = try makeLocalization(["zh-Hans"])
         let matches = results("语言", zh)

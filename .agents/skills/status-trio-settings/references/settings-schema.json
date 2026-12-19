@@ -3598,6 +3598,63 @@
         "externalWrite" : false,
         "requiresConfirmation" : false,
         "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "defaultValue" : false,
+      "description" : "设置新实例的初始归属。已有实例仅在用户确认批量调整后改变。",
+      "id" : "icon.menuBarGroups.autoJoin",
+      "performanceImpact" : {
+        "activation" : "none",
+        "resources" : [
+
+        ]
+      },
+      "provider" : "core",
+      "storageKey" : "menuBarGroups.v1",
+      "title" : "新实例自动加入默认分组",
+      "type" : "boolean",
+      "uiPath" : "设置 › 菜单栏分组 › 新实例自动加入默认分组"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : false,
+        "externalRead" : false,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : true,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "菜单栏实例和图标实例可独立显示或加入一个分组，组内间隙可调。主图标始终属于默认分组。",
+      "id" : "icon.menuBarGroups.membership",
+      "keywords" : [
+        "间隙",
+        "独立显示",
+        "默认分组"
+      ],
+      "performanceImpact" : {
+        "activation" : "none",
+        "resources" : [
+
+        ]
+      },
+      "storageKey" : "menuBarGroups.v1",
+      "title" : "所属分组",
+      "type" : "map",
+      "uiPath" : "设置 › 菜单栏实例或图标实例 › 所属分组"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
         "transferable" : false,
         "uiAccessible" : true
       },

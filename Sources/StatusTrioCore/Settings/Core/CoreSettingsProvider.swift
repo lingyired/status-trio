@@ -145,6 +145,7 @@ final class CoreSettingsProvider: SettingsStateProvider {
         "icon.outerRing.hardware.secondaryMetric",
         "icon.outerRing.hardware.topContent",
         "icon.outerRing.hardware.splitGapProgress",
+        "icon.menuBarGroups.autoJoin",
         "icon.outerRing.source",
         "icon.ring.monochromeCharging",
         "icon.ringShape",
@@ -214,6 +215,8 @@ final class CoreSettingsProvider: SettingsStateProvider {
             return .bool(store.showsPanelOnHover)
         case "panel.behavior.keepOpenWhenOpeningSettings":
             return .bool(store.keepsPanelOpenWhenOpeningSettings)
+        case "icon.menuBarGroups.autoJoin":
+            return .bool(store.menuBarGroups.autoJoinDefaultGroup)
         case "icon.outerRing.source":
             return .string(store.outerRingContent.rawValue)
         case "icon.outerRing.hardware.layout":
@@ -565,6 +568,10 @@ final class CoreSettingsProvider: SettingsStateProvider {
             if case .bool(let flag) = value { store.showsPanelOnHover = flag }
         case "panel.behavior.keepOpenWhenOpeningSettings":
             if case .bool(let flag) = value { store.keepsPanelOpenWhenOpeningSettings = flag }
+        case "icon.menuBarGroups.autoJoin":
+            if case .bool(let flag) = value, store.menuBarGroups.autoJoinDefaultGroup != flag {
+                store.setAutoJoinDefaultGroup(flag, applyToExisting: false)
+            }
         case "icon.outerRing.source":
             if case .string(let raw) = value, let parsed = OuterRingContent(rawValue: raw) {
                 store.outerRingContent = parsed

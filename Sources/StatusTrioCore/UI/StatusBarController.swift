@@ -289,6 +289,7 @@ final class StatusBarController: NSObject {
     var cachedChargingFrameCount: Int { chargingFrameCache.frameCount }
     var hasLayerBackedAnimation: Bool { animationLayerPresenter.isInstalled }
     var presentedImageForTesting: NSImage? { statusItem.button?.image }
+    var isMainIconGroupedForTesting: Bool { mainIconVisibility.grouped }
     var animationLayerContentsUpdateCount: Int { animationLayerPresenter.contentsUpdateCount }
     var animationLayerGeometryUpdateCount: Int { animationLayerPresenter.geometryUpdateCount }
     var sublayerCountForTesting: Int { statusItem.button?.layer?.sublayers?.count ?? 0 }

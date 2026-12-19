@@ -66,6 +66,9 @@ extension MenuBarGroupMember {
 
 /// One merged menu-bar item.
 struct MenuBarGroup: Codable, Equatable, Identifiable, Sendable {
+    /// The fixed identity of the default group. Its main-icon membership and
+    /// enabled state are invariants rather than user-editable placements.
+    static let defaultID = UUID(uuidString: "DEFA0170-0000-4000-8000-000000000001")!
     /// The gap between two members, in points. The system's own spacing between
     /// separate status items is what this feature exists to replace; 0 is
     /// allowed and means "members touch".
@@ -109,6 +112,20 @@ struct MenuBarGroup: Codable, Equatable, Identifiable, Sendable {
         self.rightClick = rightClick
     }
 
+    static var defaultGroup: MenuBarGroup {
+        MenuBarGroup(
+            id: defaultID,
+            name: "",
+            members: [.mainIcon],
+            gap: defaultGap,
+            isEnabled: true,
+            clickAction: .panel("summary"),
+            rightClick: .sameAsMainIcon
+        )
+    }
+
+    var isDefaultGroup: Bool { id == Self.defaultID }
+
     /// A group with no members never claims a status item, so creating one does
     /// not put an empty slot in the menu bar.
     var hasVisibleContent: Bool { !members.isEmpty }
@@ -144,20 +161,60 @@ extension MenuBarGroup {
 
 /// The stored set of groups.
 struct MenuBarGroupsConfiguration: Codable, Equatable, Sendable {
+    /// The custom-group ceiling. The default group is stored separately and
+    /// does not consume one of these slots.
     static let maximumGroups = 10
     static let maximumMembersPerGroup = 12
+    /// The default group can hold every instance (including disabled presets)
+    /// plus the main icon.
+    static let maximumDefaultMembers = MenuBarInstancesConfiguration.maximumInstances + 1
 
     var schemaVersion: Int
     var groups: [MenuBarGroup]
+    var autoJoinDefaultGroup: Bool
+    var hasPromptedForAutoJoin: Bool
+    /// Instances the user explicitly chose to keep standalone. Legacy
+    /// ungrouped instances stay absent until a choice or first bulk join
+    /// decides them.
+    var explicitlyIndependentInstanceIDs: Set<UUID>
 
-    init(schemaVersion: Int = 1, groups: [MenuBarGroup] = []) {
+    init(
+        schemaVersion: Int = 1,
+        groups: [MenuBarGroup] = [],
+        autoJoinDefaultGroup: Bool = false,
+        hasPromptedForAutoJoin: Bool = false,
+        explicitlyIndependentInstanceIDs: Set<UUID> = []
+    ) {
         self.schemaVersion = schemaVersion
         self.groups = groups
+        self.autoJoinDefaultGroup = autoJoinDefaultGroup
+        self.hasPromptedForAutoJoin = hasPromptedForAutoJoin
+        self.explicitlyIndependentInstanceIDs = explicitlyIndependentInstanceIDs
     }
 
     static let empty = MenuBarGroupsConfiguration()
 
-    private enum CodingKeys: String, CodingKey { case schemaVersion, groups }
+    /// First launch seeds the default group and two editable custom groups.
+    /// Persistence writes this state once, so deleting them is not undone on
+    /// the next launch.
+    static var initial: MenuBarGroupsConfiguration {
+        // A fresh store and a reset/import must produce the same settings snapshot.
+        let customGroups = [
+            MenuBarGroup(id: UUID(uuidString: "DEFA0170-0000-4000-8000-000000000002")!),
+            MenuBarGroup(id: UUID(uuidString: "DEFA0170-0000-4000-8000-000000000003")!)
+        ]
+        return MenuBarGroupsConfiguration(groups: [.defaultGroup] + customGroups)
+            .validated()
+            .config
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case groups
+        case autoJoinDefaultGroup
+        case hasPromptedForAutoJoin
+        case explicitlyIndependentInstanceIDs
+    }
 
     /// Drops a single unreadable group instead of losing every group, mirroring
     /// how `MenuBarInstancesConfiguration` tolerates one bad instance.
@@ -180,18 +237,38 @@ struct MenuBarGroupsConfiguration: Codable, Equatable, Sendable {
             )
         }
         self.groups = decoded.compactMap(\.group)
+        self.autoJoinDefaultGroup = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .autoJoinDefaultGroup
+        ) ?? false
+        self.hasPromptedForAutoJoin = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .hasPromptedForAutoJoin
+        ) ?? false
+        let independentIDs = try container.decodeIfPresent(
+            [UUID].self,
+            forKey: .explicitlyIndependentInstanceIDs
+        ) ?? []
+        self.explicitlyIndependentInstanceIDs = Set(independentIDs)
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(schemaVersion, forKey: .schemaVersion)
         try container.encode(groups, forKey: .groups)
+        try container.encode(autoJoinDefaultGroup, forKey: .autoJoinDefaultGroup)
+        try container.encode(hasPromptedForAutoJoin, forKey: .hasPromptedForAutoJoin)
+        try container.encode(
+            explicitlyIndependentInstanceIDs.sorted { $0.uuidString < $1.uuidString },
+            forKey: .explicitlyIndependentInstanceIDs
+        )
     }
 
-    /// Enforces the rules the editor and the runtime both rely on: unique group
-    /// ids, at most `maximumGroups`, at most `maximumMembersPerGroup`, clamped
-    /// gaps, optional live-instance membership, and **one group per member** —
-    /// the first group that lists a member keeps it.
+    /// Enforces the rules the editor and the runtime both rely on: one enabled
+    /// default group first, holding the sole main icon; unique custom group ids;
+    /// at most `maximumGroups` custom groups; ordinary group and default-group
+    /// member ceilings; clamped gaps; optional live-instance membership; and
+    /// **one group per member** — the first group that lists a member keeps it.
     ///
     /// Empty groups are kept: the user creates a group before dragging members
     /// into it, and an empty group simply never claims a status item.
@@ -200,10 +277,59 @@ struct MenuBarGroupsConfiguration: Codable, Equatable, Sendable {
         liveInstanceIDs: Set<UUID>? = nil
     ) -> (config: MenuBarGroupsConfiguration, warnings: [String]) {
         var warnings: [String] = []
-        var seenGroupIDs = Set<UUID>()
         var claimedMembers = Set<String>()
+        let defaultCandidates = groups.filter { $0.id == MenuBarGroup.defaultID }
+        var defaultGroup: MenuBarGroup
+        if let firstDefault = defaultCandidates.first {
+            defaultGroup = firstDefault
+            if defaultCandidates.count > 1 {
+                warnings.append("Dropped duplicate default menu-bar groups.")
+            }
+        } else {
+            defaultGroup = .defaultGroup
+        }
+        defaultGroup.id = MenuBarGroup.defaultID
+        defaultGroup.isEnabled = true
+        defaultGroup.gap = MenuBarGroup.clampedGap(defaultGroup.gap)
+
+        var defaultMembers: [MenuBarGroupMember] = []
+        var defaultInstanceCount = 0
+        var hasMainIcon = false
+        for member in defaultCandidates.first?.members ?? [] {
+            if member == .mainIcon {
+                guard !hasMainIcon else {
+                    warnings.append("Dropped a duplicate main icon from the default menu-bar group.")
+                    continue
+                }
+                hasMainIcon = true
+                claimedMembers.insert(member.key)
+                defaultMembers.append(member)
+                continue
+            }
+            guard let id = member.instanceID else { continue }
+            if let liveInstanceIDs, !liveInstanceIDs.contains(id) {
+                warnings.append("Dropped a menu-bar member whose instance no longer exists: \(member.key)")
+                continue
+            }
+            guard defaultInstanceCount < MenuBarInstancesConfiguration.maximumInstances else {
+                warnings.append("The default menu-bar group exceeded \(Self.maximumDefaultMembers) members.")
+                continue
+            }
+            guard claimedMembers.insert(member.key).inserted else {
+                warnings.append("A menu-bar member already belongs to another group: \(member.key)")
+                continue
+            }
+            defaultInstanceCount += 1
+            defaultMembers.append(member)
+        }
+        if !hasMainIcon {
+            defaultMembers.insert(.mainIcon, at: 0)
+        }
+        defaultGroup.members = defaultMembers
+
+        var seenGroupIDs = Set<UUID>([MenuBarGroup.defaultID])
         var kept: [MenuBarGroup] = []
-        for var group in groups {
+        for var group in groups where group.id != MenuBarGroup.defaultID {
             guard seenGroupIDs.insert(group.id).inserted else {
                 warnings.append("Dropped a duplicate menu-bar group id: \(group.id.uuidString)")
                 continue
@@ -211,6 +337,10 @@ struct MenuBarGroupsConfiguration: Codable, Equatable, Sendable {
             group.gap = MenuBarGroup.clampedGap(group.gap)
             var members: [MenuBarGroupMember] = []
             for member in group.members {
+                if member == .mainIcon {
+                    warnings.append("Moved the main icon into the default menu-bar group: \(group.id.uuidString)")
+                    continue
+                }
                 if let id = member.instanceID,
                    let liveInstanceIDs,
                    !liveInstanceIDs.contains(id) {
@@ -231,11 +361,31 @@ struct MenuBarGroupsConfiguration: Codable, Equatable, Sendable {
             group.members = members
             kept.append(group)
         }
-        if kept.count > limit {
-            warnings.append("Kept the first \(limit) menu-bar groups.")
-            kept = Array(kept.prefix(limit))
+        let customLimit = max(0, limit)
+        if kept.count > customLimit {
+            warnings.append("Kept the first \(customLimit) custom menu-bar groups.")
+            kept = Array(kept.prefix(customLimit))
         }
-        return (MenuBarGroupsConfiguration(schemaVersion: schemaVersion, groups: kept), warnings)
+
+        let groupedInstanceIDs = Set(
+            ([defaultGroup] + kept).flatMap { $0.members.compactMap(\.instanceID) }
+        )
+        var independent = explicitlyIndependentInstanceIDs
+        if let liveInstanceIDs {
+            independent.formIntersection(liveInstanceIDs)
+        }
+        independent.subtract(groupedInstanceIDs)
+
+        return (
+            MenuBarGroupsConfiguration(
+                schemaVersion: schemaVersion,
+                groups: [defaultGroup] + kept,
+                autoJoinDefaultGroup: autoJoinDefaultGroup,
+                hasPromptedForAutoJoin: hasPromptedForAutoJoin,
+                explicitlyIndependentInstanceIDs: independent
+            ),
+            warnings
+        )
     }
 
     func group(id: UUID) -> MenuBarGroup? {

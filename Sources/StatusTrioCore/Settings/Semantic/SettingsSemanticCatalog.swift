@@ -256,6 +256,25 @@ enum SettingsSemanticCatalog {
             d.provider = "core"
         },
 
+        // Group membership is edited against live instance IDs, never as a raw profile map.
+        pref("icon.menuBarGroups.autoJoin", "新实例自动加入默认分组", "icon", .boolean,
+             "设置新实例的初始归属。已有实例仅在用户确认批量调整后改变。") { d in
+            d.uiPath = "设置 › 菜单栏分组 › 新实例自动加入默认分组"
+            d.storageKey = MenuBarGroupsPersistence.defaultsKey
+            d.defaultValue = .bool(false)
+            d.accessPolicy = .transferable
+            d.performanceImpact = SettingsPerformanceImpact.none
+            d.provider = "core"
+        },
+        pref("icon.menuBarGroups.membership", "所属分组", "icon", .map,
+             "菜单栏实例和图标实例可独立显示或加入一个分组，组内间隙可调。主图标始终属于默认分组。") { d in
+            d.uiPath = "设置 › 菜单栏实例或图标实例 › 所属分组"
+            d.storageKey = MenuBarGroupsPersistence.defaultsKey
+            d.accessPolicy = SettingsAccessPolicy(transferable: true)
+            d.performanceImpact = SettingsPerformanceImpact.none
+            d.keywords = ["间隙", "独立显示", "默认分组"]
+        },
+
         // ---- Icon / outer ring / center / footer ----
         pref("icon.outerRing.source", "外环来源", "icon", .enumeration, "菜单栏图标外环显示的内容。") { d in
             d.uiPath = "设置 › 应用图标 › 外环来源"

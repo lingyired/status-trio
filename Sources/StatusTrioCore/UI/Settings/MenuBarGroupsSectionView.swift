@@ -26,24 +26,18 @@ struct MenuBarGroupsSectionView: View {
     @State private var groupPendingDeletion: MenuBarGroup?
     @State private var renamingGroupID: UUID?
     @State private var renameDraft = ""
+    @State private var autoJoinPrompt: MenuBarDefaultGroupAutoJoinPrompt?
 
     private func L(_ key: LocalizationKey) -> String { localization.string(key) }
 
     private var groups: [MenuBarGroup] { store.menuBarGroups.groups }
+    private var orderedGroups: [MenuBarGroup] { MenuBarGroupUI.orderedGroups(groups) }
+    private var customGroups: [MenuBarGroup] { MenuBarGroupUI.customGroups(groups) }
     private var allInstances: [MenuBarInstance] { store.menuBarInstances.instances }
 
     private var ungroupedInstances: [MenuBarInstance] {
         let grouped = store.menuBarGroups.groupedInstanceIDs
         return allInstances.filter { !grouped.contains($0.id) }
-    }
-
-    /// The group that owns the main icon, if any.
-    private var mainIconGroup: MenuBarGroup? {
-        groups.first { $0.members.contains(.mainIcon) }
-    }
-
-    private var ungroupedCount: Int {
-        ungroupedInstances.count + (mainIconGroup == nil ? 1 : 0)
     }
 
     var body: some View {
@@ -85,7 +79,7 @@ struct MenuBarGroupsSectionView: View {
                 Text(L(.menuBarGroupsUngrouped))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
-                Text("\(ungroupedCount)")
+                Text("\(ungroupedInstances.count)")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                 Text(localization.format(.menuBarGroupsInstances, allInstances.count))
@@ -102,13 +96,7 @@ struct MenuBarGroupsSectionView: View {
 
             List {
                 Section(footer: instanceFooter) {
-                    if mainIconGroup == nil {
-                        MenuBarGroupInstanceRow(instance: nil, store: store, localization: localization) {
-                            mainIconMenu
-                        }
-                        .draggable(MenuBarGroupMemberDragPayload.mainIcon)
-                    }
-                    if ungroupedInstances.isEmpty && mainIconGroup != nil {
+                    if ungroupedInstances.isEmpty {
                         Text(L(.menuBarGroupsEmpty))
                             .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
@@ -128,6 +116,9 @@ struct MenuBarGroupsSectionView: View {
         .dropDestination(for: MenuBarGroupMemberDragPayload.self) { payloads, _ in
             var changed = false
             for payload in payloads {
+                guard MenuBarGroupUI.canDrop(payload.member, into: nil, groups: groups) else {
+                    continue
+                }
                 changed = payload.drop(in: store, groupID: nil) || changed
             }
             return changed
@@ -136,43 +127,11 @@ struct MenuBarGroupsSectionView: View {
 
     @ViewBuilder
     private var instanceFooter: some View {
-        if ungroupedCount > 0 {
+        if ungroupedInstances.count > 0 {
             Text(L(.menuBarGroupsDragHint))
                 .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
         }
-    }
-
-    @ViewBuilder
-    private var mainIconMenu: some View {
-        Menu {
-            if mainIconGroup != nil {
-                Button(L(.menuBarGroupsRemove)) {
-                    store.removeMenuBarGroupMember(.mainIcon)
-                }
-            } else {
-                Menu(L(.menuBarGroupsAddTo)) {
-                    ForEach(groups) { group in
-                        Button(displayName(group)) {
-                            store.addMenuBarGroupMember(.mainIcon, to: group.id)
-                        }
-                    }
-                    Divider()
-                    Button(L(.menuBarGroupsNew)) {
-                        if let created = store.addMenuBarGroup() {
-                            store.addMenuBarGroupMember(.mainIcon, to: created.id)
-                        }
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 12))
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(L(.menuBarGroupsAddTo))
     }
 
     /// The per-row menu the two instance pages already use, here with the
@@ -190,7 +149,7 @@ struct MenuBarGroupsSectionView: View {
                 .disabled(true)
             } else {
                 Menu(L(.menuBarGroupsAddTo)) {
-                    ForEach(groups) { group in
+                    ForEach(orderedGroups) { group in
                         Button(displayName(group)) {
                             store.addMenuBarGroupMember(.instance(instance.id), to: group.id)
                         }
@@ -222,7 +181,7 @@ struct MenuBarGroupsSectionView: View {
                     Text(L(.menuBarGroupsGrouped))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.secondary)
-                    Text("\(groups.count) / \(MenuBarGroupsConfiguration.maximumGroups)")
+                    Text("\(customGroups.count) / \(MenuBarGroupsConfiguration.maximumGroups)")
                         .font(.system(size: 10.5))
                         .monospacedDigit()
                         .foregroundStyle(.tertiary)
@@ -234,21 +193,23 @@ struct MenuBarGroupsSectionView: View {
                             .font(.system(size: 11.5))
                     }
                     .buttonStyle(.borderless)
-                    .disabled(groups.count >= MenuBarGroupsConfiguration.maximumGroups)
+                    .disabled(customGroups.count >= MenuBarGroupsConfiguration.maximumGroups)
                     .help(
-                        groups.count >= MenuBarGroupsConfiguration.maximumGroups
+                        customGroups.count >= MenuBarGroupsConfiguration.maximumGroups
                             ? L(.menuBarGroupsLimit)
                             : L(.menuBarGroupsNew)
                     )
                 }
 
-                if groups.isEmpty {
+                autoJoinGroup
+
+                if orderedGroups.isEmpty {
                     Text(L(.menuBarGroupsEmptyGroupHint))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    ForEach(groups) { group in
+                    ForEach(orderedGroups) { group in
                         groupSection(group)
                     }
                 }
@@ -267,13 +228,117 @@ struct MenuBarGroupsSectionView: View {
         }
     }
 
+    private var autoJoinGroup: some View {
+        SettingsGroup {
+            SettingsToggleRow(
+                symbol: "rectangle.3.group",
+                tint: .teal,
+                title: L(.menuBarGroupsAutoJoin),
+                subtitle: L(.menuBarGroupsAutoJoinHint),
+                isOn: autoJoinBinding
+            )
+            .settingsRowAnchor("menubar.groups.autoJoinToggle")
+        }
+        .alert(
+            autoJoinAlertTitle,
+            isPresented: Binding(
+                get: { autoJoinPrompt != nil },
+                set: { if !$0 { autoJoinPrompt = nil } }
+            ),
+            presenting: autoJoinPrompt
+        ) { prompt in
+            Button(L(.commonCancel), role: .cancel) {
+                autoJoinPrompt = nil
+            }
+            switch prompt {
+            case .enableFirstTime:
+                Button(L(.menuBarGroupsAutoJoinOnlyNew)) {
+                    applyAutoJoinChoice(.enableNewOnly, for: prompt)
+                }
+                Button(L(.menuBarGroupsAutoJoinAddExisting)) {
+                    applyAutoJoinChoice(.enableAndAddExisting, for: prompt)
+                }
+            case .disable:
+                Button(L(.menuBarGroupsAutoJoinKeepExisting)) {
+                    applyAutoJoinChoice(.disableKeepCurrent, for: prompt)
+                }
+                Button(L(.menuBarGroupsAutoJoinShowIndependently)) {
+                    applyAutoJoinChoice(.disableShowIndependently, for: prompt)
+                }
+            }
+        } message: { prompt in
+            Text(autoJoinMessage(for: prompt))
+        }
+    }
+
+    private var autoJoinBinding: Binding<Bool> {
+        Binding(
+            get: { store.menuBarGroups.autoJoinDefaultGroup },
+            set: { requested in
+                let action = MenuBarDefaultGroupAutoJoinUI.action(
+                    requestedEnabled: requested,
+                    currentEnabled: store.menuBarGroups.autoJoinDefaultGroup,
+                    hasPrompted: store.menuBarGroups.hasPromptedForAutoJoin
+                )
+                switch action {
+                case .none:
+                    break
+                case .prompt(let prompt):
+                    autoJoinPrompt = prompt
+                case .update(let update):
+                    store.setAutoJoinDefaultGroup(
+                        update.enabled,
+                        applyToExisting: update.applyToExisting
+                    )
+                }
+            }
+        )
+    }
+
+    private var autoJoinAlertTitle: String {
+        switch autoJoinPrompt {
+        case .enableFirstTime:
+            return L(.menuBarGroupsAutoJoinEnableTitle)
+        case .disable:
+            return L(.menuBarGroupsAutoJoinDisableTitle)
+        case nil:
+            return ""
+        }
+    }
+
+    private func autoJoinMessage(for prompt: MenuBarDefaultGroupAutoJoinPrompt) -> String {
+        switch prompt {
+        case .enableFirstTime:
+            return L(.menuBarGroupsAutoJoinEnableMessage)
+        case .disable:
+            return L(.menuBarGroupsAutoJoinDisableMessage)
+        }
+    }
+
+    private func applyAutoJoinChoice(
+        _ choice: MenuBarDefaultGroupAutoJoinChoice,
+        for prompt: MenuBarDefaultGroupAutoJoinPrompt
+    ) {
+        guard let update = choice.update(for: prompt) else { return }
+        autoJoinPrompt = nil
+        store.setAutoJoinDefaultGroup(
+            update.enabled,
+            applyToExisting: update.applyToExisting
+        )
+    }
+
     private func groupSection(_ group: MenuBarGroup) -> some View {
-        let expanded = disclosure.isExpanded(group.id, first: groups.first?.id)
+        let expanded = disclosure.isExpanded(group.id, first: orderedGroups.first?.id)
         return SettingsGroup {
             VStack(spacing: 0) {
                 groupHeader(group, expanded: expanded)
                     .padding(.horizontal, SettingsMetrics.rowPaddingH)
                     .padding(.vertical, SettingsMetrics.rowPaddingV)
+                if MenuBarGroupUI.isDefaultGroup(group) {
+                    Divider()
+                    SettingsHintRow(text: L(.menuBarGroupsDefaultGroupHint))
+                        .settingsRowAnchor("menubar.groups.defaultGroupHint")
+                }
                 if group.members.isEmpty {
                     emptyMembersRow
                 } else {
@@ -301,6 +366,9 @@ struct MenuBarGroupsSectionView: View {
             let target = MemberFrameInfo.destination(at: location, in: group, frames: memberFrames.values)
             var changed = false
             for payload in payloads {
+                guard MenuBarGroupUI.canDrop(payload.member, into: group.id, groups: groups) else {
+                    continue
+                }
                 changed = payload.drop(in: store, groupID: group.id, row: target) || changed
             }
             if changed { disclosure.setExpanded(true, for: group.id) }
@@ -354,28 +422,32 @@ struct MenuBarGroupsSectionView: View {
                 .help(L(expanded ? .commonCollapse : .commonExpand))
             }
 
-            Toggle(
-                L(.menuBarGroupsEnabled),
-                isOn: Binding(
-                    get: { group.isEnabled },
-                    set: { newValue in
-                        var updated = group
-                        updated.isEnabled = newValue
-                        store.updateMenuBarGroup(updated)
-                    }
+            if MenuBarGroupUI.canDisable(group) {
+                Toggle(
+                    L(.menuBarGroupsEnabled),
+                    isOn: Binding(
+                        get: { group.isEnabled },
+                        set: { newValue in
+                            var updated = group
+                            updated.isEnabled = newValue
+                            store.updateMenuBarGroup(updated)
+                        }
+                    )
                 )
-            )
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+            }
 
             Menu {
                 Button(L(.menuBarGroupsRename)) {
                     renameDraft = group.name
                     renamingGroupID = group.id
                 }
-                Button(L(.menuBarGroupsDelete), role: .destructive) {
-                    groupPendingDeletion = group
+                if MenuBarGroupUI.canDelete(group) {
+                    Button(L(.menuBarGroupsDelete), role: .destructive) {
+                        groupPendingDeletion = group
+                    }
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -440,6 +512,7 @@ struct MenuBarGroupsSectionView: View {
     ) -> some View {
         let instance = instance(for: member)
         let name = memberName(member)
+        let canRemove = MenuBarGroupUI.canRemove(member, from: group)
         return HStack(spacing: 8) {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 11))
@@ -451,18 +524,20 @@ struct MenuBarGroupsSectionView: View {
                 MenuBarGroupInstanceRow(
                     instance: instance, store: store, localization: localization, wrapsName: true
                 ) {
-                    Button {
-                        store.removeMenuBarGroupMember(member)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 20, height: 24)
-                            .contentShape(Rectangle())
+                    if canRemove {
+                        Button {
+                            store.removeMenuBarGroupMember(member)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 20, height: 24)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(L(.menuBarGroupsRemove) + " " + name))
+                        .help(L(.menuBarGroupsRemove))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(L(.menuBarGroupsRemove) + " " + name))
-                    .help(L(.menuBarGroupsRemove))
                 }
                 .contentShape(Rectangle())
             }
@@ -491,10 +566,11 @@ struct MenuBarGroupsSectionView: View {
             }
             .disabled(position >= group.members.count - 1)
 
-            Divider()
-
-            Button(L(.menuBarGroupsRemove)) {
-                store.removeMenuBarGroupMember(member)
+            if canRemove {
+                Divider()
+                Button(L(.menuBarGroupsRemove)) {
+                    store.removeMenuBarGroupMember(member)
+                }
             }
         }
     }
@@ -580,10 +656,11 @@ struct MenuBarGroupsSectionView: View {
     }
 
     private func displayName(_ group: MenuBarGroup) -> String {
-        let trimmed = group.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { return trimmed }
-        let position = groups.firstIndex(where: { $0.id == group.id }) ?? 0
-        return localization.format(.menuBarGroupsDefaultName, position + 1)
+        MenuBarGroupUI.displayName(
+            for: group,
+            allGroups: groups,
+            localization: localization
+        )
     }
 
     private func memberName(_ member: MenuBarGroupMember) -> String {

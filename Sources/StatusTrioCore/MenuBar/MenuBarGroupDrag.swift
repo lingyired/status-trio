@@ -27,8 +27,7 @@ struct MenuBarGroupMemberDragPayload: Codable, Transferable, Equatable {
             guard store.menuBarGroups.groups.contains(where: { $0.members.contains(member) }) else {
                 return false
             }
-            store.removeMenuBarGroupMember(member)
-            return true
+            return store.removeMenuBarGroupMember(member)
         }
         guard let group = store.menuBarGroups.group(id: groupID) else { return false }
         guard let source = group.members.firstIndex(of: member) else {

@@ -245,6 +245,7 @@ struct MenuBarInstancesSectionView: View {
             }) {
                 MenuBarInstanceEditorView(
                     model: model,
+                    store: store,
                     statusStore: statusStore,
                     localization: localization
                 )

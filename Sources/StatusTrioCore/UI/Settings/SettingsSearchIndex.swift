@@ -364,6 +364,7 @@ enum SettingsSearchIndex {
         .init(.general, .settingsQuickActionsTitle, reveal: "general.group.quickActions", isGroup: true),
         .init(.general, .settingsUpdatesTitle, reveal: "general.group.updates", isGroup: true),
         .init(.general, .settingsAnalyticsTitle, reveal: "general.group.analytics", isGroup: true),
+        .init(.menuBarGroups, .menuBarGroupsAutoJoin, keywords: ["自动加入", "默认分组", "auto join", "default group"], reveal: "menubar.groups.autoJoinToggle"),
         .init(.menuBarInstances, .menuBarEditorMetrics, relatedKeywords: menuBarMetricVocabulary, reveal: menuBarMetricPaletteReveal, isGroup: true),
     ]
 

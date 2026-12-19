@@ -58,8 +58,12 @@ final class MenuBarGroupRegressionTests: XCTestCase {
         )
 
         let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
-        let expected: [MenuBarGroupMember] = [.instance(liveInstance.id), .mainIcon]
+        let expected: [MenuBarGroupMember] = [.instance(liveInstance.id)]
         XCTAssertEqual(store.menuBarGroups.group(id: groupID)?.members, expected)
+        XCTAssertEqual(
+            store.menuBarGroups.group(id: MenuBarGroup.defaultID)?.members,
+            [.mainIcon]
+        )
 
         let reloaded = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
         XCTAssertEqual(reloaded.menuBarGroups.group(id: groupID)?.members, expected)
@@ -106,9 +110,13 @@ final class MenuBarGroupRegressionTests: XCTestCase {
         XCTAssertTrue(prepared.warnings.isEmpty)
         SettingsPreferenceCatalog.apply(prepared.values, to: store)
 
-        XCTAssertEqual(store.menuBarGroups.groups.count, MenuBarGroupsConfiguration.maximumGroups)
         XCTAssertEqual(
-            store.menuBarGroups.groups.map(\.name),
+            store.menuBarGroups.groups.count,
+            MenuBarGroupsConfiguration.maximumGroups + 1
+        )
+        XCTAssertEqual(store.menuBarGroups.groups.first?.id, MenuBarGroup.defaultID)
+        XCTAssertEqual(
+            store.menuBarGroups.groups.dropFirst().map(\.name),
             (0..<MenuBarGroupsConfiguration.maximumGroups).map { "Group \($0)" }
         )
         let reloaded = SettingsStore(defaults: defaults, systemChargeLimit: { nil })

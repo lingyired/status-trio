@@ -190,6 +190,17 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         MenuBarInstance(name: name, isEnabled: enabled, content: .ring(fields))
     }
 
+    private func textInstance(
+        enabled: Bool = true,
+        name: String = "Text"
+    ) -> MenuBarInstance {
+        MenuBarInstance(
+            name: name,
+            isEnabled: enabled,
+            top: MenuBarLine(segments: [.metric(.cpuUsage)])
+        )
+    }
+
 
     /// Each ring instance owns its middle icon; the second instance must not
     /// inherit the first one's (or the main icon's) centre source.
@@ -1088,6 +1099,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         primeChargingClock(clock)
         let ring = ringInstance()
         var group = MenuBarGroup(name: "Power", members: [.instance(ring.id)])
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [ring])
         settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
         startRuntime(instances: [ring], chargingClock: clock)
         await settleClockTask { ticker.sleepCallCount >= 1 }
@@ -1106,6 +1118,110 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertFalse(clock.hasAnimationSurface)
         XCTAssertFalse(clock.isRunning)
         XCTAssertEqual(bar.made.first?.isVisible, false)
+    }
+
+    func testDefaultGroupOnlyMainIconKeepsNativeMenuItemAndLeavesEmptyGroupsUnplaced() {
+        let empty = MenuBarGroup(name: "Empty")
+        let defaultGroup = MenuBarGroup(
+            id: MenuBarGroup.defaultID,
+            name: "Default",
+            members: [.mainIcon]
+        )
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [empty, defaultGroup])
+        settings.appIconPlacement = .both
+        startRuntime(instances: [])
+
+        XCTAssertFalse(statusBarController.isMainIconGroupedForTesting)
+        XCTAssertTrue(
+            bar.made.isEmpty,
+            "empty groups and a main-only default group must not create status items"
+        )
+    }
+
+    func testDefaultGroupWaitsForAVisibleMemberBeforeMerging() throws {
+        var instance = textInstance(enabled: false)
+        let group = MenuBarGroup(
+            id: MenuBarGroup.defaultID,
+            name: "Default",
+            members: [.mainIcon, .instance(instance.id)]
+        )
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
+        settings.appIconPlacement = .both
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first {
+            $0.autosaveName == "statusTrio.menuBarGroup.\(group.id.uuidString)"
+        })
+        XCTAssertFalse(handle.isVisible)
+        XCTAssertNil(runtime.groupCompositionMembersForTesting(for: group.id))
+        XCTAssertFalse(statusBarController.isMainIconGroupedForTesting)
+
+        instance.isEnabled = true
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
+
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertGreaterThan(handle.length, 0)
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: group.id),
+            [.mainIcon, .instance(instance.id)]
+        )
+        XCTAssertTrue(statusBarController.isMainIconGroupedForTesting)
+
+        instance.isEnabled = false
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
+
+        XCTAssertFalse(handle.isVisible)
+        XCTAssertNil(runtime.groupCompositionMembersForTesting(for: group.id))
+        XCTAssertFalse(statusBarController.isMainIconGroupedForTesting)
+    }
+
+    func testHiddenMainIconLeavesOnlyVisibleMembersInDefaultGroup() throws {
+        let instance = textInstance()
+        let group = MenuBarGroup(
+            id: MenuBarGroup.defaultID,
+            name: "Default",
+            members: [.mainIcon, .instance(instance.id)]
+        )
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
+        settings.appIconPlacement = .dock
+        startRuntime(instances: [instance])
+
+        let handle = try XCTUnwrap(bar.made.first {
+            $0.autosaveName == "statusTrio.menuBarGroup.\(group.id.uuidString)"
+        })
+        XCTAssertTrue(handle.isVisible)
+        XCTAssertGreaterThan(handle.length, 0)
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: group.id),
+            [.instance(instance.id)]
+        )
+        XCTAssertEqual(bar.made.filter { $0.isVisible }.count, 1)
+        XCTAssertTrue(statusBarController.isMainIconGroupedForTesting)
+
+        settings.appIconPlacement = .both
+
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: group.id),
+            [.mainIcon, .instance(instance.id)]
+        )
+        XCTAssertEqual(bar.made.filter { $0.isVisible }.count, 1)
+        XCTAssertTrue(statusBarController.isMainIconGroupedForTesting)
+    }
+
+    func testHiddenMainIconWithNoVisibleMemberLeavesNoGroupSlot() {
+        let group = MenuBarGroup(
+            id: MenuBarGroup.defaultID,
+            name: "Default",
+            members: [.mainIcon]
+        )
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
+        settings.appIconPlacement = .dock
+        startRuntime(instances: [])
+
+        XCTAssertFalse(statusBarController.isMainIconGroupedForTesting)
+        XCTAssertTrue(bar.made.isEmpty)
     }
 
     /// A phase frame only re-resolves the instance that can draw it. The

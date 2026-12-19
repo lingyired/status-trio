@@ -11,6 +11,7 @@ import SwiftUI
 /// which instance and which row it edits.
 struct MenuBarInstanceEditorView: View {
     @ObservedObject var model: MenuBarInstanceEditorModel
+    let store: SettingsStore
     /// Live battery state for the "跟随数据源" preview colour. It is read, not
     /// observed, so ordinary status ticks do not rebuild the whole editor.
     let statusStore: SystemStatusStore
@@ -83,6 +84,14 @@ struct MenuBarInstanceEditorView: View {
                     layoutMenuPicker
                 }
             }
+
+            SettingsDivider()
+
+            MenuBarInstanceGroupPicker(
+                store: store,
+                instanceID: model.instance.id,
+                localization: localization
+            )
         }
     }
 

@@ -201,6 +201,9 @@ final class MenuBarInstancesRuntime: NSObject {
         overlayPresenters[id]?.presentedImageForDiagnostics
             ?? systemLayerPresenters[id]?.presentedImageForDiagnostics
     }
+    func groupCompositionMembersForTesting(for id: UUID) -> [MenuBarGroupMember]? {
+        groupCompositions[id]?.memberRanges.map(\.member)
+    }
     /// Test-visible: how many times a text instance's live ink was drawn.
     func textLayerContentsUpdateCount(for id: UUID) -> Int {
         textViews[id]?.drawCount ?? 0
@@ -324,6 +327,10 @@ final class MenuBarInstancesRuntime: NSObject {
                 store: settings,
                 localization: localization
             )
+            // Both seeders write to the shared instance store. Reconcile once
+            // after they finish so first-enable auto-join also covers ring
+            // icon instances created during startup.
+            settings.applyAutoJoinToUnassignedInstances()
         }
         latestHardware = store.hardwareMetrics.observable.snapshot
         latestStatus = store.snapshot
@@ -580,7 +587,21 @@ final class MenuBarInstancesRuntime: NSObject {
         if let groups {
             menuBarGroups = groups
         }
-        items.sync(config, groups: menuBarGroups, menuBarVisible: menuBarItemsVisible)
+        // Membership and enabled state change with configuration, never on a phase tick.
+        let drawable = Set(config.instances.lazy.filter { $0.isEnabled && $0.hasVisibleContent }.map(\.id))
+        renderableGroupIDs = Set(menuBarGroups.groups.compactMap { group in
+            guard group.isEnabled, group.members.contains(where: { member in
+                guard let id = member.instanceID else { return false }
+                return drawable.contains(id)
+            }) else { return nil }
+            return group.id
+        })
+        clearInactiveGroupPresentations()
+        items.sync(
+            config,
+            groups: statusBarGroups(from: menuBarGroups),
+            menuBarVisible: menuBarItemsVisible
+        )
         renderedFingerprints.removeAll()
         let currentIDs = Set(items.itemIDs)
         // Buttons of removed instances are not reused (ids are UUIDs); drop
@@ -638,12 +659,47 @@ final class MenuBarInstancesRuntime: NSObject {
         renderAll()
     }
 
-    /// Hides the main icon's own status item while it belongs to an enabled
-    /// group, and restores it when it leaves. The controller owns the combined
-    /// decision so the placement setting ("Dock" / "Both") still wins.
+    private var renderableGroupIDs: Set<UUID> = []
+
+    private func groupDisplaysStatusItem(_ group: MenuBarGroup) -> Bool {
+        menuBarItemsVisible && renderableGroupIDs.contains(group.id)
+    }
+
+    /// Keeps hidden instance-bearing groups in the controller so their members
+    /// do not fall back to standalone items, while omitting groups that would
+    /// otherwise create a status item without any drawable content.
+    private func statusBarGroups(from groups: MenuBarGroupsConfiguration) -> MenuBarGroupsConfiguration {
+        var result = groups
+        result.groups = groups.groups.compactMap { group in
+            let displays = groupDisplaysStatusItem(group)
+            let hasInstanceMember = group.members.contains { $0.instanceID != nil }
+            guard displays || hasInstanceMember else { return nil }
+            var effective = group
+            effective.isEnabled = displays
+            return effective
+        }
+        return result
+    }
+
+    private func clearInactiveGroupPresentations() {
+        let activeGroupIDs = menuBarItemsVisible ? renderableGroupIDs : []
+        for id in groupCompositions.keys where !activeGroupIDs.contains(id) {
+            groupCompositions[id] = nil
+        }
+        for id in overlayPresenters.keys where !activeGroupIDs.contains(id) {
+            overlayPresenters.removeValue(forKey: id)?.clear()
+        }
+        for id in systemLayerPresenters.keys where !activeGroupIDs.contains(id) {
+            systemLayerPresenters.removeValue(forKey: id)?.clear()
+        }
+    }
+
+    /// Hides the main icon's own status item while it belongs to a group that
+    /// is actually drawing other members, and restores it when the group no
+    /// longer owns a merged item.
     private func updateMainIconGrouping() {
-        let grouped = menuBarGroups.groups.contains {
-            $0.isEnabled && $0.members.contains(.mainIcon)
+        let grouped = menuBarGroups.groups.contains { group in
+            group.members.contains(.mainIcon) && renderableGroupIDs.contains(group.id)
         }
         guard grouped != mainIconGrouped else { return }
         mainIconGrouped = grouped
@@ -790,7 +846,7 @@ final class MenuBarInstancesRuntime: NSObject {
         let groupedIDs = menuBarGroups.groupedInstanceIDs
         let enabledGroupMemberIDs = Set(
             menuBarGroups.groups
-                .filter(\.isEnabled)
+                .filter { groupDisplaysStatusItem($0) }
                 .flatMap { $0.members.compactMap(\.instanceID) }
         )
         // Resolve every ring scene once for this data frame, then render. The
@@ -877,7 +933,7 @@ final class MenuBarInstancesRuntime: NSObject {
             presentLiveInk(input, measurement: measurement, in: item.button, scale: backingScale, id: instance.id)
             renderedFingerprints[instance.id] = fingerprint
         }
-        for group in menuBarGroups.groups where group.isEnabled && group.hasVisibleContent {
+        for group in menuBarGroups.groups where groupDisplaysStatusItem(group) {
             renderGroup(group, liveInputs: frameLiveInputs, now: frameNow, phase: livePhase)
         }
         refreshChargingClockClaim()
@@ -1270,7 +1326,7 @@ final class MenuBarInstancesRuntime: NSObject {
         for instance in configuration.instances where ids.contains(instance.id) {
             guard case .ring(let fields) = instance.content else { continue }
             if let group = menuBarGroups.group(containingInstance: instance.id) {
-                if group.isEnabled {
+                if groupDisplaysStatusItem(group) {
                     groupIDsToRender.insert(group.id)
                 }
                 continue
@@ -1287,7 +1343,7 @@ final class MenuBarInstancesRuntime: NSObject {
         }
         if mainIconNeedsPhase {
             for group in menuBarGroups.groups
-            where group.isEnabled && group.members.contains(.mainIcon) {
+            where group.members.contains(.mainIcon) && groupDisplaysStatusItem(group) {
                 groupIDsToRender.insert(group.id)
             }
         }

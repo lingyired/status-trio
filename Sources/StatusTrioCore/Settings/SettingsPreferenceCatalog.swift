@@ -52,7 +52,7 @@ enum SettingsPreferenceCatalog {
                 if let config = decodeMenuBarGroups(value) {
                     result[key] = encodeMenuBarGroups(config)
                 } else {
-                    result[key] = encodeMenuBarGroups(.empty)
+                    result[key] = encodeMenuBarGroups(.initial)
                     warnings.append("Invalid preference; using default: \(key)")
                 }
             } else if preference.isValid(value) {
@@ -756,11 +756,12 @@ enum SettingsPreferenceCatalog {
     /// Exported alongside `menuBarInstances` because a group references its
     /// members by instance id and the instance document preserves those ids, so
     /// a transferred document restores the same grouping instead of silently
-    /// un-merging everything.
+    /// un-merging everything. The auto-join preference and explicit independent
+    /// choices travel in this same payload, so importing never runs a bulk move.
     private static var menuBarGroupsPreference: Preference {
         Preference(
             key: "menuBarGroups",
-            defaultValue: encodeMenuBarGroups(.empty),
+            defaultValue: encodeMenuBarGroups(.initial),
             read: { encodeMenuBarGroups($0.menuBarGroups) },
             isValid: { decodeMenuBarGroups($0) != nil },
             write: { value, store in
@@ -787,7 +788,7 @@ enum SettingsPreferenceCatalog {
               let config = try? JSONDecoder().decode(MenuBarGroupsConfiguration.self, from: data) else {
             return nil
         }
-        // `validated()` keeps the first ten groups, so an oversized import is
+        // `validated()` preserves the default and up to ten custom groups, so an oversized import is
         // repaired instead of falling back to an empty configuration.
         return config.validated().config
     }

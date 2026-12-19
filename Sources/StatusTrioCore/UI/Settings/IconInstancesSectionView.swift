@@ -688,6 +688,15 @@ struct IconInstancesSectionView: View {
                 .accessibilityLabel(L(.menuBarEditorName))
             }
             .settingsRowAnchor("appIcon.editor.nameRow")
+
+            if let instance = listModel.selectedInstance {
+                SettingsDivider()
+                MenuBarInstanceGroupPicker(
+                    store: store,
+                    instanceID: instance.id,
+                    localization: localization
+                )
+            }
         }
         .onChange(of: isNameFieldFocused) { focused in
             // Commit on blur too, so a typed name is not lost by clicking away.

@@ -8,40 +8,46 @@ final class MenuBarGroupDropTests: XCTestCase {
     }
 
     @MainActor
-    func testNativeDropMovesBetweenColumnsGroupsAndRows() throws {
+    func testNativeDropMovesInstancesBetweenGroupsAndRowsAndKeepsMainIconBound() throws {
         let suite = "MenuBarGroupDragTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = SettingsStore(defaults: defaults)
         let one = MenuBarInstance(name: "CPU")
         let two = MenuBarInstance(name: "RAM")
-        store.menuBarInstances = MenuBarInstancesConfiguration(instances: [one, two])
+        let three = MenuBarInstance(name: "Disk")
+        store.menuBarInstances = MenuBarInstancesConfiguration(instances: [one, two, three])
         let first = try XCTUnwrap(store.addMenuBarGroup())
         let second = try XCTUnwrap(store.addMenuBarGroup())
         let main = MenuBarGroupMemberDragPayload.mainIcon
         let cpu = MenuBarGroupMemberDragPayload.instance(one.id)
         let ram = MenuBarGroupMemberDragPayload.instance(two.id)
+        let disk = MenuBarGroupMemberDragPayload.instance(three.id)
         XCTAssertEqual(try JSONDecoder().decode(
             MenuBarGroupMemberDragPayload.self, from: JSONEncoder().encode(cpu)
         ), cpu)
         XCTAssertFalse(cpu.drop(in: store, groupID: nil))
-        for payload in [main, cpu, ram] {
+        for payload in [cpu, ram, disk] {
             XCTAssertTrue(payload.drop(in: store, groupID: first.id))
         }
-        XCTAssertFalse(main.drop(in: store, groupID: first.id, row: 0))
+        XCTAssertEqual(store.menuBarGroups.group(id: first.id)?.members, [cpu.member, ram.member, disk.member])
+        XCTAssertTrue(disk.drop(in: store, groupID: first.id, row: 0))
+        XCTAssertEqual(store.menuBarGroups.group(id: first.id)?.members, [disk.member, cpu.member, ram.member])
+        XCTAssertFalse(disk.drop(in: store, groupID: first.id, row: 0))
         XCTAssertFalse(main.drop(in: store, groupID: first.id))
-        XCTAssertTrue(main.drop(in: store, groupID: first.id, row: 1))
-        XCTAssertEqual(store.menuBarGroups.group(id: first.id)?.members, [cpu.member, .mainIcon, ram.member])
-        XCTAssertTrue(ram.drop(in: store, groupID: first.id, row: 0))
+        XCTAssertFalse(main.drop(in: store, groupID: nil))
+        XCTAssertEqual(
+            store.menuBarGroups.group(id: MenuBarGroup.defaultID)?.members,
+            [.mainIcon]
+        )
         XCTAssertTrue(cpu.drop(in: store, groupID: second.id))
-        XCTAssertEqual(store.menuBarGroups.group(id: first.id)?.members, [ram.member, .mainIcon])
+        XCTAssertEqual(store.menuBarGroups.group(id: first.id)?.members, [disk.member, ram.member])
         XCTAssertEqual(store.menuBarGroups.group(id: second.id)?.members, [cpu.member])
         XCTAssertTrue(cpu.drop(in: store, groupID: nil))
-        XCTAssertTrue(main.drop(in: store, groupID: nil))
         XCTAssertEqual(store.menuBarGroups.group(id: second.id)?.members, [])
-        XCTAssertEqual(store.menuBarGroups.group(id: first.id)?.members, [ram.member])
+        XCTAssertTrue(store.menuBarGroups.explicitlyIndependentInstanceIDs.contains(one.id))
         store.deleteMenuBarGroup(id: second.id)
-        XCTAssertFalse(ram.drop(in: store, groupID: second.id))
+        XCTAssertFalse(cpu.drop(in: store, groupID: second.id))
         XCTAssertFalse(MenuBarGroupMemberDragPayload.instance(UUID()).drop(in: store, groupID: first.id))
     }
 

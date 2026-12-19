@@ -23,6 +23,8 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `icon.inputSourceCaseDisplay` | 输入法大小写显示 | `enumeration` | — | inputSourceCaseDisplay |
 | `icon.inputSourceMarkerStyle` | 输入源标记样式 | `enumeration` | — | inputSourceMarkerStyle |
 | `icon.localPluginDirectories` | 本地图标插件目录 | `orderedList` | — | localIconPluginDirectories.v1 |
+| `icon.menuBarGroups.autoJoin` | 新实例自动加入默认分组 | `boolean` | false | menuBarGroups.v1 |
+| `icon.menuBarGroups.membership` | 所属分组 | `map` | — | menuBarGroups.v1 |
 | `icon.network.wifiIconForEthernet` | 以太网用 Wi-Fi 图标 | `boolean` | — | showsWiFiIconForEthernet |
 | `icon.network.wifiIconForHotspot` | 热点用 Wi-Fi 图标 | `boolean` | — | showsWiFiIconForHotspot |
 | `icon.network.wifiIconForInternetSharing` | 共享用 Wi-Fi 图标 | `boolean` | — | showsWiFiIconForInternetSharing |
