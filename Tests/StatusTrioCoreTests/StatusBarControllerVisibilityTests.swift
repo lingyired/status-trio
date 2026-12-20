@@ -218,3 +218,146 @@ private final class IdleVolumeMonitor: VolumeMonitoring {
     func recover() {}
     func setDetailsVisible(_ visible: Bool) {}
 }
+
+@MainActor
+private final class AutosaveRestoringStatusItem: NSStatusItem {
+    nonisolated(unsafe) private(set) var storedVisibility = false
+    nonisolated(unsafe) private(set) var storedAutosaveName: String?
+
+    override var isVisible: Bool {
+        get { storedVisibility }
+        set { storedVisibility = newValue }
+    }
+
+    override var autosaveName: String? {
+        get { storedAutosaveName }
+        set {
+            storedAutosaveName = newValue
+            if newValue != nil {
+                storedVisibility = true
+            }
+        }
+    }
+}
+
+@MainActor
+struct StatusBarControllerAutosaveVisibilityTests {
+    @Test func deferredAutosaveNameDoesNotOverrideDefaultGroupVisibility() async throws {
+        let domain = "StatusBarControllerAutosaveVisibilityTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let settings = SettingsStore(defaults: defaults)
+        let store = SystemStatusStore(
+            batteryMonitor: IdleBatteryMonitor(),
+            wifiMonitor: IdleWiFiMonitor(),
+            volumeMonitor: IdleVolumeMonitor(),
+            initialSnapshot: .placeholder
+        )
+        let iconPresentation = makeTestIconPresentation(store: store, settings: settings)
+        iconPresentation.start()
+        defer { iconPresentation.stop() }
+        let statusItem = AutosaveRestoringStatusItem()
+        let controller = StatusBarController(
+            store: store,
+            settings: settings,
+            iconPresentation: iconPresentation,
+            localization: Localization(defaults: defaults, preferredLanguages: ["en"]),
+            isVisible: true,
+            statusItemDefaults: defaults,
+            openSettings: {},
+            quitAction: {},
+            statusItemFactory: { statusItem }
+        )
+        defer { controller.setVisible(false) }
+
+        controller.beginDefaultGroupHosting()
+        controller.setDefaultGroupVisible(false)
+        #expect(statusItem.isVisible == false)
+
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(statusItem.storedAutosaveName == "statusTrio.mainStatusItem")
+        #expect(statusItem.isVisible == false)
+    }
+
+    @Test func defaultGroupReusesMainItemAndRestoresItsHiddenPosition() async throws {
+        let domain = "StatusBarControllerDefaultGroupPlacement.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let positionKey = StatusItemPlacement.preferredPositionKey(
+            for: StatusItemPlacement.mainStatusItemAutosaveName
+        )
+        defaults.set(321.5, forKey: positionKey)
+        let settings = SettingsStore(defaults: defaults)
+        let store = SystemStatusStore(
+            batteryMonitor: IdleBatteryMonitor(),
+            wifiMonitor: IdleWiFiMonitor(),
+            volumeMonitor: IdleVolumeMonitor(),
+            initialSnapshot: .placeholder
+        )
+        let iconPresentation = makeTestIconPresentation(store: store, settings: settings)
+        iconPresentation.start()
+        defer { iconPresentation.stop() }
+        let statusItem = AutosaveRestoringStatusItem()
+        let controller = StatusBarController(
+            store: store,
+            settings: settings,
+            iconPresentation: iconPresentation,
+            localization: Localization(defaults: defaults, preferredLanguages: ["en"]),
+            isVisible: true,
+            statusItemDefaults: defaults,
+            openSettings: {},
+            quitAction: {},
+            statusItemFactory: { statusItem }
+        )
+        defer { controller.setVisible(false) }
+
+        controller.beginDefaultGroupHosting()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(statusItem.storedAutosaveName == "statusTrio.mainStatusItem")
+
+        controller.setDefaultGroupVisible(false)
+        // AppKit removes the public preferred-position entry when hidden.
+        defaults.removeObject(forKey: positionKey)
+        controller.setDefaultGroupVisible(true)
+
+        #expect(statusItem.isVisible)
+        #expect(defaults.double(forKey: positionKey) == 321.5)
+    }
+
+    @Test func hidingDefaultGroupClearsPopoverVisibility() throws {
+        let domain = "StatusBarControllerDefaultGroupHide.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let settings = SettingsStore(defaults: defaults)
+        let store = SystemStatusStore(
+            batteryMonitor: IdleBatteryMonitor(),
+            wifiMonitor: IdleWiFiMonitor(),
+            volumeMonitor: IdleVolumeMonitor(),
+            initialSnapshot: .placeholder
+        )
+        let iconPresentation = makeTestIconPresentation(store: store, settings: settings)
+        iconPresentation.start()
+        defer { iconPresentation.stop() }
+        let statusItem = AutosaveRestoringStatusItem()
+        let controller = StatusBarController(
+            store: store,
+            settings: settings,
+            iconPresentation: iconPresentation,
+            localization: Localization(defaults: defaults, preferredLanguages: ["en"]),
+            isVisible: true,
+            statusItemDefaults: defaults,
+            openSettings: {},
+            quitAction: {},
+            statusItemFactory: { statusItem }
+        )
+        defer { controller.setVisible(false) }
+
+        controller.beginDefaultGroupHosting()
+        store.setPopoverVisible(true)
+        controller.setDefaultGroupVisible(false)
+
+        #expect(store.isPopoverVisible == false)
+        #expect(statusItem.isVisible == false)
+    }
+}

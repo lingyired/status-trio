@@ -267,8 +267,8 @@ enum SettingsSemanticCatalog {
             d.provider = "core"
         },
         pref("icon.menuBarGroups.membership", "所属分组", "icon", .map,
-             "菜单栏实例和图标实例可独立显示或加入一个分组，组内间隙可调。主图标始终属于默认分组。") { d in
-            d.uiPath = "设置 › 菜单栏实例或图标实例 › 所属分组"
+             "菜单栏文字实例和图标实例可独立显示或加入一个分组，组内间隙可调。主图标始终属于默认分组。") { d in
+            d.uiPath = "设置 › 菜单栏分组 › 所属分组"
             d.storageKey = MenuBarGroupsPersistence.defaultsKey
             d.accessPolicy = SettingsAccessPolicy(transferable: true)
             d.performanceImpact = SettingsPerformanceImpact.none
@@ -516,7 +516,7 @@ enum SettingsSemanticCatalog {
             d.accessPolicy = .profileSafe
             d.provider = "core"
         },
-        pref("hardware.refresh.ui", "界面刷新间隔（秒）", "hardware", .integer, "面板、菜单栏（图标与菜单栏实例）与 Dock 两次重绘之间的最小间隔；菜单栏数据也按这个间隔更新，只限制渲染节奏，不改变采集频率。") { d in
+        pref("hardware.refresh.ui", "界面刷新间隔（秒）", "hardware", .integer, "面板、菜单栏（图标与文字实例）与 Dock 两次重绘之间的最小间隔；菜单栏数据也按这个间隔更新，只限制渲染节奏，不改变采集频率。") { d in
             d.uiPath = "设置 › 数据采集 › 界面"
             d.range = SettingsNumericRange(min: 1, max: 5)
             d.unit = "s"
@@ -1174,14 +1174,25 @@ enum SettingsSemanticCatalog {
             d.storageKey = "hardwareSSDIncludeExternalInPercentV1"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
 
-        // ---- Enumerated appearance & placement (scalar, provider-wired) ----
-        pref("icon.appIconPlacement", "图标显示位置", "icon", .enumeration, "图标显示在菜单栏、Dock 或两者（Menu Bar 与 Dock 渲染同源）。") { d in
-            d.uiPath = "设置 › 程序坞 › 位置"
-            d.options = [opt("menuBar", "菜单栏"), opt("dock", "Dock"), opt("dockOnly", "仅程序坞"), opt("both", "两者")]
-            d.storageKey = "appIconPlacement"; d.accessPolicy = .profileSafe; d.provider = "core"
+        // ---- Icon surface visibility (scalar, provider-wired) ----
+        pref("icon.showsDockIcon", "程序坞显示图标", "icon", .boolean, "是否在程序坞显示 Status Trio 图标。") { d in
+            d.uiPath = "设置 › 显示位置与程序坞 › 显示位置"
+            d.keywords = ["dock", "程序坞", "Dock"]
+            d.storageKey = "showsDockIcon"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("icon.showsMenuBarIcons", "菜单栏显示图标", "icon", .boolean, "是否在菜单栏显示主图标和图标实例。") { d in
+            d.uiPath = "设置 › 显示位置与程序坞 › 显示位置"
+            d.keywords = ["menu bar", "菜单栏", "图标"]
+            d.storageKey = "showsMenuBarIcons"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("icon.showsMenuBarTextInstances", "菜单栏显示文字实例", "icon", .boolean, "是否在菜单栏显示文字实例。") { d in
+            d.uiPath = "设置 › 显示位置与程序坞 › 显示位置"
+            d.keywords = ["menu bar", "菜单栏", "文字实例"]
+            d.storageKey = "showsMenuBarTextInstances"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        // ---- Enumerated appearance & placement (scalar, provider-wired) ----
         pref("icon.dockIconBackground", "Dock 图标背景", "icon", .enumeration, "Dock 图标背景明暗。") { d in
-            d.uiPath = "设置 › 程序坞 › Dock 背景"
+            d.uiPath = "设置 › 显示位置与程序坞 › 程序坞图标背景"
             d.options = [opt("system", "跟随系统"), opt("dark", "深色"), opt("light", "浅色")]
             d.storageKey = "dockIconBackgroundPreference"; d.accessPolicy = .profileSafe; d.provider = "core"
         },

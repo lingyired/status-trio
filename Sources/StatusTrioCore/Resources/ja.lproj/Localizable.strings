@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "承認待ちです。「システム設定 › 一般 › ログイン項目」で Status Trio を許可してください。";
 "settings.launchAtLogin.openLoginItems" = "ログイン項目を開く";
 "settings.launchAtLogin.failure" = "ログイン項目を更新できませんでした。「システム設定 › 一般 › ログイン項目」で管理できます。";
-"settings.appIconPlacement" = "Status Trio の表示場所";
+"settings.appIconPlacement" = "表示位置";
 "settings.appIconPlacement.description" = "ライブステータスアイコンを表示する場所を選択します。";
 "settings.appIconPlacement.menuBar" = "メニューバー";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "独立表示";
 "menubar.instance.group.hint" = "グループに追加すると、グループ内のインスタンスの間隔を自由に調整して、メニューバーをよりコンパクトにできます。";
 "menubar.groups.kindRing" = "アイコンのインスタンス";
-"menubar.groups.kindText" = "メニューバーのインスタンス";
+"menubar.groups.kindText" = "メニューバーのテキストインスタンス";
+"menubar.groups.kindRingChip" = "アイコン";
+"menubar.groups.kindTextChip" = "テキスト";
 "menubar.editor.instances" = "インスタンス";
 "menubar.editor.new" = "新規";
 "menubar.editor.blankInstance" = "空のインスタンス";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "（読み込み済み）";
 "menubar.editor.importFailed" = "インスタンスを読み込めませんでした";
 "menubar.editor.exportFailed" = "インスタンスを書き出せませんでした";
-"menubar.editor.instanceLimit" = "メニューバーのインスタンスは最大 20 個まで追加できます。";
+"menubar.editor.instanceLimit" = "メニューバーのテキストインスタンスは最大 20 個まで追加できます。";
 "menubar.editor.paletteHint" = "メトリクスを行にドラッグするか、クリックして選択中の行に追加します。";
 "menubar.editor.metrics" = "メトリクス";
 "menubar.editor.textIcons" = "テキストとアイコン";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "このプリセットでは値は変わりませんでした。";
 "collection.group.interface" = "インターフェース";
 "collection.row.uiRefresh" = "インターフェースの更新間隔";
-"collection.note.uiRefresh" = "パネル、メニューバー（アイコンとメニューバーインスタンス）、Dock の再描画だけを制限します。メニューバーのデータも同じ間隔で更新されます。サンプリング周期は変わりません。";
+"collection.note.uiRefresh" = "パネル、メニューバー（アイコンとテキストインスタンス）、Dock の再描画だけを制限します。メニューバーのデータも同じ間隔で更新されます。サンプリング周期は変わりません。";
 "collection.slider.rangeFormat" = "範囲 %d〜%d 秒";
 "collection.note.targetCadence" = "以下の秒数は、コレクターに利用者がいるときの目標間隔です。利用者がいないとコレクターは停止し、この周期でポーリングしません。";
 "collection.note.idleFormat" = "現在はサンプリングしていません。利用時は %d 秒ごと。";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "アイコンインスタンスを読み込む…";
 "settings.appIcon.importRingEmpty" = "選択した書類に読み込めるアイコンインスタンスがありません。";
 "settings.appIcon.exportRings" = "すべてのアイコンインスタンスを書き出す…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "表示位置と Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "メインアイコンは Dock のみに表示されます。メニューバーに設定した %d 個のインスタンスはこの設定に関係なく表示されます。";
 "settings.appIconPlacement.dockOnly" = "Dock のみ";
+"settings.appIcon.showInDock" = "Dock にアイコンを表示";
+"settings.appIcon.showInMenuBar" = "メニューバーにアイコンを表示";
+"settings.appIcon.showInMenuBar.hint" = "メインアイコンとアイコンのインスタンスを含みます。";
+"settings.appIcon.showMenuBarTextInstances" = "メニューバーにテキストインスタンスを表示";
 "settings.appIcon.dockOnlyHiddenHint" = "メニューバーも非表示になります。メインアイコンと %d 個のインスタンスは設定を保持しますが、ステータス項目は表示されません。";
 "menubar.editor.rightClick" = "右クリック";
 "menubar.editor.rightClick.description" = "このインスタンスを右クリックしたときの動作。";

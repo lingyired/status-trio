@@ -26,6 +26,23 @@ struct CoreSettingsProviderTests {
         #expect(provider.value(for: "panel.behavior.showOnHover") == .bool(false))
     }
 
+    @Test("Independent icon visibility switches round-trip through the provider")
+    func iconVisibilityRoundTrip() {
+        let (store, _) = makeStore()
+        let provider = CoreSettingsProvider(store: store)
+
+        provider.setValue(.bool(true), for: "icon.showsDockIcon")
+        provider.setValue(.bool(false), for: "icon.showsMenuBarIcons")
+        provider.setValue(.bool(false), for: "icon.showsMenuBarTextInstances")
+
+        #expect(store.showsDockIcon == true)
+        #expect(store.showsMenuBarIcons == false)
+        #expect(store.showsMenuBarTextInstances == false)
+        #expect(provider.value(for: "icon.showsDockIcon") == .bool(true))
+        #expect(provider.value(for: "icon.showsMenuBarIcons") == .bool(false))
+        #expect(provider.value(for: "icon.showsMenuBarTextInstances") == .bool(false))
+    }
+
     @Test("Slider wheel preference round-trips through the core provider")
     func sliderWheelRoundTrip() {
         let (store, _) = makeStore()

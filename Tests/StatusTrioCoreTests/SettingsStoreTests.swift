@@ -1968,14 +1968,137 @@ final class SettingsStoreTests: XCTestCase {
         defer { clear(suite) }
 
         let store = SettingsStore(defaults: suite.defaults)
-        var published: [AppIconPlacement] = []
-        let cancellable = store.$appIconPlacement.dropFirst().sink { published.append($0) }
+        var published: [AppIconVisibility] = []
+        let cancellable = store.$appIconVisibility.dropFirst().sink { published.append($0) }
         defer { cancellable.cancel() }
 
         store.appIconPlacement = .dock
         store.appIconPlacement = .both
 
-        XCTAssertEqual(published, [.dock, .both])
+        XCTAssertEqual(
+            published,
+            [AppIconVisibility(legacy: .dock), AppIconVisibility(legacy: .both)]
+        )
+    }
+
+    func testAppIconVisibilityDefaultsAndPersistsIndependently() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+
+        let first = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(first.appIconVisibility, .default)
+        XCTAssertEqual(
+            suite.defaults.object(forKey: SettingsStore.showsDockIconDefaultsKey) as? Bool,
+            nil
+        )
+        XCTAssertEqual(
+            suite.defaults.object(forKey: SettingsStore.showsMenuBarIconsDefaultsKey) as? Bool,
+            nil
+        )
+        XCTAssertEqual(
+            suite.defaults.object(
+                forKey: SettingsStore.showsMenuBarTextInstancesDefaultsKey
+            ) as? Bool,
+            nil
+        )
+
+        first.showsDockIcon = true
+        first.showsMenuBarIcons = false
+        first.showsMenuBarTextInstances = false
+
+        XCTAssertEqual(
+            suite.defaults.object(forKey: SettingsStore.showsDockIconDefaultsKey) as? Bool,
+            true
+        )
+        XCTAssertEqual(
+            suite.defaults.object(forKey: SettingsStore.showsMenuBarIconsDefaultsKey) as? Bool,
+            false
+        )
+        XCTAssertEqual(
+            suite.defaults.object(
+                forKey: SettingsStore.showsMenuBarTextInstancesDefaultsKey
+            ) as? Bool,
+            false
+        )
+        XCTAssertEqual(
+            suite.defaults.string(forKey: SettingsStore.appIconPlacementDefaultsKey),
+            AppIconPlacement.dockOnly.rawValue
+        )
+
+        let reloaded = SettingsStore(defaults: suite.defaults)
+        XCTAssertEqual(reloaded.appIconVisibility, AppIconVisibility(
+            showsDockIcon: true,
+            showsMenuBarIcons: false,
+            showsMenuBarTextInstances: false
+        ))
+    }
+
+    func testLegacyAppIconPlacementSeedsMissingVisibilitySwitches() {
+        for placement in AppIconPlacement.allCases {
+            let suite = makeSuite()
+            defer { clear(suite) }
+            suite.defaults.set(
+                placement.rawValue,
+                forKey: SettingsStore.appIconPlacementDefaultsKey
+            )
+
+            XCTAssertEqual(
+                SettingsStore(defaults: suite.defaults).appIconVisibility,
+                AppIconVisibility(legacy: placement),
+                "legacy placement \(placement.rawValue)"
+            )
+        }
+    }
+
+    func testNewVisibilityKeysWinOverLegacyPlacement() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        suite.defaults.set(
+            AppIconPlacement.dockOnly.rawValue,
+            forKey: SettingsStore.appIconPlacementDefaultsKey
+        )
+        suite.defaults.set(true, forKey: SettingsStore.showsMenuBarIconsDefaultsKey)
+
+        let store = SettingsStore(defaults: suite.defaults)
+
+        XCTAssertEqual(store.appIconVisibility, AppIconVisibility(
+            showsDockIcon: true,
+            showsMenuBarIcons: true,
+            showsMenuBarTextInstances: false
+        ))
+    }
+
+    func testIndependentVisibilitySwitchesPublishChanges() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        var published: [AppIconVisibility] = []
+        let cancellable = store.$appIconVisibility.dropFirst().sink {
+            published.append($0)
+        }
+        defer { cancellable.cancel() }
+
+        store.showsDockIcon = true
+        store.showsMenuBarIcons = false
+        store.showsMenuBarTextInstances = false
+
+        XCTAssertEqual(published, [
+            AppIconVisibility(
+                showsDockIcon: true,
+                showsMenuBarIcons: true,
+                showsMenuBarTextInstances: true
+            ),
+            AppIconVisibility(
+                showsDockIcon: true,
+                showsMenuBarIcons: false,
+                showsMenuBarTextInstances: true
+            ),
+            AppIconVisibility(
+                showsDockIcon: true,
+                showsMenuBarIcons: false,
+                showsMenuBarTextInstances: false
+            ),
+        ])
     }
 
     func testMenuBarRightClickActionDefaultsToContextMenu() {

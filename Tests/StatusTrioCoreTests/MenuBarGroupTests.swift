@@ -6,15 +6,13 @@ import XCTest
 /// These tests pin the stored rules, the persistence round trip and the
 /// composition maths the click routing depends on.
 final class MenuBarGroupTests: XCTestCase {
-    func testStandaloneMainIconFollowsPlacementAcrossGroupChanges() {
-        for placement in AppIconPlacement.allCases {
-            var visibility = MainIconMenuBarVisibility(requested: true)
-            visibility.grouped = true
-            visibility.requested = placement.showsMenuBarIcon
-            XCTAssertFalse(visibility.standalone)
-            visibility.grouped = false
-            XCTAssertEqual(visibility.standalone, placement == .menuBar || placement == .both)
-        }
+    func testValidatedConfigurationAlwaysKeepsMainIconInDefaultGroup() {
+        let config = MenuBarGroupsConfiguration(groups: [
+            MenuBarGroup(name: "Custom", members: [.mainIcon])
+        ])
+        let validated = config.validated().config
+        XCTAssertTrue(validated.group(id: MenuBarGroup.defaultID)?.members.contains(.mainIcon) == true)
+        XCTAssertTrue(validated.group(id: MenuBarGroup.defaultID)?.isEnabled == true)
     }
 
     // MARK: - Validation
@@ -64,6 +62,13 @@ final class MenuBarGroupTests: XCTestCase {
         XCTAssertEqual(MenuBarGroup.clampedGap(-4), 0)
         XCTAssertEqual(MenuBarGroup.clampedGap(99), MenuBarGroup.gapRange.upperBound)
         XCTAssertEqual(MenuBarGroup.clampedGap(.nan), MenuBarGroup.defaultGap)
+    }
+
+    func testNewGroupsDefaultToTwoPointGap() {
+        XCTAssertEqual(MenuBarGroup.defaultGap, 2)
+        XCTAssertEqual(MenuBarGroup().gap, 2)
+        XCTAssertEqual(MenuBarGroup.defaultGroup.gap, 2)
+        XCTAssertTrue(MenuBarGroupsConfiguration.initial.groups.allSatisfy { $0.gap == 2 })
     }
 
     func testGroupLimitKeepsFirstGroups() {

@@ -136,7 +136,8 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
             let snapshot = SettingsPreferenceCatalog.snapshot(store)
             let expected: Set<String> = [
-                "appIconPlacement", "dockIconBackgroundPreference", "panelBackgroundStyle",
+                "showsDockIcon", "showsMenuBarIcons", "showsMenuBarTextInstances",
+                "dockIconBackgroundPreference", "panelBackgroundStyle",
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
                 "popupPanelScrollWheelAdjustsSliders",
@@ -182,6 +183,9 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
     func testRoundTripIncludesBothIconSurfacesAndPersistsThroughStoreSetters() {
         withStore { source, _ in
             source.iconSize = 31
+            source.showsDockIcon = true
+            source.showsMenuBarIcons = false
+            source.showsMenuBarTextInstances = false
             source.showsMenuBarChargingEffect = false
             source.showsDockChargingEffect = true
             source.monochromeChargingRing = false
@@ -488,14 +492,13 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
 
     func testStrictBooleansEnumsAndNullableOverrides() {
         let values: [String: SettingsTransferValue] = [
-            "showsMenuBarChargingEffect": .number(0), "appIconPlacement": .string("invented"),
+            "showsMenuBarChargingEffect": .number(0),
             "batteryOnBatteryMarker": .string("invented"), "bluetoothAudioIconChoiceRawValue": .string("private-symbol"),
             "popupVolumeScrollFeedbackOverride": .string("true"), "monochromeChargingRing": .number(1)
         ]
         let result = SettingsPreferenceCatalog.prepare(values)
         XCTAssertEqual(result.warnings.count, values.count)
         XCTAssertEqual(result.values["showsMenuBarChargingEffect"], .bool(true))
-        XCTAssertEqual(result.values["appIconPlacement"], .string("menuBar"))
         XCTAssertEqual(result.values["batteryOnBatteryMarker"], .string("percentage"))
         XCTAssertEqual(result.values["bluetoothAudioIconChoiceRawValue"], .string("automatic"))
         XCTAssertEqual(result.values["popupVolumeScrollFeedbackOverride"], .null)
@@ -507,6 +510,35 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             XCTAssertNil(store.monochromeChargingRing)
             XCTAssertNil(store.popupVolumeScrollFeedbackOverride)
         }
+    }
+
+    func testLegacyAppIconPlacementImportSeedsMissingVisibilitySwitches() {
+        let dock = SettingsPreferenceCatalog.prepare(["appIconPlacement": .string("dock")])
+        XCTAssertTrue(dock.warnings.isEmpty)
+        XCTAssertEqual(dock.values["showsDockIcon"], .bool(true))
+        XCTAssertEqual(dock.values["showsMenuBarIcons"], .bool(false))
+        XCTAssertEqual(dock.values["showsMenuBarTextInstances"], .bool(true))
+
+        let dockOnly = SettingsPreferenceCatalog.prepare(["appIconPlacement": .string("dockOnly")])
+        XCTAssertTrue(dockOnly.warnings.isEmpty)
+        XCTAssertEqual(dockOnly.values["showsDockIcon"], .bool(true))
+        XCTAssertEqual(dockOnly.values["showsMenuBarIcons"], .bool(false))
+        XCTAssertEqual(dockOnly.values["showsMenuBarTextInstances"], .bool(false))
+
+        // Explicit new keys win over the legacy projection.
+        let explicit = SettingsPreferenceCatalog.prepare([
+            "appIconPlacement": .string("dockOnly"),
+            "showsMenuBarIcons": .bool(true),
+        ])
+        XCTAssertEqual(explicit.values["showsDockIcon"], .bool(true))
+        XCTAssertEqual(explicit.values["showsMenuBarIcons"], .bool(true))
+        XCTAssertEqual(explicit.values["showsMenuBarTextInstances"], .bool(false))
+
+        let invalid = SettingsPreferenceCatalog.prepare(["appIconPlacement": .string("invented")])
+        XCTAssertEqual(invalid.warnings.count, 1)
+        XCTAssertEqual(invalid.values["showsDockIcon"], .bool(false))
+        XCTAssertEqual(invalid.values["showsMenuBarIcons"], .bool(true))
+        XCTAssertEqual(invalid.values["showsMenuBarTextInstances"], .bool(true))
     }
 
     func testBatteryMarkersRespectStateSpecificOptions() {

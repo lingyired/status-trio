@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "In attesa di approvazione. Consenti Status Trio in Impostazioni di Sistema › Generali › Elementi login.";
 "settings.launchAtLogin.openLoginItems" = "Apri elementi login";
 "settings.launchAtLogin.failure" = "Impossibile aggiornare l’elemento login. Puoi gestirlo in Impostazioni di Sistema › Generali › Elementi login.";
-"settings.appIconPlacement" = "Mostra Status Trio in";
+"settings.appIconPlacement" = "Mostra in";
 "settings.appIconPlacement.description" = "Determina dove rimane disponibile l’icona di stato dinamica.";
 "settings.appIconPlacement.menuBar" = "Barra dei menu";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "Indipendente";
 "menubar.instance.group.hint" = "Dopo aver aggiunto un’istanza a un gruppo, puoi regolare liberamente lo spazio tra le istanze per rendere la barra dei menu più compatta.";
 "menubar.groups.kindRing" = "Istanza dell’icona";
-"menubar.groups.kindText" = "Istanza della barra dei menu";
+"menubar.groups.kindText" = "Istanza di testo della barra dei menu";
+"menubar.groups.kindRingChip" = "Icona";
+"menubar.groups.kindTextChip" = "Testo";
 "menubar.editor.instances" = "Istanze";
 "menubar.editor.new" = "Nuovo";
 "menubar.editor.blankInstance" = "Istanza vuota";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "(Importata)";
 "menubar.editor.importFailed" = "Impossibile importare l’istanza";
 "menubar.editor.exportFailed" = "Impossibile esportare l’istanza";
-"menubar.editor.instanceLimit" = "Puoi aggiungere fino a 20 istanze nella barra dei menu.";
+"menubar.editor.instanceLimit" = "Puoi aggiungere fino a 20 istanze di testo nella barra dei menu.";
 "menubar.editor.paletteHint" = "Trascina una metrica in una riga o fai clic per aggiungerla alla riga selezionata.";
 "menubar.editor.metrics" = "Metriche";
 "menubar.editor.textIcons" = "Testo e icone";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "Questo livello non ha modificato alcun valore.";
 "collection.group.interface" = "Interfaccia";
 "collection.row.uiRefresh" = "Intervallo di aggiornamento dell’interfaccia";
-"collection.note.uiRefresh" = "Limita solo i ridisegni di pannello, barra dei menu (icona e istanze della barra dei menu) e Dock; i dati della barra dei menu seguono lo stesso intervallo. La cadenza di campionamento non cambia.";
+"collection.note.uiRefresh" = "Limita solo i ridisegni di pannello, barra dei menu (icone e istanze di testo) e Dock; i dati della barra dei menu seguono lo stesso intervallo. La cadenza di campionamento non cambia.";
 "collection.slider.rangeFormat" = "Intervallo %d–%d s";
 "collection.note.targetCadence" = "I secondi sotto sono intervalli obiettivo finché un collector ha un consumatore. Senza consumatore il collector va in pausa e non interroga a questo ritmo.";
 "collection.note.idleFormat" = "Ora non campiona; quando usato, ogni %d s.";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "Importa istanze icone…";
 "settings.appIcon.importRingEmpty" = "Nessuna istanza icona importabile nel documento selezionato.";
 "settings.appIcon.exportRings" = "Esporta tutte le istanze icone…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "Posizione di visualizzazione e Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "L’icona principale è solo nel Dock. Le %d istanze della barra dei menu restano visibili e non dipendono da questa impostazione.";
 "settings.appIconPlacement.dockOnly" = "Solo Dock";
+"settings.appIcon.showInDock" = "Mostra icona nel Dock";
+"settings.appIcon.showInMenuBar" = "Mostra icone nella barra dei menu";
+"settings.appIcon.showInMenuBar.hint" = "Include l’icona principale e le istanze di icona.";
+"settings.appIcon.showMenuBarTextInstances" = "Mostra istanze di testo nella barra dei menu";
 "settings.appIcon.dockOnlyHiddenHint" = "Anche la barra dei menu viene nascosta: l’icona principale e le %d istanze mantengono le impostazioni ma non mostrano elementi.";
 "menubar.editor.rightClick" = "Clic destro";
 "menubar.editor.rightClick.description" = "Cosa esegue un clic destro su questa istanza.";

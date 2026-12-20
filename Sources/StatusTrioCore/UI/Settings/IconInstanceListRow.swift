@@ -14,6 +14,10 @@ struct IconInstanceListRow<Actions: View>: View {
     /// `nil` on the main row, which has no persisted enable state of its own.
     var isEnabled: Binding<Bool>? = nil
     var nameLineLimit: Int? = 1
+    /// Set only by the menu-bar groups page, where ring and text instances
+    /// share one list and need a kind chip.
+    var kindLabel: String? = nil
+    var showsDockBadge = true
     @ViewBuilder var actions: () -> Actions
 
     private func L(_ key: LocalizationKey) -> String {
@@ -37,6 +41,22 @@ struct IconInstanceListRow<Actions: View>: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
+                    if let kindLabel {
+                        Text(kindLabel)
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(Color.primary.opacity(0.08))
+                            )
+                            .accessibilityLabel(kindLabel)
+                            .settingsRowAnchor("menubar.groups.kindChip")
+                    }
+
                     Text(name)
                         .font(.system(size: 12.5, weight: .medium))
                         .lineLimit(nameLineLimit)
@@ -44,7 +64,7 @@ struct IconInstanceListRow<Actions: View>: View {
                         .fixedSize(horizontal: false, vertical: nameLineLimit == nil)
                         .help(name)
 
-                    if row.isMain {
+                    if row.isMain && showsDockBadge {
                         Text(L(.settingsAppIconDockBadge))
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(.secondary)

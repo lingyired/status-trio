@@ -428,6 +428,44 @@ final class MenuBarDefaultGroupUITests: XCTestCase {
         XCTAssertTrue(autoJoinHint.contains("尚未启用"))
         XCTAssertTrue(autoJoinHint.contains("预设"))
     }
+
+    func testGroupRowsShowKindChipOnlyForInstances() {
+        let suite = makeDefaults()
+        defer { suite.defaults.removePersistentDomain(forName: suite.suite) }
+        let store = SettingsStore(defaults: suite.defaults)
+        let localization = Localization(defaults: suite.defaults, preferredLanguages: ["zh-Hans"])
+        let ring = MenuBarInstance(
+            name: "CPU",
+            content: .ring(IconLayerFields(settings: store))
+        )
+        let text = MenuBarInstance(name: "Clock")
+
+        XCTAssertNil(MenuBarGroupUI.kindChipKey(for: nil))
+        XCTAssertEqual(MenuBarGroupUI.kindChipKey(for: ring), .menuBarGroupsKindRingChip)
+        XCTAssertEqual(MenuBarGroupUI.kindChipKey(for: text), .menuBarGroupsKindTextChip)
+        XCTAssertEqual(localization.string(.menuBarGroupsKindRingChip), "图标")
+        XCTAssertEqual(localization.string(.menuBarGroupsKindTextChip), "文字")
+
+        func anchors(for instance: MenuBarInstance?) -> Set<String> {
+            let row = MenuBarGroupInstanceRow(
+                instance: instance, store: store, localization: localization
+            ) {
+                Color.clear.frame(width: 20, height: 24)
+            }
+            let hosting = NSHostingView(rootView: row)
+            hosting.frame = NSRect(x: 0, y: 0, width: 260, height: 80)
+            hosting.layoutSubtreeIfNeeded()
+            return Set(
+                hosting.menuBarGroupUIDescendants()
+                    .map { $0.accessibilityIdentifier() }
+                    .filter { !$0.isEmpty }
+            )
+        }
+
+        XCTAssertFalse(anchors(for: nil).contains("menubar.groups.kindChip"))
+        XCTAssertTrue(anchors(for: ring).contains("menubar.groups.kindChip"))
+        XCTAssertTrue(anchors(for: text).contains("menubar.groups.kindChip"))
+    }
 }
 
 @MainActor

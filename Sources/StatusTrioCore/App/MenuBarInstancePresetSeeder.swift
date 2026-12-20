@@ -11,6 +11,7 @@ enum MenuBarInstancePresetSeeder {
     ) {
         var config = store.menuBarInstances
         var changed = Self.migrateLegacyWidths(&config)
+        var autoJoinCandidates = Set<UUID>()
 
         for preset in MenuBarPreset.allCases {
             if config.instances.contains(where: { $0.presetID == preset.rawValue }) {
@@ -26,6 +27,7 @@ enum MenuBarInstancePresetSeeder {
                 // and settings imports do not gain a duplicate.
                 config.instances[index].presetID = preset.rawValue
                 config.instances[index].nameOverride = nil
+                autoJoinCandidates.insert(config.instances[index].id)
                 changed = true
                 continue
             }
@@ -33,12 +35,15 @@ enum MenuBarInstancePresetSeeder {
             guard config.instances.count < MenuBarInstancesConfiguration.maximumInstances else {
                 break
             }
-            config.instances.append(preset.makeBuiltIn(localization: localization))
+            let instance = preset.makeBuiltIn(localization: localization)
+            config.instances.append(instance)
+            autoJoinCandidates.insert(instance.id)
             changed = true
         }
 
         if changed {
             store.menuBarInstances = config
+            store.applyAutoJoinToUnassignedInstances(instanceIDs: autoJoinCandidates)
         }
     }
 

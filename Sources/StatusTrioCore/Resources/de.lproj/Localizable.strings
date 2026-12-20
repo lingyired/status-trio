@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "Warte auf Freigabe. Erlaube Status Trio in Systemeinstellungen › Allgemein › Anmeldeobjekte.";
 "settings.launchAtLogin.openLoginItems" = "Anmeldeobjekte öffnen";
 "settings.launchAtLogin.failure" = "Das Anmeldeobjekt konnte nicht aktualisiert werden. Verwalte es in Systemeinstellungen › Allgemein › Anmeldeobjekte.";
-"settings.appIconPlacement" = "Status Trio anzeigen in";
+"settings.appIconPlacement" = "Anzeigen in";
 "settings.appIconPlacement.description" = "Legt fest, wo das Live-Statussymbol verfügbar bleibt.";
 "settings.appIconPlacement.menuBar" = "Menüleiste";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "Eigenständig";
 "menubar.instance.group.hint" = "Nach dem Beitritt zu einer Gruppe können Sie den Abstand zwischen den Instanzen frei anpassen, damit die Menüleiste kompakter wird.";
 "menubar.groups.kindRing" = "Symbol-Instanz";
-"menubar.groups.kindText" = "Menüleisten-Instanz";
+"menubar.groups.kindText" = "Menüleisten-Textinstanz";
+"menubar.groups.kindRingChip" = "Symbol";
+"menubar.groups.kindTextChip" = "Text";
 "menubar.editor.instances" = "Instanzen";
 "menubar.editor.new" = "Neu";
 "menubar.editor.blankInstance" = "Leere Instanz";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "(Importiert)";
 "menubar.editor.importFailed" = "Instanz konnte nicht importiert werden";
 "menubar.editor.exportFailed" = "Instanz konnte nicht exportiert werden";
-"menubar.editor.instanceLimit" = "Sie können bis zu 20 Menüleisten-Instanzen hinzufügen.";
+"menubar.editor.instanceLimit" = "Sie können bis zu 20 Menüleisten-Textinstanzen hinzufügen.";
 "menubar.editor.paletteHint" = "Messwert in eine Zeile ziehen oder klicken, um ihn der ausgewählten Zeile hinzuzufügen.";
 "menubar.editor.metrics" = "Messwerte";
 "menubar.editor.textIcons" = "Text & Symbole";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "Diese Stufe hat keinen Wert geändert.";
 "collection.group.interface" = "Oberfläche";
 "collection.row.uiRefresh" = "Oberflächen-Aktualisierungsintervall";
-"collection.note.uiRefresh" = "Begrenzt nur Neuzeichnungen von Panel, Menüleiste (Symbol und Menüleisten-Instanzen) und Dock; Menüleisten-Daten folgen demselben Intervall. Die Abtastrate bleibt unverändert.";
+"collection.note.uiRefresh" = "Begrenzt nur Neuzeichnungen von Panel, Menüleiste (Symbole und Textinstanzen) und Dock; Menüleisten-Daten folgen demselben Intervall. Die Abtastrate bleibt unverändert.";
 "collection.slider.rangeFormat" = "Bereich %d–%d s";
 "collection.note.targetCadence" = "Die Sekunden unten sind Zielintervalle, solange ein Collector einen Verbraucher hat. Ohne Verbraucher pausiert der Collector und fragt nicht in diesem Takt ab.";
 "collection.note.idleFormat" = "Wird derzeit nicht abgetastet; bei Nutzung alle %d s.";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "Symbol-Instanzen importieren…";
 "settings.appIcon.importRingEmpty" = "Keine importierbaren Symbol-Instanzen im ausgewählten Dokument.";
 "settings.appIcon.exportRings" = "Alle Symbol-Instanzen exportieren…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "Anzeigeposition & Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "Das Hauptsymbol ist nur im Dock sichtbar. Die %d Menüleisten-Instanzen bleiben sichtbar und sind von dieser Einstellung unabhängig.";
 "settings.appIconPlacement.dockOnly" = "Nur Dock";
+"settings.appIcon.showInDock" = "Symbol im Dock anzeigen";
+"settings.appIcon.showInMenuBar" = "Symbole in der Menüleiste anzeigen";
+"settings.appIcon.showInMenuBar.hint" = "Enthält das Hauptsymbol und Symbol-Instanzen.";
+"settings.appIcon.showMenuBarTextInstances" = "Textinstanzen in der Menüleiste anzeigen";
 "settings.appIcon.dockOnlyHiddenHint" = "Die Menüleiste wird ebenfalls ausgeblendet: Hauptsymbol und %d Instanzen behalten ihre Einstellungen, zeigen aber keine Statusobjekte.";
 "menubar.editor.rightClick" = "Rechtsklick";
 "menubar.editor.rightClick.description" = "Was ein Rechtsklick auf diese Instanz ausführt.";

@@ -250,13 +250,23 @@ final class SettingsStore: ObservableObject {
     /// first-enable prompt. Ring icon presets and menu-bar presets share the
     /// same instance store, so both kinds must be considered here.
     func applyAutoJoinToUnassignedInstances() {
+        applyAutoJoinToUnassignedInstances(
+            instanceIDs: Set(menuBarInstances.instances.map(\.id))
+        )
+    }
+
+    /// Applies auto-join only to instances created or adopted by the current
+    /// seeding operation. Existing unassigned instances must stay untouched
+    /// when the user chose "new instances only".
+    func applyAutoJoinToUnassignedInstances(instanceIDs: Set<UUID>) {
         guard menuBarGroups.autoJoinDefaultGroup else { return }
         var config = normalizedMenuBarGroups(menuBarGroups)
         guard let defaultIndex = config.groups.firstIndex(where: { $0.id == MenuBarGroup.defaultID }) else { return }
         var grouped = config.groupedInstanceIDs
         var changed = false
         for instance in menuBarInstances.instances {
-            guard !grouped.contains(instance.id),
+            guard instanceIDs.contains(instance.id),
+                  !grouped.contains(instance.id),
                   !config.explicitlyIndependentInstanceIDs.contains(instance.id),
                   config.groups[defaultIndex].members.count < MenuBarGroupsConfiguration.maximumDefaultMembers else { break }
             config.groups[defaultIndex].members.append(.instance(instance.id))
@@ -843,7 +853,12 @@ final class SettingsStore: ObservableObject {
     /// means "follow the macOS system switch"; present is an explicit choice.
     static let popupVolumeScrollFeedbackDefaultsKey = VolumeScrollFeedbackPreference.key
 
+    /// Retired four-way placement. Read once to seed the three visibility
+    /// switches and kept updated as a downgrade projection.
     static let appIconPlacementDefaultsKey = "appIconPlacement"
+    static let showsDockIconDefaultsKey = "showsDockIcon"
+    static let showsMenuBarIconsDefaultsKey = "showsMenuBarIcons"
+    static let showsMenuBarTextInstancesDefaultsKey = "showsMenuBarTextInstances"
     static let dockIconBackgroundPreferenceDefaultsKey = "dockIconBackgroundPreference"
     static let menuBarRightClickActionDefaultsKey = "menuBarRightClickAction.v1"
     /// Raw value of `StatusTrioAppearance` (#406). Missing or unknown values
@@ -942,10 +957,50 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    @Published var appIconPlacement: AppIconPlacement {
+    /// The three independent visibility switches. This is the source of truth
+    /// for the Dock and menu-bar icon surfaces.
+    @Published var appIconVisibility: AppIconVisibility {
         didSet {
-            defaults.set(appIconPlacement.rawValue, forKey: Self.appIconPlacementDefaultsKey)
+            defaults.set(
+                appIconVisibility.showsDockIcon,
+                forKey: Self.showsDockIconDefaultsKey
+            )
+            defaults.set(
+                appIconVisibility.showsMenuBarIcons,
+                forKey: Self.showsMenuBarIconsDefaultsKey
+            )
+            defaults.set(
+                appIconVisibility.showsMenuBarTextInstances,
+                forKey: Self.showsMenuBarTextInstancesDefaultsKey
+            )
+            // Keep a readable projection for a downgrade to the four-way build.
+            defaults.set(
+                appIconVisibility.legacyPlacement.rawValue,
+                forKey: Self.appIconPlacementDefaultsKey
+            )
         }
+    }
+
+    var showsDockIcon: Bool {
+        get { appIconVisibility.showsDockIcon }
+        set { appIconVisibility.showsDockIcon = newValue }
+    }
+
+    var showsMenuBarIcons: Bool {
+        get { appIconVisibility.showsMenuBarIcons }
+        set { appIconVisibility.showsMenuBarIcons = newValue }
+    }
+
+    var showsMenuBarTextInstances: Bool {
+        get { appIconVisibility.showsMenuBarTextInstances }
+        set { appIconVisibility.showsMenuBarTextInstances = newValue }
+    }
+
+    /// Legacy four-way projection used by telemetry, logs and older tests.
+    /// New code reads `appIconVisibility` directly.
+    var appIconPlacement: AppIconPlacement {
+        get { appIconVisibility.legacyPlacement }
+        set { appIconVisibility = AppIconVisibility(legacy: newValue) }
     }
 
     @Published var dockIconBackgroundPreference: DockIconBackgroundPreference {
@@ -4074,9 +4129,18 @@ final class SettingsStore: ObservableObject {
         )
 
         let storedAppIconPlacement = defaults.string(forKey: Self.appIconPlacementDefaultsKey)
-        self.appIconPlacement = storedAppIconPlacement
-            .flatMap(AppIconPlacement.init(rawValue:))
-            ?? .menuBar
+        let legacyVisibility = AppIconVisibility(
+            legacy: storedAppIconPlacement.flatMap(AppIconPlacement.init(rawValue:)) ?? .menuBar
+        )
+        self.appIconVisibility = AppIconVisibility(
+            showsDockIcon: defaults.object(forKey: Self.showsDockIconDefaultsKey) as? Bool
+                ?? legacyVisibility.showsDockIcon,
+            showsMenuBarIcons: defaults.object(forKey: Self.showsMenuBarIconsDefaultsKey) as? Bool
+                ?? legacyVisibility.showsMenuBarIcons,
+            showsMenuBarTextInstances: defaults.object(
+                forKey: Self.showsMenuBarTextInstancesDefaultsKey
+            ) as? Bool ?? legacyVisibility.showsMenuBarTextInstances
+        )
         let storedDockIconBackgroundPreference = defaults.string(
             forKey: Self.dockIconBackgroundPreferenceDefaultsKey
         )

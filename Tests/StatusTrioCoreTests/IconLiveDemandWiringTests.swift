@@ -28,13 +28,19 @@ final class IconLiveDemandWiringTests: XCTestCase {
     func testWiringFollowsPlacementAndRestartsAfterStop() {
         let demands = CurrentValueSubject<IconPresentationDemand, Never>(
             IconPresentationDemand(subscribedBindings: [binding]))
-        let placements = CurrentValueSubject<AppIconPlacement, Never>(.both)
+        let visibilities = CurrentValueSubject<AppIconVisibility, Never>(
+            AppIconVisibility(showsDockIcon: true, showsMenuBarIcons: true, showsMenuBarTextInstances: true)
+        )
         var applied: [Set<IconContentBinding>] = []
-        let wiring = IconLiveDemandWiring(placement: .both) { applied.append($0) }
+        let wiring = IconLiveDemandWiring(
+            visibility: AppIconVisibility(
+                showsDockIcon: true, showsMenuBarIcons: true, showsMenuBarTextInstances: true
+            )
+        ) { applied.append($0) }
 
         wiring.start(
             demands: demands.eraseToAnyPublisher(),
-            placements: placements.eraseToAnyPublisher()
+            visibilities: visibilities.eraseToAnyPublisher()
         )
         XCTAssertEqual(applied.last, [binding])
         XCTAssertEqual(wiring.activeSubscriptionCount, 1)
@@ -43,12 +49,14 @@ final class IconLiveDemandWiringTests: XCTestCase {
         XCTAssertEqual(wiring.activeSubscriptionCount, 0)
 
         // Changes made while stopped are not lost: restart replays the latest
-        // demand and placement to the apply closure.
+        // demand and visibility to the apply closure.
         demands.send(IconPresentationDemand(subscribedBindings: [binding]))
-        placements.send(.dock)
+        visibilities.send(
+            AppIconVisibility(showsDockIcon: true, showsMenuBarIcons: false, showsMenuBarTextInstances: true)
+        )
         wiring.start(
             demands: demands.eraseToAnyPublisher(),
-            placements: placements.eraseToAnyPublisher()
+            visibilities: visibilities.eraseToAnyPublisher()
         )
         XCTAssertEqual(applied.last, [binding])
         XCTAssertEqual(wiring.activeSubscriptionCount, 1)
@@ -57,12 +65,12 @@ final class IconLiveDemandWiringTests: XCTestCase {
 
     func testDemandChangeWithoutPlacementChangeReconciles() {
         let demands = PassthroughSubject<IconPresentationDemand, Never>()
-        let placements = CurrentValueSubject<AppIconPlacement, Never>(.menuBar)
+        let visibilities = CurrentValueSubject<AppIconVisibility, Never>(.default)
         var applied: [Set<IconContentBinding>] = []
-        let wiring = IconLiveDemandWiring(placement: .menuBar) { applied.append($0) }
+        let wiring = IconLiveDemandWiring(visibility: .default) { applied.append($0) }
         wiring.start(
             demands: demands.eraseToAnyPublisher(),
-            placements: placements.eraseToAnyPublisher()
+            visibilities: visibilities.eraseToAnyPublisher()
         )
         XCTAssertEqual(applied, [])
 

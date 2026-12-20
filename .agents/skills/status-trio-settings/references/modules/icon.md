@@ -7,7 +7,6 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `icon.airPods.ringUsesDualRing` | AirPods 使用双环 | `boolean` | — | airPodsRingUsesDualRing |
 | `icon.airPods.topSymbolInRing` | AirPods 顶部符号 | `boolean` | — | showsAirPodsTopSymbolInRing |
 | `icon.airPodsRingFallback` | AirPods 环回退来源 | `enumeration` | — | airPodsRingFallback |
-| `icon.appIconPlacement` | 图标显示位置 | `enumeration` | — | appIconPlacement |
 | `icon.bluetoothIconColor` | 蓝牙图标颜色 | `taggedUnion` | — | bluetoothIconColor |
 | `icon.bluetoothNetworkIconDevice` | 蓝牙网络图标设备 | `deviceReference` | — | bluetoothNetworkIconDeviceAddress |
 | `icon.center.customIcon` | 中间自定义图标 | `string` | — | connectionCenterCustomIcon |
@@ -40,4 +39,7 @@ Generated from `SettingsSemanticCatalog`. Do not edit by hand.
 | `icon.ring.monochromeCharging` | 单色充电环 | `boolean` | — | monochromeChargingRing |
 | `icon.ringShape` | 圆环形状 | `enumeration` | — | ringShape |
 | `icon.ringStrokeStyle` | 圆环描边粗细 | `enumeration` | — | ringStrokeStyle |
+| `icon.showsDockIcon` | 程序坞显示图标 | `boolean` | — | showsDockIcon |
+| `icon.showsMenuBarIcons` | 菜单栏显示图标 | `boolean` | — | showsMenuBarIcons |
+| `icon.showsMenuBarTextInstances` | 菜单栏显示文字实例 | `boolean` | — | showsMenuBarTextInstances |
 | `icon.slotBindings` | 图标槽位绑定 | `object` | — | (virtual) |

@@ -24,6 +24,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     private var highPowerClient: RingRuntimeHighPowerClient!
     private var localization: Localization!
     private var statusBarController: StatusBarController!
+    private var mainStatusItem: RingRuntimeStatusItem!
     private var runtime: MenuBarInstancesRuntime!
     private var bar: RingRuntimeFakeBar!
     private var purged: [UUID] = []
@@ -53,6 +54,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         )
         localization = Localization(defaults: defaults, preferredLanguages: ["en"])
         let iconPresentation = makeTestIconPresentation(store: store, settings: settings)
+        let mainStatusItem = RingRuntimeStatusItem()
+        self.mainStatusItem = mainStatusItem
         statusBarController = StatusBarController(
             store: store,
             settings: settings,
@@ -62,7 +65,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             statusItemDefaults: defaults,
             openSettings: {},
             quitAction: {},
-            renderMenuBarBase: { _, _, _, _ in nil }
+            renderMenuBarBase: { _, _, _, _ in nil },
+            statusItemFactory: { mainStatusItem }
         )
         InstallFixture.install(live: Self.liveInputs(now: now))
     }
@@ -97,6 +101,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         highPowerClient = nil
         localization = nil
         statusBarController = nil
+        mainStatusItem = nil
         bar = nil
         purged = []
     }
@@ -298,6 +303,139 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         settings.appIconPlacement = .both
         XCTAssertTrue(handle.isVisible, "leaving Dock Only restores the saved status item")
         XCTAssertTrue(store.powerSampling.demands.contains(.menuBarInstance))
+    }
+
+    func testIconAndTextSwitchesHideOnlyTheirKindAndReleaseDemand() throws {
+        var ringFields = IconLayerFields.classic
+        ringFields.outerRingContent = .hardwareMonitor
+        ringFields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+        let ring = ringInstance(fields: ringFields, name: "Ring")
+        let text = MenuBarInstance(
+            name: "Text",
+            top: MenuBarLine(segments: [.metric(.gpuUsage)])
+        )
+        statusBarController.setVisible(true)
+        startRuntime(instances: [ring, text])
+
+        let ringHandle = try XCTUnwrap(bar.made.first)
+        let textHandle = try XCTUnwrap(bar.made.dropFirst().first)
+        XCTAssertTrue(ringHandle.isVisible)
+        XCTAssertTrue(textHandle.isVisible)
+        XCTAssertEqual(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            [.cpuUsage, .gpuUsage]
+        )
+
+        settings.showsMenuBarIcons = false
+        statusBarController.setVisible(false)
+        XCTAssertFalse(ringHandle.isVisible, "the icon switch hides ring instances")
+        XCTAssertTrue(textHandle.isVisible, "the text switch keeps text instances visible")
+        XCTAssertEqual(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            [.gpuUsage],
+            "a hidden icon instance must not keep its hardware demand"
+        )
+
+        settings.showsMenuBarIcons = true
+        statusBarController.setVisible(true)
+        settings.showsMenuBarTextInstances = false
+        XCTAssertTrue(ringHandle.isVisible)
+        XCTAssertFalse(textHandle.isVisible)
+        XCTAssertEqual(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            [.cpuUsage],
+            "a hidden text instance must not keep its hardware demand"
+        )
+
+        settings.showsMenuBarIcons = false
+        statusBarController.setVisible(false)
+        XCTAssertFalse(ringHandle.isVisible)
+        XCTAssertFalse(textHandle.isVisible)
+        XCTAssertNil(
+            store.hardwareMetrics.demands[.menuBarCenter],
+            "hiding both instance kinds releases the shared menu-bar demand"
+        )
+    }
+
+    func testGroupedIconInstanceFollowsIconSwitchAndGroupEnabledState() throws {
+        var fields = IconLayerFields.classic
+        fields.outerRingContent = .hardwareMonitor
+        fields.hardwareRingConfiguration = HardwareRingConfiguration(
+            layout: .single,
+            primaryMetric: .cpuUsage
+        )
+        let ring = ringInstance(fields: fields, name: "Ring")
+        statusBarController.setVisible(true)
+        startRuntime(instances: [ring])
+        XCTAssertEqual(store.hardwareMetrics.demands[.menuBarCenter], [.cpuUsage])
+
+        var group = MenuBarGroup(name: "Group", members: [.instance(ring.id)])
+        settings.updateMenuBarGroup(group)
+        let groupHandle = try XCTUnwrap(bar.made.last)
+        XCTAssertTrue(groupHandle.isVisible)
+        XCTAssertEqual(store.hardwareMetrics.demands[.menuBarCenter], [.cpuUsage])
+
+        group.isEnabled = false
+        settings.updateMenuBarGroup(group)
+        XCTAssertFalse(groupHandle.isVisible)
+        XCTAssertNil(store.hardwareMetrics.demands[.menuBarCenter])
+
+        group.isEnabled = true
+        settings.updateMenuBarGroup(group)
+        XCTAssertTrue(groupHandle.isVisible)
+        XCTAssertEqual(store.hardwareMetrics.demands[.menuBarCenter], [.cpuUsage])
+
+        settings.showsMenuBarIcons = false
+        XCTAssertFalse(groupHandle.isVisible)
+        XCTAssertNil(store.hardwareMetrics.demands[.menuBarCenter])
+
+        settings.showsMenuBarIcons = true
+        XCTAssertTrue(groupHandle.isVisible)
+        XCTAssertEqual(store.hardwareMetrics.demands[.menuBarCenter], [.cpuUsage])
+    }
+
+    func testDefaultGroupComposesOnlyVisibleKindsAndMainIconFallback() throws {
+        let ring = ringInstance(name: "Ring")
+        let text = textInstance(name: "Text")
+        let defaultGroup = MenuBarGroup(
+            id: MenuBarGroup.defaultID,
+            name: "Default",
+            members: [.mainIcon, .instance(ring.id), .instance(text.id)]
+        )
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [ring, text])
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [defaultGroup])
+        statusBarController.setVisible(true)
+        bar = RingRuntimeFakeBar(appearance: NSAppearance(named: .aqua)!)
+        makeRuntime()
+        runtime.start(statusBar: bar, seedPresets: false)
+
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: MenuBarGroup.defaultID),
+            [.mainIcon, .instance(ring.id), .instance(text.id)]
+        )
+
+        settings.showsMenuBarIcons = false
+        statusBarController.setVisible(false)
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: MenuBarGroup.defaultID),
+            [.instance(text.id)]
+        )
+        XCTAssertTrue(mainStatusItem.isVisible)
+
+        settings.showsMenuBarTextInstances = false
+        XCTAssertNil(runtime.groupCompositionMembersForTesting(for: MenuBarGroup.defaultID))
+        XCTAssertFalse(mainStatusItem.isVisible)
+
+        settings.showsMenuBarIcons = true
+        statusBarController.setVisible(true)
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: MenuBarGroup.defaultID),
+            [.mainIcon, .instance(ring.id)]
+        )
+        XCTAssertTrue(mainStatusItem.isVisible)
     }
 
 
@@ -1120,7 +1258,7 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertEqual(bar.made.first?.isVisible, false)
     }
 
-    func testDefaultGroupOnlyMainIconKeepsNativeMenuItemAndLeavesEmptyGroupsUnplaced() {
+    func testDefaultGroupOnlyMainIconUsesOriginalMainStatusItem() async throws {
         let empty = MenuBarGroup(name: "Empty")
         let defaultGroup = MenuBarGroup(
             id: MenuBarGroup.defaultID,
@@ -1129,16 +1267,52 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         )
         settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [empty, defaultGroup])
         settings.appIconPlacement = .both
+        statusBarController.setVisible(true)
         startRuntime(instances: [])
 
-        XCTAssertFalse(statusBarController.isMainIconGroupedForTesting)
+        XCTAssertTrue(statusBarController.isDefaultGroupHostedForTesting)
         XCTAssertTrue(
             bar.made.isEmpty,
-            "empty groups and a main-only default group must not create status items"
+            "the default group must reuse the main item, and the empty group must stay unplaced"
+        )
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: MenuBarGroup.defaultID),
+            [.mainIcon]
+        )
+        XCTAssertTrue(mainStatusItem.isVisible)
+        XCTAssertGreaterThan(mainStatusItem.length, 0)
+
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(
+            mainStatusItem.autosaveName,
+            StatusItemPlacement.mainStatusItemAutosaveName,
+            "the default group inherits the main icon's menu-bar identity and saved position"
         )
     }
 
-    func testDefaultGroupWaitsForAVisibleMemberBeforeMerging() throws {
+    func testDefaultGroupBindsAndRestoresOriginalMainButtonAction() throws {
+        let defaultGroup = MenuBarGroup(
+            id: MenuBarGroup.defaultID,
+            name: "Default",
+            members: [.mainIcon]
+        )
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [defaultGroup])
+        settings.appIconPlacement = .both
+        statusBarController.setVisible(true)
+        startRuntime(instances: [])
+
+        let button = try XCTUnwrap(mainStatusItem.button)
+        XCTAssertTrue(button.target === runtime)
+
+        runtime.stop()
+        runtime = nil
+
+        XCTAssertFalse(statusBarController.isDefaultGroupHostedForTesting)
+        XCTAssertTrue(mainStatusItem.isVisible)
+        XCTAssertTrue(button.target === statusBarController)
+    }
+
+    func testDefaultGroupAlwaysShowsMainIconAndAddsEnabledMembers() throws {
         var instance = textInstance(enabled: false)
         let group = MenuBarGroup(
             id: MenuBarGroup.defaultID,
@@ -1148,32 +1322,36 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
         settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
         settings.appIconPlacement = .both
+        statusBarController.setVisible(true)
         startRuntime(instances: [instance])
 
-        let handle = try XCTUnwrap(bar.made.first {
-            $0.autosaveName == "statusTrio.menuBarGroup.\(group.id.uuidString)"
-        })
-        XCTAssertFalse(handle.isVisible)
-        XCTAssertNil(runtime.groupCompositionMembersForTesting(for: group.id))
-        XCTAssertFalse(statusBarController.isMainIconGroupedForTesting)
+        XCTAssertTrue(statusBarController.isDefaultGroupHostedForTesting)
+        XCTAssertTrue(mainStatusItem.isVisible)
+        XCTAssertGreaterThan(mainStatusItem.length, 0)
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: group.id),
+            [.mainIcon]
+        )
+        XCTAssertTrue(bar.made.isEmpty)
 
         instance.isEnabled = true
         settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
 
-        XCTAssertTrue(handle.isVisible)
-        XCTAssertGreaterThan(handle.length, 0)
+        XCTAssertTrue(mainStatusItem.isVisible)
+        XCTAssertGreaterThan(mainStatusItem.length, 0)
         XCTAssertEqual(
             runtime.groupCompositionMembersForTesting(for: group.id),
             [.mainIcon, .instance(instance.id)]
         )
-        XCTAssertTrue(statusBarController.isMainIconGroupedForTesting)
 
         instance.isEnabled = false
         settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
 
-        XCTAssertFalse(handle.isVisible)
-        XCTAssertNil(runtime.groupCompositionMembersForTesting(for: group.id))
-        XCTAssertFalse(statusBarController.isMainIconGroupedForTesting)
+        XCTAssertTrue(mainStatusItem.isVisible)
+        XCTAssertEqual(
+            runtime.groupCompositionMembersForTesting(for: group.id),
+            [.mainIcon]
+        )
     }
 
     func testHiddenMainIconLeavesOnlyVisibleMembersInDefaultGroup() throws {
@@ -1186,28 +1364,26 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
         settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
         settings.appIconPlacement = .dock
+        statusBarController.setVisible(false)
         startRuntime(instances: [instance])
 
-        let handle = try XCTUnwrap(bar.made.first {
-            $0.autosaveName == "statusTrio.menuBarGroup.\(group.id.uuidString)"
-        })
-        XCTAssertTrue(handle.isVisible)
-        XCTAssertGreaterThan(handle.length, 0)
+        XCTAssertTrue(mainStatusItem.isVisible)
+        XCTAssertGreaterThan(mainStatusItem.length, 0)
         XCTAssertEqual(
             runtime.groupCompositionMembersForTesting(for: group.id),
             [.instance(instance.id)]
         )
-        XCTAssertEqual(bar.made.filter { $0.isVisible }.count, 1)
-        XCTAssertTrue(statusBarController.isMainIconGroupedForTesting)
+        XCTAssertTrue(bar.made.isEmpty)
+        XCTAssertTrue(statusBarController.isDefaultGroupHostedForTesting)
 
         settings.appIconPlacement = .both
+        statusBarController.setVisible(true)
 
         XCTAssertEqual(
             runtime.groupCompositionMembersForTesting(for: group.id),
             [.mainIcon, .instance(instance.id)]
         )
-        XCTAssertEqual(bar.made.filter { $0.isVisible }.count, 1)
-        XCTAssertTrue(statusBarController.isMainIconGroupedForTesting)
+        XCTAssertTrue(mainStatusItem.isVisible)
     }
 
     func testHiddenMainIconWithNoVisibleMemberLeavesNoGroupSlot() {
@@ -1218,9 +1394,12 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         )
         settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
         settings.appIconPlacement = .dock
+        statusBarController.setVisible(false)
         startRuntime(instances: [])
 
-        XCTAssertFalse(statusBarController.isMainIconGroupedForTesting)
+        XCTAssertTrue(statusBarController.isDefaultGroupHostedForTesting)
+        XCTAssertFalse(mainStatusItem.isVisible)
+        XCTAssertNil(runtime.groupCompositionMembersForTesting(for: group.id))
         XCTAssertTrue(bar.made.isEmpty)
     }
 
@@ -1713,7 +1892,40 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     }
 }
 
+/// In-memory `NSStatusItem` for the controller-owned default-group surface.
+/// `StatusBarController` expects the concrete AppKit type, while runtime tests
+/// must not present a native menu-bar item.
 @MainActor
+private final class RingRuntimeStatusItem: NSStatusItem {
+    nonisolated(unsafe) private var storedLength: CGFloat = 0
+    nonisolated(unsafe) private var storedVisibility = false
+    nonisolated(unsafe) private var storedAutosaveName: String?
+    nonisolated(unsafe) private var storedBehavior: NSStatusItem.Behavior = []
+    private let statusButton = NSStatusBarButton()
+
+    override var length: CGFloat {
+        get { storedLength }
+        set { storedLength = newValue }
+    }
+
+    override var isVisible: Bool {
+        get { storedVisibility }
+        set { storedVisibility = newValue }
+    }
+
+    override var autosaveName: String? {
+        get { storedAutosaveName }
+        set { storedAutosaveName = newValue }
+    }
+
+    override var behavior: NSStatusItem.Behavior {
+        get { storedBehavior }
+        set { storedBehavior = newValue }
+    }
+
+    override var button: NSStatusBarButton? { statusButton }
+}
+
 private final class RingRuntimeFakeHandle: MenuBarStatusItemHandle {
     let button: NSStatusBarButton?
     var length: CGFloat = 0

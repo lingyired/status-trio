@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "Pendiente de aprobación. Permite Status Trio en Ajustes del Sistema › General › Ítems de inicio de sesión.";
 "settings.launchAtLogin.openLoginItems" = "Abrir ítems de inicio";
 "settings.launchAtLogin.failure" = "No se pudo actualizar el ítem de inicio. Puedes gestionarlo en Ajustes del Sistema › General › Ítems de inicio de sesión.";
-"settings.appIconPlacement" = "Mostrar Status Trio en";
+"settings.appIconPlacement" = "Mostrar en";
 "settings.appIconPlacement.description" = "Determina dónde permanece disponible el icono de estado dinámico.";
 "settings.appIconPlacement.menuBar" = "Barra de menús";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "Independiente";
 "menubar.instance.group.hint" = "Después de unirte a un grupo, puedes ajustar libremente el espacio entre sus instancias para que la barra de menús sea más compacta.";
 "menubar.groups.kindRing" = "Instancia de icono";
-"menubar.groups.kindText" = "Instancia de la barra de menús";
+"menubar.groups.kindText" = "Instancia de texto de la barra de menús";
+"menubar.groups.kindRingChip" = "Icono";
+"menubar.groups.kindTextChip" = "Texto";
 "menubar.editor.instances" = "Instancias";
 "menubar.editor.new" = "Nuevo";
 "menubar.editor.blankInstance" = "Instancia vacía";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "(Importada)";
 "menubar.editor.importFailed" = "No se pudo importar la instancia";
 "menubar.editor.exportFailed" = "No se pudo exportar la instancia";
-"menubar.editor.instanceLimit" = "Puedes añadir hasta 20 instancias en la barra de menús.";
+"menubar.editor.instanceLimit" = "Puedes añadir hasta 20 instancias de texto en la barra de menús.";
 "menubar.editor.paletteHint" = "Arrastra una métrica a cualquier fila o haz clic para añadirla a la fila seleccionada.";
 "menubar.editor.metrics" = "Métricas";
 "menubar.editor.textIcons" = "Texto e iconos";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "Este nivel no cambió ningún valor.";
 "collection.group.interface" = "Interfaz";
 "collection.row.uiRefresh" = "Intervalo de actualización de la interfaz";
-"collection.note.uiRefresh" = "Solo limita el redibujado del panel, la barra de menús (icono e instancias de barra de menús) y el Dock; los datos de la barra de menús siguen el mismo intervalo. La cadencia de muestreo no cambia.";
+"collection.note.uiRefresh" = "Solo limita el redibujado del panel, la barra de menús (iconos e instancias de texto) y el Dock; los datos de la barra de menús siguen el mismo intervalo. La cadencia de muestreo no cambia.";
 "collection.slider.rangeFormat" = "Rango %d–%d s";
 "collection.note.targetCadence" = "Los segundos de abajo son intervalos objetivo mientras un colector tiene consumidor. Sin consumidor, el colector se pausa y no sondea a ese ritmo.";
 "collection.note.idleFormat" = "Ahora sin muestrear; al usarse, cada %d s.";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "Importar instancias de icono…";
 "settings.appIcon.importRingEmpty" = "No hay instancias de icono importables en el documento seleccionado.";
 "settings.appIcon.exportRings" = "Exportar todas las instancias de icono…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "Posición de visualización y Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "El icono principal solo aparece en el Dock. Las %d instancias de la barra de menús siguen visibles y no dependen de este ajuste.";
 "settings.appIconPlacement.dockOnly" = "Solo Dock";
+"settings.appIcon.showInDock" = "Mostrar icono en el Dock";
+"settings.appIcon.showInMenuBar" = "Mostrar iconos en la barra de menús";
+"settings.appIcon.showInMenuBar.hint" = "Incluye el icono principal y las instancias de icono.";
+"settings.appIcon.showMenuBarTextInstances" = "Mostrar instancias de texto en la barra de menús";
 "settings.appIcon.dockOnlyHiddenHint" = "La barra de menús también se oculta: el icono principal y tus %d instancias conservan sus ajustes pero no muestran elementos.";
 "menubar.editor.rightClick" = "Clic derecho";
 "menubar.editor.rightClick.description" = "Qué ejecuta un clic derecho en esta instancia.";

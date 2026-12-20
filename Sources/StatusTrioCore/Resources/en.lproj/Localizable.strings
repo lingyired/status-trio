@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "Waiting for approval. Allow Status Trio in System Settings › General › Login Items.";
 "settings.launchAtLogin.openLoginItems" = "Open Login Items";
 "settings.launchAtLogin.failure" = "Couldn’t update the login item. Manage it in System Settings › General › Login Items.";
-"settings.appIconPlacement" = "Show Status Trio In";
+"settings.appIconPlacement" = "Show In";
 "settings.appIconPlacement.description" = "Choose where the live status icon remains available.";
 "settings.appIconPlacement.menuBar" = "Menu Bar";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1649,7 +1649,9 @@
 "menubar.instance.group.standalone" = "Standalone";
 "menubar.instance.group.hint" = "After joining a group, you can adjust the gap between its instances to make the menu bar more compact.";
 "menubar.groups.kindRing" = "Icon instance";
-"menubar.groups.kindText" = "Menu-bar instance";
+"menubar.groups.kindText" = "Menu-bar text instance";
+"menubar.groups.kindRingChip" = "Icon";
+"menubar.groups.kindTextChip" = "Text";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "New";
 "menubar.editor.blankInstance" = "Blank instance";
@@ -1696,7 +1698,7 @@
 "menubar.editor.imported" = "(Imported)";
 "menubar.editor.importFailed" = "Couldn’t Import Instance";
 "menubar.editor.exportFailed" = "Couldn’t Export Instance";
-"menubar.editor.instanceLimit" = "You can add up to 20 menu-bar instances.";
+"menubar.editor.instanceLimit" = "You can add up to 20 menu-bar text instances.";
 "menubar.editor.paletteHint" = "Drag a metric into any row, or click to add to the selected row.";
 "menubar.editor.metrics" = "Metrics";
 "menubar.editor.textIcons" = "Text & icons";
@@ -1815,7 +1817,7 @@
 "collection.preset.noChange" = "This preset did not change any value.";
 "collection.group.interface" = "Interface";
 "collection.row.uiRefresh" = "UI refresh interval";
-"collection.note.uiRefresh" = "Only limits panel, menu bar (icon and menu-bar instances) and Dock redraws; menu-bar data updates follow the same interval. Collection cadence is unchanged.";
+"collection.note.uiRefresh" = "Only limits panel, menu bar (icons and text instances) and Dock redraws; menu-bar data updates follow the same interval. Collection cadence is unchanged.";
 "collection.slider.rangeFormat" = "Range %d–%d s";
 "collection.note.targetCadence" = "The seconds below are target intervals while a collector has a consumer. Without one the collector pauses and does not poll at this rate.";
 "collection.note.idleFormat" = "Not sampling now; when used, reads every %d s.";
@@ -1939,9 +1941,13 @@
 "settings.appIcon.importRing" = "Import Icon Instances…";
 "settings.appIcon.importRingEmpty" = "No importable icon instances in the selected document.";
 "settings.appIcon.exportRings" = "Export All Icon Instances…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "Display Position & Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "The main icon is Dock-only. %d menu bar instances stay visible; they are independent of this setting.";
 "settings.appIconPlacement.dockOnly" = "Dock Only";
+"settings.appIcon.showInDock" = "Show Icon in Dock";
+"settings.appIcon.showInMenuBar" = "Show Icons in Menu Bar";
+"settings.appIcon.showInMenuBar.hint" = "Includes the main icon and icon instances.";
+"settings.appIcon.showMenuBarTextInstances" = "Show Text Instances in Menu Bar";
 "settings.appIcon.dockOnlyHiddenHint" = "The menu bar is hidden too: the main icon and your %d instances keep their settings but draw no status items.";
 "menubar.editor.rightClick" = "Right Click";
 "menubar.editor.rightClick.description" = "What a right-click on this instance does.";

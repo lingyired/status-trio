@@ -102,30 +102,35 @@ final class PhaseOneCorrectnessTests: XCTestCase {
             layout: .dual, primaryMetric: .cpuUsage, secondaryMetric: .gpuUsage)
 
         let dockOnly = IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: config, placement: .dock, isHardwareRingSelected: true)
+            configuration: config, visibility: AppIconVisibility(legacy: .dock),
+            isHardwareRingSelected: true)
         XCTAssertNil(dockOnly.menuBar)
         XCTAssertEqual(dockOnly.dock, Set([HardwareMetricID.cpuUsage, .gpuUsage]))
 
         let menuOnly = IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: config, placement: .menuBar, isHardwareRingSelected: true)
+            configuration: config, visibility: AppIconVisibility(legacy: .menuBar),
+            isHardwareRingSelected: true)
         XCTAssertNotNil(menuOnly.menuBar)
         XCTAssertNil(menuOnly.dock)
 
         let both = IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: config, placement: .both, isHardwareRingSelected: true)
+            configuration: config, visibility: AppIconVisibility(legacy: .both),
+            isHardwareRingSelected: true)
         XCTAssertNotNil(both.menuBar)
         XCTAssertNotNil(both.dock)
 
         // A configured-but-not-selected hardware ring (e.g. only a fallback
         // while another source is on screen) must not start the sampler.
         XCTAssertEqual(IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: config, placement: .both, isHardwareRingSelected: false), .none)
+            configuration: config, visibility: AppIconVisibility(legacy: .both),
+            isHardwareRingSelected: false), .none)
 
         // Non-hardware source: no demand even if a stale selection flag is set.
         var battery = IconConfigurationV1.classic
         battery.composition.outerRing = SlotSelection(primary: .systemBattery)
         XCTAssertEqual(IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: battery, placement: .both, isHardwareRingSelected: false), .none)
+            configuration: battery, visibility: AppIconVisibility(legacy: .both),
+            isHardwareRingSelected: false), .none)
 
         // The fallback activates only when the selected source says so, and then
         // demands exactly its configured metrics.
@@ -133,9 +138,11 @@ final class PhaseOneCorrectnessTests: XCTestCase {
         fallback.composition.outerRing = SlotSelection(primary: .systemBattery, fallback: .hardwareMonitor)
         fallback.behaviors.hardwareRing = config.behaviors.hardwareRing
         XCTAssertEqual(IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: fallback, placement: .menuBar, isHardwareRingSelected: false), .none)
+            configuration: fallback, visibility: AppIconVisibility(legacy: .menuBar),
+            isHardwareRingSelected: false), .none)
         XCTAssertNotNil(IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: fallback, placement: .menuBar, isHardwareRingSelected: true).menuBar)
+            configuration: fallback, visibility: AppIconVisibility(legacy: .menuBar),
+            isHardwareRingSelected: true).menuBar)
     }
 
     func testVolumeOrWifiOnlyRingDemandsNoHardwareSampling() {
@@ -144,18 +151,21 @@ final class PhaseOneCorrectnessTests: XCTestCase {
         config.behaviors.hardwareRing = HardwareRingConfiguration(
             layout: .single, primaryMetric: .volume, secondaryMetric: nil)
         XCTAssertEqual(IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: config, placement: .both, isHardwareRingSelected: true), .none)
+            configuration: config, visibility: AppIconVisibility(legacy: .both),
+            isHardwareRingSelected: true), .none)
 
         config.behaviors.hardwareRing = HardwareRingConfiguration(
             layout: .single, primaryMetric: .wifiSignal, secondaryMetric: nil)
         XCTAssertEqual(IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: config, placement: .both, isHardwareRingSelected: true), .none)
+            configuration: config, visibility: AppIconVisibility(legacy: .both),
+            isHardwareRingSelected: true), .none)
 
         // A mixed CPU + volume ring demands only CPU.
         config.behaviors.hardwareRing = HardwareRingConfiguration(
             layout: .dual, primaryMetric: .cpuUsage, secondaryMetric: .volume)
         XCTAssertEqual(IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: config, placement: .both, isHardwareRingSelected: true).dock,
+            configuration: config, visibility: AppIconVisibility(legacy: .both),
+            isHardwareRingSelected: true).dock,
             Set([HardwareMetricID.cpuUsage]))
     }
 
@@ -176,12 +186,14 @@ final class PhaseOneCorrectnessTests: XCTestCase {
 
         let liveConfiguration = try XCTUnwrap(live?.iconConfiguration)
         let liveDemands = IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: liveConfiguration, placement: .menuBar, isHardwareRingSelected: true)
+            configuration: liveConfiguration, visibility: AppIconVisibility(legacy: .menuBar),
+            isHardwareRingSelected: true)
         XCTAssertEqual(liveDemands.menuBar, Set([HardwareMetricID.cpuUsage, .memoryUsage]),
                        "demand must follow the live presentation configuration")
 
         let staleDemands = IconSourceDemandPolicy.hardwareRingDemands(
-            configuration: store.iconConfiguration, placement: .menuBar, isHardwareRingSelected: true)
+            configuration: store.iconConfiguration, visibility: AppIconVisibility(legacy: .menuBar),
+            isHardwareRingSelected: true)
         XCTAssertEqual(staleDemands.menuBar, Set([HardwareMetricID.cpuUsage]),
                        "the persisted snapshot still looks CPU-only; demand must not read it")
     }

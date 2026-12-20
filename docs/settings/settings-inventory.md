@@ -56,7 +56,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 | Persisted properties with an explicit class | 153 / 153 (this doc) | 153 / 153 |
 | Exclusions documented with reason | 100% listed below | 100% |
 
-> `SettingsSemanticCatalog` describes 168 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
+> `SettingsSemanticCatalog` describes 185 preferences = all public user-visible settings (the residual 2 are `internalState` and excluded; `menuBarRightClickAction` is covered by `general.menuBarRightClickAction`) (see `.agents/skills/status-trio-settings/references/settings-schema.json`). The remaining user-visible settings are the coverage backlog tracked by this inventory. See `docs/settings/settings-semantic-infrastructure.md` for the phase report.
 
 ## General / 通用
 
@@ -96,7 +96,9 @@ This document is the authoritative inventory of every persisted / user-visible s
 | `_refreshesAirPodsBatteryForIcon` | `Bool` | `false` | `—` | SettingsStore.swift:25 | `internalState` | — |
 | `airPodsRingFallback` | `AirPodsRingFallback` | `.battery` | `airPodsRingFallback` | SettingsStore.swift:1293 | `publicPreference` | ✅ |
 | `airPodsRingUsesDualRing` | `Bool` | `true` | `airPodsRingUsesDualRing` | SettingsStore.swift:1282 | `publicPreference` | ✅ |
-| `appIconPlacement` | `AppIconPlacement` | `init` | `appIconPlacement` | SettingsStore.swift:476 | `publicPreference` | ✅ |
+| `showsDockIcon` | `Bool` | `false` | `showsDockIcon` | SettingsStore.swift:984 | `publicPreference` | ✅ |
+| `showsMenuBarIcons` | `Bool` | `true` | `showsMenuBarIcons` | SettingsStore.swift:989 | `publicPreference` | ✅ |
+| `showsMenuBarTextInstances` | `Bool` | `true` | `showsMenuBarTextInstances` | SettingsStore.swift:994 | `publicPreference` | ✅ |
 | `bluetoothAudioIconChoiceRawValue` | `String` | `init` | `bluetoothAudioIconChoice` | SettingsStore.swift:1578 | `publicPreference` | — |
 | `bluetoothIconColor` | `BluetoothIconColorSelection` | `init` | `bluetoothIconColor` | SettingsStore.swift:1030 | `publicPreference` | ✅ |
 | `bluetoothNetworkIconDeviceAddress` | `String?` | `init` | `bluetoothNetworkIconDeviceAddress` | SettingsStore.swift:1902 | `publicPreference` | ✅ |
@@ -452,7 +454,7 @@ it would be rejected as `unknownFeature`. Open the page manually for acceptance.
 | `iconSize`, `ringShape`, `ringStrokeStyle`, symbol scales | Each icon (`IconLayerFields`) | Per icon: the main icon and each ring instance own their look; the Dock follows the main icon. |
 | Charging-effect switches, metric colours, network caps | `SettingsStore` (main icon) | Global: the instance editor hides these rows and its persistent notice says where they live. |
 | `iconSlotBindings` and local JSON plugin sources/directories | `SettingsStore` (main icon) | Global. Used by instance scenes at render time, but only the main-icon editor may change them; the instance editor hides the slot pickers and package management. |
-| Dock icon and `appIconPlacement` | Main icon | Ring instances are menu-bar-only and never touch the Dock. |
+| Dock icon and `appIconVisibility` | Main icon | Ring instances are menu-bar-only and never touch the Dock; the icon switch owns the main icon and ring instances, while the text switch owns text instances. |
 | `clickAction` / `hoverAction` / `rightClick` | Each instance | Stored with the instance; the ring interaction segment currently edits `clickAction` only (hover resolves through `clickAction`; `rightClick` is not wired at runtime). |
 
 Limits: at most 20 instances (shared with text instances), names are free-form,
@@ -504,10 +506,12 @@ publication: panel, menu bar and Dock redraw at most once per interval, while
 `HardwareMetricsService` keeps every sample for history and freshness.
 
 ### 程序坞（2026-12-09）
-- 新页面：「图标与菜单栏 → 程序坞」。
-- 内容：`appIconPlacement`（菜单栏 / 程序坞 / 仅程序坞 / 两处）、Dock 退出提示、
-  `dockIconBackgroundPreference`。仅程序坞会把菜单栏上的自定义实例一并隐藏（设置保留），
-  并释放其采样与动效。
+- 新页面：「外观 → 显示位置与程序坞」（原「程序坞」；侧栏入口和搜索入口已同步改名，
+  因为该页同时负责三个显示开关和程序坞图标背景）。
+- 内容：`showsDockIcon`（是否显示程序坞）、`showsMenuBarIcons`（是否在菜单栏显示主图标和图标实例）、
+  `showsMenuBarTextInstances`（是否在菜单栏显示文字实例）、Dock 退出提示、
+  `dockIconBackgroundPreference`。隐藏类型会保留实例设置和菜单位置，并释放对应采样与动效。
+- `appIconPlacement` 保留为旧四选一配置和遥测的兼容投影；新代码读写三个独立开关。
 - 图形界面的图标外观（尺寸、描边、顶部标识字号、中间图标字号）自本日起为**每图标独立**：
   主图标写在 `SettingsStore`，圆环实例写入 `menuBarInstances` 的实例字段（`nil` 时沿用主图标）。
 

@@ -12,6 +12,9 @@ struct MenuBarInstanceRowContent<Actions: View>: View {
     let localization: Localization
     @Binding var isEnabled: Bool
     var nameLineLimit: Int? = 2
+    /// Set only on the menu-bar groups page so mixed instance kinds remain
+    /// distinguishable before the name without changing other lists.
+    var kindLabel: String? = nil
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
@@ -26,12 +29,30 @@ struct MenuBarInstanceRowContent<Actions: View>: View {
                 .accessibilityLabel(localization.string(.menuBarEditorShowInMenuBar))
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(displayName)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .lineLimit(nameLineLimit)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .help(displayName)
+                HStack(spacing: 5) {
+                    if let kindLabel {
+                        Text(kindLabel)
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(Color.primary.opacity(0.08))
+                            )
+                            .accessibilityLabel(kindLabel)
+                            .settingsRowAnchor("menubar.groups.kindChip")
+                    }
+
+                    Text(displayName)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .lineLimit(nameLineLimit)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(displayName)
+                }
 
                 // Layout and element count come from the instance's own
                 // configuration, never from the preview samples.

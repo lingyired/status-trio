@@ -13,17 +13,17 @@ import Foundation
 final class IconHardwareDemandWiring {
     private let apply: (IconSourceDemandPolicy.HardwareRingDemands) -> Void
     private var latestDemand: IconPresentationDemand
-    private var latestPlacement: AppIconPlacement
+    private var latestVisibility: AppIconVisibility
     private var latestMetrics: IconSourceDemandPolicy.HardwareRingDemands?
     private var cancellables = Set<AnyCancellable>()
 
     init(
         demand: IconPresentationDemand = .none,
-        placement: AppIconPlacement,
+        visibility: AppIconVisibility,
         apply: @escaping (IconSourceDemandPolicy.HardwareRingDemands) -> Void
     ) {
         self.latestDemand = demand
-        self.latestPlacement = placement
+        self.latestVisibility = visibility
         self.apply = apply
     }
 
@@ -32,13 +32,13 @@ final class IconHardwareDemandWiring {
     /// draws the same picture still starts or stops sampling.
     func start(
         demands: AnyPublisher<IconPresentationDemand, Never>,
-        placements: AnyPublisher<AppIconPlacement, Never>
+        visibilities: AnyPublisher<AppIconVisibility, Never>
     ) {
-        Publishers.CombineLatest(demands, placements)
-            .sink { [weak self] demand, placement in
+        Publishers.CombineLatest(demands, visibilities)
+            .sink { [weak self] demand, visibility in
                 guard let self else { return }
                 self.latestDemand = demand
-                self.latestPlacement = placement
+                self.latestVisibility = visibility
                 self.reconcile()
             }
             .store(in: &cancellables)
@@ -56,8 +56,8 @@ final class IconHardwareDemandWiring {
             demands = .none
         } else {
             demands = .init(
-                menuBar: latestPlacement.showsMenuBarIcon ? metrics : nil,
-                dock: latestPlacement.showsDockIcon ? metrics : nil
+                menuBar: latestVisibility.showsMenuBarIcons ? metrics : nil,
+                dock: latestVisibility.showsDockIcon ? metrics : nil
             )
         }
         guard demands != latestMetrics else { return }

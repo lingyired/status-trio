@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "等待授權。請在「系統設定 › 一般 › 登入項目」中允許 Status Trio。";
 "settings.launchAtLogin.openLoginItems" = "開啟登入項目設定";
 "settings.launchAtLogin.failure" = "無法更新登入項目，可在「系統設定 › 一般 › 登入項目」中手動管理。";
-"settings.appIconPlacement" = "Status Trio 顯示位置";
+"settings.appIconPlacement" = "顯示位置";
 "settings.appIconPlacement.description" = "選擇即時狀態圖示保留在選單列、Dock 或兩處。";
 "settings.appIconPlacement.menuBar" = "選單列";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "獨立顯示";
 "menubar.instance.group.hint" = "加入分組後，可自由調整組內實例之間的間隙，讓選單列更緊湊。";
 "menubar.groups.kindRing" = "圖示實例";
-"menubar.groups.kindText" = "選單列實例";
+"menubar.groups.kindText" = "選單列文字實例";
+"menubar.groups.kindRingChip" = "圖示";
+"menubar.groups.kindTextChip" = "文字";
 "menubar.editor.instances" = "實例";
 "menubar.editor.new" = "新建";
 "menubar.editor.blankInstance" = "空白實例";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "（匯入）";
 "menubar.editor.importFailed" = "無法匯入實例";
 "menubar.editor.exportFailed" = "無法匯出實例";
-"menubar.editor.instanceLimit" = "最多只能新增 20 個選單列實例。";
+"menubar.editor.instanceLimit" = "最多只能新增 20 個選單列文字實例。";
 "menubar.editor.paletteHint" = "將指標拖曳到任意一行，或點擊以加入目前選取的行。";
 "menubar.editor.metrics" = "指標";
 "menubar.editor.textIcons" = "文字與圖示";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "檔位沒有改變任何值。";
 "collection.group.interface" = "介面";
 "collection.row.uiRefresh" = "介面重新整理間隔";
-"collection.note.uiRefresh" = "只限制面板、選單列（圖示與選單列實例）和 Dock 的重繪頻率；選單列資料也按這個間隔更新，不改變採集頻率。";
+"collection.note.uiRefresh" = "只限制面板、選單列（圖示與文字實例）和 Dock 的重繪頻率；選單列資料也按這個間隔更新，不改變採集頻率。";
 "collection.slider.rangeFormat" = "範圍 %d–%d 秒";
 "collection.note.targetCadence" = "這裡的秒數是採集器有使用方時的目標間隔；沒有使用方時採集器暫停，不按這個頻率輪詢。";
 "collection.note.idleFormat" = "目前未採集；有使用方時按 %d 秒/次採集";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "匯入圖示實例…";
 "settings.appIcon.importRingEmpty" = "所選檔案中沒有可匯入的圖示實例。";
 "settings.appIcon.exportRings" = "匯出所有圖示實例…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "顯示位置與 Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "主圖示只在 Dock 顯示；你在選單列設定的 %d 個實例仍會顯示，它們不受此設定影響。";
 "settings.appIconPlacement.dockOnly" = "僅顯示於 Dock";
+"settings.appIcon.showInDock" = "在 Dock 顯示圖示";
+"settings.appIcon.showInMenuBar" = "在選單列顯示圖示";
+"settings.appIcon.showInMenuBar.hint" = "包括主圖示和圖示實例";
+"settings.appIcon.showMenuBarTextInstances" = "在選單列顯示文字實例";
 "settings.appIcon.dockOnlyHiddenHint" = "選單列也一起隱藏：主圖示和你設定的 %d 個實例仍保留設定，但不再顯示。";
 "menubar.editor.rightClick" = "右鍵點擊";
 "menubar.editor.rightClick.description" = "右鍵這個實例時執行的操作。";

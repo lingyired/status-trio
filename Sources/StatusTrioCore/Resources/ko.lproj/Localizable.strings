@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "승인 대기 중입니다. '시스템 설정 › 일반 › 로그인 항목'에서 Status Trio를 허용하세요.";
 "settings.launchAtLogin.openLoginItems" = "로그인 항목 열기";
 "settings.launchAtLogin.failure" = "로그인 항목을 업데이트하지 못했습니다. '시스템 설정 › 일반 › 로그인 항목'에서 관리할 수 있습니다.";
-"settings.appIconPlacement" = "Status Trio 표시 위치";
+"settings.appIconPlacement" = "표시 위치";
 "settings.appIconPlacement.description" = "실시간 상태 아이콘을 표시할 위치를 선택합니다.";
 "settings.appIconPlacement.menuBar" = "메뉴 막대";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "독립 표시";
 "menubar.instance.group.hint" = "그룹에 추가하면 그룹 내 인스턴스 사이의 간격을 자유롭게 조정하여 메뉴 막대를 더욱 촘촘하게 만들 수 있습니다.";
 "menubar.groups.kindRing" = "아이콘 인스턴스";
-"menubar.groups.kindText" = "메뉴 막대 인스턴스";
+"menubar.groups.kindText" = "메뉴 막대 텍스트 인스턴스";
+"menubar.groups.kindRingChip" = "아이콘";
+"menubar.groups.kindTextChip" = "텍스트";
 "menubar.editor.instances" = "인스턴스";
 "menubar.editor.new" = "새로 만들기";
 "menubar.editor.blankInstance" = "빈 인스턴스";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "(가져옴)";
 "menubar.editor.importFailed" = "인스턴스를 가져올 수 없음";
 "menubar.editor.exportFailed" = "인스턴스를 내보낼 수 없음";
-"menubar.editor.instanceLimit" = "메뉴 막대 인스턴스는 최대 20개까지 추가할 수 있습니다.";
+"menubar.editor.instanceLimit" = "메뉴 막대 텍스트 인스턴스는 최대 20개까지 추가할 수 있습니다.";
 "menubar.editor.paletteHint" = "지표를 원하는 줄로 끌거나 클릭하여 선택한 줄에 추가하세요.";
 "menubar.editor.metrics" = "지표";
 "menubar.editor.textIcons" = "텍스트 및 아이콘";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "이 단계에서는 값이 바뀌지 않았습니다.";
 "collection.group.interface" = "인터페이스";
 "collection.row.uiRefresh" = "인터페이스 새로 고침 간격";
-"collection.note.uiRefresh" = "패널, 메뉴 막대(아이콘 및 메뉴 막대 인스턴스), Dock의 다시 그리기만 제한합니다. 메뉴 막대 데이터도 같은 간격으로 갱신됩니다. 샘플링 주기는 바뀌지 않습니다.";
+"collection.note.uiRefresh" = "패널, 메뉴 막대(아이콘 및 텍스트 인스턴스), Dock의 다시 그리기만 제한합니다. 메뉴 막대 데이터도 같은 간격으로 갱신됩니다. 샘플링 주기는 바뀌지 않습니다.";
 "collection.slider.rangeFormat" = "범위 %d–%d초";
 "collection.note.targetCadence" = "아래 초는 수집기에 사용하는 곳이 있을 때의 목표 간격입니다. 사용하는 곳이 없으면 수집기는 멈추고 이 주기로 폴링하지 않습니다.";
 "collection.note.idleFormat" = "지금은 샘플링하지 않음; 사용 시 %d초마다.";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "아이콘 인스턴스 가져오기…";
 "settings.appIcon.importRingEmpty" = "선택한 문서에 가져올 수 있는 아이콘 인스턴스가 없습니다.";
 "settings.appIcon.exportRings" = "모든 아이콘 인스턴스 내보내기…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "표시 위치 및 Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "메인 아이콘은 Dock에만 표시됩니다. 메뉴 막대에 설정한 %d개의 인스턴스는 이 설정과 관계없이 계속 표시됩니다.";
 "settings.appIconPlacement.dockOnly" = "Dock만";
+"settings.appIcon.showInDock" = "Dock에 아이콘 표시";
+"settings.appIcon.showInMenuBar" = "메뉴 막대에 아이콘 표시";
+"settings.appIcon.showInMenuBar.hint" = "메인 아이콘과 아이콘 인스턴스를 포함합니다.";
+"settings.appIcon.showMenuBarTextInstances" = "메뉴 막대에 텍스트 인스턴스 표시";
 "settings.appIcon.dockOnlyHiddenHint" = "메뉴 막대도 숨겨집니다. 메인 아이콘과 %d개의 인스턴스는 설정을 유지하지만 상태 항목을 표시하지 않습니다.";
 "menubar.editor.rightClick" = "오른쪽 클릭";
 "menubar.editor.rightClick.description" = "이 인스턴스를 오른쪽 클릭할 때 실행할 동작.";

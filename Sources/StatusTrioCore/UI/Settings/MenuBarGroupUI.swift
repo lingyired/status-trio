@@ -32,6 +32,15 @@ enum MenuBarGroupUI {
         !(isDefaultGroup(group) && member == .mainIcon)
     }
 
+    /// The compact kind chip shown before a row's name on the groups page.
+    /// The main icon already names its own role and has no instance kind.
+    static func kindChipKey(for instance: MenuBarInstance?) -> LocalizationKey? {
+        guard let instance else { return nil }
+        return instance.content.isRing
+            ? .menuBarGroupsKindRingChip
+            : .menuBarGroupsKindTextChip
+    }
+
     /// The main icon may be reordered inside the default group, but no drop
     /// outside that group can move it away from its bound group.
     static func canDrop(

@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "En attente d’approbation. Autorisez Status Trio dans Réglages Système › Général › Ouverture.";
 "settings.launchAtLogin.openLoginItems" = "Ouvrir les éléments d’ouverture";
 "settings.launchAtLogin.failure" = "Impossible de mettre à jour l’élément d’ouverture. Gérez-le dans Réglages Système › Général › Ouverture.";
-"settings.appIconPlacement" = "Afficher Status Trio dans";
+"settings.appIconPlacement" = "Afficher dans";
 "settings.appIconPlacement.description" = "Détermine où l’icône d’état dynamique reste disponible.";
 "settings.appIconPlacement.menuBar" = "Barre des menus";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "Indépendant";
 "menubar.instance.group.hint" = "Après avoir rejoint un groupe, vous pouvez ajuster librement l’espace entre ses instances pour rendre la barre des menus plus compacte.";
 "menubar.groups.kindRing" = "Instance d’icône";
-"menubar.groups.kindText" = "Instance de la barre des menus";
+"menubar.groups.kindText" = "Instance de texte de la barre des menus";
+"menubar.groups.kindRingChip" = "Icône";
+"menubar.groups.kindTextChip" = "Texte";
 "menubar.editor.instances" = "Instances";
 "menubar.editor.new" = "Nouveau";
 "menubar.editor.blankInstance" = "Instance vide";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "(Importée)";
 "menubar.editor.importFailed" = "Impossible d’importer l’instance";
 "menubar.editor.exportFailed" = "Impossible d’exporter l’instance";
-"menubar.editor.instanceLimit" = "Vous pouvez ajouter jusqu’à 20 instances dans la barre des menus.";
+"menubar.editor.instanceLimit" = "Vous pouvez ajouter jusqu’à 20 instances de texte dans la barre des menus.";
 "menubar.editor.paletteHint" = "Faites glisser une métrique dans une ligne, ou cliquez pour l’ajouter à la ligne sélectionnée.";
 "menubar.editor.metrics" = "Métriques";
 "menubar.editor.textIcons" = "Texte et icônes";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "Ce niveau n’a modifié aucune valeur.";
 "collection.group.interface" = "Interface";
 "collection.row.uiRefresh" = "Intervalle d’actualisation de l’interface";
-"collection.note.uiRefresh" = "Limite uniquement les redessins du panneau, de la barre des menus (icône et instances de barre des menus) et du Dock ; les données de la barre des menus suivent le même intervalle. La cadence d’échantillonnage ne change pas.";
+"collection.note.uiRefresh" = "Limite uniquement les redessins du panneau, de la barre des menus (icônes et instances de texte) et du Dock ; les données de la barre des menus suivent le même intervalle. La cadence d’échantillonnage ne change pas.";
 "collection.slider.rangeFormat" = "Plage %d–%d s";
 "collection.note.targetCadence" = "Les secondes ci-dessous sont des intervalles cibles tant qu’un collecteur a un consommateur. Sans consommateur, le collecteur se met en pause et n’interroge pas à ce rythme.";
 "collection.note.idleFormat" = "Pas d’échantillonnage pour l’instant ; à l’utilisation, toutes les %d s.";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "Importer des instances d’icône…";
 "settings.appIcon.importRingEmpty" = "Aucune instance d’icône importable dans le document sélectionné.";
 "settings.appIcon.exportRings" = "Exporter toutes les instances d’icône…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "Position d’affichage et Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "L’icône principale s’affiche uniquement dans le Dock. Les %d instances de la barre des menus restent visibles et ne dépendent pas de ce réglage.";
 "settings.appIconPlacement.dockOnly" = "Dock uniquement";
+"settings.appIcon.showInDock" = "Afficher l’icône dans le Dock";
+"settings.appIcon.showInMenuBar" = "Afficher les icônes dans la barre des menus";
+"settings.appIcon.showInMenuBar.hint" = "Inclut l’icône principale et les instances d’icône.";
+"settings.appIcon.showMenuBarTextInstances" = "Afficher les instances de texte dans la barre des menus";
 "settings.appIcon.dockOnlyHiddenHint" = "La barre des menus est aussi masquée : l’icône principale et vos %d instances gardent leurs réglages mais n’affichent aucun élément.";
 "menubar.editor.rightClick" = "Clic droit";
 "menubar.editor.rightClick.description" = "Ce qu’un clic droit sur cette instance exécute.";

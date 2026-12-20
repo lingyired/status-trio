@@ -73,7 +73,7 @@ struct MenuBarGroup: Codable, Equatable, Identifiable, Sendable {
     /// separate status items is what this feature exists to replace; 0 is
     /// allowed and means "members touch".
     static let gapRange: ClosedRange<Double> = 0...20
-    static let defaultGap: Double = 4
+    static let defaultGap: Double = 2
 
     static func clampedGap(_ value: Double) -> Double {
         guard value.isFinite else { return defaultGap }

@@ -52,6 +52,14 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         MenuBarInstance(isEnabled: enabled, top: MenuBarLine(segments: [.metric(metric)]))
     }
 
+    private func ringInstance(enabled: Bool = true) -> MenuBarInstance {
+        MenuBarInstance(
+            name: "Ring",
+            isEnabled: enabled,
+            content: .ring(.classic)
+        )
+    }
+
     func testCreateOneItemPerDisplayableInstance() {
         let (controller, _) = makeController()
         controller.sync(MenuBarInstancesConfiguration(instances: [instance(.cpuUsage), instance(.gpuUsage)]))
@@ -81,6 +89,51 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         let a = instance(.cpuUsage)
         controller.sync(MenuBarInstancesConfiguration(instances: [a]))
         XCTAssertEqual(controller.item(for: a.id)?.autosaveName, "statusTrio.menuBarInstance.\(a.id.uuidString)")
+    }
+
+    func testDefaultGroupReusesMainItemWithoutCreatingAnother() {
+        let bar = FakeBar()
+        let mainItem = FakeHandle()
+        mainItem.autosaveName = StatusItemPlacement.mainStatusItemAutosaveName
+        var defaultVisibility: [Bool] = []
+        let controller = MenuBarInstancesController(
+            statusBar: bar,
+            onUserRemoved: { _ in },
+            defaultGroupItem: mainItem,
+            setDefaultGroupVisible: { defaultVisibility.append($0) }
+        )
+        let groups = MenuBarGroupsConfiguration(groups: [.defaultGroup])
+            .validated()
+            .config
+
+        controller.sync(MenuBarInstancesConfiguration.empty, groups: groups)
+
+        XCTAssertTrue(bar.made.isEmpty, "the default group must not create a second status item")
+        XCTAssertTrue(controller.groupItem(for: MenuBarGroup.defaultID) === mainItem)
+        XCTAssertEqual(mainItem.autosaveName, StatusItemPlacement.mainStatusItemAutosaveName)
+        XCTAssertEqual(defaultVisibility.last, true)
+
+        controller.updateGroup(
+            id: MenuBarGroup.defaultID,
+            renderState: MenuBarRenderState(image: nil, width: 0)
+        )
+        XCTAssertEqual(defaultVisibility.last, false)
+
+        controller.updateGroup(
+            id: MenuBarGroup.defaultID,
+            renderState: MenuBarRenderState(
+                image: NSImage(size: NSSize(width: 20, height: 20)),
+                width: 20
+            )
+        )
+        XCTAssertEqual(defaultVisibility.last, true)
+
+        defaultVisibility.removeAll()
+        controller.repairDetachedItems()
+        XCTAssertTrue(
+            defaultVisibility.isEmpty,
+            "the controller that owns the original item runs its wake repair"
+        )
     }
 
     func testRemovalBehaviorEnabled() {
@@ -122,6 +175,54 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         controller.sync(MenuBarInstancesConfiguration(instances: [disabled]))
         XCTAssertTrue(controller.itemIDs.contains(a.id))
         XCTAssertEqual(controller.item(for: a.id)?.isVisible, false)
+    }
+
+    func testVisibilitySwitchesHideOnlyTheirInstanceKindAndKeepBothItemsAlive() {
+        let (controller, _) = makeController()
+        let text = instance(.cpuUsage)
+        let ring = ringInstance()
+        let configuration = MenuBarInstancesConfiguration(instances: [text, ring])
+        controller.sync(
+            configuration,
+            visibility: AppIconVisibility(
+                showsDockIcon: false,
+                showsMenuBarIcons: true,
+                showsMenuBarTextInstances: true
+            )
+        )
+        controller.update(
+            id: ring.id,
+            renderState: MenuBarRenderState(
+                image: NSImage(size: NSSize(width: 20, height: 20)),
+                width: 20
+            )
+        )
+        XCTAssertTrue(controller.item(for: text.id)?.isVisible == true)
+        XCTAssertTrue(controller.item(for: ring.id)?.isVisible == true)
+
+        controller.sync(
+            configuration,
+            visibility: AppIconVisibility(
+                showsDockIcon: false,
+                showsMenuBarIcons: false,
+                showsMenuBarTextInstances: true
+            )
+        )
+        XCTAssertTrue(controller.item(for: text.id)?.isVisible == true)
+        XCTAssertTrue(controller.item(for: ring.id)?.isVisible == false)
+        XCTAssertEqual(controller.itemIDs.count, 2, "hiding a kind must not delete its saved slot")
+
+        controller.sync(
+            configuration,
+            visibility: AppIconVisibility(
+                showsDockIcon: false,
+                showsMenuBarIcons: true,
+                showsMenuBarTextInstances: false
+            )
+        )
+        XCTAssertTrue(controller.item(for: text.id)?.isVisible == false)
+        XCTAssertTrue(controller.item(for: ring.id)?.isVisible == true)
+        XCTAssertEqual(controller.itemIDs.count, 2)
     }
 
     func testProgrammaticVisibleDoesNotCallOnUserRemoved() {
@@ -199,6 +300,34 @@ final class MenuBarInstancesControllerTests: XCTestCase {
         // Still configured, just not displayable: the saved position must
         // survive so refilling the lines restores the item where it was.
         XCTAssertTrue(purged.isEmpty)
+    }
+
+    func testZeroWidthGroupIsHiddenUntilItHasRenderableContent() {
+        let (controller, _) = makeController()
+        let instance = instance(.cpuUsage)
+        let group = MenuBarGroup(
+            name: "Group",
+            members: [.instance(instance.id)]
+        )
+        let groups = MenuBarGroupsConfiguration(groups: [group])
+
+        controller.sync(
+            MenuBarInstancesConfiguration(instances: [instance]),
+            groups: groups
+        )
+        XCTAssertTrue(controller.groupItem(for: group.id)?.isVisible == true)
+
+        controller.updateGroup(
+            id: group.id,
+            renderState: MenuBarRenderState(image: nil, width: 0)
+        )
+        XCTAssertFalse(controller.groupItem(for: group.id)?.isVisible == true)
+
+        controller.updateGroup(
+            id: group.id,
+            renderState: MenuBarRenderState(image: NSImage(size: NSSize(width: 10, height: 10)), width: 10)
+        )
+        XCTAssertTrue(controller.groupItem(for: group.id)?.isVisible == true)
     }
 
     func testAutosaveCleanerRemovesMarkerKeysOnly() {

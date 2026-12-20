@@ -37,7 +37,7 @@ final class AppIconController {
     /// settings changes render through `renderCoalescer` or immediately.
     private let volumeRenderCoalescer: DockVolumeRenderCoalescer
     private var hasRenderedDockIcon = false
-    private var currentPlacement: AppIconPlacement
+    private var currentVisibility: AppIconVisibility
     private var currentBackgroundPreference: DockIconBackgroundPreference
     private var latestIconOutput: IconPresentationOutput
     private var isDockTileVisible: Bool
@@ -56,7 +56,7 @@ final class AppIconController {
     /// The placement is the user's own choice; a window that temporarily makes
     /// the app regular must not claim the animation's only surface.
     var isDockChargingAnimationEligible: Bool {
-        currentPlacement.showsDockIcon && isDockTileVisible && activationPolicy.isRegularApp
+        currentVisibility.showsDockIcon && isDockTileVisible && activationPolicy.isRegularApp
     }
     var latestScene: IconSceneState { latestIconOutput.scene }
     /// The Dock animation follows the synthetic charging preview only while the
@@ -104,7 +104,7 @@ final class AppIconController {
             readTheme: theme,
             notificationCenter: notificationCenter
         )
-        self.currentPlacement = settings.appIconPlacement
+        self.currentVisibility = settings.appIconVisibility
         self.currentBackgroundPreference = settings.dockIconBackgroundPreference
         self.latestIconOutput = iconPresentation.output
         self.isDockTileVisible = activationPolicy.isRegularApp
@@ -117,10 +117,10 @@ final class AppIconController {
 
         // Adopt whatever the settings hold now: they can change between
         // construction and the first start.
-        currentPlacement = settings.appIconPlacement
+        currentVisibility = settings.appIconVisibility
         currentBackgroundPreference = settings.dockIconBackgroundPreference
         latestIconOutput = iconPresentation.output
-        apply(currentPlacement)
+        apply(currentVisibility)
         activationPolicy.$isRegularApp
             .removeDuplicates()
             .dropFirst()
@@ -206,7 +206,7 @@ final class AppIconController {
     }
 
     private func subscribeToPlacement() {
-        settings.$appIconPlacement
+        settings.$appIconVisibility
             .removeDuplicates()
             .dropFirst()
             .sink { [weak self] placement in
@@ -268,11 +268,11 @@ final class AppIconController {
             .store(in: &cancellables)
     }
 
-    private func apply(_ placement: AppIconPlacement) {
-        currentPlacement = placement
+    private func apply(_ visibility: AppIconVisibility) {
+        currentVisibility = visibility
         defer { notifyDockAnimationEligibility() }
 
-        if placement.showsDockIcon {
+        if visibility.showsDockIcon {
             let didActivate = activationPolicy.setDockIconVisible(true)
             isDockTileVisible = activationPolicy.isRegularApp
             guard didActivate else {
@@ -281,9 +281,9 @@ final class AppIconController {
                 return
             }
             renderLatestDockIcon()
-            setMenuBarVisible(placement.showsMenuBarIcon)
+            setMenuBarVisible(visibility.showsMenuBarIcons)
         } else {
-            setMenuBarVisible(true)
+            setMenuBarVisible(visibility.showsMenuBarIcons)
             _ = activationPolicy.setDockIconVisible(false)
             isDockTileVisible = activationPolicy.isRegularApp
         }

@@ -11,6 +11,7 @@ enum IconInstancePresetSeeder {
     ) {
         var config = store.menuBarInstances
         var changed = false
+        var autoJoinCandidates = Set<UUID>()
 
         for preset in IconInstancePreset.allCases {
             if config.instances.contains(where: {
@@ -38,16 +39,20 @@ enum IconInstancePresetSeeder {
                 // ordinary and deletable. Its enabled state and any name
                 // override are left untouched.
                 config.instances[index].presetID = preset.rawValue
+                autoJoinCandidates.insert(config.instances[index].id)
                 changed = true
                 continue
             }
 
-            config.instances.append(preset.makeBuiltIn(localization: localization))
+            let instance = preset.makeBuiltIn(localization: localization)
+            config.instances.append(instance)
+            autoJoinCandidates.insert(instance.id)
             changed = true
         }
 
         if changed {
             store.menuBarInstances = config
+            store.applyAutoJoinToUnassignedInstances(instanceIDs: autoJoinCandidates)
         }
     }
 }

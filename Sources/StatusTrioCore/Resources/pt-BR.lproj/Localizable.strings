@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "Aguardando aprovação. Permita o Status Trio em Ajustes do Sistema › Geral › Itens de Início.";
 "settings.launchAtLogin.openLoginItems" = "Abrir itens de início";
 "settings.launchAtLogin.failure" = "Não foi possível atualizar o item de início. Gerencie-o em Ajustes do Sistema › Geral › Itens de Início.";
-"settings.appIconPlacement" = "Mostrar Status Trio em";
+"settings.appIconPlacement" = "Mostrar em";
 "settings.appIconPlacement.description" = "Define onde o ícone de status dinâmico permanece disponível.";
 "settings.appIconPlacement.menuBar" = "Barra de menus";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "Independente";
 "menubar.instance.group.hint" = "Depois de entrar em um grupo, você pode ajustar livremente o espaçamento entre as instâncias para deixar a barra de menus mais compacta.";
 "menubar.groups.kindRing" = "Instância de ícone";
-"menubar.groups.kindText" = "Instância da barra de menus";
+"menubar.groups.kindText" = "Instância de texto da barra de menus";
+"menubar.groups.kindRingChip" = "Ícone";
+"menubar.groups.kindTextChip" = "Texto";
 "menubar.editor.instances" = "Instâncias";
 "menubar.editor.new" = "Novo";
 "menubar.editor.blankInstance" = "Instância vazia";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "(Importada)";
 "menubar.editor.importFailed" = "Não foi possível importar a instância";
 "menubar.editor.exportFailed" = "Não foi possível exportar a instância";
-"menubar.editor.instanceLimit" = "Você pode adicionar até 20 instâncias na barra de menus.";
+"menubar.editor.instanceLimit" = "Você pode adicionar até 20 instâncias de texto na barra de menus.";
 "menubar.editor.paletteHint" = "Arraste uma métrica para qualquer linha ou clique para adicioná-la à linha selecionada.";
 "menubar.editor.metrics" = "Métricas";
 "menubar.editor.textIcons" = "Texto e ícones";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "Este nível não alterou nenhum valor.";
 "collection.group.interface" = "Interface";
 "collection.row.uiRefresh" = "Intervalo de atualização da interface";
-"collection.note.uiRefresh" = "Limita apenas redesenhos do painel, da barra de menus (ícone e instâncias da barra de menus) e do Dock; os dados da barra de menus seguem o mesmo intervalo. A cadência de amostragem não muda.";
+"collection.note.uiRefresh" = "Limita apenas redesenhos do painel, da barra de menus (ícones e instâncias de texto) e do Dock; os dados da barra de menus seguem o mesmo intervalo. A cadência de amostragem não muda.";
 "collection.slider.rangeFormat" = "Faixa %d–%d s";
 "collection.note.targetCadence" = "Os segundos abaixo são intervalos alvo enquanto um coletor tem consumidor. Sem consumidor, o coletor pausa e não consulta nesse ritmo.";
 "collection.note.idleFormat" = "Sem amostragem agora; quando usado, a cada %d s.";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "Importar instâncias de ícone…";
 "settings.appIcon.importRingEmpty" = "Nenhuma instância de ícone importável no documento selecionado.";
 "settings.appIcon.exportRings" = "Exportar todas as instâncias de ícone…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "Posição de exibição e Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "O ícone principal aparece apenas no Dock. As %d instâncias da barra de menus continuam visíveis e não dependem deste ajuste.";
 "settings.appIconPlacement.dockOnly" = "Apenas Dock";
+"settings.appIcon.showInDock" = "Mostrar ícone no Dock";
+"settings.appIcon.showInMenuBar" = "Mostrar ícones na barra de menus";
+"settings.appIcon.showInMenuBar.hint" = "Inclui o ícone principal e as instâncias de ícone.";
+"settings.appIcon.showMenuBarTextInstances" = "Mostrar instâncias de texto na barra de menus";
 "settings.appIcon.dockOnlyHiddenHint" = "A barra de menus também fica oculta: o ícone principal e as %d instâncias mantêm os ajustes, mas não exibem itens.";
 "menubar.editor.rightClick" = "Clique direito";
 "menubar.editor.rightClick.description" = "O que um clique direito nesta instância executa.";

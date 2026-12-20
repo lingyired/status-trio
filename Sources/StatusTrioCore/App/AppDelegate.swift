@@ -117,10 +117,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let environment else { return false }
 
         let event = AppleEventSenderResolver.currentActivation()
-        let placement = environment.settings.appIconPlacement
+        let visibility = environment.settings.appIconVisibility
         let action = DockActivationAction.resolve(
             event: event,
-            showsPersistentDockIcon: placement.showsDockIcon,
+            showsPersistentDockIcon: visibility.showsDockIcon,
             backgroundUITesting: environment.backgroundUITesting,
             hasVisibleOnboarding: environment.onboardingWindowController.window?.isVisible == true
         )
@@ -131,7 +131,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             class=\(event.eventClass ?? 0) id=\(event.eventID ?? 0) \
             sender=\(event.senderBundleIdentifier ?? "Unknown", privacy: .public) \
             senderPID=\(event.senderPID ?? 0) \
-            placement=\(placement.rawValue, privacy: .public) \
+            placement=\(visibility.legacyPlacement.rawValue, privacy: .public) \
             policy=\(sender.activationPolicy().rawValue) hasVisibleWindows=\(flag) \
             settingsExists=\(settingsWindow != nil) settingsVisible=\(settingsWindow?.isVisible ?? false) \
             settingsKey=\(settingsWindow?.isKeyWindow ?? false) action=\(action.rawValue, privacy: .public)

@@ -545,14 +545,24 @@ struct LegacyCollectionUsageSnapshotProvider {
         })
         guard !jobs.isEmpty else { return [:] }
         var result: [CollectionConsumer: Set<CollectionJobID>] = [:]
-        if store.appIconPlacement.showsMenuBarIcon { result[.icon] = jobs }
-        if store.appIconPlacement.showsDockIcon { result[.dock] = jobs }
+        if store.appIconVisibility.showsMenuBarIcons { result[.icon] = jobs }
+        if store.appIconVisibility.showsDockIcon { result[.dock] = jobs }
         return result
     }
 
     private func configuredMenuBarJobs() -> Set<CollectionJobID> {
+        let visibility = store.appIconVisibility
+        let hiddenGroupMemberIDs = Set(
+            store.menuBarGroups.groups
+                .filter { !$0.isEnabled }
+                .flatMap { $0.members.compactMap(\.instanceID) }
+        )
         var jobs = Set<CollectionJobID>()
         for instance in store.menuBarInstances.instances where instance.isEnabled {
+            let visibleByKind = instance.content.isRing
+                ? visibility.showsMenuBarIcons
+                : visibility.showsMenuBarTextInstances
+            guard visibleByKind, !hiddenGroupMemberIDs.contains(instance.id) else { continue }
             for (_, line) in instance.renderedLines {
                 for element in line.elements {
                     guard case .metric(let metric) = element.content else { continue }

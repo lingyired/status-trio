@@ -340,7 +340,7 @@
 "settings.launchAtLogin.requiresApproval" = "في انتظار الموافقة. اسمح لـ Status Trio في إعدادات النظام › عام › عناصر تسجيل الدخول.";
 "settings.launchAtLogin.openLoginItems" = "فتح عناصر تسجيل الدخول";
 "settings.launchAtLogin.failure" = "تعذّر تحديث عنصر تسجيل الدخول. يمكنك إدارته من إعدادات النظام › عام › عناصر تسجيل الدخول.";
-"settings.appIconPlacement" = "إظهار Status Trio في";
+"settings.appIconPlacement" = "الإظهار في";
 "settings.appIconPlacement.description" = "يحدد مكان بقاء أيقونة الحالة المباشرة متاحة.";
 "settings.appIconPlacement.menuBar" = "شريط القوائم";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "مستقل";
 "menubar.instance.group.hint" = "بعد الانضمام إلى مجموعة، يمكنك ضبط المسافة بين نسخها بحرية لجعل شريط القوائم أكثر إحكامًا.";
 "menubar.groups.kindRing" = "نسخة أيقونة";
-"menubar.groups.kindText" = "نسخة شريط القوائم";
+"menubar.groups.kindText" = "نسخة نصية في شريط القوائم";
+"menubar.groups.kindRingChip" = "أيقونة";
+"menubar.groups.kindTextChip" = "نص";
 "menubar.editor.instances" = "النسخ";
 "menubar.editor.new" = "جديد";
 "menubar.editor.blankInstance" = "نسخة فارغة";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "(مستوردة)";
 "menubar.editor.importFailed" = "تعذّر استيراد النسخة";
 "menubar.editor.exportFailed" = "تعذّر تصدير النسخة";
-"menubar.editor.instanceLimit" = "يمكنك إضافة حتى 20 نسخة في شريط القوائم.";
+"menubar.editor.instanceLimit" = "يمكنك إضافة حتى 20 نسخة نصية في شريط القوائم.";
 "menubar.editor.paletteHint" = "اسحب مقياسًا إلى أي صف، أو انقر لإضافته إلى الصف المحدد.";
 "menubar.editor.metrics" = "المقاييس";
 "menubar.editor.textIcons" = "نص وأيقونات";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "لم يغيّر هذا المستوى أي قيمة.";
 "collection.group.interface" = "الواجهة";
 "collection.row.uiRefresh" = "فاصل تحديث الواجهة";
-"collection.note.uiRefresh" = "يقيّد فقط إعادة رسم اللوحة وشريط القوائم (الأيقونة ونُسخ شريط القوائم) وDock؛ وتتبع بيانات شريط القوائم الفاصل نفسه. لا تتغير وتيرة أخذ العينات.";
+"collection.note.uiRefresh" = "يقيّد فقط إعادة رسم اللوحة وشريط القوائم (الأيقونات والنسخ النصية) وDock؛ وتتبع بيانات شريط القوائم الفاصل نفسه. لا تتغير وتيرة أخذ العينات.";
 "collection.slider.rangeFormat" = "النطاق %d–%d ثانية";
 "collection.note.targetCadence" = "الثواني أدناه هي فواصل هدف ما دام للمجمّع مستخدم. وبدون مستخدم يتوقف المجمّع ولا يستطلع بهذا التكرار.";
 "collection.note.idleFormat" = "لا يأخذ عينات الآن؛ عند الاستخدام كل %d ثانية.";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "استيراد نسخ الأيقونات…";
 "settings.appIcon.importRingEmpty" = "لا توجد نسخ أيقونات قابلة للاستيراد في المستند المحدد.";
 "settings.appIcon.exportRings" = "تصدير كل نسخ الأيقونات…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "موضع العرض وDock";
 "settings.appIcon.dockOnlyInstancesHint" = "تظهر الأيقونة الرئيسية في Dock فقط. تبقى %d من نسخ شريط القوائم ظاهرة ولا تتأثر بهذا الإعداد.";
 "settings.appIconPlacement.dockOnly" = "Dock فقط";
+"settings.appIcon.showInDock" = "إظهار الأيقونة في Dock";
+"settings.appIcon.showInMenuBar" = "إظهار الأيقونات في شريط القوائم";
+"settings.appIcon.showInMenuBar.hint" = "يتضمن الأيقونة الرئيسية ونسخ الأيقونات.";
+"settings.appIcon.showMenuBarTextInstances" = "إظهار النسخ النصية في شريط القوائم";
 "settings.appIcon.dockOnlyHiddenHint" = "شريط القوائم مخفي أيضًا: تحتفظ الأيقونة الرئيسية و%d من النسخ بإعداداتها لكنها لا تعرض عناصر.";
 "menubar.editor.rightClick" = "النقر الأيمن";
 "menubar.editor.rightClick.description" = "ما يفعله النقر الأيمن على هذه النسخة.";

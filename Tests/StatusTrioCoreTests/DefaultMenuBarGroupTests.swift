@@ -34,10 +34,12 @@ final class DefaultMenuBarGroupTests: XCTestCase {
         let defaultGroup = try defaultGroup(in: store)
         XCTAssertTrue(defaultGroup.isEnabled)
         XCTAssertEqual(defaultGroup.members, [.mainIcon])
+        XCTAssertEqual(defaultGroup.gap, 2)
 
         let seededCustomGroups = Array(store.menuBarGroups.groups.dropFirst())
         XCTAssertEqual(seededCustomGroups.count, 2)
         XCTAssertTrue(seededCustomGroups.allSatisfy { $0.members.isEmpty })
+        XCTAssertTrue(seededCustomGroups.allSatisfy { $0.gap == 2 })
         for group in seededCustomGroups {
             store.deleteMenuBarGroup(id: group.id)
         }
@@ -339,6 +341,23 @@ final class DefaultMenuBarGroupTests: XCTestCase {
         XCTAssertEqual(
             store.menuBarGroups.group(id: custom.id)?.members,
             [.instance(groupedInstance.id)]
+        )
+    }
+
+    func testOnlyNewAutoJoinDoesNotRegroupExistingUnassignedInstancesOnReconcile() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = makeStore(defaults)
+        let localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        let existing = MenuBarInstance(name: "Existing")
+        store.menuBarInstances = MenuBarInstancesConfiguration(instances: [existing])
+
+        store.setAutoJoinDefaultGroup(true, applyToExisting: false)
+        MenuBarInstancePresetSeeder.ensureBuiltIns(store: store, localization: localization)
+
+        XCTAssertNil(store.menuBarGroups.group(containingInstance: existing.id))
+        XCTAssertFalse(
+            store.menuBarGroups.explicitlyIndependentInstanceIDs.contains(existing.id)
         )
     }
 

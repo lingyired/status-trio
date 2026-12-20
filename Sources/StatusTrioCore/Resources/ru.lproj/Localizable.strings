@@ -41,7 +41,7 @@
 "settings.launchAtLogin.requiresApproval" = "Ожидается подтверждение. Разрешите Status Trio в «Системные настройки › Основные › Объекты входа».";
 "settings.launchAtLogin.openLoginItems" = "Открыть объекты входа";
 "settings.launchAtLogin.failure" = "Не удалось обновить объект входа. Управляйте им в «Системные настройки › Основные › Объекты входа».";
-"settings.appIconPlacement" = "Показывать Status Trio в";
+"settings.appIconPlacement" = "Показывать в";
 "settings.appIconPlacement.description" = "Определяет, где отображается динамический значок состояния.";
 "settings.appIconPlacement.menuBar" = "Строка меню";
 "settings.appIconPlacement.dock" = "Dock";
@@ -1650,7 +1650,9 @@
 "menubar.instance.group.standalone" = "Отдельно";
 "menubar.instance.group.hint" = "После добавления в группу можно свободно настроить промежуток между экземплярами, чтобы строка меню стала компактнее.";
 "menubar.groups.kindRing" = "Экземпляр значка";
-"menubar.groups.kindText" = "Экземпляр строки меню";
+"menubar.groups.kindText" = "Текстовый экземпляр строки меню";
+"menubar.groups.kindRingChip" = "Значок";
+"menubar.groups.kindTextChip" = "Текст";
 "menubar.editor.instances" = "Экземпляры";
 "menubar.editor.new" = "Новый";
 "menubar.editor.blankInstance" = "Пустой экземпляр";
@@ -1697,7 +1699,7 @@
 "menubar.editor.imported" = "(Импортировано)";
 "menubar.editor.importFailed" = "Не удалось импортировать экземпляр";
 "menubar.editor.exportFailed" = "Не удалось экспортировать экземпляр";
-"menubar.editor.instanceLimit" = "Можно добавить до 20 экземпляров в строке меню.";
+"menubar.editor.instanceLimit" = "Можно добавить до 20 текстовых экземпляров в строке меню.";
 "menubar.editor.paletteHint" = "Перетащите показатель в любую строку или нажмите, чтобы добавить его в выбранную строку.";
 "menubar.editor.metrics" = "Показатели";
 "menubar.editor.textIcons" = "Текст и значки";
@@ -1816,7 +1818,7 @@
 "collection.preset.noChange" = "Этот уровень ничего не изменил.";
 "collection.group.interface" = "Интерфейс";
 "collection.row.uiRefresh" = "Интервал обновления интерфейса";
-"collection.note.uiRefresh" = "Ограничивает только перерисовку панели, строки меню (значка и экземпляров строки меню) и Dock; данные строки меню обновляются с тем же интервалом. Частота опроса не меняется.";
+"collection.note.uiRefresh" = "Ограничивает только перерисовку панели, строки меню (значки и текстовые экземпляры) и Dock; данные строки меню обновляются с тем же интервалом. Частота опроса не меняется.";
 "collection.slider.rangeFormat" = "Диапазон %d–%d с";
 "collection.note.targetCadence" = "Секунды ниже — целевые интервалы, пока у сборщика есть потребитель. Без потребителя сборщик приостанавливается и не опрашивает с этой частотой.";
 "collection.note.idleFormat" = "Сейчас не опрашивается; при использовании — каждые %d с.";
@@ -1940,9 +1942,13 @@
 "settings.appIcon.importRing" = "Импортировать экземпляры значка…";
 "settings.appIcon.importRingEmpty" = "В выбранном документе нет экземпляров значка для импорта.";
 "settings.appIcon.exportRings" = "Экспортировать все экземпляры значка…";
-"settings.tab.dock" = "Dock";
+"settings.tab.dock" = "Позиция отображения и Dock";
 "settings.appIcon.dockOnlyInstancesHint" = "Основной значок отображается только в Dock. %d экземпляров в строке меню остаются видимыми и не зависят от этой настройки.";
 "settings.appIconPlacement.dockOnly" = "Только Dock";
+"settings.appIcon.showInDock" = "Показывать значок в Dock";
+"settings.appIcon.showInMenuBar" = "Показывать значки в строке меню";
+"settings.appIcon.showInMenuBar.hint" = "Включает основной значок и экземпляры значков.";
+"settings.appIcon.showMenuBarTextInstances" = "Показывать текстовые экземпляры в строке меню";
 "settings.appIcon.dockOnlyHiddenHint" = "Строка меню тоже скрыта: основной значок и %d экземпляров сохраняют настройки, но не показывают элементы.";
 "menubar.editor.rightClick" = "Правый клик";
 "menubar.editor.rightClick.description" = "Что выполняет правый клик по этому экземпляру.";

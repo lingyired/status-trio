@@ -693,11 +693,17 @@ struct MenuBarGroupInstanceRow<Actions: View>: View {
     var wrapsName = false
     @ViewBuilder let actions: () -> Actions
 
+    private var kindLabel: String? {
+        guard let key = MenuBarGroupUI.kindChipKey(for: instance) else { return nil }
+        return localization.string(key)
+    }
+
     var body: some View {
         if let instance, !instance.content.isRing {
             MenuBarInstanceRowContent(
                 instance: instance, store: store, localization: localization,
                 isEnabled: enabledBinding(instance), nameLineLimit: wrapsName ? nil : 2,
+                kindLabel: kindLabel,
                 actions: actions
             )
         } else {
@@ -705,6 +711,7 @@ struct MenuBarGroupInstanceRow<Actions: View>: View {
                 row: instance.map { .instance($0) } ?? .main,
                 store: store, localization: localization,
                 isEnabled: instance.map { enabledBinding($0) }, nameLineLimit: wrapsName ? nil : 1,
+                kindLabel: kindLabel, showsDockBadge: false,
                 actions: actions
             )
         }

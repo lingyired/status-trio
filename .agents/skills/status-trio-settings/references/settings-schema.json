@@ -2691,7 +2691,7 @@
         "uiAccessible" : true
       },
       "category" : "hardware",
-      "description" : "面板、菜单栏（图标与菜单栏实例）与 Dock 两次重绘之间的最小间隔；菜单栏数据也按这个间隔更新，只限制渲染节奏，不改变采集频率。",
+      "description" : "面板、菜单栏（图标与文字实例）与 Dock 两次重绘之间的最小间隔；菜单栏数据也按这个间隔更新，只限制渲染节奏，不改变采集频率。",
       "id" : "hardware.refresh.ui",
       "performanceImpact" : {
         "activation" : "periodic",
@@ -3094,48 +3094,6 @@
     {
       "accessPolicy" : {
         "containsSensitiveInfo" : false,
-        "developmentProfile" : true,
-        "externalRead" : true,
-        "externalWrite" : false,
-        "requiresConfirmation" : false,
-        "systemSideEffect" : false,
-        "transferable" : false,
-        "uiAccessible" : true
-      },
-      "category" : "icon",
-      "description" : "图标显示在菜单栏、Dock 或两者（Menu Bar 与 Dock 渲染同源）。",
-      "id" : "icon.appIconPlacement",
-      "options" : [
-        {
-          "id" : "menuBar",
-          "title" : "菜单栏",
-          "value" : "menuBar"
-        },
-        {
-          "id" : "dock",
-          "title" : "Dock",
-          "value" : "dock"
-        },
-        {
-          "id" : "dockOnly",
-          "title" : "仅程序坞",
-          "value" : "dockOnly"
-        },
-        {
-          "id" : "both",
-          "title" : "两者",
-          "value" : "both"
-        }
-      ],
-      "provider" : "core",
-      "storageKey" : "appIconPlacement",
-      "title" : "图标显示位置",
-      "type" : "enumeration",
-      "uiPath" : "设置 › 程序坞 › 位置"
-    },
-    {
-      "accessPolicy" : {
-        "containsSensitiveInfo" : false,
         "developmentProfile" : false,
         "externalRead" : true,
         "externalWrite" : false,
@@ -3351,7 +3309,7 @@
       "storageKey" : "dockIconBackgroundPreference",
       "title" : "Dock 图标背景",
       "type" : "enumeration",
-      "uiPath" : "设置 › 程序坞 › Dock 背景"
+      "uiPath" : "设置 › 显示位置与程序坞 › 程序坞图标背景"
     },
     {
       "accessPolicy" : {
@@ -3629,7 +3587,7 @@
         "uiAccessible" : true
       },
       "category" : "icon",
-      "description" : "菜单栏实例和图标实例可独立显示或加入一个分组，组内间隙可调。主图标始终属于默认分组。",
+      "description" : "菜单栏文字实例和图标实例可独立显示或加入一个分组，组内间隙可调。主图标始终属于默认分组。",
       "id" : "icon.menuBarGroups.membership",
       "keywords" : [
         "间隙",
@@ -3645,7 +3603,7 @@
       "storageKey" : "menuBarGroups.v1",
       "title" : "所属分组",
       "type" : "map",
-      "uiPath" : "设置 › 菜单栏实例或图标实例 › 所属分组"
+      "uiPath" : "设置 › 菜单栏分组 › 所属分组"
     },
     {
       "accessPolicy" : {
@@ -4109,6 +4067,81 @@
       "title" : "圆环描边粗细",
       "type" : "enumeration",
       "uiPath" : "设置 › 应用图标 › 描边"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "是否在程序坞显示 Status Trio 图标。",
+      "id" : "icon.showsDockIcon",
+      "keywords" : [
+        "dock",
+        "程序坞",
+        "Dock"
+      ],
+      "provider" : "core",
+      "storageKey" : "showsDockIcon",
+      "title" : "程序坞显示图标",
+      "type" : "boolean",
+      "uiPath" : "设置 › 显示位置与程序坞 › 显示位置"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "是否在菜单栏显示主图标和图标实例。",
+      "id" : "icon.showsMenuBarIcons",
+      "keywords" : [
+        "menu bar",
+        "菜单栏",
+        "图标"
+      ],
+      "provider" : "core",
+      "storageKey" : "showsMenuBarIcons",
+      "title" : "菜单栏显示图标",
+      "type" : "boolean",
+      "uiPath" : "设置 › 显示位置与程序坞 › 显示位置"
+    },
+    {
+      "accessPolicy" : {
+        "containsSensitiveInfo" : false,
+        "developmentProfile" : true,
+        "externalRead" : true,
+        "externalWrite" : false,
+        "requiresConfirmation" : false,
+        "systemSideEffect" : false,
+        "transferable" : false,
+        "uiAccessible" : true
+      },
+      "category" : "icon",
+      "description" : "是否在菜单栏显示文字实例。",
+      "id" : "icon.showsMenuBarTextInstances",
+      "keywords" : [
+        "menu bar",
+        "菜单栏",
+        "文字实例"
+      ],
+      "provider" : "core",
+      "storageKey" : "showsMenuBarTextInstances",
+      "title" : "菜单栏显示文字实例",
+      "type" : "boolean",
+      "uiPath" : "设置 › 显示位置与程序坞 › 显示位置"
     },
     {
       "accessPolicy" : {

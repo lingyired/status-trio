@@ -157,6 +157,59 @@ struct AppIconControllerTests {
         #expect(harness.log.events == ["policy:regular", "dock:image", "menu:true"])
     }
 
+    @Test func menuBarIconSwitchControlsOnlyTheMainIcon() throws {
+        let harness = try AppIconControllerHarness(initialPlacement: .both)
+        defer { harness.cleanUp() }
+        harness.controller.start()
+        harness.log.reset()
+
+        harness.settings.showsMenuBarIcons = false
+
+        #expect(harness.log.events == ["policy:regular", "menu:false"])
+        #expect(harness.application.applicationIconImage != nil)
+        #expect(harness.activationPolicy.isRegularApp)
+
+        harness.log.reset()
+        harness.settings.showsMenuBarIcons = true
+
+        #expect(harness.log.events == ["policy:regular", "menu:true"])
+        #expect(harness.application.applicationIconImage != nil)
+    }
+
+    @Test func dockSwitchControlsOnlyTheDockTile() throws {
+        let harness = try AppIconControllerHarness(initialPlacement: .both)
+        defer { harness.cleanUp() }
+        harness.controller.start()
+        harness.settings.showsMenuBarIcons = false
+        harness.log.reset()
+
+        harness.settings.showsDockIcon = false
+
+        #expect(harness.log.events == ["menu:false", "policy:accessory", "dock:nil"])
+        #expect(harness.application.applicationIconImage == nil)
+        #expect(harness.activationPolicy.isRegularApp == false)
+
+        harness.log.reset()
+        harness.settings.showsDockIcon = true
+
+        #expect(harness.log.events == ["policy:regular", "dock:image", "menu:false"])
+        #expect(harness.application.applicationIconImage != nil)
+    }
+
+    @Test func textInstanceSwitchDoesNotMoveTheMainIconOrDockTile() throws {
+        let harness = try AppIconControllerHarness(initialPlacement: .both)
+        defer { harness.cleanUp() }
+        harness.controller.start()
+        harness.log.reset()
+
+        harness.settings.showsMenuBarTextInstances = false
+
+        #expect(harness.log.events.contains("dock:nil") == false)
+        #expect(harness.application.applicationIconImage != nil)
+        #expect(harness.activationPolicy.isRegularApp)
+        #expect(harness.log.events.last == "menu:true")
+    }
+
     @Test func hiddenDockDoesNotRenderStatusChanges() async throws {
         let visibleScheduler = ManualIconPresentationScheduler()
         let visibleHarness = try AppIconControllerHarness(

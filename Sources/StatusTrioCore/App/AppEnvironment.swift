@@ -317,7 +317,7 @@ final class AppEnvironment {
             .store(in: &localIconPluginCancellables)
         let demandWiring = IconLiveDemandWiring(
             demand: iconPresentation.demand,
-            placement: settings.appIconPlacement,
+            visibility: settings.appIconVisibility,
             apply: { [weak self] bindings in
                 self?.localIconPluginRuntime.updateDemand(bindings)
             }
@@ -325,7 +325,7 @@ final class AppEnvironment {
         localIconDemandWiring = demandWiring
         demandWiring.start(
             demands: iconPresentation.$demand.eraseToAnyPublisher(),
-            placements: settings.$appIconPlacement.eraseToAnyPublisher()
+            visibilities: settings.$appIconVisibility.eraseToAnyPublisher()
         )
         settings.$localIconPluginDirectories
             .dropFirst()
@@ -343,7 +343,7 @@ final class AppEnvironment {
     private func startHardwareRingDemand() {
         let wiring = IconHardwareDemandWiring(
             demand: iconPresentation.demand,
-            placement: settings.appIconPlacement,
+            visibility: settings.appIconVisibility,
             apply: { [weak self] demands in
                 guard let self else { return }
                 if let menuBar = demands.menuBar {
@@ -361,7 +361,7 @@ final class AppEnvironment {
         hardwareRingDemandWiring = wiring
         wiring.start(
             demands: iconPresentation.$demand.eraseToAnyPublisher(),
-            placements: settings.$appIconPlacement.eraseToAnyPublisher()
+            visibilities: settings.$appIconVisibility.eraseToAnyPublisher()
         )
     }
 
@@ -873,7 +873,7 @@ final class AppEnvironment {
             settings: settings,
             iconPresentation: iconPresentation,
             localization: localization,
-            isVisible: settings.appIconPlacement.showsMenuBarIcon,
+            isVisible: settings.appIconVisibility.showsMenuBarIcons,
             openSettings: { settingsWindowController?.show() },
             openAppBatterySettings: {
                 settingsWindowController?.show(section: .battery)

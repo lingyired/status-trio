@@ -39,6 +39,12 @@ enum SettingsPreferenceCatalog {
                 warnings.append(contentsOf: Self.migrateLegacyPanelRefresh(values[key], into: &result, existing: values))
                 continue
             }
+            if key == Self.legacyAppIconPlacementKey {
+                warnings.append(contentsOf: Self.migrateLegacyAppIconPlacement(
+                    values[key], into: &result, existing: values
+                ))
+                continue
+            }
             guard let preference = catalog[key] else {
                 warnings.append("Unknown preference: \(key)")
                 continue
@@ -84,6 +90,9 @@ enum SettingsPreferenceCatalog {
     /// six per-group settings. An export made before the split still carries it;
     /// fold it into the group settings instead of reporting it as unknown.
     private static let legacyPanelRefreshKey = "hardwarePanelRefreshSeconds"
+    /// The retired four-way icon placement. Old exports still carry it; seed
+    /// whichever of the three visibility switches the document does not set.
+    private static let legacyAppIconPlacementKey = "appIconPlacement"
 
     private static let refreshGroupStorageKeys: [(collector: CollectionCollector, key: String)] = [
         (.cpuUsage, "hardwareCPUUsageRefreshSeconds"),
@@ -116,6 +125,29 @@ enum SettingsPreferenceCatalog {
         return []
     }
 
+    private static func migrateLegacyAppIconPlacement(
+        _ value: Value?, into result: inout [String: Value], existing: [String: Value]
+    ) -> [String] {
+        guard let value else { return [] }
+        let visibility: AppIconVisibility
+        var warnings: [String] = []
+        if case let .string(raw) = value, let placement = AppIconPlacement(rawValue: raw) {
+            visibility = AppIconVisibility(legacy: placement)
+        } else {
+            visibility = .default
+            warnings.append("Invalid preference; using default: \(legacyAppIconPlacementKey)")
+        }
+        let migrated: [String: Value] = [
+            "showsDockIcon": .bool(visibility.showsDockIcon),
+            "showsMenuBarIcons": .bool(visibility.showsMenuBarIcons),
+            "showsMenuBarTextInstances": .bool(visibility.showsMenuBarTextInstances),
+        ]
+        for (key, value) in migrated where existing[key] == nil {
+            result[key] = value
+        }
+        return warnings
+    }
+
     private static var brightnessPreferences: [Preference] {
         [
             boolean(
@@ -128,7 +160,9 @@ enum SettingsPreferenceCatalog {
 
     private static var generalPreferences: [Preference] {
         [
-            enumeration("appIconPlacement", \.appIconPlacement, default: .menuBar),
+            boolean("showsDockIcon", \.showsDockIcon, default: false),
+            boolean("showsMenuBarIcons", \.showsMenuBarIcons, default: true),
+            boolean("showsMenuBarTextInstances", \.showsMenuBarTextInstances, default: true),
             enumeration("dockIconBackgroundPreference", \.dockIconBackgroundPreference, default: .system),
             enumeration("panelBackgroundStyle", \.panelBackgroundStyle, default: PanelBackgroundStyle.systemDefault),
             enumeration("statusTrioAppearance", \.statusTrioAppearance, default: .system),

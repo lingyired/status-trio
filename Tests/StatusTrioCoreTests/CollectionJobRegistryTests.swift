@@ -138,6 +138,48 @@ final class CollectionJobRegistryTests: XCTestCase {
         XCTAssertFalse(snapshot.configuredIconJobs[.dock, default: []].isEmpty)
     }
 
+    func testLegacySnapshotProviderIconJobsFollowIndependentVisibilitySwitches() {
+        let suite = "CollectionJobRegistryTests.iconVisibility.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        var configuration = store.iconConfiguration
+        configuration.composition.outerRing = SlotSelection(
+            primary: .hardwareMonitor,
+            fallback: nil
+        )
+        store.iconConfiguration = configuration
+        var bindings = store.iconSlotBindings
+        bindings.outerRing = IconSlotBindingSelection(
+            primary: IconContentBinding(
+                pluginID: "builtin.hardware-monitor",
+                presentationID: "ring"
+            )
+        )
+        store.iconSlotBindings = bindings
+
+        store.appIconVisibility = AppIconVisibility(
+            showsDockIcon: false,
+            showsMenuBarIcons: true,
+            showsMenuBarTextInstances: true
+        )
+        let hardware = HardwareMetricsService(
+            automaticScheduling: false,
+            reader: { _, _ in .empty }
+        )
+        let menuOnly = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
+            .snapshot()
+        XCTAssertFalse(menuOnly.configuredIconJobs[.icon, default: []].isEmpty)
+        XCTAssertNil(menuOnly.configuredIconJobs[.dock])
+
+        store.showsDockIcon = true
+        store.showsMenuBarIcons = false
+        let dockOnly = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
+            .snapshot()
+        XCTAssertNil(dockOnly.configuredIconJobs[.icon])
+        XCTAssertFalse(dockOnly.configuredIconJobs[.dock, default: []].isEmpty)
+    }
+
     func testCadenceStoreAndPresetCatalogCoverEveryPolicy() {
         let suite = "CollectionJobRegistryTests.cadence.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -196,6 +238,47 @@ final class CollectionJobRegistryTests: XCTestCase {
         let snapshot = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
             .snapshot()
         XCTAssertTrue(snapshot.configuredMenuBarJobs.contains(.builtin(.cpuUsage)))
+    }
+
+    func testLegacySnapshotProviderMenuBarJobsFollowTextSwitchAndGroupState() {
+        let suite = "CollectionJobRegistryTests.menuBarVisibility.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        let instance = MenuBarInstance.default()
+        store.menuBarInstances = MenuBarInstancesConfiguration(instances: [instance])
+        let hardware = HardwareMetricsService(
+            automaticScheduling: false,
+            reader: { _, _ in .empty }
+        )
+
+        store.showsMenuBarIcons = false
+        store.showsMenuBarTextInstances = true
+        let iconHidden = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
+            .snapshot()
+        XCTAssertTrue(
+            iconHidden.configuredMenuBarJobs.contains(.builtin(.cpuUsage)),
+            "the text switch owns text-instance jobs independently of the icon switch"
+        )
+
+        store.showsMenuBarIcons = true
+        store.showsMenuBarTextInstances = false
+        let textHidden = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
+            .snapshot()
+        XCTAssertFalse(textHidden.configuredMenuBarJobs.contains(.builtin(.cpuUsage)))
+
+        store.showsMenuBarTextInstances = true
+        var group = MenuBarGroup(name: "Group", members: [.instance(instance.id)], isEnabled: false)
+        store.updateMenuBarGroup(group)
+        let disabledGroup = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
+            .snapshot()
+        XCTAssertFalse(disabledGroup.configuredMenuBarJobs.contains(.builtin(.cpuUsage)))
+
+        group.isEnabled = true
+        store.updateMenuBarGroup(group)
+        let enabledGroup = LegacyCollectionUsageSnapshotProvider(store: store, hardware: hardware)
+            .snapshot()
+        XCTAssertTrue(enabledGroup.configuredMenuBarJobs.contains(.builtin(.cpuUsage)))
     }
 }
 

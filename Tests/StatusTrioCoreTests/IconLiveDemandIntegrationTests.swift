@@ -182,12 +182,12 @@ final class IconLiveDemandIntegrationTests: XCTestCase {
         let demands = CurrentValueSubject<[IconSourceDemandPolicy.HardwareRingDemands], Never>([])
         let wiring = IconHardwareDemandWiring(
             demand: viewModel.demand,
-            placement: settings.appIconPlacement,
+            visibility: settings.appIconVisibility,
             apply: { demands.value.append($0) }
         )
         wiring.start(
             demands: viewModel.$demand.eraseToAnyPublisher(),
-            placements: settings.$appIconPlacement.eraseToAnyPublisher()
+            visibilities: settings.$appIconVisibility.eraseToAnyPublisher()
         )
         viewModel.start()
         return Harness(

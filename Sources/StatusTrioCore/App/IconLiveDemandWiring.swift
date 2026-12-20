@@ -13,28 +13,28 @@ import Foundation
 final class IconLiveDemandWiring {
     private let apply: (Set<IconContentBinding>) -> Void
     private var latestDemand: IconPresentationDemand
-    private var latestPlacement: AppIconPlacement
+    private var latestVisibility: AppIconVisibility
     private var cancellables = Set<AnyCancellable>()
 
     init(
         demand: IconPresentationDemand = .none,
-        placement: AppIconPlacement,
+        visibility: AppIconVisibility,
         apply: @escaping (Set<IconContentBinding>) -> Void
     ) {
         self.latestDemand = demand
-        self.latestPlacement = placement
+        self.latestVisibility = visibility
         self.apply = apply
     }
 
     func start(
         demands: AnyPublisher<IconPresentationDemand, Never>,
-        placements: AnyPublisher<AppIconPlacement, Never>
+        visibilities: AnyPublisher<AppIconVisibility, Never>
     ) {
-        Publishers.CombineLatest(demands, placements)
-            .sink { [weak self] demand, placement in
+        Publishers.CombineLatest(demands, visibilities)
+            .sink { [weak self] demand, visibility in
                 guard let self else { return }
                 self.latestDemand = demand
-                self.latestPlacement = placement
+                self.latestVisibility = visibility
                 self.reconcile()
             }
             .store(in: &cancellables)
@@ -49,8 +49,8 @@ final class IconLiveDemandWiring {
     func reconcile() {
         apply(IconLiveDemandPolicy.subscribedBindings(
             demand: latestDemand,
-            showsMenuBar: latestPlacement.showsMenuBarIcon,
-            showsDock: latestPlacement.showsDockIcon
+            showsMenuBar: latestVisibility.showsMenuBarIcons,
+            showsDock: latestVisibility.showsDockIcon
         ))
     }
 }

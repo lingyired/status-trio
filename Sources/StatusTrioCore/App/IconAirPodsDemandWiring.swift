@@ -91,7 +91,7 @@ final class IconAirPodsDemandWiring {
             settings.$showsBluetoothBatteryLevels.map { _ in () }.eraseToAnyPublisher(),
             settings.$menuBarGroups.map { _ in () }.eraseToAnyPublisher(),
             settings.$menuBarInstances.map { _ in () }.eraseToAnyPublisher(),
-            settings.$appIconPlacement.map { _ in () }.eraseToAnyPublisher(),
+            settings.$appIconVisibility.map { _ in () }.eraseToAnyPublisher(),
             bluetooth.devicesPublisher.map { _ in () }.eraseToAnyPublisher(),
             bluetooth.batteryLevelsPublisher.map { _ in () }.eraseToAnyPublisher(),
             bluetooth.batteryLevelsUpdatedAtPublisher.map { _ in () }.eraseToAnyPublisher(),
@@ -141,7 +141,7 @@ final class IconAirPodsDemandWiring {
     @MainActor
     static func ringInstanceDependencies(settings: SettingsStore) -> IconContentDependencies {
         var merged = IconContentDependencies()
-        guard settings.appIconPlacement.showsMenuBarInstances else { return merged }
+        guard settings.appIconVisibility.showsMenuBarIcons else { return merged }
         for instance in settings.menuBarInstances.instances {
             guard instance.isEnabled, let fields = instance.content.ring,
                   settings.menuBarGroups.group(containingInstance: instance.id)?.isEnabled != false

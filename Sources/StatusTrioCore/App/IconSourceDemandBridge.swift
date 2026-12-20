@@ -96,7 +96,7 @@ enum IconSourceDemandPolicy {
     /// not sample until the fallback is on screen, and the always-available
     /// hardware plugin makes that switch immediately observable.
     static func hardwareRingDemands(configuration: IconConfigurationV1,
-                                    placement: AppIconPlacement,
+                                    visibility: AppIconVisibility,
                                     isHardwareRingSelected: Bool) -> HardwareRingDemands {
         guard isHardwareRingSelected else { return .none }
         let metricIDs = HardwareMetricDemandResolver.iconRingMetrics(
@@ -104,8 +104,8 @@ enum IconSourceDemandPolicy {
         )
         guard !metricIDs.isEmpty else { return .none }
         return HardwareRingDemands(
-            menuBar: placement.showsMenuBarIcon ? metricIDs : nil,
-            dock: placement.showsDockIcon ? metricIDs : nil
+            menuBar: visibility.showsMenuBarIcons ? metricIDs : nil,
+            dock: visibility.showsDockIcon ? metricIDs : nil
         )
     }
 

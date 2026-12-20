@@ -106,6 +106,55 @@ final class LocalizationParityTests: XCTestCase {
         }
     }
 
+    func testIconVisibilityAndTextInstanceTerminologyAreLocalized() throws {
+        let keys = [
+            "settings.appIcon.showInDock",
+            "settings.appIcon.showInMenuBar",
+            "settings.appIcon.showInMenuBar.hint",
+            "settings.appIcon.showMenuBarTextInstances",
+            "menubar.groups.kindRingChip",
+            "menubar.groups.kindTextChip",
+            "menubar.groups.kindText",
+        ]
+        let expectedTextLabel: [AppLanguage: String] = [
+            .english: "Menu-bar text instance",
+            .simplifiedChinese: "菜单栏文字实例",
+            .traditionalChinese: "選單列文字實例",
+        ]
+        let expectedChip: [AppLanguage: (ring: String, text: String)] = [
+            .english: ("Icon", "Text"),
+            .simplifiedChinese: ("图标", "文字"),
+            .traditionalChinese: ("圖示", "文字"),
+        ]
+        let expectedTabTitle: [AppLanguage: String] = [
+            .english: "Display Position & Dock",
+            .simplifiedChinese: "显示位置与程序坞",
+            .traditionalChinese: "顯示位置與 Dock",
+        ]
+
+        for language in AppLanguage.allCases {
+            let values = Dictionary(
+                uniqueKeysWithValues: try entries(for: language).map { ($0.key, $0.value) }
+            )
+            for key in keys {
+                XCTAssertFalse(
+                    (values[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    "\(language.rawValue).lproj: \(key) is missing or empty"
+                )
+            }
+            if let expected = expectedTextLabel[language] {
+                XCTAssertEqual(values["menubar.groups.kindText"], expected)
+            }
+            if let expected = expectedChip[language] {
+                XCTAssertEqual(values["menubar.groups.kindRingChip"], expected.ring)
+                XCTAssertEqual(values["menubar.groups.kindTextChip"], expected.text)
+            }
+            if let expected = expectedTabTitle[language] {
+                XCTAssertEqual(values["settings.tab.dock"], expected)
+            }
+        }
+    }
+
     func testPersonalHotspotSectionIsLocalizedInEveryLanguage() throws {
         let key = LocalizationKey.wifiPersonalHotspot.rawValue
         for language in AppLanguage.allCases {
@@ -229,7 +278,7 @@ final class LocalizationParityTests: XCTestCase {
             "icon.designer.source.pinnedBluetooth": "固定藍牙圖示",
             "network.action.shareInternet": "網際網路共享…",
             "hardware.detail.wired": "固定記憶體",
-            "settings.tab.dock": "Dock",
+            "settings.tab.dock": "顯示位置與 Dock",
             "settings.appIconPlacement.dockOnly": "僅顯示於 Dock",
             "menubar.editor.center": "置中",
             "menubar.editor.fontSize": "字型大小",
