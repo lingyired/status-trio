@@ -184,7 +184,7 @@ final class WiFiPowerSummaryTests: XCTestCase {
             makeView(intent: .wifiDetails, showsWiFiPowerControl: true, wifiPowerIsOn: true)
         )
         let wifiGlyphs = wifi.trailingGlyphRects(count: 3, minimumX: 150)
-        XCTAssertEqual(wifiGlyphs.count, 3, "Wi-Fi row must draw power, chevron and Settings")
+        XCTAssertEqual(wifiGlyphs.count, 3, "Wi-Fi row must draw chevron, power and Settings")
 
         let wired = try render(
             makeView(intent: .wiredDetails, showsWiFiPowerControl: true, wifiPowerIsOn: true)
