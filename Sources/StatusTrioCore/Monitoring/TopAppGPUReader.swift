@@ -15,6 +15,11 @@ struct GPUClientCounter: Equatable, Sendable {
 /// A client that disappears, changes owner or has a counter reset must not
 /// carry its old baseline forward.
 struct GPUAppUsageTracker: Sendable {
+    /// The top-apps cadence is user-configurable up to 20 seconds. Keep enough
+    /// margin for scheduling jitter and slow reads, while still dropping a
+    /// baseline after a long suspension.
+    private static let maximumSampleIntervalNanoseconds: UInt64 = 60_000_000_000
+
     private struct Baseline: Sendable {
         let identity: ProcessIdentity
         let gpuTime: UInt64
@@ -36,7 +41,6 @@ struct GPUAppUsageTracker: Sendable {
 
         var next: [UInt64: Baseline] = [:]
         for client in clients {
-            guard client.metadata.identity.isStable else { continue }
             next[client.entryID] = Baseline(identity: client.metadata.identity,
                                             gpuTime: client.gpuTime,
                                             queueCount: client.queueCount)
@@ -49,7 +53,7 @@ struct GPUAppUsageTracker: Sendable {
             return nil
         }
         let elapsed = uptimeNanoseconds - previousTimestamp
-        guard elapsed <= 3_000_000_000 else {
+        guard elapsed <= Self.maximumSampleIntervalNanoseconds else {
             timestamp = uptimeNanoseconds
             baselines = next
             return nil
@@ -61,8 +65,7 @@ struct GPUAppUsageTracker: Sendable {
 
         var samples: [ProcessUsageSample] = []
         for client in clients {
-            guard client.metadata.identity.isStable,
-                  let baseline = previous[client.entryID],
+            guard let baseline = previous[client.entryID],
                   baseline.identity == client.metadata.identity,
                   baseline.queueCount == client.queueCount,
                   client.gpuTime >= baseline.gpuTime else { continue }
@@ -88,24 +91,32 @@ enum GPUClientParser {
               let parsed = parseCreator(creator) else {
             return .noCreator
         }
-        guard let usage = properties["AppUsage"] as? [Any], !usage.isEmpty else {
-            return .noUsage
-        }
 
-        var totalTime: UInt64 = 0
-        var queueCount = 0
-        var sawTime = false
-        for element in usage {
-            guard let entry = element as? [String: Any] else { continue }
-            if let value = numberValue(entry["accumulatedGPUTime"]) {
-                totalTime &+= value
-                sawTime = true
+        let totalTime: UInt64
+        let queueCount: Int
+        if let directTime = numberValue(properties["accumulatedGPUTime"]) {
+            // Some macOS versions expose one cumulative value directly on the
+            // client node instead of per-queue entries in AppUsage.
+            totalTime = directTime
+            queueCount = 0
+        } else {
+            guard let usage = properties["AppUsage"] as? [Any], !usage.isEmpty else {
+                return .noUsage
             }
-            if let queues = numberValue(entry["accumulatedGPUQueueCount"]) {
-                queueCount += Int(queues)
+
+            var summedTime: UInt64 = 0
+            var countedQueues = 0
+            for element in usage {
+                guard let entry = element as? [String: Any] else { continue }
+                if let value = numberValue(entry["accumulatedGPUTime"]) {
+                    summedTime &+= value
+                    countedQueues += 1
+                }
             }
+            guard countedQueues > 0 else { return .noUsage }
+            totalTime = summedTime
+            queueCount = countedQueues
         }
-        guard sawTime else { return .noUsage }
 
         let metadata = metadataReader.metadata(for: parsed.pid, fallbackName: parsed.name)
             ?? ProcessMetadata(identity: ProcessIdentity(pid: parsed.pid, startedAt: nil),
@@ -146,11 +157,10 @@ struct TopAppGPUReader: Sendable {
     }
 
     static func supportsGPUUsageClients() -> Bool {
-        #if arch(arm64)
+        // Whether a driver publishes GPU client counters is a runtime
+        // capability, not an architecture guarantee. The read path still
+        // returns .unsupported when no accelerator child exposes them.
         return true
-        #else
-        return false
-        #endif
     }
 
     func read() -> Result<[GPUClientCounter], TopAppReadError> {
@@ -168,6 +178,7 @@ struct TopAppGPUReader: Sendable {
         defer { IOObjectRelease(iterator) }
 
         var clients: [GPUClientCounter] = []
+        var seenEntryIDs: Set<UInt64> = []
         var sawAccelerator = false
         var sawUsageField = false
         var accelerator = IOIteratorNext(iterator)
@@ -176,7 +187,12 @@ struct TopAppGPUReader: Sendable {
             let service = accelerator
             defer { IOObjectRelease(service) }
             var children: io_iterator_t = 0
-            guard IORegistryEntryGetChildIterator(accelerator, kIOServicePlane, &children) == kIOReturnSuccess else {
+            guard IORegistryEntryCreateIterator(
+                accelerator,
+                kIOServicePlane,
+                IOOptionBits(kIORegistryIterateRecursively),
+                &children
+            ) == KERN_SUCCESS else {
                 return .failure(.malformedOutput)
             }
             defer { IOObjectRelease(children) }
@@ -188,16 +204,21 @@ struct TopAppGPUReader: Sendable {
                 if IORegistryEntryGetRegistryEntryID(child, &entryID) == kIOReturnSuccess,
                    IORegistryEntryCreateCFProperties(child, &properties, kCFAllocatorDefault, 0) == kIOReturnSuccess,
                    let dictionary = properties?.takeRetainedValue() as? [String: Any] {
-                    switch GPUClientParser.parse(properties: dictionary,
-                                                 entryID: entryID,
-                                                 metadataReader: metadataReader) {
-                    case .client(let client):
-                        clients.append(client)
-                        sawUsageField = true
-                    case .noUsage:
-                        sawUsageField = true
-                    case .noCreator:
-                        break
+                    if seenEntryIDs.insert(entryID).inserted {
+                        switch GPUClientParser.parse(properties: dictionary,
+                                                     entryID: entryID,
+                                                     metadataReader: metadataReader) {
+                        case .client(let client):
+                            sawUsageField = true
+                            clients.append(client)
+                        case .noUsage:
+                            if dictionary["AppUsage"] != nil
+                                || dictionary["accumulatedGPUTime"] != nil {
+                                sawUsageField = true
+                            }
+                        case .noCreator:
+                            break
+                        }
                     }
                 }
                 IOObjectRelease(child)

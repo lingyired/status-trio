@@ -84,12 +84,13 @@ final class ProcessAppResolverTests: XCTestCase {
         XCTAssertEqual(result.identity, .application(path: "/Applications/Other/Browser.app"))
     }
 
-    func testGPUClientParserSumsQueuesAndKeepsUnknownCreator() {
+    func testGPUClientParserSumsUsageEntriesAndKeepsUnknownCreator() {
         let properties: [String: Any] = [
             "IOUserClientCreator": "pid 100, Browser",
             "AppUsage": [
-                ["accumulatedGPUTime": NSNumber(value: 1_000), "accumulatedGPUQueueCount": NSNumber(value: 1)],
-                ["accumulatedGPUTime": NSNumber(value: 2_000), "accumulatedGPUQueueCount": NSNumber(value: 2)]
+                ["accumulatedGPUTime": NSNumber(value: 1_000)],
+                ["accumulatedGPUTime": NSNumber(value: 0)],
+                ["accumulatedGPUTime": NSNumber(value: 2_000)]
             ]
         ]
         let parsed = ApplicationGPUClientReader.parseClient(properties: properties, entryID: 7)
@@ -98,9 +99,19 @@ final class ProcessAppResolverTests: XCTestCase {
         XCTAssertEqual(parsed?.queueCount, 3)
         XCTAssertEqual(parsed?.name, "Browser")
 
+        let direct = ApplicationGPUClientReader.parseClient(
+            properties: [
+                "IOUserClientCreator": "pid 100, Browser",
+                "accumulatedGPUTime": NSNumber(value: 4_000)
+            ],
+            entryID: 8
+        )
+        XCTAssertEqual(direct?.gpuTime, 4_000)
+        XCTAssertEqual(direct?.queueCount, 0)
+
         let unknown = ApplicationGPUClientReader.parseClient(
             properties: ["AppUsage": [["accumulatedGPUTime": NSNumber(value: 500)]]],
-            entryID: 8
+            entryID: 9
         )
         XCTAssertNil(unknown?.pid)
         XCTAssertEqual(unknown?.gpuTime, 500)

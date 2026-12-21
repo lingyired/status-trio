@@ -11,7 +11,7 @@ struct TopAppGPUReaderTests {
     }
 
     private func client(entryID: UInt64, pid: Int32, gpuTime: UInt64,
-                        queueCount: Int = 1, startedAt: UInt64 = 10) -> GPUClientCounter {
+                        queueCount: Int = 1, startedAt: UInt64? = 10) -> GPUClientCounter {
         GPUClientCounter(entryID: entryID,
                          metadata: ProcessMetadata(identity: ProcessIdentity(pid: pid, startedAt: startedAt),
                                                    name: "P\(pid)", executablePath: nil, responsiblePID: nil),
@@ -54,13 +54,40 @@ struct TopAppGPUReaderTests {
                                at: 5_000_000_000)?.isEmpty == true)
     }
 
+    @Test func testDefaultFourSecondCadenceIsAccepted() {
+        var tracker = GPUAppUsageTracker()
+        _ = tracker.sample([client(entryID: 1, pid: 10, gpuTime: 0)], at: 1_000_000_000)
+        let samples = tracker.sample([client(entryID: 1, pid: 10, gpuTime: 2_000_000_000)],
+                                     at: 5_000_000_000)
+        #expect(samples?.first?.value == 50)
+    }
+
+    @Test func testMaximumTwentySecondCadenceIsAccepted() {
+        var tracker = GPUAppUsageTracker()
+        _ = tracker.sample([client(entryID: 1, pid: 10, gpuTime: 0)], at: 1_000_000_000)
+        let samples = tracker.sample([client(entryID: 1, pid: 10, gpuTime: 10_000_000_000)],
+                                     at: 21_000_000_000)
+        #expect(samples?.first?.value == 50)
+    }
+
+    @Test func testClientWithoutStartTimeStillSamples() {
+        var tracker = GPUAppUsageTracker()
+        let first = client(entryID: 1, pid: 636, gpuTime: 0, startedAt: nil)
+        _ = tracker.sample([first], at: 1_000_000_000)
+        let second = client(entryID: 1, pid: 636, gpuTime: 500_000_000, startedAt: nil)
+        let samples = tracker.sample([second], at: 2_000_000_000)
+        #expect(samples?.count == 1)
+        #expect(samples?.first?.value == 50)
+        #expect(samples?.first?.metadata.name == "P636")
+    }
+
     @Test func testTooShortOrLongSampleDoesNotSpike() {
         var tracker = GPUAppUsageTracker()
         _ = tracker.sample([client(entryID: 1, pid: 10, gpuTime: 0)], at: 1_000_000_000)
         #expect(tracker.sample([client(entryID: 1, pid: 10, gpuTime: 900_000_000)],
                                at: 1_249_999_999) == nil)
         let longGap = tracker.sample([client(entryID: 1, pid: 10, gpuTime: 2_000_000_000)],
-                                     at: 5_000_000_001)
+                                     at: 61_000_000_001)
         #expect(longGap == nil)
     }
 
@@ -88,7 +115,8 @@ struct TopAppGPUReaderTests {
         let properties: [String: Any] = [
             "IOUserClientCreator": "pid 10, Game",
             "AppUsage": [
-                ["accumulatedGPUTime": NSNumber(value: 100), "accumulatedGPUQueueCount": NSNumber(value: 2)],
+                ["accumulatedGPUTime": NSNumber(value: 100)],
+                ["accumulatedGPUTime": NSNumber(value: 0)],
                 ["accumulatedGPUTime": NSNumber(value: 50)]
             ]
         ]
@@ -97,8 +125,40 @@ struct TopAppGPUReaderTests {
             return
         }
         #expect(client.gpuTime == 150)
-        #expect(client.queueCount == 2)
+        #expect(client.queueCount == 3)
         #expect(client.entryID == 7)
+    }
+
+    @Test func testParseDirectGPUTimeAndPreferItOverAppUsage() {
+        let direct: [String: Any] = [
+            "IOUserClientCreator": "pid 10, Game",
+            "accumulatedGPUTime": NSNumber(value: 500)
+        ]
+        guard case .client(let directClient) = GPUClientParser.parse(
+            properties: direct,
+            entryID: 8,
+            metadataReader: ReaderStub()
+        ) else {
+            Issue.record("expected direct GPU time client")
+            return
+        }
+        #expect(directClient.gpuTime == 500)
+        #expect(directClient.queueCount == 0)
+
+        let both: [String: Any] = [
+            "IOUserClientCreator": "pid 10, Game",
+            "accumulatedGPUTime": NSNumber(value: 900),
+            "AppUsage": [["accumulatedGPUTime": NSNumber(value: 100)]]
+        ]
+        guard case .client(let preferred) = GPUClientParser.parse(
+            properties: both,
+            entryID: 9,
+            metadataReader: ReaderStub()
+        ) else {
+            Issue.record("expected preferred direct GPU time")
+            return
+        }
+        #expect(preferred.gpuTime == 900)
     }
 
     @Test func testResetMakesTheNextFramePrimeAndTheFollowingFrameUseTheNewBaseline() {
@@ -111,4 +171,5 @@ struct TopAppGPUReaderTests {
                                      at: 3_000_000_000)
         #expect(samples?.first?.value == 50)
     }
+
 }
