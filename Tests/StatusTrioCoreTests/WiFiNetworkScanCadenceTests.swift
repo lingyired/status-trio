@@ -100,6 +100,45 @@ final class WiFiNetworkScanCadenceTests: XCTestCase {
         controller.deactivate()
     }
 
+    func testSSIDChangeRescansImmediatelyInsideTheAutomaticScanInterval() async {
+        let scanner = FakeWiFiNetworkScanner()
+        let wifiMonitor = CadenceWiFiMonitor()
+        let controller = WiFiNetworkController(
+            scanWorker: scanner,
+            minimumScanInterval: 120
+        )
+        let store = SystemStatusStore(
+            batteryMonitor: CadenceBatteryMonitor(),
+            wifiMonitor: wifiMonitor,
+            volumeMonitor: CadenceVolumeMonitor(),
+            wifiNetworks: controller,
+            initialSnapshot: StatusSnapshot(
+                battery: .placeholder,
+                wifi: WiFiStatus(
+                    state: .connected,
+                    rssi: -50,
+                    ssid: "Studio",
+                    nameAccess: .authorized
+                ),
+                volume: .placeholder
+            )
+        )
+
+        store.start()
+        store.activateWiFiPanel()
+        await waitUntil { scanner.scanCount == 1 }
+
+        wifiMonitor.send(WiFiStatus(
+            state: .connected,
+            rssi: -55,
+            ssid: "Guest",
+            nameAccess: .authorized
+        ))
+
+        await waitUntil { scanner.scanCount == 2 }
+        store.stop()
+    }
+
     /// A scan that is still in flight must never be started twice.
     func testAScanInFlightIsNotDuplicated() async {
         let scanner = FakeWiFiNetworkScanner()
@@ -411,7 +450,14 @@ private final class CadenceBatteryMonitor: BatteryMonitoring {
 
 @MainActor
 private final class CadenceWiFiMonitor: WiFiMonitoring {
-    let updates = AsyncStream<WiFiStatus> { $0.finish() }
+    let updates: AsyncStream<WiFiStatus>
+    private let continuation: AsyncStream<WiFiStatus>.Continuation
+
+    init() {
+        (updates, continuation) = AsyncStream.makeStream()
+    }
+
+    func send(_ value: WiFiStatus) { continuation.yield(value) }
     func start() {}
     func stop() {}
     func refresh() {}

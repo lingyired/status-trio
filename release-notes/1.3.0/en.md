@@ -23,6 +23,7 @@
 - Clicking the menu bar icon now opens the panel while another app is full screen.
 - Power readings in the battery details are more accurate: "System power (estimate)" on power, "Battery discharge (estimate)" on battery.
 - A location permission refused for Wi-Fi can be requested again instead of staying stuck at network names unavailable.
+- The Wi-Fi details list now refreshes its connected-network checkmark immediately after you switch networks, instead of briefly showing the previous connection.
 - With the system's Reduce Motion turned on, the settings interface no longer plays transition animations.
 
 ## Thanks

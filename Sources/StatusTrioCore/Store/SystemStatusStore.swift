@@ -2149,8 +2149,17 @@ final class SystemStatusStore: ObservableObject {
     }
 
     private func applyWiFi(_ value: WiFiStatus) {
+        let associationChanged = snapshot.wifi.state.isNetworkAssociated != value.state.isNetworkAssociated
+            || snapshot.wifi.ssid != value.ssid
         publish(snapshot.replacingWiFi(value))
-        wifiNetworks.refresh(nameAccess: value.nameAccess)
+        if associationChanged {
+            // A cached scan carries the BSSID from the previous association.
+            // Bypass its cadence floor when the system reports a new Wi-Fi
+            // association so the details page cannot mark the old network.
+            wifiNetworks.refreshNow(nameAccess: value.nameAccess)
+        } else {
+            wifiNetworks.refresh(nameAccess: value.nameAccess)
+        }
     }
 
     private func applyConnection(_ path: NetworkPathSnapshot) {
