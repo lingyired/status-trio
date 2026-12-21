@@ -244,7 +244,16 @@ final class AnchoredStatusPanel: NSPanel {
             // A replaced host can still finish a delayed layout pass. Only the
             // content that is installed now may drive the window (issue #259).
             guard self.isCurrentContentHost(hostingController) else { return }
-            self.requestContentSize(NSSize(width: size.width, height: self.layoutMetrics.contentHeight ?? size.height))
+            // The fills-window scroll area accepts any proposed height, so an
+            // unbounded `sizeThatFits` can report infinity. Never pass that to
+            // the window: `cappedContentSize` would clamp it to the whole
+            // screen budget and leave the summary top-aligned above a blank
+            // area on its first open. Use the measured natural height when we
+            // have one; otherwise wait for `measure(contentHeight:)`.
+            guard let height = self.layoutMetrics.contentHeight ?? Self.finiteHeight(size.height) else {
+                return
+            }
+            self.requestContentSize(NSSize(width: size.width, height: height))
         }
         invalidateContentMeasurement = { [weak hostingController] in
             guard let hostingController else { return }
@@ -584,12 +593,12 @@ final class AnchoredStatusPanel: NSPanel {
         var size = content.intrinsicContentSize
         size.height = layoutMetrics.contentHeight ?? size.height
         if let floor = detailHeightFloor { size.height = max(size.height, floor) }
-        guard size.width > 0, size.height > 0 else { return }
+        guard Self.isFinitePositive(size.width), Self.isFinitePositive(size.height) else { return }
         applyContentFrame(cappedContentSize(size))
     }
 
     private func applyContentSize(_ size: NSSize) {
-        guard size.width > 0, size.height > 0 else { return }
+        guard Self.isFinitePositive(size.width), Self.isFinitePositive(size.height) else { return }
         let capped = cappedContentSize(size)
         let scale = max(backingScaleFactor, 1)
         let rounded = NSSize(width: ceil(capped.width * scale) / scale, height: ceil(capped.height * scale) / scale)
@@ -601,6 +610,8 @@ final class AnchoredStatusPanel: NSPanel {
     /// displayed synchronously: forcing a display here re-enters layout while a
     /// layout pass is still running (issue #259).
     private func applyContentFrame(_ contentSize: NSSize) {
+        guard Self.isFinitePositive(contentSize.width),
+              Self.isFinitePositive(contentSize.height) else { return }
         // Content already presents its intermediate disclosure height. Starting
         // another window animation here would put layout and chrome on different
         // clocks. Apply only the latest coalesced measurement, once per pixel.
@@ -729,8 +740,18 @@ final class AnchoredStatusPanel: NSPanel {
     /// measurement on a later main-actor turn instead of resizing during the
     /// layout pass that produced it (issue #259).
     private func requestContentSize(_ size: NSSize) {
-        guard isVisible, size.width > 0, size.height > 0 else { return }
+        guard isVisible,
+              Self.isFinitePositive(size.width),
+              Self.isFinitePositive(size.height) else { return }
         layoutCoordinator.requestContentSize(size)
+    }
+
+    private static func isFinitePositive(_ value: CGFloat) -> Bool {
+        value.isFinite && value > 0
+    }
+
+    private static func finiteHeight(_ value: CGFloat) -> CGFloat? {
+        isFinitePositive(value) ? value : nil
     }
 
     private func handleWindowResize() {
@@ -1059,8 +1080,10 @@ final class StatusPanelHostingController<Content: View>: NSHostingController<Con
         let width = view.bounds.width > 0 ? view.bounds.width : view.fittingSize.width
         let proposed = NSSize(width: max(width, 1), height: .greatestFiniteMagnitude)
         let measured = sizeThatFits(in: proposed)
-        let size = measured.width > 0 && measured.height > 0 ? measured : view.fittingSize
-        guard size.width > 0, size.height > 0 else { return }
+        let candidates = [measured, view.fittingSize]
+        guard let size = candidates.first(where: {
+            $0.width.isFinite && $0.height.isFinite && $0.width > 0 && $0.height > 0
+        }) else { return }
         // Compare with a display-pixel tolerance: a re-layout that differs only
         // by a fraction of a physical pixel is the same presented size. Without
         // it a sub-point wobble republishes on every pass and fights the window
@@ -1264,7 +1287,8 @@ final class StatusPanelContentViewController: NSViewController {
     var intrinsicContentSize: NSSize {
         hostingController.view.layoutSubtreeIfNeeded()
         let fitting = hostingController.view.fittingSize
-        if fitting.width > 0, fitting.height > 0 {
+        if fitting.width.isFinite, fitting.height.isFinite,
+           fitting.width > 0, fitting.height > 0 {
             return fitting
         }
         return hostingController.preferredContentSize

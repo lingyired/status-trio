@@ -20,6 +20,14 @@ final class StatusPanelContentTests: XCTestCase {
         }
     }
 
+    /// Matches the panel's fills-window scroll area: the root accepts any
+    /// proposed height, so an unbounded `sizeThatFits` returns infinity.
+    private struct GreedyFillsWindowContent: View {
+        var body: some View {
+            GeometryReader { _ in Color.clear }
+        }
+    }
+
     func testHostingControllerReportsTheFitSizeOnLayout() {
         let host = StatusPanelHostingController(rootView: FixedContent())
         var reported: [NSSize] = []
@@ -32,6 +40,24 @@ final class StatusPanelContentTests: XCTestCase {
         XCTAssertEqual(reported.first?.width, 330)
         XCTAssertGreaterThan(reported.first?.height ?? 0, 0)
         XCTAssertEqual(reported.first, host.view.fittingSize)
+    }
+
+    func testHostingControllerNeverReportsNonFiniteSizeWhenContentFillsTheWindow() {
+        let host = StatusPanelHostingController(rootView: GreedyFillsWindowContent())
+        var reported: [NSSize] = []
+        host.onLayout = { reported.append($0) }
+
+        host.view.frame = NSRect(x: 0, y: 0, width: 330, height: 10)
+        host.view.layoutSubtreeIfNeeded()
+        host.viewDidLayout()
+
+        XCTAssertFalse(reported.isEmpty)
+        XCTAssertTrue(
+            reported.allSatisfy {
+                $0.width.isFinite && $0.height.isFinite && $0.width > 0 && $0.height > 0
+            },
+            "an unbounded measurement must never reach the window sizing path"
+        )
     }
 
 

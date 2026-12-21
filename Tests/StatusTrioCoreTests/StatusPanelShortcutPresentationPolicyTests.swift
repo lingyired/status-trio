@@ -167,4 +167,99 @@ struct StatusPanelShortcutPresentationPolicyTests {
             )
         )
     }
+
+    @Test func aDisconnectedDisplayAnchorFallsBackToTheScreenUnderThePointer() {
+        let activeDisplay = StatusPanelShortcutScreen(
+            frame: NSRect(x: 0, y: 0, width: 1_440, height: 900),
+            visibleFrame: NSRect(x: 0, y: 0, width: 1_440, height: 875)
+        )
+        let remainingExternalDisplay = StatusPanelShortcutScreen(
+            frame: NSRect(x: 1_440, y: 0, width: 1_920, height: 1_080),
+            visibleFrame: NSRect(x: 1_440, y: 0, width: 1_920, height: 1_055)
+        )
+
+        let anchor = StatusPanelShortcutPresentationPolicy.anchor(
+            menuBarRect: NSRect(x: -400, y: 1_055, width: 24, height: 25),
+            isMenuBarVisible: true,
+            pointerLocation: NSPoint(x: 2_000, y: 1_069),
+            screens: [activeDisplay, remainingExternalDisplay]
+        )
+
+        #expect(anchor == .fallback(
+            origin: NSPoint(x: 2_400, y: 1_054),
+            preferredEdge: .minY
+        ))
+    }
+
+    /// In a fullscreen space (or with the menu bar hidden automatically) the
+    /// screen reserves no menu-bar height, but the temporarily expanded bar
+    /// still holds a real status item. A status-item click must keep it.
+    @Test func aTemporarilyExpandedMenuBarKeepsItsStatusItemAnchor() {
+        let fullscreenSpace = StatusPanelShortcutScreen(
+            frame: NSRect(x: 0, y: 0, width: 1_440, height: 900),
+            visibleFrame: NSRect(x: 0, y: 0, width: 1_440, height: 900)
+        )
+
+        let clickAnchor = StatusPanelShortcutPresentationPolicy.anchor(
+            menuBarRect: NSRect(x: 700, y: 875, width: 24, height: 25),
+            isMenuBarVisible: true,
+            pointerLocation: NSPoint(x: 712, y: 887),
+            screens: [fullscreenSpace],
+            allowsTemporaryMenuBar: true,
+            requiresMenuBarOnPointerScreen: true
+        )
+        #expect(clickAnchor == .menuBar)
+
+        // Other entries (keyboard shortcut, right-click menu) keep the old
+        // fallback behavior for a screen with no reserved menu bar.
+        let shortcutAnchor = StatusPanelShortcutPresentationPolicy.anchor(
+            menuBarRect: NSRect(x: 700, y: 875, width: 24, height: 25),
+            isMenuBarVisible: true,
+            pointerLocation: NSPoint(x: 712, y: 887),
+            screens: [fullscreenSpace]
+        )
+        #expect(
+            shortcutAnchor == .fallback(
+                origin: NSPoint(x: 720, y: 899),
+                preferredEdge: .minY
+            )
+        )
+    }
+
+    /// The click's own location is the trustworthy screen. A valid item rect on
+    /// another screen (stale AppKit geometry after a display handoff) must fall
+    /// back to the clicked screen instead of anchoring to the wrong display.
+    @Test func aClickOnAnotherScreenRejectsTheStatusItemAnchor() {
+        let primary = StatusPanelShortcutScreen(
+            frame: NSRect(x: 0, y: 0, width: 1_440, height: 900),
+            visibleFrame: NSRect(x: 0, y: 0, width: 1_440, height: 875)
+        )
+        let secondary = StatusPanelShortcutScreen(
+            frame: NSRect(x: 1_440, y: 0, width: 1_920, height: 1_080),
+            visibleFrame: NSRect(x: 1_440, y: 0, width: 1_920, height: 1_055)
+        )
+
+        let clickAnchor = StatusPanelShortcutPresentationPolicy.anchor(
+            menuBarRect: NSRect(x: 700, y: 875, width: 24, height: 25),
+            isMenuBarVisible: true,
+            pointerLocation: NSPoint(x: 2_000, y: 500),
+            screens: [primary, secondary],
+            requiresMenuBarOnPointerScreen: true
+        )
+        #expect(
+            clickAnchor == .fallback(
+                origin: NSPoint(x: 2_400, y: 1_054),
+                preferredEdge: .minY
+            )
+        )
+
+        // The keyboard shortcut is not tied to the pointer and keeps the item.
+        let shortcutAnchor = StatusPanelShortcutPresentationPolicy.anchor(
+            menuBarRect: NSRect(x: 700, y: 875, width: 24, height: 25),
+            isMenuBarVisible: true,
+            pointerLocation: NSPoint(x: 2_000, y: 500),
+            screens: [primary, secondary]
+        )
+        #expect(shortcutAnchor == .menuBar)
+    }
 }
