@@ -103,7 +103,7 @@ enum SettingsSearchIndex {
     static let pageKeywords: [SettingsView.Section: [String]] = [
         .appIcon: ["icon", "ring", "外观", "圆环"],
         .dock: ["dock", "menubar", "menu bar", "visibility", "图标", "菜单栏", "显示位置", "程序坞"],
-        .menuBarInstances: ["instance", "instances", "menubar", "菜单栏", "布局"],
+        .menuBarInstances: ["instance", "instances", "menubar", "text", "菜单栏", "文字", "布局"],
         .menuBarGroups: ["group", "groups", "merge", "merged", "gap", "spacing", "分组", "合并", "间隙"],
         .battery: ["battery", "charge", "power", "电池", "充电"],
         .network: ["network", "wifi", "ethernet", "vpn", "ssid", "ip"],

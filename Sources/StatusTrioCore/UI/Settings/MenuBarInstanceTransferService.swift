@@ -4,7 +4,7 @@ import Foundation
 /// Shared file panels and document IO for menu-bar instance transfer.
 ///
 /// Both settings pages move `MenuBarInstance` values through the same
-/// `.statustrio-instances.json` document: the Menu Bar Layout page handles text
+/// `.statustrio-instances.json` document: the Menu Bar Text Layout page handles text
 /// instances, the App Icon page handles ring instances. Only *which* instances
 /// are exported/imported differs, so the panels, decoding policy and error
 /// alerts live here once instead of twice.

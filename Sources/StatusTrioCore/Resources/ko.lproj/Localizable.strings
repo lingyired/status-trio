@@ -1601,7 +1601,7 @@
 "menubar.metric.wifiDisconnected" = "연결 안 됨";
 "menubar.instance.disable" = "이 인스턴스 비활성화";
 "menubar.instance.editStyle" = "스타일 편집…";
-"settings.tab.menuBarInstances" = "메뉴 막대 레이아웃";
+"settings.tab.menuBarInstances" = "메뉴 막대 텍스트 레이아웃";
 "settings.tab.menuBarGroups" = "메뉴 막대 그룹";
 "menubar.groups.instances" = "총 %d개";
 "menubar.groups.rename" = "그룹 이름 변경";

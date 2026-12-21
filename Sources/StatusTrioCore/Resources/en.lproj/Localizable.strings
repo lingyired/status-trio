@@ -1600,7 +1600,7 @@
 "menubar.metric.wifiDisconnected" = "Disconnected";
 "menubar.instance.disable" = "Disable This Instance";
 "menubar.instance.editStyle" = "Edit Style…";
-"settings.tab.menuBarInstances" = "Menu Bar Layout";
+"settings.tab.menuBarInstances" = "Menu Bar Text Layout";
 "settings.tab.menuBarGroups" = "Menu Bar Groups";
 "menubar.groups.instances" = "Total: %d";
 "menubar.groups.rename" = "Rename Group";

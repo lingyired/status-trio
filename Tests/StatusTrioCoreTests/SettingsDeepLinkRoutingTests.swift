@@ -320,17 +320,17 @@ final class SettingsDeepLinkRoutingTests: XCTestCase {
         )
         XCTAssertTrue(
             anchors(of: hostingView).contains("menuBarInstances.editor.\(firstText.id.uuidString)"),
-            "a ring link must not move the Menu Bar Layout page"
+            "a ring link must not move the Menu Bar Text Layout page"
         )
 
         link.id = secondText.id
         NotificationCenter.default.post(name: .settingsSelectSection, object: nil)
         settling(hostingView)
 
-        XCTAssertNil(link.id, "the Menu Bar Layout page consumes its text link")
+        XCTAssertNil(link.id, "the Menu Bar Text Layout page consumes its text link")
         XCTAssertTrue(
             anchors(of: hostingView).contains("menuBarInstances.editor.\(secondText.id.uuidString)"),
-            "the Menu Bar Layout page selects the linked text row"
+            "the Menu Bar Text Layout page selects the linked text row"
         )
         XCTAssertTrue(
             anchors(of: hostingView).contains("appIcon.editor.instance.\(secondRing.id.uuidString)"),
@@ -389,10 +389,10 @@ final class SettingsDeepLinkRoutingTests: XCTestCase {
         NotificationCenter.default.post(name: .settingsSelectSection, object: nil)
         settling(hostingView)
 
-        XCTAssertEqual(link.id, ring.id, "the Menu Bar Layout page must leave a ring link for the other page")
+        XCTAssertEqual(link.id, ring.id, "the Menu Bar Text Layout page must leave a ring link for the other page")
         XCTAssertTrue(
             anchors(of: hostingView).contains("menuBarInstances.editor.\(text.id.uuidString)"),
-            "the Menu Bar Layout page keeps its own text selection"
+            "the Menu Bar Text Layout page keeps its own text selection"
         )
     }
 

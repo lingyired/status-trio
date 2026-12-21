@@ -317,7 +317,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
         let list = model(store, localization)
 
         // The row menu's "move down" passes `index + 2`, the same convention
-        // the Menu Bar Layout page uses for its own menu items.
+        // the Menu Bar Text Layout page uses for its own menu items.
         list.move(from: 1, to: 3)
         XCTAssertEqual(list.ringInstances.map(\.id), [second.id, first.id, third.id])
 
@@ -511,7 +511,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
         )
         XCTAssertTrue(
             page.rowAnchors.contains("appIcon.editor.preview"),
-            "the live preview belongs to the editor column, like the Menu Bar Layout page"
+            "the live preview belongs to the editor column, like the Menu Bar Text Layout page"
         )
         XCTAssertTrue(page.rowAnchors.contains("appIcon.importRings"))
         XCTAssertTrue(page.rowAnchors.contains("appIcon.exportRings"))
@@ -848,7 +848,7 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertTrue(anchors.contains("appIcon.preview.item.\(disabled.id.uuidString)"))
         XCTAssertFalse(
             anchors.contains("appIcon.preview.item.\(text.id.uuidString)"),
-            "text instances keep their own Menu Bar Layout page"
+            "text instances keep their own Menu Bar Text Layout page"
         )
         XCTAssertTrue(
             anchors.contains("appIcon.preview.selected.\(IconPreviewItem.mainIconID.uuidString)"),

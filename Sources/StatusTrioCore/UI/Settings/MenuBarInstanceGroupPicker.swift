@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one group picker shared by the Menu Bar Layout and App Icon instance
+/// The one group picker shared by the Menu Bar Text Layout and App Icon instance
 /// editors. It reads the live membership rather than an editor draft, so
 /// canceling a name draft cannot undo a group change and deleting the selected
 /// group immediately falls back to Standalone.

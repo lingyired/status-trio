@@ -1601,7 +1601,7 @@
 "menubar.metric.wifiDisconnected" = "未接続";
 "menubar.instance.disable" = "このインスタンスを無効化";
 "menubar.instance.editStyle" = "スタイルを編集…";
-"settings.tab.menuBarInstances" = "メニューバーのレイアウト";
+"settings.tab.menuBarInstances" = "メニューバーのテキストレイアウト";
 "settings.tab.menuBarGroups" = "メニューバーのグループ";
 "menubar.groups.instances" = "全 %d 件";
 "menubar.groups.rename" = "グループ名を変更";

@@ -42,7 +42,7 @@ enum IconInstanceRow: Identifiable, Sendable {
 /// It is a thin, testable projection over `SettingsStore`: every mutation goes
 /// through the store's existing instance APIs, so persistence, validation and
 /// the 20-instance ceiling stay in one place. Only `.ring` instances appear
-/// here; the text instances keep their own Menu Bar Layout page.
+/// here; the text instances keep their own Menu Bar Text Layout page.
 @MainActor
 final class IconInstancesListModel: ObservableObject {
     let store: SettingsStore
@@ -62,7 +62,7 @@ final class IconInstancesListModel: ObservableObject {
     // MARK: - Import / export
 
     /// Only ring instances travel through the App Icon page; text instances
-    /// keep their own document on the Menu Bar Layout page.
+    /// keep their own document on the Menu Bar Text Layout page.
     var ringInstancesForExport: [MenuBarInstance] {
         store.menuBarInstances.instances.filter { $0.content.isRing }
     }

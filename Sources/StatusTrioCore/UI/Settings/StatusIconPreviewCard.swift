@@ -321,7 +321,7 @@ struct StatusIconPreviewCard: View {
     /// the controller publishes; `nil` in previews with no live controller.
     var inputSourceController: InputSourceController? = nil
     /// Optional content placed immediately before the live status icon, e.g.
-    /// the selected text instance on the Menu Bar Layout page. The App Icon
+    /// the selected text instance on the Menu Bar Text Layout page. The App Icon
     /// page now draws the whole strip through `previewRingInstances` instead.
     var leadingAccessory: (() -> AnyView)? = nil
     @Binding var isDarkBackground: Bool

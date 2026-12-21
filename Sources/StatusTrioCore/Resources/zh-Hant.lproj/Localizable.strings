@@ -1601,7 +1601,7 @@
 "menubar.metric.wifiDisconnected" = "未連線";
 "menubar.instance.disable" = "停用此實例";
 "menubar.instance.editStyle" = "修改樣式…";
-"settings.tab.menuBarInstances" = "選單列版面";
+"settings.tab.menuBarInstances" = "選單列文字版面";
 "settings.tab.menuBarGroups" = "選單列分組";
 "menubar.groups.instances" = "共 %d 個項目";
 "menubar.groups.rename" = "重新命名分組";

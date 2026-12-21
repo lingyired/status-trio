@@ -377,7 +377,7 @@ These keys are still read for migration/data continuity but are **not** the auth
 
 | Setting | Storage key | Type | Semantic id | Transfer | Notes |
 |---|---|---|---|---|---|
-| `menuBarGroups` | `menuBarGroups.v1` | 分组、顺序、间隙和独立显示选择 | `icon.menuBarGroups.autoJoin`、`icon.menuBarGroups.membership` | yes | 仅菜单栏布局。主图标与默认分组绑定，另有两个可删除的初始空组。新实例自动加入默认关闭。旧未分组实例和内置预设可保留未指定状态，首次批量加入跳过显式独立和已有分组。关闭时可仅移出默认组内的实例。归属随集合导入导出，开发配置只允许设置开关，不执行批量操作。 |
+| `menuBarGroups` | `menuBarGroups.v1` | 分组、顺序、间隙和独立显示选择 | `icon.menuBarGroups.autoJoin`、`icon.menuBarGroups.membership` | yes | 仅影响菜单栏布局。主图标与默认分组绑定，另有两个可删除的初始空组。新实例自动加入默认关闭。旧未分组实例和内置预设可保留未指定状态，首次批量加入跳过显式独立和已有分组。关闭时可仅移出默认组内的实例。归属随集合导入导出，开发配置只允许设置开关，不执行批量操作。 |
 | `menuBarInstances` | `menuBarInstances.v1` + `menuBarInstances.v3` | ordered list of instance objects | — (not in catalog) | yes | User-defined menu-bar status items. Menu-bar only; independent of the main icon and never touches the Dock. `v1` stays a `v1.12.0`-readable text projection; `v3` is the complete snapshot plus the previous and pending projections used to finish or merge an interrupted save. Persisted as versioned JSON (`schemaVersion`), validated on load/import against the shipped limits (cap 20). Intentionally excluded from `SettingsSemanticCatalog`: it is a collection-shaped blob, not a single-value preference, and the development profile has no per-instance switch. |
 
 Each line element may also carry per-element overrides inside the same blob

@@ -1601,7 +1601,7 @@
 "menubar.metric.wifiDisconnected" = "غير متصل";
 "menubar.instance.disable" = "تعطيل هذه النسخة";
 "menubar.instance.editStyle" = "تعديل النمط…";
-"settings.tab.menuBarInstances" = "تخطيط شريط القوائم";
+"settings.tab.menuBarInstances" = "تخطيط نص شريط القوائم";
 "settings.tab.menuBarGroups" = "مجموعات شريط القوائم";
 "menubar.groups.instances" = "المجموع: %d";
 "menubar.groups.rename" = "إعادة تسمية المجموعة";

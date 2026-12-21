@@ -1601,7 +1601,7 @@
 "menubar.metric.wifiDisconnected" = "Non connesso";
 "menubar.instance.disable" = "Disattiva questa istanza";
 "menubar.instance.editStyle" = "Modifica stile…";
-"settings.tab.menuBarInstances" = "Layout della barra dei menu";
+"settings.tab.menuBarInstances" = "Layout del testo della barra dei menu";
 "settings.tab.menuBarGroups" = "Gruppi della barra dei menu";
 "menubar.groups.instances" = "Totale: %d";
 "menubar.groups.rename" = "Rinomina gruppo";

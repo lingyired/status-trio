@@ -1601,7 +1601,7 @@
 "menubar.metric.wifiDisconnected" = "未连接";
 "menubar.instance.disable" = "禁用此实例";
 "menubar.instance.editStyle" = "修改样式…";
-"settings.tab.menuBarInstances" = "菜单栏布局";
+"settings.tab.menuBarInstances" = "菜单栏文字布局";
 "settings.tab.menuBarGroups" = "菜单栏分组";
 "menubar.groups.instances" = "共 %d 个实例";
 "menubar.groups.rename" = "重命名分组";

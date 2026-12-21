@@ -1601,7 +1601,7 @@
 "menubar.metric.wifiDisconnected" = "Не подключено";
 "menubar.instance.disable" = "Отключить этот экземпляр";
 "menubar.instance.editStyle" = "Изменить стиль…";
-"settings.tab.menuBarInstances" = "Раскладка строки меню";
+"settings.tab.menuBarInstances" = "Раскладка текста строки меню";
 "settings.tab.menuBarGroups" = "Группы строки меню";
 "menubar.groups.instances" = "Всего: %d";
 "menubar.groups.rename" = "Переименовать группу";

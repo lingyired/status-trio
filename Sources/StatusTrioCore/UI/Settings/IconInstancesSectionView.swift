@@ -6,7 +6,7 @@ import SwiftUI
 /// list on the left and a segmented editor on the right.
 ///
 /// The list holds the synthesized main-icon row first and every `.ring`
-/// instance after it. Text instances keep their own Menu Bar Layout page; this
+/// instance after it. Text instances keep their own Menu Bar Text Layout page; this
 /// page only edits icons, so their rows never appear here.
 struct IconInstancesSectionView: View {
     @ObservedObject var store: SettingsStore
@@ -81,7 +81,7 @@ struct IconInstancesSectionView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // Same master-detail shape as the Menu Bar Layout page: the list on
+            // Same master-detail shape as the Menu Bar Text Layout page: the list on
             // the left, and the live preview pinned above the editor on the
             // right. The list never disappears at the minimum window width: it
             // gives up width first, leaving the editor a usable column.
@@ -241,7 +241,7 @@ struct IconInstancesSectionView: View {
                     .settingsRowAnchor("appIcon.limitHint")
             }
 
-            // Same list treatment as the Menu Bar Layout page: a system `List`
+            // Same list treatment as the Menu Bar Text Layout page: a system `List`
             // supplies the row insets and the selected-row colour, so both
             // pages share one look instead of two hand-tuned highlight styles.
             List(selection: selectionBinding) {
@@ -363,7 +363,7 @@ struct IconInstancesSectionView: View {
         .disabled(!listModel.canAdd)
         Divider()
         // Keyboard and pointer fallback for the drag above, with the same
-        // wording and the same `onMove` coordinates as the Menu Bar Layout page.
+        // wording and the same `onMove` coordinates as the Menu Bar Text Layout page.
         let rowIndex = listModel.rows.firstIndex { $0.id == id } ?? 0
         Button(L(.menuBarEditorMoveUp)) {
             listModel.move(from: rowIndex, to: rowIndex - 1)
@@ -670,7 +670,7 @@ struct IconInstancesSectionView: View {
     }
 
     /// The instance's name, as its own card at the top of the editor — the same
-    /// row the Menu Bar Layout editor uses (tag tile, label, rounded field).
+    /// row the Menu Bar Text Layout editor uses (tag tile, label, rounded field).
     private var instanceNameGroup: some View {
         SettingsGroup {
             SettingsRow("tag", tint: .blue, title: L(.menuBarEditorName)) {

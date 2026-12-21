@@ -141,7 +141,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     ///
     /// A ring instance is edited on the App Icon page now, so its deep link is
     /// redirected there while the id is kept for the page's selection. A text
-    /// instance keeps the Menu Bar Layout page. Any other section has no
+    /// instance keeps the Menu Bar Text Layout page. Any other section has no
     /// instance selection and drops a stray id, so it cannot leak into the next
     /// page that opens.
     static func resolvedRoute(
