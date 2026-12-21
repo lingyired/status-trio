@@ -136,7 +136,7 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             defaults.set("private-value", forKey: "unrecognizedFutureSetting")
             let snapshot = SettingsPreferenceCatalog.snapshot(store)
             let expected: Set<String> = [
-                "showsDockIcon", "showsMenuBarIcons", "showsMenuBarTextInstances",
+                "appIconPlacement", "showsDockIcon", "showsMenuBarIcons", "showsMenuBarTextInstances",
                 "dockIconBackgroundPreference", "panelBackgroundStyle",
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
@@ -509,6 +509,36 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             SettingsPreferenceCatalog.apply(["monochromeChargingRing": .null, "popupVolumeScrollFeedbackOverride": .null], to: store)
             XCTAssertNil(store.monochromeChargingRing)
             XCTAssertNil(store.popupVolumeScrollFeedbackOverride)
+        }
+    }
+
+    func testSnapshotCarriesLegacyPlacementProjection() {
+        withStore { store, _ in
+            store.showsDockIcon = true
+            store.showsMenuBarIcons = false
+            store.showsMenuBarTextInstances = true
+
+            let snapshot = SettingsPreferenceCatalog.snapshot(store)
+
+            XCTAssertEqual(snapshot["showsDockIcon"], .bool(true))
+            XCTAssertEqual(snapshot["showsMenuBarIcons"], .bool(false))
+            XCTAssertEqual(snapshot["showsMenuBarTextInstances"], .bool(true))
+            XCTAssertEqual(snapshot["appIconPlacement"], .string("dock"))
+        }
+    }
+
+    func testApplyKeepsExplicitVisibilityOverLegacyPlacementProjection() {
+        withStore { target, _ in
+            SettingsPreferenceCatalog.apply([
+                "appIconPlacement": .string("dockOnly"),
+                "showsMenuBarIcons": .bool(true),
+            ], to: target)
+
+            XCTAssertEqual(target.appIconVisibility, AppIconVisibility(
+                showsDockIcon: true,
+                showsMenuBarIcons: true,
+                showsMenuBarTextInstances: false
+            ))
         }
     }
 

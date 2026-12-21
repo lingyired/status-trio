@@ -133,8 +133,10 @@ enum SettingsPreferenceCatalog {
         var warnings: [String] = []
         if case let .string(raw) = value, let placement = AppIconPlacement(rawValue: raw) {
             visibility = AppIconVisibility(legacy: placement)
+            result[legacyAppIconPlacementKey] = .string(raw)
         } else {
             visibility = .default
+            result[legacyAppIconPlacementKey] = .string(AppIconPlacement.menuBar.rawValue)
             warnings.append("Invalid preference; using default: \(legacyAppIconPlacementKey)")
         }
         let migrated: [String: Value] = [
@@ -160,6 +162,7 @@ enum SettingsPreferenceCatalog {
 
     private static var generalPreferences: [Preference] {
         [
+            enumeration("appIconPlacement", \.appIconPlacement, default: .menuBar),
             boolean("showsDockIcon", \.showsDockIcon, default: false),
             boolean("showsMenuBarIcons", \.showsMenuBarIcons, default: true),
             boolean("showsMenuBarTextInstances", \.showsMenuBarTextInstances, default: true),
