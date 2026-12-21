@@ -53,6 +53,11 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             )
         )
         localization = Localization(defaults: defaults, preferredLanguages: ["en"])
+        configureStatusBarController()
+        InstallFixture.install(live: Self.liveInputs(now: now))
+    }
+
+    private func configureStatusBarController() {
         let iconPresentation = makeTestIconPresentation(store: store, settings: settings)
         let mainStatusItem = RingRuntimeStatusItem()
         self.mainStatusItem = mainStatusItem
@@ -68,7 +73,6 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             renderMenuBarBase: { _, _, _, _ in nil },
             statusItemFactory: { mainStatusItem }
         )
-        InstallFixture.install(live: Self.liveInputs(now: now))
     }
 
     override func tearDown() async throws {
@@ -303,6 +307,25 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         settings.appIconPlacement = .both
         XCTAssertTrue(handle.isVisible, "leaving Dock Only restores the saved status item")
         XCTAssertTrue(store.powerSampling.demands.contains(.menuBarInstance))
+    }
+
+    func testLegacyDockMigration() throws {
+        defaults.set(
+            AppIconPlacement.dock.rawValue,
+            forKey: SettingsStore.appIconPlacementDefaultsKey
+        )
+        settings = SettingsStore(defaults: defaults, systemChargeLimit: { nil })
+        configureStatusBarController()
+        let ring = ringInstance(name: "Ring")
+        let text = textInstance(name: "Text")
+
+        startRuntime(instances: [ring, text])
+
+        let ringHandle = try XCTUnwrap(bar.made.first)
+        let textHandle = try XCTUnwrap(bar.made.dropFirst().first)
+        XCTAssertFalse(ringHandle.isVisible)
+        XCTAssertTrue(textHandle.isVisible)
+        XCTAssertEqual(settings.appIconPlacement, .dock)
     }
 
     func testIconAndTextSwitchesHideOnlyTheirKindAndReleaseDemand() throws {

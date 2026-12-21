@@ -2050,6 +2050,24 @@ final class SettingsStoreTests: XCTestCase {
         }
     }
 
+    func testLegacyDockPlacementKeepsTextInstancesVisible() {
+        let suite = makeSuite()
+        defer { clear(suite) }
+        suite.defaults.set(
+            AppIconPlacement.dock.rawValue,
+            forKey: SettingsStore.appIconPlacementDefaultsKey
+        )
+
+        let store = SettingsStore(defaults: suite.defaults)
+
+        // Accepted compatibility policy for the three-switch model: .dock hides
+        // ring instances with the menu-bar icon switch and keeps text visible.
+        XCTAssertTrue(store.showsDockIcon)
+        XCTAssertFalse(store.showsMenuBarIcons)
+        XCTAssertTrue(store.showsMenuBarTextInstances)
+        XCTAssertEqual(store.appIconPlacement, .dock)
+    }
+
     func testNewVisibilityKeysWinOverLegacyPlacement() {
         let suite = makeSuite()
         defer { clear(suite) }

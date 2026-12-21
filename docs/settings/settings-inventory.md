@@ -511,7 +511,8 @@ publication: panel, menu bar and Dock redraw at most once per interval, while
 - 内容：`showsDockIcon`（是否显示程序坞）、`showsMenuBarIcons`（是否在菜单栏显示主图标和图标实例）、
   `showsMenuBarTextInstances`（是否在菜单栏显示文字实例）、Dock 退出提示、
   `dockIconBackgroundPreference`。隐藏类型会保留实例设置和菜单位置，并释放对应采样与动效。
-- `appIconPlacement` 保留为旧四选一配置和遥测的兼容投影；新代码读写三个独立开关。
+- `appIconPlacement` 保留为旧四选一配置、遥测和面向旧版本的设置导出兼容投影；新代码读写三个独立开关。
+  旧 `.dock` 偏好迁移为程序坞可见、菜单栏主图标和圆环实例隐藏、菜单栏文字实例可见。
 - 图形界面的图标外观（尺寸、描边、顶部标识字号、中间图标字号）自本日起为**每图标独立**：
   主图标写在 `SettingsStore`，圆环实例写入 `menuBarInstances` 的实例字段（`nil` 时沿用主图标）。
 
