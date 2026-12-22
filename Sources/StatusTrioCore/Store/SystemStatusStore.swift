@@ -348,6 +348,10 @@ final class SystemStatusStore: ObservableObject {
     /// that macOS can leave stale across a full sleep, independent of the
     /// display-sleep flag.
     @Published private(set) var systemWakeGeneration: UInt64 = 0
+    /// Bumped on every real screen wake, even when `isDisplayAsleep` was
+    /// already cleared by an earlier system wake. A late external display must
+    /// still get its post-wake check.
+    @Published private(set) var displayWakeGeneration: UInt64 = 0
     private var isSettingsVisible = false
     private var isBrightnessSettingsVisible = false
     private var isBluetoothMonitoringSuspendedForPower = false
@@ -585,6 +589,11 @@ final class SystemStatusStore: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                // A real screen wake, even when the display-sleep flag was
+                // already cleared by an earlier system wake. UI owners use this
+                // to redo the final post-wake check once the screen topology is
+                // actually ready.
+                self.displayWakeGeneration &+= 1
                 self.isDisplayAsleep = false
                 self.isApplicationEnergyDisplayAsleep = false
                 // System wake remains the primary path; a display wake can
@@ -2149,8 +2158,17 @@ final class SystemStatusStore: ObservableObject {
     }
 
     private func applyWiFi(_ value: WiFiStatus) {
+        let associationChanged = snapshot.wifi.state.isNetworkAssociated != value.state.isNetworkAssociated
+            || snapshot.wifi.ssid != value.ssid
         publish(snapshot.replacingWiFi(value))
-        wifiNetworks.refresh(nameAccess: value.nameAccess)
+        if associationChanged {
+            // A cached scan carries the BSSID from the previous association.
+            // Bypass its cadence floor when the system reports a new Wi-Fi
+            // association so the details page cannot mark the old network.
+            wifiNetworks.refreshNow(nameAccess: value.nameAccess)
+        } else {
+            wifiNetworks.refresh(nameAccess: value.nameAccess)
+        }
     }
 
     private func applyConnection(_ path: NetworkPathSnapshot) {

@@ -13,7 +13,7 @@ enum BluetoothSummaryActionLayout {
         showsPowerButton: Bool
     ) -> [BluetoothSummaryAction] {
         if showsPowerControl && showsPowerButton {
-            return [.radioPower, .refresh, .settings]
+            return [.refresh, .radioPower, .settings]
         }
         return [.refresh, .settings]
     }

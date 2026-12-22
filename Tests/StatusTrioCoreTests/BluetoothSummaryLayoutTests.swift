@@ -59,14 +59,14 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
         }
     }
 
-    func testPowerPrecedesRefreshAndSettings() {
+    func testRefreshPrecedesPowerAndSettings() {
         XCTAssertEqual(
             BluetoothSummaryActionLayout.trailingActions(
                 showsPowerControl: true,
                 showsPowerButton: true
             ),
-            [.radioPower, .refresh, .settings],
-            "power must lead the trailing action cluster, followed by refresh and Settings"
+            [.refresh, .radioPower, .settings],
+            "refresh must lead the trailing action cluster, followed by power and Settings"
         )
     }
 
@@ -86,7 +86,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
 
         let probe = try XCTUnwrap(SummaryActionAlignmentProbe(hosting))
         let actions = probe.trailingGlyphRects(count: 3, minimumX: 200)
-        XCTAssertEqual(actions.count, 3, "power, refresh, and Settings glyphs must render")
+        XCTAssertEqual(actions.count, 3, "refresh, power, and Settings glyphs must render")
         guard actions.count == 3 else { return }
 
         let contentStart = 14
@@ -97,7 +97,7 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
             "the Bluetooth title and subtitle must render"
         )
 
-        for (index, name) in ["power", "refresh", "settings"].enumerated() {
+        for (index, name) in ["refresh", "power", "settings"].enumerated() {
             let center = try XCTUnwrap(probe.glyphCenterY(in: actions[index]))
             XCTAssertEqual(
                 center,
@@ -721,16 +721,17 @@ final class BluetoothSummaryLayoutTests: XCTestCase {
 
         let bluetooth = try XCTUnwrap(SummaryActionAlignmentProbe(bluetoothHosting))
         let bluetoothActions = bluetooth.trailingGlyphRects(count: 3, minimumX: 150)
-        XCTAssertEqual(bluetoothActions.count, 3, "power, refresh and Settings must render")
+        XCTAssertEqual(bluetoothActions.count, 3, "refresh, power and Settings must render")
 
         let wifi = try renderWiFiRow()
         let wifiActions = wifi.trailingGlyphRects(count: 3, minimumX: 150)
-        XCTAssertEqual(wifiActions.count, 3, "power, chevron and Settings must render")
+        XCTAssertEqual(wifiActions.count, 3, "chevron, power and Settings must render")
 
         guard bluetoothActions.count == 3, wifiActions.count == 3 else { return }
 
-        // Both clusters are right-anchored: gear, middle button, then power.
-        let names = ["gear", "middle action", "power"]
+        // Both clusters are right-anchored: gear, power, then the row's own
+        // leading action (refresh on Bluetooth, chevron on Wi-Fi).
+        let names = ["gear", "power", "leading action"]
         let bluetoothColumns = Array(bluetoothActions.reversed())
         let wifiColumns = Array(wifiActions.reversed())
         for index in 0..<3 {

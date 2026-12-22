@@ -38,7 +38,9 @@ enum PanelSummaryActionMetrics {
 
 /// One optical and hit-target container for every trailing status-panel action.
 /// Keeping the image centered inside a square target prevents SF Symbols with
-/// different intrinsic bounds from drifting vertically between rows.
+/// different intrinsic bounds from drifting vertically between rows. The
+/// rectangle content shape makes the whole slot clickable instead of only the
+/// glyph's ink bounds.
 struct PanelActionGlyph: View {
     let systemName: String
     var font: Font = .body
@@ -57,6 +59,7 @@ struct PanelActionGlyph: View {
                 Image(systemName: systemName)
                     .font(font)
                     .frame(width: size, height: size, alignment: .center)
+                    .contentShape(Rectangle())
             } else {
                 // Natural glyph width with one shared inset: a narrow chevron
                 // and a wide gear then read the same distance apart.
@@ -64,6 +67,7 @@ struct PanelActionGlyph: View {
                     .font(font)
                     .padding(.horizontal, PanelSummaryActionMetrics.iconInset)
                     .frame(height: PanelSummaryActionMetrics.hitTarget)
+                    .contentShape(Rectangle())
             }
         }
         .offset(y: verticalOpticalOffset ?? defaultOpticalOffsetY)

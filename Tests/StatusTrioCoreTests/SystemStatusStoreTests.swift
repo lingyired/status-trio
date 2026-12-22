@@ -2479,6 +2479,32 @@ final class SystemStatusStoreTests: XCTestCase {
         XCTAssertFalse(store.isPopoverVisible)
     }
 
+    /// The screen-wake generation must advance even when an earlier system wake
+    /// already cleared `isDisplayAsleep`: a late external display still needs
+    /// its final post-wake check.
+    func testScreenWakeBumpsItsGenerationAfterTheSystemWakeClearedTheFlag() async {
+        let center = NotificationCenter()
+        let store = SystemStatusStore(
+            batteryMonitor: FakeBatteryMonitor(),
+            wifiMonitor: FakeWiFiMonitor(),
+            volumeMonitor: FakeVolumeMonitor(),
+            wakeNotificationCenter: center
+        )
+        store.start()
+        defer { store.stop() }
+
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        await waitUntil { store.systemWakeGeneration == 1 && !store.isDisplayAsleep }
+
+        center.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        await waitUntil { store.displayWakeGeneration == 1 }
+        XCTAssertEqual(
+            store.displayWakeGeneration,
+            1,
+            "a late screen wake must still be observable after the flag was cleared"
+        )
+    }
+
     func testFallbackTickSkipsWhileTheDisplayIsAsleepAndRefreshesOnDisplayWake() async {
         let battery = FakeBatteryMonitor()
         let wifi = FakeWiFiMonitor()

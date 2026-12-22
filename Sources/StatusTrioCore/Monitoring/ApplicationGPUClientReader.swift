@@ -26,11 +26,9 @@ struct ApplicationGPUClientReader: Sendable {
     }
 
     static func supportsGPUUsageClients() -> Bool {
-        #if arch(arm64)
+        // Capability is detected from the registry fields, not the CPU
+        // architecture. Unsupported drivers still return .unsupported below.
         return true
-        #else
-        return false
-        #endif
     }
 
     func read() -> Outcome {
@@ -55,7 +53,12 @@ struct ApplicationGPUClientReader: Sendable {
             defer { IOObjectRelease(service) }
 
             var children: io_iterator_t = 0
-            guard IORegistryEntryGetChildIterator(accelerator, kIOServicePlane, &children) == kIOReturnSuccess else {
+            guard IORegistryEntryCreateIterator(
+                accelerator,
+                kIOServicePlane,
+                IOOptionBits(kIORegistryIterateRecursively),
+                &children
+            ) == KERN_SUCCESS else {
                 return .failed
             }
             defer { IOObjectRelease(children) }
@@ -67,7 +70,10 @@ struct ApplicationGPUClientReader: Sendable {
                 if IORegistryEntryGetRegistryEntryID(child, &entryID) == kIOReturnSuccess,
                    IORegistryEntryCreateCFProperties(child, &properties, kCFAllocatorDefault, 0) == kIOReturnSuccess,
                    let dictionary = properties?.takeRetainedValue() as? [String: Any] {
-                    if dictionary["AppUsage"] != nil { sawUsageField = true }
+                    if dictionary["AppUsage"] != nil
+                        || dictionary["accumulatedGPUTime"] != nil {
+                        sawUsageField = true
+                    }
                     if let client = Self.parseClient(properties: dictionary, entryID: entryID),
                        seenEntryIDs.insert(entryID).inserted {
                         clients.append(client)
@@ -85,16 +91,18 @@ struct ApplicationGPUClientReader: Sendable {
     }
 
     static func parseClient(properties: [String: Any], entryID: UInt64) -> RawGPUClient? {
-        guard let usage = properties["AppUsage"] as? [Any] else { return nil }
         var totalTime: UInt64 = 0
         var queueCount = 0
-        for element in usage {
-            guard let entry = element as? [String: Any] else { continue }
-            if let value = numberValue(entry["accumulatedGPUTime"]) {
-                totalTime &+= value
-            }
-            if let value = numberValue(entry["accumulatedGPUQueueCount"]) {
-                queueCount += Int(clamping: value)
+        if let directTime = numberValue(properties["accumulatedGPUTime"]) {
+            totalTime = directTime
+        } else {
+            guard let usage = properties["AppUsage"] as? [Any] else { return nil }
+            for element in usage {
+                guard let entry = element as? [String: Any] else { continue }
+                if let value = numberValue(entry["accumulatedGPUTime"]) {
+                    totalTime &+= value
+                    queueCount += 1
+                }
             }
         }
         guard totalTime > 0 || queueCount > 0 else { return nil }

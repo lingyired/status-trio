@@ -280,28 +280,37 @@ final class PanelActionAlignmentTests: XCTestCase {
         }
     }
 
-    /// Issue #314: the trailing action cluster has to stay on shared columns
-    /// even when one row shows the optional power button and another does not.
-    /// Rows are right-anchored, so the gear and the chevron must keep the same
-    /// horizontal centre whether or not the power button is present.
+    /// Issue #314: the trailing action cluster is right-anchored, so the gear
+    /// stays in its column whether or not the optional power button is present.
+    /// The chevron belongs to the row content rather than the trailing cluster:
+    /// it sits directly after the row text, and when the power button is gone
+    /// the text expands and the chevron moves into the power button's slot so
+    /// the two stay adjacent.
     func testWiFiTrailingColumnsStayAlignedWhenPowerButtonIsOptional() throws {
         let withPower = try render(makeNetworkRow(showsPower: true))
         let withoutPower = try render(makeNetworkRow(showsPower: false))
 
         let powered = withPower.trailingGlyphRects(count: 3, minimumX: 150)
         let unpowered = withoutPower.trailingGlyphRects(count: 2, minimumX: 150)
-        XCTAssertEqual(powered.count, 3, "Wi-Fi row with power must draw power, chevron and Settings")
+        XCTAssertEqual(powered.count, 3, "Wi-Fi row with power must draw chevron, power and Settings")
         XCTAssertEqual(unpowered.count, 2, "the row without power must draw chevron and Settings")
         guard powered.count == 3, unpowered.count == 2 else { return }
 
-        // Right to left the two rows share the gear and chevron columns.
         XCTAssertEqual(
             powered[2].midX, unpowered[1].midX, accuracy: 0.5,
             "the gear must stay in the same column when the power button is removed"
         )
         XCTAssertEqual(
-            powered[1].midX, unpowered[0].midX, accuracy: 0.5,
-            "the chevron must stay in the same column when the power button is removed"
+            unpowered[0].midX, powered[1].midX, accuracy: 0.5,
+            "without the power button the row content expands and the chevron takes that slot"
+        )
+        XCTAssertGreaterThan(
+            powered[1].midX, powered[0].midX,
+            "the power button must sit after the chevron"
+        )
+        XCTAssertGreaterThan(
+            powered[2].midX, powered[1].midX,
+            "the gear must sit after the power button"
         )
     }
 

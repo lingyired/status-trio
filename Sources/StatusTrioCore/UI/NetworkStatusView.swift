@@ -56,6 +56,20 @@ struct NetworkStatusView: View {
                         subtitle
                     }
                     Spacer()
+
+                    // The chevron is the row's own affordance: it opens the
+                    // same page as the row text, so it lives inside this
+                    // button like the battery row's chevron instead of being
+                    // a second hover target for one action.
+                    if showsDisclosureChevron {
+                        PanelActionGlyph(
+                            systemName: "chevron.right",
+                            font: .caption.weight(.semibold),
+                            size: PanelSummaryActionMetrics.actionSlot
+                        )
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                    }
                 }
                 .contentShape(Rectangle())
             }
@@ -65,22 +79,6 @@ struct NetworkStatusView: View {
 
             if showsPowerToggle {
                 powerToggle
-            }
-
-            // The row already opens the page from its text; the chevron is its
-            // visual affordance. It stays a sibling so the power control can sit
-            // between the row content and it.
-            if showsDisclosureChevron {
-                Button(action: { activateRow() }) {
-                    PanelActionGlyph(
-                        systemName: "chevron.right",
-                        font: .caption.weight(.semibold),
-                        size: PanelSummaryActionMetrics.actionSlot
-                    )
-                }
-                .buttonStyle(.panelHover)
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
             }
 
             if state.showsSettings {
