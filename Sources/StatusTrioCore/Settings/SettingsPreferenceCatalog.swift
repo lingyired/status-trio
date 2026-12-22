@@ -857,7 +857,7 @@ enum SettingsPreferenceCatalog {
     private static var enabledHardwareSummaryMetricsPreference: Preference {
         Preference(
             key: "enabledHardwareSummaryMetrics",
-            defaultValue: .array(HardwareSummaryMetric.allCases.map { $0.rawValue }.sorted().map { .string($0) }),
+            defaultValue: .array(SettingsStore.defaultEnabledHardwareSummaryMetrics.map { $0.rawValue }.sorted().map { .string($0) }),
             read: { store in
                 .array(store.enabledHardwareSummaryMetrics.map { $0.rawValue }.sorted().map { .string($0) })
             },

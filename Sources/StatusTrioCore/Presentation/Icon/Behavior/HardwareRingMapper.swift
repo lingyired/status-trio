@@ -20,7 +20,7 @@ enum HardwareRingMapper {
         case .percent: return 1.8
         case .celsius: return 1.4
         case .rpm: return 1.2
-        case .bytesPerSecond: return 1.2
+        case .bytesPerSecond, .watts: return 1.2
         case .none: return 1.4
         }
     }
@@ -587,6 +587,8 @@ enum HardwareRingMapper {
                 return String(format: "%.1fk", value / 1000)
             }
             return "\(Int(value.rounded()))"
+        case .watts:
+            return String(format: "%.1fW", value)
         case .bytesPerSecond:
             return NetworkSpeedFormatter.compact(bytesPerSecond: value)
         case .none:

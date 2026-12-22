@@ -321,6 +321,9 @@ struct HardwareMonitorSectionView: View {
                             canTurnOff: store.enabledHardwareSummaryMetrics.count > 1,
                             set: { store.setHardwareSummaryMetric(metric, enabled: $0) }
                         )
+                        if metric == .ane, store.enabledHardwareSummaryMetrics.contains(.ane) {
+                            SettingsHintRow(text: localization.string(.hardwareMonitorANEHelp))
+                        }
                     }
                 }
             }

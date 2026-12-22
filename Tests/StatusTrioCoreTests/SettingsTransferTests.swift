@@ -84,6 +84,7 @@ struct SettingsTransferSessionTests {
         let session = SettingsTransferSession(store: store, localization: localization, backupDirectory: directory)
         let data = try SettingsTransferDocument(appVersion: "1.9.5", preferences: [
             "iconSize": .number(32), "language": .string("zh-Hans"),
+            "enabledHardwareSummaryMetrics": .array([.string("ane")]),
             "futurePreference": .bool(true), "sharesAnonymousAnalytics": .bool(true),
             "statusPanelShortcut": .object([:])
         ]).encoded()
@@ -99,6 +100,7 @@ struct SettingsTransferSessionTests {
         #expect(backup.preferences["iconSize"] == .number(22))
         #expect(backup.preferences["language"] == .string("en"))
         #expect(store.iconSize == 32)
+        #expect(store.enabledHardwareSummaryMetrics == [.ane])
         #expect(store.batteryCriticalThreshold == 17)
         #expect(localization.preference == .language(.simplifiedChinese))
         #expect(!store.sharesAnonymousAnalytics)
@@ -109,6 +111,7 @@ struct SettingsTransferSessionTests {
         #expect(store.iconSize == 22)
         #expect(localization.preference == .language(.english))
         #expect(!session.canUndo)
+        #expect(!store.enabledHardwareSummaryMetrics.contains(.ane))
         #expect(publishedSizes == [32, 22])
         withExtendedLifetime(observation) {}
     }

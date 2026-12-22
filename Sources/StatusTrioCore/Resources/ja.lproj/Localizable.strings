@@ -1297,6 +1297,9 @@
 "settings.audio.conversationAwarenessControlsDescription" = "AirPods の出力行に会話認識のスイッチを表示します。現在は AirPods のみ対応。";
 "hardware.monitor.title" = "ハードウェアモニター";
 "hardware.monitor.cpu" = "CPU 使用率";
+"hardware.monitor.ane" = "NPU（Apple Neural Engine）";
+"hardware.monitor.ane.memory" = "メモリアクセス";
+"hardware.monitor.ane.help" = "GPU と同じ間隔で推定消費電力と使用率を表示します。使用率を取得できない場合は、読み書き帯域が最低区分を超えたサンプルの割合を表示します。この値は演算負荷を表しません。";
 "hardware.monitor.gpu" = "GPU 使用率";
 "hardware.monitor.temperature" = "CPU 温度";
 "hardware.monitor.gpuTemperature" = "GPU 温度";

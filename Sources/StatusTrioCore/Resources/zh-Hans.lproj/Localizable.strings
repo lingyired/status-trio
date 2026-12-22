@@ -1297,6 +1297,9 @@
 "settings.audio.conversationAwarenessControlsDescription" = "在 AirPods 输出行显示对话感知开关。目前仅支持 AirPods。";
 "hardware.monitor.title" = "硬件监控";
 "hardware.monitor.cpu" = "CPU 占用";
+"hardware.monitor.ane" = "NPU（Apple 神经网络引擎）";
+"hardware.monitor.ane.memory" = "访存活跃度";
+"hardware.monitor.ane.help" = "按 GPU 采集间隔显示估算功耗和使用率。无法读取使用率时，显示读写带宽高于最低档的样本占比。该比例仅反映访存活动，不能衡量计算负载。";
 "hardware.monitor.gpu" = "GPU 占用";
 "hardware.monitor.temperature" = "CPU 温度";
 "hardware.monitor.gpuTemperature" = "GPU 温度";

@@ -1297,6 +1297,9 @@
 "settings.audio.conversationAwarenessControlsDescription" = "يعرض مفتاح الوعي بالمحادثة في صف إخراج AirPods. يدعم AirPods فقط حالياً.";
 "hardware.monitor.title" = "مراقبة العتاد";
 "hardware.monitor.cpu" = "استخدام CPU";
+"hardware.monitor.ane" = "NPU ‏(Apple Neural Engine)";
+"hardware.monitor.ane.memory" = "نشاط الذاكرة";
+"hardware.monitor.ane.help" = "تظهر القدرة التقديرية ونسبة الاستخدام وفق فترة قياس GPU. عند تعذّر قراءة الاستخدام، تظهر نسبة العينات التي تتجاوز أدنى نطاق لعرض حزمة الذاكرة. لا تقيس هذه النسبة حمل المعالجة.";
 "hardware.monitor.gpu" = "استخدام GPU";
 "hardware.monitor.temperature" = "حرارة CPU";
 "hardware.monitor.gpuTemperature" = "حرارة GPU";
