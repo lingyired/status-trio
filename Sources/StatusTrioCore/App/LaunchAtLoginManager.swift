@@ -83,6 +83,7 @@ final class LaunchAtLoginManager: ObservableObject {
 
     private let service: LaunchAtLoginServicing
     private let followUpDelays: [Duration]
+    private let sleep: @Sendable (Duration) async throws -> Void
     private var followUpTask: Task<Void, Never>?
 
     /// The opt-in value whose last attempt failed.
@@ -96,10 +97,14 @@ final class LaunchAtLoginManager: ObservableObject {
 
     init(
         service: LaunchAtLoginServicing = SystemLaunchAtLoginService(),
-        followUpDelays: [Duration] = [.milliseconds(200), .milliseconds(800), .seconds(2)]
+        followUpDelays: [Duration] = [.milliseconds(200), .milliseconds(800), .seconds(2)],
+        sleep: @escaping @Sendable (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        }
     ) {
         self.service = service
         self.followUpDelays = followUpDelays
+        self.sleep = sleep
         self.status = service.status
     }
 
@@ -181,7 +186,7 @@ final class LaunchAtLoginManager: ObservableObject {
         followUpTask = Task { [weak self] in
             for delay in self?.followUpDelays ?? [] {
                 do {
-                    try await Task.sleep(for: delay)
+                    try await self?.sleep(delay)
                 } catch {
                     return
                 }

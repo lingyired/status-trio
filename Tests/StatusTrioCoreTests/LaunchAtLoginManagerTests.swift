@@ -284,17 +284,24 @@ final class LaunchAtLoginManagerTests: XCTestCase {
     func testFollowUpRefreshClearsFailureWhenTheSystemCatchesUp() async {
         let service = FakeLaunchAtLoginService(status: .notRegistered)
         service.registerError = Self.serviceError(1)
+        let sleeper = ManualEventSleeper()
         let manager = LaunchAtLoginManager(
             service: service,
-            followUpDelays: [.milliseconds(10)]
+            followUpDelays: [.milliseconds(10)],
+            sleep: { await sleeper.sleep($0) }
         )
         manager.setEnabled(true)
         XCTAssertTrue(manager.didFailLastOperation)
         XCTAssertFalse(manager.isEnabled)
 
         service.status = .enabled
-        try? await Task.sleep(for: .milliseconds(80))
+        let reachedFirstRead = await sleeper.waitForCallCount(1, timeout: .seconds(2))
+        XCTAssertTrue(reachedFirstRead)
+        sleeper.releaseOldest()
 
+        let settled = await waitUntil { manager.isEnabled && !manager.didFailLastOperation }
+
+        XCTAssertTrue(settled)
         XCTAssertTrue(manager.isEnabled)
         XCTAssertFalse(manager.didFailLastOperation)
         XCTAssertEqual(service.registerCallCount, 1)
@@ -303,51 +310,89 @@ final class LaunchAtLoginManagerTests: XCTestCase {
     func testFollowUpRefreshPicksUpLaggingStatusAfterSuccessfulRegistration() async {
         let service = FakeLaunchAtLoginService(status: .notRegistered)
         service.statusAfterRegister = .notRegistered
+        let sleeper = ManualEventSleeper()
         let manager = LaunchAtLoginManager(
             service: service,
-            followUpDelays: [.milliseconds(10), .milliseconds(20)]
+            followUpDelays: [.milliseconds(10), .milliseconds(20)],
+            sleep: { await sleeper.sleep($0) }
         )
         manager.setEnabled(true)
         XCTAssertFalse(manager.isEnabled)
         XCTAssertFalse(manager.didFailLastOperation)
 
         service.status = .enabled
-        try? await Task.sleep(for: .milliseconds(80))
+        let reachedFirstRead = await sleeper.waitForCallCount(1, timeout: .seconds(2))
+        XCTAssertTrue(reachedFirstRead)
+        sleeper.releaseOldest()
 
+        let settled = await waitUntil { manager.isEnabled }
+
+        XCTAssertTrue(settled)
         XCTAssertTrue(manager.isEnabled)
         XCTAssertEqual(service.registerCallCount, 1)
+        XCTAssertEqual(sleeper.callCount, 1)
     }
 
     func testSuccessfulOperationDoesNotScheduleFollowUpReads() async {
         let service = FakeLaunchAtLoginService(status: .notRegistered)
+        let sleeper = ManualEventSleeper()
         let manager = LaunchAtLoginManager(
             service: service,
-            followUpDelays: [.milliseconds(10), .milliseconds(10)]
+            followUpDelays: [.milliseconds(10), .milliseconds(10)],
+            sleep: { await sleeper.sleep($0) }
         )
         manager.setEnabled(true)
         let readsAfterToggle = service.statusReadCount
 
-        try? await Task.sleep(for: .milliseconds(60))
+        await settleMainActor()
 
         XCTAssertEqual(service.statusReadCount, readsAfterToggle)
+        XCTAssertEqual(sleeper.callCount, 0)
     }
 
     func testFollowUpRefreshIsBounded() async {
         let service = FakeLaunchAtLoginService(status: .notRegistered)
         service.registerError = Self.serviceError(1)
+        let sleeper = ManualEventSleeper()
         let manager = LaunchAtLoginManager(
             service: service,
-            followUpDelays: [.milliseconds(15), .milliseconds(15)]
+            followUpDelays: [.milliseconds(15), .milliseconds(15)],
+            sleep: { await sleeper.sleep($0) }
         )
         manager.setEnabled(true)
         let readsAfterToggle = service.statusReadCount
 
-        try? await Task.sleep(for: .milliseconds(80))
+        for call in 1...2 {
+            let reached = await sleeper.waitForCallCount(call, timeout: .seconds(2))
+            XCTAssertTrue(reached)
+            sleeper.releaseOldest()
+            let readObserved = await waitUntil {
+                service.statusReadCount >= readsAfterToggle + call
+            }
+            XCTAssertTrue(readObserved)
+        }
+
         let readsAfterBudget = service.statusReadCount
         XCTAssertLessThanOrEqual(readsAfterBudget - readsAfterToggle, 2)
 
-        try? await Task.sleep(for: .milliseconds(60))
+        await settleMainActor()
+
         XCTAssertEqual(service.statusReadCount, readsAfterBudget)
+        XCTAssertEqual(sleeper.callCount, 2)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<2000 {
+            if condition() { return true }
+            await Task.yield()
+        }
+        return condition()
+    }
+
+    private func settleMainActor() async {
+        for _ in 0..<100 {
+            await Task.yield()
+        }
     }
 
     func testRefreshDoesNotPublishUnchangedStatus() {
