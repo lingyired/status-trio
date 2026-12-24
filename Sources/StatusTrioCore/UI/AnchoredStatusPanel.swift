@@ -115,6 +115,13 @@ final class AnchoredStatusPanel: NSPanel {
     private var pendingReveal = false
     private var pendingRevealStyle: RevealStyle = .fade
     private var hasNotifiedReveal = false
+    /// Non-zero while a reveal drop/slide animation is moving the window frame.
+    /// A content measurement that arrives before it settles must retarget the
+    /// running animation; otherwise the animation's final frame write snaps
+    /// the panel back to its initial, shorter measurement and the taller
+    /// content never grows the window.
+    private var revealFrameAnimationToken = 0
+    private var revealFrameAnimationDuration: TimeInterval = 0
     /// Whether the current presentation already chose its starting alpha. The
     /// summary owner resets it when a new group presentation begins, so a
     /// resize notification cannot restart the reveal.
@@ -309,6 +316,8 @@ final class AnchoredStatusPanel: NSPanel {
         // full, off-screen height (#237).
         updateLayoutMetrics()
         installShowObservers()
+        revealFrameAnimationToken = 0
+        revealFrameAnimationDuration = 0
 
         if let content = contentViewController as? StatusPanelContentViewController {
             // Touching `view` loads it; macOS 13 has no `loadViewIfNeeded`.
@@ -477,14 +486,19 @@ final class AnchoredStatusPanel: NSPanel {
             var startFrame = settledFrame
             startFrame.origin.y += 10
             setFrame(startFrame, display: false)
-            NSAnimationContext.runAnimationGroup { context in
+            let token = beginRevealFrameAnimation(duration: 0.18)
+            NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.18
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 context.allowsImplicitAnimation = true
                 self.notifyRevealBegin()
                 self.animator().setFrame(settledFrame, display: true)
                 self.animator().alphaValue = 1
-            }
+            }, completionHandler: { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.finishRevealFrameAnimation(token)
+                }
+            })
         case .slide:
             // Start a little to the outer side of the anchor and settle in, so
             // the panel reads as sliding out of the menu-bar item. The detail
@@ -503,14 +517,19 @@ final class AnchoredStatusPanel: NSPanel {
             }
             startFrame.origin.x += offsetX
             setFrame(startFrame, display: false)
-            NSAnimationContext.runAnimationGroup { context in
+            let token = beginRevealFrameAnimation(duration: 0.16)
+            NSAnimationContext.runAnimationGroup({ context in
                 context.duration = 0.16
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 context.allowsImplicitAnimation = true
                 self.notifyRevealBegin()
                 self.animator().setFrame(settledFrame, display: true)
                 self.animator().alphaValue = 1
-            }
+            }, completionHandler: { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.finishRevealFrameAnimation(token)
+                }
+            })
         case .quick:
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.05
@@ -530,6 +549,42 @@ final class AnchoredStatusPanel: NSPanel {
         onRevealBegin?(animated)
     }
 
+    private func beginRevealFrameAnimation(duration: TimeInterval) -> Int {
+        revealFrameAnimationDuration = duration
+        revealFrameAnimationToken &+= 1
+        return revealFrameAnimationToken
+    }
+
+    private func finishRevealFrameAnimation(_ token: Int) {
+        guard revealFrameAnimationToken == token else { return }
+        revealFrameAnimationToken = 0
+        revealFrameAnimationDuration = 0
+    }
+
+    /// Retargets the in-flight reveal drop/slide animation to a new measured
+    /// frame. A plain `setFrame` is overwritten when the original animation
+    /// completes, so the corrected height would be lost for good once the
+    /// content has already reported its final measurement.
+    private func retargetRevealFrameAnimation(to target: NSRect) {
+        guard revealFrameAnimationToken != 0 else {
+            setFrame(target, display: false)
+            return
+        }
+        revealFrameAnimationToken &+= 1
+        let token = revealFrameAnimationToken
+        let duration = revealFrameAnimationDuration
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.allowsImplicitAnimation = true
+            self.animator().setFrame(target, display: false)
+        }, completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.finishRevealFrameAnimation(token)
+            }
+        })
+    }
+
     override func performClose(_ sender: Any?) {
         close()
     }
@@ -543,6 +598,8 @@ final class AnchoredStatusPanel: NSPanel {
         detailResizeCoordinator.cancel()
         pendingReveal = false
         pendingRevealStyle = .fade
+        revealFrameAnimationToken = 0
+        revealFrameAnimationDuration = 0
         lockedResizeAnchor = nil
         lockedResizeFrame = nil
         lockedResizeEdge = nil
@@ -636,6 +693,8 @@ final class AnchoredStatusPanel: NSPanel {
             } else {
                 detailResizeCoordinator.retarget(to: size.height, fromHeight: frame.height)
             }
+        } else if isVisible, revealFrameAnimationToken != 0 {
+            retargetRevealFrameAnimation(to: target)
         } else {
             setFrame(target, display: false)
         }

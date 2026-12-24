@@ -85,6 +85,29 @@ final class StatusPanelLayoutIntegrationTests: VisibleUITestCase {
         fixture.assertContinuous()
     }
 
+    /// Hover reveal uses a drop animation that moves the window frame. Content
+    /// that grows while that animation is still settling must retarget the
+    /// animation; otherwise its final frame write snaps the panel back to the
+    /// initial shorter measurement and the panel stays at that fixed height.
+    func testHoverRevealRetargetsContentThatGrowsDuringTheAnimation() throws {
+        let fixture = try Fixture(extraHeight: 120, revealStyle: .hoverDrop)
+        defer { fixture.close() }
+        fixture.pump(0.02)
+        let initialHeight = fixture.panel.frame.height
+
+        fixture.state.extraHeight = 260
+        fixture.pump(0.6)
+
+        let naturalHeight = try XCTUnwrap(fixture.contentNaturalHeight()) + footerHeight
+        XCTAssertGreaterThan(naturalHeight, initialHeight + 100)
+        XCTAssertEqual(fixture.panel.frame.height, naturalHeight, accuracy: 1)
+        XCTAssertEqual(
+            fixture.panel.frame.height,
+            fixture.panel.layoutMetrics.contentHeight ?? -1,
+            accuracy: 1
+        )
+    }
+
     func testBottomPlacementKeepsItsActualSelectedEdgeDuringRapidChanges() throws {
         let fixture = try Fixture(anchorAtBottom: true)
         defer { fixture.close() }
@@ -126,6 +149,7 @@ final class StatusPanelLayoutIntegrationTests: VisibleUITestCase {
     @MainActor
     private final class DisclosureState: ObservableObject {
         @Published private(set) var isExpanded = false
+        @Published var extraHeight: CGFloat = 0
 
         func toggle() {
             isExpanded.toggle()
@@ -137,7 +161,6 @@ final class StatusPanelLayoutIntegrationTests: VisibleUITestCase {
         @ObservedObject var state: DisclosureState
         @StateObject private var disclosure = StatusPanelResizeCoordinator()
         @Environment(\.displayScale) private var displayScale
-        let extraHeight: CGFloat
 
         var body: some View {
             StatusPanelScrollArea(
@@ -153,7 +176,7 @@ final class StatusPanelLayoutIntegrationTests: VisibleUITestCase {
                     }
                     .buttonStyle(.plain)
                     Color.clear.frame(height: 72 + disclosure.presentedHeight)
-                    Color.clear.frame(height: extraHeight)
+                    Color.clear.frame(height: state.extraHeight)
                     Marker(kind: .contentEnd).frame(height: 1)
                 }
                 .padding(14)
@@ -256,7 +279,11 @@ final class StatusPanelLayoutIntegrationTests: VisibleUITestCase {
             let fits: Bool
         }
 
-        init(extraHeight: CGFloat = 0, anchorAtBottom: Bool = false) throws {
+        init(
+            extraHeight: CGFloat = 0,
+            anchorAtBottom: Bool = false,
+            revealStyle: AnchoredStatusPanel.RevealStyle = .fade
+        ) throws {
             _ = NSApplication.shared
             originalActivationPolicy = NSApp.activationPolicy()
             XCTAssertTrue(NSApp.setActivationPolicy(.accessory))
@@ -264,10 +291,11 @@ final class StatusPanelLayoutIntegrationTests: VisibleUITestCase {
 
             let panel = AnchoredStatusPanel()
             let state = DisclosureState()
+            state.extraHeight = extraHeight
             self.panel = panel
             self.state = state
             host = StatusPanelHostingController(
-                rootView: AnyView(Page(metrics: panel.layoutMetrics, state: state, extraHeight: extraHeight))
+                rootView: AnyView(Page(metrics: panel.layoutMetrics, state: state))
             )
             panel.installContent(host, backgroundStyle: .solid)
             panel.isFloatingPanel = false
@@ -291,7 +319,12 @@ final class StatusPanelLayoutIntegrationTests: VisibleUITestCase {
             let anchorView = NSView(frame: NSRect(x: 0, y: 0, width: 24, height: 20))
             anchorWindow.contentView = anchorView
             self.anchorWindow = anchorWindow
-            panel.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .minY)
+            panel.show(
+                relativeTo: anchorView.bounds,
+                of: anchorView,
+                preferredEdge: .minY,
+                revealStyle: revealStyle
+            )
 
             displayObserver = NotificationCenter.default.addObserver(
                 forName: NSWindow.didUpdateNotification,
