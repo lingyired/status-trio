@@ -891,25 +891,13 @@ struct MenuBarElementPalette: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text(L(.menuBarEditorMetrics))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
 
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 112), spacing: 6, alignment: .leading)],
-                        alignment: .leading,
-                        spacing: 6
-                    ) {
-                        ForEach(MenuBarMetricID.allCases) { metric in
-                            paletteChip(
-                                .metric(metric),
-                                title: "{\(L(MenuBarMetricRegistry.titleKey(for: metric)))}",
-                                symbol: "",
-                                help: L(MenuBarMetricRegistry.titleKey(for: metric)),
-                                fillsWidth: true
-                            )
-                        }
+                    ForEach(MenuBarMetricCategory.allCases) { category in
+                        metricGroup(category)
                     }
                 }
 
@@ -932,6 +920,30 @@ struct MenuBarElementPalette: View {
             }
             .padding(.horizontal, SettingsMetrics.rowPaddingH)
             .padding(.vertical, 10)
+        }
+    }
+
+    private func metricGroup(_ category: MenuBarMetricCategory) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(L(category.titleKey))
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 112), spacing: 6, alignment: .leading)],
+                alignment: .leading,
+                spacing: 6
+            ) {
+                ForEach(category.metrics) { metric in
+                    paletteChip(
+                        .metric(metric),
+                        title: "{\(L(MenuBarMetricRegistry.titleKey(for: metric)))}",
+                        symbol: "",
+                        help: L(MenuBarMetricRegistry.titleKey(for: metric)),
+                        fillsWidth: true
+                    )
+                }
+            }
         }
     }
 

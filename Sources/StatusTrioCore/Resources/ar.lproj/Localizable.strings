@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "يمكنك إضافة حتى 20 نسخة نصية في شريط القوائم.";
 "menubar.editor.paletteHint" = "اسحب مقياسًا إلى أي صف، أو انقر لإضافته إلى الصف المحدد.";
 "menubar.editor.metrics" = "المقاييس";
+"menubar.editor.metrics.batteryPower" = "البطارية والطاقة";
+"menubar.editor.metrics.displayAudio" = "الشاشة والصوت";
 "menubar.editor.textIcons" = "نص وأيقونات";
 "menubar.editor.text" = "نص";
 "menubar.editor.layout" = "التخطيط";

@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "메뉴 막대 텍스트 인스턴스는 최대 20개까지 추가할 수 있습니다.";
 "menubar.editor.paletteHint" = "지표를 원하는 줄로 끌거나 클릭하여 선택한 줄에 추가하세요.";
 "menubar.editor.metrics" = "지표";
+"menubar.editor.metrics.batteryPower" = "배터리 및 전원";
+"menubar.editor.metrics.displayAudio" = "디스플레이 및 사운드";
 "menubar.editor.textIcons" = "텍스트 및 아이콘";
 "menubar.editor.text" = "텍스트";
 "menubar.editor.layout" = "레이아웃";

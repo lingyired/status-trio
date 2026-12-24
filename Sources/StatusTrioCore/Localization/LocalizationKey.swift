@@ -480,6 +480,8 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case menuBarEditorInstanceLimit = "menubar.editor.instanceLimit"
     case menuBarEditorPaletteHint = "menubar.editor.paletteHint"
     case menuBarEditorMetrics = "menubar.editor.metrics"
+    case menuBarEditorMetricsBatteryPower = "menubar.editor.metrics.batteryPower"
+    case menuBarEditorMetricsDisplayAudio = "menubar.editor.metrics.displayAudio"
     case menuBarEditorTextIcons = "menubar.editor.textIcons"
     case menuBarEditorText = "menubar.editor.text"
     case menuBarEditorLayout = "menubar.editor.layout"

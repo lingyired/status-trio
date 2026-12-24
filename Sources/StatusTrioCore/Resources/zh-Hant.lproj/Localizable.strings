@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "最多只能新增 20 個選單列文字實例。";
 "menubar.editor.paletteHint" = "將指標拖曳到任意一行，或點擊以加入目前選取的行。";
 "menubar.editor.metrics" = "指標";
+"menubar.editor.metrics.batteryPower" = "電池與電源";
+"menubar.editor.metrics.displayAudio" = "顯示與聲音";
 "menubar.editor.textIcons" = "文字與圖示";
 "menubar.editor.text" = "文字";
 "menubar.editor.layout" = "版面配置";

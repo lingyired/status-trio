@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "Sie können bis zu 20 Menüleisten-Textinstanzen hinzufügen.";
 "menubar.editor.paletteHint" = "Messwert in eine Zeile ziehen oder klicken, um ihn der ausgewählten Zeile hinzuzufügen.";
 "menubar.editor.metrics" = "Messwerte";
+"menubar.editor.metrics.batteryPower" = "Batterie & Energie";
+"menubar.editor.metrics.displayAudio" = "Display & Audio";
 "menubar.editor.textIcons" = "Text & Symbole";
 "menubar.editor.text" = "Text";
 "menubar.editor.layout" = "Layout";

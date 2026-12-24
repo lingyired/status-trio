@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "最多只能添加 20 个菜单栏文字实例。";
 "menubar.editor.paletteHint" = "把指标拖进任意一行，或点击添加到当前选中的行。";
 "menubar.editor.metrics" = "指标";
+"menubar.editor.metrics.batteryPower" = "电池与电源";
+"menubar.editor.metrics.displayAudio" = "显示与声音";
 "menubar.editor.textIcons" = "文字与图标";
 "menubar.editor.text" = "文字";
 "menubar.editor.layout" = "布局";

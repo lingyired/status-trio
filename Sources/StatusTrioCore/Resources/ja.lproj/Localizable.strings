@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "メニューバーのテキストインスタンスは最大 20 個まで追加できます。";
 "menubar.editor.paletteHint" = "メトリクスを行にドラッグするか、クリックして選択中の行に追加します。";
 "menubar.editor.metrics" = "メトリクス";
+"menubar.editor.metrics.batteryPower" = "バッテリーと電源";
+"menubar.editor.metrics.displayAudio" = "ディスプレイとサウンド";
 "menubar.editor.textIcons" = "テキストとアイコン";
 "menubar.editor.text" = "テキスト";
 "menubar.editor.layout" = "レイアウト";

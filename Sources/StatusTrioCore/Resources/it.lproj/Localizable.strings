@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "Puoi aggiungere fino a 20 istanze di testo nella barra dei menu.";
 "menubar.editor.paletteHint" = "Trascina una metrica in una riga o fai clic per aggiungerla alla riga selezionata.";
 "menubar.editor.metrics" = "Metriche";
+"menubar.editor.metrics.batteryPower" = "Batteria e alimentazione";
+"menubar.editor.metrics.displayAudio" = "Display e audio";
 "menubar.editor.textIcons" = "Testo e icone";
 "menubar.editor.text" = "Testo";
 "menubar.editor.layout" = "Layout";

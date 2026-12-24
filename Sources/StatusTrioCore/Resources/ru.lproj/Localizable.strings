@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "Можно добавить до 20 текстовых экземпляров в строке меню.";
 "menubar.editor.paletteHint" = "Перетащите показатель в любую строку или нажмите, чтобы добавить его в выбранную строку.";
 "menubar.editor.metrics" = "Показатели";
+"menubar.editor.metrics.batteryPower" = "Батарея и питание";
+"menubar.editor.metrics.displayAudio" = "Дисплей и звук";
 "menubar.editor.textIcons" = "Текст и значки";
 "menubar.editor.text" = "Текст";
 "menubar.editor.layout" = "Макет";

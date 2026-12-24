@@ -12,6 +12,40 @@ final class MenuBarMetricRegistryTests: XCTestCase {
         XCTAssertEqual(MenuBarMetricRegistry.valueKind(for: .screenBrightness), .numeric)
     }
 
+    func testPaletteCategoriesCoverEveryMetricExactlyOnce() {
+        let expected: [MenuBarMetricCategory: [MenuBarMetricID]] = [
+            .cpu: [.cpuUsage, .cpuFrequency, .cpuTemperature],
+            .gpu: [.gpuUsage, .gpuTemperature],
+            .memory: [.memoryUsage, .memoryUsed, .memoryFree, .memoryPressurePercent],
+            .disk: [
+                .diskReadSpeed, .diskWriteSpeed, .diskTotalSpeed,
+                .diskUsed, .diskFree, .diskExternalTotal, .diskExternalFree,
+                .diskUsagePercent, .diskExternalUsagePercent,
+                .diskCombinedUsagePercent, .diskCombinedFree,
+            ],
+            .network: [.networkDownload, .networkUpload, .wifiConnectionStatus],
+            .batteryPower: [
+                .batteryTemperature, .batteryLevel,
+                .systemPower, .inputPower, .batteryPower,
+            ],
+            .fan: [.fanRPM],
+            .displayAudio: [.outputVolume, .screenBrightness],
+        ]
+
+        XCTAssertEqual(Set(expected.keys), Set(MenuBarMetricCategory.allCases))
+        var seen = Set<MenuBarMetricID>()
+        for category in MenuBarMetricCategory.allCases {
+            XCTAssertEqual(category.metrics, expected[category], "\(category) order or membership changed")
+            for metric in category.metrics {
+                XCTAssertTrue(seen.insert(metric).inserted, "\(metric) appears in multiple groups")
+                XCTAssertEqual(metric.category, category)
+            }
+        }
+        XCTAssertEqual(seen, Set(MenuBarMetricID.allCases))
+        XCTAssertEqual(MenuBarMetricCategory.allCases.map(\.metrics).flatMap { $0 }.count,
+                       MenuBarMetricID.allCases.count)
+    }
+
     func testFormats() {
         XCTAssertEqual(MenuBarMetricRegistry.format(45, for: .cpuUsage), "45%")
         XCTAssertEqual(MenuBarMetricRegistry.format(62.4, for: .cpuTemperature), "62°")

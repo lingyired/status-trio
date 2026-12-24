@@ -1701,6 +1701,8 @@
 "menubar.editor.instanceLimit" = "You can add up to 20 menu-bar text instances.";
 "menubar.editor.paletteHint" = "Drag a metric into any row, or click to add to the selected row.";
 "menubar.editor.metrics" = "Metrics";
+"menubar.editor.metrics.batteryPower" = "Battery & Power";
+"menubar.editor.metrics.displayAudio" = "Display & Audio";
 "menubar.editor.textIcons" = "Text & icons";
 "menubar.editor.text" = "Text";
 "menubar.editor.layout" = "Layout";

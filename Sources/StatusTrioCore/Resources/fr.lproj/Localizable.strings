@@ -1702,6 +1702,8 @@
 "menubar.editor.instanceLimit" = "Vous pouvez ajouter jusqu’à 20 instances de texte dans la barre des menus.";
 "menubar.editor.paletteHint" = "Faites glisser une métrique dans une ligne, ou cliquez pour l’ajouter à la ligne sélectionnée.";
 "menubar.editor.metrics" = "Métriques";
+"menubar.editor.metrics.batteryPower" = "Batterie et alimentation";
+"menubar.editor.metrics.displayAudio" = "Affichage et audio";
 "menubar.editor.textIcons" = "Texte et icônes";
 "menubar.editor.text" = "Texte";
 "menubar.editor.layout" = "Disposition";

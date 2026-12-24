@@ -189,3 +189,63 @@ enum MenuBarMetricRegistry {
         }
     }
 }
+
+/// The palette groups in the Menu Bar Text Layout editor's element library.
+/// Every metric belongs to exactly one group; the order here is the order the
+/// library renders.
+enum MenuBarMetricCategory: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case cpu
+    case gpu
+    case memory
+    case disk
+    case network
+    case batteryPower
+    case fan
+    case displayAudio
+
+    var id: String { rawValue }
+
+    var titleKey: LocalizationKey {
+        switch self {
+        case .cpu: return .hardwareDetailTitleCPU
+        case .gpu: return .hardwareDetailTitleGPU
+        case .memory: return .hardwareDetailTitleMemory
+        case .disk: return .hardwareDetailTitleDisk
+        case .network: return .hardwareDetailTitleNetwork
+        case .batteryPower: return .menuBarEditorMetricsBatteryPower
+        case .fan: return .hardwareMonitorFan
+        case .displayAudio: return .menuBarEditorMetricsDisplayAudio
+        }
+    }
+
+    /// Metrics in this group, in `MenuBarMetricID.allCases` order.
+    var metrics: [MenuBarMetricID] {
+        MenuBarMetricID.allCases.filter { $0.category == self }
+    }
+}
+
+extension MenuBarMetricID {
+    /// The library group this metric is shown under.
+    var category: MenuBarMetricCategory {
+        switch self {
+        case .cpuUsage, .cpuFrequency, .cpuTemperature:
+            return .cpu
+        case .gpuUsage, .gpuTemperature:
+            return .gpu
+        case .memoryUsage, .memoryUsed, .memoryFree, .memoryPressurePercent:
+            return .memory
+        case .diskReadSpeed, .diskWriteSpeed, .diskTotalSpeed, .diskUsed, .diskFree,
+             .diskExternalTotal, .diskExternalFree, .diskUsagePercent,
+             .diskExternalUsagePercent, .diskCombinedUsagePercent, .diskCombinedFree:
+            return .disk
+        case .networkDownload, .networkUpload, .wifiConnectionStatus:
+            return .network
+        case .batteryLevel, .batteryTemperature, .systemPower, .inputPower, .batteryPower:
+            return .batteryPower
+        case .fanRPM:
+            return .fan
+        case .outputVolume, .screenBrightness:
+            return .displayAudio
+        }
+    }
+}
