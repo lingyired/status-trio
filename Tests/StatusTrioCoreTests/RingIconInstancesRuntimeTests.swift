@@ -644,6 +644,11 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
     /// rebuild on every pass until the hook was removed.
     func testAppearanceObservationDoesNotInvalidateTheInkItself() async throws {
         let instance = MenuBarInstance(top: MenuBarLine(segments: [.metric(.cpuUsage)]))
+        // Keep the throttled data pass out of this check. The observation's
+        // own immediate invalidation is what the test guards; a trailing render
+        // legitimately updates the view once the refresh interval elapses, and
+        // on a loaded runner that can happen inside a fixed test sleep.
+        settings.hardwareUIRefreshIntervalSeconds = 5
         startRuntime(instances: [instance], appearance: NSAppearance(named: .aqua)!)
         let handle = try XCTUnwrap(bar.made.first)
         let button = try XCTUnwrap(handle.button)
@@ -651,9 +656,8 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         let baseline = runtime.textInkInvalidationCount(for: id)
 
         handle.button?.appearance = NSAppearance(named: .darkAqua)
-        for _ in 0..<10 {
+        for _ in 0..<3 {
             await Task.yield()
-            try await Task.sleep(nanoseconds: 20_000_000)
         }
         XCTAssertEqual(
             runtime.textInkInvalidationCount(for: id),

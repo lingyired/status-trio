@@ -313,7 +313,9 @@ final class PersonalQuickActionsTests: XCTestCase {
             .keyDown,
             try keyEvent(keyCode: CGKeyCode(kVK_Escape))
         ))
-        wait(milliseconds: 30)
+        // Release immediately: the hold task is already scheduled by the
+        // keyDown handler, and any fixed wait here can exceed the 120 ms hold
+        // on a loaded CI runner before the keyUp is sent.
         XCTAssertTrue(harness.keyboard.send(
             .keyUp,
             try keyEvent(keyCode: CGKeyCode(kVK_Escape), keyDown: false)
