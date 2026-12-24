@@ -1,3 +1,5 @@
+🎄 Buon Natale a tutti!
+
 # Versione %VERSION% (Build %BUILD%)
 
 ## Novità e miglioramenti
@@ -36,6 +38,7 @@
 - Corretto il chevron di espansione Wi-Fi che non era cliccabile.
 - Il segno di spunta nei dettagli Wi-Fi si aggiorna subito dopo il cambio di rete (#460).
 - Corretta la riga della versione nel menu contestuale che poteva essere compattata su macOS 26 e successivi.
+- Ottimizzata la posizione degli indicatori superiori quando l’icona della barra dei menu è più piccola di 26 pt.
 
 ### Monitoraggio
 

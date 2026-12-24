@@ -1,3 +1,5 @@
+🎄 Feliz Natal a todos!
+
 # Versão %VERSION% (Build %BUILD%)
 
 ## Novidades e melhorias
@@ -36,6 +38,7 @@
 - Corrigida a seta de expansão do Wi-Fi que não era clicável.
 - A marca de seleção nos detalhes do Wi-Fi é atualizada imediatamente após trocar de rede (#460).
 - Corrigida a linha de versão no menu de contexto que podia ser recolhida no macOS 26 e posteriores.
+- Otimizada a posição dos indicadores superiores quando o ícone da barra de menus tem menos de 26 pt.
 
 ### Monitoramento
 

@@ -1,3 +1,5 @@
+🎄 Joyeux Noël à tous !
+
 # Version %VERSION% (Build %BUILD%)
 
 ## Nouvelles fonctionnalités et améliorations
@@ -36,6 +38,7 @@
 - Correction du chevron de dépliage Wi-Fi qui n’était pas cliquable.
 - La coche de sélection des détails Wi-Fi se met à jour immédiatement après un changement de réseau (#460).
 - Correction de la ligne de version du menu contextuel qui pouvait être repliée sur macOS 26 et plus récent.
+- Position des indicateurs supérieurs optimisée lorsque l’icône de la barre des menus mesure moins de 26 pt.
 
 ### Surveillance
 

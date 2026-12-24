@@ -1,3 +1,5 @@
+🎄 Merry Christmas, everyone!
+
 # Version %VERSION% (Build %BUILD%)
 
 ## New Features & Improvements
@@ -36,6 +38,7 @@
 - Fixed the Wi-Fi disclosure chevron not being clickable.
 - The selected checkmark in Wi-Fi details now refreshes immediately after switching networks (#460).
 - Fixed the version row in the right-click menu possibly being collapsed on macOS 26 and later.
+- Improved the positioning of top indicators when the menu bar icon is smaller than 26 pt.
 
 ### Monitoring
 

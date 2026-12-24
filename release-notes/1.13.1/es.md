@@ -1,3 +1,5 @@
+🎄 ¡Feliz Navidad a todos!
+
 # Versión %VERSION% (Compilación %BUILD%)
 
 ## Novedades y mejoras
@@ -36,6 +38,7 @@
 - Corregido el chevrón de despliegue de Wi-Fi, que no se podía pulsar.
 - La marca de verificación de los detalles de Wi-Fi se actualiza al instante tras cambiar de red (#460).
 - Corregida la fila de versión del menú contextual, que podía plegarse en macOS 26 y posteriores.
+- Se ha optimizado la posición de los indicadores superiores cuando el icono de la barra de menús mide menos de 26 pt.
 
 ### Monitorización
 

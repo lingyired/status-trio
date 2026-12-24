@@ -1,3 +1,5 @@
+🎄 Frohe Weihnachten euch allen!
+
 # Version %VERSION% (Build %BUILD%)
 
 ## Neue Funktionen und Verbesserungen
@@ -36,6 +38,7 @@
 - Das Aufklapp-Pfeilchen für WLAN ließ sich nicht anklicken – behoben.
 - Die Auswahlmarkierung in den WLAN-Details aktualisiert sich nach einem Netzwerkwechsel sofort (#460).
 - Die Versionszeile im Rechtsklickmenü konnte unter macOS 26 und neuer zusammengeklappt werden – behoben.
+- Die Position der oberen Markierungen bei Menüleisten-Symbolen unter 26 pt wurde verbessert.
 
 ### Überwachung
 
