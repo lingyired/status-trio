@@ -31,6 +31,68 @@ final class DockIconRendererTests: XCTestCase {
         XCTAssertNil(DockIconRenderer.image(scene: scene, pixelLength: 513))
     }
 
+    func testDockTopPlugUsesTheMenuBarTopIconLift() throws {
+        let plugScene = IconSceneState(outerRing: OuterRingState(
+            segments: [RingSegmentState(progress: 0.5, color: .powered)],
+            gap: .indicator,
+            accessory: .symbol(IconSymbolState(
+                source: .primitive(.plug),
+                color: .primary,
+                scale: 1.8
+            ))
+        ))
+        let pixelLength = 512
+        let tileScale = CGFloat(pixelLength) / DockIconGlyphLayout.designLength
+        let glyphSize = DockIconGlyphLayout.glyphSVGSize
+        let image = try XCTUnwrap(DockIconRenderer.tileImage(
+            scene: plugScene,
+            backgroundStyle: .dark,
+            pixelLength: pixelLength
+        ))
+        let pixels = try PixelBuffer(image: image)
+        let centreX = Int(
+            (DockIconGlyphLayout.glyphSVGOrigin.x
+                + glyphSize * StatusIconGeometry.artworkCenterX / 120) * tileScale
+        )
+        func firstWhiteRow(in buffer: PixelBuffer, centreX: Int) -> Int {
+            for y in 0..<buffer.height {
+                for x in (centreX - 12)...(centreX + 12) {
+                    let pixel = buffer.rgba(x: x, y: y)
+                    if pixel.red > 200, pixel.green > 200, pixel.blue > 200, pixel.alpha > 200 {
+                        return y
+                    }
+                }
+            }
+            return buffer.height
+        }
+        let liftedRow = firstWhiteRow(in: pixels, centreX: centreX)
+
+        let reference = try XCTUnwrap(StatusIconRenderer.render(
+            scene: plugScene,
+            environment: StatusIconRenderEnvironment(
+                size: glyphSize,
+                scale: tileScale,
+                foreground: CGColor(gray: 1, alpha: 1),
+                criticalColor: StatusIconRenderer.defaultCriticalColor
+            ),
+            regions: .ringAccessory
+        ))
+        let referencePixels = try PixelBuffer(image: reference)
+        let referenceCentreX = Int(
+            (StatusIconGeometry.artworkCenterX / 120 * glyphSize * tileScale).rounded()
+        )
+        let unadjustedRow = CGFloat(firstWhiteRow(in: referencePixels, centreX: referenceCentreX))
+            + DockIconGlyphLayout.glyphSVGOrigin.y * tileScale
+        let liftPixels = StatusIconGeometry.batteryTopIndicatorDockLift
+            * glyphSize / StatusIconGeometry.canvas.width * tileScale
+        XCTAssertEqual(
+            unadjustedRow - CGFloat(liftedRow),
+            liftPixels,
+            accuracy: 1.5,
+            "Dock top plug is raised by the Dock top-icon lift"
+        )
+    }
+
     func testDockIconKeepsTransparentMarginAndDarkBody() throws {
         let pixels = try pixels(for: .placeholder)
         let corner = pixels.rgba(x: 0, y: 0)

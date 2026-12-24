@@ -1102,7 +1102,8 @@ final class MenuBarInstancesRuntime: NSObject {
             size: size,
             scale: 2,
             appearance: theme,
-            phase: effectivePhase
+            phase: effectivePhase,
+            menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
         ) else {
             logRingRenderFailure(id: instance.id)
             return nil
@@ -1274,7 +1275,8 @@ final class MenuBarInstancesRuntime: NSObject {
             size: size,
             scale: 2,
             appearance: theme,
-            phase: effectivePhase
+            phase: effectivePhase,
+            menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
         ) else {
             // Do not cache a failed raster: the next pass retries. The
             // controller hides a zero-image state instead of leaving a blank

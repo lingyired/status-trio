@@ -93,13 +93,94 @@ enum StatusIconGeometry {
     /// bolt's asymmetric bounding box — which sits ~0.05 units left of centre and
     /// would otherwise drift further left as the glyph is scaled up (Issue #30
     /// top accessory: "插头看着偏左").
-    static func batteryTopIndicatorCenter(boltScale: CGFloat) -> CGPoint {
+    ///
+    /// Plug ink top in canvas units before any lift. The plug is the tallest
+    /// top-gap icon, so it defines the vertical budget for the whole slot.
+    static let batteryTopIndicatorPlugInkTop: CGFloat = 1.5
+
+    /// How far the menu-bar top icons sit above their pre-adjustment position,
+    /// in screen points. The plug reaches the canvas top before 24 pt, so the
+    /// menu-bar raster reserves matching headroom above the canvas instead of
+    /// clipping the raised icon.
+    static let batteryTopIndicatorMenuBarRaise: CGFloat = 1
+
+    /// Largest icon size that receives the menu-bar top-icon raise, in points.
+    /// Larger icons keep their unadjusted position so the top icon does not
+    /// sink relative to the enlarged ring.
+    static let batteryTopIndicatorMenuBarRaiseMaxSize: CGFloat = 26
+
+    /// Vertical lift for the Dock tile's top-gap icons, in canvas units.
+    /// Matches the default 24 pt menu-bar raise (one screen point = five
+    /// canvas units). The rectangular Icon Composer app-icon artwork keeps
+    /// the unadjusted position so its approved pixels stay unchanged.
+    static let batteryTopIndicatorDockLift: CGFloat = 5
+
+    /// Extra transparent headroom above the ink that keeps anti-aliasing and
+    /// the final downsample from touching the raster edge, in screen points.
+    static let batteryTopIndicatorHeadroomFringe: CGFloat = 0.25
+
+    /// Menu-bar placement for the top-gap icons.
+    struct BatteryTopIndicatorPlacement: Equatable {
+        /// Vertical lift in canvas units (positive moves the icons up).
+        let lift: CGFloat
+        /// Transparent raster rows above the 120-unit canvas, in screen points.
+        /// The menu-bar raster adds the same amount below the canvas so AppKit's
+        /// centring keeps the ring, centre glyph and digits exactly where they
+        /// are; only the top icons use the headroom.
+        let headroom: CGFloat
+    }
+
+    /// Resolves how far the top-gap icons move and how much raster headroom the
+    /// menu bar needs at one icon size.
+    ///
+    /// - Plain canvases (`menuBarHeight == nil`): no lift and no headroom, so
+    ///   Dock tiles, App Icon artwork, previews and unit rasters are unchanged.
+    /// - Menu bar up to `batteryTopIndicatorMenuBarRaiseMaxSize`: raise the top
+    ///   icons by `batteryTopIndicatorMenuBarRaise` points while reserving
+    ///   raster headroom above the canvas.
+    /// - Larger menu-bar icons: keep the unadjusted position (no lift, no
+    ///   headroom).
+    static func batteryTopIndicatorPlacement(
+        iconSize: CGFloat?,
+        menuBarHeight: CGFloat?,
+        bottomPad: CGFloat
+    ) -> BatteryTopIndicatorPlacement {
+        guard let iconSize, iconSize.isFinite, iconSize > 0,
+              iconSize <= batteryTopIndicatorMenuBarRaiseMaxSize,
+              let menuBarHeight, menuBarHeight.isFinite, menuBarHeight > 0
+        else {
+            return BatteryTopIndicatorPlacement(lift: 0, headroom: 0)
+        }
+        let unitsPerPoint = canvas.width / iconSize
+        let raisedInkTop = batteryTopIndicatorPlugInkTop / unitsPerPoint
+            - batteryTopIndicatorMenuBarRaise
+        let lift = batteryTopIndicatorMenuBarRaise * unitsPerPoint
+        let headroom = raisedInkTop < 0 ? -raisedInkTop + batteryTopIndicatorHeadroomFringe : 0
+        return BatteryTopIndicatorPlacement(lift: lift, headroom: headroom)
+    }
+
+    static func batteryTopIndicatorCenter(
+        boltScale: CGFloat,
+        lift: CGFloat = 0
+    ) -> CGPoint {
         let bolt = batteryChargingBolt().boundingBoxOfPath
         let pivot = batteryChargingBoltPivot
         return CGPoint(
             x: artworkCenterX,
-            y: pivot.y + (bolt.midY - pivot.y) * boltScale
+            y: pivot.y + (bolt.midY - pivot.y) * boltScale - lift
         )
+    }
+
+    /// Top-gap bolt at its own pivot, lifted with the plug and every other
+    /// top-gap icon. Centre-slot bolts use `batteryChargingBolt(centeredAt:)`
+    /// and are not affected.
+    static func batteryTopIndicatorBolt(
+        scale: CGFloat,
+        lift: CGFloat = 0
+    ) -> CGPath {
+        let path = batteryChargingBolt(scale: scale)
+        var transform = CGAffineTransform(translationX: 0, y: -lift)
+        return path.copy(using: &transform) ?? path
     }
 
     static func batteryValueBaseline(fontSize: CGFloat) -> CGPoint {

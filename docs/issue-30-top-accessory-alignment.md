@@ -47,3 +47,45 @@ python3 scripts/check-menubar-accessory-stability.py                  # 动态�
 ## NOT TESTED
 
 非 2× 显示器倍率、非焦点显示器淡化、充电动画真机逐帧、真实 macOS 13 运行时、正式签名/公证。
+
+## 2026-12-24 — 顶部图标上移（仅 26pt 及以下）
+
+用户要求：顶部缺口里的图标（闪电、插头、自定义顶部符号）在正常尺寸再往上
+一点点；百分比数字保持原位。随后修订：该上移偏移仅针对 26pt 及以下；放大到
+27pt 以上时不偏移（上移和自适应下压都取消），保持原始相对位置。
+
+旧实现 `batteryTopIndicatorLift(forIconSize:)` 按画布单位下移，且固定只上移
+1 个画布单位；24pt 只有 0.2pt、插头墨迹顶触到照片边缘，36pt 直接把顶部图标
+和环顶裁到菜单栏外。新方案按**屏幕点**做预算，并用栅格 headroom 而不是压缩
+画布来容纳上移：
+
+- 默认渲染（App Icon 方形素材、120 单位测试栅格，未显式传 lift）保持原位置
+  （`lift = 0`，不加 headroom），已批准的 App Icon 素材像素不变。百分比文字
+  继续用 `batteryValueBaseline`，不上移。
+- `batteryTopIndicatorPlugInkTop = 1.5`：插头是顶部缺口里最高的图标，它的墨迹
+  顶决定整格预算。`batteryTopIndicatorCenter(boltScale:lift:)` 与
+  `batteryTopIndicatorBolt(scale:lift:)` 改为显式 `lift` 参数；标准环、双环、
+  heartbeat 闪电与自定义顶部符号都走同一 `lift`。
+- `batteryTopIndicatorPlacement(iconSize:menuBarHeight:bottomPad:)`（由
+  `StatusIconRenderer.menuBarPlacement` 调用，菜单栏高度由
+  `currentMenuBarHeight()` 用 `screen.frame.maxY - visibleFrame.maxY - 1pt` 得出）：
+  16–26pt 上移正好 1 屏幕点（`lift = 1pt × 120/iconSize`）；超过
+  `batteryTopIndicatorMenuBarRaiseMaxSize = 26` 返回 `lift = 0, headroom = 0`，
+  保持原始位置。结果：24pt `lift = 5` 画布单位，26pt `lift = 4.615`，
+  27pt 及以上 `lift = 0`。
+- `headroom`：上移后墨迹顶超出画布的部分（加 0.25pt 防抗锯齿/降采样触边）换算成
+  透明栅格行加在画布上方，并在底部加等量 pad，AppKit 居中后圆环、中心图形、
+  百分比位置都不动，只有顶部图标进入 headroom。`StatusIconRenderer` 的渲染、
+  模板底图、彩色 overlay、透明占位与 `StatusBarController` /
+  `RingIconInstanceRenderer` / `MenuBarInstancesRuntime` 都传同一
+  `menuBarHeight`，保证底图与 overlay 同栅格。
+- 覆盖：`RingAccessoryAlignmentTests.testTopIconMenuBarPlacementRaisesAtDefaultAndKeepsPlainCanvases`、
+  `testTopIconRaiseStopsAbove26Points`、
+  `testRaisedTopIconsUseHeadroomWithoutClipping`（默认 24pt 上移 1pt、
+  26pt 仍上移 1pt、27–36pt 零偏移、有 headroom 的栅格像素不再触顶）。
+- 真实 36pt 截图：零偏移时插头与圆环恢复原始相对位置；但 36pt 图标本身大于
+  30pt 菜单栏，顶部插头白色墨迹第 0 行与外围绿环都会被菜单栏顶边裁切。
+- Dock 图标：`DockIconRenderer.render` 对圆角瓦片（Dock 静态图标、预览、充电
+  分层动画）传 `topIndicatorLift = batteryTopIndicatorDockLift = 5` 画布单位
+  （等同菜单栏 24pt 默认的 1pt 上移）；方形 App Icon 素材继续传 0，已批准
+  指纹不变。覆盖：`DockIconRendererTests.testDockTopPlugUsesTheMenuBarTopIconLift`。

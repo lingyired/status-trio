@@ -185,6 +185,97 @@ final class RingAccessoryAlignmentTests: XCTestCase {
             XCTAssertGreaterThan(bounds.maxY - bounds.minY, 0, "\(name) has no height")
         }
     }
+
+    private let bottomPad = StatusIconRenderer.menuBarArtworkBottomPad
+
+    /// The menu-bar placement raises the top-gap icons by one screen point and
+    /// reserves matching raster headroom above the canvas; plain canvases keep
+    /// the unadjusted position so Dock tiles, App Icon artwork, previews and
+    /// 120-unit rasters are unchanged.
+    func testTopIconMenuBarPlacementRaisesAtDefaultAndKeepsPlainCanvases() throws {
+        let plain = StatusIconGeometry.batteryTopIndicatorPlacement(
+            iconSize: 24, menuBarHeight: nil, bottomPad: bottomPad
+        )
+        XCTAssertEqual(plain.lift, 0)
+        XCTAssertEqual(plain.headroom, 0)
+
+        let menu = StatusIconGeometry.batteryTopIndicatorPlacement(
+            iconSize: 24, menuBarHeight: 30, bottomPad: bottomPad
+        )
+        XCTAssertEqual(menu.lift, 5, accuracy: 0.0001,
+                       "one point of raise at 24 pt is 5 canvas units")
+        XCTAssertEqual(menu.headroom, 0.95, accuracy: 0.0001,
+                       "plug sits 0.7 pt above the canvas plus the 0.25 pt fringe")
+
+        // The lift is one screen point at every unclamped size, not one canvas
+        // unit, so a 16 pt and a 26 pt icon raise by the same physical amount.
+        for size: CGFloat in [16, 20, 24, 26] {
+            let placement = StatusIconGeometry.batteryTopIndicatorPlacement(
+                iconSize: size, menuBarHeight: 30, bottomPad: bottomPad
+            )
+            XCTAssertEqual(placement.lift * size / 120, 1, accuracy: 0.0001,
+                           "size \(size) raises the top icon by 1 pt")
+        }
+    }
+
+    /// The menu-bar raise applies only to icons up to 26 pt. Enlarged icons
+    /// keep their unadjusted position instead of being pushed down.
+    func testTopIconRaiseStopsAbove26Points() throws {
+        for size in stride(from: CGFloat(27), through: 36, by: 1) {
+            let placement = StatusIconGeometry.batteryTopIndicatorPlacement(
+                iconSize: size, menuBarHeight: 30, bottomPad: bottomPad
+            )
+            XCTAssertEqual(placement.lift, 0, "size \(size) keeps the unadjusted top icon")
+            XCTAssertEqual(placement.headroom, 0, "size \(size) needs no headroom")
+        }
+
+        let atLimit = StatusIconGeometry.batteryTopIndicatorPlacement(
+            iconSize: StatusIconGeometry.batteryTopIndicatorMenuBarRaiseMaxSize,
+            menuBarHeight: 30,
+            bottomPad: bottomPad
+        )
+        XCTAssertEqual(atLimit.lift * 26 / 120, 1, accuracy: 0.0001)
+        XCTAssertEqual(atLimit.headroom, 0.925, accuracy: 0.0001)
+    }
+
+    func testRaisedTopIconsUseHeadroomWithoutClipping() throws {
+        let size: CGFloat = 24
+        let scale: CGFloat = 8
+        let placement = StatusIconGeometry.batteryTopIndicatorPlacement(
+            iconSize: size, menuBarHeight: 30, bottomPad: bottomPad
+        )
+        let environment = StatusIconRenderEnvironment(
+            size: size,
+            scale: scale,
+            foreground: CGColor(gray: 1, alpha: 1),
+            criticalColor: StatusIconRenderer.defaultCriticalColor,
+            topIndicatorLift: placement.lift,
+            topHeadroom: placement.headroom
+        )
+        let image = try XCTUnwrap(StatusIconRenderer.render(
+            scene: scene(plug(), gap: .indicator),
+            environment: environment,
+            regions: .ringAccessory
+        ))
+        let pixels = try PixelBuffer(image: image)
+        let headPx = Int((placement.headroom * scale).rounded(.up))
+        XCTAssertEqual(pixels.width, Int((size * scale).rounded(.up)))
+        XCTAssertEqual(pixels.height, pixels.width + headPx)
+        XCTAssertEqual(pixels.maximumAlphaOnEdges, 0, "raised plug must not touch its raster edge")
+        var firstInkRow = -1
+        for y in 0..<pixels.height {
+            if (0..<pixels.width).contains(where: { pixels.rgba(x: $0, y: y).alpha > 8 }) {
+                firstInkRow = y
+                break
+            }
+        }
+        XCTAssertGreaterThan(firstInkRow, 0, "the plug ink starts below the headroom rows")
+        let ppu = CGFloat(pixels.width) / StatusIconGeometry.canvas.width
+        let inkTopUnits = (CGFloat(firstInkRow - headPx)) / ppu
+        XCTAssertLessThan(inkTopUnits, 0.5 - 1,
+                          "24 pt menu-bar plug is raised above the legacy 0.5-unit ink top")
+        XCTAssertGreaterThanOrEqual(inkTopUnits, -4, "raised plug stays inside the headroom")
+    }
 }
 
 private extension PixelBuffer {

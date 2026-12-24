@@ -125,11 +125,45 @@ enum StatusIconRenderer {
     /// evenly between the two sides.
     static var menuBarArtworkBottomPad: CGFloat { menuBarArtworkLift * 2 }
 
-    /// The raster size the menu-bar entry points produce, including the bottom
-    /// pad. Presenters that position a menu-bar layer (the chromatic overlay)
-    /// must use this size so both halves stay on the same grid.
-    static func menuBarPresentationSize(for size: CGFloat) -> CGSize {
-        CGSize(width: size, height: size + menuBarArtworkBottomPad)
+    /// Menu-bar height in points from the screen's frame and visible frame.
+    /// The visible frame starts below the menu bar and its 1 pt separator.
+    static func menuBarHeight(screenFrame: CGRect, visibleFrame: CGRect) -> CGFloat {
+        let raw = screenFrame.maxY - visibleFrame.maxY
+        guard raw.isFinite, raw > 0 else { return 30 }
+        let content = raw > 1 ? raw - 1 : raw
+        return content > 0 ? content : 30
+    }
+
+    @MainActor
+    static func currentMenuBarHeight() -> CGFloat {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return 30 }
+        return menuBarHeight(screenFrame: screen.frame, visibleFrame: screen.visibleFrame)
+    }
+
+    static func menuBarPlacement(
+        iconSize: CGFloat,
+        menuBarHeight: CGFloat?
+    ) -> StatusIconGeometry.BatteryTopIndicatorPlacement {
+        StatusIconGeometry.batteryTopIndicatorPlacement(
+            iconSize: iconSize,
+            menuBarHeight: menuBarHeight,
+            bottomPad: menuBarArtworkBottomPad
+        )
+    }
+
+    /// The raster size the menu-bar entry points produce: the icon plus the
+    /// bottom pad and symmetric headroom around the canvas. Presenters that
+    /// position a menu-bar layer (the chromatic overlay) must use this size so
+    /// both halves stay on the same grid.
+    static func menuBarPresentationSize(
+        for size: CGFloat,
+        menuBarHeight: CGFloat? = nil
+    ) -> CGSize {
+        let placement = menuBarPlacement(iconSize: size, menuBarHeight: menuBarHeight)
+        return CGSize(
+            width: size,
+            height: size + menuBarArtworkBottomPad + 2 * placement.headroom
+        )
     }
 
     /// Appends transparent rows below a rendered menu-bar bitmap so AppKit's
@@ -137,9 +171,10 @@ enum StatusIconRenderer {
     private static func paddedBelow(
         _ image: CGImage,
         size: CGFloat,
-        scale: CGFloat
+        scale: CGFloat,
+        bottomPad: CGFloat = menuBarArtworkBottomPad
     ) -> CGImage? {
-        let padPx = Int((menuBarArtworkBottomPad * scale).rounded(.up))
+        let padPx = Int((bottomPad * scale).rounded(.up))
         guard padPx > 0, image.width > 0, image.height > 0 else { return image }
         guard let context = CGContext(
             data: nil,
@@ -197,8 +232,13 @@ enum StatusIconRenderer {
     /// Creates a transparent, correctly sized image to reserve the status-item
     /// button footprint while a Core Animation layer draws over it.
     @MainActor
-    static func transparentMenuBarImage(size: CGFloat, scale: CGFloat) -> NSImage? {
+    static func transparentMenuBarImage(
+        size: CGFloat,
+        scale: CGFloat,
+        menuBarHeight: CGFloat? = nil
+    ) -> NSImage? {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
+        let placement = menuBarPlacement(iconSize: size, menuBarHeight: menuBarHeight)
 
         let pixelLength = (size * scale).rounded(.up)
         guard pixelLength.isFinite,
@@ -209,7 +249,8 @@ enum StatusIconRenderer {
             return nil
         }
 
-        let paddedHeight = pixelDimension + Int((menuBarArtworkBottomPad * scale).rounded(.up))
+        let bottomPad = menuBarArtworkBottomPad + 2 * placement.headroom
+        let paddedHeight = pixelDimension + Int((bottomPad * scale).rounded(.up))
         guard let paddedContext = CGContext(
             data: nil,
             width: pixelDimension,
@@ -229,7 +270,7 @@ enum StatusIconRenderer {
             cgImage: cgImage,
             size: NSSize(
                 width: size,
-                height: size + menuBarArtworkBottomPad
+                height: size + bottomPad
             )
         )
     }
@@ -317,13 +358,17 @@ enum StatusIconRenderer {
     private static func drawBatteryPlug(
         boltScale: CGFloat,
         foreground: CGColor,
+        topIndicatorLift: CGFloat,
         in context: CGContext
     ) {
         let boltHeight = StatusIconGeometry.batteryChargingBolt().boundingBoxOfPath.height
         let targetHeight = boltHeight * boltScale * StatusIconGeometry.batteryPlugHeightScale
         drawBatteryPlug(
             targetHeight: targetHeight,
-            center: StatusIconGeometry.batteryTopIndicatorCenter(boltScale: boltScale),
+            center: StatusIconGeometry.batteryTopIndicatorCenter(
+                boltScale: boltScale,
+                lift: topIndicatorLift
+            ),
             foreground: foreground,
             in: context
         )
@@ -937,7 +982,8 @@ extension StatusIconRenderer {
         size: CGFloat,
         scale: CGFloat,
         appearance: NSAppearance?,
-        phase: ChargingEffectPhase? = nil
+        phase: ChargingEffectPhase? = nil,
+        menuBarHeight: CGFloat? = nil
     ) -> MenuBarLayers? {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
 
@@ -946,11 +992,16 @@ extension StatusIconRenderer {
             scene: scene,
             size: size,
             scale: scale,
-            appearance: appearance
+            appearance: appearance,
+            menuBarHeight: menuBarHeight
         ) {
             base = templateBase
         } else if !scene.chromaticRegions.isEmpty,
-                  let placeholder = transparentMenuBarImage(size: size, scale: scale) {
+                  let placeholder = transparentMenuBarImage(
+                      size: size,
+                      scale: scale,
+                      menuBarHeight: menuBarHeight
+                  ) {
             // The monochrome primitives could not be rasterized but the scene
             // still carries status colours: keep the item's footprint so the
             // chromatic overlay is still visible.
@@ -967,7 +1018,8 @@ extension StatusIconRenderer {
                 size: size,
                 scale: scale,
                 appearance: appearance,
-                phase: phase
+                phase: phase,
+                menuBarHeight: menuBarHeight
             )
         )
     }
@@ -985,7 +1037,8 @@ extension StatusIconRenderer {
         scene: IconSceneState,
         size: CGFloat,
         scale: CGFloat,
-        appearance: NSAppearance?
+        appearance: NSAppearance?,
+        menuBarHeight: CGFloat? = nil
     ) -> NSImage? {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
         guard let image = rasterizedMenuBarImage(
@@ -994,7 +1047,8 @@ extension StatusIconRenderer {
             scale: scale,
             appearance: appearance,
             phase: nil,
-            regions: scene.templateRegions
+            regions: scene.templateRegions,
+            menuBarHeight: menuBarHeight
         ) else {
             return nil
         }
@@ -1013,14 +1067,22 @@ extension StatusIconRenderer {
         size: CGFloat,
         scale: CGFloat,
         appearance: NSAppearance?,
-        phase: ChargingEffectPhase? = nil
+        phase: ChargingEffectPhase? = nil,
+        menuBarHeight: CGFloat? = nil
     ) -> CGImage? {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
         let regions = scene.chromaticRegions
         guard !regions.isEmpty else { return nil }
+        let placement = menuBarPlacement(iconSize: size, menuBarHeight: menuBarHeight)
         guard let image = render(
             scene: scene,
-            environment: renderEnvironment(size: size, scale: scale, appearance: appearance, supersample: 2),
+            environment: renderEnvironment(
+                size: size,
+                scale: scale,
+                appearance: appearance,
+                supersample: 2,
+                menuBarHeight: menuBarHeight
+            ),
             phase: phase,
             regions: regions
         ) else {
@@ -1028,7 +1090,12 @@ extension StatusIconRenderer {
         }
         // Same bottom pad as the template base so both menu-bar halves stay on
         // one grid while the artwork is nudged up.
-        return paddedBelow(image, size: size, scale: scale)
+        return paddedBelow(
+            image,
+            size: size,
+            scale: scale,
+            bottomPad: menuBarArtworkBottomPad + placement.headroom
+        )
     }
 
     /// Menu bar entry point.
@@ -1043,7 +1110,8 @@ extension StatusIconRenderer {
         scale: CGFloat,
         appearance: NSAppearance? = nil,
         phase: ChargingEffectPhase? = nil,
-        regions: IconSceneRegion = .all
+        regions: IconSceneRegion = .all,
+        menuBarHeight: CGFloat? = nil
     ) -> NSImage? {
         guard let image = rasterizedMenuBarImage(
             scene: scene,
@@ -1051,7 +1119,8 @@ extension StatusIconRenderer {
             scale: scale,
             appearance: appearance,
             phase: phase,
-            regions: regions
+            regions: regions,
+            menuBarHeight: menuBarHeight
         ) else {
             return nil
         }
@@ -1075,28 +1144,37 @@ extension StatusIconRenderer {
         scale: CGFloat,
         appearance: NSAppearance?,
         phase: ChargingEffectPhase?,
-        regions: IconSceneRegion
+        regions: IconSceneRegion,
+        menuBarHeight: CGFloat? = nil
     ) -> NSImage? {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
+        let placement = menuBarPlacement(iconSize: size, menuBarHeight: menuBarHeight)
         guard let cgImage = render(
             scene: scene,
             environment: renderEnvironment(
                 size: size,
                 scale: scale,
                 appearance: appearance,
-                supersample: 2
+                supersample: 2,
+                menuBarHeight: menuBarHeight
             ),
             phase: phase,
             regions: regions
         ) else {
             return nil
         }
-        guard let padded = Self.paddedBelow(cgImage, size: size, scale: scale) else { return nil }
+        let bottomPad = Self.menuBarArtworkBottomPad + placement.headroom
+        guard let padded = Self.paddedBelow(
+            cgImage,
+            size: size,
+            scale: scale,
+            bottomPad: bottomPad
+        ) else { return nil }
         return NSImage(
             cgImage: padded,
             size: NSSize(
                 width: size,
-                height: size + Self.menuBarArtworkBottomPad
+                height: size + bottomPad + placement.headroom
             )
         )
     }
@@ -1120,7 +1198,8 @@ extension StatusIconRenderer {
         scale: CGFloat,
         appearance: NSAppearance,
         phase: ChargingEffectPhase,
-        regions: IconSceneRegion = .all
+        regions: IconSceneRegion = .all,
+        menuBarHeight: CGFloat? = nil
     ) -> NSImage? {
         guard let image = rasterizedMenuBarImage(
             scene: scene,
@@ -1128,7 +1207,8 @@ extension StatusIconRenderer {
             scale: scale,
             appearance: appearance,
             phase: phase,
-            regions: regions
+            regions: regions,
+            menuBarHeight: menuBarHeight
         ) else {
             return nil
         }
@@ -1155,14 +1235,20 @@ extension StatusIconRenderer {
         let supersample = max(1, min(4, environment.supersample))
         let workingScale = scale * CGFloat(supersample)
         let pixelLength = (size * workingScale).rounded(.up)
+        let headroom = environment.topHeadroom.isFinite ? max(0, environment.topHeadroom) : 0
+        let workingHeadroom = (headroom * workingScale).rounded(.up)
         guard pixelLength.isFinite,
+              workingHeadroom.isFinite,
               let pixelDimension = Int(exactly: pixelLength),
+              let headroomDimension = Int(exactly: workingHeadroom),
               pixelDimension > 0,
+              headroomDimension >= 0,
               pixelDimension <= Int.max / 4,
+              pixelDimension + headroomDimension <= Int.max / 4,
               let context = CGContext(
                   data: nil,
                   width: pixelDimension,
-                  height: pixelDimension,
+                  height: pixelDimension + headroomDimension,
                   bitsPerComponent: 8,
                   bytesPerRow: pixelDimension * 4,
                   space: CGColorSpaceCreateDeviceRGB(),
@@ -1181,7 +1267,9 @@ extension StatusIconRenderer {
             criticalColor: environment.criticalColor,
             statusPalette: environment.statusPalette,
             phase: phase,
-            regions: regions
+            regions: regions,
+            topIndicatorLift: environment.topIndicatorLift ?? 0,
+            topIndicatorHeadroom: headroom * StatusIconGeometry.canvas.width / size
         ) else {
             return nil
         }
@@ -1189,14 +1277,19 @@ extension StatusIconRenderer {
         guard supersample > 1 else { return hiImage }
 
         let finalLength = (size * scale).rounded(.up)
+        let finalHeadroom = (headroom * scale).rounded(.up)
         guard finalLength.isFinite,
+              finalHeadroom.isFinite,
               let finalDimension = Int(exactly: finalLength),
+              let finalHeadroomDimension = Int(exactly: finalHeadroom),
               finalDimension > 0,
+              finalHeadroomDimension >= 0,
               finalDimension <= Int.max / 4,
+              finalDimension + finalHeadroomDimension <= Int.max / 4,
               let finalContext = CGContext(
                   data: nil,
                   width: finalDimension,
-                  height: finalDimension,
+                  height: finalDimension + finalHeadroomDimension,
                   bitsPerComponent: 8,
                   bytesPerRow: finalDimension * 4,
                   space: CGColorSpaceCreateDeviceRGB(),
@@ -1206,7 +1299,15 @@ extension StatusIconRenderer {
             return hiImage
         }
         finalContext.interpolationQuality = .high
-        finalContext.draw(hiImage, in: CGRect(x: 0, y: 0, width: finalDimension, height: finalDimension))
+        finalContext.draw(
+            hiImage,
+            in: CGRect(
+                x: 0,
+                y: 0,
+                width: finalDimension,
+                height: finalDimension + finalHeadroomDimension
+            )
+        )
         return finalContext.makeImage() ?? hiImage
     }
 
@@ -1262,7 +1363,8 @@ extension StatusIconRenderer {
         size: CGFloat,
         scale: CGFloat,
         appearance: NSAppearance?,
-        supersample: Int = 1
+        supersample: Int = 1,
+        menuBarHeight: CGFloat? = nil
     ) -> StatusIconRenderEnvironment {
         let resolvedAppearance = appearance ?? NSAppearance.currentDrawing()
         let match = resolvedAppearance.bestMatch(from: [.aqua, .darkAqua])
@@ -1278,13 +1380,18 @@ extension StatusIconRenderer {
             isDark = labelBrightness > 0.5
         }
         let palette = BatteryStatusColorPalette.resolved(appearance: resolvedAppearance)
+        let placement = menuBarHeight.map {
+            menuBarPlacement(iconSize: size, menuBarHeight: $0)
+        }
         return StatusIconRenderEnvironment(
             size: size,
             scale: scale,
             foreground: CGColor(gray: isDark ? 1 : 0, alpha: 1),
             criticalColor: palette.critical,
             statusPalette: palette,
-            supersample: supersample
+            supersample: supersample,
+            topIndicatorLift: placement?.lift,
+            topHeadroom: placement?.headroom ?? 0
         )
     }
 
@@ -1301,7 +1408,9 @@ extension StatusIconRenderer {
         criticalColor: CGColor,
         statusPalette: BatteryStatusColorPalette? = nil,
         phase: ChargingEffectPhase? = nil,
-        regions: IconSceneRegion = .all
+        regions: IconSceneRegion = .all,
+        topIndicatorLift: CGFloat = 0,
+        topIndicatorHeadroom: CGFloat = 0
     ) -> Bool {
         guard size.isFinite, size > 0, supports(scene) else { return false }
         let darkInk = (NSColor(cgColor: foreground)?.usingColorSpace(.deviceRGB)?.brightnessComponent ?? 0) >= 0.5
@@ -1329,7 +1438,9 @@ extension StatusIconRenderer {
                 foreground: foreground,
                 statusPalette: palette,
                 phase: phase,
-                regions: regions
+                regions: regions,
+                topIndicatorLift: topIndicatorLift,
+                topIndicatorHeadroom: max(0, topIndicatorHeadroom)
             )
         }
         if let center = scene.center, regions.contains(.center) {
@@ -1373,7 +1484,8 @@ extension StatusIconRenderer {
         in context: CGContext,
         foreground: CGColor,
         statusPalette: BatteryStatusColorPalette,
-        regions: IconSceneRegion
+        regions: IconSceneRegion,
+        topIndicatorLift: CGFloat
     ) {
         let sharedTopGapWidth: CGFloat? = ring.accessory == nil
             ? nil
@@ -1457,6 +1569,7 @@ extension StatusIconRenderer {
         _ symbol: IconSymbolState,
         foreground: CGColor,
         statusPalette: BatteryStatusColorPalette,
+        topIndicatorLift: CGFloat,
         in context: CGContext
     ) {
         switch symbol.source {
@@ -1465,7 +1578,8 @@ extension StatusIconRenderer {
             let usesFallback = !availableSymbol(name)
             let indicatorTextScale = symbol.scale
             let center = StatusIconGeometry.batteryTopIndicatorCenter(
-                boltScale: batteryChargingBoltScale(textScale: indicatorTextScale)
+                boltScale: batteryChargingBoltScale(textScale: indicatorTextScale),
+                lift: topIndicatorLift
             )
             let calibratedHeight = batteryTopIndicatorHeight(textScale: indicatorTextScale)
             let availableHeight = max(1, center.y * 2 - 2)
@@ -1486,7 +1600,10 @@ extension StatusIconRenderer {
             // ring's charging bolt, which is a primitive rather than a symbol —
             // draw it with the same battery geometry the single ring uses.
             let indicatorScale = batteryChargingBoltScale(textScale: symbol.scale)
-            let bolt = StatusIconGeometry.batteryChargingBolt(scale: indicatorScale)
+            let bolt = StatusIconGeometry.batteryTopIndicatorBolt(
+                scale: indicatorScale,
+                lift: topIndicatorLift
+            )
             context.setFillColor(
                 sceneColor(for: symbol.color, foreground: foreground, statusPalette: statusPalette)
             )
@@ -1496,6 +1613,7 @@ extension StatusIconRenderer {
             drawBatteryPlug(
                 boltScale: batteryChargingBoltScale(textScale: symbol.scale),
                 foreground: sceneColor(for: symbol.color, foreground: foreground, statusPalette: statusPalette),
+                topIndicatorLift: topIndicatorLift,
                 in: context
             )
         case .primitive:
@@ -1513,14 +1631,23 @@ extension StatusIconRenderer {
         foreground: CGColor,
         statusPalette: BatteryStatusColorPalette,
         phase: ChargingEffectPhase?,
-        regions: IconSceneRegion
+        regions: IconSceneRegion,
+        topIndicatorLift: CGFloat,
+        topIndicatorHeadroom: CGFloat
     ) {
         let drawsRing = !regions.isDisjoint(with: [.ringTrack, .ringFill, .ringEffect])
         let drawsAccessory = regions.contains(.ringAccessory) && ring.accessory != nil
         guard drawsRing || drawsAccessory else { return }
 
         if ring.layout == .leftRight {
-            drawAirPodsRing(ring, in: context, foreground: foreground, statusPalette: statusPalette, regions: regions)
+            drawAirPodsRing(
+                ring,
+                in: context,
+                foreground: foreground,
+                statusPalette: statusPalette,
+                regions: regions,
+                topIndicatorLift: topIndicatorLift
+            )
             if regions.contains(.ringAccessory), let accessory = ring.accessory {
                 context.saveGState()
                 context.setShadow(
@@ -1530,7 +1657,13 @@ extension StatusIconRenderer {
                 )
                 switch accessory {
                 case let .symbol(symbol):
-                    drawAirPodsTopSymbol(symbol, foreground: foreground, statusPalette: statusPalette, in: context)
+                    drawAirPodsTopSymbol(
+                        symbol,
+                        foreground: foreground,
+                        statusPalette: statusPalette,
+                        topIndicatorLift: topIndicatorLift,
+                        in: context
+                    )
                 case let .text(text):
                     let fontSize = batteryValueFontSize(scale: text.scale)
                     drawSceneAccessoryText(
@@ -1639,13 +1772,25 @@ extension StatusIconRenderer {
                 let baseColor = sceneColor(for: symbol.color, foreground: foreground, statusPalette: statusPalette)
                 let indicatorScale = batteryChargingBoltScale(textScale: symbol.scale)
                 let heartbeatFrame = ring.effect?.pulsesAccessory == true ? effectFrame : nil
+                let fitting = CGRect(
+                    x: StatusIconGeometry.canvas.minX,
+                    y: -topIndicatorHeadroom,
+                    width: StatusIconGeometry.canvas.width,
+                    height: StatusIconGeometry.canvas.height + topIndicatorHeadroom
+                )
                 let bolt = heartbeatFrame.map { frame in
                     StatusIconGeometry.batteryChargingBolt(
-                        basePath: StatusIconGeometry.batteryChargingBolt(scale: indicatorScale),
+                        basePath: StatusIconGeometry.batteryTopIndicatorBolt(
+                            scale: indicatorScale,
+                            lift: topIndicatorLift
+                        ),
                         centeredScale: CGFloat(frame.boltScale),
-                        fitting: StatusIconGeometry.canvas
+                        fitting: fitting
                     )
-                } ?? StatusIconGeometry.batteryChargingBolt(scale: indicatorScale)
+                } ?? StatusIconGeometry.batteryTopIndicatorBolt(
+                    scale: indicatorScale,
+                    lift: topIndicatorLift
+                )
                 var boltColor = baseColor
                 if let heartbeatFrame {
                     let highlight = ring.effect?.tintsAccessory == true
@@ -1664,13 +1809,15 @@ extension StatusIconRenderer {
                 drawBatteryPlug(
                     boltScale: batteryChargingBoltScale(textScale: symbol.scale),
                     foreground: sceneColor(for: symbol.color, foreground: foreground, statusPalette: statusPalette),
+                    topIndicatorLift: topIndicatorLift,
                     in: context
                 )
             } else {
                 drawSceneSymbol(
                     symbol,
                     center: StatusIconGeometry.batteryTopIndicatorCenter(
-                        boltScale: batteryChargingBoltScale(textScale: symbol.scale)
+                        boltScale: batteryChargingBoltScale(textScale: symbol.scale),
+                        lift: topIndicatorLift
                     ),
                     foreground: foreground,
                     statusPalette: statusPalette,

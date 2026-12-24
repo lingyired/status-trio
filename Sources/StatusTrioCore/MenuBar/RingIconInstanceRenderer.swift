@@ -21,7 +21,8 @@ enum RingIconInstanceRenderer {
         size: CGFloat,
         scale: CGFloat,
         appearance: SystemIconAppearanceTheme,
-        phase: ChargingEffectPhase?
+        phase: ChargingEffectPhase?,
+        menuBarHeight: CGFloat? = nil
     ) -> RingIconInstanceRender? {
         guard size.isFinite, scale.isFinite, size > 0, scale > 0 else { return nil }
         guard let image = StatusIconRenderer.menuBarImage(
@@ -29,7 +30,8 @@ enum RingIconInstanceRenderer {
             size: size,
             scale: scale,
             appearance: nsAppearance(for: appearance),
-            phase: phase
+            phase: phase,
+            menuBarHeight: menuBarHeight
         ) else {
             return nil
         }

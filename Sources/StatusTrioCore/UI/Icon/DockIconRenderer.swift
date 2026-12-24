@@ -385,7 +385,10 @@ enum DockIconRenderer {
             criticalColor: StatusIconRenderer.defaultCriticalColor,
             statusPalette: .resolved(dark: backgroundStyle == .dark),
             phase: phase,
-            regions: regions
+            regions: regions,
+            topIndicatorLift: body == .rounded
+                ? StatusIconGeometry.batteryTopIndicatorDockLift
+                : 0
         )
         context.restoreGState()
         guard didDraw, let output = context.makeImage() else { return nil }
