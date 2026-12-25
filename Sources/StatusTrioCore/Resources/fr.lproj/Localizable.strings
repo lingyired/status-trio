@@ -1516,6 +1516,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "Composition des cœurs";
 "hardware.detail.renderer" = "Rendu";
+"hardware.detail.frameRate" = "Fréquence d’images";
 "hardware.detail.tiler" = "Tiling";
 "hardware.detail.gpuMemory" = "Mémoire GPU (partagée)";
 "hardware.detail.device" = "Périphérique";

@@ -28,7 +28,8 @@ final class HardwareDetailSnapshotTests: XCTestCase {
         case .gpu:
             snapshot.gpuDetail = GPUDetailReading(deviceName: "Apple M3 Max", usage: 37,
                                                   rendererUtilization: 42, tilerUtilization: 35,
-                                                  inUseSystemMemoryBytes: 4_200_000_000, sampledAt: date)
+                                                  inUseSystemMemoryBytes: 4_200_000_000, sampledAt: date,
+                                                  framesPerSecond: 118.4)
             snapshot.samples[.gpuUsage] = HardwareMetricSample(value: 37, unit: .percent, sampledAt: date, source: .ioAccelerator, availability: .measured)
             snapshot.samples[.gpuTemperature] = HardwareMetricSample(value: 52, unit: .celsius, sampledAt: date, source: .smc, availability: .measured)
         case .memory:

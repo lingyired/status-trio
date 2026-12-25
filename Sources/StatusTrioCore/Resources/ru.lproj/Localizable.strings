@@ -1516,6 +1516,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "Состав ядер";
 "hardware.detail.renderer" = "Рендерер";
+"hardware.detail.frameRate" = "Частота кадров";
 "hardware.detail.tiler" = "Тайлер";
 "hardware.detail.gpuMemory" = "Память GPU (общая)";
 "hardware.detail.device" = "Устройство";

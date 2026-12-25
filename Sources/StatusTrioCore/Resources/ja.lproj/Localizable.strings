@@ -1516,6 +1516,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "コア構成";
 "hardware.detail.renderer" = "レンダラ";
+"hardware.detail.frameRate" = "フレームレート";
 "hardware.detail.tiler" = "タイル";
 "hardware.detail.gpuMemory" = "GPUメモリ（共有）";
 "hardware.detail.device" = "デバイス";

@@ -1516,6 +1516,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "Composizione core";
 "hardware.detail.renderer" = "Renderer";
+"hardware.detail.frameRate" = "Frequenza fotogrammi";
 "hardware.detail.tiler" = "Tiler";
 "hardware.detail.gpuMemory" = "Memoria GPU (condivisa)";
 "hardware.detail.device" = "Dispositivo";

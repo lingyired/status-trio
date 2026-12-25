@@ -490,6 +490,8 @@ final class HardwareMetricsService: ObservableObject {
     /// Which detail page (if any) is open; drives the structured payloads and
     /// the per-page expensive work (CPU frequency, network session totals).
     private(set) var detailKind: HardwareDetailKind?
+    /// When the frame rate on screen was measured, not when it was last carried over.
+    private var frameRateMeasuredAt: Date?
 
     init(automaticScheduling: Bool = true,
          now: @escaping () -> Date = Date.init,
@@ -546,6 +548,8 @@ final class HardwareMetricsService: ObservableObject {
         // token so it cannot merge that page's payload back after the clear.
         generation &+= 1
         if previous == .cpu, kind != .cpu { sampler.releaseFrequencyReader() }
+        if previous == .gpu, kind != .gpu { sampler.releaseFrameRateReader() }
+        if kind == .gpu, isRunning, !isAsleep { sampler.prepareFrameRateReader() }
         if previous == .network, kind != .network { sampler.resetNetworkSession() }
         if previous == .disk, kind != .disk { sampler.resetDiskDetail() }
         // If another surface already owns disk capacity, request the initial
@@ -650,6 +654,7 @@ final class HardwareMetricsService: ObservableObject {
         observable.markStale(now: now())
         observable.clearDetailPayloads(except: nil)
         sampler.releaseFrequencyReader()
+        sampler.releaseFrameRateReader()
         sampler.resetNetworkSession()
         sampler.releaseTemperatureFallback()
     }
@@ -840,7 +845,7 @@ final class HardwareMetricsService: ObservableObject {
                 self?.discardFinishedRead()
                 return
             }
-            let snapshot: HardwareMetricsSnapshot
+            var snapshot: HardwareMetricsSnapshot
             if let injected { snapshot = await injected(due, date) }
             else {
                 snapshot = await sampler.read(ids: due, at: date,
@@ -870,6 +875,14 @@ final class HardwareMetricsService: ObservableObject {
                 if let fanCount = snapshot.fanCount {
                     merged.fanCount = fanCount
                 }
+            }
+            if snapshot.gpuDetail?.framesPerSecond != nil {
+                self.frameRateMeasuredAt = date
+            } else if let measuredAt = self.frameRateMeasuredAt,
+                      date.timeIntervalSince(measuredAt) <= HardwareMetricSample.cacheLifetime {
+                // A reopened page or a wake only takes a new baseline; keep the
+                // rate on screen until the next one lands, but not forever.
+                snapshot.gpuDetail?.framesPerSecond = merged.gpuDetail?.framesPerSecond
             }
             for (id, sample) in snapshot.samples where self.isRequested(id) {
                 if !memoryIsCurrent, Self.memoryUsageMetricIDs.contains(id) { continue }
