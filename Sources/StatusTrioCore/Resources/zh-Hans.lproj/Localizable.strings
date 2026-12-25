@@ -1538,6 +1538,8 @@
 "hardware.detail.topApps.empty" = "暂无活跃应用";
 "hardware.detail.topApps.unsupported" = "暂不支持";
 "hardware.detail.topApps.failed" = "读取失败";
+"hardware.detail.topApps.drawing" = "正在持续绘制";
+"hardware.detail.topApps.showApp" = "显示应用";
 "hardware.detail.topApps.refreshCountdown" = "下次刷新还有 %d 秒";
 "hardware.detail.sessionDownload" = "本次下载";
 "hardware.detail.sessionUpload" = "本次上传";

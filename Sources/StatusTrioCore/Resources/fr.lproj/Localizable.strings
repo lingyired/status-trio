@@ -1538,6 +1538,8 @@
 "hardware.detail.topApps.empty" = "Aucune application active";
 "hardware.detail.topApps.unsupported" = "Non pris en charge";
 "hardware.detail.topApps.failed" = "Lecture impossible";
+"hardware.detail.topApps.drawing" = "Dessine en continu";
+"hardware.detail.topApps.showApp" = "Afficher l’app";
 "hardware.detail.topApps.refreshCountdown" = "Actualisation dans %d s";
 "hardware.detail.sessionDownload" = "Téléchargement (session)";
 "hardware.detail.sessionUpload" = "Envoi (session)";

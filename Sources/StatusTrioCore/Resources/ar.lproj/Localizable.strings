@@ -1538,6 +1538,8 @@
 "hardware.detail.topApps.empty" = "لا توجد تطبيقات نشطة";
 "hardware.detail.topApps.unsupported" = "غير مدعوم";
 "hardware.detail.topApps.failed" = "تعذرت القراءة";
+"hardware.detail.topApps.drawing" = "يرسم باستمرار";
+"hardware.detail.topApps.showApp" = "إظهار التطبيق";
 "hardware.detail.topApps.refreshCountdown" = "التحديث خلال %d ثانية";
 "hardware.detail.sessionDownload" = "تنزيل الجلسة";
 "hardware.detail.sessionUpload" = "رفع الجلسة";

@@ -1538,6 +1538,8 @@
 "hardware.detail.topApps.empty" = "Sin aplicaciones activas";
 "hardware.detail.topApps.unsupported" = "No compatible";
 "hardware.detail.topApps.failed" = "Error de lectura";
+"hardware.detail.topApps.drawing" = "Dibuja continuamente";
+"hardware.detail.topApps.showApp" = "Mostrar app";
 "hardware.detail.topApps.refreshCountdown" = "Actualizar en %d s";
 "hardware.detail.sessionDownload" = "Descarga (sesión)";
 "hardware.detail.sessionUpload" = "Subida (sesión)";

@@ -1538,6 +1538,8 @@
 "hardware.detail.topApps.empty" = "Нет активных приложений";
 "hardware.detail.topApps.unsupported" = "Не поддерживается";
 "hardware.detail.topApps.failed" = "Ошибка чтения";
+"hardware.detail.topApps.drawing" = "Непрерывно рисует";
+"hardware.detail.topApps.showApp" = "Показать приложение";
 "hardware.detail.topApps.refreshCountdown" = "Обновление через %d с";
 "hardware.detail.sessionDownload" = "Загрузка (сеанс)";
 "hardware.detail.sessionUpload" = "Отдача (сеанс)";
