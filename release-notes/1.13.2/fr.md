@@ -1,0 +1,7 @@
+# Version %VERSION% (Build %BUILD%)
+
+## Optimisations
+
+### Barre des menus
+
+- Le rendu des groupes de la barre des menus a été optimisé : les icônes, images de texte et images de l’animation de charge inchangées sont mises en cache pour éviter les redessins répétés. Cela réduit l’utilisation du processeur et la consommation d’énergie au repos, avec une amélioration plus marquée pendant la charge.
