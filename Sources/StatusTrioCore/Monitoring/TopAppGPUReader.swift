@@ -9,6 +9,9 @@ struct GPUClientCounter: Equatable, Sendable {
     let metadata: ProcessMetadata
     let gpuTime: UInt64
     let queueCount: Int
+    /// The newest GPU submission in uptime nanoseconds; nil when the driver
+    /// does not publish it.
+    var lastSubmittedTime: UInt64? = nil
 }
 
 /// Converts cumulative GPU execution time into a percentage of wall time.
@@ -118,13 +121,18 @@ enum GPUClientParser {
             queueCount = countedQueues
         }
 
+        let lastSubmittedTime = (properties["AppUsage"] as? [Any])?
+            .compactMap { numberValue(($0 as? [String: Any])?["lastSubmittedTime"]) }
+            .max()
+
         let metadata = metadataReader.metadata(for: parsed.pid, fallbackName: parsed.name)
             ?? ProcessMetadata(identity: ProcessIdentity(pid: parsed.pid, startedAt: nil),
                                name: parsed.name, executablePath: nil, responsiblePID: nil)
         return .client(GPUClientCounter(entryID: entryID,
                                          metadata: metadata,
                                          gpuTime: totalTime,
-                                         queueCount: queueCount))
+                                         queueCount: queueCount,
+                                         lastSubmittedTime: lastSubmittedTime))
     }
 
     static func parseCreator(_ creator: String) -> (pid: Int32, name: String)? {

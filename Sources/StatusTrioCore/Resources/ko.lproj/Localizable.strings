@@ -1556,6 +1556,8 @@
 "hardware.detail.topApps.empty" = "활성 앱 없음";
 "hardware.detail.topApps.unsupported" = "지원되지 않음";
 "hardware.detail.topApps.failed" = "읽기 실패";
+"hardware.detail.topApps.drawing" = "계속 그리는 중";
+"hardware.detail.topApps.showApp" = "앱 보기";
 "hardware.detail.topApps.refreshCountdown" = "%d초 후 새로 고침";
 "settings.localPlugins.title" = "로컬 JSON 플러그인";
 "settings.localPlugins.description" = "활성화된 패키지 폴더의 data.json을 필요할 때 읽습니다. 파일 쓰기는 스크립트가 담당합니다. 텍스트와 0–1 값을 지원합니다.";

@@ -497,14 +497,22 @@ struct TopAppsServiceTests {
     }
 
     @Test func testMinimumIntervalSlowsAListThatWouldOtherwiseOutrunIt() async throws {
+        actor WaitBudget {
+            private(set) var total: Duration = .zero
+            func add(_ duration: Duration) -> Duration { total += duration; return total }
+        }
         let sampler = FakeTopAppsSampler()
-        let recorder = SleepRecorder()
+        let budget = WaitBudget()
         let service = TopAppsService(sampler: sampler,
                                      applications: { [] },
                                      automaticScheduling: true,
                                      sleepFor: { duration in
-                                         await recorder.record(duration)
-                                         try await Task.sleep(for: .seconds(60))
+                                         // The GPU wait is split to look for
+                                         // continuous drawing; hold the loop once
+                                         // the whole list interval has passed.
+                                         if await budget.add(duration) >= .seconds(5) {
+                                             try await Task.sleep(for: .seconds(60))
+                                         }
                                      },
                                      clock: { 0 })
         // A hardware refresh interval of 5 s must slow the GPU list from its
@@ -512,11 +520,11 @@ struct TopAppsServiceTests {
         service.minimumIntervalSeconds = 5
         service.setDemand(.gpu)
         for _ in 0..<100 {
-            if await recorder.count > 0 { break }
+            if await budget.total >= .seconds(5) { break }
             try await Task.sleep(for: .milliseconds(5))
         }
-        let gpuSleep = await recorder.last
-        #expect(gpuSleep?.components.seconds == 5)
+        #expect(await budget.total == .seconds(5))
+        #expect(await sampler.reads.count == 1)
         service.stop()
     }
 
