@@ -1297,6 +1297,9 @@
 "settings.audio.conversationAwarenessControlsDescription" = "Zeigt den Schalter für Sprachbewusstsein in der AirPods-Ausgabezeile. Derzeit nur AirPods.";
 "hardware.monitor.title" = "Hardware-Monitor";
 "hardware.monitor.cpu" = "CPU-Auslastung";
+"hardware.monitor.ane" = "NPU (Apple Neural Engine)";
+"hardware.monitor.ane.memory" = "Speicheraktivität";
+"hardware.monitor.ane.help" = "Geschätzte Leistung und Auslastung im GPU-Messintervall. Fehlt die Auslastung, erscheint der Anteil der Messungen oberhalb der niedrigsten Speicherbandbreitenstufe. Dieser Wert gibt keine Rechenlast an.";
 "hardware.monitor.gpu" = "GPU-Auslastung";
 "hardware.monitor.temperature" = "CPU-Temp.";
 "hardware.monitor.gpuTemperature" = "GPU-Temp.";

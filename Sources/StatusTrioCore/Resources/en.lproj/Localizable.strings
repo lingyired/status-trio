@@ -1296,6 +1296,9 @@
 "settings.audio.conversationAwarenessControlsDescription" = "Shows the Conversation Awareness toggle on the AirPods output row. Currently AirPods only.";
 "hardware.monitor.title" = "Hardware Monitor";
 "hardware.monitor.cpu" = "CPU usage";
+"hardware.monitor.ane" = "NPU (Apple Neural Engine)";
+"hardware.monitor.ane.memory" = "Memory activity";
+"hardware.monitor.ane.help" = "Estimated power and utilization at the GPU refresh interval. If utilization is unavailable, memory activity shows the share of samples above the lowest bandwidth band. It does not measure compute load.";
 "hardware.monitor.gpu" = "GPU usage";
 "hardware.monitor.temperature" = "CPU temp.";
 "hardware.monitor.gpuTemperature" = "GPU temp.";

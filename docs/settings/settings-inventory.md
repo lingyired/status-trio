@@ -199,7 +199,7 @@ This document is the authoritative inventory of every persisted / user-visible s
 |---|---|---|---|---|---|---|
 | `bottomIndicatorMetric` | `BottomIndicatorMetric` | `init` | `bottomIndicatorMetric` | SettingsStore.swift:1630 | `publicPreference` | ✅ |
 | `enabledHardwareMonitorMetrics` | `Set<HardwareMonitorMetric>` | `init` | `enabledHardwareMonitorMetrics` | SettingsStore.swift:1952 | `publicPreference` | — |
-| `enabledHardwareSummaryMetrics` | `Set<HardwareSummaryMetric>` | `init` | `enabledHardwareSummaryMetricsV1` | SettingsStore.swift:1445 | `publicPreference` | ✅ |
+| `enabledHardwareSummaryMetrics` | `Set<HardwareSummaryMetric>` | `download, upload, fan, disk` (optional `ane`, foreground only) | `enabledHardwareSummaryMetricsV1` | SettingsStore.swift:1445 | `publicPreference` | ✅ |
 | `hardwareBackgroundHistoryEnabled` | `Bool` | `SettingsStore.defaultHardwareBackgroundHistoryEnabled` | `hardwareBackgroundHistoryEnabled` | SettingsStore.swift:1375 | `publicPreference` | ✅ |
 | `hardwareHistoryWindowMinutes` | `Int` | `SettingsStore.defaultHardwareHistoryWindowMinutes` | `hardwareHistoryWindowMinutes` | SettingsStore.swift:1395 | `publicPreference` | ✅ |
 | `hardwareMonitorMetricColors` | `[HardwareMonitorMetric: IconRGBA]` | `[:]` | `hardwareMonitorMetricColorsV1` | SettingsStore.swift:1320 | `publicPreference` | ✅ |

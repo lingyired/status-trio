@@ -202,9 +202,9 @@ struct HardwareMonitorPresentationTests {
         // labels add two more (106 -> 108). The battery-temperature tile now
         // reuses hardware.monitor.batteryTemperature instead of a second
         // "battery" key, so the redundant one is gone (108 -> 107). The
-        // purgeable-in-memory-used switch adds two (107 -> 109). Bump this
-        // floor whenever a new key ships.
-        #expect(keys.count == 109)
+        // purgeable-in-memory-used switch adds two (107 -> 109). The ANE
+        // title, memory activity label and help add three (109 -> 112).
+        #expect(keys.count == 112)
         for language in AppLanguage.allCases {
             let bundle = try #require(Localization.resourceBundle(for: language))
             for key in keys {

@@ -424,10 +424,7 @@ final class HardwareMetricsService: ObservableObject {
     static let defaultMetricIDs: Set<HardwareMetricID> = [
         .cpuUsage, .gpuUsage, .memoryUsage, .cpuTemperature, .batteryTemperature, .fanRPM(index: 0)
     ]
-    /// The compact status-panel summary shows the four rings (CPU/GPU/RAM usage
-    /// plus CPU/GPU temperature) and the four data groups (download, upload,
-    /// average fan, disk read/write). These are fixed, so the panel samples the
-    /// same set regardless of the user's card-metric selection.
+    /// Default panel metrics eligible for cached display. ANE is opt-in and live only.
     static let hardwareSummaryMetricIDs: Set<HardwareMetricID> = [
         .cpuUsage, .gpuUsage, .memoryUsage,
         .cpuTemperature, .gpuTemperature,
@@ -650,6 +647,8 @@ final class HardwareMetricsService: ObservableObject {
         observable.markStale(now: now())
         observable.clearDetailPayloads(except: nil)
         sampler.releaseFrequencyReader()
+        sampler.releaseANEReader()
+        observable.dropMetrics(ANEReading.metrics, now: now())
         sampler.resetNetworkSession()
         sampler.releaseTemperatureFallback()
     }
@@ -774,6 +773,11 @@ final class HardwareMetricsService: ObservableObject {
 
     private func updateActiveCollectors() {
         let ids = requestedIDs
+        if ids.isDisjoint(with: ANEReading.metrics), !ANEReading.metrics.isDisjoint(with: lastRead.keys) {
+            sampler.releaseANEReader()
+            observable.dropMetrics(ANEReading.metrics, now: now())
+            for id in ANEReading.metrics { lastRead[id] = nil }
+        }
         var next = Set<CollectionCollector>()
         for collector in CollectionCollector.hardwareCollectors
         where ids.contains(where: { collector.owns($0) }) {
@@ -950,7 +954,11 @@ final class HardwareMetricsService: ObservableObject {
             // panel's first real number instead of an empty ring for a cadence.
             let answered = due.filter { merged.samples[$0]?.value != nil }
             for id in answered { self.primingAttempts[id] = nil }
-            self.schedulePrimingRead(for: due.subtracting(answered))
+            // One subscription covers all ANE fields. Re-prime only a missing
+            // baseline, never a missing individual counter on a working reader.
+            var missing = due.subtracting(answered)
+            if !answered.isDisjoint(with: ANEReading.metrics) { missing.subtract(ANEReading.metrics) }
+            self.schedulePrimingRead(for: missing)
             self.refreshIfNeeded(forceFamilies: [])
             self.restartLoopAfterRead()
         }
@@ -1061,7 +1069,7 @@ final class HardwareMetricsService: ObservableObject {
     private func defaultMetricInterval(for id: HardwareMetricID) -> TimeInterval {
         switch id {
         case .cpuUsage: 1
-        case .cpuFrequency, .gpuUsage, .memoryUsage,
+        case .cpuFrequency, .gpuUsage, .anePower, .aneUsage, .aneMemoryActivity, .memoryUsage,
              .memoryUsedBytes, .memoryFreeBytes, .memoryPressure: 2
         case .cpuTemperature, .gpuTemperature, .batteryTemperature, .fanRPM: 4
         case .networkDownload, .networkUpload: 1

@@ -93,6 +93,14 @@ final class GPUEnergyReader: @unchecked Sendable {
                                 readAt: uptime)
     }
 
+    static func joules(in channel: CFDictionary) -> Double? {
+        guard let symbols,
+              let label = symbols.channelGetUnitLabel(channel)?.takeUnretainedValue() as String?,
+              let unit = GPUEnergyUnit.parse(label) else { return nil }
+        let value = symbols.simpleGetIntegerValue(channel, nil)
+        return value >= 0 ? unit.joules(for: UInt64(value)) : nil
+    }
+
     private var subscription: CFTypeRef?
     private var channels: CFMutableDictionary?
     private var setupFailed = false

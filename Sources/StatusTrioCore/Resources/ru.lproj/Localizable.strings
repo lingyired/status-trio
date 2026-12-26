@@ -1297,6 +1297,9 @@
 "settings.audio.conversationAwarenessControlsDescription" = "Показывает переключатель распознавания речи в строке вывода AirPods. Сейчас только AirPods.";
 "hardware.monitor.title" = "Монитор оборудования";
 "hardware.monitor.cpu" = "Загрузка CPU";
+"hardware.monitor.ane" = "NPU (Apple Neural Engine)";
+"hardware.monitor.ane.memory" = "Активность памяти";
+"hardware.monitor.ane.help" = "Оценка мощности и загрузка с интервалом опроса GPU. Если загрузка недоступна, показана доля замеров с пропускной способностью памяти выше нижнего диапазона. Она не отражает вычислительную нагрузку.";
 "hardware.monitor.gpu" = "Загрузка GPU";
 "hardware.monitor.temperature" = "Темп. CPU";
 "hardware.monitor.gpuTemperature" = "Темп. GPU";

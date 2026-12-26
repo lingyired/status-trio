@@ -6,6 +6,7 @@ enum HardwareMetricID: Hashable, Sendable {
     /// Estimated CPU performance-core frequency in GHz.
     case cpuFrequency
     case gpuUsage
+    case anePower, aneUsage, aneMemoryActivity
     case memoryUsage
     case memoryUsedBytes
     case memoryFreeBytes
@@ -60,6 +61,7 @@ enum HardwareMetricUnit: Equatable, Sendable {
     case percent
     case celsius
     case rpm
+    case watts
     /// Bytes per second (network throughput); formatters pick KB/s or MB/s.
     case bytesPerSecond
     case none
@@ -72,6 +74,7 @@ enum HardwareMetricSource: Equatable, Sendable {
     /// Apple HID event-system temperature fallback (base Apple M1 only).
     case hid
     case ioAccelerator
+    case ioReport
     case powerIO
     case network
     case ioStorage
@@ -369,7 +372,8 @@ struct HardwareMetricsSnapshot: Equatable, Sendable {
 
     static func unit(for id: HardwareMetricID) -> HardwareMetricUnit {
         switch id {
-        case .cpuUsage, .gpuUsage, .memoryUsage: .percent
+        case .anePower: .watts
+        case .cpuUsage, .gpuUsage, .aneUsage, .aneMemoryActivity, .memoryUsage: .percent
         case .cpuFrequency, .memoryUsedBytes, .memoryFreeBytes,
              .diskUsedBytes, .diskFreeBytes,
              .diskExternalTotalBytes, .diskExternalFreeBytes,
@@ -395,7 +399,7 @@ enum HardwareMetricFamily: Hashable, Sendable, CaseIterable {
         var result: Set<HardwareMetricFamily> = []
         for id in ids {
             switch id {
-            case .cpuUsage, .cpuFrequency, .gpuUsage, .memoryUsage,
+            case .cpuUsage, .cpuFrequency, .gpuUsage, .anePower, .aneUsage, .aneMemoryActivity, .memoryUsage,
                  .memoryUsedBytes, .memoryFreeBytes, .memoryPressure: result.insert(.usage)
             case .cpuTemperature, .gpuTemperature, .batteryTemperature: result.insert(.temperature)
             case .fanRPM: result.insert(.fan)

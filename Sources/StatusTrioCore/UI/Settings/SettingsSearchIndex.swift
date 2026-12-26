@@ -305,6 +305,7 @@ enum SettingsSearchIndex {
         .init(.monitor, .hardwareMonitorSettingsShowInPanel, reveal: "monitor.group.panel"),
         .init(.monitor, .hardwareMonitorSettingsShowRings, reveal: "monitor.group.rings"),
         .init(.monitor, .hardwareMonitorSettingsShowSummaryRow, reveal: "monitor.group.bottomBar"),
+        .init(.monitor, .hardwareMonitorANE, keywords: ["NPU", "ANE", "Neural Engine"], reveal: "monitor.group.bottomBar"),
         .init(.monitor, .hardwareMonitorSettingsTemperatureMonitoring, reveal: "monitor.group.rings"),
         .init(.monitor, .hardwareMonitorSettingsTemperatureUnit, reveal: "monitor.group.temperatureUnit"),
         .init(.monitor, .hardwareMonitorSettingsSpeedUnit, keywords: ["网速单位", "網速單位", "网速显示格式", "網速顯示格式", "network speed unit", "bandwidth unit", "MB/s"], reveal: "monitor.group.speedUnit"),

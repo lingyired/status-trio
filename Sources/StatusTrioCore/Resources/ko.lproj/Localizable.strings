@@ -1296,6 +1296,9 @@
 "settings.audio.conversationAwarenessControlsDescription" = "AirPods 출력 행에 대화 인식 스위치를 표시합니다. 현재 AirPods만 지원합니다.";
 "hardware.monitor.title" = "하드웨어 모니터";
 "hardware.monitor.cpu" = "CPU 사용량";
+"hardware.monitor.ane" = "NPU(Apple Neural Engine)";
+"hardware.monitor.ane.memory" = "메모리 활동";
+"hardware.monitor.ane.help" = "GPU와 같은 주기로 추정 전력과 사용률을 표시합니다. 사용률을 읽을 수 없으면 읽기 및 쓰기 대역폭이 최저 구간을 넘는 표본의 비율을 표시합니다. 이 비율은 연산 부하를 나타내지 않습니다.";
 "hardware.monitor.gpu" = "GPU 사용량";
 "hardware.monitor.temperature" = "CPU 온도";
 "hardware.monitor.gpuTemperature" = "GPU 온도";

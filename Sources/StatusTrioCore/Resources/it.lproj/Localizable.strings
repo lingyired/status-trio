@@ -1297,6 +1297,9 @@
 "settings.audio.conversationAwarenessControlsDescription" = "Mostra l’interruttore Consapevolezza conversazione nella riga di uscita AirPods. Al momento solo AirPods.";
 "hardware.monitor.title" = "Monitor hardware";
 "hardware.monitor.cpu" = "Uso CPU";
+"hardware.monitor.ane" = "NPU (Apple Neural Engine)";
+"hardware.monitor.ane.memory" = "Attività memoria";
+"hardware.monitor.ane.help" = "Potenza stimata e utilizzo con l’intervallo della GPU. Se l’utilizzo non è disponibile, viene mostrata la quota di campioni sopra la fascia minima di larghezza di banda della memoria. Questo valore non misura il carico di calcolo.";
 "hardware.monitor.gpu" = "Uso GPU";
 "hardware.monitor.temperature" = "Temp. CPU";
 "hardware.monitor.gpuTemperature" = "Temp. GPU";

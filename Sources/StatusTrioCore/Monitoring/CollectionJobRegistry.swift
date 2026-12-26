@@ -46,6 +46,9 @@ struct CollectionMetricID: RawRepresentable, Hashable, Sendable, Identifiable {
         case .cpuUsage: self.rawValue = "builtin.metric.cpu.usage"
         case .cpuFrequency: self.rawValue = "builtin.metric.cpu.frequency"
         case .gpuUsage: self.rawValue = "builtin.metric.gpu.usage"
+        case .anePower: self.rawValue = "builtin.metric.ane.power"
+        case .aneUsage: self.rawValue = "builtin.metric.ane.usage"
+        case .aneMemoryActivity: self.rawValue = "builtin.metric.ane.memoryActivity"
         case .memoryUsage: self.rawValue = "builtin.metric.memory.usage"
         case .memoryUsedBytes: self.rawValue = "builtin.metric.memory.usedBytes"
         case .memoryFreeBytes: self.rawValue = "builtin.metric.memory.freeBytes"
@@ -420,6 +423,7 @@ enum CollectionBuiltInCatalog {
                    condition: .ringCenter(.cpu, .frequency))
         foreground(.cpuFrequency, place: .detail(.cpu), condition: .ring(.cpu))
         foreground(.fan, place: .detail(.fan), condition: .summary([.fan]))
+        foreground(.gpuUsage, place: .summary(.ane), condition: .summary([.ane]))
         foreground(.gpuUsage, place: .ring(.gpu), condition: .ring(.gpu))
         foreground(.gpuUsage, place: .detail(.gpu), condition: .ring(.gpu))
         foreground(.memory, place: .ring(.ram), condition: .ring(.ram))

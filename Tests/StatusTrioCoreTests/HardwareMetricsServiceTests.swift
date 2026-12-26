@@ -176,6 +176,24 @@ final class HardwareMetricsServiceTests: XCTestCase {
         XCTFail("condition not met", file: file, line: line)
     }
 
+    func testANEIsDroppedOnSleepAndWhenOnlyTheGPURemains() async {
+        let service = HardwareMetricsService(automaticScheduling: false, reader: { ids, date in
+            HardwareSampler.map(ids: ids, cpu: nil, gpu: nil, ane: ANEReading(watts: 2, usage: 70),
+                                sensors: nil, isFirstCPURead: false, at: date)
+        })
+        defer { service.stopAll() }
+        service.begin(.background, metrics: [.gpuUsage])
+        service.begin(.panel, metrics: ANEReading.metrics)
+        await waitUntil { service.observable.snapshot[.anePower].value == 2 }
+        service.sleep()
+        XCTAssertNil(service.observable.snapshot[.aneUsage].value)
+        service.wake()
+        await waitUntil { service.observable.snapshot[.anePower].value == 2 }
+        service.end(.panel)
+        XCTAssertTrue(service.isRunning)
+        XCTAssertNil(service.observable.panelSummarySnapshot[.anePower].value)
+    }
+
     func testRemovingAHistorySeriesDoesNotRecordItsLaterLiveSamples() {
         let monitor = HardwareMonitorObservable()
         let t = Date(timeIntervalSince1970: 1_000)

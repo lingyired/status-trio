@@ -103,6 +103,25 @@ struct SettingsMutationPlannerTests {
         #expect(plan.operations.isEmpty)
     }
 
+    @Test("ANE feature adds one identifier without replacing selected metrics")
+    func aneSelection() throws {
+        let key = "hardware.summaryMetrics"
+        let feature = try #require(SettingsSemanticCatalog.makeRegistry().feature("hardware.panel.ane"))
+        var values: [String: SettingsTransferValue] = [
+            "panel.modules.hardwareMonitor": .bool(true), "hardware.summary.enabled": .bool(true),
+            "hardware.rings.enabled": .bool(true), key: .array([.string("fan")])
+        ]
+        #expect(!feature.isSatisfied(by: values))
+        let plan = planner().plan(enableFeature: feature.id, snapshot: SettingsSnapshot(values: values))
+        #expect(plan.isApplicable)
+        #expect(plan.operations.count == 1)
+        #expect(plan.operations.first?.value == .array([.string("fan"), .string("ane")]))
+        values[key] = plan.operations.first?.value
+        #expect(feature.isSatisfied(by: values))
+        let invalid = SettingsMutationDescriptor(id: key, operation: .add, value: .array([.string("ane")]))
+        #expect(!planner().plan(mutations: [invalid], snapshot: SettingsSnapshot(values: values)).isApplicable)
+    }
+
     @Test("Removing the last hardware summary metric is rejected")
     func minimumSummaryMetricRejected() {
         let snapshot = SettingsSnapshot(values: [
