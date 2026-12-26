@@ -276,6 +276,16 @@ final class StatusBarController: NSObject {
     private var staticOverlay: CGImage?
     private var staticOverlayIsPending = false
     private var baseIsCustomRaster = false
+    /// Grouped main-icon ink. While the default group hosts the status item,
+    /// the group runtime asks for this on every data and phase frame; caching
+    /// the phase-free base and overlay (plus the pre-rendered steady frames)
+    /// keeps that path on the same frame budget as the standalone icon.
+    private var groupInkStaticKey: StatusBarRenderKey?
+    private var groupInkBase: CGImage?
+    private var groupInkStaticOverlay: CGImage?
+    private var groupInkStaticOverlayIsPending = false
+    private(set) var groupInkBaseRasterCount = 0
+    private(set) var groupInkOverlayRasterCount = 0
     private(set) var renderCounters = RenderCounters()
     var cachedChargingFrameCount: Int { chargingFrameCache.frameCount }
     var hasLayerBackedAnimation: Bool { animationLayerPresenter.isInstalled }
@@ -776,12 +786,14 @@ final class StatusBarController: NSObject {
         desiredDefaultGroupVisibility = isStatusItemVisible
         resetStaticPresentation()
         clearAnimationPresentation()
+        resetGroupInkCache()
     }
 
     func endDefaultGroupHosting() {
         guard isDefaultGroupHosted else { return }
         isDefaultGroupHosted = false
         desiredDefaultGroupVisibility = nil
+        resetGroupInkCache()
         configureButton()
         applyStandaloneVisibility(force: true)
     }
@@ -911,7 +923,17 @@ final class StatusBarController: NSObject {
     /// this item as its system surface, so the button reference also supplies
     /// the menu bar's live scale and appearance. Returns nil until the first
     /// scene exists; the group then simply leaves the slot out of that frame.
-    func menuBarInkForGroup(phase: ChargingEffectPhase? = nil) -> (system: NSImage?, custom: NSImage?, size: NSSize)? {
+    private struct MenuBarGroupPresentation {
+        var scene: IconSceneState
+        var iconSize: CGFloat
+        var scale: CGFloat
+        var appearance: NSAppearance?
+        var menuBarHeight: CGFloat
+        var size: NSSize
+        var staticKey: StatusBarRenderKey
+    }
+
+    private func menuBarGroupPresentation() -> MenuBarGroupPresentation? {
         let scene = (latestIconOutput.menuBarTestScene ?? latestIconOutput.scene)
             .withChargingEffectEnabled(isMenuBarChargingEffectEnabled)
         let iconSize = latestIconOutput.menuBarSize
@@ -921,22 +943,134 @@ final class StatusBarController: NSObject {
             ?? 2
         let appearance = appearanceProvider?() ?? statusItem.button?.effectiveAppearance
         let menuBarHeight = StatusIconRenderer.currentMenuBarHeight()
-        guard let layers = StatusIconRenderer.menuBarLayers(
-            scene: scene,
-            size: iconSize,
-            scale: scale,
-            appearance: appearance,
-            phase: isMenuBarChargingEffectEnabled ? phase : nil,
-            menuBarHeight: menuBarHeight
-        ) else {
-            return nil
-        }
         let size = StatusIconRenderer.menuBarPresentationSize(
             for: iconSize,
             menuBarHeight: menuBarHeight
         )
-        let custom = layers.overlay.map { NSImage(cgImage: $0, size: size) }
-        return (layers.base, custom, size)
+        let staticKey = StatusBarRenderKey(
+            scene: scene,
+            iconSize: iconSize,
+            backingScale: scale,
+            appearanceName: appearance?.name.rawValue ?? "",
+            phase: nil
+        )
+        return MenuBarGroupPresentation(
+            scene: scene,
+            iconSize: iconSize,
+            scale: scale,
+            appearance: appearance,
+            menuBarHeight: menuBarHeight,
+            size: size,
+            staticKey: staticKey
+        )
+    }
+
+    func menuBarInkForGroup(
+        phase: ChargingEffectPhase? = nil
+    ) -> (system: CGImage?, custom: CGImage?, size: NSSize)? {
+        guard let presentation = menuBarGroupPresentation() else { return nil }
+        let scene = presentation.scene
+        let iconSize = presentation.iconSize
+        let scale = presentation.scale
+        let appearance = presentation.appearance
+        let menuBarHeight = presentation.menuBarHeight
+        let size = presentation.size
+        let staticKey = presentation.staticKey
+        if groupInkStaticKey != staticKey {
+            groupInkStaticKey = staticKey
+            groupInkBase = nil
+            groupInkStaticOverlay = nil
+            groupInkStaticOverlayIsPending = true
+            chargingFrameCache.reset()
+        }
+
+        if groupInkBase == nil {
+            let base = StatusIconRenderer.menuBarTemplateBase(
+                scene: scene,
+                size: iconSize,
+                scale: scale,
+                appearance: appearance,
+                menuBarHeight: menuBarHeight
+            ) ?? (scene.chromaticRegions.isEmpty
+                ? nil
+                : StatusIconRenderer.transparentMenuBarImage(
+                    size: iconSize,
+                    scale: scale,
+                    menuBarHeight: menuBarHeight
+                ))
+            guard let base,
+                  let baseImage = base.cgImage(
+                      forProposedRect: nil,
+                      context: nil,
+                      hints: nil
+                  ) else { return nil }
+            groupInkBase = baseImage
+            groupInkBaseRasterCount += 1
+        }
+
+        let effectivePhase = isMenuBarChargingEffectEnabled && scene.outerRing?.effect != nil
+            ? phase
+            : nil
+        if let effectivePhase, !scene.chromaticRegions.isEmpty {
+            let animated: CGImage?
+            switch effectivePhase.kind {
+            case .steady:
+                animated = chargingFrameCache.image(
+                    for: effectivePhase,
+                    key: staticKey,
+                    backingScale: scale,
+                    renderFrame: { framePhase in
+                        StatusIconRenderer.menuBarChromaticImage(
+                            scene: scene,
+                            size: iconSize,
+                            scale: scale,
+                            appearance: appearance,
+                            phase: framePhase,
+                            menuBarHeight: menuBarHeight
+                        )
+                    }
+                )
+            case .burst:
+                groupInkOverlayRasterCount += 1
+                animated = StatusIconRenderer.menuBarChromaticImage(
+                    scene: scene,
+                    size: iconSize,
+                    scale: scale,
+                    appearance: appearance,
+                    phase: effectivePhase,
+                    menuBarHeight: menuBarHeight
+                )
+            }
+            if animated != nil {
+                return (groupInkBase, animated, size)
+            }
+        }
+
+        guard !scene.chromaticRegions.isEmpty else {
+            groupInkStaticOverlay = nil
+            groupInkStaticOverlayIsPending = false
+            return (groupInkBase, nil, size)
+        }
+        if groupInkStaticOverlayIsPending {
+            groupInkOverlayRasterCount += 1
+            groupInkStaticOverlay = StatusIconRenderer.menuBarChromaticImage(
+                scene: scene,
+                size: iconSize,
+                scale: scale,
+                appearance: appearance,
+                phase: nil,
+                menuBarHeight: menuBarHeight
+            )
+            groupInkStaticOverlayIsPending = groupInkStaticOverlay == nil
+        }
+        return (groupInkBase, groupInkStaticOverlay, size)
+    }
+
+    private func resetGroupInkCache() {
+        groupInkStaticKey = nil
+        groupInkBase = nil
+        groupInkStaticOverlay = nil
+        groupInkStaticOverlayIsPending = false
     }
 
     func flushPendingPresentationForTesting() {
@@ -2814,6 +2948,7 @@ final class StatusBarController: NSObject {
 
     func trimForMemoryPressure() {
         chargingFrameCache.trimForMemoryPressure()
+        resetGroupInkCache()
         guard !popover.isShown else { return }
         releasePopoverAnchorWindow()
         releasePopoverContentIfPresent()

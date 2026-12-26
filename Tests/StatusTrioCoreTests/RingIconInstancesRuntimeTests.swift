@@ -575,6 +575,110 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         )
     }
 
+    /// A merged item is composed every data frame unless its inputs are
+    /// fingerprinted like standalone instances. Re-rendering identical text
+    /// rasterizes fonts and rewrites the item's layer at the refresh cadence.
+    func testUnchangedGroupWithTextDoesNotRerasterizeOnRepeatRender() throws {
+        let text = textInstance(name: "Text")
+        let group = MenuBarGroup(name: "Merged", members: [.instance(text.id)])
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [text])
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
+        bar = RingRuntimeFakeBar(appearance: NSAppearance(named: .aqua)!)
+        makeRuntime()
+        runtime.start(statusBar: bar, seedPresets: false)
+
+        let updates = runtime.groupLayerContentsUpdateCount(for: group.id)
+        XCTAssertGreaterThan(updates, 0, "the first frame must still draw the group")
+
+        runtime.renderAll()
+        runtime.renderAll()
+
+        XCTAssertEqual(
+            runtime.groupLayerContentsUpdateCount(for: group.id),
+            updates,
+            "an unchanged group must not recompose or rewrite its ink layers"
+        )
+    }
+
+    /// Caching must still notice a real reading change: the composed pixels
+    /// follow the new sample instead of freezing the first frame.
+    func testGroupTextRepaintsWhenReadingChanges() throws {
+        let text = textInstance(name: "Text")
+        let group = MenuBarGroup(name: "Merged", members: [.instance(text.id)])
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [text])
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
+        bar = RingRuntimeFakeBar(appearance: NSAppearance(named: .aqua)!)
+        makeRuntime()
+        runtime.start(statusBar: bar, seedPresets: false)
+
+        let updates = runtime.groupLayerContentsUpdateCount(for: group.id)
+        let before = try pixels(
+            of: try XCTUnwrap(runtime.groupLayerImageForDiagnostics(for: group.id))
+        ).bytes
+
+        var hardware = HardwareMetricsSnapshot.empty
+        hardware.samples[.cpuUsage] = HardwareMetricSample(
+            value: 42,
+            unit: .percent,
+            sampledAt: now,
+            source: .mach,
+            availability: .measured
+        )
+        store.hardwareMetrics.observable.update(hardware, now: now)
+        runtime.renderAll()
+
+        XCTAssertGreaterThan(
+            runtime.groupLayerContentsUpdateCount(for: group.id),
+            updates,
+            "a changed reading must repaint the merged item"
+        )
+        let after = try pixels(
+            of: try XCTUnwrap(runtime.groupLayerImageForDiagnostics(for: group.id))
+        ).bytes
+        XCTAssertNotEqual(before, after, "the composed pixels must follow the new reading")
+    }
+
+    /// The default group hosts the main icon. Repeating a frame with the same
+    /// scene must reuse the composed layers instead of rasterizing the main
+    /// icon again on every data tick.
+    func testUnchangedDefaultGroupWithMainIconDoesNotRerasterizeOnRepeatRender() throws {
+        let group = MenuBarGroup(
+            id: MenuBarGroup.defaultID,
+            name: "",
+            members: [.mainIcon]
+        )
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
+        statusBarController.setVisible(true)
+        bar = RingRuntimeFakeBar(appearance: NSAppearance(named: .aqua)!)
+        makeRuntime()
+        runtime.start(statusBar: bar, seedPresets: false)
+
+        let updates = runtime.groupLayerContentsUpdateCount(for: MenuBarGroup.defaultID)
+        XCTAssertGreaterThan(updates, 0, "the first frame must still draw the main icon")
+        let baseRasters = statusBarController.groupInkBaseRasterCount
+        let overlayRasters = statusBarController.groupInkOverlayRasterCount
+        XCTAssertEqual(baseRasters, 1, "the first frame rasterizes the template base once")
+
+        runtime.renderAll()
+        runtime.renderAll()
+
+        XCTAssertEqual(
+            runtime.groupLayerContentsUpdateCount(for: MenuBarGroup.defaultID),
+            updates,
+            "an unchanged default group must reuse its composed main-icon layers"
+        )
+        XCTAssertEqual(
+            statusBarController.groupInkBaseRasterCount,
+            baseRasters,
+            "a grouped main icon must not rasterize its base again on unchanged frames"
+        )
+        XCTAssertEqual(
+            statusBarController.groupInkOverlayRasterCount,
+            overlayRasters,
+            "a grouped main icon must not rasterize its overlay again on unchanged frames"
+        )
+    }
+
     func testLinesInstanceStillRendersImageAndWidth() throws {
         let instance = MenuBarInstance(
             top: MenuBarLine(segments: [.metric(.cpuUsage)])
@@ -1263,11 +1367,17 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         let clock = makeClock(ticker: ticker, date: clockDate)
         primeChargingClock(clock)
         let ring = ringInstance()
-        var group = MenuBarGroup(name: "Power", members: [.instance(ring.id)])
-        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [ring])
+        let text = textInstance(name: "Merged Text")
+        var group = MenuBarGroup(
+            name: "Power",
+            members: [.instance(ring.id), .instance(text.id)]
+        )
+        settings.menuBarInstances = MenuBarInstancesConfiguration(instances: [ring, text])
         settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [group])
-        startRuntime(instances: [ring], chargingClock: clock)
+        startRuntime(instances: [ring, text], chargingClock: clock)
         await settleClockTask { ticker.sleepCallCount >= 1 }
+        XCTAssertEqual(runtime.ringFrameRebuildCount, 1)
+        XCTAssertEqual(runtime.ringFrameRasterizedCount, 36)
         XCTAssertEqual(bar.made.count, 1)
         XCTAssertEqual(bar.made.first?.autosaveName, "statusTrio.menuBarGroup.\(group.id.uuidString)")
         let updates = runtime.groupLayerContentsUpdateCount(for: group.id)
@@ -1278,11 +1388,15 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertGreaterThan(runtime.groupLayerContentsUpdateCount(for: group.id), updates)
         let next = try XCTUnwrap(runtime.groupLayerImageForDiagnostics(for: group.id))
         XCTAssertNotEqual(try pixels(of: image).bytes, try pixels(of: next).bytes)
+        XCTAssertEqual(runtime.ringFrameRebuildCount, 1)
+        XCTAssertEqual(runtime.ringFrameRasterizedCount, 36)
         group.isEnabled = false
         settings.updateMenuBarGroup(group)
         XCTAssertFalse(clock.hasAnimationSurface)
         XCTAssertFalse(clock.isRunning)
         XCTAssertEqual(bar.made.first?.isVisible, false)
+        XCTAssertEqual(runtime.ringFrameRebuildCount, 0)
+        XCTAssertEqual(runtime.ringFrameRasterizedCount, 0)
     }
 
     func testDefaultGroupOnlyMainIconUsesOriginalMainStatusItem() async throws {
@@ -1616,6 +1730,81 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
             buildsAfterDataFrame,
             "three phase frames must not rebuild the data scene"
         )
+    }
+
+    /// The 20 Hz charging loop must present different pixels without
+    /// rasterizing the ring again: the first steady frame builds the 36-frame
+    /// set once, subsequent ticks reuse it, and a scene or lifecycle change
+    /// drops the old set instead of retaining it for the instance's lifetime.
+    func testSteadyChargingFramesAreCachedAndReleasedWithTheInstance() async throws {
+        installChargingFixture()
+        let ticker = RingRuntimeClockTicker()
+        let clockDate = RingRuntimeDateBox(now)
+        let clock = makeClock(ticker: ticker, date: clockDate)
+        primeChargingClock(clock)
+
+        let instance = ringInstance()
+        startRuntime(instances: [instance], chargingClock: clock)
+        await settleClockTask {
+            runtime.ringFrameRasterizedCount == 36 && ticker.sleepCallCount >= 1
+        }
+
+        XCTAssertEqual(runtime.ringFrameRebuildCount, 1)
+        XCTAssertEqual(runtime.ringFrameRasterizedCount, 36)
+        let handle = try XCTUnwrap(bar.made.first)
+        let firstImage = try ringLayerImage(handle)
+        let firstPixels = try pixels(of: firstImage)
+        let baselineUpdates = layerUpdates(handle)
+
+        clockDate.value = now.addingTimeInterval(0.1)
+        ticker.releaseNextTick()
+        await settleClockTask {
+            layerUpdates(handle) >= baselineUpdates + 1
+                && ticker.sleepCallCount >= 2
+        }
+
+        XCTAssertEqual(layerUpdates(handle), baselineUpdates + 1)
+        XCTAssertEqual(runtime.ringFrameRebuildCount, 1)
+        XCTAssertEqual(runtime.ringFrameRasterizedCount, 36)
+        let nextImage = try ringLayerImage(handle)
+        XCTAssertNotEqual(
+            try pixels(of: nextImage).bytes,
+            firstPixels.bytes,
+            "a cached tick still presents the next phase frame"
+        )
+
+        var resized = instance
+        guard case .ring(var fields) = resized.content else {
+            return XCTFail("the fixture must stay a ring instance")
+        }
+        fields.appearance = IconAppearanceFields(
+            iconSize: 28,
+            ringStrokeStyle: .regular,
+            batterySymbolScale: 1,
+            wifiSymbolScale: 1.6
+        )
+        resized.content = .ring(fields)
+        settings.updateMenuBarInstance(resized)
+
+        XCTAssertEqual(
+            runtime.ringFrameRebuildCount,
+            2,
+            "a new scene size builds a new frame set instead of reusing stale frames"
+        )
+        XCTAssertEqual(runtime.ringFrameRasterizedCount, 72)
+
+        var disabled = resized
+        disabled.isEnabled = false
+        settings.updateMenuBarInstance(disabled)
+
+        XCTAssertEqual(
+            runtime.ringFrameRebuildCount,
+            0,
+            "disabling the instance drops its cached steady frame set"
+        )
+        XCTAssertEqual(runtime.ringFrameRasterizedCount, 0)
+        XCTAssertFalse(clock.hasAnimationSurface)
+        XCTAssertFalse(clock.isRunning)
     }
 
     /// Reduce Motion is a system notification, not a data sample. The runtime

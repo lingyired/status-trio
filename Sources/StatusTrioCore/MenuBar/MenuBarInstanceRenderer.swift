@@ -350,6 +350,32 @@ enum MenuBarInstanceRenderer {
         return MenuBarRenderedLayers(system: system, custom: custom, size: size)
     }
 
+    /// Rasterizes both ink layers straight to `CGImage`s for callers that
+    /// composite or present pixels directly (merged menu-bar groups). Avoids
+    /// wrapping each bitmap in `NSImage` and converting it back on presentation.
+    static func renderLayerCGImages(
+        _ input: MenuBarRenderInput,
+        appearance: NSAppearance,
+        scale: CGFloat,
+        measurement: MenuBarInstanceMeasurement
+    ) -> (system: CGImage?, custom: CGImage?) {
+        let system = renderCGImage(
+            input,
+            appearance: appearance,
+            scale: scale,
+            layer: .system,
+            measurement: measurement
+        )
+        let custom = renderCGImage(
+            input,
+            appearance: appearance,
+            scale: scale,
+            layer: .custom,
+            measurement: measurement
+        )
+        return (system, custom)
+    }
+
     private static func renderImage(
         _ input: MenuBarRenderInput,
         appearance: NSAppearance,
@@ -357,6 +383,27 @@ enum MenuBarInstanceRenderer {
         layer: MenuBarInkLayer,
         measurement measurementOverride: MenuBarInstanceMeasurement?
     ) -> NSImage? {
+        let measurement = measurementOverride ?? measure(input, appearance: appearance, scale: scale)
+        let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
+        guard let cgImage = renderCGImage(
+            input,
+            appearance: appearance,
+            scale: scale,
+            layer: layer,
+            measurement: measurement
+        ) else { return nil }
+        // Point size stays `size` so callers keep using it as the item's
+        // measurement; at `scale` it maps onto whole device pixels.
+        return NSImage(cgImage: cgImage, size: size)
+    }
+
+    private static func renderCGImage(
+        _ input: MenuBarRenderInput,
+        appearance: NSAppearance,
+        scale: CGFloat,
+        layer: MenuBarInkLayer,
+        measurement measurementOverride: MenuBarInstanceMeasurement?
+    ) -> CGImage? {
         let measurement = measurementOverride ?? measure(input, appearance: appearance, scale: scale)
         let size = NSSize(width: CGFloat(measurement.totalWidth), height: CGFloat(measurement.totalHeight))
         guard size.width > 0, size.height > 0, scale.isFinite, scale > 0 else { return nil }
@@ -401,10 +448,8 @@ enum MenuBarInstanceRenderer {
                 darkAppearance: darkAppearance
             )
         }
-        guard didDraw, let cgImage = context.makeImage() else { return nil }
-        // Point size stays `size` so callers keep using it as the item's
-        // measurement; at `scale` it maps onto whole device pixels.
-        return NSImage(cgImage: cgImage, size: size)
+        guard didDraw else { return nil }
+        return context.makeImage()
     }
 
 

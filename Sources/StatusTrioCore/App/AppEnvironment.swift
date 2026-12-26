@@ -479,6 +479,7 @@ final class AppEnvironment {
     private func releaseRebuildableResources() {
         appIconController.releaseCachedImages()
         statusBarController.trimForMemoryPressure()
+        menuBarInstancesRuntime?.trimForMemoryPressure()
         dockChargingAnimationPresenter?.trimForMemoryPressure()
         previewResourceLifecycle.releaseIfIdle()
         IconImageDecodeCache.shared.reset()

@@ -5,6 +5,15 @@ import AppKit
 /// non-empty value is treated as an installed font family.
 enum MenuBarFontCatalog {
     static let designFamilies = ["rounded", "serif", "monospaced"]
+    private struct Key: Hashable {
+        var family: String?
+        var size: CGFloat
+        var bold: Bool
+        var monospacedDigits: Bool
+    }
+    private static let cacheLock = NSLock()
+    nonisolated(unsafe) private static var cache: [Key: NSFont] = [:]
+    private static let cacheLimit = 64
 
     static var installedFamilies: [String] {
         NSFontManager.shared.availableFontFamilies
@@ -13,6 +22,34 @@ enum MenuBarFontCatalog {
     }
 
     static func font(
+        family: String?,
+        size: CGFloat,
+        bold: Bool,
+        monospacedDigits: Bool
+    ) -> NSFont {
+        let key = Key(family: family, size: size, bold: bold, monospacedDigits: monospacedDigits)
+        cacheLock.lock()
+        if let cached = cache[key] {
+            cacheLock.unlock()
+            return cached
+        }
+        cacheLock.unlock()
+        let font = makeFont(
+            family: family,
+            size: size,
+            bold: bold,
+            monospacedDigits: monospacedDigits
+        )
+        cacheLock.lock()
+        if cache.count >= cacheLimit {
+            cache.removeAll(keepingCapacity: true)
+        }
+        cache[key] = font
+        cacheLock.unlock()
+        return font
+    }
+
+    private static func makeFont(
         family: String?,
         size: CGFloat,
         bold: Bool,

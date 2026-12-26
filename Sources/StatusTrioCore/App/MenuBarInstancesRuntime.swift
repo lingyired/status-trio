@@ -36,6 +36,43 @@ final class MenuBarInstancesRuntime: NSObject {
     private var menuBarGroups = MenuBarGroupsConfiguration.empty
     /// Last composed layout per group: the two ink layers plus the click map.
     private var groupCompositions: [UUID: MenuBarGroupComposition] = [:]
+    /// Last rendered input and composited layers per group. A data frame with
+    /// the same inputs reuses both layers instead of rasterizing every member
+    /// and composing the item again; a phase-only change repaints just the
+    /// layer whose member bitmap changed.
+    private struct CachedGroupRender {
+        var layout: MenuBarGroupLayout
+        var layers: MenuBarCompositedLayers
+    }
+    private var groupRenderCache: [UUID: CachedGroupRender] = [:]
+    /// Per-member bitmaps for grouped members, keyed by the same fingerprint
+    /// the standalone paths use. A charging main icon changes its overlay on
+    /// every 20-Hz phase frame; the text and ring siblings around it keep their
+    /// already-rasterized bitmaps.
+    private struct CachedGroupTextInk {
+        var fingerprint: RenderFingerprint
+        var system: CGImage?
+        var custom: CGImage?
+        var size: NSSize
+    }
+    private struct CachedGroupRingInk {
+        var fingerprint: RenderFingerprint
+        var custom: CGImage
+        var size: NSSize
+    }
+    private struct RingRaster {
+        var image: CGImage
+        var size: NSSize
+    }
+    private var groupTextInks: [UUID: CachedGroupTextInk] = [:]
+    private var groupRingInks: [UUID: CachedGroupRingInk] = [:]
+    /// Pre-rendered steady frames for the one animated ring instance. The
+    /// cache is keyed by the same static state as the main icon, bounded by
+    /// `StatusBarChargingFrameCache.maximumVariants`, and dropped as soon as
+    /// the instance stops animating or the runtime stops.
+    private var ringFrameCaches: [UUID: StatusBarChargingFrameCache] = [:]
+    private var ringFrameSizes: [UUID: NSSize] = [:]
+    private var ringFrameKeys: [UUID: StatusBarRenderKey] = [:]
     /// Group buttons by group id, so a right-click or a gap click can be routed
     /// without a scan over every status item.
     private var groupButtons: [UUID: NSStatusBarButton] = [:]
@@ -156,6 +193,13 @@ final class MenuBarInstancesRuntime: NSObject {
     /// menu-bar-off / Dock-on setup leaves instances without the effect too.
     /// Only these repaint for a phase frame.
     private(set) var chargingRingInstanceIDs: Set<UUID> = []
+    /// Test-visible: steady frame sets rasterized for animated ring instances.
+    var ringFrameRebuildCount: Int {
+        ringFrameCaches.values.reduce(0) { $0 + $1.rebuildCount }
+    }
+    var ringFrameRasterizedCount: Int {
+        ringFrameCaches.values.reduce(0) { $0 + $1.rasterizedFrameCount }
+    }
     /// The menu-bar charging-effect preference, mirrored from its publisher.
     ///
     /// `@Published` emits inside `willSet`, so reading the store from inside the
@@ -606,6 +650,9 @@ final class MenuBarInstancesRuntime: NSObject {
             visibility: currentAppIconVisibility
         )
         renderedFingerprints.removeAll()
+        groupRenderCache.removeAll()
+        groupTextInks.removeAll()
+        groupRingInks.removeAll()
         let currentIDs = Set(items.itemIDs)
         // Buttons of removed instances are not reused (ids are UUIDs); drop
         // them so long editing sessions cannot accumulate stale references.
@@ -688,6 +735,9 @@ final class MenuBarInstancesRuntime: NSObject {
         for id in groupCompositions.keys where !activeGroupIDs.contains(id) {
             groupCompositions[id] = nil
         }
+        for id in groupRenderCache.keys where !activeGroupIDs.contains(id) {
+            groupRenderCache[id] = nil
+        }
         for id in overlayPresenters.keys where !activeGroupIDs.contains(id) {
             overlayPresenters.removeValue(forKey: id)?.clear()
         }
@@ -706,6 +756,7 @@ final class MenuBarInstancesRuntime: NSObject {
             overlayPresenters.removeValue(forKey: id)?.clear()
             systemLayerPresenters.removeValue(forKey: id)?.clear()
             groupCompositions[id] = nil
+            groupRenderCache[id] = nil
         }
         for id in liveIDs {
             guard let button = items.groupItem(for: id)?.button else { continue }
@@ -820,6 +871,7 @@ final class MenuBarInstancesRuntime: NSObject {
         // surface and calls back in.
         guard anyMenuBarInstanceVisible || mainIconShowsInMenuBar else {
             chargingRingInstanceIDs = []
+            pruneRingFrameCaches(keeping: [])
             refreshChargingClockClaim()
             // Release the demand once, not on every repaint that reaches this
             // path while the surface stays hidden.
@@ -871,6 +923,11 @@ final class MenuBarInstancesRuntime: NSObject {
             now: frameNow
         )
         chargingRingInstanceIDs = menuBarChargingEffectEnabled ? effectIDs : []
+        // Only instances that may paint a live phase keep pre-rendered steady
+        // frames. Disabling, hiding, removing, Reduce Motion, a switch-off or
+        // going over the animation budget drops the instance's cache as soon
+        // as the data frame establishes that state.
+        pruneRingFrameCaches(keeping: animatedChargingInstanceIDs)
         // A data tick that lands mid-animation must keep the live phase, or the
         // item drops back to the static frame until the next tick.
         let livePhase = chargingEffectClock.phase
@@ -970,11 +1027,98 @@ final class MenuBarInstancesRuntime: NSObject {
         // The menu bar's own appearance decides the default ink colour, exactly
         // like a standalone instance reading its own button.
         let appearance = button.effectiveAppearance
+        let scale = button.window?.backingScaleFactor
+            ?? NSScreen.main?.backingScaleFactor
+            ?? MenuBarInstanceRenderer.rasterScale
         let batteryContext = MenuBarBatteryContext(
             battery: latestStatus.battery,
             isHighPowerMode: store.highPowerMode.isHighPowerMode,
             options: settings.batteryIconOptions
         )
+        let inks = groupMemberInks(
+            for: group,
+            liveInputs: liveInputs,
+            now: now,
+            appearance: appearance,
+            batteryContext: batteryContext,
+            phase: phase
+        )
+        guard let layout = MenuBarGroupRenderer.layout(inks, gap: CGFloat(group.gap)) else {
+            // No member draws anything right now (all disabled, empty or a
+            // failed raster): keep the slot at zero width rather than showing a
+            // blank, unclickable item, and drop any ink left by the last frame.
+            clearGroupPresentation(id: group.id)
+            return
+        }
+        // A data frame with the same member bitmaps, layout and gap cannot
+        // produce different pixels. Returning here leaves both layers and the
+        // item footprint untouched.
+        if let cached = groupRenderCache[group.id], Self.sameGroupLayout(cached.layout, layout) {
+            return
+        }
+
+        let cached = groupRenderCache[group.id]
+        let system: CGImage?
+        if let cached, Self.sameGroupLayerInputs(cached.layout, layout, system: true) {
+            system = cached.layers.system
+        } else {
+            system = MenuBarGroupRenderer.composeLayer(layout, scale: scale) { ink in
+                ink.system
+            }
+        }
+        let custom: CGImage?
+        if let cached, Self.sameGroupLayerInputs(cached.layout, layout, system: false) {
+            custom = cached.layers.custom
+        } else {
+            custom = MenuBarGroupRenderer.composeLayer(layout, scale: scale) { ink in
+                ink.custom
+            }
+        }
+        guard system != nil || custom != nil else {
+            clearGroupPresentation(id: group.id)
+            return
+        }
+
+        let systemChanged = cached?.layers.system !== system
+        let customChanged = cached?.layers.custom !== custom
+        let geometryChanged = cached.map { !Self.sameGroupGeometry($0.layout, layout) } ?? true
+        let layers = MenuBarCompositedLayers(system: system, custom: custom, size: layout.size)
+        let composition = MenuBarGroupComposition(
+            layers: layers,
+            memberRanges: layout.memberRanges,
+            size: layout.size
+        )
+        groupRenderCache[group.id] = CachedGroupRender(layout: layout, layers: layers)
+        groupCompositions[group.id] = composition
+        if geometryChanged {
+            items.updateGroup(
+                id: group.id,
+                renderState: MenuBarRenderState(
+                    image: footprintImage(size: composition.size),
+                    width: composition.size.width
+                )
+            )
+        }
+        presentLayerImages(
+            system: system,
+            custom: custom,
+            systemChanged: systemChanged,
+            customChanged: customChanged,
+            size: layout.size,
+            scale: scale,
+            in: button,
+            id: group.id
+        )
+    }
+
+    private func groupMemberInks(
+        for group: MenuBarGroup,
+        liveInputs: IconInstanceLiveInputs,
+        now: Date,
+        appearance: NSAppearance,
+        batteryContext: MenuBarBatteryContext,
+        phase: ChargingEffectPhase?
+    ) -> [MenuBarGroupMemberInk] {
         var inks: [MenuBarGroupMemberInk] = []
         for member in group.members {
             if case .mainIcon = member {
@@ -1018,29 +1162,80 @@ final class MenuBarInstancesRuntime: NSObject {
                 inks.append(ink)
             }
         }
-        guard let composition = MenuBarGroupRenderer.compose(inks, gap: CGFloat(group.gap)) else {
-            // No member draws anything right now (all disabled, empty or a
-            // failed raster): keep the slot at zero width rather than showing a
-            // blank, unclickable item, and drop any ink left by the last frame.
-            items.updateGroup(id: group.id, renderState: MenuBarRenderState(image: nil, width: 0))
-            groupCompositions[group.id] = nil
-            overlayPresenters.removeValue(forKey: group.id)?.clear()
-            systemLayerPresenters.removeValue(forKey: group.id)?.clear()
-            return
+        return inks
+    }
+
+    private func clearGroupPresentation(id: UUID) {
+        groupRenderCache[id] = nil
+        groupCompositions[id] = nil
+        items.updateGroup(id: id, renderState: MenuBarRenderState(image: nil, width: 0))
+        overlayPresenters.removeValue(forKey: id)?.clear()
+        systemLayerPresenters.removeValue(forKey: id)?.clear()
+    }
+
+    /// True when every placement, member bitmap and the composed size match.
+    /// `CGImage` is a reference type, so identity proves the pixels are the
+    /// same object the caller already rasterized.
+    private static func sameGroupLayout(
+        _ lhs: MenuBarGroupLayout,
+        _ rhs: MenuBarGroupLayout
+    ) -> Bool {
+        guard lhs.size == rhs.size, lhs.placements.count == rhs.placements.count else {
+            return false
         }
-        groupCompositions[group.id] = composition
-        items.updateGroup(
-            id: group.id,
-            renderState: MenuBarRenderState(
-                image: footprintImage(size: composition.size),
-                width: composition.size.width
-            )
-        )
-        presentLayerImages(composition.layers, in: button, id: group.id)
+        for (left, right) in zip(lhs.placements, rhs.placements) {
+            guard left.x == right.x,
+                  left.ink.member == right.ink.member,
+                  left.ink.size == right.ink.size,
+                  left.ink.system === right.ink.system,
+                  left.ink.custom === right.ink.custom else { return false }
+        }
+        return true
+    }
+
+    /// True when the status item's footprint and every member's click range are
+    /// unchanged. A charging frame only changes ink, so it can skip updating
+    /// the status item while still presenting the new layer pixels.
+    private static func sameGroupGeometry(
+        _ lhs: MenuBarGroupLayout,
+        _ rhs: MenuBarGroupLayout
+    ) -> Bool {
+        guard lhs.size == rhs.size, lhs.memberRanges.count == rhs.memberRanges.count else {
+            return false
+        }
+        for (left, right) in zip(lhs.memberRanges, rhs.memberRanges) {
+            guard left.member == right.member,
+                  left.range.lowerBound == right.range.lowerBound,
+                  left.range.upperBound == right.range.upperBound else { return false }
+        }
+        return true
+    }
+
+    /// Compares everything one composed layer depends on. The other layer may
+    /// change (a charging phase only replaces the custom overlay), leaving this
+    /// layer's composed bitmap reusable.
+    private static func sameGroupLayerInputs(
+        _ lhs: MenuBarGroupLayout,
+        _ rhs: MenuBarGroupLayout,
+        system: Bool
+    ) -> Bool {
+        guard lhs.size == rhs.size, lhs.placements.count == rhs.placements.count else {
+            return false
+        }
+        for (left, right) in zip(lhs.placements, rhs.placements) {
+            let sameImage = system
+                ? left.ink.system === right.ink.system
+                : left.ink.custom === right.ink.custom
+            guard left.x == right.x, left.ink.size == right.ink.size, sameImage else {
+                return false
+            }
+        }
+        return true
     }
 
     /// Renders one text member to its two ink layers without touching a status
-    /// item. Mirrors the standalone text path in `renderAll`.
+    /// item. Mirrors the standalone text path in `renderAll`, including the
+    /// input fingerprint that lets an unchanged member reuse its bitmaps.
     private func textInk(
         for instance: MenuBarInstance,
         appearance: NSAppearance,
@@ -1057,24 +1252,55 @@ final class MenuBarInstancesRuntime: NSObject {
             colorOverrides: settings.hardwareMonitorMetricColors,
             batteryContext: batteryContext
         )
+        let scale = MenuBarInstanceRenderer.rasterScale
+        let fingerprint = RenderFingerprint.lines(.init(
+            instance: instance,
+            readingText: readings.mapValues(\.text),
+            batteryContext: batteryContext,
+            colors: settings.hardwareMonitorMetricColors,
+            appearance: appearance.name.rawValue,
+            scale: scale
+        ))
+        if let cached = groupTextInks[instance.id], cached.fingerprint == fingerprint {
+            return MenuBarGroupMemberInk(
+                member: .instance(instance.id),
+                system: cached.system,
+                custom: cached.custom,
+                size: cached.size
+            )
+        }
         let measurement = MenuBarInstanceRenderer.measure(input, appearance: appearance)
-        guard measurement.totalWidth > 0, measurement.totalHeight > 0 else { return nil }
-        let layers = MenuBarInstanceRenderer.renderLayers(
+        guard measurement.totalWidth > 0, measurement.totalHeight > 0 else {
+            groupTextInks[instance.id] = nil
+            return nil
+        }
+        let layers = MenuBarInstanceRenderer.renderLayerCGImages(
             input,
             appearance: appearance,
-            scale: 2,
+            scale: scale,
             measurement: measurement
+        )
+        let size = NSSize(
+            width: CGFloat(measurement.totalWidth),
+            height: CGFloat(measurement.totalHeight)
+        )
+        groupTextInks[instance.id] = CachedGroupTextInk(
+            fingerprint: fingerprint,
+            system: layers.system,
+            custom: layers.custom,
+            size: size
         )
         return MenuBarGroupMemberInk(
             member: .instance(instance.id),
             system: layers.system,
             custom: layers.custom,
-            size: layers.size
+            size: size
         )
     }
 
     /// Renders one ring member to a single coloured raster. A ring's ink is
-    /// always explicit colour, so it joins the group's custom layer.
+    /// always explicit colour, so it joins the group's custom layer. Its
+    /// fingerprint matches the standalone ring path.
     private func ringInk(
         for instance: MenuBarInstance,
         fields: IconLayerFields,
@@ -1097,23 +1323,135 @@ final class MenuBarInstancesRuntime: NSObject {
         let effectivePhase = animatesCharging && animatedChargingInstanceIDs.contains(instance.id)
             ? phase
             : nil
-        guard let render = RingIconInstanceRenderer.render(
+        let fingerprint = RenderFingerprint.ring(.init(
             scene: scene,
             size: size,
-            scale: 2,
-            appearance: theme,
-            phase: effectivePhase,
-            menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
+            theme: theme,
+            phase: effectivePhase
+        ))
+        if let cached = groupRingInks[instance.id], cached.fingerprint == fingerprint {
+            return MenuBarGroupMemberInk(
+                member: .instance(instance.id),
+                system: nil,
+                custom: cached.custom,
+                size: cached.size
+            )
+        }
+        guard let raster = ringRaster(
+            for: instance,
+            scene: scene,
+            size: size,
+            theme: theme,
+            phase: effectivePhase
         ) else {
             logRingRenderFailure(id: instance.id)
+            groupRingInks[instance.id] = nil
             return nil
         }
+        groupRingInks[instance.id] = CachedGroupRingInk(
+            fingerprint: fingerprint,
+            custom: raster.image,
+            size: raster.size
+        )
         return MenuBarGroupMemberInk(
             member: .instance(instance.id),
             system: nil,
-            custom: render.image,
-            size: render.image.size
+            custom: raster.image,
+            size: raster.size
         )
+    }
+
+    /// Renders one ring instance's raster, reusing pre-rendered steady charging
+    /// frames while the instance is allowed to animate. The cache is keyed by
+    /// the phase-free scene/theme so a static change drops the old frame set
+    /// instead of letting 36-bitmap sets accumulate; burst phases stay direct.
+    private func ringRaster(
+        for instance: MenuBarInstance,
+        scene: IconSceneState,
+        size: CGFloat,
+        theme: SystemIconAppearanceTheme,
+        phase: ChargingEffectPhase?
+    ) -> RingRaster? {
+        let scale: CGFloat = 2
+        let menuBarHeight = StatusIconRenderer.currentMenuBarHeight()
+        let staticKey = StatusBarRenderKey(
+            scene: scene,
+            iconSize: Double(size),
+            backingScale: Double(scale),
+            appearanceName: Self.menuBarAppearanceName(for: theme),
+            phase: nil
+        )
+        if let cache = ringFrameCaches[instance.id],
+           ringFrameKeys[instance.id] != staticKey {
+            cache.reset()
+            ringFrameSizes[instance.id] = nil
+            ringFrameKeys[instance.id] = staticKey
+        }
+        if let phase, phase.kind == .steady {
+            let cache: StatusBarChargingFrameCache
+            if let existing = ringFrameCaches[instance.id] {
+                cache = existing
+            } else {
+                cache = StatusBarChargingFrameCache()
+                ringFrameCaches[instance.id] = cache
+                ringFrameKeys[instance.id] = staticKey
+            }
+            var builtSize: NSSize?
+            let image = cache.image(
+                for: phase,
+                key: staticKey,
+                backingScale: scale
+            ) { framePhase in
+                guard let rendered = RingIconInstanceRenderer.render(
+                    scene: scene,
+                    size: size,
+                    scale: scale,
+                    appearance: theme,
+                    phase: framePhase,
+                    menuBarHeight: menuBarHeight
+                ), let cgImage = rendered.image.cgImage(
+                    forProposedRect: nil,
+                    context: nil,
+                    hints: nil
+                ) else { return nil }
+                builtSize = rendered.image.size
+                return cgImage
+            }
+            guard let image else { return nil }
+            if let builtSize {
+                ringFrameSizes[instance.id] = builtSize
+            }
+            guard let rasterSize = builtSize ?? ringFrameSizes[instance.id] else {
+                return nil
+            }
+            return RingRaster(image: image, size: rasterSize)
+        }
+        guard let rendered = RingIconInstanceRenderer.render(
+            scene: scene,
+            size: size,
+            scale: scale,
+            appearance: theme,
+            phase: phase,
+            menuBarHeight: menuBarHeight
+        ), let image = rendered.image.cgImage(
+            forProposedRect: nil,
+            context: nil,
+            hints: nil
+        ) else { return nil }
+        if ringFrameCaches[instance.id] != nil {
+            ringFrameKeys[instance.id] = staticKey
+        }
+        return RingRaster(image: image, size: rendered.image.size)
+    }
+
+    private static func menuBarAppearanceName(
+        for theme: SystemIconAppearanceTheme
+    ) -> String {
+        switch theme.appearance {
+        case .light: return NSAppearance.Name.aqua.rawValue
+        case .dark: return NSAppearance.Name.darkAqua.rawValue
+        case .automatic: return ""
+        }
     }
 
     /// Resolves every visible ring instance's scene for this data frame and
@@ -1270,13 +1608,12 @@ final class MenuBarInstancesRuntime: NSObject {
         // drop the text path's presenters when an instance changes content
         // type, but keep this instance's ring layer across data frames.
         clearTextLayerPresenters(id: instance.id)
-        guard let render = RingIconInstanceRenderer.render(
+        guard let raster = ringRaster(
+            for: instance,
             scene: scene,
             size: size,
-            scale: 2,
-            appearance: theme,
-            phase: effectivePhase,
-            menuBarHeight: StatusIconRenderer.currentMenuBarHeight()
+            theme: theme,
+            phase: effectivePhase
         ) else {
             // Do not cache a failed raster: the next pass retries. The
             // controller hides a zero-image state instead of leaving a blank
@@ -1293,23 +1630,18 @@ final class MenuBarInstancesRuntime: NSObject {
         // Do not hand the changing raster to the status item. That assignment
         // is what schedules AppKit's `_updateReplicantsUnlessMenuIsTracking:`
         // work; a CALayer contents update paints the same pixels without it.
-        let footprint = footprintImage(size: render.image.size)
+        let footprint = footprintImage(size: raster.size)
         items.update(
             id: instance.id,
-            renderState: MenuBarRenderState(image: footprint, width: render.width)
+            renderState: MenuBarRenderState(image: footprint, width: raster.size.width)
         )
         var layerInstalled = false
-        if let button = buttonByInstance[instance.id],
-           let cgImage = render.image.cgImage(
-               forProposedRect: nil,
-               context: nil,
-               hints: nil
-           ) {
+        if let button = buttonByInstance[instance.id] {
             let presenter = ringLayerPresenters[instance.id] ?? StatusBarAnimationLayerPresenter()
             if presenter.display(
-                cgImage,
+                raster.image,
                 in: button,
-                contentSize: render.image.size,
+                contentSize: raster.size,
                 backingScale: 2
             ) != nil {
                 ringLayerPresenters[instance.id] = presenter
@@ -1322,7 +1654,10 @@ final class MenuBarInstancesRuntime: NSObject {
             ringLayerPresenters.removeValue(forKey: instance.id)?.clear()
             items.update(
                 id: instance.id,
-                renderState: MenuBarRenderState(image: render.image, width: render.width)
+                renderState: MenuBarRenderState(
+                    image: NSImage(cgImage: raster.image, size: raster.size),
+                    width: raster.size.width
+                )
             )
         }
         renderedFingerprints[instance.id] = fingerprint
@@ -1548,9 +1883,31 @@ final class MenuBarInstancesRuntime: NSObject {
         systemLayerPresenters.removeAll()
         for presenter in ringLayerPresenters.values { presenter.clear() }
         ringLayerPresenters.removeAll()
+        ringFrameCaches.removeAll()
+        ringFrameSizes.removeAll()
+        ringFrameKeys.removeAll()
         statusBarController.endDefaultGroupHosting()
+        groupCompositions.removeAll()
+        groupRenderCache.removeAll()
+        groupTextInks.removeAll()
+        groupRingInks.removeAll()
 
         ringRenderFailureLoggedAt.removeAll()
+    }
+
+    func trimForMemoryPressure() {
+        for cache in ringFrameCaches.values {
+            cache.trimForMemoryPressure()
+        }
+    }
+
+    private func pruneRingFrameCaches(keeping ids: Set<UUID>) {
+        let staleIDs = ringFrameCaches.keys.filter { !ids.contains($0) }
+        for id in staleIDs {
+            ringFrameCaches.removeValue(forKey: id)?.reset()
+        }
+        ringFrameSizes = ringFrameSizes.filter { ids.contains($0.key) }
+        ringFrameKeys = ringFrameKeys.filter { ids.contains($0.key) }
     }
 
     /// Drops this runtime's claim without evaluating whether another one is
@@ -1761,7 +2118,12 @@ final class MenuBarInstancesRuntime: NSObject {
     /// below the explicit-colour overlay; a missing layer clears its presenter
     /// so stale ink from the previous frame cannot remain.
     private func presentLayerImages(
-        _ layers: MenuBarRenderedLayers,
+        system: CGImage?,
+        custom: CGImage?,
+        systemChanged: Bool,
+        customChanged: Bool,
+        size: NSSize,
+        scale: CGFloat,
         in button: NSStatusBarButton?,
         id: UUID
     ) {
@@ -1769,40 +2131,34 @@ final class MenuBarInstancesRuntime: NSObject {
         // Ring ink lives in its own overlaid layer. Switching a group member
         // back to text must remove it before the layer presenters draw.
         ringLayerPresenters.removeValue(forKey: id)?.clear()
-        if let system = layers.system,
-           let cgImage = system.cgImage(
-               forProposedRect: nil,
-               context: nil,
-               hints: nil
-           ) {
-            let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
-            systemLayerPresenters[id] = presenter
-            _ = presenter.display(
-                cgImage,
-                in: button,
-                contentSize: system.size,
-                backingScale: 2,
-                zPosition: 0
-            )
-        } else {
-            systemLayerPresenters[id]?.clear()
+        if systemChanged {
+            if let system {
+                let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
+                systemLayerPresenters[id] = presenter
+                _ = presenter.display(
+                    system,
+                    in: button,
+                    contentSize: size,
+                    backingScale: scale,
+                    zPosition: 0
+                )
+            } else {
+                systemLayerPresenters[id]?.clear()
+            }
         }
-        if let custom = layers.custom,
-           let cgImage = custom.cgImage(
-               forProposedRect: nil,
-               context: nil,
-               hints: nil
-           ) {
-            let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
-            overlayPresenters[id] = overlay
-            _ = overlay.display(
-                cgImage,
-                in: button,
-                contentSize: custom.size,
-                backingScale: 2
-            )
-        } else {
-            overlayPresenters[id]?.clear()
+        if customChanged {
+            if let custom {
+                let overlay = overlayPresenters[id] ?? StatusBarAnimationLayerPresenter()
+                overlayPresenters[id] = overlay
+                _ = overlay.display(
+                    custom,
+                    in: button,
+                    contentSize: size,
+                    backingScale: scale
+                )
+            } else {
+                overlayPresenters[id]?.clear()
+            }
         }
     }
 

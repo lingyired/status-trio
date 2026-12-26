@@ -210,12 +210,122 @@ final class MenuBarGroupTests: XCTestCase {
         XCTAssertNil(MenuBarGroupRenderer.compose([], gap: 4))
     }
 
-    private func image(width: CGFloat, height: CGFloat) -> NSImage {
-        let image = NSImage(size: NSSize(width: width, height: height))
-        image.lockFocus()
-        NSColor.white.setFill()
-        NSRect(x: 0, y: 0, width: width, height: height).fill()
-        image.unlockFocus()
-        return image
+    func testCompositionDrawsCustomInkIntoOneDeviceRGBLayer() throws {
+        let first = MenuBarGroupMember.instance(UUID())
+        let second = MenuBarGroupMember.instance(UUID())
+        let inks = [
+            MenuBarGroupMemberInk(
+                member: first,
+                system: nil,
+                custom: image(width: 10, height: 12, red: 1, green: 0, blue: 0),
+                size: NSSize(width: 10, height: 12)
+            ),
+            MenuBarGroupMemberInk(
+                member: second,
+                system: nil,
+                custom: image(width: 20, height: 8, red: 0, green: 1, blue: 0),
+                size: NSSize(width: 20, height: 8)
+            ),
+        ]
+        let composition = try XCTUnwrap(MenuBarGroupRenderer.compose(inks, gap: 4, scale: 2))
+        XCTAssertNil(composition.layers.system)
+        let layer = try XCTUnwrap(composition.layers.custom)
+        XCTAssertEqual(layer.width, 68)
+        XCTAssertEqual(layer.height, 24)
+
+        let pixels = try PixelBuffer(image: layer)
+        let firstPixel = pixels.rgba(x: 10, y: 12)
+        XCTAssertGreaterThan(firstPixel.red, 240)
+        // CoreGraphics applies a slight colour conversion even between two
+        // DeviceRGB contexts; the dominant channel still identifies the ink.
+        XCTAssertLessThan(firstPixel.green, 64)
+        XCTAssertEqual(firstPixel.alpha, 255)
+
+        let gapPixel = pixels.rgba(x: 24, y: 12)
+        XCTAssertEqual(gapPixel.alpha, 0)
+
+        let secondPixel = pixels.rgba(x: 48, y: 12)
+        XCTAssertGreaterThan(secondPixel.green, 240)
+        XCTAssertLessThan(secondPixel.red, 64)
+        XCTAssertEqual(secondPixel.alpha, 255)
+    }
+
+    func testSingleFullSizeLayerReusesTheMemberBitmapWithoutCompositing() throws {
+        let member = MenuBarGroupMember.instance(UUID())
+        let ink = image(width: 20, height: 24, red: 1, green: 0, blue: 0)
+        let layout = try XCTUnwrap(MenuBarGroupRenderer.layout([
+            MenuBarGroupMemberInk(
+                member: member,
+                system: nil,
+                custom: ink,
+                size: NSSize(width: 10, height: 12)
+            ),
+        ], gap: 4))
+
+        let layer = MenuBarGroupRenderer.composeLayer(layout, scale: 2) { $0.custom }
+
+        XCTAssertTrue(
+            layer === ink,
+            "a sole layer filling the group must present its cached bitmap directly"
+        )
+    }
+
+    func testSingleSmallerContributorIsStillCentredInTheGroupLayer() throws {
+        let systemMember = MenuBarGroupMember.instance(UUID())
+        let customMember = MenuBarGroupMember.instance(UUID())
+        let small = image(width: 20, height: 16, red: 0, green: 1, blue: 0)
+        let layout = try XCTUnwrap(MenuBarGroupRenderer.layout([
+            MenuBarGroupMemberInk(
+                member: systemMember,
+                system: image(width: 20, height: 24),
+                custom: nil,
+                size: NSSize(width: 10, height: 12)
+            ),
+            MenuBarGroupMemberInk(
+                member: customMember,
+                system: nil,
+                custom: small,
+                size: NSSize(width: 10, height: 8)
+            ),
+        ], gap: 4))
+
+        let layer = try XCTUnwrap(
+            MenuBarGroupRenderer.composeLayer(layout, scale: 2) { $0.custom }
+        )
+        XCTAssertFalse(layer === small)
+        XCTAssertEqual(layer.width, 48)
+        XCTAssertEqual(layer.height, 24)
+        let pixels = try PixelBuffer(image: layer)
+        let centred = pixels.rgba(x: 38, y: 12)
+        XCTAssertGreaterThan(centred.green, 240)
+        XCTAssertEqual(centred.alpha, 255)
+        XCTAssertEqual(pixels.rgba(x: 4, y: 12).alpha, 0)
+    }
+
+    private func image(width: CGFloat, height: CGFloat) -> CGImage {
+        image(width: width, height: height, red: 1, green: 1, blue: 1)
+    }
+
+    private func image(
+        width: CGFloat,
+        height: CGFloat,
+        red: CGFloat,
+        green: CGFloat,
+        blue: CGFloat
+    ) -> CGImage {
+        let pixelWidth = Int(width)
+        let pixelHeight = Int(height)
+        let context = CGContext(
+            data: nil,
+            width: pixelWidth,
+            height: pixelHeight,
+            bitsPerComponent: 8,
+            bytesPerRow: pixelWidth * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        context.setFillColor(CGColor(red: red, green: green, blue: blue, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
+        return context.makeImage()!
     }
 }
