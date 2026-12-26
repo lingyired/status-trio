@@ -1516,6 +1516,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "تكوين الأنوية";
 "hardware.detail.renderer" = "العارض";
+"hardware.detail.frameRate" = "معدل الإطارات";
 "hardware.detail.tiler" = "المبلط";
 "hardware.detail.gpuMemory" = "ذاكرة GPU (مشتركة)";
 "hardware.detail.device" = "الجهاز";

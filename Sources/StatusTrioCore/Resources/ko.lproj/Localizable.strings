@@ -1515,6 +1515,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "코어 구성";
 "hardware.detail.renderer" = "렌더러";
+"hardware.detail.frameRate" = "프레임 속도";
 "hardware.detail.tiler" = "타일러";
 "hardware.detail.gpuMemory" = "GPU 메모리(공유)";
 "hardware.detail.device" = "장치";

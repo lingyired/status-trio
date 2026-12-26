@@ -1516,6 +1516,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "核心組成";
 "hardware.detail.renderer" = "算繪器";
+"hardware.detail.frameRate" = "影格率";
 "hardware.detail.tiler" = "分塊器";
 "hardware.detail.gpuMemory" = "GPU 記憶體（共享）";
 "hardware.detail.device" = "裝置";

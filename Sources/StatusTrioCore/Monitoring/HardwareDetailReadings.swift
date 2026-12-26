@@ -27,6 +27,8 @@ struct GPUDetailReading: Equatable, Sendable {
     var tilerUtilization: Double?
     var inUseSystemMemoryBytes: UInt64?
     var sampledAt: Date
+    /// Frames per second on the busiest display; nil when not exposed.
+    var framesPerSecond: Double? = nil
 }
 
 /// Structured memory detail. Categories are deliberately NOT presented as an
