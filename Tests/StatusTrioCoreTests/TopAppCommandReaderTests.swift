@@ -234,23 +234,30 @@ struct TopAppCommandReaderTests {
         #expect(samples.allSatisfy { $0.secondaryValue == 4_194_304 })
     }
 
-    @Test func testMemorySkipsRowsWithoutAReadableFootprint() async {
+    @Test func testMemoryFallsBackToRSSWhenFootprintIsUnreadable() async {
         let output = """
         PID   RSS COMM
             1  1024 Readable
             2  2048 OtherUser
+            3  3072 ZeroFootprint
         """
         let reader = TopAppMemoryReader(
             executor: RecordingTopAppExecutor(output: Data(output.utf8)),
             metadataReader: StubMetadataReader(names: [:]),
-            footprintReader: StubFootprintReader(values: [1: 2_000_000])
+            footprintReader: StubFootprintReader(values: [1: 2_000_000, 3: 0])
         )
         let result = await reader.read()
         guard case .success(let samples) = result else {
             Issue.record("expected samples, got \(result)")
             return
         }
-        #expect(samples.map(\.metadata.identity.pid) == [1])
+        #expect(samples.map(\.metadata.identity.pid) == [1, 2, 3])
+        #expect(samples[0].value == 2_000_000)
+        #expect(samples[0].secondaryValue == 1_048_576)
+        #expect(samples[1].value == 2_097_152)
+        #expect(samples[1].secondaryValue == 2_097_152)
+        #expect(samples[2].value == 3_145_728)
+        #expect(samples[2].secondaryValue == 3_145_728)
     }
 
 }

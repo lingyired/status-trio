@@ -126,7 +126,8 @@ struct SystemProcessMetadataReader: ProcessMetadataReading {
 protocol ProcessFootprintReading: Sendable {
     /// Nil when the process has exited, or belongs to another user and the
     /// kernel answers EPERM. A Developer ID app cannot read other users'
-    /// task data, so those rows cannot be ranked by footprint.
+    /// task data (including root-owned Parallels VMs and system daemons), so
+    /// callers fall back to the resident size `ps` still reports.
     func footprintBytes(for pid: Int32) -> UInt64?
 }
 
@@ -339,7 +340,9 @@ struct TopAppCPUReader: Sendable {
 }
 
 /// Reads every process's physical footprint (primary, Activity Monitor/top MEM
-/// semantics) and resident size (secondary, ps RSS semantics).
+/// semantics) and resident size (secondary, ps RSS semantics). Rows whose
+/// footprint the kernel denies fall back to RSS as the primary value, so
+/// root-owned processes such as Parallels VMs stay in the ranking.
 ///
 /// No pre-ranking cut is applied: helpers that are individually small enough to
 /// fall outside a top-N snapshot must still reach the aggregator, otherwise an
@@ -361,8 +364,9 @@ struct TopAppMemoryReader: Sendable {
 
     func read() async -> Result<[ProcessUsageSample], TopAppReadError> {
         // RSS still comes from `ps`; footprint comes from libproc in the same
-        // tick. Rows whose footprint is unreadable (other users' processes) are
-        // skipped rather than ranked with a different definition.
+        // tick. Root-owned and other-user processes answer EPERM to
+        // `proc_pid_rusage`, so their readable RSS keeps them in the ranking
+        // instead of dropping them from the list entirely.
         let result = await executor.run(
             executableURL: URL(fileURLWithPath: "/bin/ps"),
             arguments: ["-Aceo", "pid,rss,comm"]
@@ -377,13 +381,13 @@ struct TopAppMemoryReader: Sendable {
             case .success(let rows):
                 let samples = rows.compactMap { row -> ProcessUsageSample? in
                     guard row.memoryBytes > 0,
-                          let footprint = footprintReader.footprintBytes(for: row.pid),
-                          footprint > 0,
                           let metadata = metadataReader.metadata(for: row.pid, fallbackName: row.name)
                     else { return nil }
+                    let footprint = footprintReader.footprintBytes(for: row.pid)
+                    let physical = footprint.flatMap { $0 > 0 ? $0 : nil } ?? row.memoryBytes
                     return ProcessUsageSample(
                         metadata: metadata,
-                        value: Double(footprint),
+                        value: Double(physical),
                         secondaryValue: Double(row.memoryBytes)
                     )
                 }

@@ -78,8 +78,8 @@ struct ProcessAppResolution: Equatable, Sendable {
 
 /// One ranked row. Network rows use `value` for download bytes/second and
 /// `upload` for upload bytes/second; memory rows use `value` for physical
-/// footprint and `secondaryValue` for resident memory. Every other metric
-/// leaves both nil.
+/// footprint (RSS when the kernel denies footprint access) and
+/// `secondaryValue` for resident memory. Every other metric leaves both nil.
 struct TopAppRow: Equatable, Identifiable, Sendable {
     let id: TopAppIdentity
     let name: String
