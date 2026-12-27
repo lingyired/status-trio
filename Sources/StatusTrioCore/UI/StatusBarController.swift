@@ -201,6 +201,8 @@ final class StatusBarController: NSObject {
     private var refreshIntervalCancellable: AnyCancellable?
     private var powerDemandCancellable: AnyCancellable?
     private var panelBackgroundCancellable: AnyCancellable?
+    private var panelLiquidGlassCancellable: AnyCancellable?
+    private var systemColorsCancellable: AnyCancellable?
     private var reduceTransparencyCancellable: AnyCancellable?
     /// Issue #406: forces the user's appearance on the two panel windows only.
     private var appAppearance: AppWindowAppearance?
@@ -379,6 +381,7 @@ final class StatusBarController: NSObject {
     )
     private var popoverDismissMonitor: Any?
     private var volumeScrollMonitor: Any?
+    private var sliderSelectionDismissMonitor: Any?
     private var volumeScrollAdjustment = PopupVolumeScrollAdjustment()
     private var volumeScrollSession = PopupVolumeScrollSession()
     private var brightnessScrollSession = PopupLevelScrollSession()
@@ -676,6 +679,26 @@ final class StatusBarController: NSObject {
             .sink { [weak self] style in
                 self?.popover.applyBackgroundStyle(style)
                 self?.detailPanel.applyBackgroundStyle(style)
+            }
+
+        panelLiquidGlassCancellable = Publishers.CombineLatest3(
+            settings.$panelLiquidGlassTranslucency,
+            settings.$panelLiquidGlassUsesAccentTint,
+            settings.$panelLiquidGlassLayout
+        )
+            .map { LiquidGlassAppearance(translucency: $0, usesAccentTint: $1, layout: $2) }
+            .removeDuplicates()
+            .sink { [weak self] appearance in
+                self?.popover.applyLiquidGlassAppearance(appearance)
+                self?.detailPanel.applyLiquidGlassAppearance(appearance)
+            }
+
+        systemColorsCancellable = NotificationCenter.default
+            .publisher(for: NSColor.systemColorsDidChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.popover.refreshLiquidGlassAppearanceForSystemColors()
+                self?.detailPanel.refreshLiquidGlassAppearanceForSystemColors()
             }
 
         // Issue #406: the status panel and its attached detail panel follow the
@@ -1657,8 +1680,18 @@ final class StatusBarController: NSObject {
             // instead of re-reading it.
             .sink { [weak self] enabled in self?.syncDetailPresentation(enabled: enabled) }
             .store(in: &detailCancellables)
+        Publishers.CombineLatest(
+            settings.$popupPanelScrollWheelAdjustsSliders,
+            settings.$popupPanelSliderScrollTrigger
+        )
+        .sink { [weak self] wheelAdjustsSliders, trigger in
+            self?.popoverScrollTargets.sliderScrollTrigger =
+                wheelAdjustsSliders ? trigger : .hover
+        }
+        .store(in: &detailCancellables)
         panelViewModel.routeDidChange = { [weak self] route in
             guard let self else { return }
+            self.popoverScrollTargets.clearSelection()
             // Switching from one detail to another keeps the same side window.
             // Its content already observes the shared view model, so touching
             // the window here would only re-order it and make the group flicker.
@@ -1786,6 +1819,7 @@ final class StatusBarController: NSObject {
         detailPanel.installContent(
             hostingController,
             backgroundStyle: settings.panelBackgroundStyle,
+            liquidGlassAppearance: settings.panelLiquidGlassAppearance,
             measurementID: measurementID
         )
     }
@@ -1834,6 +1868,7 @@ final class StatusBarController: NSObject {
         // would add a second owner and can reset the measured window frame.
         popover.installContent(hostingController,
                                backgroundStyle: settings.panelBackgroundStyle,
+                               liquidGlassAppearance: settings.panelLiquidGlassAppearance,
                                measurementID: measurementID)
     }
 
@@ -2623,13 +2658,45 @@ final class StatusBarController: NSObject {
             }
             return shouldConsume ? nil : event
         }
+        sliderSelectionDismissMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
+            let boxedEvent = UncheckedSendableNSEvent(event: event)
+            MainActor.assumeIsolated {
+                self?.handleSliderSelectionDismissEvent(boxedEvent.event)
+            }
+            return event
+        }
     }
 
     private func removeVolumeScrollMonitor() {
-        guard let volumeScrollMonitor else { return }
-        NSEvent.removeMonitor(volumeScrollMonitor)
-        self.volumeScrollMonitor = nil
+        if let volumeScrollMonitor {
+            NSEvent.removeMonitor(volumeScrollMonitor)
+            self.volumeScrollMonitor = nil
+        }
+        if let sliderSelectionDismissMonitor {
+            NSEvent.removeMonitor(sliderSelectionDismissMonitor)
+            self.sliderSelectionDismissMonitor = nil
+        }
+        popoverScrollTargets.clearSelection()
         resetVolumeScrollSession()
+    }
+
+    private func handleSliderSelectionDismissEvent(_ event: NSEvent) {
+        guard let selected = popoverScrollTargets.selectedTarget else { return }
+        if event.type == .keyDown {
+            if event.keyCode == 53 { // Escape
+                popoverScrollTargets.clearSelection()
+            }
+            return
+        }
+        let panelWindow = popover.contentViewController?.view.window
+        guard event.window === panelWindow else {
+            popoverScrollTargets.clearSelection()
+            return
+        }
+        let clickedTarget = popoverScrollTargets.target(at: event.locationInWindow, in: panelWindow)
+        if clickedTarget != selected {
+            popoverScrollTargets.clearSelection()
+        }
     }
 
     private func shouldConsumeVolumeScrollWheel(_ event: NSEvent) -> Bool {
@@ -2668,9 +2735,16 @@ final class StatusBarController: NSObject {
         //    before any scroll view or the panel-wide fallback (issue #256).
         //    With wheel slider adjustment off, the event stays with the panel's
         //    scroll view instead (issue #417).
+        if settings.popupPanelSliderScrollTrigger.requiresClickToSelect,
+           let selected = popoverScrollTargets.selectedTarget,
+           target != selected {
+            popoverScrollTargets.clearSelection()
+        }
         switch PanelScrollSliderRouting.decision(
             target: target,
-            wheelAdjustsSliders: settings.popupPanelScrollWheelAdjustsSliders
+            wheelAdjustsSliders: settings.popupPanelScrollWheelAdjustsSliders,
+            trigger: settings.popupPanelSliderScrollTrigger,
+            selectedTarget: popoverScrollTargets.selectedTarget
         ) {
         case .adjust(let target):
             return consumeScroll(target: target, event: event)

@@ -160,6 +160,13 @@ final class StatusPanelViewModel: ObservableObject {
     /// it to `.solid`. The SwiftUI card layer reads this to pick the matching
     /// card surface instead of guessing from `ColorScheme`.
     @Published private(set) var effectivePanelBackgroundStyle: PanelBackgroundStyle
+    @Published private(set) var effectiveLiquidGlassAppearance: LiquidGlassAppearance
+    @Published private(set) var systemColorsRevision: Int = 0
+
+    var usesFloatingGlassCards: Bool {
+        effectivePanelBackgroundStyle == .liquidGlass
+            && effectiveLiquidGlassAppearance.layout == .floatingCards
+    }
 
     /// The summary sections actually rendered. The brightness section is
     /// dropped when every display is hidden, so a fully hidden list leaves no
@@ -226,6 +233,12 @@ final class StatusPanelViewModel: ObservableObject {
     @Published private(set) var panelLevelSliderMatchesBrightnessThickness: Bool
     @Published private(set) var statusPanelBoldTextEnabled: Bool
     @Published private(set) var statusPanelMediumTextEnabled: Bool
+    @Published private(set) var statusPanelBoldAllTextEnabled: Bool
+    @Published private(set) var statusPanelAllTextWeight: StatusPanelAllTextWeight
+
+    var effectivePanelAllTextWeight: StatusPanelAllTextWeight? {
+        statusPanelBoldAllTextEnabled ? statusPanelAllTextWeight : nil
+    }
     /// Legacy macOS 13–15 "立即充满电" row on the battery details page. Mirrored
     /// here so turning its setting off hides the row in an already-open panel;
     /// reading `SettingsStore` directly left the row visible until the panel
@@ -337,6 +350,8 @@ final class StatusPanelViewModel: ObservableObject {
             settings.panelLevelSliderMatchesBrightnessThickness
         statusPanelBoldTextEnabled = settings.statusPanelBoldTextEnabled
         statusPanelMediumTextEnabled = settings.statusPanelMediumTextEnabled
+        statusPanelBoldAllTextEnabled = settings.statusPanelBoldAllTextEnabled
+        statusPanelAllTextWeight = settings.statusPanelAllTextWeight
         showsLegacyChargeToFullButton = settings.showsLegacyChargeToFullButton
         showsHardwareRings = settings.showsHardwareRings
         showsHardwareSummaryRow = settings.showsHardwareSummaryRow
@@ -430,6 +445,7 @@ final class StatusPanelViewModel: ObservableObject {
             for: settings.panelBackgroundStyle,
             reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         )
+        effectiveLiquidGlassAppearance = settings.panelLiquidGlassAppearance
         refreshAll()
     }
 
@@ -455,6 +471,12 @@ final class StatusPanelViewModel: ObservableObject {
         }
         if statusPanelMediumTextEnabled != settings.statusPanelMediumTextEnabled {
             statusPanelMediumTextEnabled = settings.statusPanelMediumTextEnabled
+        }
+        if statusPanelBoldAllTextEnabled != settings.statusPanelBoldAllTextEnabled {
+            statusPanelBoldAllTextEnabled = settings.statusPanelBoldAllTextEnabled
+        }
+        if statusPanelAllTextWeight != settings.statusPanelAllTextWeight {
+            statusPanelAllTextWeight = settings.statusPanelAllTextWeight
         }
         let caps: [HardwareMonitorMetric: Double] = [
             .downloadSpeed: settings.hardwareDownloadCapMbps,
@@ -722,6 +744,22 @@ final class StatusPanelViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        settings.$statusPanelBoldAllTextEnabled
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                guard let self else { return }
+                if self.statusPanelBoldAllTextEnabled != enabled { self.statusPanelBoldAllTextEnabled = enabled }
+            }
+            .store(in: &cancellables)
+
+        settings.$statusPanelAllTextWeight
+            .removeDuplicates()
+            .sink { [weak self] weight in
+                guard let self else { return }
+                if self.statusPanelAllTextWeight != weight { self.statusPanelAllTextWeight = weight }
+            }
+            .store(in: &cancellables)
+
         Publishers.CombineLatest(settings.$hardwareDownloadCapMbps, settings.$hardwareUploadCapMbps)
             .removeDuplicates { $0.0 == $1.0 && $0.1 == $1.1 }
             .sink { [weak self] download, upload in
@@ -760,6 +798,25 @@ final class StatusPanelViewModel: ObservableObject {
             // style so the SwiftUI card surface updates in place instead of
             // waiting for the next panel reopen.
             .sink { [weak self] style in self?.applyEffectivePanelBackgroundStyle(for: style) }
+            .store(in: &cancellables)
+        Publishers.CombineLatest3(
+            settings.$panelLiquidGlassTranslucency,
+            settings.$panelLiquidGlassUsesAccentTint,
+            settings.$panelLiquidGlassLayout
+        )
+            .map { LiquidGlassAppearance(translucency: $0, usesAccentTint: $1, layout: $2) }
+            .removeDuplicates()
+            .sink { [weak self] appearance in
+                guard let self, self.effectiveLiquidGlassAppearance != appearance else { return }
+                self.effectiveLiquidGlassAppearance = appearance
+            }
+            .store(in: &cancellables)
+        NotificationCenter.default
+            .publisher(for: NSColor.systemColorsDidChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.systemColorsRevision &+= 1
+            }
             .store(in: &cancellables)
         NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)

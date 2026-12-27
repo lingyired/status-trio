@@ -5,6 +5,8 @@ struct PopoverSectionView: View {
     @ObservedObject var store: SettingsStore
     let statusStore: SystemStatusStore
     @EnvironmentObject private var localization: Localization
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var systemLiquidGlassTranslucency = LiquidGlassAppearance.systemTranslucency()
 
     var body: some View {
         SettingsPage {
@@ -16,6 +18,15 @@ struct PopoverSectionView: View {
             levelSliderGroup
             scrollDirectionGroup
             openBehaviorGroup
+        }
+        .onAppear {
+            refreshSystemLiquidGlassTranslucency()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            refreshSystemLiquidGlassTranslucency()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshSystemLiquidGlassTranslucency()
         }
     }
 
@@ -62,6 +73,29 @@ struct PopoverSectionView: View {
                 subtitle: localization.string(.settingsPopupWheelAdjustsSlidersDescription),
                 isOn: $store.popupPanelScrollWheelAdjustsSliders
             )
+            if store.popupPanelScrollWheelAdjustsSliders {
+                SettingsDivider()
+                SettingsRow(
+                    "cursorarrow.click",
+                    tint: .indigo,
+                    title: localization.string(.settingsPopupSliderScrollTrigger),
+                    subtitle: localization.string(.settingsPopupSliderScrollTriggerDescription)
+                ) {
+                    Picker(
+                        localization.string(.settingsPopupSliderScrollTrigger),
+                        selection: $store.popupPanelSliderScrollTrigger
+                    ) {
+                        Text(localization.string(.settingsPopupSliderScrollTriggerHover))
+                            .tag(PopupSliderScrollTrigger.hover)
+                        Text(localization.string(.settingsPopupSliderScrollTriggerClickAndAdjust))
+                            .tag(PopupSliderScrollTrigger.clickToSelectAndAdjust)
+                        Text(localization.string(.settingsPopupSliderScrollTriggerClickOnly))
+                            .tag(PopupSliderScrollTrigger.clickToSelectOnly)
+                    }
+                    .labelsHidden()
+                    .settingsMenuPickerWidth()
+                }
+            }
             SettingsToggleRow(
                 symbol: "arrow.up.arrow.down",
                 tint: .indigo,
@@ -169,9 +203,97 @@ struct PopoverSectionView: View {
                     }
                 },
                 preview: { style in
-                    PanelBackgroundStylePreview(style: style)
+                    PanelBackgroundStylePreview(
+                        style: style,
+                        liquidGlassAppearance: liquidGlassPreviewAppearance
+                    )
                 }
             )
+            if store.panelBackgroundStyle == .liquidGlass && PanelBackgroundStyle.isLiquidGlassAvailable {
+                SettingsDivider()
+                SettingsRow(
+                    "rectangle.grid.1x2",
+                    tint: .purple,
+                    title: localization.string(.settingsPanelLiquidGlassLayout),
+                    subtitle: localization.string(.settingsPanelLiquidGlassLayoutDescription)
+                ) {
+                    Picker("", selection: $store.panelLiquidGlassLayout) {
+                        ForEach(LiquidGlassLayout.allCases) { layout in
+                            Text(liquidGlassLayoutLabel(layout)).tag(layout)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .disabled(reduceTransparency)
+                }
+                SettingsDivider()
+                SettingsRow(
+                    "square.stack.3d.up",
+                    tint: .purple,
+                    title: localization.string(.settingsPanelLiquidGlassPreset),
+                    subtitle: localization.string(.settingsPanelLiquidGlassPresetDescription)
+                ) {
+                    Picker("", selection: Binding(
+                        get: { store.panelLiquidGlassPreset },
+                        set: { store.applyLiquidGlassPreset($0) }
+                    )) {
+                        ForEach(LiquidGlassPreset.allCases) { preset in
+                            Text(liquidGlassPresetLabel(preset)).tag(preset)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .disabled(reduceTransparency)
+                }
+                SettingsDivider()
+                SettingsRow(
+                    SymbolFallback.name("drop.halffull", "aqi.medium"),
+                    tint: .purple,
+                    title: localization.string(.settingsPanelLiquidGlassTranslucency),
+                    subtitle: localization.string(
+                        store.panelLiquidGlassUsesSystemTranslucency
+                            ? .settingsPanelLiquidGlassSystemTranslucencyDescription
+                            : .settingsPanelLiquidGlassTranslucencyDescription
+                    )
+                ) {
+                    HStack(spacing: 8) {
+                        Slider(
+                            value: Binding(
+                                get: { liquidGlassSliderValue },
+                                set: { store.setLiquidGlassTranslucencyFromSlider($0) }
+                            ),
+                            in: LiquidGlassAppearance.translucencyRange
+                        )
+                        .frame(width: 130)
+                        .controlSize(.small)
+                        .disabled(reduceTransparency)
+                        .accessibilityLabel(localization.string(.settingsPanelLiquidGlassTranslucency))
+                        .accessibilityValue(liquidGlassTranslucencyLabel)
+
+                        Text(liquidGlassTranslucencyLabel)
+                            .monospacedDigit()
+                            .foregroundStyle(reduceTransparency ? .tertiary : .primary)
+                            .frame(minWidth: 48, alignment: .trailing)
+                    }
+                }
+                SettingsDivider()
+                SettingsToggleRow(
+                    symbol: "paintpalette",
+                    tint: .purple,
+                    title: localization.string(.settingsPanelLiquidGlassAccentTint),
+                    subtitle: localization.string(.settingsPanelLiquidGlassAccentTintDescription),
+                    isOn: $store.panelLiquidGlassUsesAccentTint
+                )
+                .disabled(reduceTransparency)
+                if reduceTransparency {
+                    SettingsDivider()
+                    SettingsHintRow(
+                        text: localization.string(.settingsPanelLiquidGlassReduceTransparencyHint)
+                    )
+                }
+            }
             SettingsDivider()
             // Issue #406: the appearance of the app's own windows. It lives
             // beside the panel background because both decide how the panel is
@@ -203,6 +325,32 @@ struct PopoverSectionView: View {
                     set: { store.applyPanelBoldTextToggle($0) }
                 )
             )
+            SettingsDivider()
+            SettingsToggleRow(
+                symbol: "textformat",
+                tint: .purple,
+                title: localization.string(.settingsPanelBoldAllText),
+                subtitle: localization.string(.settingsPanelBoldAllTextDescription),
+                isOn: $store.statusPanelBoldAllTextEnabled
+            )
+            if store.statusPanelBoldAllTextEnabled {
+                SettingsDivider()
+                SettingsRow(
+                    "lineweight",
+                    tint: .purple,
+                    title: localization.string(.settingsPanelAllTextWeight),
+                    subtitle: localization.string(.settingsPanelAllTextWeightDescription)
+                ) {
+                    Picker("", selection: $store.statusPanelAllTextWeight) {
+                        ForEach(StatusPanelAllTextWeight.allCases) { weight in
+                            Text(allTextWeightLabel(weight)).tag(weight)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
         }
     }
 
@@ -214,6 +362,58 @@ struct PopoverSectionView: View {
         case .light: return localization.string(.settingsAppearanceLight)
         case .dark: return localization.string(.settingsAppearanceDark)
         }
+    }
+
+    private func liquidGlassLayoutLabel(_ layout: LiquidGlassLayout) -> String {
+        switch layout {
+        case .unified: return localization.string(.settingsPanelLiquidGlassLayoutUnified)
+        case .floatingCards: return localization.string(.settingsPanelLiquidGlassLayoutFloatingCards)
+        }
+    }
+
+    private func liquidGlassPresetLabel(_ preset: LiquidGlassPreset) -> String {
+        switch preset {
+        case .system: return localization.string(.settingsPanelLiquidGlassPresetSystem)
+        case .frosted: return localization.string(.settingsPanelLiquidGlassPresetFrosted)
+        case .standard: return localization.string(.settingsPanelLiquidGlassPresetStandard)
+        case .clear: return localization.string(.settingsPanelLiquidGlassPresetClear)
+        case .custom: return localization.string(.settingsPanelLiquidGlassPresetCustom)
+        }
+    }
+
+    private func allTextWeightLabel(_ weight: StatusPanelAllTextWeight) -> String {
+        switch weight {
+        case .medium: return localization.string(.settingsPanelAllTextWeightMedium)
+        case .semibold: return localization.string(.settingsPanelAllTextWeightSemibold)
+        case .bold: return localization.string(.settingsPanelAllTextWeightBold)
+        case .heavy: return localization.string(.settingsPanelAllTextWeightHeavy)
+        }
+    }
+
+    private var liquidGlassTranslucencyLabel: String {
+        (liquidGlassSliderValue / 100).formatted(
+            .percent.precision(.fractionLength(0)).locale(localization.resolvedLanguage.locale)
+        )
+    }
+
+    private var liquidGlassSliderValue: Double {
+        store.panelLiquidGlassUsesSystemTranslucency
+            ? systemLiquidGlassTranslucency
+            : store.panelLiquidGlassTranslucency
+    }
+
+    private var liquidGlassPreviewAppearance: LiquidGlassAppearance {
+        LiquidGlassAppearance(
+            translucency: liquidGlassSliderValue,
+            usesAccentTint: store.panelLiquidGlassUsesAccentTint,
+            layout: store.panelLiquidGlassLayout
+        )
+    }
+
+    private func refreshSystemLiquidGlassTranslucency() {
+        let next = LiquidGlassAppearance.systemTranslucency()
+        guard systemLiquidGlassTranslucency != next else { return }
+        systemLiquidGlassTranslucency = next
     }
 
     /// How the panel's level sliders are drawn. This is secondary to the
@@ -327,17 +527,42 @@ struct PopoverSectionView: View {
 /// a settings swatch, so the glass entry is an honest visual approximation.
 private struct PanelBackgroundStylePreview: View {
     let style: PanelBackgroundStyle
+    var liquidGlassAppearance: LiquidGlassAppearance = .standard
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             background
-            cardSwatch.padding(7)
+            if style == .liquidGlass && liquidGlassAppearance.layout == .floatingCards {
+                floatingCardsSwatch.padding(6)
+            } else {
+                cardSwatch.padding(7)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
         )
+    }
+
+    private var floatingCardsSwatch: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                miniGlassPill
+                miniGlassPill
+            }
+            miniGlassPill
+        }
+    }
+
+    private var miniGlassPill: some View {
+        RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(Color.primary.opacity(0.10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.45), lineWidth: 0.75)
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// The miniature power card. Its surface follows the panel style the same way
@@ -383,18 +608,32 @@ private struct PanelBackgroundStylePreview: View {
     private var background: some View {
         switch style {
         case .liquidGlass:
+            let spec = liquidGlassAppearance.resolvedRenderSpec()
+            let sheenOpacity = spec.glassStyle == .clear ? 0.22 : 0.35
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [.white.opacity(0.35), .clear],
+                                colors: [.white.opacity(sheenOpacity), .clear],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                 )
+                .overlay {
+                    if spec.neutralTintAlpha > 0 {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color(nsColor: .windowBackgroundColor).opacity(spec.neutralTintAlpha))
+                    }
+                }
+                .overlay {
+                    if spec.accentTintAlpha > 0 {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.accentColor.opacity(min(0.28, spec.accentTintAlpha * 1.5)))
+                    }
+                }
         case .classicMaterial:
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(.regularMaterial)

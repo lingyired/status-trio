@@ -283,6 +283,7 @@ private struct QuickActionTileView: View {
 
     @EnvironmentObject private var localization: Localization
     @Environment(\.panelCardSurfaceStyle) private var cardStyle
+    @Environment(\.panelFloatingGlassAppearance) private var floatingGlassAppearance
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
 
@@ -298,7 +299,12 @@ private struct QuickActionTileView: View {
 
     /// Compact metrics for the five-column square. The four-column tile keeps
     /// the shipped sizes that match a hardware ring card.
-    private var tileCornerRadius: CGFloat { isCompact ? 9 : 11 }
+    private var tileCornerRadius: CGFloat {
+        if floatingGlassAppearance != nil {
+            return isCompact ? 14 : 18
+        }
+        return isCompact ? 9 : 11
+    }
     private var iconSize: CGFloat { isCompact ? 13 : 16 }
     private var iconHeight: CGFloat { isCompact ? 14 : 19 }
     private var titleSize: CGFloat { isCompact ? 9 : 10 }
@@ -323,8 +329,10 @@ private struct QuickActionTileView: View {
         .background { tileBackground }
         .clipShape(RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
-                .strokeBorder(Color.primary.opacity(presentation.isOn ? 0.14 : 0.08), lineWidth: 1)
+            if floatingGlassAppearance == nil {
+                RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(presentation.isOn ? 0.14 : 0.08), lineWidth: 1)
+            }
         }
         .overlay {
             RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
@@ -380,12 +388,14 @@ private struct QuickActionTileView: View {
                 Spacer(minLength: 0)
 
                 Image(systemName: presentation.action.symbolName)
-                    .font(.system(size: iconSize, weight: .semibold))
+                    .font(.system(size: iconSize))
+                    .statusPanelSemiboldWeight()
                     .foregroundStyle(presentation.isOn ? effectiveTint : Color.secondary)
                     .frame(height: iconHeight)
 
                 Text(presentation.shortTitle)
-                    .font(.system(size: titleSize, weight: .semibold))
+                    .font(.system(size: titleSize))
+                    .statusPanelSemiboldWeight()
                     .foregroundStyle(presentation.isOn ? Color.primary : Color.secondary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
@@ -429,6 +439,21 @@ private struct QuickActionTileView: View {
     private var tileBackground: some View {
         switch cardStyle {
         case .glass:
+            if #available(macOS 26.0, *), let floatingGlassAppearance {
+                ZStack {
+                    FloatingGlassBackdropView(
+                        appearance: floatingGlassAppearance,
+                        cornerRadius: tileCornerRadius,
+                        isInteractive: true
+                    )
+                    RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
+                        .strokeBorder(Color.black.opacity(colorScheme == .light ? 0.10 : 0), lineWidth: 0.75)
+                    if presentation.isOn {
+                        effectiveTint.opacity(colorScheme == .dark ? 0.24 : 0.18)
+                            .allowsHitTesting(false)
+                    }
+                }
+            } else
             if #available(macOS 26.0, *), PanelCardSurfaceExperiment.useNative {
                 if presentation.isOn {
                     Rectangle()

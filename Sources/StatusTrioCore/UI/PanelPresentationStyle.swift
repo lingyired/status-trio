@@ -52,12 +52,14 @@ struct PanelActionGlyph: View {
     /// A row may pin the symbol to its measured centre when a taller neighbouring
     /// text block makes the default optical correction unnecessary.
     var verticalOpticalOffset: CGFloat? = nil
+    var rotationDegrees: Double = 0
 
     var body: some View {
         Group {
             if let size {
                 Image(systemName: systemName)
                     .font(font)
+                    .rotationEffect(.degrees(rotationDegrees))
                     .frame(width: size, height: size, alignment: .center)
                     .contentShape(Rectangle())
             } else {
@@ -65,6 +67,7 @@ struct PanelActionGlyph: View {
                 // and a wide gear then read the same distance apart.
                 Image(systemName: systemName)
                     .font(font)
+                    .rotationEffect(.degrees(rotationDegrees))
                     .padding(.horizontal, PanelSummaryActionMetrics.iconInset)
                     .frame(height: PanelSummaryActionMetrics.hitTarget)
                     .contentShape(Rectangle())
@@ -79,6 +82,39 @@ struct PanelActionGlyph: View {
     /// introducing a compensating drift in the opposite direction.
     private var defaultOpticalOffsetY: CGFloat {
         systemName == "gearshape" ? -0.25 : 0
+    }
+}
+
+/// Button wrapper that gives every refresh icon a crisp 360-degree clockwise
+/// spin on tap, and keeps rotating cleanly while an async refresh (`isBusy`)
+/// remains active.
+struct SpinningRefreshButton<Label: View>: View {
+    var isBusy: Bool = false
+    let action: () -> Void
+    @ViewBuilder let label: (_ rotationDegrees: Double) -> Label
+
+    @State private var rotationDegrees: Double = 0
+
+    var body: some View {
+        Button {
+            if !isBusy {
+                withAnimation(.easeInOut(duration: 0.5)) {
+                    rotationDegrees += 360
+                }
+            }
+            action()
+        } label: {
+            label(rotationDegrees)
+        }
+        .task(id: isBusy) {
+            guard isBusy else { return }
+            while !Task.isCancelled {
+                withAnimation(.linear(duration: 0.65)) {
+                    rotationDegrees += 360
+                }
+                try? await Task.sleep(for: .milliseconds(650))
+            }
+        }
     }
 }
 

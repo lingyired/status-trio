@@ -226,6 +226,11 @@ final class AnchoredStatusPanel: NSPanel {
     override var canBecomeKey: Bool { !disablesKeyWindowForTesting }
     override var canBecomeMain: Bool { false }
 
+    @objc(_hasActiveAppearanceIgnoringKeyFocus)
+    private func keepsActiveGlassAppearanceIgnoringKeyFocus() -> Bool {
+        true
+    }
+
     var isShown: Bool { isVisible }
 
     // MARK: - Content
@@ -239,6 +244,7 @@ final class AnchoredStatusPanel: NSPanel {
     func installContent<Content: View>(
         _ hostingController: StatusPanelHostingController<Content>,
         backgroundStyle: PanelBackgroundStyle,
+        liquidGlassAppearance: LiquidGlassAppearance = .standard,
         measurementID: UUID? = nil
     ) {
         layoutMetrics.attachWindow(measurementID: measurementID) { [weak self] height in
@@ -274,7 +280,8 @@ final class AnchoredStatusPanel: NSPanel {
         layoutCoordinator.invalidate()
         let controller = StatusPanelContentViewController(
             hostingController: hostingController,
-            backgroundStyle: backgroundStyle
+            backgroundStyle: backgroundStyle,
+            liquidGlassAppearance: liquidGlassAppearance
         )
         contentViewController = controller
     }
@@ -285,6 +292,16 @@ final class AnchoredStatusPanel: NSPanel {
     func applyBackgroundStyle(_ style: PanelBackgroundStyle) {
         (contentViewController as? StatusPanelContentViewController)?
             .applyBackgroundStyle(style)
+    }
+
+    func applyLiquidGlassAppearance(_ appearance: LiquidGlassAppearance) {
+        (contentViewController as? StatusPanelContentViewController)?
+            .applyLiquidGlassAppearance(appearance)
+    }
+
+    func refreshLiquidGlassAppearanceForSystemColors() {
+        (contentViewController as? StatusPanelContentViewController)?
+            .refreshLiquidGlassAppearanceForSystemColors()
     }
 
     /// Rebuilds the background for a Reduce Transparency change without touching
@@ -1184,6 +1201,61 @@ final class SolidPanelBackgroundView: NSView {
     }
 }
 
+@available(macOS 26.0, *)
+final class AdaptiveGlassEffectView: NSGlassEffectView {
+    var ignoresHitTesting: Bool = false
+    var isInteractiveGlass: Bool = false {
+        didSet {
+            guard isInteractiveGlass != oldValue else { return }
+            applyInteractiveState()
+        }
+    }
+    var tintColorOverride: NSColor? = nil {
+        didSet {
+            guard tintColorOverride != oldValue else { return }
+            applyGlassAppearance()
+        }
+    }
+    var liquidGlassAppearance: LiquidGlassAppearance = .standard {
+        didSet {
+            guard liquidGlassAppearance != oldValue else { return }
+            applyGlassAppearance()
+        }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if ignoresHitTesting { return nil }
+        return super.hitTest(point)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyGlassAppearance()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyGlassAppearance()
+    }
+
+    func applyGlassAppearance() {
+        applyInteractiveState()
+        let spec = liquidGlassAppearance.resolvedRenderSpec()
+        style = spec.glassStyle == .clear ? .clear : .regular
+        if let tintColorOverride {
+            tintColor = tintColorOverride
+        } else {
+            tintColor = liquidGlassAppearance.resolvedTintColor(for: effectiveAppearance)
+        }
+    }
+
+    private func applyInteractiveState() {
+        if #available(macOS 27.0, *) {
+            effectIsInteractive = isInteractiveGlass
+        }
+    }
+}
+
 /// Hosts the SwiftUI content inside the panel's background.
 @MainActor
 final class StatusPanelContentViewController: NSViewController {
@@ -1192,6 +1264,7 @@ final class StatusPanelContentViewController: NSViewController {
     /// The user's chosen style. The effective style can differ when Reduce
     /// Transparency forces a solid fill.
     private(set) var backgroundStyle: PanelBackgroundStyle
+    private(set) var liquidGlassAppearance: LiquidGlassAppearance
     /// Injectable so tests can exercise the non-solid paths on a machine that
     /// has Reduce Transparency turned on.
     private let isReduceTransparencyEnabled: () -> Bool
@@ -1199,16 +1272,19 @@ final class StatusPanelContentViewController: NSViewController {
     /// The style actually installed last, so a Reduce Transparency toggle only
     /// rebuilds the background when the effective style really changed.
     private var installedEffectiveStyle: PanelBackgroundStyle?
+    private var installedUsesFloatingGlassCards: Bool?
 
     init(
         hostingController: NSViewController,
         backgroundStyle: PanelBackgroundStyle,
+        liquidGlassAppearance: LiquidGlassAppearance = .standard,
         isReduceTransparencyEnabled: @escaping () -> Bool = {
             NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         }
     ) {
         self.hostingController = hostingController
         self.backgroundStyle = backgroundStyle
+        self.liquidGlassAppearance = liquidGlassAppearance
         self.isReduceTransparencyEnabled = isReduceTransparencyEnabled
         super.init(nibName: nil, bundle: nil)
     }
@@ -1232,6 +1308,11 @@ final class StatusPanelContentViewController: NSViewController {
         installBackground(in: container)
     }
 
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        syncWindowShadow()
+    }
+
     /// Swaps the background without rebuilding the window or re-creating the
     /// SwiftUI content. Called when the setting changes while the panel exists.
     func applyBackgroundStyle(_ style: PanelBackgroundStyle) {
@@ -1241,12 +1322,34 @@ final class StatusPanelContentViewController: NSViewController {
         installBackground(in: view)
     }
 
+    func applyLiquidGlassAppearance(_ appearance: LiquidGlassAppearance) {
+        guard appearance != liquidGlassAppearance else { return }
+        let previousFloating = usesFloatingGlassCards
+        liquidGlassAppearance = appearance
+        guard isViewLoaded else { return }
+        if usesFloatingGlassCards != previousFloating {
+            installBackground(in: view)
+            return
+        }
+        if #available(macOS 26.0, *), let glass = backgroundView as? AdaptiveGlassEffectView {
+            glass.liquidGlassAppearance = appearance
+        }
+    }
+
+    func refreshLiquidGlassAppearanceForSystemColors() {
+        guard isViewLoaded else { return }
+        if #available(macOS 26.0, *), let glass = backgroundView as? AdaptiveGlassEffectView {
+            glass.applyGlassAppearance()
+        }
+    }
+
     /// Rebuilds the background when the effective style changes because the user
     /// toggled Reduce Transparency. Driven by the same system notification as the
     /// SwiftUI card layer so the window and its content never disagree.
     func refreshBackgroundForAccessibilityChange() {
         guard isViewLoaded else { return }
-        guard effectiveBackgroundStyle != installedEffectiveStyle else { return }
+        guard effectiveBackgroundStyle != installedEffectiveStyle
+                || usesFloatingGlassCards != installedUsesFloatingGlassCards else { return }
         installBackground(in: view)
     }
 
@@ -1259,12 +1362,30 @@ final class StatusPanelContentViewController: NSViewController {
         )
     }
 
+    var usesFloatingGlassCards: Bool {
+        effectiveBackgroundStyle == .liquidGlass
+            && liquidGlassAppearance.layout == .floatingCards
+    }
+
     private func installBackground(in container: NSView) {
         installedEffectiveStyle = effectiveBackgroundStyle
+        installedUsesFloatingGlassCards = usesFloatingGlassCards
         backgroundView?.removeFromSuperview()
         backgroundView = nil
         hostingController.view.removeFromSuperview()
 
+        if usesFloatingGlassCards {
+            container.layer?.cornerRadius = 0
+            container.layer?.masksToBounds = false
+            hostingController.view.frame = container.bounds
+            hostingController.view.autoresizingMask = [.width, .height]
+            container.addSubview(hostingController.view)
+            syncWindowShadow()
+            return
+        }
+
+        container.layer?.cornerRadius = AnchoredStatusPanel.cornerRadius
+        container.layer?.masksToBounds = true
         let background = makeBackgroundView(in: container)
         background.autoresizingMask = [.width, .height]
         container.addSubview(background)
@@ -1278,15 +1399,21 @@ final class StatusPanelContentViewController: NSViewController {
             hostingController.view.autoresizingMask = [.width, .height]
             container.addSubview(hostingController.view)
         }
+        syncWindowShadow()
+    }
+
+    private func syncWindowShadow() {
+        view.window?.hasShadow = !usesFloatingGlassCards
     }
 
     private func makeBackgroundView(in container: NSView) -> NSView {
         switch effectiveBackgroundStyle {
         case .liquidGlass:
             if #available(macOS 26.0, *) {
-                let glass = NSGlassEffectView(frame: container.bounds)
-                glass.style = .regular
+                let glass = AdaptiveGlassEffectView(frame: container.bounds)
                 glass.cornerRadius = AnchoredStatusPanel.cornerRadius
+                glass.liquidGlassAppearance = liquidGlassAppearance
+                glass.applyGlassAppearance()
                 // Keep the SwiftUI hosting view one plain container away from
                 // `NSGlassEffectView.contentView`. Assigning the hosting view
                 // directly lets the glass view treat the hosting view's

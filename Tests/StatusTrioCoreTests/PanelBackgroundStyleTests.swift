@@ -71,4 +71,136 @@ final class PanelBackgroundStyleTests: XCTestCase {
             XCTAssertEqual(styles, [.classicMaterial, .solid])
         }
     }
+
+    func testLiquidGlassDefaultsAndPersistenceRoundTrip() throws {
+        let defaults = try makeDefaults()
+        let settings = SettingsStore(defaults: defaults)
+
+        XCTAssertEqual(settings.panelLiquidGlassTranslucency, LiquidGlassAppearance.defaultTranslucency)
+        XCTAssertEqual(settings.panelLiquidGlassPreset, .standard)
+        XCTAssertFalse(settings.panelLiquidGlassUsesAccentTint)
+        XCTAssertEqual(settings.panelLiquidGlassLayout, .unified)
+
+        settings.setLiquidGlassTranslucencyFromSlider(72.4)
+        settings.panelLiquidGlassUsesAccentTint = true
+        settings.panelLiquidGlassLayout = .floatingCards
+
+        XCTAssertEqual(settings.panelLiquidGlassTranslucency, 72)
+        XCTAssertEqual(settings.panelLiquidGlassPreset, .custom)
+        XCTAssertEqual(
+            defaults.double(forKey: SettingsStore.panelLiquidGlassTranslucencyDefaultsKey),
+            72
+        )
+        XCTAssertTrue(defaults.bool(forKey: SettingsStore.panelLiquidGlassUsesAccentTintDefaultsKey))
+        XCTAssertEqual(
+            defaults.string(forKey: SettingsStore.panelLiquidGlassLayoutDefaultsKey),
+            LiquidGlassLayout.floatingCards.rawValue
+        )
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.panelLiquidGlassTranslucency, 72)
+        XCTAssertEqual(reloaded.panelLiquidGlassPreset, .custom)
+        XCTAssertTrue(reloaded.panelLiquidGlassUsesAccentTint)
+        XCTAssertEqual(reloaded.panelLiquidGlassLayout, .floatingCards)
+    }
+
+    func testLiquidGlassPresetSwitchingRemembersCustomTranslucency() throws {
+        let settings = SettingsStore(defaults: try makeDefaults())
+
+        settings.applyLiquidGlassPreset(.clear)
+        XCTAssertEqual(settings.panelLiquidGlassTranslucency, 85)
+        XCTAssertEqual(settings.panelLiquidGlassPreset, .clear)
+
+        settings.setLiquidGlassTranslucencyFromSlider(64)
+        XCTAssertEqual(settings.panelLiquidGlassPreset, .custom)
+
+        settings.applyLiquidGlassPreset(.frosted)
+        XCTAssertEqual(settings.panelLiquidGlassTranslucency, 25)
+        XCTAssertEqual(settings.panelLiquidGlassPreset, .frosted)
+
+        settings.applyLiquidGlassPreset(.custom)
+        XCTAssertEqual(settings.panelLiquidGlassTranslucency, 64)
+        XCTAssertEqual(settings.panelLiquidGlassPreset, .custom)
+    }
+
+    func testSystemLiquidGlassPresetPreservesCustomValueAndRoundTrips() throws {
+        let defaults = try makeDefaults()
+        let settings = SettingsStore(defaults: defaults)
+        settings.setLiquidGlassTranslucencyFromSlider(64)
+
+        settings.applyLiquidGlassPreset(.system)
+
+        XCTAssertTrue(settings.panelLiquidGlassUsesSystemTranslucency)
+        XCTAssertEqual(settings.panelLiquidGlassPreset, .system)
+        XCTAssertEqual(settings.panelLiquidGlassTranslucency, 64)
+        XCTAssertEqual(
+            settings.panelLiquidGlassAppearance.translucency,
+            LiquidGlassAppearance.defaultTranslucency
+        )
+        XCTAssertTrue(
+            defaults.bool(forKey: SettingsStore.panelLiquidGlassUsesSystemTranslucencyDefaultsKey)
+        )
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertTrue(reloaded.panelLiquidGlassUsesSystemTranslucency)
+        XCTAssertEqual(reloaded.panelLiquidGlassPreset, .system)
+        XCTAssertEqual(reloaded.panelLiquidGlassTranslucency, 64)
+
+        settings.applyLiquidGlassPreset(.custom)
+        XCTAssertFalse(settings.panelLiquidGlassUsesSystemTranslucency)
+        XCTAssertEqual(settings.panelLiquidGlassTranslucency, 64)
+
+        settings.applyLiquidGlassPreset(.system)
+        settings.setLiquidGlassTranslucencyFromSlider(72)
+        XCTAssertFalse(settings.panelLiquidGlassUsesSystemTranslucency)
+        XCTAssertEqual(settings.panelLiquidGlassPreset, .custom)
+        XCTAssertEqual(settings.panelLiquidGlassTranslucency, 72)
+    }
+
+    func testSystemLiquidGlassTintAmountMapsToTranslucency() throws {
+        let defaults = try makeDefaults()
+        defaults.set(0.25, forKey: LiquidGlassAppearance.systemTintAmountDefaultsKey)
+        XCTAssertEqual(LiquidGlassAppearance.systemTranslucency(defaults: defaults), 75)
+        XCTAssertEqual(LiquidGlassAppearance.systemTranslucency(tintAmount: nil), 50)
+        XCTAssertEqual(LiquidGlassAppearance.systemTranslucency(tintAmount: 0), 100)
+        XCTAssertEqual(LiquidGlassAppearance.systemTranslucency(tintAmount: 0.5), 50)
+        XCTAssertEqual(LiquidGlassAppearance.systemTranslucency(tintAmount: 1), 0)
+        XCTAssertEqual(LiquidGlassAppearance.systemTranslucency(tintAmount: -1), 100)
+        XCTAssertEqual(LiquidGlassAppearance.systemTranslucency(tintAmount: 2), 0)
+        XCTAssertEqual(LiquidGlassAppearance.systemTranslucency(tintAmount: .nan), 50)
+    }
+
+    func testLiquidGlassRenderSpecCoversFrostedStandardClearAndAccentTint() throws {
+        let standard = LiquidGlassAppearance(translucency: 50, usesAccentTint: false)
+        XCTAssertEqual(standard.resolvedRenderSpec().glassStyle, .regular)
+        XCTAssertEqual(standard.resolvedRenderSpec().neutralTintAlpha, 0, accuracy: 0.0001)
+        XCTAssertEqual(standard.resolvedRenderSpec().accentTintAlpha, 0, accuracy: 0.0001)
+        let light = try XCTUnwrap(NSAppearance(named: .aqua))
+        let dark = try XCTUnwrap(NSAppearance(named: .darkAqua))
+        let standardLight = try XCTUnwrap(standard.resolvedTintColor(for: light)?.usingColorSpace(.sRGB))
+        XCTAssertEqual(standardLight.alphaComponent, 0.055, accuracy: 0.0001)
+        XCTAssertNil(standard.resolvedTintColor(for: dark))
+
+        let frosted = LiquidGlassAppearance(translucency: 25, usesAccentTint: false)
+        XCTAssertEqual(frosted.resolvedRenderSpec().glassStyle, .regular)
+        XCTAssertGreaterThan(frosted.resolvedRenderSpec().neutralTintAlpha, 0.3)
+        let frostedLight = try XCTUnwrap(frosted.resolvedTintColor(for: light)?.usingColorSpace(.sRGB))
+        let frostedDark = try XCTUnwrap(frosted.resolvedTintColor(for: dark)?.usingColorSpace(.sRGB))
+        XCTAssertGreaterThan(frostedLight.redComponent, frostedDark.redComponent + 0.5)
+
+        let clear = LiquidGlassAppearance(translucency: 85, usesAccentTint: false)
+        XCTAssertEqual(clear.resolvedRenderSpec().glassStyle, .clear)
+        XCTAssertGreaterThan(clear.resolvedRenderSpec().neutralTintAlpha, 0)
+        XCTAssertLessThan(clear.resolvedRenderSpec().neutralTintAlpha, frosted.resolvedRenderSpec().neutralTintAlpha)
+
+        let pureClear = LiquidGlassAppearance(translucency: 100, usesAccentTint: false)
+        XCTAssertEqual(pureClear.resolvedRenderSpec().glassStyle, .clear)
+        let pureClearLight = try XCTUnwrap(pureClear.resolvedTintColor(for: light)?.usingColorSpace(.sRGB))
+        XCTAssertEqual(pureClearLight.alphaComponent, 0.055, accuracy: 0.0001)
+        XCTAssertNil(pureClear.resolvedTintColor(for: dark))
+
+        let accentedStandard = LiquidGlassAppearance(translucency: 50, usesAccentTint: true)
+        XCTAssertGreaterThan(accentedStandard.resolvedRenderSpec().accentTintAlpha, 0)
+        XCTAssertNotNil(accentedStandard.resolvedTintColor(for: light))
+    }
 }

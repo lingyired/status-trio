@@ -63,7 +63,6 @@ struct AirPodsOptionCapsuleGroup: View {
 /// wide to share a row, `ViewThatFits` falls back to two stacked rows — Spatial
 /// Audio first, then Conversation Awareness.
 struct AirPodsSpatialConversationView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @ObservedObject var model: AirPodsSystemControlsModel
     /// The mapper's hardware decision. When set it wins over the runtime read,
     /// so a group the model claims is supported never disappears after the
@@ -146,7 +145,8 @@ struct AirPodsSpatialConversationView: View {
         if visible {
             VStack(alignment: .leading, spacing: 4) {
                 Text(localization.string(group == .spatial ? .airPodsSpatial : .airPodsConversation))
-                    .font(.caption2.weight(panelBoldText ? .semibold : .regular))
+                    .font(.caption2)
+                    .statusPanelTitleWeight()
                     .foregroundStyle(.secondary)
                 // Reserve the width of the full option set even while showing
                 // the loading or "unavailable" stand-in. `ViewThatFits` must

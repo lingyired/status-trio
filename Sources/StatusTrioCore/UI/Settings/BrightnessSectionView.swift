@@ -171,10 +171,11 @@ struct BrightnessSectionView: View {
                     .settingsMenuPickerWidth()
                     .accessibilityIdentifier("settings.brightness.backend.\(display.id)")
 
-                    Button {
+                    SpinningRefreshButton {
                         statusStore.retryBrightness(displayID: display.id)
-                    } label: {
+                    } label: { degrees in
                         Image(systemName: "arrow.clockwise")
+                            .rotationEffect(.degrees(degrees))
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -242,10 +243,11 @@ struct BrightnessSectionView: View {
                 .settingsMenuPickerWidth()
                 .accessibilityIdentifier("settings.brightness.betterDisplay.display.\(display.id)")
 
-                Button {
+                SpinningRefreshButton {
                     statusStore.refreshBetterDisplayDevices()
-                } label: {
+                } label: { degrees in
                     Image(systemName: "arrow.clockwise")
+                        .rotationEffect(.degrees(degrees))
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)

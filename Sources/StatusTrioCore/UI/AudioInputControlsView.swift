@@ -81,11 +81,10 @@ struct AudioInputVolumeDraft {
 
 struct AudioInputControlsView: View {
     @EnvironmentObject private var localization: Localization
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
 
     let state: AudioInputPanelState
     let actions: StatusPanelActions
-    let scrollTargets: PopoverScrollTargets
+    @ObservedObject var scrollTargets: PopoverScrollTargets
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
@@ -188,6 +187,9 @@ struct AudioInputControlsView: View {
                         onEditingChanged: { editing in
                             volumeDraft.setEditing(editing)
                         },
+                        sliderScrollTrigger: scrollTargets.sliderScrollTrigger,
+                        isSelectedForScroll: scrollTargets.isSelected(.audioInput),
+                        onSelectForScroll: { scrollTargets.select(.audioInput) },
                         height: matchesBrightnessThickness
                             ? PanelLevelSliderMetrics.controlHeight
                             : PanelLevelSliderMetrics.compactSlotHeight,
@@ -217,9 +219,12 @@ struct AudioInputControlsView: View {
                 )
 
                 Text(sliderAccessibilityValue)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 34, alignment: .trailing)
+                    .font(.callout.monospacedDigit())
+                    .statusPanelTitleWeight()
+                    .foregroundStyle(state.scalar == nil ? .secondary : .primary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 38, alignment: .trailing)
                     .accessibilityHidden(true)
 
                 settingsButton
@@ -289,7 +294,8 @@ struct AudioInputControlsView: View {
                             .accessibilityHidden(true)
 
                             Text(row.name)
-                                .font(.body.weight(row.selected && panelBoldText ? .semibold : .regular))
+                                .font(.body)
+                                .statusPanelTitleWeight(active: row.selected)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)

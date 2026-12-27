@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct WiFiNetworkListView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @EnvironmentObject private var localization: Localization
     @Environment(\.colorScheme) private var colorScheme
     let state: WiFiPanelState
@@ -104,8 +103,8 @@ struct WiFiNetworkListView: View {
                 title: localization.string(.wifiTitle),
                 action: onBack
             )
-            Button(action: onRefresh) {
-                PanelActionGlyph(systemName: "arrow.clockwise")
+            SpinningRefreshButton(isBusy: state.isScanning, action: onRefresh) { degrees in
+                PanelActionGlyph(systemName: "arrow.clockwise", rotationDegrees: degrees)
             }
             .buttonStyle(.panelHover)
             .disabled(!state.canRefresh)
@@ -178,7 +177,8 @@ struct WiFiNetworkListView: View {
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(.caption.weight(panelBoldText ? .semibold : .regular))
+            .font(.caption)
+            .statusPanelTitleWeight()
             .foregroundStyle(.secondary)
     }
 

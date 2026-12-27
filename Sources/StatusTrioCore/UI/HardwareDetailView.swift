@@ -130,7 +130,8 @@ struct HardwareDetailView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                         Spacer(minLength: 8)
                         Text(HardwareDetailFormat.percent(usage))
-                            .font(.system(size: 22, weight: .semibold, design: .rounded))
+                            .font(.system(size: 22, design: .rounded))
+                            .statusPanelSemiboldWeight()
                             .monospacedDigit()
                     }
                     HardwareDetailProgressBar(fraction: (usage ?? 0) / 100, tint: accentColor)
@@ -285,7 +286,8 @@ struct HardwareDetailView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                         Spacer(minLength: 8)
                         Text(HardwareDetailFormat.percent(usage))
-                            .font(.system(size: 22, weight: .semibold, design: .rounded))
+                            .font(.system(size: 22, design: .rounded))
+                            .statusPanelSemiboldWeight()
                             .monospacedDigit()
                     }
                     HardwareDetailProgressBar(fraction: (usage ?? 0) / 100, tint: accentColor)
@@ -333,7 +335,8 @@ struct HardwareDetailView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                         Spacer(minLength: 8)
                         Text(HardwareDetailFormat.percent(percent))
-                            .font(.system(size: 22, weight: .semibold, design: .rounded))
+                            .font(.system(size: 22, design: .rounded))
+                            .statusPanelSemiboldWeight()
                             .monospacedDigit()
                     }
                     HardwareDetailProgressBar(fraction: (percent ?? 0) / 100, tint: accentColor)
@@ -500,7 +503,8 @@ struct HardwareDetailView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(HardwareDetailFormat.rpm(fan.rpm))
-                    .font(.system(size: valueSize, weight: .semibold, design: .rounded))
+                    .font(.system(size: valueSize, design: .rounded))
+                    .statusPanelSemiboldWeight()
                     .monospacedDigit()
                     .opacity(fan.availability == .stale ? 0.5 : 1)
                 if let maxRPM = fan.maxRPM, maxRPM > 0 {
@@ -562,7 +566,8 @@ struct HardwareDetailView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     Text(HardwareDetailFormat.bytes(capacity?.freeBytes))
-                        .font(.system(size: 22, weight: .semibold, design: .rounded))
+                        .font(.system(size: 22, design: .rounded))
+                        .statusPanelSemiboldWeight()
                         .monospacedDigit()
                 }
                 HardwareDetailProgressBar(fraction: capacity?.usedFraction ?? 0, tint: accentColor)
@@ -661,7 +666,8 @@ struct HardwareDetailView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.subheadline).foregroundStyle(.secondary)
                 Text(value)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .font(.system(size: 16, design: .rounded))
+                    .statusPanelSemiboldWeight()
                     .monospacedDigit()
                     .foregroundStyle(color)
                     .lineLimit(1).minimumScaleFactor(0.6)

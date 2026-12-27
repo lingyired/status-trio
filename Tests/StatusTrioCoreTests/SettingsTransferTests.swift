@@ -357,4 +357,89 @@ struct SettingsTransferSessionTests {
         #expect(store.restoresPanelDetailsOnOpen)
         #expect(!store.returnsToSummaryOnOpen)
     }
+
+    @Test func customLiquidGlassAndBoldAllTextRoundTripThroughExportImportAndUndo() throws {
+        let (sourceStore, sourceLoc, sourceDir, sourceDefaults, sourceName) = try fixture()
+        defer { sourceDefaults.removePersistentDomain(forName: sourceName) }
+        sourceStore.panelLiquidGlassLayout = .floatingCards
+        sourceStore.panelLiquidGlassTranslucency = 72
+        sourceStore.panelLiquidGlassUsesAccentTint = true
+        sourceStore.statusPanelBoldAllTextEnabled = true
+        sourceStore.statusPanelAllTextWeight = .heavy
+        sourceStore.popupPanelSliderScrollTrigger = .clickToSelectOnly
+
+        let exporter = SettingsTransferSession(
+            store: sourceStore,
+            localization: sourceLoc,
+            backupDirectory: sourceDir
+        )
+        let exported = try exporter.exportData()
+        let decoded = try SettingsTransferDocument.decode(exported)
+        #expect(decoded.preferences["panelLiquidGlassLayout"] == .string("floatingCards"))
+        #expect(decoded.preferences["panelLiquidGlassTranslucency"] == .number(72))
+        #expect(decoded.preferences["panelLiquidGlassUsesAccentTint"] == .bool(true))
+        #expect(decoded.preferences["statusPanelBoldAllTextEnabled"] == .bool(true))
+        #expect(decoded.preferences["statusPanelAllTextWeight"] == .string("heavy"))
+        #expect(decoded.preferences["popupPanelSliderScrollTrigger"] == .string("clickToSelectOnly"))
+
+        let (targetStore, targetLoc, targetDir, targetDefaults, targetName) = try fixture()
+        defer { targetDefaults.removePersistentDomain(forName: targetName) }
+        let importer = SettingsTransferSession(
+            store: targetStore,
+            localization: targetLoc,
+            backupDirectory: targetDir
+        )
+        let preview = try importer.stageImport(exported)
+        #expect(preview.warnings.isEmpty)
+        _ = try importer.applyImport()
+
+        #expect(targetStore.panelLiquidGlassLayout == .floatingCards)
+        #expect(targetStore.panelLiquidGlassTranslucency == 72)
+        #expect(targetStore.panelLiquidGlassPreset == .custom)
+        #expect(targetStore.panelLiquidGlassUsesAccentTint)
+        #expect(targetStore.statusPanelBoldAllTextEnabled)
+        #expect(targetStore.statusPanelAllTextWeight == .heavy)
+        #expect(targetStore.popupPanelSliderScrollTrigger == .clickToSelectOnly)
+
+        try importer.undoImport()
+        #expect(targetStore.panelLiquidGlassLayout == .unified)
+        #expect(targetStore.panelLiquidGlassTranslucency == LiquidGlassAppearance.defaultTranslucency)
+        #expect(!targetStore.panelLiquidGlassUsesAccentTint)
+        #expect(!targetStore.statusPanelBoldAllTextEnabled)
+        #expect(targetStore.statusPanelAllTextWeight == .defaultWeight)
+        #expect(targetStore.popupPanelSliderScrollTrigger == .hover)
+    }
+
+    @Test func systemLiquidGlassPreferenceRoundTripsThroughExportImportAndUndo() throws {
+        let (sourceStore, sourceLoc, sourceDir, sourceDefaults, sourceName) = try fixture()
+        defer { sourceDefaults.removePersistentDomain(forName: sourceName) }
+        sourceStore.panelLiquidGlassTranslucency = 72
+        sourceStore.applyLiquidGlassPreset(.system)
+        let exporter = SettingsTransferSession(
+            store: sourceStore,
+            localization: sourceLoc,
+            backupDirectory: sourceDir
+        )
+        let exported = try exporter.exportData()
+        let decoded = try SettingsTransferDocument.decode(exported)
+        #expect(decoded.preferences["panelLiquidGlassUsesSystemTranslucency"] == .bool(true))
+
+        let (targetStore, targetLoc, targetDir, targetDefaults, targetName) = try fixture()
+        defer { targetDefaults.removePersistentDomain(forName: targetName) }
+        let importer = SettingsTransferSession(
+            store: targetStore,
+            localization: targetLoc,
+            backupDirectory: targetDir
+        )
+        _ = try importer.stageImport(exported)
+        _ = try importer.applyImport()
+
+        #expect(targetStore.panelLiquidGlassUsesSystemTranslucency)
+        #expect(targetStore.panelLiquidGlassPreset == .system)
+        #expect(targetStore.panelLiquidGlassTranslucency == 72)
+
+        try importer.undoImport()
+        #expect(!targetStore.panelLiquidGlassUsesSystemTranslucency)
+        #expect(targetStore.panelLiquidGlassTranslucency == LiquidGlassAppearance.defaultTranslucency)
+    }
 }

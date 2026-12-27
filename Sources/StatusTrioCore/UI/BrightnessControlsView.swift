@@ -4,7 +4,6 @@ import SwiftUI
 /// Each row is a single inline capsule whose display name lives inside the bar
 /// (no separate title line).
 struct BrightnessControlsView: View {
-    @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
     let state: BrightnessPanelState
     let actions: StatusPanelActions
     let scrollTargets: PopoverScrollTargets
@@ -27,10 +26,9 @@ struct BrightnessControlsView: View {
 }
 
 private struct BrightnessRowView: View {
-    @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
     let row: BrightnessRowState
     let actions: StatusPanelActions
-    let scrollTargets: PopoverScrollTargets
+    @ObservedObject var scrollTargets: PopoverScrollTargets
     let onOpenDisplaySettings: () -> Void
     var fillColor: Color = .primary
 
@@ -71,7 +69,10 @@ private struct BrightnessRowView: View {
                             } else {
                                 actions.finishBrightnessAdjustment(displayID: row.id)
                             }
-                        }
+                        },
+                        sliderScrollTrigger: scrollTargets.sliderScrollTrigger,
+                        isSelectedForScroll: scrollTargets.isSelected(.brightness(displayID: row.id)),
+                        onSelectForScroll: { scrollTargets.select(.brightness(displayID: row.id)) }
                     )
                 } else if let unavailable = row.unavailableText {
                     // Not adjustable: keep the capsule as a clear disabled
@@ -100,9 +101,12 @@ private struct BrightnessRowView: View {
             )
 
             Text(isAdjustable ? row.percentageText : "—")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 34, alignment: .trailing)
+                .font(.callout.monospacedDigit())
+                .statusPanelTitleWeight()
+                .foregroundStyle(isAdjustable ? .primary : .secondary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 38, alignment: .trailing)
                 .accessibilityHidden(true)
 
             Button(action: onOpenDisplaySettings) {
@@ -139,7 +143,8 @@ private struct BrightnessRowView: View {
                 .frame(height: PanelLevelSliderMetrics.barHeight)
             HStack(spacing: 8) {
                 Text(row.name)
-                    .font(.system(size: 10, weight: panelMediumText ? .medium : .regular))
+                    .font(.system(size: 10))
+                    .statusPanelMediumWeight()
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(.primary.opacity(0.6))

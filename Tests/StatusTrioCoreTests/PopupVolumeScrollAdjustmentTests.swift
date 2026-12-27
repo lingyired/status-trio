@@ -327,4 +327,102 @@ final class PopupVolumeScrollAdjustmentTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testClickToSelectScrollTriggerRequiresMatchingSelection() {
+        for trigger: PopupSliderScrollTrigger in [.clickToSelectAndAdjust, .clickToSelectOnly] {
+            XCTAssertEqual(
+                PanelScrollSliderRouting.decision(
+                    target: .volume,
+                    wheelAdjustsSliders: true,
+                    trigger: trigger,
+                    selectedTarget: nil
+                ),
+                .scrollPanel
+            )
+            XCTAssertEqual(
+                PanelScrollSliderRouting.decision(
+                    target: .volume,
+                    wheelAdjustsSliders: true,
+                    trigger: trigger,
+                    selectedTarget: .audioInput
+                ),
+                .scrollPanel
+            )
+            XCTAssertEqual(
+                PanelScrollSliderRouting.decision(
+                    target: .volume,
+                    wheelAdjustsSliders: true,
+                    trigger: trigger,
+                    selectedTarget: .volume
+                ),
+                .adjust(.volume)
+            )
+        }
+    }
+
+    @MainActor
+    func testClickToSelectSliderSelectsWithoutChangingValueOnFirstClick() throws {
+        let slider = PanelLevelSliderView()
+        slider.frame = NSRect(x: 0, y: 0, width: 200, height: 30)
+        slider.doubleValue = 0.25
+        slider.sliderScrollTrigger = .clickToSelectOnly
+        slider.isSelectedForScroll = false
+
+        var valueChanges: [Double] = []
+        var selectCount = 0
+        slider.onValueChanged = { valueChanges.append($0) }
+        slider.onSelectForScroll = { selectCount += 1 }
+
+        let event = try XCTUnwrap(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown,
+                location: NSPoint(x: 180, y: 15),
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1
+            )
+        )
+        slider.mouseDown(with: event)
+
+        XCTAssertEqual(selectCount, 1)
+        XCTAssertTrue(valueChanges.isEmpty)
+        XCTAssertEqual(slider.doubleValue, 0.25, accuracy: 0.0001)
+    }
+
+    @MainActor
+    func testClickToSelectAndAdjustSliderSelectsAndChangesValueOnFirstClick() throws {
+        let slider = PanelLevelSliderView()
+        slider.frame = NSRect(x: 0, y: 0, width: 200, height: 30)
+        slider.doubleValue = 0.25
+        slider.sliderScrollTrigger = .clickToSelectAndAdjust
+        slider.isSelectedForScroll = false
+
+        var valueChanges: [Double] = []
+        var selectCount = 0
+        slider.onValueChanged = { valueChanges.append($0) }
+        slider.onSelectForScroll = { selectCount += 1 }
+
+        let event = try XCTUnwrap(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown,
+                location: NSPoint(x: 180, y: 15),
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1
+            )
+        )
+        slider.mouseDown(with: event)
+
+        XCTAssertEqual(selectCount, 1)
+        XCTAssertFalse(valueChanges.isEmpty)
+    }
+
 }

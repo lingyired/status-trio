@@ -133,7 +133,8 @@ struct HardwareDetailMetricCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(value)
-                    .font(.system(size: valueSize, weight: .semibold, design: .rounded))
+                    .font(.system(size: valueSize, design: .rounded))
+                    .statusPanelSemiboldWeight()
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -214,7 +215,8 @@ struct HardwareCPUCoreCard: View {
                     }
                 }
                 Text(HardwareDetailFormat.percent(group.average))
-                    .font(.system(size: valueSize, weight: .semibold, design: .rounded))
+                    .font(.system(size: valueSize, design: .rounded))
+                    .statusPanelSemiboldWeight()
                     .monospacedDigit()
                 HStack(spacing: 3) {
                     if !compact {

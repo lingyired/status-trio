@@ -433,15 +433,19 @@ struct OutputDeviceRow: View {
                 .frame(width: 24, height: 24)
 
                 Text(state.name)
-                    .font(.body.weight(state.selected && panelBoldText ? .semibold : .regular))
+                    .font(.body)
+                    .statusPanelTitleWeight(active: state.selected)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if let volumeText = state.volumeText {
                     Text(volumeText)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .font(.callout.monospacedDigit())
+                        .statusPanelTitleWeight()
+                        .foregroundStyle(state.selected ? Color.primary : Color.primary.opacity(0.78))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
             // Same vertical insets as the Bluetooth device row (top 0 /
