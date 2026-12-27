@@ -13,10 +13,25 @@ protocol WiFiNameAuthorizing: AnyObject {
 
     @discardableResult
     func requestAccess() -> WiFiNameAccessRequestResult
+    func refreshAccess(completion: (@MainActor () -> Void)?)
+}
+
+@MainActor
+extension WiFiNameAuthorizing {
+    func refreshAccess(completion: (@MainActor () -> Void)? = nil) {
+        completion?()
+    }
 }
 
 @MainActor
 final class CoreLocationWiFiNameAuthorizer: NSObject, WiFiNameAuthorizing {
+    private final class LocationManagerBox: @unchecked Sendable {
+        let manager: CLLocationManager
+        init(_ manager: CLLocationManager) {
+            self.manager = manager
+        }
+    }
+
     private let manager: CLLocationManager
     private var hasRequestedAuthorization = false
 
@@ -49,6 +64,25 @@ final class CoreLocationWiFiNameAuthorizer: NSObject, WiFiNameAuthorizing {
             return .openLocationSettings
         case .authorized:
             return .notNeeded
+        }
+    }
+
+    func refreshAccess(completion: (@MainActor () -> Void)? = nil) {
+        let box = LocationManagerBox(manager)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let status = box.manager.authorizationStatus
+            Task { @MainActor [weak self] in
+                guard let self else {
+                    completion?()
+                    return
+                }
+                let mapped = Self.map(status)
+                if self.access != mapped {
+                    self.access = mapped
+                    self.onAccessChange?()
+                }
+                completion?()
+            }
         }
     }
 

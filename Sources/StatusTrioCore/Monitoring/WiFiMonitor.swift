@@ -591,6 +591,20 @@ final class WiFiMonitor: NSObject, WiFiMonitoring, WiFiEventReceiving {
         return result
     }
 
+    func refreshNameAccess(completion: (@MainActor () -> Void)? = nil) {
+        guard lifecycle == .running else {
+            completion?()
+            return
+        }
+        nameAuthorizer.refreshAccess { [weak self] in
+            if let self, self.lifecycle == .running {
+                self.readGeneration &+= 1
+                self.refresh()
+            }
+            completion?()
+        }
+    }
+
     func setDetailsVisible(_ visible: Bool) {
         guard lifecycle != .stopped else { return }
         let changed = detailsVisible != visible

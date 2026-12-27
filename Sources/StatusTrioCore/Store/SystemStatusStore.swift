@@ -976,6 +976,16 @@ final class SystemStatusStore: ObservableObject {
         reconcileBluetoothDemand()
     }
 
+    func refreshPermissionStatuses(completion: (@MainActor () -> Void)? = nil) {
+        guard !hasStopped else {
+            completion?()
+            return
+        }
+        bluetoothDevices.refreshAuthorizationStatus()
+        reconcileBluetoothDemand()
+        wifiMonitor.refreshNameAccess(completion: completion)
+    }
+
     /// The route where a refused Bluetooth grant is restored. This is not the
     /// Bluetooth pane the gear opens — that one toggles the radio, while a refusal
     /// lives under Privacy & Security. First entry decides the destination; the
