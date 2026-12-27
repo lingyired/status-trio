@@ -766,6 +766,25 @@ final class BluetoothDeviceController: ObservableObject {
         }
     }
 
+    func refreshAuthorizationStatus() {
+        let authorization = stateMonitor.authorization
+        if !isActive {
+            switch authorization {
+            case .notDetermined:
+                availability = .authorizationNotDetermined
+            case .denied:
+                availability = .authorizationDenied
+            case .restricted:
+                availability = .authorizationRestricted
+            case .allowed:
+                availability = .idle
+            }
+        }
+        if authorizationStatus != authorization {
+            authorizationStatus = authorization
+        }
+    }
+
     static let legacyActivationToken = "bluetooth.legacy.activation"
     static let settingsActivationToken = "bluetooth.settings.activation"
     static let popoverActivationToken = "bluetooth.popover.activation"

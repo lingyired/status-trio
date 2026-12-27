@@ -47,6 +47,11 @@ struct GeneralSectionView: View {
     var body: some View {
         SettingsPage {
             systemGroup
+            PermissionsSettingsCardView(
+                localization: localization,
+                statusStore: statusStore,
+                helper: helper
+            )
             windowResetGroup
             quickActionsGroup
             SettingsTransferView(

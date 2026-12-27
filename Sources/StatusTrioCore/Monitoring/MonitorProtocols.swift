@@ -18,11 +18,15 @@ protocol WiFiMonitoring: AnyObject {
     func recover()
     @discardableResult
     func requestNameAccess() -> WiFiNameAccessRequestResult
+    func refreshNameAccess(completion: (@MainActor () -> Void)?)
     func setDetailsVisible(_ visible: Bool)
 }
 
 @MainActor
 extension WiFiMonitoring {
+    func refreshNameAccess(completion: (@MainActor () -> Void)? = nil) {
+        completion?()
+    }
     func setDetailsVisible(_ visible: Bool) {}
 }
 
