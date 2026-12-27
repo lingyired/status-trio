@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import XCTest
 @testable import StatusTrioCore
@@ -125,7 +126,15 @@ final class PanelBackgroundStyleTests: XCTestCase {
 
     func testSystemLiquidGlassPresetPreservesCustomValueAndRoundTrips() throws {
         let defaults = try makeDefaults()
-        let settings = SettingsStore(defaults: defaults)
+        var systemValue = 25.0
+        let settings = SettingsStore(
+            defaults: defaults,
+            systemLiquidGlassTranslucencyReader: { systemValue }
+        )
+        var publishedTranslucency: [Double] = []
+        let cancellable = settings.panelLiquidGlassAppearancePublisher
+            .sink { publishedTranslucency.append($0.translucency) }
+        defer { cancellable.cancel() }
         settings.setLiquidGlassTranslucencyFromSlider(64)
 
         settings.applyLiquidGlassPreset(.system)
@@ -133,28 +142,38 @@ final class PanelBackgroundStyleTests: XCTestCase {
         XCTAssertTrue(settings.panelLiquidGlassUsesSystemTranslucency)
         XCTAssertEqual(settings.panelLiquidGlassPreset, .system)
         XCTAssertEqual(settings.panelLiquidGlassTranslucency, 64)
-        XCTAssertEqual(
-            settings.panelLiquidGlassAppearance.translucency,
-            LiquidGlassAppearance.defaultTranslucency
-        )
+        XCTAssertEqual(settings.panelLiquidGlassAppearance.translucency, 25)
+        XCTAssertEqual(publishedTranslucency.last, 25)
         XCTAssertTrue(
             defaults.bool(forKey: SettingsStore.panelLiquidGlassUsesSystemTranslucencyDefaultsKey)
         )
 
-        let reloaded = SettingsStore(defaults: defaults)
+        systemValue = 80
+        settings.refreshSystemLiquidGlassTranslucency()
+        XCTAssertEqual(settings.systemLiquidGlassTranslucency, 80)
+        XCTAssertEqual(settings.panelLiquidGlassAppearance.translucency, 80)
+        XCTAssertEqual(publishedTranslucency.last, 80)
+
+        let reloaded = SettingsStore(
+            defaults: defaults,
+            systemLiquidGlassTranslucencyReader: { systemValue }
+        )
         XCTAssertTrue(reloaded.panelLiquidGlassUsesSystemTranslucency)
         XCTAssertEqual(reloaded.panelLiquidGlassPreset, .system)
         XCTAssertEqual(reloaded.panelLiquidGlassTranslucency, 64)
+        XCTAssertEqual(reloaded.panelLiquidGlassAppearance.translucency, 80)
 
         settings.applyLiquidGlassPreset(.custom)
         XCTAssertFalse(settings.panelLiquidGlassUsesSystemTranslucency)
         XCTAssertEqual(settings.panelLiquidGlassTranslucency, 64)
+        XCTAssertEqual(publishedTranslucency.last, 64)
 
         settings.applyLiquidGlassPreset(.system)
         settings.setLiquidGlassTranslucencyFromSlider(72)
         XCTAssertFalse(settings.panelLiquidGlassUsesSystemTranslucency)
         XCTAssertEqual(settings.panelLiquidGlassPreset, .custom)
         XCTAssertEqual(settings.panelLiquidGlassTranslucency, 72)
+        XCTAssertEqual(publishedTranslucency.last, 72)
     }
 
     func testSystemLiquidGlassTintAmountMapsToTranslucency() throws {

@@ -799,13 +799,7 @@ final class StatusPanelViewModel: ObservableObject {
             // waiting for the next panel reopen.
             .sink { [weak self] style in self?.applyEffectivePanelBackgroundStyle(for: style) }
             .store(in: &cancellables)
-        Publishers.CombineLatest3(
-            settings.$panelLiquidGlassTranslucency,
-            settings.$panelLiquidGlassUsesAccentTint,
-            settings.$panelLiquidGlassLayout
-        )
-            .map { LiquidGlassAppearance(translucency: $0, usesAccentTint: $1, layout: $2) }
-            .removeDuplicates()
+        settings.panelLiquidGlassAppearancePublisher
             .sink { [weak self] appearance in
                 guard let self, self.effectiveLiquidGlassAppearance != appearance else { return }
                 self.effectiveLiquidGlassAppearance = appearance

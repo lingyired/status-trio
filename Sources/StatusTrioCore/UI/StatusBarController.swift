@@ -681,13 +681,7 @@ final class StatusBarController: NSObject {
                 self?.detailPanel.applyBackgroundStyle(style)
             }
 
-        panelLiquidGlassCancellable = Publishers.CombineLatest3(
-            settings.$panelLiquidGlassTranslucency,
-            settings.$panelLiquidGlassUsesAccentTint,
-            settings.$panelLiquidGlassLayout
-        )
-            .map { LiquidGlassAppearance(translucency: $0, usesAccentTint: $1, layout: $2) }
-            .removeDuplicates()
+        panelLiquidGlassCancellable = settings.panelLiquidGlassAppearancePublisher
             .sink { [weak self] appearance in
                 self?.popover.applyLiquidGlassAppearance(appearance)
                 self?.detailPanel.applyLiquidGlassAppearance(appearance)

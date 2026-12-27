@@ -6,7 +6,6 @@ struct PopoverSectionView: View {
     let statusStore: SystemStatusStore
     @EnvironmentObject private var localization: Localization
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @State private var systemLiquidGlassTranslucency = LiquidGlassAppearance.systemTranslucency()
 
     var body: some View {
         SettingsPage {
@@ -18,15 +17,6 @@ struct PopoverSectionView: View {
             levelSliderGroup
             scrollDirectionGroup
             openBehaviorGroup
-        }
-        .onAppear {
-            refreshSystemLiquidGlassTranslucency()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
-            refreshSystemLiquidGlassTranslucency()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            refreshSystemLiquidGlassTranslucency()
         }
     }
 
@@ -398,7 +388,7 @@ struct PopoverSectionView: View {
 
     private var liquidGlassSliderValue: Double {
         store.panelLiquidGlassUsesSystemTranslucency
-            ? systemLiquidGlassTranslucency
+            ? store.systemLiquidGlassTranslucency
             : store.panelLiquidGlassTranslucency
     }
 
@@ -408,12 +398,6 @@ struct PopoverSectionView: View {
             usesAccentTint: store.panelLiquidGlassUsesAccentTint,
             layout: store.panelLiquidGlassLayout
         )
-    }
-
-    private func refreshSystemLiquidGlassTranslucency() {
-        let next = LiquidGlassAppearance.systemTranslucency()
-        guard systemLiquidGlassTranslucency != next else { return }
-        systemLiquidGlassTranslucency = next
     }
 
     /// How the panel's level sliders are drawn. This is secondary to the
