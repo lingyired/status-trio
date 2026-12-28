@@ -1,6 +1,12 @@
 import Foundation
 import Network
 
+/// One interface `NWPath` reports as usable for the current path.
+struct NetworkPathInterface: Equatable, Sendable {
+    let name: String
+    let type: NWInterface.InterfaceType
+}
+
 struct NetworkPathSnapshot: Equatable, Sendable {
     let connected: Bool
     let wired: Bool
@@ -34,18 +40,20 @@ struct NetworkPathSnapshot: Equatable, Sendable {
 
     /// Resolves a snapshot from `NWPath` signals.
     ///
-    /// When a TUN/VPN interface claims the default route, `NWPath` reports
-    /// `usesInterfaceType(.other) == true` and `false` for both `.wiredEthernet`
-    /// and `.wifi` even though the underlying physical interface is active in
-    /// `availableInterfaces`. Falling back to the first physical interface in
-    /// `availableInterfaces` preserves macOS service priority while keeping
-    /// non-tunnel paths unchanged.
+    /// Explicit `.wiredEthernet` and `.wifi` reports from the system are
+    /// authoritative and are returned unchanged. When neither is reported but
+    /// `usesOther` is true, a tunnel may still be carrying the path over a
+    /// physical link. Only when the first `.other` interface is tunnel-like
+    /// does the resolver infer one physical type, choosing the first
+    /// `.wiredEthernet` or `.wifi` in `availableInterfaces` order and setting
+    /// only its corresponding flag. Non-tunnel `.other` paths keep the existing
+    /// fallback, as do tunnel paths without a physical interface.
     static func resolve(
         connected: Bool,
         usesWired: Bool,
         usesWireless: Bool,
         usesOther: Bool,
-        availableInterfaceTypes: [NWInterface.InterfaceType],
+        availableInterfaces: [NetworkPathInterface],
         constrained: Bool = false
     ) -> NetworkPathSnapshot {
         guard connected else {
@@ -67,13 +75,15 @@ struct NetworkPathSnapshot: Equatable, Sendable {
         }
 
         if usesOther,
-           let underlying = availableInterfaceTypes.first(where: {
-               $0 == .wiredEthernet || $0 == .wifi
+           let preferredOther = availableInterfaces.first(where: { $0.type == .other }),
+           TunnelInterfaceClassifier.isTunnelInterface(preferredOther.name),
+           let inferredPhysical = availableInterfaces.first(where: {
+               $0.type == .wiredEthernet || $0.type == .wifi
            }) {
             return NetworkPathSnapshot(
                 connected: true,
-                wired: underlying == .wiredEthernet,
-                wireless: underlying == .wifi,
+                wired: inferredPhysical.type == .wiredEthernet,
+                wireless: inferredPhysical.type == .wifi,
                 constrained: constrained
             )
         }
@@ -121,7 +131,9 @@ final class NWPathConnectionMonitor: @unchecked Sendable, NetworkPathMonitoring 
                 usesWired: path.usesInterfaceType(.wiredEthernet),
                 usesWireless: path.usesInterfaceType(.wifi),
                 usesOther: path.usesInterfaceType(.other),
-                availableInterfaceTypes: path.availableInterfaces.map(\.type),
+                availableInterfaces: path.availableInterfaces.map {
+                    NetworkPathInterface(name: $0.name, type: $0.type)
+                },
                 constrained: path.isConstrained
             )
             let handler = self.lock.withLock { self.handler }

@@ -88,6 +88,22 @@ comes from the system configuration store instead:
    wired interfaces, otherwise the first wired interface that has a service. The
    display name of whichever interface it resolved travels with the result.
 
+The connection kind itself treats system reports and tunnel inference
+differently. When `NWPath` explicitly reports `.wiredEthernet` or `.wifi`,
+`NetworkPathSnapshot.resolve` keeps those flags unchanged, even if `.other` is
+also present. A tunnel can instead hide the physical link: when a connected path
+has neither physical report, `usesInterfaceType(.other)` is true, and the first
+`.other` interface is a tunnel name
+([`TunnelInterfaceClassifier`](../Sources/StatusTrioCore/Models/VPNStatus.swift)),
+the resolver infers the underlying type from the first `.wiredEthernet` or
+`.wifi` in `availableInterfaces` order. `availableInterfaces` order therefore
+decides which type is reported, and only that type's flag is set.
+
+A non-tunnel `.other` path, such as a bridge preceding a tunnel and a physical
+interface, keeps its existing `.other` result. A tunnel path whose available
+interfaces contain no physical type (some `includeAllNetworks` configurations)
+also stays `.other`.
+
 The third step is what keeps a VPN honest. A tunnel claims the primary service
 while it is up, so reading "whatever is primary" would print the tunnel's address
 under an Ethernet title. The wired interface's own service is reported instead,
@@ -233,6 +249,8 @@ nothing has to be mirrored by hand.
 - `SystemStatusStoreTests` — when the read starts and stops, and that a restricted
   path reaches `isNetworkConstrained`.
 - `NetworkConnectionMonitorTests` — that the whole `NWPathSnapshot` is forwarded,
-  not just the connection derived from it.
+  not just the connection derived from it, that explicit physical reports take
+  precedence, and that tunnel inference respects `availableInterfaces` order
+  without reclassifying non-tunnel `.other` paths.
 - `StatusIconRendererTests` — that the Ethernet row's Wi-Fi icon is full whatever
   the Wi-Fi radio reports.
