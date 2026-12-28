@@ -991,6 +991,29 @@ final class IconInstancesSectionViewTests: XCTestCase {
         XCTAssertFalse(page.rowAnchors.contains("appIcon.preview.selected.\(mainID)"))
     }
 
+    /// SwiftUI evaluates `ViewThatFits` on its DisplayLink layout thread. The
+    /// strip's `ForEach` content closure must therefore build a resolved
+    /// thumbnail without entering the view's MainActor context; #451 trapped
+    /// at that closure's entry on macOS 15.8.
+    func testPreviewStripThumbnailContentRunsOffTheMainActor() async {
+        let id = UUID()
+        let resolved = IconPreviewResolvedItem(
+            item: previewItem(id: id, isEnabled: true, isSelected: true),
+            image: nil,
+            itemSize: IconPreviewStrip.defaultItemSize,
+            onSelect: { _ in }
+        )
+        let builtOffMainActor = await Task.detached {
+            _ = IconPreviewStrip.thumbnail(for: resolved)
+            return true
+        }.value
+        XCTAssertTrue(builtOffMainActor)
+        let thumbnail = IconPreviewStrip.thumbnail(for: resolved)
+        XCTAssertEqual(thumbnail.resolved.id, id)
+        XCTAssertEqual(thumbnail.resolved.item.name, "Ring")
+        XCTAssertNil(thumbnail.resolved.image)
+    }
+
     /// Three body evaluations of unchanged data must reuse the cache: the
     /// charging animation runs at 20 Hz and a strip can hold 20 instances.
     func testPreviewScenesAreResolvedOncePerDataKey() {
