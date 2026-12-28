@@ -31,6 +31,60 @@ struct NetworkPathSnapshot: Equatable, Sendable {
             wireless: wireless
         )
     }
+
+    /// Resolves a snapshot from `NWPath` signals.
+    ///
+    /// When a TUN/VPN interface claims the default route, `NWPath` reports
+    /// `usesInterfaceType(.other) == true` and `false` for both `.wiredEthernet`
+    /// and `.wifi` even though the underlying physical interface is active in
+    /// `availableInterfaces`. Falling back to the first physical interface in
+    /// `availableInterfaces` preserves macOS service priority while keeping
+    /// non-tunnel paths unchanged.
+    static func resolve(
+        connected: Bool,
+        usesWired: Bool,
+        usesWireless: Bool,
+        usesOther: Bool,
+        availableInterfaceTypes: [NWInterface.InterfaceType],
+        constrained: Bool = false
+    ) -> NetworkPathSnapshot {
+        guard connected else {
+            return NetworkPathSnapshot(
+                connected: false,
+                wired: usesWired,
+                wireless: usesWireless,
+                constrained: constrained
+            )
+        }
+
+        if usesWired || usesWireless {
+            return NetworkPathSnapshot(
+                connected: true,
+                wired: usesWired,
+                wireless: usesWireless,
+                constrained: constrained
+            )
+        }
+
+        if usesOther,
+           let underlying = availableInterfaceTypes.first(where: {
+               $0 == .wiredEthernet || $0 == .wifi
+           }) {
+            return NetworkPathSnapshot(
+                connected: true,
+                wired: underlying == .wiredEthernet,
+                wireless: underlying == .wifi,
+                constrained: constrained
+            )
+        }
+
+        return NetworkPathSnapshot(
+            connected: true,
+            wired: false,
+            wireless: false,
+            constrained: constrained
+        )
+    }
 }
 
 protocol NetworkPathMonitoring: AnyObject {
@@ -62,10 +116,12 @@ final class NWPathConnectionMonitor: @unchecked Sendable, NetworkPathMonitoring 
                 self.lock.withLock({ self.monitor === monitor })
             else { return }
 
-            let snapshot = NetworkPathSnapshot(
+            let snapshot = NetworkPathSnapshot.resolve(
                 connected: path.status == .satisfied,
-                wired: path.usesInterfaceType(.wiredEthernet),
-                wireless: path.usesInterfaceType(.wifi),
+                usesWired: path.usesInterfaceType(.wiredEthernet),
+                usesWireless: path.usesInterfaceType(.wifi),
+                usesOther: path.usesInterfaceType(.other),
+                availableInterfaceTypes: path.availableInterfaces.map(\.type),
                 constrained: path.isConstrained
             )
             let handler = self.lock.withLock { self.handler }
