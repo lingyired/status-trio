@@ -1733,6 +1733,7 @@
 "menubar.editor.character" = "حرف";
 "menubar.editor.fontFamily" = "عائلة الخط";
 "menubar.editor.useRowFont" = "استخدام خط الصف";
+"menubar.editor.customStyleFormat" = "نمط مخصص لـ %@";
 "menubar.editor.roundedFont" = "مستدير";
 "menubar.editor.serifFont" = "بحروف مذيلة";
 "menubar.editor.monospacedFont" = "ثابت العرض";

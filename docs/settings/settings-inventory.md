@@ -385,7 +385,9 @@ Each line element may also carry per-element overrides inside the same blob
 `isBold` and `usesMonospacedDigits`. When set, they win over the row's style;
 `nil` follows the row (and the layout's default size), which keeps old
 instances unchanged. The element inspector in the menu-bar editor exposes the
-size / bold / monospaced overrides with an「自动」reset.
+size / bold / monospaced overrides with an「自动」reset. Row style lists each
+element with independent typography. 「跟随行字体」clears the four font overrides
+on that element and preserves its color.
 
 ## 图标实例 / Ring Icon Instances (2026-12-08)
 

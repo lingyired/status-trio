@@ -1733,6 +1733,7 @@
 "menubar.editor.character" = "Carattere";
 "menubar.editor.fontFamily" = "Famiglia di caratteri";
 "menubar.editor.useRowFont" = "Usa il carattere della riga";
+"menubar.editor.customStyleFormat" = "Stile personalizzato per %@";
 "menubar.editor.roundedFont" = "Arrotondato";
 "menubar.editor.serifFont" = "Serif";
 "menubar.editor.monospacedFont" = "Spaziatura fissa";

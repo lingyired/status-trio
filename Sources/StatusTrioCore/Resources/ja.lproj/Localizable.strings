@@ -1733,6 +1733,7 @@
 "menubar.editor.character" = "文字";
 "menubar.editor.fontFamily" = "フォントファミリー";
 "menubar.editor.useRowFont" = "行のフォントを使用";
+"menubar.editor.customStyleFormat" = "「%@」の個別スタイル";
 "menubar.editor.roundedFont" = "丸ゴシック";
 "menubar.editor.serifFont" = "セリフ";
 "menubar.editor.monospacedFont" = "等幅";

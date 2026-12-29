@@ -1733,6 +1733,7 @@
 "menubar.editor.character" = "문자";
 "menubar.editor.fontFamily" = "글꼴 패밀리";
 "menubar.editor.useRowFont" = "행 글꼴 사용";
+"menubar.editor.customStyleFormat" = "‘%@’의 개별 스타일";
 "menubar.editor.roundedFont" = "둥글게";
 "menubar.editor.serifFont" = "세리프";
 "menubar.editor.monospacedFont" = "고정폭";
