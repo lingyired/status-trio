@@ -277,6 +277,46 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertEqual(result.totalHeight, result.lineHeights[0], accuracy: 0.001)
     }
 
+    func testTabularPowerReadingsUseEqualWidthsAcrossDigits() {
+        for family: String? in [nil, "rounded", "serif", "Arial", "Georgia"] {
+            let top = MenuBarLine(elements: [MenuBarElement(content: .metric(.inputPower))],
+                                  fontSize: 9, fontFamily: family)
+            let bottom = MenuBarLine(elements: [MenuBarElement(content: .metric(.systemPower))],
+                                     fontSize: 9, fontFamily: family)
+            for (a, b) in [("23.6 W", "23.3 W"), ("11.1 W", "88.8 W")] {
+                let power = input(top: top, bottom: bottom, readings: [
+                    .inputPower: MenuBarMetricReading(text: a, value: nil, availability: .measured),
+                    .systemPower: MenuBarMetricReading(text: b, value: nil, availability: .measured),
+                ])
+                let widths = MenuBarInstanceRenderer.measure(power, appearance: appearance).lineWidths
+                XCTAssertEqual(widths[0], widths[1], accuracy: 0.001, family ?? "system")
+            }
+        }
+    }
+
+    func testTabularDigitsPreserveLabelsUnitsAndKeycapEmoji() {
+        func width(_ text: String, monospaced: Bool) -> Double {
+            let line = MenuBarLine(
+                elements: [MenuBarElement(content: .text(text))],
+                fontSize: 9, fontFamily: "Georgia", usesMonospacedDigits: monospaced
+            )
+            return MenuBarInstanceRenderer.measure(input(top: line), appearance: appearance).lineWidths[0]
+        }
+        let label = "1️⃣ Power · W"
+        XCTAssertEqual(width(label, monospaced: true), width(label, monospaced: false), accuracy: 0.001)
+        XCTAssertEqual(width("🍎11.1 W", monospaced: true), width("🍎88.8 W", monospaced: true), accuracy: 0.001)
+        if let georgia = NSFont(name: "Georgia", size: 9) {
+            // Falling back to the system font could otherwise pass the equal-width checks.
+            let face = MenuBarFontCatalog.face(family: "Georgia", size: 9, bold: false, monospacedDigits: true)
+            let digit = face.attributed("1").attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+            XCTAssertEqual(digit?.familyName, georgia.familyName)
+            for text in ["11.1 W", "88.8 W"] {
+                let natural = (text as NSString).size(withAttributes: [.font: georgia]).width
+                XCTAssertEqual(width(text, monospaced: false), natural, accuracy: 0.001)
+            }
+        }
+    }
+
     // MARK: - Line spacing
 
     private func spacedInstance(_ spacing: Double, layoutMode: MenuBarLayoutMode = .doubleLine) -> MenuBarInstance {
