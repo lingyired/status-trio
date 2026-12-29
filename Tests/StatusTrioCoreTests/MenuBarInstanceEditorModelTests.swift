@@ -249,9 +249,15 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
             8
         )
         XCTAssertEqual(
-            MenuBarInstanceInteractionEdits.lineSpacing(-2, in: instance).content.lines?.lineSpacing,
-            0
+            MenuBarInstanceInteractionEdits.lineSpacing(-1.6, in: instance).content.lines?.lineSpacing,
+            -2
         )
+        XCTAssertEqual(
+            MenuBarInstanceInteractionEdits.lineSpacing(-99, in: instance).content.lines?.lineSpacing,
+            -3
+        )
+        XCTAssertEqual(MenuBarLineContent.clampedLineSpacing(.nan), 0)
+        XCTAssertEqual(MenuBarLineContent.clampedLineSpacing(-.infinity), 0)
     }
 
     func testMinimumWidthEditUsesTheSameClampAndZeroMeansUnset() {

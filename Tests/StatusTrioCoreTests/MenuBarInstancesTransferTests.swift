@@ -54,6 +54,21 @@ final class MenuBarInstancesTransferTests: XCTestCase {
         XCTAssertFalse(prepared.warnings.isEmpty)
     }
 
+    func testCompactPowerRowsSurviveSettingsTransferAndReload() throws {
+        let source = SettingsStore(defaults: scratchDefaults())
+        let power = MenuBarInstance(
+            top: MenuBarLine(segments: [.metric(.inputPower)]),
+            bottom: MenuBarLine(segments: [.metric(.systemPower)]),
+            lineSpacing: -2
+        )
+        source.updateMenuBarInstance(try MenuBarInstanceTransfer.decode(MenuBarInstanceTransfer.encode(power)))
+        let defaults = scratchDefaults()
+        let target = SettingsStore(defaults: defaults)
+        SettingsPreferenceCatalog.apply(SettingsPreferenceCatalog.snapshot(source), to: target)
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.menuBarInstances.instances.first?.content.lines?.lineSpacing, -2)
+    }
+
     func testCorruptImportFallsBack() {
         let prepared = SettingsPreferenceCatalog.prepare(["menuBarInstances": .string("not json")])
         XCTAssertFalse(prepared.warnings.isEmpty)

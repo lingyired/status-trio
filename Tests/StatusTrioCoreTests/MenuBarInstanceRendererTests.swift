@@ -360,6 +360,43 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertEqual(tight.totalHeight, zero.totalHeight, accuracy: 0.001)
     }
 
+    func testNegativeSpacingMovesIdenticalPowerRowsCloserWithoutResizingInk() throws {
+        let line = MenuBarLine(elements: [MenuBarElement(content: .text("23.6 W"))], fontSize: 9)
+        for scale: CGFloat in [1, 2] {
+            func raster(spacing: Double, bottom: MenuBarLine) throws -> NSBitmapImageRep {
+                let instance = MenuBarInstance(top: line, bottom: bottom, lineSpacing: spacing)
+                let image = try XCTUnwrap(MenuBarInstanceRenderer.render(
+                    MenuBarRenderInput(instance: instance, readings: [:]), appearance: appearance, scale: scale
+                ))
+                return NSBitmapImageRep(cgImage: try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil)))
+            }
+            let single = try raster(spacing: -2, bottom: MenuBarLine())
+            let compact = try raster(spacing: -2, bottom: line)
+            let standard = try raster(spacing: 0, bottom: line)
+            let pitch = single.pixelsHigh - Int(2 * scale)
+            XCTAssertEqual(standard.pixelsHigh, 2 * single.pixelsHigh)
+            XCTAssertEqual(compact.pixelsHigh, single.pixelsHigh + pitch)
+            XCTAssertEqual(compact.pixelsWide, single.pixelsWide)
+            func ink(_ image: NSBitmapImageRep) -> [Int: CGFloat] {
+                var pixels: [Int: CGFloat] = [:]
+                for y in 0..<image.pixelsHigh {
+                    for x in 0..<image.pixelsWide {
+                        guard let alpha = image.colorAt(x: x, y: y)?.alphaComponent, alpha > 0 else { continue }
+                        pixels[y * image.pixelsWide + x] = alpha
+                    }
+                }
+                return pixels
+            }
+            let first = ink(single)
+            XCTAssertFalse(first.isEmpty)
+            var expected = first
+            for (offset, alpha) in first {
+                expected[offset + pitch * single.pixelsWide] = alpha
+            }
+            XCTAssertTrue(ink(compact) == expected, "Both rows must match the single-line raster at \(scale)x")
+        }
+    }
+
     func testRenderedRasterCoversWholeDevicePixels() {
         let renderInput = input(top: MenuBarLine(segments: [.text("CPU 45%")]))
         let measurement = MenuBarInstanceRenderer.measure(renderInput, appearance: appearance, scale: 2)
