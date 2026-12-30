@@ -103,6 +103,25 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
   需要管理员授权且会持久化；前者只是本进程持有的 IOKit assertion，程序退出
   即失效，不需要 helper。
 
+### 5.1 不限时开关跨更新恢复（#470）
+
+- 三个保持唤醒开关在「不限时」且已开启时，把用户意图记入本机
+  `UserDefaults`（`sleepControl.keepsDisplayAwakeUnlimited` /
+  `sleepControl.keepsSystemAwakeUnlimited` /
+  `sleepControl.keepsLidAwakeUnlimited`）。关闭、改为有限时长、定时到点、
+  拔电或低电量自动关闭都会清除对应记录；有限时长不跨启动恢复。
+- 三个快捷操作上次选的时长档位同样存入本机 `UserDefaults`
+  （`sleepControl.displayTimer` / `sleepControl.systemTimer` /
+  `sleepControl.lidTimer`），无论开关是否正在运行、即使重新启动也会保留，
+  下次点开快捷操作默认沿用；非法值回退到「不限时」。有限时长的运行状态不会
+  跨启动恢复，只保留档位预设。
+- 更新或重启后：屏幕 / 系统唤醒重新获取本地 assertion；合盖不睡眠等待
+  helper 版本探测完成，并在当前供电策略允许时通过原有串行 worker 重新写入、
+  回读确认。如果本地仍留有本 App 自己的 `disablesleep` 残留且意图为开启，
+  直接认领为活动会话，不先写回 0。
+- 正常退出仍会释放 assertion 并清理 `disablesleep`，但保留不限时意图供下次
+  启动恢复。这些运行态记录不进入设置导出 / 导入。
+
 ## 6. 无快捷指令的系统动作
 
 深色模式和夜览都不依赖「快捷指令」App，也不需要辅助功能 / 自动化授权。
@@ -155,6 +174,9 @@ Action ID 是稳定标识，持久化在 `SettingsStore.quickActionOrder` / `qui
 
 - `Tests/StatusTrioCoreTests/QuickActionsTests.swift`：迁移 / 顺序 / 持久化、
   系统唤醒 assertion 生命周期、tile 状态与可用性、网格列数。
+- `Tests/StatusTrioCoreTests/SleepKeepAwakePersistenceTests.swift`：不限时开关
+  跨启动恢复、有限时长与手动关闭不恢复、合盖恢复等待 helper / 供电策略，
+  以及三个时长档位预设的跨启动保留与非法值回退。
 - `Tests/StatusTrioCoreTests/SystemAppearanceNightShiftTests.swift`：外观 /
   夜览 controller 的注入 fake、写入回读、失败保留状态、CoreBrightness 布局解析
   （真实编码 + 非法编码）、tile 副标题，以及只读的运行时探针（符号缺失时 skip）。

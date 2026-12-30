@@ -215,10 +215,60 @@ final class IOPMSystemSleepAssertion: SystemSleepAsserting {
 /// `disablesleep` survives reboots, which makes the distinction matter.
 protocol SleepOwnershipStoring: AnyObject {
     var ownsDisableSleep: Bool { get set }
+    /// Keep-awake toggles explicitly left on with an unlimited timer. They are
+    /// restored on the next launch so an app update does not silently turn
+    /// them off (#470). Finite timed sessions are intentionally not restored.
+    var keepsDisplayAwakeUnlimited: Bool { get set }
+    var keepsSystemAwakeUnlimited: Bool { get set }
+    var keepsLidAwakeUnlimited: Bool { get set }
+    /// Last duration chosen in each keep-awake tile's menu. The preset is kept
+    /// even while the tile is off, matching the in-session context-menu
+    /// behavior; a finite running session is still not restored.
+    var displayTimerPreset: SleepTimerDuration { get set }
+    var systemTimerPreset: SleepTimerDuration { get set }
+    var lidTimerPreset: SleepTimerDuration { get set }
+}
+
+extension SleepOwnershipStoring {
+    var keepsDisplayAwakeUnlimited: Bool {
+        get { false }
+        set {}
+    }
+
+    var keepsSystemAwakeUnlimited: Bool {
+        get { false }
+        set {}
+    }
+
+    var keepsLidAwakeUnlimited: Bool {
+        get { false }
+        set {}
+    }
+
+    var displayTimerPreset: SleepTimerDuration {
+        get { .unlimited }
+        set {}
+    }
+
+    var systemTimerPreset: SleepTimerDuration {
+        get { .unlimited }
+        set {}
+    }
+
+    var lidTimerPreset: SleepTimerDuration {
+        get { .unlimited }
+        set {}
+    }
 }
 
 final class UserDefaultsSleepOwnershipStore: SleepOwnershipStoring {
     static let key = "sleepControl.ownsDisableSleep"
+    static let keepsDisplayAwakeKey = "sleepControl.keepsDisplayAwakeUnlimited"
+    static let keepsSystemAwakeKey = "sleepControl.keepsSystemAwakeUnlimited"
+    static let keepsLidAwakeKey = "sleepControl.keepsLidAwakeUnlimited"
+    static let displayTimerKey = "sleepControl.displayTimer"
+    static let systemTimerKey = "sleepControl.systemTimer"
+    static let lidTimerKey = "sleepControl.lidTimer"
 
     private let defaults: UserDefaults
 
@@ -229,6 +279,40 @@ final class UserDefaultsSleepOwnershipStore: SleepOwnershipStoring {
     var ownsDisableSleep: Bool {
         get { defaults.bool(forKey: Self.key) }
         set { defaults.set(newValue, forKey: Self.key) }
+    }
+
+    var keepsDisplayAwakeUnlimited: Bool {
+        get { defaults.bool(forKey: Self.keepsDisplayAwakeKey) }
+        set { defaults.set(newValue, forKey: Self.keepsDisplayAwakeKey) }
+    }
+
+    var keepsSystemAwakeUnlimited: Bool {
+        get { defaults.bool(forKey: Self.keepsSystemAwakeKey) }
+        set { defaults.set(newValue, forKey: Self.keepsSystemAwakeKey) }
+    }
+
+    var keepsLidAwakeUnlimited: Bool {
+        get { defaults.bool(forKey: Self.keepsLidAwakeKey) }
+        set { defaults.set(newValue, forKey: Self.keepsLidAwakeKey) }
+    }
+
+    var displayTimerPreset: SleepTimerDuration {
+        get { timer(forKey: Self.displayTimerKey) }
+        set { defaults.set(newValue.rawValue, forKey: Self.displayTimerKey) }
+    }
+
+    var systemTimerPreset: SleepTimerDuration {
+        get { timer(forKey: Self.systemTimerKey) }
+        set { defaults.set(newValue.rawValue, forKey: Self.systemTimerKey) }
+    }
+
+    var lidTimerPreset: SleepTimerDuration {
+        get { timer(forKey: Self.lidTimerKey) }
+        set { defaults.set(newValue.rawValue, forKey: Self.lidTimerKey) }
+    }
+
+    private func timer(forKey key: String) -> SleepTimerDuration {
+        defaults.string(forKey: key).flatMap(SleepTimerDuration.init(rawValue:)) ?? .unlimited
     }
 }
 
@@ -254,7 +338,12 @@ final class SleepControlController: ObservableObject {
 
     /// Behaviour options driven by Settings. Defaults keep the friendlier
     /// "allowed on battery" behaviour with low-battery auto-off still on.
-    var allowsLidSleepOnBattery = true
+    var allowsLidSleepOnBattery = true {
+        didSet {
+            guard allowsLidSleepOnBattery, !isStopped else { return }
+            attemptPendingLidRestoreIfNeeded()
+        }
+    }
     var autoDisablesLidSleepOnLowBattery = true
 
     /// Independent "turn off the built-in display when the lid closes" option.
@@ -328,6 +417,9 @@ final class SleepControlController: ObservableObject {
     private var wakeObserver: NSObjectProtocol?
     private var hasStarted = false
     private var isStopped = false
+    /// A persisted "合盖不睡眠 · 不限时" session from the previous launch is
+    /// waiting for the helper, power policy and probe to allow restoring it.
+    private var lidRestorePending = false
 
     // Serialized lid-sleep coordinator (stage 1). All `disableSleep` writes flow
     // through one worker so concurrent/rapid requests cannot complete out of
@@ -428,6 +520,9 @@ final class SleepControlController: ObservableObject {
         // Optimistic before the first probe (keeps startup from dead-clicking);
         // a known-missing helper is unavailable immediately.
         self.helperCapability = helperReadiness.isReady ? .undetected : .unavailable
+        self.displayTimer = ownership.displayTimerPreset
+        self.systemTimer = ownership.systemTimerPreset
+        self.lidTimer = ownership.lidTimerPreset
     }
 
     /// Why the lid toggle is unavailable, or `nil` when it can be turned on.
@@ -457,6 +552,12 @@ final class SleepControlController: ObservableObject {
         guard !hasStarted, !isStopped else { return }
         hasStarted = true
         lidProtectionLost = false
+        restorePersistedLocalKeepAwake()
+        if ownership.keepsLidAwakeUnlimited {
+            lidTimer = .unlimited
+            ownership.lidTimerPreset = .unlimited
+        }
+        lidRestorePending = ownership.keepsLidAwakeUnlimited
         readinessCancellable = helperReadiness.readinessPublisher
             .sink { [weak self] ready in
                 Task { @MainActor [weak self] in
@@ -498,6 +599,7 @@ final class SleepControlController: ObservableObject {
     func stop() {
         guard !isStopped else { return }
         isStopped = true
+        lidRestorePending = false
         if lidPendingRecovery { helperReadiness.setBackgroundRecoveryNeeded(false) }
         readinessCancellable?.cancel()
         readinessCancellable = nil
@@ -568,17 +670,23 @@ final class SleepControlController: ObservableObject {
             }
             isPreventingDisplaySleep = true
             scheduleDisplayAutoOff()
+            syncPersistedDisplayAwakeIntent()
         } else {
             assertion.release()
             isPreventingDisplaySleep = false
             cancelDisplayTimer()
+            syncPersistedDisplayAwakeIntent()
         }
     }
 
     func setDisplayTimer(_ duration: SleepTimerDuration) {
         displayTimer = duration
+        if ownership.displayTimerPreset != duration {
+            ownership.displayTimerPreset = duration
+        }
         guard isPreventingDisplaySleep else { return }
         scheduleDisplayAutoOff()
+        syncPersistedDisplayAwakeIntent()
     }
 
     private func scheduleDisplayAutoOff() {
@@ -609,6 +717,78 @@ final class SleepControlController: ObservableObject {
         displayExpiry = nil
     }
 
+    // MARK: - Persisted unlimited keep-awake (#470)
+
+    /// Re-acquires the local assertions that were left on with an unlimited
+    /// timer before the last quit/update. Both are process-local, so they must
+    /// be recreated on every launch.
+    private func restorePersistedLocalKeepAwake() {
+        if ownership.keepsDisplayAwakeUnlimited {
+            displayTimer = .unlimited
+            ownership.displayTimerPreset = .unlimited
+            if assertion.acquire() {
+                isPreventingDisplaySleep = true
+                scheduleDisplayAutoOff()
+            } else {
+                ownership.keepsDisplayAwakeUnlimited = false
+            }
+        }
+        if ownership.keepsSystemAwakeUnlimited {
+            systemTimer = .unlimited
+            ownership.systemTimerPreset = .unlimited
+            if systemAssertion.acquire() {
+                isPreventingSystemSleep = true
+                scheduleSystemAutoOff()
+            } else {
+                ownership.keepsSystemAwakeUnlimited = false
+            }
+        }
+    }
+
+    private func syncPersistedDisplayAwakeIntent() {
+        let keep = isPreventingDisplaySleep && displayTimer == .unlimited
+        if ownership.keepsDisplayAwakeUnlimited != keep {
+            ownership.keepsDisplayAwakeUnlimited = keep
+        }
+    }
+
+    private func syncPersistedSystemAwakeIntent() {
+        let keep = isPreventingSystemSleep && systemTimer == .unlimited
+        if ownership.keepsSystemAwakeUnlimited != keep {
+            ownership.keepsSystemAwakeUnlimited = keep
+        }
+    }
+
+    private func syncPersistedLidAwakeIntent() {
+        let active = isPreventingLidSleep || lidReassertInProgress
+        let keep = active && lidTimer == .unlimited
+        if ownership.keepsLidAwakeUnlimited != keep {
+            ownership.keepsLidAwakeUnlimited = keep
+        }
+    }
+
+    private func clearPersistedLidAwakeIntent() {
+        if ownership.keepsLidAwakeUnlimited {
+            ownership.keepsLidAwakeUnlimited = false
+        }
+    }
+
+    /// Restores a persisted lid session only once the helper has answered the
+    /// version probe and the current power policy allows it. Waiting avoids
+    /// losing the intent to a cold helper or a transient on-battery launch.
+    private func attemptPendingLidRestoreIfNeeded() {
+        guard lidRestorePending, !isStopped, !isPreventingLidSleep,
+              !lidWorkerRunning, !lidInFlightWrite, !desiredLidSleep else { return }
+        guard isHelperReady, helperCapability == .available else { return }
+        guard canEnableLidSleep else { return }
+        if !isOnExternalPower, autoDisablesLidSleepOnLowBattery,
+           batteryPercentage <= Self.lowBatteryThreshold {
+            return
+        }
+        lidRestorePending = false
+        requestLidState(true)
+    }
+
     // MARK: - System sleep (no privilege, #395)
 
     /// Keeps the system out of idle sleep while still letting the display turn
@@ -624,17 +804,23 @@ final class SleepControlController: ObservableObject {
             }
             isPreventingSystemSleep = true
             scheduleSystemAutoOff()
+            syncPersistedSystemAwakeIntent()
         } else {
             systemAssertion.release()
             isPreventingSystemSleep = false
             cancelSystemTimer()
+            syncPersistedSystemAwakeIntent()
         }
     }
 
     func setSystemTimer(_ duration: SleepTimerDuration) {
         systemTimer = duration
+        if ownership.systemTimerPreset != duration {
+            ownership.systemTimerPreset = duration
+        }
         guard isPreventingSystemSleep else { return }
         scheduleSystemAutoOff()
+        syncPersistedSystemAwakeIntent()
     }
 
     private func scheduleSystemAutoOff() {
@@ -678,12 +864,19 @@ final class SleepControlController: ObservableObject {
         helperReadiness.refreshStatus()
         if enabled {
             guard canEnableLidSleep else { return }
+            lidRestorePending = false
+        } else {
+            lidRestorePending = false
+            clearPersistedLidAwakeIntent()
         }
         requestLidState(enabled)
     }
 
     func setLidTimer(_ duration: SleepTimerDuration) {
         lidTimer = duration
+        if ownership.lidTimerPreset != duration {
+            ownership.lidTimerPreset = duration
+        }
         if lidReassertInProgress {
             // The user picked a new duration while the recovery write was in
             // flight; honour it instead of restoring the old deadline when the
@@ -696,15 +889,19 @@ final class SleepControlController: ObservableObject {
             } else {
                 cancelLidTimer()
             }
+            syncPersistedLidAwakeIntent()
             return
         }
         guard isPreventingLidSleep else { return }
         scheduleLidAutoOff()
+        syncPersistedLidAwakeIntent()
     }
 
     private func requestLidState(_ enabled: Bool) {
         guard !isStopped else { return }
         if !enabled {
+            lidRestorePending = false
+            clearPersistedLidAwakeIntent()
             cancelLidReassertState()
             cancelLidVerificationLoop()
         }
@@ -844,6 +1041,7 @@ final class SleepControlController: ObservableObject {
     private func abandonLidEnableAttempt() {
         desiredLidSleep = false
         if lidReassertInProgress { markLidProtectionLost() }
+        syncPersistedLidAwakeIntent()
         if ownership.ownsDisableSleep {
             lidPendingRecovery = true
             scheduleLidRecoveryRetry()
@@ -1026,6 +1224,7 @@ final class SleepControlController: ObservableObject {
                 lidProtectionLost = false
                 clearLidErrorMessageIfOwned()
                 finishLidReassertIfNeeded()
+                syncPersistedLidAwakeIntent()
                 return .applied
             }
             lidForeignActive = true
@@ -1076,6 +1275,7 @@ final class SleepControlController: ObservableObject {
             lidProtectionLost = false
             clearLidErrorMessageIfOwned()
             finishLidReassertIfNeeded()
+            syncPersistedLidAwakeIntent()
             return .applied
         }
         guard stateIsKnown else {
@@ -1193,6 +1393,7 @@ final class SleepControlController: ObservableObject {
         if powerSourceChanged {
             scheduleLidStateVerification()
         }
+        attemptPendingLidRestoreIfNeeded()
     }
 
     /// Re-applies the battery policy after a power/battery or settings change.
@@ -1291,9 +1492,13 @@ final class SleepControlController: ObservableObject {
         guard let preservedTimer = lidPreservedTimer else {
             scheduleLidAutoOff()
             startLidVerificationLoopIfNeeded()
+            syncPersistedLidAwakeIntent()
             return
         }
         lidTimer = preservedTimer
+        if ownership.lidTimerPreset != preservedTimer {
+            ownership.lidTimerPreset = preservedTimer
+        }
         let expiry = lidPreservedExpiry
         lidPreservedTimer = nil
         lidPreservedExpiry = nil
@@ -1306,6 +1511,7 @@ final class SleepControlController: ObservableObject {
             lidExpiry = nil
         }
         startLidVerificationLoopIfNeeded()
+        syncPersistedLidAwakeIntent()
     }
 
     private func cancelLidReassertState() {
@@ -1368,6 +1574,7 @@ final class SleepControlController: ObservableObject {
         cancelLidVerificationLoop()
         lidProtectionLost = true
         lidSleepExternalState = nil
+        clearPersistedLidAwakeIntent()
         clearLidErrorMessageIfOwned()
         recordLidFailure(
             code: "DS-E1",
@@ -1400,6 +1607,7 @@ final class SleepControlController: ObservableObject {
             if self.lidPendingRecovery, self.isPreventingLidSleep {
                 self.startLidWorkerIfNeeded()
             }
+            self.attemptPendingLidRestoreIfNeeded()
         }
     }
 
@@ -1409,7 +1617,7 @@ final class SleepControlController: ObservableObject {
         // Residual cleanup is for a leftover value, never for a toggle the user
         // is intentionally holding on. Without this guard a readiness blip
         // during an active session would silently turn lid sleep back off.
-        guard !isPreventingLidSleep, !desiredLidSleep,
+        guard !lidRestorePending, !isPreventingLidSleep, !desiredLidSleep,
               !lidWorkerRunning, !lidInFlightWrite, !isStopped else { return }
         guard ownership.ownsDisableSleep,
               helperReadiness.isReady,
