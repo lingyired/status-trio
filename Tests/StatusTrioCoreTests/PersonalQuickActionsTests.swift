@@ -95,6 +95,7 @@ final class PersonalQuickActionsTests: XCTestCase {
     }
 
     private func makeHarness(
+        permissionProvider: @escaping () -> Bool = { true },
         escapeHoldDuration: Duration = KeyboardCleaningExit.holdDuration
     ) throws -> Harness {
         let name = "StatusTrioCoreTests.PersonalQuickActions.\(UUID().uuidString)"
@@ -108,7 +109,7 @@ final class PersonalQuickActionsTests: XCTestCase {
             screen: screen,
             keyboard: keyboard,
             keyboardHint: hint,
-            permissionProvider: { true },
+            permissionProvider: permissionProvider,
             escapeHoldDuration: escapeHoldDuration
         )
         return Harness(
@@ -351,12 +352,15 @@ final class PersonalQuickActionsTests: XCTestCase {
         XCTAssertFalse(harness.actions.isOn(.cleanScreen))
     }
 
-    func testPanelCloseStopsOnlyKeyboardCleaningOnce() throws {
+    func testPanelDismissalKeepsBothModesUntilExplicitKeyboardToggle() throws {
         let harness = try makeHarness()
         harness.actions.toggle(.cleanScreen, localization: harness.localization)
         harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
 
-        harness.actions.stopKeyboardCleaning()
+        harness.actions.quickActionsDidDisappear()
+        XCTAssertTrue(harness.actions.isOn(.cleanKeyboard))
+        XCTAssertTrue(harness.hint.shown.isEmpty)
+        harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
 
         XCTAssertEqual(harness.keyboard.stopCount, 1)
         XCTAssertEqual(harness.hint.hideCount, 1)
@@ -369,12 +373,33 @@ final class PersonalQuickActionsTests: XCTestCase {
         XCTAssertEqual(harness.keyboard.stopCount, 1)
     }
 
-    func testQuickActionsDisappearingStopsKeyboardCleaning() throws {
+    func testPanelDismissalKeepsF8AndPlaybackBlockedUntilExplicitToggle() throws {
         let harness = try makeHarness()
         harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
 
         harness.actions.quickActionsDidDisappear()
+        XCTAssertEqual(harness.keyboard.stopCount, 0)
+        XCTAssertTrue(harness.actions.isOn(.cleanKeyboard))
+        XCTAssertTrue(try XCTUnwrap(harness.hint.shown.last).text.contains("Esc 3 秒"))
+        XCTAssertTrue(harness.keyboard.send(.keyDown, try keyEvent(keyCode: CGKeyCode(kVK_F8))))
+        XCTAssertTrue(harness.keyboard.send(.keyUp, try keyEvent(keyCode: CGKeyCode(kVK_F8), keyDown: false)))
+        XCTAssertTrue(harness.keyboard.send(.systemDefined, try systemDefinedEvent(subtype: 8, keyType: 16)))
 
+        harness.actions.refreshPermissions()
+        XCTAssertTrue(harness.actions.isOn(.cleanKeyboard))
+        harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
+        XCTAssertFalse(harness.keyboard.send(.systemDefined, try systemDefinedEvent(subtype: 8, keyType: 16)))
+        XCTAssertEqual(harness.keyboard.stopCount, 1)
+        XCTAssertFalse(harness.actions.isOn(.cleanKeyboard))
+    }
+
+    func testRevokingAccessibilityEndsCleaningWhilePanelIsClosed() throws {
+        var granted = true
+        let harness = try makeHarness(permissionProvider: { granted })
+        harness.actions.toggle(.cleanKeyboard, localization: harness.localization)
+        harness.actions.quickActionsDidDisappear()
+        granted = false
+        harness.actions.refreshPermissions()
         XCTAssertEqual(harness.keyboard.stopCount, 1)
         XCTAssertFalse(harness.actions.isOn(.cleanKeyboard))
     }
@@ -505,6 +530,8 @@ final class PersonalQuickActionsTests: XCTestCase {
         XCTAssertTrue(initial.sticky)
         XCTAssertTrue(initial.text.contains("触控板与鼠标已屏蔽"))
         XCTAssertTrue(initial.text.contains("Esc 3 秒"))
+        harness.actions.quickActionsDidDisappear()
+        XCTAssertEqual(harness.hint.shown.count, 1)
 
         XCTAssertTrue(harness.keyboard.send(
             .keyDown, try keyEvent(keyCode: CGKeyCode(kVK_ANSI_A))
