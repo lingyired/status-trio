@@ -148,12 +148,8 @@ final class MenuBarInstancesRuntime: NSObject {
     /// is current when the bar redraws, and the ink is rasterized once into the
     /// button's own backing store instead of being composited from a bitmap.
     private var textViews: [UUID: MenuBarInstanceTextView] = [:]
-    /// Merged items draw their two ink layers through these presenters, the
-    /// same split the standalone text path used before it moved to a live view.
-    /// Standalone text instances keep using `textViews`; these maps are keyed
-    /// by group id.
     private var overlayPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
-    private var systemLayerPresenters: [UUID: StatusBarAnimationLayerPresenter] = [:]
+    private var systemLayerPresenters: [UUID: StatusBarTemplateImagePresenter] = [:]
     /// Ring instances use the same stable transparent footprint as text
     /// instances, with the whole ring raster written to one CALayer. Replacing
     /// `NSStatusItem.image` on every data or charging phase tick is what made
@@ -2113,10 +2109,6 @@ final class MenuBarInstancesRuntime: NSObject {
         view.needsDisplay = true
     }
 
-    /// Presents a merged item's two ink layers, the same split the standalone
-    /// text path used before it moved to a live view. The system layer sits
-    /// below the explicit-colour overlay; a missing layer clears its presenter
-    /// so stale ink from the previous frame cannot remain.
     private func presentLayerImages(
         system: CGImage?,
         custom: CGImage?,
@@ -2133,15 +2125,12 @@ final class MenuBarInstancesRuntime: NSObject {
         ringLayerPresenters.removeValue(forKey: id)?.clear()
         if systemChanged {
             if let system {
-                let presenter = systemLayerPresenters[id] ?? StatusBarAnimationLayerPresenter()
+                // Keep the mask as a template so AppKit can tint each display independently.
+                let image = NSImage(cgImage: system, size: size)
+                image.isTemplate = true
+                let presenter = systemLayerPresenters[id] ?? StatusBarTemplateImagePresenter()
                 systemLayerPresenters[id] = presenter
-                _ = presenter.display(
-                    system,
-                    in: button,
-                    contentSize: size,
-                    backingScale: scale,
-                    zPosition: 0
-                )
+                presenter.display(image, in: button, contentSize: size)
             } else {
                 systemLayerPresenters[id]?.clear()
             }

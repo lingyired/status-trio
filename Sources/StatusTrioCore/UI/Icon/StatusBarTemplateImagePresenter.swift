@@ -5,6 +5,11 @@ import AppKit
 @MainActor
 final class StatusBarTemplateImagePresenter {
     private var imageView: NSImageView?
+    private(set) var contentsUpdateCount = 0
+    var currentContentFrame: CGRect? { imageView?.frame }
+    var presentedImageForDiagnostics: CGImage? {
+        imageView?.image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
 
     func display(_ image: NSImage, in host: NSView, contentSize: CGSize) {
         if imageView?.superview !== host {
@@ -17,6 +22,7 @@ final class StatusBarTemplateImagePresenter {
             imageView = view
         }
         imageView?.image = image
+        contentsUpdateCount += 1
         imageView?.frame = StatusIconGeometry.contentFrame(in: host.bounds, contentSize: contentSize)
     }
 
