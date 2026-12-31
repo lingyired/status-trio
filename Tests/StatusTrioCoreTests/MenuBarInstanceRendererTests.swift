@@ -193,6 +193,13 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertTrue(hasVisiblePixels(layers.custom))
     }
 
+    func testLeadingEmojiKeepsItsOwnColorsOutsideTheTemplate() {
+        let line = MenuBarLine(elements: [], leadingIcon: MenuBarIconSpec(source: .emoji("🍎")))
+        let layers = MenuBarInstanceRenderer.renderLayers(input(top: line), appearance: appearance, scale: 2)
+        XCTAssertNil(layers.system)
+        XCTAssertTrue(hasVisiblePixels(layers.custom))
+    }
+
     func testInheritedBatteryDischargingStaysTemplateInk() {
         // 跟随数据源 on a normally discharging battery must match the ring's
         // system label ink, so it stays in the template layer.

@@ -638,6 +638,20 @@ final class RingIconInstancesRuntimeTests: XCTestCase {
         XCTAssertNotEqual(before, after, "the composed pixels must follow the new reading")
     }
 
+    func testDefaultGroupKeepsMainIconTintablePerDisplay() throws {
+        settings.menuBarGroups = MenuBarGroupsConfiguration(groups: [
+            MenuBarGroup(id: MenuBarGroup.defaultID, name: "", members: [.mainIcon])
+        ])
+        statusBarController.setVisible(true)
+        startRuntime(instances: [])
+
+        let button = try XCTUnwrap(mainStatusItem.button)
+        let templates = button.subviews.compactMap { ($0 as? NSImageView)?.image }
+            .filter { $0.isTemplate }
+        XCTAssertEqual(templates.count, 1, "AppKit needs a template to tint the main icon on each display")
+        XCTAssertEqual(templates.first?.size, button.image?.size)
+    }
+
     /// The default group hosts the main icon. Repeating a frame with the same
     /// scene must reuse the composed layers instead of rasterizing the main
     /// icon again on every data tick.
