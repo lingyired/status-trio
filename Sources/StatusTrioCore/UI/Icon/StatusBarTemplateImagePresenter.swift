@@ -15,6 +15,7 @@ final class StatusBarTemplateImagePresenter {
         if imageView?.superview !== host {
             clear()
             let view = StatusBarTemplateImageView()
+            view.contentTintColor = .labelColor
             view.imageScaling = .scaleNone
             view.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
             view.setAccessibilityElement(false)
