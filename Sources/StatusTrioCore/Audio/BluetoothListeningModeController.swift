@@ -124,6 +124,17 @@ final class BluetoothListeningModeController: ObservableObject {
     /// writes the same target discovery chose and a re-resolve can invalidate it.
     private var resolvedEndpoints: [String: AudioDeviceID] = [:]
 
+    /// Normalized Bluetooth addresses for which CoreAudio has reported `.off`
+    /// as an available or active listening mode during the current connection.
+    ///
+    /// CoreAudio's `lsms` mask has no bit for `.off`, so `BluetoothListeningModeHAL`
+    /// only includes `.off` when `lstm == 1` at probe time. Remembering an observed
+    /// `.off` per connected address keeps the Off button selectable after switching
+    /// to ANC, Transparency, or Adaptive and across panel close/reopen while the
+    /// headset remains connected (#475). Cleared on disconnect, on a rejected `.off`
+    /// write, and on `shutdown()`.
+    private var offModeObservedAddresses: Set<String> = []
+
     /// In-flight write tasks, kept so a refresh or a panel close can cancel them
     /// rather than let a late read-back publish onto a control that has gone away.
     private var changeTasks: [String: Task<Void, Never>] = [:]
@@ -277,6 +288,10 @@ final class BluetoothListeningModeController: ObservableObject {
 
     private func refreshAirPods(devices: [BluetoothDevice]) -> Bool {
         let eligible = devices.filter { $0.isConnected && $0.isAirPods }
+        let connectedAirPodsAddresses = Set(
+            eligible.map { BluetoothBatteryReader.normalizedAddress($0.id) }.filter { !$0.isEmpty }
+        )
+        offModeObservedAddresses.formIntersection(connectedAirPodsAddresses)
         let endpoints = eligible.isEmpty ? [] : endpointProvider.discoverEndpoints(using: hal)
 
         var next: [String: BluetoothListeningModePresentation] = [:]
@@ -294,13 +309,20 @@ final class BluetoothListeningModeController: ObservableObject {
                   endpoint.capability.isControllable else {
                 continue
             }
+            if endpoint.capability.availableModes.contains(.off) || endpoint.capability.currentMode == .off {
+                offModeObservedAddresses.insert(address)
+            }
+            let effectiveCapability = capabilityWithObservedOff(
+                endpoint.capability,
+                forAddress: address
+            )
             // Preserve an in-flight state if the device is still resolved to the same
             // endpoint, so a refresh mid-write does not erase the spinner.
             if let existing = presentations[address], existing.isChanging,
                resolvedEndpoints[address] == endpointID {
                 next[address] = existing
             } else {
-                next[address] = BluetoothListeningModePresentation(capability: endpoint.capability)
+                next[address] = BluetoothListeningModePresentation(capability: effectiveCapability)
             }
             nextResolved[address] = endpointID
         }
@@ -1006,6 +1028,7 @@ final class BluetoothListeningModeController: ObservableObject {
     /// going away.
     func shutdown() {
         stop()
+        offModeObservedAddresses.removeAll()
         redmiTransport.closeAll()
         redmiAddresses.removeAll()
         oppoTransport.closeAll()
@@ -1085,8 +1108,19 @@ final class BluetoothListeningModeController: ObservableObject {
         if presentation.isChanging { return }
 
         let observed = hal.currentMode(for: endpointID)
-        let resolved = observed.flatMap { presentation.availableModes.contains($0) ? $0 : nil }
-        presentations[address] = presentation.settled(on: resolved)
+        var availableModes = presentation.availableModes
+        if observed == .off {
+            offModeObservedAddresses.insert(address)
+            if !availableModes.contains(.off) {
+                availableModes.insert(.off, at: 0)
+            }
+        }
+        let resolved = observed.flatMap { availableModes.contains($0) ? $0 : nil }
+        presentations[address] = BluetoothListeningModePresentation(
+            availableModes: availableModes,
+            selectedMode: resolved,
+            actionState: .idle
+        )
     }
 
     // MARK: - Reconciliation
@@ -1106,16 +1140,73 @@ final class BluetoothListeningModeController: ObservableObject {
         }
         switch result {
         case .confirmed(let settled):
+            if settled == .off {
+                offModeObservedAddresses.insert(address)
+            }
             presentations[address] = previous.settled(on: settled)
         case .unconfirmed(let observed):
+            let fallbackPresentation = dropStaleOffIfRejected(
+                target: mode,
+                observed: observed,
+                previous: previous,
+                at: address
+            )
+            let resolvedObserved = observed.flatMap {
+                fallbackPresentation.availableModes.contains($0) ? $0 : nil
+            }
             // The control surface never settled on the target. Fall back to whatever
             // it now reports — never to the requested mode — and flag it briefly.
-            showFailure(observed, previous: previous, at: address)
+            showFailure(resolvedObserved, previous: fallbackPresentation, at: address)
         case .failed:
             // Re-read the live mode so the rollback reflects the device, not the tap.
-            let observed = hal.currentMode(for: endpointID).flatMap { previous.availableModes.contains($0) ? $0 : nil }
-            showFailure(observed, previous: previous, at: address)
+            let liveMode = hal.currentMode(for: endpointID)
+            let fallbackPresentation = dropStaleOffIfRejected(
+                target: mode,
+                observed: liveMode,
+                previous: previous,
+                at: address
+            )
+            let observed = liveMode.flatMap {
+                fallbackPresentation.availableModes.contains($0) ? $0 : nil
+            }
+            showFailure(observed, previous: fallbackPresentation, at: address)
         }
+    }
+
+    private func capabilityWithObservedOff(
+        _ capability: BluetoothListeningModeCapability,
+        forAddress address: String
+    ) -> BluetoothListeningModeCapability {
+        guard offModeObservedAddresses.contains(address),
+              !capability.availableModes.contains(.off) else {
+            return capability
+        }
+        return BluetoothListeningModeCapability(
+            audioDeviceID: capability.audioDeviceID,
+            availableModes: [.off] + capability.availableModes,
+            currentMode: capability.currentMode,
+            canSet: capability.canSet
+        )
+    }
+
+    /// If an explicit write to `.off` fails or does not settle on `.off`
+    /// (for example after disabling "Off Listening Mode" in macOS Bluetooth
+    /// Settings), drop the cached `.off` capability so the panel does not keep
+    /// offering an unavailable Off button.
+    private func dropStaleOffIfRejected(
+        target: BluetoothListeningMode,
+        observed: BluetoothListeningMode?,
+        previous: BluetoothListeningModePresentation,
+        at address: String
+    ) -> BluetoothListeningModePresentation {
+        guard target == .off, observed != .off else { return previous }
+        offModeObservedAddresses.remove(address)
+        let filteredModes = previous.availableModes.filter { $0 != .off }
+        return BluetoothListeningModePresentation(
+            availableModes: filteredModes,
+            selectedMode: previous.selectedMode.flatMap { filteredModes.contains($0) ? $0 : nil },
+            actionState: previous.actionState
+        )
     }
 
     /// Marks the control failed at `observed` for a moment, then returns to idle, so

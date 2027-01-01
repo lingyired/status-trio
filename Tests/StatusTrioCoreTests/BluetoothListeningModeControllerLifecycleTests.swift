@@ -31,6 +31,69 @@ private final class FakeEndpointProvider: CoreAudioBluetoothEndpointProviding, @
     }
 }
 
+/// Discovers endpoints dynamically through `hal.capability(for:)`, mirroring
+/// `CoreAudioBluetoothListeningModeEndpointProvider` so tests exercise the live
+/// `lstm`/`lsms` snapshot behavior across mode changes and refreshes.
+private final class LiveHALEndpointProvider: CoreAudioBluetoothEndpointProviding, @unchecked Sendable {
+    struct Entry: Sendable {
+        let deviceID: AudioDeviceID
+        let address: String?
+        let isDefault: Bool
+    }
+
+    let entries: [Entry]
+
+    init(entries: [Entry]) {
+        self.entries = entries
+    }
+
+    func discoverEndpoints(using hal: BluetoothListeningModeHAL) -> [BluetoothListeningModeEndpoint] {
+        entries.compactMap { entry in
+            guard let capability = hal.capability(for: entry.deviceID) else { return nil }
+            return BluetoothListeningModeEndpoint(
+                audioDeviceID: entry.deviceID,
+                capability: capability,
+                isDefaultOutput: entry.isDefault,
+                bluetoothAddress: entry.address
+            )
+        }
+    }
+}
+
+/// Routes per-device HAL reads/writes to separate scripted backends so multi-device
+/// isolation tests can verify that one device's state never leaks to another.
+private final class MultiDeviceListeningModeBackend: BluetoothListeningModePropertyReading, @unchecked Sendable {
+    private let backends: [AudioDeviceID: FakeListeningModeBackend]
+
+    init(_ backends: [AudioDeviceID: FakeListeningModeBackend]) {
+        self.backends = backends
+    }
+
+    func hasProperty(_ deviceID: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> Bool {
+        backends[deviceID]?.hasProperty(deviceID, selector) ?? false
+    }
+
+    func dataSize(_ deviceID: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> UInt32? {
+        backends[deviceID]?.dataSize(deviceID, selector)
+    }
+
+    func readUInt32(_ deviceID: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> UInt32? {
+        backends[deviceID]?.readUInt32(deviceID, selector)
+    }
+
+    func isSettable(_ deviceID: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> Bool {
+        backends[deviceID]?.isSettable(deviceID, selector) ?? false
+    }
+
+    func writeUInt32(
+        _ deviceID: AudioDeviceID,
+        _ selector: AudioObjectPropertySelector,
+        _ value: UInt32
+    ) -> OSStatus {
+        backends[deviceID]?.writeUInt32(deviceID, selector, value) ?? kAudioHardwareBadObjectError
+    }
+}
+
 /// The lifecycle the row depends on: resolution only for connected AirPods, a
 /// write that publishes an in-flight state and reconciles it against the
 /// read-back, a failure that rolls back to what the device actually reports,
@@ -231,6 +294,270 @@ final class BluetoothListeningModeControllerLifecycleTests: XCTestCase {
         XCTAssertEqual(controller.presentations[key]?.selectedMode, .transparency)
         XCTAssertEqual(controller.presentations[key]?.actionState, .idle)
         XCTAssertEqual(backend.writeCount, 0)
+    }
+
+    // MARK: - Observed Off capability persistence (#475)
+
+    private func makeLiveHALController(
+        backend: any BluetoothListeningModePropertyReading,
+        entries: [LiveHALEndpointProvider.Entry]? = nil,
+        listenerBackend: FakeListeningModeListenerBackend = FakeListeningModeListenerBackend(),
+        attempts: Int = 16
+    ) -> (BluetoothListeningModeController, FakeListeningModeListenerBackend) {
+        let hal = BluetoothListeningModeHAL(
+            backend: backend,
+            sleeper: ImmediateListeningModeSleeper(),
+            retryAttempts: attempts,
+            retryDelay: .milliseconds(1)
+        )
+        let resolvedEntries = entries ?? [
+            LiveHALEndpointProvider.Entry(
+                deviceID: endpointID,
+                address: deviceAddress.lowercased(),
+                isDefault: true
+            )
+        ]
+        let controller = BluetoothListeningModeController(
+            hal: hal,
+            endpointProvider: LiveHALEndpointProvider(entries: resolvedEntries),
+            listenerBackend: listenerBackend,
+            failureClearDelay: .milliseconds(1)
+        )
+        return (controller, listenerBackend)
+    }
+
+    func testObservedOffRemainsAvailableAfterSwitchingAndRefreshing() async {
+        let backend = FakeListeningModeBackend()
+        backend.lstm.value = BluetoothListeningMode.off.rawValue
+        backend.lsms.value = 0b111
+        let (controller, _) = makeLiveHALController(backend: backend)
+
+        controller.refresh(devices: [device()])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.off, .noiseCancellation, .transparency, .adaptive]
+        )
+        XCTAssertEqual(controller.presentations[key]?.selectedMode, .off)
+
+        // Switch Off -> NC -> Transparency -> Adaptive -> Off, refreshing and even
+        // closing/reopening the panel in between so HAL re-reads live `lstm`/`lsms`.
+        for mode in [BluetoothListeningMode.noiseCancellation, .transparency, .adaptive] {
+            controller.setMode(mode, for: device())
+            await waitUntil { controller.presentations[self.key]?.actionState == .idle }
+            XCTAssertEqual(controller.presentations[key]?.selectedMode, mode)
+
+            controller.refresh(devices: [device()])
+            XCTAssertEqual(
+                controller.presentations[key]?.availableModes,
+                [.off, .noiseCancellation, .transparency, .adaptive],
+                "Off must remain selectable after switching to \(mode) and refreshing"
+            )
+            XCTAssertEqual(controller.presentations[key]?.selectedMode, mode)
+        }
+
+        // Closing and reopening the panel while still connected keeps Off available.
+        controller.stop()
+        controller.refresh(devices: [device()])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.off, .noiseCancellation, .transparency, .adaptive]
+        )
+        XCTAssertEqual(controller.presentations[key]?.selectedMode, .adaptive)
+
+        controller.setMode(.off, for: device())
+        await waitUntil { controller.presentations[self.key]?.actionState == .idle }
+        XCTAssertEqual(controller.presentations[key]?.selectedMode, .off)
+        XCTAssertEqual(backend.lstm.value, BluetoothListeningMode.off.rawValue)
+    }
+
+    func testExternalChangeToOffAddsOffAndKeepsItAvailableAcrossRefreshes() async {
+        let backend = FakeListeningModeBackend()
+        backend.lstm.value = BluetoothListeningMode.noiseCancellation.rawValue
+        backend.lsms.value = 0b111
+        let (controller, listener) = makeLiveHALController(backend: backend)
+
+        controller.refresh(devices: [device()])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.noiseCancellation, .transparency, .adaptive],
+            "Off is not fabricated before the device reports it"
+        )
+
+        // User switches to Off via stem or Control Center.
+        backend.lstm.value = BluetoothListeningMode.off.rawValue
+        listener.trigger(deviceID: endpointID)
+        await waitUntil { self.controllerHasMode(controller, mode: .off) }
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.off, .noiseCancellation, .transparency, .adaptive]
+        )
+
+        // Switching to Transparency and refreshing preserves the observed Off option.
+        controller.setMode(.transparency, for: device())
+        await waitUntil { controller.presentations[self.key]?.actionState == .idle }
+        controller.refresh(devices: [device()])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.off, .noiseCancellation, .transparency, .adaptive]
+        )
+        XCTAssertEqual(controller.presentations[key]?.selectedMode, .transparency)
+    }
+
+    func testUnconfirmedOffWriteDropsStaleOffCapability() async {
+        let backend = FakeListeningModeBackend()
+        backend.lstm.value = BluetoothListeningMode.off.rawValue
+        backend.lsms.value = 0b111
+        let (controller, _) = makeLiveHALController(backend: backend, attempts: 3)
+
+        controller.refresh(devices: [device()])
+        controller.setMode(.noiseCancellation, for: device())
+        await waitUntil { controller.presentations[self.key]?.actionState == .idle }
+        controller.refresh(devices: [device()])
+        XCTAssertTrue(controller.presentations[key]!.availableModes.contains(.off))
+
+        // Simulate macOS Off Listening Mode being turned off in System Settings:
+        // setter returns noErr, but CoreAudio keeps lstm on Noise Cancellation.
+        backend.lstmReadScript = [
+            BluetoothListeningMode.noiseCancellation.rawValue,
+            BluetoothListeningMode.noiseCancellation.rawValue,
+            BluetoothListeningMode.noiseCancellation.rawValue
+        ]
+        controller.setMode(.off, for: device())
+        await waitUntil {
+            controller.presentations[self.key]?.actionState == .idle
+                && !(controller.presentations[self.key]?.availableModes.contains(.off) ?? true)
+        }
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.noiseCancellation, .transparency, .adaptive]
+        )
+        XCTAssertEqual(controller.presentations[key]?.selectedMode, .noiseCancellation)
+
+        // A subsequent refresh does not re-add the rejected Off button.
+        backend.lstmReadScript = nil
+        backend.lstm.value = BluetoothListeningMode.noiseCancellation.rawValue
+        controller.refresh(devices: [device()])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.noiseCancellation, .transparency, .adaptive]
+        )
+    }
+
+    func testFailedOffWriteDropsStaleOffCapability() async {
+        let backend = FakeListeningModeBackend()
+        backend.lstm.value = BluetoothListeningMode.off.rawValue
+        backend.lsms.value = 0b111
+        let (controller, _) = makeLiveHALController(backend: backend)
+
+        controller.refresh(devices: [device()])
+        controller.setMode(.noiseCancellation, for: device())
+        await waitUntil { controller.presentations[self.key]?.actionState == .idle }
+
+        backend.writeStatus = kAudioHardwareBadObjectError
+        controller.setMode(.off, for: device())
+        await waitUntil {
+            controller.presentations[self.key]?.actionState == .idle
+                && !(controller.presentations[self.key]?.availableModes.contains(.off) ?? true)
+        }
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.noiseCancellation, .transparency, .adaptive]
+        )
+        XCTAssertEqual(controller.presentations[key]?.selectedMode, .noiseCancellation)
+
+        backend.writeStatus = noErr
+        controller.refresh(devices: [device()])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.noiseCancellation, .transparency, .adaptive]
+        )
+    }
+
+    func testDisconnectClearsObservedOffCapability() async {
+        let backend = FakeListeningModeBackend()
+        backend.lstm.value = BluetoothListeningMode.off.rawValue
+        backend.lsms.value = 0b111
+        let (controller, _) = makeLiveHALController(backend: backend)
+
+        controller.refresh(devices: [device()])
+        controller.setMode(.noiseCancellation, for: device())
+        await waitUntil { controller.presentations[self.key]?.actionState == .idle }
+
+        // Disconnect clears cached Off observation.
+        controller.refresh(devices: [])
+        XCTAssertTrue(controller.presentations.isEmpty)
+
+        // Reconnecting while in Noise Cancellation does not carry over stale Off state.
+        controller.refresh(devices: [device()])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.noiseCancellation, .transparency, .adaptive]
+        )
+    }
+
+    func testObservedOffCapabilityDoesNotLeakAcrossDifferentDevices() async {
+        let secondAddress = "11:22:33:44:55:66"
+        let secondKey = BluetoothBatteryReader.normalizedAddress(secondAddress)
+        let secondEndpointID: AudioDeviceID = 43
+        let secondDevice = BluetoothDevice(
+            id: secondAddress,
+            name: "AirPods Pro Other",
+            kind: .audio,
+            isConnected: true
+        )
+
+        let backendA = FakeListeningModeBackend()
+        backendA.lstm.value = BluetoothListeningMode.off.rawValue
+        backendA.lsms.value = 0b111
+
+        let backendB = FakeListeningModeBackend()
+        backendB.lstm.value = BluetoothListeningMode.noiseCancellation.rawValue
+        backendB.lsms.value = 0b111
+
+        let multiBackend = MultiDeviceListeningModeBackend([
+            endpointID: backendA,
+            secondEndpointID: backendB
+        ])
+        let (controller, _) = makeLiveHALController(
+            backend: multiBackend,
+            entries: [
+                .init(deviceID: endpointID, address: deviceAddress.lowercased(), isDefault: true),
+                .init(deviceID: secondEndpointID, address: secondAddress.lowercased(), isDefault: false)
+            ]
+        )
+
+        controller.refresh(devices: [device(), secondDevice])
+        controller.setMode(.noiseCancellation, for: device())
+        await waitUntil { controller.presentations[self.key]?.actionState == .idle }
+
+        controller.refresh(devices: [device(), secondDevice])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.off, .noiseCancellation, .transparency, .adaptive]
+        )
+        XCTAssertEqual(
+            controller.presentations[secondKey]?.availableModes,
+            [.noiseCancellation, .transparency, .adaptive],
+            "device B must not inherit device A's observed Off capability"
+        )
+    }
+
+    func testShutdownClearsObservedOffCapability() async {
+        let backend = FakeListeningModeBackend()
+        backend.lstm.value = BluetoothListeningMode.off.rawValue
+        backend.lsms.value = 0b111
+        let (controller, _) = makeLiveHALController(backend: backend)
+
+        controller.refresh(devices: [device()])
+        controller.setMode(.noiseCancellation, for: device())
+        await waitUntil { controller.presentations[self.key]?.actionState == .idle }
+
+        controller.shutdown()
+        controller.refresh(devices: [device()])
+        XCTAssertEqual(
+            controller.presentations[key]?.availableModes,
+            [.noiseCancellation, .transparency, .adaptive]
+        )
     }
 
     func testRepeatTapWhileChangingDoesNotStackAWrite() async {
