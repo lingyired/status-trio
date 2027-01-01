@@ -143,13 +143,25 @@ struct TopAppsListView: View {
         return HStack(alignment: .center, spacing: 8) {
             leadingSlot(for: row, isArmed: isArmed)
             Button {
-                toggleArm(row)
+                // The first click armed the row; the second opens the app.
+                if AppActivator.isDoubleClick(), AppActivator.activate(row) {
+                    armed = nil
+                } else {
+                    toggleArm(row)
+                }
             } label: {
                 HStack(alignment: .center, spacing: 6) {
                     Text(row.name)
                         .font(.caption)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    if row.isDrawing {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 7))
+                            .foregroundStyle(.secondary)
+                            .help(localization.string(.hardwareDetailTopAppsDrawing))
+                            .accessibilityLabel(localization.string(.hardwareDetailTopAppsDrawing))
+                    }
                     Spacer(minLength: 6)
                     if metric == .network {
                         networkColumns(row)
@@ -167,6 +179,9 @@ struct TopAppsListView: View {
                 .accessibilityElement(children: .combine)
             }
             .buttonStyle(.panelHover)
+            .accessibilityAction(named: localization.string(.hardwareDetailTopAppsShowApp)) {
+                AppActivator.activate(row)
+            }
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 2)

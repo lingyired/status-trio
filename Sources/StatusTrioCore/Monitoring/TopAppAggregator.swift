@@ -32,6 +32,7 @@ enum TopAppAggregator {
             )
             row.value += sample.value
             row.upload += upload
+            row.isDrawing = row.isDrawing || sample.isDrawing
             if let secondary = sample.secondaryValue, secondary.isFinite, secondary >= 0 {
                 row.secondaryValue = (row.secondaryValue ?? 0) + secondary
             }
@@ -59,7 +60,7 @@ enum TopAppAggregator {
         }
 
         return ranked.prefix(limit).map { entry in
-            TopAppRow(
+            var result = TopAppRow(
                 id: entry.identity,
                 name: entry.row.name,
                 applicationPath: entry.row.applicationPath,
@@ -67,6 +68,8 @@ enum TopAppAggregator {
                 upload: metric == .network ? entry.row.upload : nil,
                 secondaryValue: metric == .memory ? entry.row.secondaryValue : nil
             )
+            result.isDrawing = entry.row.isDrawing
+            return result
         }
     }
 
@@ -76,5 +79,6 @@ enum TopAppAggregator {
         var value: Double
         var upload: Double
         var secondaryValue: Double?
+        var isDrawing = false
     }
 }

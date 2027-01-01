@@ -77,6 +77,8 @@ final class TopAppsService {
     /// quickly so the first frame appears in about half a second instead of a
     /// full refresh interval.
     static let collectingRetryInterval: Double = 0.5
+    /// How often the GPU page looks for continuous drawing between list reads.
+    static let activityInterval: Double = 1
 
     /// Lower bound, in seconds, on the list cadence, driven by the hardware
     /// data refresh interval setting. The list never refreshes faster than
@@ -154,6 +156,7 @@ final class TopAppsService {
         // replays it immediately; a cold first open still shows the collecting
         // placeholder until the first frame arrives.
         retainedRows = metric.flatMap { lastRowsByMetric[$0] } ?? []
+        clearDrawingMarks()
         sessionGeneration &+= 1
         loopTask?.cancel()
         loopTask = nil
@@ -184,6 +187,7 @@ final class TopAppsService {
             observable.update(.idle)
         }
         observable.updateNextRefresh(nil)
+        clearDrawingMarks()
         needsTrackerReset = true
         resetTrackersWhenIdle()
     }
@@ -251,12 +255,31 @@ final class TopAppsService {
                 let remaining = target - Double(elapsed) / 1_000_000_000
                 self.observable.updateNextRefresh(Date().addingTimeInterval(max(0, remaining)))
                 if remaining > 0 {
-                    try? await self.sleepFor(.seconds(remaining))
+                    await self.wait(remaining, metric: metric)
                 } else {
                     await Task.yield()
                 }
             }
         }
+    }
+
+    /// Sleeps until the next list read. On the GPU page the wait is split so
+    /// continuous drawing is recognised in seconds even with a slow list; the
+    /// list itself still refreshes only at its own cadence.
+    private func wait(_ seconds: Double, metric: TopAppMetric) async {
+        var remaining = seconds
+        while metric == .gpu, remaining > Self.activityInterval {
+            try? await sleepFor(.seconds(Self.activityInterval))
+            guard !Task.isCancelled else { return }
+            let started = clock()
+            await sampler.observeActivity(metric)
+            guard !Task.isCancelled else { return }
+            // The look itself takes time that belongs to this wait.
+            let now = clock()
+            let look = now >= started ? Double(now - started) / 1_000_000_000 : 0
+            remaining -= Self.activityInterval + look
+        }
+        if remaining > 0 { try? await sleepFor(.seconds(remaining)) }
     }
 
     private func sampleOnce() async {
@@ -322,6 +345,12 @@ final class TopAppsService {
     }
 
     static let maximumRows = 8
+
+    /// Replayed rows keep their values, but the looks behind a drawing mark are
+    /// gone once the trackers reset, so the mark has to be earned again.
+    private func clearDrawingMarks() {
+        for index in retainedRows.indices { retainedRows[index].isDrawing = false }
+    }
 
     /// Removes a just-quit row from the published ranking right away.
     private func forgetRow(_ id: TopAppIdentity) {

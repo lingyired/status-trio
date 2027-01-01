@@ -3,6 +3,13 @@ import Foundation
 protocol TopAppsSampling: Sendable {
     func read(_ metric: TopAppMetric, applications: [ProcessApplication]) async -> TopAppsReadResult
     func reset() async
+    /// A light look between two list reads, for metrics that need to see a
+    /// process more often than the list refreshes.
+    func observeActivity(_ metric: TopAppMetric) async
+}
+
+extension TopAppsSampling {
+    func observeActivity(_ metric: TopAppMetric) async {}
 }
 
 /// Owns every reader and both cumulative trackers. One instance serializes its
@@ -16,7 +23,11 @@ actor TopAppsSampler: TopAppsSampling {
     private let gpuQueue = DispatchQueue(label: "StatusTrio.TopApps.GPU", qos: .utility)
     private var networkTracker = NetworkAppUsageTracker()
     private var gpuTracker = GPUAppUsageTracker()
+    private var drawingTracker = GPUDrawingTracker()
     private var lastMetric: TopAppMetric?
+    /// Changes whenever the trackers start over, so a GPU read that was already
+    /// under way cannot count towards the next session.
+    private var session = 0
 
     init(executor: any TopAppCommandExecuting = SystemTopAppCommandExecutor(),
          metadataReader: any ProcessMetadataReading = SystemProcessMetadataReader(),
@@ -32,6 +43,8 @@ actor TopAppsSampler: TopAppsSampling {
     func reset() async {
         networkTracker.reset()
         gpuTracker.reset()
+        drawingTracker.reset()
+        session += 1
         lastMetric = nil
     }
 
@@ -39,6 +52,8 @@ actor TopAppsSampler: TopAppsSampling {
         if lastMetric != metric {
             networkTracker.reset()
             gpuTracker.reset()
+            drawingTracker.reset()
+            session += 1
             lastMetric = metric
         }
         switch metric {
@@ -59,18 +74,40 @@ actor TopAppsSampler: TopAppsSampling {
                                                         applications: applications))
             }
         case .gpu:
+            let readAt = clock()
+            let readSession = session
             switch await readGPU() {
             case .failure(let error):
-                return error == .unsupported ? .unsupported : .failed
+                guard error == .unsupported else { return .failed }
+                // Nothing to look at between list reads either.
+                if session == readSession { lastMetric = nil }
+                return .unsupported
             case .success(let clients):
-                guard let samples = gpuTracker.sample(clients, at: clock()) else {
+                if session == readSession { drawingTracker.record(clients, at: readAt) }
+                guard var samples = gpuTracker.sample(clients, at: clock()) else {
                     return .collecting
+                }
+                let drawing = drawingTracker.drawing
+                for index in samples.indices {
+                    let metadata = samples[index].metadata
+                    // WindowServer draws whenever any other app does, so
+                    // marking it would say nothing.
+                    samples[index].isDrawing = drawing.contains(metadata.identity)
+                        && metadata.name != "WindowServer"
                 }
                 return .measured(TopAppAggregator.rows(metric: .gpu,
                                                         samples: samples,
                                                         applications: applications))
             }
         }
+    }
+
+    func observeActivity(_ metric: TopAppMetric) async {
+        guard metric == .gpu, lastMetric == .gpu else { return }
+        let readAt = clock()
+        let readSession = session
+        guard case .success(let clients) = await readGPU(), session == readSession else { return }
+        drawingTracker.record(clients, at: readAt)
     }
 
     private func aggregate(_ metric: TopAppMetric,

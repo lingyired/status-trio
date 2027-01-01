@@ -37,10 +37,12 @@ final class TopAppsSnapshotTests: XCTestCase {
         case .memory: value = footprint
         case .cpu, .gpu: value = cpu
         }
-        return TopAppRow(id: .application(path: path), name: name, applicationPath: path,
-                         value: value,
-                         upload: metric == .network ? networkUp : nil,
-                         secondaryValue: metric == .memory ? resident : nil)
+        var row = TopAppRow(id: .application(path: path), name: name, applicationPath: path,
+                            value: value,
+                            upload: metric == .network ? networkUp : nil,
+                            secondaryValue: metric == .memory ? resident : nil)
+        row.isDrawing = metric == .gpu && name == "Google Chrome"
+        return row
     }
 
     func testRenderTopAppsCard() throws {
@@ -49,7 +51,7 @@ final class TopAppsSnapshotTests: XCTestCase {
         }
         let directory = ProcessInfo.processInfo.environment["STATUS_TRIO_TOP_APPS_SNAPSHOT_DIR"] ?? "/tmp/top_apps_snaps"
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-        for metric in [TopAppMetric.cpu, .memory, .network] {
+        for metric in [TopAppMetric.cpu, .gpu, .memory, .network] {
             for dark in [false, true] {
                 let observable = TopAppsObservable()
                 observable.update(.measured(metric, rows(metric: metric)))

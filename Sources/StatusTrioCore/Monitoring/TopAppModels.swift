@@ -89,6 +89,8 @@ struct TopAppRow: Equatable, Identifiable, Sendable {
     /// The second measurement shown beside `value` (currently resident bytes on
     /// the memory page). Nil for every metric that has only one column.
     let secondaryValue: Double?
+    /// GPU only: the application submits work continuously.
+    var isDrawing = false
 
     init(id: TopAppIdentity,
          name: String,
@@ -111,6 +113,8 @@ struct ProcessUsageSample: Sendable, Equatable {
     let value: Double
     let upload: Double?
     let secondaryValue: Double?
+    /// GPU only: the process submits work continuously.
+    var isDrawing = false
 
     init(metadata: ProcessMetadata, value: Double, upload: Double? = nil,
          secondaryValue: Double? = nil) {
