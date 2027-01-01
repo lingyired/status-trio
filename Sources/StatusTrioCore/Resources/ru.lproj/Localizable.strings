@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "Управление режимом энергосбережения";
 "battery.lowPowerMode.controlDescription" = "Добавляет переключатель режима энергосбережения в сведения о батарее. Требуется однократное подтверждение в разделе «Объекты входа».";
 "battery.lowPowerMode.requiresApproval" = "Ожидается подтверждение. Откройте Системные настройки › Основные › Объекты входа и включите Status Trio в разделе «Разрешить в фоне».";
-"battery.lowPowerMode.openLoginItems" = "Открыть объекты входа";
 "battery.lowPowerMode.helperReady" = "Помощник питания: доступен (чтение проверено)";
 "battery.lowPowerMode.helperUnavailable" = "Помощник питания: недоступен или ещё не проверен";
 "battery.lowPowerMode.approvalHint" = "После включения подтвердите Status Trio в Системных настройках › Основные › Объекты входа в разделе «Разрешить в фоне».";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "Разрешить";
 "settings.permissions.action.enable" = "Включить";
 "settings.permissions.action.openSettings" = "Открыть Настройки";
+"settings.permissions.action.disableInSettings" = "Отключить в Настройках";
+"settings.permissions.action.removeHelper" = "Удалить помощник…";
+"settings.permissions.helperRemoval.confirm.title" = "Удалить привилегированный помощник?";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "После удаления из объектов входа будут отключены эти активные функции: %@. Их можно снова включить позже на этой карточке.";
+"settings.permissions.helperRemoval.confirm.none" = "Сейчас нет включённых функций, зависящих от помощника. Удалить его из объектов входа?";
+"settings.permissions.helperRemoval.confirm.action" = "Удалить";
+"settings.permissions.helperRemoval.failure.title" = "Не удалось удалить помощник";
+"settings.permissions.helperRemoval.failure.message" = "Помощник всё ещё зарегистрирован в объектах входа. Повторите попытку чуть позже.";
+"settings.permissions.helperRemoval.failure.dismiss" = "OK";
+"settings.permissions.helperUsage.list" = "Функции, использующие помощник: %@";
+"settings.permissions.helperUsage.none" = "Сейчас ни одна функция не использует помощник";
 "settings.panel.keepOpenForComparison" = "Не закрывать панель при открытии настроек";
 "settings.panel.keepOpenForComparison.description" = "Оставляет панель состояния рядом с настройками для сравнения изменений.";
 "updates.failure.title" = "Ошибка обновления";

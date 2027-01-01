@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "Low Power Mode Control";
 "battery.lowPowerMode.controlDescription" = "Adds a switch in the battery details that turns Low Power Mode on or off. Requires a one-time approval in Login Items.";
 "battery.lowPowerMode.requiresApproval" = "Waiting for approval. Open System Settings › General › Login Items and turn on Status Trio under “Allow in the Background”.";
-"battery.lowPowerMode.openLoginItems" = "Open Login Items";
 "battery.lowPowerMode.helperReady" = "Power helper: available (read verified)";
 "battery.lowPowerMode.helperUnavailable" = "Power helper: unreachable or not yet verified";
 "battery.lowPowerMode.approvalHint" = "After turning this on, approve Status Trio in System Settings › General › Login Items under “Allow in the Background”.";
@@ -1501,6 +1500,17 @@
 "settings.permissions.action.authorize" = "Authorize";
 "settings.permissions.action.enable" = "Enable";
 "settings.permissions.action.openSettings" = "Open Settings";
+"settings.permissions.action.disableInSettings" = "Turn Off in Settings";
+"settings.permissions.action.removeHelper" = "Remove Helper…";
+"settings.permissions.helperRemoval.confirm.title" = "Remove Privileged Helper?";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "Removing it from Login Items will turn off these enabled features: %@. You can turn them back on later from this card.";
+"settings.permissions.helperRemoval.confirm.none" = "No enabled features depend on the helper right now. Remove its Login Items entry?";
+"settings.permissions.helperRemoval.confirm.action" = "Remove";
+"settings.permissions.helperRemoval.failure.title" = "Couldn't Remove Helper";
+"settings.permissions.helperRemoval.failure.message" = "The helper is still registered. Try again in a moment.";
+"settings.permissions.helperRemoval.failure.dismiss" = "OK";
+"settings.permissions.helperUsage.list" = "Features using the helper: %@";
+"settings.permissions.helperUsage.none" = "No features are using the helper right now";
 "settings.panel.keepOpenForComparison" = "Keep panel open when opening Settings";
 "settings.panel.keepOpenForComparison.description" = "Lets the status panel stay on screen beside Settings so you can compare changes.";
 "updates.failure.title" = "Update Failed";

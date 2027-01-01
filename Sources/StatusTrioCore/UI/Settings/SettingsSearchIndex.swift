@@ -366,6 +366,7 @@ enum SettingsSearchIndex {
         .init(.general, .settingsPermissionsLocationTitle, keywords: ["location", "wifi", "ssid", "定位", "位置", "权限"], reveal: "general.group.permissions"),
         .init(.general, .settingsPermissionsBluetoothTitle, keywords: ["bluetooth", "airpods", "蓝牙", "藍牙", "权限"], reveal: "general.group.permissions"),
         .init(.general, .settingsPermissionsAccessibilityTitle, keywords: ["accessibility access", "keyboard", "辅助功能", "輔助使用", "权限"], reveal: "general.group.permissions"),
+        .init(.general, .settingsPermissionsPowerHelperTitle, keywords: ["helper", "privileged helper", "power helper", "login items", "辅助程序", "特權", "特权", "輔助程式", "登录项", "登入項"], reveal: "general.group.permissions"),
         .init(.general, .settingsResetWindowSize, keywords: ["window", "size", "width", "窗口", "尺寸", "宽度"], reveal: "general.group.window"),
         .init(.general, .settingsUpdatesAutomatic, reveal: "general.group.updates"),
         .init(.general, .onboardingAnalyticsToggle, reveal: "general.group.analytics"),

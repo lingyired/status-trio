@@ -550,6 +550,36 @@ final class PrivilegedHelperManagerTests: XCTestCase {
         XCTAssertFalse(manager.requiresApproval)
     }
 
+    func testRemoveRegistrationClearsIntentAndUnregistersDaemon() async {
+        let service = FakePrivilegedHelperService(status: .enabled)
+        let manager = PrivilegedHelperManager(service: service)
+        manager.setEnabled(true)
+
+        let removed = await manager.removeRegistration()
+
+        XCTAssertTrue(removed)
+        XCTAssertFalse(manager.isEnabled)
+        XCTAssertFalse(manager.sharedHelperDemand)
+        XCTAssertEqual(manager.status, .notRegistered)
+        XCTAssertEqual(service.recoveryUnregisterCallCount, 1)
+    }
+
+    func testRemoveRegistrationFailureKeepsSystemStatusAndReportsError() async {
+        let service = FakePrivilegedHelperService(status: .enabled)
+        service.unregisterError = TestFailure.registration
+        let manager = PrivilegedHelperManager(service: service)
+        manager.setEnabled(true)
+
+        let removed = await manager.removeRegistration()
+
+        XCTAssertFalse(removed)
+        XCTAssertFalse(manager.isEnabled)
+        XCTAssertTrue(manager.didFailLastOperation)
+        XCTAssertNotNil(manager.lastErrorMessage)
+        XCTAssertEqual(manager.status, .enabled)
+        XCTAssertEqual(service.recoveryUnregisterCallCount, 1)
+    }
+
     func testRegistrationRetryDoesNotHideUnrelatedPermissionErrors() {
         let service = FakePrivilegedHelperService(status: .notRegistered)
         service.registerError = NSError(domain: "OtherRegistrationFailure", code: 1)

@@ -21,11 +21,31 @@ enum PermissionItemState: Equatable, Sendable {
     var isGranted: Bool { self == .granted }
 }
 
+enum HelperDependentFeature: Equatable, Sendable {
+    case lowPowerModeControl
+    case lidSleepPrevention
+    case legacyChargeLimit
+
+    var titleKey: LocalizationKey {
+        switch self {
+        case .lowPowerModeControl:
+            return .lowPowerModeControl
+        case .lidSleepPrevention:
+            return .quickActionsActionLidSleepOff
+        case .legacyChargeLimit:
+            return .settingsBatteryLegacyChargeLimitTitle
+        }
+    }
+}
+
 struct PermissionsOverviewSnapshot: Equatable, Sendable {
     var location: PermissionItemState
     var bluetooth: PermissionItemState
     var accessibility: PermissionItemState
     var privilegedHelper: PermissionItemState
+    /// Whether macOS still has a helper registration/approval entry that can be
+    /// removed from System Settings → Login Items. Pausing the helper keeps it.
+    var privilegedHelperRegistered: Bool
 
     static let allOrder: [PermissionItemKind] = [.location, .bluetooth, .accessibility, .privilegedHelper]
 
@@ -71,25 +91,28 @@ struct PermissionsOverviewBackend {
     var readLocationAccess: @MainActor () -> WiFiNameAccess
     var readBluetoothAccess: @MainActor () -> BluetoothAuthorizationStatus
     var readAccessibilityGranted: @MainActor () -> Bool
-    var readPrivilegedHelper: @MainActor () -> (isAvailable: Bool, isReady: Bool, requiresApproval: Bool, status: PrivilegedHelperStatus)
+    var readPrivilegedHelper: @MainActor () -> (isAvailable: Bool, isEnabled: Bool, isReady: Bool, requiresApproval: Bool, status: PrivilegedHelperStatus)
 
     var requestLocation: @MainActor () -> WiFiNameAccessRequestResult
     var openLocationSettings: @MainActor () -> Void
     var requestBluetooth: @MainActor () -> Void
     var openBluetoothSettings: @MainActor () -> Void
-    var requestAccessibility: @MainActor () -> Bool
     var openAccessibilitySettings: @MainActor () -> Void
     var openLoginItemsSettings: @MainActor () -> Void
     var enablePrivilegedHelper: @MainActor () -> Void
+    var enabledHelperDependentFeatures: @MainActor () -> [HelperDependentFeature]
+    var removePrivilegedHelper: @MainActor () async -> Bool
     var refreshSystemServices: @MainActor (@escaping @MainActor () -> Void) -> Void
 
     static func live(
         statusStore: SystemStatusStore?,
-        helper: PrivilegedHelperManager
+        helper: PrivilegedHelperManager,
+        settings: SettingsStore?,
+        legacyChargeLimit: LegacyChargeLimitController?
     ) -> Self {
         PermissionsOverviewBackend(
             readLocationAccess: {
-                statusStore?.snapshot.wifi.nameAccess ?? .notDetermined
+                statusStore?.wifiNameAccess ?? .notDetermined
             },
             readBluetoothAccess: {
                 statusStore?.bluetoothDevices.authorization ?? .notDetermined
@@ -98,7 +121,7 @@ struct PermissionsOverviewBackend {
                 AccessibilityPermission.isGranted
             },
             readPrivilegedHelper: {
-                (helper.isAvailable, helper.isReady, helper.requiresApproval, helper.status)
+                (helper.isAvailable, helper.isEnabled, helper.isReady, helper.requiresApproval, helper.status)
             },
             requestLocation: {
                 statusStore?.requestWiFiNameAccess() ?? .openLocationSettings
@@ -124,9 +147,6 @@ struct PermissionsOverviewBackend {
                     }
                 }
             },
-            requestAccessibility: {
-                AccessibilityPermission.requestAccessibilityGrant()
-            },
             openAccessibilitySettings: {
                 AccessibilityPermission.openSettings()
             },
@@ -135,6 +155,33 @@ struct PermissionsOverviewBackend {
             },
             enablePrivilegedHelper: {
                 helper.setEnabled(true)
+            },
+            enabledHelperDependentFeatures: {
+                var features: [HelperDependentFeature] = []
+                if settings?.controlsLowPowerMode == true {
+                    features.append(.lowPowerModeControl)
+                }
+                if settings?.isQuickActionEnabled(.lidSleepOff) == true {
+                    features.append(.lidSleepPrevention)
+                }
+                if legacyChargeLimit?.selectedLimit != nil {
+                    features.append(.legacyChargeLimit)
+                }
+                return features
+            },
+            removePrivilegedHelper: {
+                // Restore the stock charge limit before the helper that owns it goes away.
+                if let legacyChargeLimit, legacyChargeLimit.selectedLimit != nil {
+                    guard await legacyChargeLimit.disable() else { return false }
+                }
+                if settings?.controlsLowPowerMode == true {
+                    settings?.controlsLowPowerMode = false
+                }
+                if settings?.isQuickActionEnabled(.lidSleepOff) == true {
+                    settings?.setQuickAction(.lidSleepOff, enabled: false)
+                }
+                helper.setEnabled(false)
+                return await helper.removeRegistration()
             },
             refreshSystemServices: { completion in
                 helper.refresh()
@@ -158,30 +205,52 @@ final class PermissionsOverviewController: ObservableObject {
     @Published private(set) var snapshot: PermissionsOverviewSnapshot
     @Published private(set) var guidedStep: GuidedStep = .idle
     @Published private(set) var isRefreshing: Bool = false
+    @Published private(set) var helperDependentFeatures: [HelperDependentFeature] = []
 
     private let backend: PermissionsOverviewBackend
     private var attemptedInCurrentFlow: Set<PermissionItemKind> = []
+    /// True while the current step is a system prompt (CoreLocation or CoreBluetooth)
+    /// whose answer may be "denied" instead of "granted". For manual steps only an
+    /// actual grant resolves the step.
+    private var awaitingPromptAnswer = false
     private var cancellables: Set<AnyCancellable> = []
     private var refreshGeneration: UInt64 = 0
 
     init(
         backend: PermissionsOverviewBackend,
         statusStore: SystemStatusStore? = nil,
-        helper: PrivilegedHelperManager? = nil
+        helper: PrivilegedHelperManager? = nil,
+        settings: SettingsStore? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil
     ) {
         self.backend = backend
         self.snapshot = Self.buildSnapshot(from: backend)
-        observe(statusStore: statusStore, helper: helper)
+        reloadHelperFeatures()
+        observe(
+            statusStore: statusStore,
+            helper: helper,
+            settings: settings,
+            legacyChargeLimit: legacyChargeLimit
+        )
     }
 
     convenience init(
         statusStore: SystemStatusStore?,
+        settings: SettingsStore? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
         helper: PrivilegedHelperManager = .shared
     ) {
         self.init(
-            backend: .live(statusStore: statusStore, helper: helper),
+            backend: .live(
+                statusStore: statusStore,
+                helper: helper,
+                settings: settings,
+                legacyChargeLimit: legacyChargeLimit
+            ),
             statusStore: statusStore,
-            helper: helper
+            helper: helper,
+            settings: settings,
+            legacyChargeLimit: legacyChargeLimit
         )
     }
 
@@ -198,7 +267,7 @@ final class PermissionsOverviewController: ObservableObject {
                 onComplete?()
                 return
             }
-            self.reloadSnapshotAndAdvanceIfNeeded(fromActivation: false)
+            self.reloadSnapshotAndAdvanceIfNeeded()
             if self.refreshGeneration == generation {
                 self.isRefreshing = false
             }
@@ -208,31 +277,48 @@ final class PermissionsOverviewController: ObservableObject {
 
     func handleApplicationDidBecomeActive() {
         backend.refreshSystemServices { [weak self] in
-            self?.reloadSnapshotAndAdvanceIfNeeded(fromActivation: true)
+            self?.reloadSnapshotAndAdvanceIfNeeded()
         }
     }
 
     func startGuidedAuthorization() {
         attemptedInCurrentFlow.removeAll()
+        awaitingPromptAnswer = false
         guidedStep = .idle
         reloadSnapshot()
         advanceGuidedFlow()
     }
 
+    func cancelGuidedAuthorization() {
+        attemptedInCurrentFlow.removeAll()
+        awaitingPromptAnswer = false
+        guidedStep = .idle
+        reloadSnapshot()
+    }
+
     func performAction(for kind: PermissionItemKind) {
         guidedStep = .idle
         attemptedInCurrentFlow.removeAll()
+        awaitingPromptAnswer = false
         let current = snapshot.state(for: kind)
         switch kind {
         case .location:
             switch current {
             case .notDetermined:
-                if backend.requestLocation() == .openLocationSettings {
+                let result = backend.requestLocation()
+                if result == .openLocationSettings {
                     backend.openLocationSettings()
+                } else if result == .notNeeded {
+                    reloadSnapshot()
+                    if !snapshot.state(for: .location).isGranted {
+                        backend.openLocationSettings()
+                    }
                 }
             case .deniedOrManual, .requiresApproval:
                 backend.openLocationSettings()
-            case .granted, .unavailable:
+            case .granted:
+                backend.openLocationSettings()
+            case .unavailable:
                 break
             }
         case .bluetooth:
@@ -241,16 +327,13 @@ final class PermissionsOverviewController: ObservableObject {
                 backend.requestBluetooth()
             case .deniedOrManual, .requiresApproval:
                 backend.openBluetoothSettings()
-            case .granted, .unavailable:
+            case .granted:
+                backend.openBluetoothSettings()
+            case .unavailable:
                 break
             }
         case .accessibility:
-            guard !current.isGranted else { return }
-            let granted = backend.requestAccessibility()
-            if !granted {
-                backend.openAccessibilitySettings()
-            }
-            reloadSnapshot()
+            backend.openAccessibilitySettings()
         case .privilegedHelper:
             switch current {
             case .notDetermined:
@@ -258,13 +341,34 @@ final class PermissionsOverviewController: ObservableObject {
                 reloadSnapshot()
             case .requiresApproval, .deniedOrManual:
                 backend.openLoginItemsSettings()
-            case .granted, .unavailable:
+            case .granted:
+                break
+            case .unavailable:
                 break
             }
         }
     }
 
+    /// The helper-dependent features the user currently has enabled. Only these
+    /// are listed in the removal confirmation.
+    func enabledHelperDependentFeatures() -> [HelperDependentFeature] {
+        backend.enabledHelperDependentFeatures()
+    }
+
+    /// Turns off the enabled helper-dependent features, then unregisters the
+    /// LaunchDaemon so it disappears from Login Items.
+    @discardableResult
+    func removePrivilegedHelper() async -> Bool {
+        guidedStep = .idle
+        attemptedInCurrentFlow.removeAll()
+        awaitingPromptAnswer = false
+        let removed = await backend.removePrivilegedHelper()
+        reloadSnapshot()
+        return removed
+    }
+
     private func advanceGuidedFlow() {
+        awaitingPromptAnswer = false
         guard let next = snapshot.nextGuidedPermission(skipping: attemptedInCurrentFlow) else {
             guidedStep = .idle
             attemptedInCurrentFlow.removeAll()
@@ -278,12 +382,18 @@ final class PermissionsOverviewController: ObservableObject {
                 let result = backend.requestLocation()
                 if result == .requested {
                     guidedStep = .awaiting(.location)
+                    awaitingPromptAnswer = true
                 } else if result == .openLocationSettings {
                     guidedStep = .awaiting(.location)
                     backend.openLocationSettings()
                 } else {
                     reloadSnapshot()
-                    advanceGuidedFlow()
+                    if snapshot.state(for: .location).isGranted {
+                        advanceGuidedFlow()
+                    } else {
+                        guidedStep = .awaiting(.location)
+                        backend.openLocationSettings()
+                    }
                 }
             } else {
                 guidedStep = .awaiting(.location)
@@ -292,20 +402,15 @@ final class PermissionsOverviewController: ObservableObject {
         case .bluetooth:
             if state == .notDetermined {
                 guidedStep = .awaiting(.bluetooth)
+                awaitingPromptAnswer = true
                 backend.requestBluetooth()
             } else {
                 guidedStep = .awaiting(.bluetooth)
                 backend.openBluetoothSettings()
             }
         case .accessibility:
-            let granted = backend.requestAccessibility()
-            reloadSnapshot()
-            if granted {
-                advanceGuidedFlow()
-            } else {
-                guidedStep = .awaiting(.accessibility)
-                backend.openAccessibilitySettings()
-            }
+            guidedStep = .awaiting(.accessibility)
+            backend.openAccessibilitySettings()
         case .privilegedHelper:
             switch state {
             case .notDetermined:
@@ -334,23 +439,36 @@ final class PermissionsOverviewController: ObservableObject {
         if updated != snapshot {
             snapshot = updated
         }
+        reloadHelperFeatures()
     }
 
-    func reloadSnapshotAndAdvanceIfNeeded(fromActivation: Bool) {
-        let previous = snapshot
+    private func reloadHelperFeatures() {
+        let updated = backend.enabledHelperDependentFeatures()
+        if updated != helperDependentFeatures {
+            helperDependentFeatures = updated
+        }
+    }
+
+    /// Advances only when the item currently awaited by the guided flow has actually
+    /// been resolved. An app activation or a refresh that leaves the awaited item
+    /// unchanged must never skip it and start the next permission.
+    func reloadSnapshotAndAdvanceIfNeeded() {
         reloadSnapshot()
         guard case .awaiting(let step) = guidedStep else { return }
-        let previousState = previous.state(for: step)
         let currentState = snapshot.state(for: step)
-        let didResolve = currentState != previousState && currentState != .notDetermined
-        if didResolve || fromActivation {
+        let resolved = awaitingPromptAnswer
+            ? currentState != .notDetermined
+            : currentState.isGranted
+        if resolved {
             advanceGuidedFlow()
         }
     }
 
     private func observe(
         statusStore: SystemStatusStore?,
-        helper: PrivilegedHelperManager?
+        helper: PrivilegedHelperManager?,
+        settings: SettingsStore?,
+        legacyChargeLimit: LegacyChargeLimitController?
     ) {
         if let statusStore {
             statusStore.$snapshot
@@ -358,7 +476,7 @@ final class PermissionsOverviewController: ObservableObject {
                 .removeDuplicates()
                 .dropFirst()
                 .sink { [weak self] _ in
-                    self?.reloadSnapshotAndAdvanceIfNeeded(fromActivation: false)
+                    self?.reloadSnapshotAndAdvanceIfNeeded()
                 }
                 .store(in: &cancellables)
 
@@ -366,7 +484,7 @@ final class PermissionsOverviewController: ObservableObject {
                 .removeDuplicates()
                 .dropFirst()
                 .sink { [weak self] _ in
-                    self?.reloadSnapshotAndAdvanceIfNeeded(fromActivation: false)
+                    self?.reloadSnapshotAndAdvanceIfNeeded()
                 }
                 .store(in: &cancellables)
         }
@@ -374,7 +492,21 @@ final class PermissionsOverviewController: ObservableObject {
         if let helper {
             Publishers.CombineLatest3(helper.$status, helper.$isEnabled, helper.$isHelperResponsive)
                 .dropFirst()
-                .sink { [weak self] _, _, _ in self?.reloadSnapshot() }
+                .sink { [weak self] _, _, _ in self?.reloadSnapshotAndAdvanceIfNeeded() }
+                .store(in: &cancellables)
+        }
+
+        if let settings {
+            Publishers.CombineLatest(settings.$controlsLowPowerMode, settings.$quickActionIDs)
+                .dropFirst()
+                .sink { [weak self] _, _ in self?.reloadHelperFeatures() }
+                .store(in: &cancellables)
+        }
+
+        if let legacyChargeLimit {
+            legacyChargeLimit.$selectedLimit
+                .dropFirst()
+                .sink { [weak self] _ in self?.reloadHelperFeatures() }
                 .store(in: &cancellables)
         }
     }
@@ -400,6 +532,8 @@ final class PermissionsOverviewController: ObservableObject {
         let helperState: PermissionItemState
         if !helperInfo.isAvailable {
             helperState = .unavailable
+        } else if !helperInfo.isEnabled {
+            helperState = .notDetermined
         } else if helperInfo.isReady || helperInfo.status == .enabled {
             helperState = .granted
         } else if helperInfo.requiresApproval || helperInfo.status == .requiresApproval {
@@ -412,7 +546,9 @@ final class PermissionsOverviewController: ObservableObject {
             location: locationState,
             bluetooth: bluetoothState,
             accessibility: accessibilityState,
-            privilegedHelper: helperState
+            privilegedHelper: helperState,
+            privilegedHelperRegistered: helperInfo.isAvailable
+                && (helperInfo.status != .notRegistered || helperInfo.requiresApproval)
         )
     }
 }

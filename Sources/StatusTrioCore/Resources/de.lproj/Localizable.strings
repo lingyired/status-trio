@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "Steuerung des Energiesparmodus";
 "battery.lowPowerMode.controlDescription" = "Fügt in den Batteriedetails einen Schalter zum Ein- und Ausschalten des Energiesparmodus hinzu. Erfordert eine einmalige Freigabe unter „Anmeldeobjekte“.";
 "battery.lowPowerMode.requiresApproval" = "Warte auf Freigabe. Öffne Systemeinstellungen › Allgemein › Anmeldeobjekte und aktiviere Status Trio unter „Im Hintergrund zulassen“.";
-"battery.lowPowerMode.openLoginItems" = "Anmeldeobjekte öffnen";
 "battery.lowPowerMode.helperReady" = "Energiehelfer: verfügbar (Lesezugriff bestätigt)";
 "battery.lowPowerMode.helperUnavailable" = "Energiehelfer: nicht erreichbar oder noch nicht geprüft";
 "battery.lowPowerMode.approvalHint" = "Nach dem Einschalten gib Status Trio in den Systemeinstellungen › Allgemein › Anmeldeobjekte unter „Im Hintergrund zulassen“ frei.";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "Erlauben";
 "settings.permissions.action.enable" = "Aktivieren";
 "settings.permissions.action.openSettings" = "Einstellungen öffnen";
+"settings.permissions.action.disableInSettings" = "In Einstellungen deaktivieren";
+"settings.permissions.action.removeHelper" = "Helper entfernen…";
+"settings.permissions.helperRemoval.confirm.title" = "Privilegierten Helper entfernen?";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "Beim Entfernen aus den Anmeldungsobjekten werden diese aktivierten Funktionen deaktiviert: %@. Du kannst sie später in dieser Karte wieder aktivieren.";
+"settings.permissions.helperRemoval.confirm.none" = "Derzeit hängen keine aktivierten Funktionen vom Helper ab. Eintrag aus den Anmeldungsobjekten entfernen?";
+"settings.permissions.helperRemoval.confirm.action" = "Entfernen";
+"settings.permissions.helperRemoval.failure.title" = "Helper konnte nicht entfernt werden";
+"settings.permissions.helperRemoval.failure.message" = "Der Helper ist weiterhin in den Anmeldungsobjekten registriert. Versuche es gleich noch einmal.";
+"settings.permissions.helperRemoval.failure.dismiss" = "OK";
+"settings.permissions.helperUsage.list" = "Funktionen, die den Helper nutzen: %@";
+"settings.permissions.helperUsage.none" = "Derzeit nutzt keine Funktion den Helper";
 "settings.panel.keepOpenForComparison" = "Panel beim Öffnen der Einstellungen offen lassen";
 "settings.panel.keepOpenForComparison.description" = "Lässt das Statusfenster neben den Einstellungen stehen, um Änderungen zu vergleichen.";
 "updates.failure.title" = "Update fehlgeschlagen";

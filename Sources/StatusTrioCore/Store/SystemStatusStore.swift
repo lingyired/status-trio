@@ -983,7 +983,13 @@ final class SystemStatusStore: ObservableObject {
         }
         bluetoothDevices.refreshAuthorizationStatus()
         reconcileBluetoothDemand()
-        wifiMonitor.refreshNameAccess(completion: completion)
+        completion?()
+    }
+
+    /// Cached Wi-Fi name access last reported by Core Location. Reading this never
+    /// asks locationd and never waits on a Wi-Fi scan.
+    var wifiNameAccess: WiFiNameAccess {
+        wifiMonitor.nameAccess
     }
 
     /// The route where a refused Bluetooth grant is restored. This is not the

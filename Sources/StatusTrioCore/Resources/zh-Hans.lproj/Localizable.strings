@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "低电量模式控制";
 "battery.lowPowerMode.controlDescription" = "在电池详情中增加一个开关，用于打开或关闭低电量模式。需要先在“登录项”中批准一次。";
 "battery.lowPowerMode.requiresApproval" = "正在等待批准。请打开 系统设置 › 通用 › 登录项与扩展，在“允许在后台”中打开 Status Trio。";
-"battery.lowPowerMode.openLoginItems" = "打开登录项";
 "battery.lowPowerMode.helperReady" = "电源辅助程序：可用（已验证读取）";
 "battery.lowPowerMode.helperUnavailable" = "电源辅助程序：无法连接或尚未验证";
 "battery.lowPowerMode.approvalHint" = "打开后，请在 系统设置 › 通用 › 登录项与扩展 的“允许在后台”中批准 Status Trio。";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "立即授权";
 "settings.permissions.action.enable" = "启用";
 "settings.permissions.action.openSettings" = "打开系统设置";
+"settings.permissions.action.disableInSettings" = "去系统设置关闭";
+"settings.permissions.action.removeHelper" = "移除辅助程序…";
+"settings.permissions.helperRemoval.confirm.title" = "移除特权辅助程序？";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "移除后，以下已开启的功能会失效：%@。之后可以在此卡片重新开启。";
+"settings.permissions.helperRemoval.confirm.none" = "当前没有已开启的依赖功能。要从登录项中移除它的条目吗？";
+"settings.permissions.helperRemoval.confirm.action" = "移除";
+"settings.permissions.helperRemoval.failure.title" = "移除失败";
+"settings.permissions.helperRemoval.failure.message" = "辅助程序仍留在登录项中，请稍后再试。";
+"settings.permissions.helperRemoval.failure.dismiss" = "好";
+"settings.permissions.helperUsage.list" = "正在使用辅助程序的功能：%@";
+"settings.permissions.helperUsage.none" = "当前没有功能在使用辅助程序";
 "settings.panel.keepOpenForComparison" = "打开设置时状态面板不隐藏";
 "settings.panel.keepOpenForComparison.description" = "方便把状态面板和设置窗口并排对照；关闭后恢复原来的自动隐藏。";
 "updates.failure.title" = "更新失败";

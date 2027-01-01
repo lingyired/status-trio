@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "Control del modo de bajo consumo";
 "battery.lowPowerMode.controlDescription" = "Añade un interruptor en los detalles de la batería para activar o desactivar el modo de bajo consumo. Requiere una aprobación única en «Ítems de inicio de sesión».";
 "battery.lowPowerMode.requiresApproval" = "Esperando aprobación. Abre Ajustes del Sistema › General › Ítems de inicio de sesión y activa Status Trio en «Permitir en segundo plano».";
-"battery.lowPowerMode.openLoginItems" = "Abrir ítems de inicio de sesión";
 "battery.lowPowerMode.helperReady" = "Asistente de energía: disponible (lectura verificada)";
 "battery.lowPowerMode.helperUnavailable" = "Asistente de energía: inaccesible o aún sin verificar";
 "battery.lowPowerMode.approvalHint" = "Tras activarlo, aprueba Status Trio en Ajustes del Sistema › General › Ítems de inicio de sesión, en «Permitir en segundo plano».";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "Autorizar";
 "settings.permissions.action.enable" = "Activar";
 "settings.permissions.action.openSettings" = "Abrir Ajustes";
+"settings.permissions.action.disableInSettings" = "Desactivar en Ajustes";
+"settings.permissions.action.removeHelper" = "Eliminar asistente…";
+"settings.permissions.helperRemoval.confirm.title" = "¿Eliminar el asistente privilegiado?";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "Al eliminarlo de los ítems de inicio se desactivarán estas funciones activas: %@. Puedes volver a activarlas más tarde desde esta tarjeta.";
+"settings.permissions.helperRemoval.confirm.none" = "Ahora mismo ninguna función activa depende del asistente. ¿Eliminar su entrada de los ítems de inicio?";
+"settings.permissions.helperRemoval.confirm.action" = "Eliminar";
+"settings.permissions.helperRemoval.failure.title" = "No se pudo eliminar el asistente";
+"settings.permissions.helperRemoval.failure.message" = "El asistente sigue registrado en los ítems de inicio. Inténtalo de nuevo en unos instantes.";
+"settings.permissions.helperRemoval.failure.dismiss" = "OK";
+"settings.permissions.helperUsage.list" = "Funciones que usan el asistente: %@";
+"settings.permissions.helperUsage.none" = "Ahora mismo ninguna función usa el asistente";
 "settings.panel.keepOpenForComparison" = "Mantener el panel abierto al abrir Ajustes";
 "settings.panel.keepOpenForComparison.description" = "Deja el panel de estado junto a Ajustes para comparar los cambios.";
 "updates.failure.title" = "Error de actualización";

@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "Controle do modo de baixo consumo";
 "battery.lowPowerMode.controlDescription" = "Adiciona um interruptor nos detalhes da bateria para ativar ou desativar o modo de baixo consumo. Requer uma aprovação única em «Itens de Login».";
 "battery.lowPowerMode.requiresApproval" = "Aguardando aprovação. Abra Ajustes do Sistema › Geral › Itens de Login e ative o Status Trio em «Permitir em Segundo Plano».";
-"battery.lowPowerMode.openLoginItems" = "Abrir itens de login";
 "battery.lowPowerMode.helperReady" = "Auxiliar de energia: disponível (leitura verificada)";
 "battery.lowPowerMode.helperUnavailable" = "Auxiliar de energia: inacessível ou ainda não verificado";
 "battery.lowPowerMode.approvalHint" = "Depois de ativar, aprove o Status Trio em Ajustes do Sistema › Geral › Itens de Login, em «Permitir em Segundo Plano».";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "Autorizar";
 "settings.permissions.action.enable" = "Ativar";
 "settings.permissions.action.openSettings" = "Abrir Ajustes";
+"settings.permissions.action.disableInSettings" = "Desativar nos Ajustes";
+"settings.permissions.action.removeHelper" = "Remover assistente…";
+"settings.permissions.helperRemoval.confirm.title" = "Remover o assistente privilegiado?";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "Removê-lo dos itens de login desativará estas funções ativas: %@. Você pode reativá-las depois neste cartão.";
+"settings.permissions.helperRemoval.confirm.none" = "Nenhuma função ativa depende do assistente agora. Remover a entrada dos itens de login?";
+"settings.permissions.helperRemoval.confirm.action" = "Remover";
+"settings.permissions.helperRemoval.failure.title" = "Não foi possível remover o assistente";
+"settings.permissions.helperRemoval.failure.message" = "O assistente ainda está registrado nos itens de login. Tente novamente em instantes.";
+"settings.permissions.helperRemoval.failure.dismiss" = "OK";
+"settings.permissions.helperUsage.list" = "Funções usando o assistente: %@";
+"settings.permissions.helperUsage.none" = "Nenhuma função está usando o assistente agora";
 "settings.panel.keepOpenForComparison" = "Manter o painel aberto ao abrir Ajustes";
 "settings.panel.keepOpenForComparison.description" = "Deixa o painel de status ao lado dos Ajustes para comparar as mudanças.";
 "updates.failure.title" = "Falha na atualização";

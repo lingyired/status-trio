@@ -361,9 +361,12 @@ struct BatterySectionView: View {
             .disabled(!helper.isAvailable)
 
             // Native approval and verified helper access can differ. Keep the
-            // pane accessible; only warn when approval is pending and access
-            // is unverified.
-            if helper.isAvailable {
+            // pane accessible; only show guidance while approval is pending
+            // or helper access is not yet verified.
+            if helper.isAvailable && (needsApproval || !helper.isReady) {
+                let hintKey: LocalizationKey = needsApproval
+                    ? .lowPowerModeRequiresApproval
+                    : .lowPowerModeApprovalHint
                 Button {
                     helper.openLoginItemsSettings()
                 } label: {
@@ -372,11 +375,7 @@ struct BatterySectionView: View {
                             ? "exclamationmark.triangle.fill"
                             : "info.circle")
                             .foregroundStyle(needsApproval ? Color.orange : Color.secondary)
-                        Text(localization.string(
-                            needsApproval
-                                ? .lowPowerModeRequiresApproval
-                                : (helper.isReady ? .lowPowerModeOpenLoginItems : .lowPowerModeApprovalHint)
-                        ))
+                        Text(localization.string(hintKey))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
@@ -385,7 +384,7 @@ struct BatterySectionView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(localization.string(.lowPowerModeOpenLoginItems))
+                .accessibilityLabel(localization.string(hintKey))
                 .padding(.horizontal, SettingsMetrics.rowPaddingH)
                 .padding(.bottom, 6)
             }

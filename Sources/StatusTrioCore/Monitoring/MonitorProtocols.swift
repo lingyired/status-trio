@@ -18,15 +18,14 @@ protocol WiFiMonitoring: AnyObject {
     func recover()
     @discardableResult
     func requestNameAccess() -> WiFiNameAccessRequestResult
-    func refreshNameAccess(completion: (@MainActor () -> Void)?)
+    /// Cached name access last reported by Core Location; never queries locationd.
+    var nameAccess: WiFiNameAccess { get }
     func setDetailsVisible(_ visible: Bool)
 }
 
 @MainActor
 extension WiFiMonitoring {
-    func refreshNameAccess(completion: (@MainActor () -> Void)? = nil) {
-        completion?()
-    }
+    var nameAccess: WiFiNameAccess { .notDetermined }
     func setDetailsVisible(_ visible: Bool) {}
 }
 

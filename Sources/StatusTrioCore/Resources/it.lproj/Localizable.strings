@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "Controllo modalità risparmio energia";
 "battery.lowPowerMode.controlDescription" = "Aggiunge un interruttore nei dettagli della batteria per attivare o disattivare la modalità risparmio energia. Richiede un'approvazione una tantum in «Elementi login».";
 "battery.lowPowerMode.requiresApproval" = "In attesa di approvazione. Apri Impostazioni di Sistema › Generali › Elementi login e attiva Status Trio in «Consenti in background».";
-"battery.lowPowerMode.openLoginItems" = "Apri elementi login";
 "battery.lowPowerMode.helperReady" = "Helper di alimentazione: disponibile (lettura verificata)";
 "battery.lowPowerMode.helperUnavailable" = "Helper di alimentazione: non raggiungibile o non ancora verificato";
 "battery.lowPowerMode.approvalHint" = "Dopo l'attivazione, approva Status Trio in Impostazioni di Sistema › Generali › Elementi login, in «Consenti in background».";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "Autorizza";
 "settings.permissions.action.enable" = "Abilita";
 "settings.permissions.action.openSettings" = "Apri Impostazioni";
+"settings.permissions.action.disableInSettings" = "Disattiva in Impostazioni";
+"settings.permissions.action.removeHelper" = "Rimuovi helper…";
+"settings.permissions.helperRemoval.confirm.title" = "Rimuovere l’helper con privilegi?";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "Rimuoverlo dagli elementi di login disattiverà queste funzioni attive: %@. Potrai riattivarle in seguito da questa scheda.";
+"settings.permissions.helperRemoval.confirm.none" = "Al momento nessuna funzione attiva dipende dall’helper. Rimuovere la voce dagli elementi di login?";
+"settings.permissions.helperRemoval.confirm.action" = "Rimuovi";
+"settings.permissions.helperRemoval.failure.title" = "Impossibile rimuovere l’helper";
+"settings.permissions.helperRemoval.failure.message" = "L’helper è ancora registrato negli elementi di login. Riprova tra poco.";
+"settings.permissions.helperRemoval.failure.dismiss" = "OK";
+"settings.permissions.helperUsage.list" = "Funzioni che usano l’helper: %@";
+"settings.permissions.helperUsage.none" = "Al momento nessuna funzione usa l’helper";
 "settings.panel.keepOpenForComparison" = "Mantieni il pannello aperto aprendo Impostazioni";
 "settings.panel.keepOpenForComparison.description" = "Lascia il pannello di stato accanto alle Impostazioni per confrontare le modifiche.";
 "updates.failure.title" = "Aggiornamento non riuscito";

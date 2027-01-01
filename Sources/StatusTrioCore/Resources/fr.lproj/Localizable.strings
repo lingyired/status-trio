@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "Contrôle du mode économie d'énergie";
 "battery.lowPowerMode.controlDescription" = "Ajoute un interrupteur dans les détails de la batterie pour activer ou désactiver le mode économie d'énergie. Nécessite une approbation unique dans « Ouverture à la connexion ».";
 "battery.lowPowerMode.requiresApproval" = "En attente d'approbation. Ouvrez Réglages Système › Général › Ouverture à la connexion et activez Status Trio dans « Autoriser en arrière-plan ».";
-"battery.lowPowerMode.openLoginItems" = "Ouvrir les éléments d'ouverture";
 "battery.lowPowerMode.helperReady" = "Assistant d'alimentation : disponible (lecture vérifiée)";
 "battery.lowPowerMode.helperUnavailable" = "Assistant d'alimentation : inaccessible ou pas encore vérifié";
 "battery.lowPowerMode.approvalHint" = "Après l'activation, approuvez Status Trio dans Réglages Système › Général › Ouverture à la connexion, sous « Autoriser en arrière-plan ».";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "Autoriser";
 "settings.permissions.action.enable" = "Activer";
 "settings.permissions.action.openSettings" = "Ouvrir Réglages";
+"settings.permissions.action.disableInSettings" = "Désactiver dans Réglages";
+"settings.permissions.action.removeHelper" = "Supprimer l’assistant…";
+"settings.permissions.helperRemoval.confirm.title" = "Supprimer l’assistant privilégié ?";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "La suppression des éléments d’ouverture désactivera ces fonctions actives : %@. Vous pourrez les réactiver plus tard depuis cette carte.";
+"settings.permissions.helperRemoval.confirm.none" = "Aucune fonction active ne dépend actuellement de l’assistant. Supprimer son entrée des éléments d’ouverture ?";
+"settings.permissions.helperRemoval.confirm.action" = "Supprimer";
+"settings.permissions.helperRemoval.failure.title" = "Impossible de supprimer l’assistant";
+"settings.permissions.helperRemoval.failure.message" = "L’assistant est toujours enregistré dans les éléments d’ouverture. Réessayez dans un instant.";
+"settings.permissions.helperRemoval.failure.dismiss" = "OK";
+"settings.permissions.helperUsage.list" = "Fonctions utilisant l’assistant : %@";
+"settings.permissions.helperUsage.none" = "Aucune fonction n’utilise l’assistant pour le moment";
 "settings.panel.keepOpenForComparison" = "Garder le panneau ouvert en ouvrant les réglages";
 "settings.panel.keepOpenForComparison.description" = "Laisse le panneau d’état à côté des réglages pour comparer les changements.";
 "updates.failure.title" = "Échec de la mise à jour";

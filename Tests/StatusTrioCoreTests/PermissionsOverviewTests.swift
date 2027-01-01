@@ -9,6 +9,7 @@ final class PermissionsOverviewTests: XCTestCase {
         var bluetoothAccess: BluetoothAuthorizationStatus = .notDetermined
         var accessibilityGranted: Bool = false
         var helperAvailable: Bool = false
+        var helperEnabled: Bool = false
         var helperReady: Bool = false
         var helperRequiresApproval: Bool = false
         var helperStatus: PrivilegedHelperStatus = .notRegistered
@@ -17,6 +18,8 @@ final class PermissionsOverviewTests: XCTestCase {
         var events: [String] = []
         var deferRefreshCompletion: Bool = false
         var pendingRefreshCompletions: [@MainActor () -> Void] = []
+        var enabledFeatures: [HelperDependentFeature] = []
+        var removalSucceeds: Bool = true
 
         func makeController() -> PermissionsOverviewController {
             let backend = PermissionsOverviewBackend(
@@ -24,7 +27,13 @@ final class PermissionsOverviewTests: XCTestCase {
                 readBluetoothAccess: { [unowned self] in self.bluetoothAccess },
                 readAccessibilityGranted: { [unowned self] in self.accessibilityGranted },
                 readPrivilegedHelper: { [unowned self] in
-                    (self.helperAvailable, self.helperReady, self.helperRequiresApproval, self.helperStatus)
+                    (
+                        self.helperAvailable,
+                        self.helperEnabled,
+                        self.helperReady,
+                        self.helperRequiresApproval,
+                        self.helperStatus
+                    )
                 },
                 requestLocation: { [unowned self] in
                     self.events.append("requestLocation")
@@ -33,16 +42,25 @@ final class PermissionsOverviewTests: XCTestCase {
                 openLocationSettings: { [unowned self] in self.events.append("openLocationSettings") },
                 requestBluetooth: { [unowned self] in self.events.append("requestBluetooth") },
                 openBluetoothSettings: { [unowned self] in self.events.append("openBluetoothSettings") },
-                requestAccessibility: { [unowned self] in
-                    self.events.append("requestAccessibility")
-                    return self.accessibilityGranted
-                },
                 openAccessibilitySettings: { [unowned self] in self.events.append("openAccessibilitySettings") },
                 openLoginItemsSettings: { [unowned self] in self.events.append("openLoginItemsSettings") },
                 enablePrivilegedHelper: { [unowned self] in
                     self.events.append("enablePrivilegedHelper")
+                    self.helperEnabled = true
                     self.helperStatus = .requiresApproval
                     self.helperRequiresApproval = true
+                },
+                enabledHelperDependentFeatures: { [unowned self] in
+                    return self.enabledFeatures
+                },
+                removePrivilegedHelper: { [unowned self] in
+                    self.events.append("removePrivilegedHelper")
+                    guard self.removalSucceeds else { return false }
+                    self.helperEnabled = false
+                    self.helperRequiresApproval = false
+                    self.helperStatus = .notRegistered
+                    self.enabledFeatures = []
+                    return true
                 },
                 refreshSystemServices: { [unowned self] completion in
                     self.events.append("refreshServices")
@@ -85,12 +103,12 @@ final class PermissionsOverviewTests: XCTestCase {
         XCTAssertEqual(controller.guidedStep, .awaiting(.location))
 
         harness.locationAccess = .authorized
-        controller.reloadSnapshotAndAdvanceIfNeeded(fromActivation: false)
+        controller.reloadSnapshotAndAdvanceIfNeeded()
         XCTAssertEqual(harness.events, ["requestLocation", "requestBluetooth"])
         XCTAssertEqual(controller.guidedStep, .awaiting(.bluetooth))
 
         harness.bluetoothAccess = .allowed
-        controller.reloadSnapshotAndAdvanceIfNeeded(fromActivation: false)
+        controller.reloadSnapshotAndAdvanceIfNeeded()
         XCTAssertEqual(
             harness.events,
             ["requestLocation", "requestBluetooth", "enablePrivilegedHelper", "openLoginItemsSettings"]
@@ -109,7 +127,6 @@ final class PermissionsOverviewTests: XCTestCase {
                 "enablePrivilegedHelper",
                 "openLoginItemsSettings",
                 "refreshServices",
-                "requestAccessibility",
                 "openAccessibilitySettings"
             ]
         )
@@ -151,6 +168,7 @@ final class PermissionsOverviewTests: XCTestCase {
 
         controller.performAction(for: .location)
         controller.performAction(for: .bluetooth)
+        controller.performAction(for: .accessibility)
         controller.performAction(for: .privilegedHelper)
         controller.performAction(for: .privilegedHelper)
 
@@ -159,6 +177,7 @@ final class PermissionsOverviewTests: XCTestCase {
             [
                 "openLocationSettings",
                 "requestBluetooth",
+                "openAccessibilitySettings",
                 "enablePrivilegedHelper",
                 "openLoginItemsSettings"
             ]
@@ -189,5 +208,200 @@ final class PermissionsOverviewTests: XCTestCase {
         XCTAssertEqual(controller.snapshot.totalCount, 4)
         XCTAssertEqual(controller.snapshot.location, .granted)
         XCTAssertEqual(controller.snapshot.accessibility, .granted)
+    }
+
+    func testActivationWithoutStateChangeDoesNotAdvanceOrOpenNextPermission() {
+        let harness = Harness()
+        let controller = harness.makeController()
+
+        controller.startGuidedAuthorization()
+        XCTAssertEqual(controller.guidedStep, .awaiting(.location))
+        harness.events.removeAll()
+
+        // Simulates switching away and back without answering the location prompt.
+        controller.handleApplicationDidBecomeActive()
+
+        XCTAssertEqual(controller.guidedStep, .awaiting(.location))
+        XCTAssertEqual(harness.events, ["refreshServices"])
+    }
+
+    func testPromptDeniedAdvancesToNextPermission() {
+        let harness = Harness()
+        harness.helperAvailable = false
+        let controller = harness.makeController()
+
+        controller.startGuidedAuthorization()
+        XCTAssertEqual(controller.guidedStep, .awaiting(.location))
+
+        harness.locationAccess = .denied
+        controller.reloadSnapshotAndAdvanceIfNeeded()
+        XCTAssertEqual(controller.guidedStep, .awaiting(.bluetooth))
+        XCTAssertEqual(harness.events, ["requestLocation", "requestBluetooth"])
+
+        harness.bluetoothAccess = .denied
+        controller.reloadSnapshotAndAdvanceIfNeeded()
+        XCTAssertEqual(controller.guidedStep, .awaiting(.accessibility))
+        XCTAssertEqual(harness.events, ["requestLocation", "requestBluetooth", "openAccessibilitySettings"])
+    }
+
+    func testRepeatedRefreshDoesNotSkipNewlyAwaitedStep() {
+        let harness = Harness()
+        harness.locationAccess = .authorized
+        harness.bluetoothAccess = .denied
+        harness.accessibilityGranted = false
+        harness.helperAvailable = false
+        let controller = harness.makeController()
+
+        controller.startGuidedAuthorization()
+        XCTAssertEqual(controller.guidedStep, .awaiting(.bluetooth))
+        XCTAssertEqual(harness.events, ["openBluetoothSettings"])
+
+        harness.bluetoothAccess = .allowed
+        controller.reloadSnapshotAndAdvanceIfNeeded()
+        XCTAssertEqual(controller.guidedStep, .awaiting(.accessibility))
+        XCTAssertEqual(harness.events, ["openBluetoothSettings", "openAccessibilitySettings"])
+
+        // A late refresh completion from the same activation must not skip accessibility.
+        controller.reloadSnapshotAndAdvanceIfNeeded()
+        controller.handleApplicationDidBecomeActive()
+        XCTAssertEqual(controller.guidedStep, .awaiting(.accessibility))
+        XCTAssertFalse(harness.events.contains("enablePrivilegedHelper"))
+    }
+
+    func testCancelGuidedAuthorizationReturnsToIdle() {
+        let harness = Harness()
+        harness.helperAvailable = true
+        let controller = harness.makeController()
+
+        controller.startGuidedAuthorization()
+        XCTAssertEqual(controller.guidedStep, .awaiting(.location))
+        controller.cancelGuidedAuthorization()
+        XCTAssertEqual(controller.guidedStep, .idle)
+        XCTAssertFalse(controller.isGuiding)
+
+        harness.events.removeAll()
+        controller.handleApplicationDidBecomeActive()
+        XCTAssertEqual(harness.events, ["refreshServices"])
+        XCTAssertEqual(controller.guidedStep, .idle)
+    }
+
+    func testLocationNotNeededWithoutGrantStillOpensSettings() {
+        let harness = Harness()
+        harness.locationRequestResult = .notNeeded
+        let controller = harness.makeController()
+
+        controller.startGuidedAuthorization()
+        XCTAssertEqual(harness.events, ["requestLocation", "openLocationSettings"])
+        XCTAssertEqual(controller.guidedStep, .awaiting(.location))
+    }
+
+    func testGrantedHelperRowOffersRemovalInsteadOfPause() async {
+        let harness = Harness()
+        harness.locationAccess = .authorized
+        harness.bluetoothAccess = .allowed
+        harness.accessibilityGranted = true
+        harness.helperAvailable = true
+        harness.helperEnabled = true
+        harness.helperReady = true
+        harness.helperStatus = .enabled
+        let controller = harness.makeController()
+        XCTAssertTrue(controller.snapshot.allGranted)
+
+        controller.performAction(for: .location)
+        controller.performAction(for: .bluetooth)
+        controller.performAction(for: .accessibility)
+        controller.performAction(for: .privilegedHelper)
+
+        XCTAssertEqual(
+            harness.events,
+            [
+                "openLocationSettings",
+                "openBluetoothSettings",
+                "openAccessibilitySettings"
+            ]
+        )
+        XCTAssertTrue(harness.helperEnabled)
+        XCTAssertEqual(controller.snapshot.privilegedHelper, .granted)
+        XCTAssertEqual(controller.snapshot.grantedCount, 4)
+        XCTAssertTrue(controller.snapshot.privilegedHelperRegistered)
+
+        XCTAssertTrue(controller.snapshot.privilegedHelperRegistered)
+        let removed = await controller.removePrivilegedHelper()
+        XCTAssertTrue(removed)
+        XCTAssertEqual(harness.events.last, "removePrivilegedHelper")
+        XCTAssertFalse(harness.helperEnabled)
+        XCTAssertEqual(controller.snapshot.privilegedHelper, .notDetermined)
+        XCTAssertFalse(controller.snapshot.privilegedHelperRegistered)
+    }
+
+    func testHelperRemovalShortcutIsHiddenWithoutSystemRegistration() {
+        let harness = Harness()
+        harness.helperAvailable = true
+        let controller = harness.makeController()
+
+        XCTAssertFalse(controller.snapshot.privilegedHelperRegistered)
+    }
+
+    func testRemovalConfirmationListsOnlyEnabledDependentFeatures() {
+        let harness = Harness()
+        harness.enabledFeatures = [.lowPowerModeControl, .legacyChargeLimit]
+        let controller = harness.makeController()
+
+        XCTAssertEqual(
+            controller.enabledHelperDependentFeatures(),
+            [.lowPowerModeControl, .legacyChargeLimit]
+        )
+        XCTAssertEqual(
+            controller.helperDependentFeatures,
+            [.lowPowerModeControl, .legacyChargeLimit]
+        )
+    }
+
+    func testFailedHelperRemovalReportsFailureAndKeepsRegistration() async {
+        let harness = Harness()
+        harness.helperAvailable = true
+        harness.helperStatus = .enabled
+        harness.helperEnabled = true
+        harness.removalSucceeds = false
+        let controller = harness.makeController()
+
+        let removed = await controller.removePrivilegedHelper()
+
+        XCTAssertFalse(removed)
+        XCTAssertTrue(controller.snapshot.privilegedHelperRegistered)
+        XCTAssertEqual(controller.snapshot.privilegedHelper, .granted)
+    }
+
+    func testLiveBackendRemovalDisablesEnabledFeaturesBeforeUnregistering() async throws {
+        let name = "PermissionsOverviewTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = SettingsStore(defaults: defaults)
+        let service = FakePrivilegedHelperService(status: .enabled)
+        let helper = PrivilegedHelperManager(service: service)
+        let backend = PermissionsOverviewBackend.live(
+            statusStore: nil,
+            helper: helper,
+            settings: settings,
+            legacyChargeLimit: nil
+        )
+
+        settings.controlsLowPowerMode = false
+        settings.setQuickAction(.lidSleepOff, enabled: false)
+        XCTAssertEqual(backend.enabledHelperDependentFeatures(), [])
+
+        settings.controlsLowPowerMode = true
+        settings.setQuickAction(.lidSleepOff, enabled: true)
+        XCTAssertEqual(
+            backend.enabledHelperDependentFeatures(),
+            [.lowPowerModeControl, .lidSleepPrevention]
+        )
+
+        let removed = await backend.removePrivilegedHelper()
+
+        XCTAssertTrue(removed)
+        XCTAssertFalse(settings.controlsLowPowerMode)
+        XCTAssertFalse(settings.isQuickActionEnabled(.lidSleepOff))
+        XCTAssertEqual(service.recoveryUnregisterCallCount, 1)
     }
 }

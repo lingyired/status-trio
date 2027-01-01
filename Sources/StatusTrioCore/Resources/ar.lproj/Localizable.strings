@@ -321,7 +321,6 @@
 "battery.lowPowerMode.control" = "التحكم في وضع الطاقة المنخفضة";
 "battery.lowPowerMode.controlDescription" = "يضيف مفتاحًا في تفاصيل البطارية لتشغيل وضع الطاقة المنخفضة أو إيقافه. يتطلب موافقة لمرة واحدة في «عناصر تسجيل الدخول».";
 "battery.lowPowerMode.requiresApproval" = "في انتظار الموافقة. افتح إعدادات النظام › عام › عناصر تسجيل الدخول وشغّل Status Trio ضمن «السماح في الخلفية».";
-"battery.lowPowerMode.openLoginItems" = "فتح عناصر تسجيل الدخول";
 "battery.lowPowerMode.helperReady" = "مساعد الطاقة: متاح (تم التحقق من القراءة)";
 "battery.lowPowerMode.helperUnavailable" = "مساعد الطاقة: يتعذّر الاتصال به أو لم يتم التحقق منه بعد";
 "battery.lowPowerMode.approvalHint" = "بعد التشغيل، وافق على Status Trio في إعدادات النظام › عام › عناصر تسجيل الدخول ضمن «السماح في الخلفية».";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "منح الإذن";
 "settings.permissions.action.enable" = "تفعيل";
 "settings.permissions.action.openSettings" = "فتح الإعدادات";
+"settings.permissions.action.disableInSettings" = "إيقاف التشغيل في الإعدادات";
+"settings.permissions.action.removeHelper" = "إزالة المساعد…";
+"settings.permissions.helperRemoval.confirm.title" = "إزالة المساعد المميّز؟";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "ستؤدي إزالته من عناصر تسجيل الدخول إلى إيقاف هذه الميزات المفعّلة: %@. يمكنك إعادة تشغيلها لاحقًا من هذه البطاقة.";
+"settings.permissions.helperRemoval.confirm.none" = "لا توجد حاليًا ميزات مفعّلة تعتمد على المساعد. هل تريد إزالة عنصره من عناصر تسجيل الدخول؟";
+"settings.permissions.helperRemoval.confirm.action" = "إزالة";
+"settings.permissions.helperRemoval.failure.title" = "تعذّرت إزالة المساعد";
+"settings.permissions.helperRemoval.failure.message" = "لا يزال المساعد مسجّلًا في عناصر تسجيل الدخول. حاول مرة أخرى بعد قليل.";
+"settings.permissions.helperRemoval.failure.dismiss" = "حسنًا";
+"settings.permissions.helperUsage.list" = "الميزات التي تستخدم المساعد: %@";
+"settings.permissions.helperUsage.none" = "لا توجد حاليًا ميزات تستخدم المساعد";
 "settings.panel.keepOpenForComparison" = "إبقاء اللوحة مفتوحة عند فتح الإعدادات";
 "settings.panel.keepOpenForComparison.description" = "يُبقي لوحة الحالة بجانب الإعدادات لمقارنة التغييرات.";
 "updates.failure.title" = "فشل التحديث";

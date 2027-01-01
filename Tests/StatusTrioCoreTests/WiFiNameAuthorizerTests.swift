@@ -79,24 +79,6 @@ final class WiFiNameAuthorizerTests: XCTestCase {
         XCTAssertEqual(manager.statusReadCount, readsAfterReport)
     }
 
-    func testRefreshAccessReadsAuthorizationStatusAndNotifiesWhenChanged() async {
-        let manager = StubWiFiLocationManager()
-        manager.currentAuthorization = .authorizedAlways
-        let authorizer = CoreLocationWiFiNameAuthorizer(manager: manager)
-        var changeCount = 0
-        authorizer.onAccessChange = { changeCount += 1 }
-
-        let expectation = expectation(description: "refreshAccess completes")
-        authorizer.refreshAccess {
-            expectation.fulfill()
-        }
-        await fulfillment(of: [expectation], timeout: 5)
-
-        XCTAssertEqual(manager.statusReadCount, 1)
-        XCTAssertEqual(authorizer.access, .authorized)
-        XCTAssertEqual(changeCount, 1)
-    }
-
     /// Reports a status the way Core Location does, then gives the authorizer's
     /// main-actor hop real time to land. The deadline makes a regression fail
     /// instead of hang.

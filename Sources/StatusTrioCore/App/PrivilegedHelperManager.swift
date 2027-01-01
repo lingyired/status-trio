@@ -306,6 +306,36 @@ final class PrivilegedHelperManager: ObservableObject {
         startRegistrationRetryWindow()
     }
 
+    /// Unregisters the LaunchDaemon so it disappears from System Settings →
+    /// General → Login Items. Callers must turn off every feature that needs the
+    /// helper first, otherwise the next use registers it again.
+    @discardableResult
+    func removeRegistration() async -> Bool {
+        guard isAvailable else { return false }
+        isEnabled = false
+        sharedHelperDemand = false
+        cancelRegistrationRetry()
+        recoveryAttempts = 0
+        registrationNeedsApproval = false
+        provisionalRegistrationError = nil
+        didFailLastOperation = false
+        lastErrorMessage = nil
+        invalidateVerification()
+        recoveringGeneration = nil
+        publishSystemState()
+        do {
+            try await service.unregisterForRecovery()
+            publishSystemState(service.status)
+            scheduleHealthCheck()
+            return true
+        } catch {
+            recordRegistrationError(error)
+            publishSystemState()
+            scheduleHealthCheck()
+            return false
+        }
+    }
+
     /// Restores intent; pending registration gets the same delayed retries.
     func restoreUserIntent(_ enabled: Bool) {
         if isEnabled != enabled { invalidateVerification() }

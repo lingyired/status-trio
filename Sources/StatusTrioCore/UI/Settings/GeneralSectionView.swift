@@ -10,6 +10,7 @@ struct GeneralSectionView: View {
     /// so previews/tests can render the pane without the full app graph.
     var statusStore: SystemStatusStore? = nil
     var chargeToFullNow: ChargeToFullNowController? = nil
+    var legacyChargeLimit: LegacyChargeLimitController? = nil
     /// The Settings root supplies its stable session. Standalone panes own a local fallback.
     @StateObject private var transferSession: SettingsTransferSession
     /// Window-size reset, supplied by the Settings window.
@@ -21,6 +22,7 @@ struct GeneralSectionView: View {
         globalShortcutController: GlobalShortcutController? = nil,
         statusStore: SystemStatusStore? = nil,
         chargeToFullNow: ChargeToFullNowController? = nil,
+        legacyChargeLimit: LegacyChargeLimitController? = nil,
         transferSession: SettingsTransferSession? = nil,
         onResetWindowSize: @escaping () -> Void = {}
     ) {
@@ -29,6 +31,7 @@ struct GeneralSectionView: View {
         self.globalShortcutController = globalShortcutController
         self.statusStore = statusStore
         self.chargeToFullNow = chargeToFullNow
+        self.legacyChargeLimit = legacyChargeLimit
         self.onResetWindowSize = onResetWindowSize
         _transferSession = StateObject(wrappedValue: transferSession ?? SettingsTransferSession(
             store: store, localization: localization
@@ -47,11 +50,15 @@ struct GeneralSectionView: View {
     var body: some View {
         SettingsPage {
             systemGroup
-            PermissionsSettingsCardView(
-                localization: localization,
-                statusStore: statusStore,
-                helper: helper
-            )
+            if let statusStore {
+                PermissionsSettingsCardView(
+                    localization: localization,
+                    store: store,
+                    statusStore: statusStore,
+                    legacyChargeLimit: legacyChargeLimit,
+                    helper: helper
+                )
+            }
             windowResetGroup
             quickActionsGroup
             SettingsTransferView(

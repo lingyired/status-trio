@@ -786,6 +786,7 @@ struct SettingsView: View {
                 globalShortcutController: globalShortcutController,
                 statusStore: statusStore,
                 chargeToFullNow: chargeToFullNow,
+                legacyChargeLimit: legacyChargeLimit,
                 transferSession: transferSession,
                 onResetWindowSize: onResetWindowSize
             )

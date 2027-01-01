@@ -338,7 +338,6 @@
 "battery.lowPowerMode.control" = "低電力モードの制御";
 "battery.lowPowerMode.controlDescription" = "バッテリー詳細に低電力モードをオン／オフするスイッチを追加します。初回は「ログイン項目」での承認が必要です。";
 "battery.lowPowerMode.requiresApproval" = "承認待ちです。システム設定 › 一般 › ログイン項目と機能拡張 を開き、「バックグラウンドでの実行を許可」で Status Trio をオンにしてください。";
-"battery.lowPowerMode.openLoginItems" = "ログイン項目を開く";
 "battery.lowPowerMode.helperReady" = "電源ヘルパー：利用可能（読み取り確認済み）";
 "battery.lowPowerMode.helperUnavailable" = "電源ヘルパー：接続不可または未確認";
 "battery.lowPowerMode.approvalHint" = "オンにしたら、システム設定 › 一般 › ログイン項目と機能拡張 の「バックグラウンドでの実行を許可」で Status Trio を承認してください。";
@@ -1502,6 +1501,17 @@
 "settings.permissions.action.authorize" = "許可する";
 "settings.permissions.action.enable" = "有効にする";
 "settings.permissions.action.openSettings" = "システム設定を開く";
+"settings.permissions.action.disableInSettings" = "システム設定でオフにする";
+"settings.permissions.action.removeHelper" = "ヘルパーを削除…";
+"settings.permissions.helperRemoval.confirm.title" = "特権ヘルパーを削除しますか？";
+"settings.permissions.helperRemoval.confirm.messageFormat" = "ログイン項目から削除すると、現在有効な次の機能が使えなくなります：%@。このカードから後で再度有効にできます。";
+"settings.permissions.helperRemoval.confirm.none" = "現在有効な依存機能はありません。ログイン項目の登録を削除しますか？";
+"settings.permissions.helperRemoval.confirm.action" = "削除";
+"settings.permissions.helperRemoval.failure.title" = "ヘルパーを削除できませんでした";
+"settings.permissions.helperRemoval.failure.message" = "ヘルパーはまだログイン項目に登録されています。しばらくしてからもう一度お試しください。";
+"settings.permissions.helperRemoval.failure.dismiss" = "OK";
+"settings.permissions.helperUsage.list" = "ヘルパーを使用中の機能：%@";
+"settings.permissions.helperUsage.none" = "現在ヘルパーを使用している機能はありません";
 "settings.panel.keepOpenForComparison" = "設定を開いてもパネルを閉じない";
 "settings.panel.keepOpenForComparison.description" = "設定ウィンドウの横にパネルを残して変更を比較できます。";
 "updates.failure.title" = "アップデートに失敗しました";
