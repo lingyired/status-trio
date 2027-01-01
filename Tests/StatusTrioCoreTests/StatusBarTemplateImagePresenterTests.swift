@@ -13,6 +13,7 @@ struct StatusBarTemplateImagePresenterTests {
         let imageView = try #require(host.subviews.first as? NSImageView)
         #expect(imageView.image === image)
         #expect(imageView.image?.isTemplate == true)
+        #expect(imageView.contentTintColor == NSColor.labelColor)
         #expect(imageView.frame == NSRect(x: 4, y: 1, width: 22, height: 22))
         #expect(imageView.isAccessibilityElement() == false)
         #expect(host.hitTest(NSPoint(x: 10, y: 10)) === host)

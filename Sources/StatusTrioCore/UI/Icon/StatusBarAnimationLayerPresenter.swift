@@ -33,8 +33,7 @@ final class StatusBarAnimationLayerPresenter {
         _ image: CGImage,
         in view: NSView,
         contentSize: CGSize,
-        backingScale: CGFloat,
-        zPosition: CGFloat = 1
+        backingScale: CGFloat
     ) -> DisplayResult? {
         guard backingScale.isFinite, backingScale > 0,
               contentSize.width.isFinite, contentSize.height.isFinite,
@@ -54,7 +53,7 @@ final class StatusBarAnimationLayerPresenter {
             layer.contentsGravity = .resize
             // The ring fill must cover its monochrome track, including when
             // AppKit reorders the template image view's backing layer.
-            layer.zPosition = zPosition
+            layer.zPosition = 1
             // AppKit can resize the status button after a presentation; keep the
             // coloured layer centred on the same content rect as the template
             // view instead of leaving it at the pre-resize frame.

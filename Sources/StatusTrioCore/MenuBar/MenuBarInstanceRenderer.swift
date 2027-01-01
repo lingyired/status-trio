@@ -505,7 +505,7 @@ enum MenuBarInstanceRenderer {
                         height: iconSize
                     )
                     let tint = leadingIconColor(line: line)
-                    if layer.includes(isSystem: tint.isDefault) {
+                    if layer.includes(isSystem: tint.isDefault && iconUsesTint(leading)) {
                         drawIcon(leading, in: rect, tintColor: tint.color)
                         didDraw = true
                     }
