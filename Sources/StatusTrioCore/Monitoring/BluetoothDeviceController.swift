@@ -9,6 +9,18 @@ enum BluetoothWorkerResult: Sendable {
     case failed
 }
 
+/// A snapshot of the controller's existing Bluetooth connection observation.
+///
+/// Consumers that keep a connection-scoped cache across surface lifetimes use
+/// this to distinguish "the monitor stayed registered and saw no connection
+/// change" from "observation was absent or interrupted while the surface was
+/// hidden". It adds no monitoring of its own.
+struct BluetoothConnectionObservationSnapshot: Equatable, Sendable {
+    let generation: UInt64
+    let interruptionEpoch: UInt64
+    let isActive: Bool
+}
+
 protocol BluetoothPairedDeviceReading: AnyObject {
     func read(completion: @escaping @Sendable (BluetoothWorkerResult) -> Void)
 }
@@ -496,6 +508,9 @@ final class BluetoothDeviceController: ObservableObject {
     /// release battery reads. A connection change therefore invalidates the
     /// battery gate immediately, not one debounce (or one profiler run) later.
     private var connectionGeneration: UInt64 = 0
+    /// Advances whenever the connection-event registration is removed, so a
+    /// consumer can reject state learned before an interval it could not observe.
+    private var connectionObservationInterruptionEpoch: UInt64 = 0
     /// The connection generation the currently published device list was read
     /// under. It trails `connectionGeneration` from the first event until the
     /// next profiler read completes.
@@ -2053,6 +2068,7 @@ final class BluetoothDeviceController: ObservableObject {
     private func stopConnectionEvents() {
         guard connectionEventRegistrationAttempted else { return }
         connectionEventRegistrationAttempted = false
+        connectionObservationInterruptionEpoch &+= 1
         _ = connectionEventGate.advance()
         isConnectionEventReadScheduled = false
         // Unconditional: a refused registration (`start` returned `false`) can
@@ -2061,6 +2077,14 @@ final class BluetoothDeviceController: ObservableObject {
         // idempotent.
         isMonitoringConnectionEventNotifications = false
         connectionEvents?.stop()
+    }
+
+    var connectionObservationSnapshot: BluetoothConnectionObservationSnapshot {
+        BluetoothConnectionObservationSnapshot(
+            generation: connectionGeneration,
+            interruptionEpoch: connectionObservationInterruptionEpoch,
+            isActive: isMonitoringConnectionEventNotifications
+        )
     }
 
     /// Accessory battery notifications only matter while a surface is showing

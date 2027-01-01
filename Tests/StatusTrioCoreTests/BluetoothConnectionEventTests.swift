@@ -44,6 +44,39 @@ final class BluetoothConnectionEventTests: XCTestCase {
         XCTAssertFalse(events.isRunning)
     }
 
+    func testConnectionObservationSnapshotTracksEventsAndInterruptions() async {
+        let reader = CountingBluetoothDeviceReader()
+        let events = FakeBluetoothConnectionEventMonitor(isAvailable: true)
+        let sleeper = ManualEventSleeper()
+        let controller = BluetoothDeviceController(
+            worker: reader,
+            stateMonitor: ConnectionEventStateMonitor(),
+            batteryReader: ConnectionEventBatteryReader(),
+            notificationCenter: NotificationCenter(),
+            workspaceNotificationCenter: NotificationCenter(),
+            connectionEvents: events,
+            connectionEventDebounceInterval: .milliseconds(750),
+            connectionEventDebounceSleep: { duration in await sleeper.sleep(duration) }
+        )
+
+        controller.activate()
+        await waitUntil { reader.readCount == 1 }
+        controller.holdVisibleSurface("bluetooth.popover")
+        let initial = controller.connectionObservationSnapshot
+        XCTAssertTrue(initial.isActive)
+
+        events.emit()
+        await waitUntil {
+            controller.connectionObservationSnapshot.generation == initial.generation + 1
+        }
+
+        controller.releaseVisibleSurface("bluetooth.popover")
+        let interrupted = controller.connectionObservationSnapshot
+        XCTAssertFalse(interrupted.isActive)
+        XCTAssertGreaterThan(interrupted.interruptionEpoch, initial.interruptionEpoch)
+        controller.deactivate()
+    }
+
     // MARK: - Invalidating the battery gate before the next snapshot
 
     func testConnectionEventBlocksWarmReadsUntilAFreshSnapshotArrives() async {

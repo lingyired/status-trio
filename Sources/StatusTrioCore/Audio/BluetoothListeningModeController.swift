@@ -134,6 +134,16 @@ final class BluetoothListeningModeController: ObservableObject {
     /// headset remains connected (#475). Cleared on disconnect, on a rejected `.off`
     /// write, and on `shutdown()`.
     private var offModeObservedAddresses: Set<String> = []
+    /// The connection-observation snapshot recorded when the panel surface went
+    /// away. A later surface may keep the learned Off capability only when the
+    /// same observation stayed active and saw no connection change in between.
+    private var connectionObservationAtStop: BluetoothConnectionObservationSnapshot?
+    private var isSurfaceActive = false
+    /// Reads the existing Bluetooth connection monitor's state. Production wires
+    /// this to `BluetoothDeviceController`; tests and standalone callers default
+    /// to "unobserved", which conservatively drops connection-scoped state
+    /// across a surface lifetime instead of guessing that no reconnect happened.
+    private var connectionObservationProvider: () -> BluetoothConnectionObservationSnapshot? = { nil }
 
     /// In-flight write tasks, kept so a refresh or a panel close can cancel them
     /// rather than let a late read-back publish onto a control that has gone away.
@@ -255,6 +265,12 @@ final class BluetoothListeningModeController: ObservableObject {
         self.previewSettleDelay = previewSettleDelay
     }
 
+    func setConnectionObservationProvider(
+        _ provider: @escaping () -> BluetoothConnectionObservationSnapshot?
+    ) {
+        connectionObservationProvider = provider
+    }
+
     /// Discovers controls for connected devices while a panel surface is visible.
     /// AirPods require a resolved CoreAudio endpoint. HUAWEI devices use their
     /// Bluetooth address and SPP transport, so their control remains available
@@ -263,6 +279,8 @@ final class BluetoothListeningModeController: ObservableObject {
     /// and writes remain active while previews are enabled.
     func refresh(devices: [BluetoothDevice]) {
         cancelAirPodsDiscovery()
+        reconcileOffCacheAcrossSurfaceLifetime()
+        isSurfaceActive = true
         if previewMode {
             refreshPreview(devices: devices)
             airPodsDiscoveryPhase = .settled
@@ -288,10 +306,7 @@ final class BluetoothListeningModeController: ObservableObject {
 
     private func refreshAirPods(devices: [BluetoothDevice]) -> Bool {
         let eligible = devices.filter { $0.isConnected && $0.isAirPods }
-        let connectedAirPodsAddresses = Set(
-            eligible.map { BluetoothBatteryReader.normalizedAddress($0.id) }.filter { !$0.isEmpty }
-        )
-        offModeObservedAddresses.formIntersection(connectedAirPodsAddresses)
+        pruneOffModeObservedAddresses(using: eligible)
         let endpoints = eligible.isEmpty ? [] : endpointProvider.discoverEndpoints(using: hal)
 
         var next: [String: BluetoothListeningModePresentation] = [:]
@@ -662,6 +677,9 @@ final class BluetoothListeningModeController: ObservableObject {
     /// The preview-side refresh. AirPods and synthetic rows get in-memory
     /// presentations; HUAWEI devices stay on the real SPP path.
     private func refreshPreview(devices: [BluetoothDevice]) {
+        pruneOffModeObservedAddresses(
+            using: devices.filter { $0.isConnected && $0.isAirPods }
+        )
         let eligible = devices.filter { device in
             device.isConnected && (
                 device.isAirPods || device.id.hasPrefix(Self.previewAddressPrefix)
@@ -986,6 +1004,12 @@ final class BluetoothListeningModeController: ObservableObject {
     /// / `refreshOppo` when it leaves the eligible set.
     func stop() {
         cancelAirPodsDiscovery()
+        if isSurfaceActive {
+            connectionObservationAtStop = offModeObservedAddresses.isEmpty
+                ? nil
+                : connectionObservationProvider()
+            isSurfaceActive = false
+        }
         for address in presentations.keys {
             cancelTasks(for: address)
             retireChangeToken(for: address)
@@ -1029,11 +1053,33 @@ final class BluetoothListeningModeController: ObservableObject {
     func shutdown() {
         stop()
         offModeObservedAddresses.removeAll()
+        connectionObservationAtStop = nil
         redmiTransport.closeAll()
         redmiAddresses.removeAll()
         oppoTransport.closeAll()
         oppoAddresses.removeAll()
         settledVendorAddresses.removeAll()
+    }
+
+    private func pruneOffModeObservedAddresses(using devices: [BluetoothDevice]) {
+        let connectedAirPodsAddresses = Set(
+            devices
+                .filter { $0.isConnected && $0.isAirPods }
+                .map { BluetoothBatteryReader.normalizedAddress($0.id) }
+                .filter { !$0.isEmpty }
+        )
+        offModeObservedAddresses.formIntersection(connectedAirPodsAddresses)
+    }
+
+    private func reconcileOffCacheAcrossSurfaceLifetime() {
+        guard !isSurfaceActive, !offModeObservedAddresses.isEmpty else { return }
+        let recorded = connectionObservationAtStop
+        let current = connectionObservationProvider()
+        connectionObservationAtStop = nil
+        guard let recorded, recorded.isActive, current == recorded else {
+            offModeObservedAddresses.removeAll()
+            return
+        }
     }
 
     // MARK: - External `lstm` changes

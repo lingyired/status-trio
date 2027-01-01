@@ -453,6 +453,9 @@ final class SystemStatusStore: ObservableObject {
         self.mobileBattery = mobileBattery
         self.appleDeviceDiscovery = appleDeviceDiscovery
         self.bluetoothListeningModes = bluetoothListeningModes
+        bluetoothListeningModes.setConnectionObservationProvider { [weak bluetoothDevices] in
+            bluetoothDevices?.connectionObservationSnapshot
+        }
         self.lowPowerMode = lowPowerMode
         self.highPowerMode = highPowerMode
         self.sleepControl = sleepControl
