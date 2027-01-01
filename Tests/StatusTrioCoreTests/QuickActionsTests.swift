@@ -421,13 +421,16 @@ final class QuickActionPresentationTests: XCTestCase {
         localization = Localization(defaults: defaults, preferredLanguages: ["en"])
     }
 
-    private func makeSleepControl(now: Date = Date()) -> SleepControlController {
+    private func makeSleepControl(
+        now: Date = Date(),
+        ownership: any SleepOwnershipStoring = QuickActionsOwnership()
+    ) -> SleepControlController {
         SleepControlController(
             assertion: QuickActionsDisplayAssertion(),
             systemAssertion: QuickActionsSystemAssertion(),
             client: QuickActionsDisableSleepClient(),
             helperReadiness: QuickActionsHelperReadiness(isReady: true),
-            ownership: QuickActionsOwnership(),
+            ownership: ownership,
             now: { now }
         )
     }
@@ -508,6 +511,65 @@ final class QuickActionPresentationTests: XCTestCase {
         )
         XCTAssertEqual(tile?.subtitle, "Default 30m")
         XCTAssertFalse(tile?.isOn ?? true)
+    }
+
+    func testTimerPresetsSurviveRelaunchAndDriveTileAndMenu() throws {
+        let suite = "StatusTrioCoreTests.QuickActionsPresentation.Presets.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removeTestSuite(named: suite)
+        addTeardownBlock { TestUserDefaults.removeSuite(named: suite) }
+
+        let first = makeSleepControl(
+            ownership: UserDefaultsSleepOwnershipStore(defaults: defaults)
+        )
+        first.setDisplayTimer(.oneHour)
+        first.setSystemTimer(.twoHours)
+        first.setLidTimer(.fourHours)
+        first.stop()
+
+        let reopened = makeSleepControl(
+            ownership: UserDefaultsSleepOwnershipStore(defaults: defaults)
+        )
+        reopened.start()
+        defer { reopened.stop() }
+
+        let low = lowPower(isOn: false)
+        XCTAssertEqual(reopened.displayTimer, .oneHour)
+        XCTAssertEqual(reopened.systemTimer, .twoHours)
+        XCTAssertEqual(reopened.lidTimer, .fourHours)
+        XCTAssertFalse(reopened.isPreventingDisplaySleep)
+        XCTAssertFalse(reopened.isPreventingSystemSleep)
+        XCTAssertFalse(reopened.isPreventingLidSleep)
+
+        XCTAssertEqual(
+            makePresentation(action: .keepScreenAwake, control: reopened, low: low)?.subtitle,
+            "Default 1h"
+        )
+        XCTAssertEqual(
+            makePresentation(action: .keepSystemAwake, control: reopened, low: low)?.subtitle,
+            "Default 2\u{2009}h"
+        )
+        XCTAssertEqual(
+            makePresentation(action: .lidSleepOff, control: reopened, low: low)?.subtitle,
+            "Default 4\u{2009}h"
+        )
+
+        ensureLocalization()
+        let menuDurations = [
+            reopened.displayTimer,
+            reopened.systemTimer,
+            reopened.lidTimer
+        ]
+        let checkedTitles = menuDurations.map { duration in
+            QuickActionContextMenu.durationCommands(
+                current: duration,
+                localization: localization,
+                onSelect: { _ in }
+            )
+            .filter(\.isSelected)
+            .map(\.menuTitle)
+        }
+        XCTAssertEqual(checkedTitles, [["1 hour"], ["2 hours"], ["4 hours"]])
     }
 
     func testLidTileExplainsWhyItCannotAct() {
