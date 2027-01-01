@@ -189,6 +189,7 @@ final class MacOS13UICompatibilityTests: XCTestCase {
         "beats.powerbeats.pro.2",
         "beats.solobuds",
         "beats.studiobuds.plus",
+        "drop.halffull",
         "flask.fill",
         "gauge.with.dots.needle.bottom.50percent",
         "headphones.over.ear",

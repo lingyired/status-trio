@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Marker for an AppKit control that handles the scroll wheel itself. The panel
@@ -35,7 +36,37 @@ enum PanelLevelScrollTarget: Equatable {
 /// Regions are read from real `NSView` frames instead of SwiftUI geometry, so
 /// they always match the window coordinates carried by the scroll event.
 @MainActor
-final class PopoverScrollTargets {
+final class PopoverScrollTargets: ObservableObject {
+    /// Active slider wheel trigger mode when wheel slider adjustment is enabled.
+    @Published var sliderScrollTrigger: PopupSliderScrollTrigger = .hover {
+        didSet {
+            if !sliderScrollTrigger.requiresClickToSelect {
+                clearSelection()
+            }
+        }
+    }
+
+    var requiresClickToSelect: Bool {
+        sliderScrollTrigger.requiresClickToSelect
+    }
+
+    /// Currently selected slider target in click-to-select modes.
+    @Published private(set) var selectedTarget: PanelLevelScrollTarget? = nil
+
+    func select(_ target: PanelLevelScrollTarget) {
+        guard selectedTarget != target else { return }
+        selectedTarget = target
+    }
+
+    func clearSelection() {
+        guard selectedTarget != nil else { return }
+        selectedTarget = nil
+    }
+
+    func isSelected(_ target: PanelLevelScrollTarget) -> Bool {
+        requiresClickToSelect && selectedTarget == target
+    }
+
     /// Holds the slider view weakly: the registry must never keep a dismantled
     /// SwiftUI-hosted view alive.
     private final class WeakView {

@@ -581,6 +581,10 @@ final class SettingsStore: ObservableObject {
     /// to `.classicMaterial` so a downgrade never selects an unavailable
     /// background (issue #233).
     static let panelBackgroundStyleDefaultsKey = "panelBackgroundStyle"
+    static let panelLiquidGlassTranslucencyDefaultsKey = "panelLiquidGlassTranslucency"
+    static let panelLiquidGlassUsesSystemTranslucencyDefaultsKey = "panelLiquidGlassUsesSystemTranslucency"
+    static let panelLiquidGlassUsesAccentTintDefaultsKey = "panelLiquidGlassUsesAccentTint"
+    static let panelLiquidGlassLayoutDefaultsKey = "panelLiquidGlassLayout"
 
     /// Raw value of `PanelOpenAnimation`. Missing or unknown values fall back
     /// to the historical short fade.
@@ -834,6 +838,8 @@ final class SettingsStore: ObservableObject {
     static let defaultPopupPanelScrollAdjustsVolume = false
     static let popupPanelScrollWheelAdjustsSlidersDefaultsKey = "popupPanelScrollWheelAdjustsSliders"
     static let defaultPopupPanelScrollWheelAdjustsSliders = true
+    static let popupPanelSliderScrollTriggerDefaultsKey = "popupPanelSliderScrollTrigger"
+    static let defaultPopupPanelSliderScrollTrigger: PopupSliderScrollTrigger = .hover
     static let popupVolumeScrollDirectionDefaultsKey = "popupVolumeScrollDirection"
     static let defaultPopupVolumeScrollDirection: PopupVolumeScrollDirection = .up
     static let popupVolumeNaturalScrollingDefaultsKey = "popupVolumeNaturalScrolling"
@@ -883,6 +889,8 @@ final class SettingsStore: ObservableObject {
     static let statusPanelBoldTextDefaultsKey = "statusPanelBoldTextEnabled.v2"
     /// When false, medium-weight panel text also renders regular.
     static let statusPanelMediumTextDefaultsKey = "statusPanelMediumTextEnabled.v2"
+    static let statusPanelBoldAllTextDefaultsKey = "statusPanelBoldAllTextEnabled"
+    static let statusPanelAllTextWeightDefaultsKey = "statusPanelAllTextWeight"
     /// When true, opening Settings from the panel leaves the panel on screen so
     /// the two can be compared side by side.
     static let keepsPanelOpenWhenOpeningSettingsDefaultsKey = "keepsStatusPanelOpenWhenOpeningSettings"
@@ -1036,6 +1044,135 @@ final class SettingsStore: ObservableObject {
                 forKey: Self.panelBackgroundStyleDefaultsKey
             )
         }
+    }
+
+    @Published var panelLiquidGlassTranslucency: Double {
+        didSet {
+            let clamped = LiquidGlassAppearance.clampedTranslucency(panelLiquidGlassTranslucency)
+            if panelLiquidGlassTranslucency != clamped {
+                panelLiquidGlassTranslucency = clamped
+                return
+            }
+            if LiquidGlassPreset.matching(translucency: clamped) == .custom {
+                lastCustomLiquidGlassTranslucency = clamped
+            }
+            defaults.set(
+                clamped,
+                forKey: Self.panelLiquidGlassTranslucencyDefaultsKey
+            )
+        }
+    }
+
+    @Published var panelLiquidGlassUsesAccentTint: Bool {
+        didSet {
+            defaults.set(
+                panelLiquidGlassUsesAccentTint,
+                forKey: Self.panelLiquidGlassUsesAccentTintDefaultsKey
+            )
+        }
+    }
+
+    @Published var panelLiquidGlassUsesSystemTranslucency: Bool {
+        didSet {
+            defaults.set(
+                panelLiquidGlassUsesSystemTranslucency,
+                forKey: Self.panelLiquidGlassUsesSystemTranslucencyDefaultsKey
+            )
+        }
+    }
+
+    @Published private(set) var systemLiquidGlassTranslucency: Double
+    private let systemLiquidGlassTranslucencyReader: () -> Double
+    private var systemLiquidGlassObservationCancellables = Set<AnyCancellable>()
+
+    @Published var panelLiquidGlassLayout: LiquidGlassLayout {
+        didSet {
+            defaults.set(
+                panelLiquidGlassLayout.rawValue,
+                forKey: Self.panelLiquidGlassLayoutDefaultsKey
+            )
+        }
+    }
+
+    private var lastCustomLiquidGlassTranslucency: Double = LiquidGlassAppearance.defaultCustomTranslucency
+
+    var panelLiquidGlassAppearance: LiquidGlassAppearance {
+        Self.makeLiquidGlassAppearance(
+            customTranslucency: panelLiquidGlassTranslucency,
+            usesSystemTranslucency: panelLiquidGlassUsesSystemTranslucency,
+            systemTranslucency: systemLiquidGlassTranslucency,
+            usesAccentTint: panelLiquidGlassUsesAccentTint,
+            layout: panelLiquidGlassLayout
+        )
+    }
+
+    var panelLiquidGlassAppearancePublisher: AnyPublisher<LiquidGlassAppearance, Never> {
+        Publishers.CombineLatest(
+            Publishers.CombineLatest3(
+                $panelLiquidGlassTranslucency,
+                $panelLiquidGlassUsesSystemTranslucency,
+                $systemLiquidGlassTranslucency
+            ),
+            Publishers.CombineLatest(
+                $panelLiquidGlassUsesAccentTint,
+                $panelLiquidGlassLayout
+            )
+        )
+        .map { values, style in
+            Self.makeLiquidGlassAppearance(
+                customTranslucency: values.0,
+                usesSystemTranslucency: values.1,
+                systemTranslucency: values.2,
+                usesAccentTint: style.0,
+                layout: style.1
+            )
+        }
+        .removeDuplicates()
+        .eraseToAnyPublisher()
+    }
+
+    private static func makeLiquidGlassAppearance(
+        customTranslucency: Double,
+        usesSystemTranslucency: Bool,
+        systemTranslucency: Double,
+        usesAccentTint: Bool,
+        layout: LiquidGlassLayout
+    ) -> LiquidGlassAppearance {
+        LiquidGlassAppearance(
+            translucency: usesSystemTranslucency ? systemTranslucency : customTranslucency,
+            usesAccentTint: usesAccentTint,
+            layout: layout
+        )
+    }
+
+    func refreshSystemLiquidGlassTranslucency() {
+        let next = LiquidGlassAppearance.clampedTranslucency(systemLiquidGlassTranslucencyReader())
+        guard systemLiquidGlassTranslucency != next else { return }
+        systemLiquidGlassTranslucency = next
+    }
+
+    var panelLiquidGlassPreset: LiquidGlassPreset {
+        if panelLiquidGlassUsesSystemTranslucency { return .system }
+        return LiquidGlassPreset.matching(translucency: panelLiquidGlassTranslucency)
+    }
+
+    func applyLiquidGlassPreset(_ preset: LiquidGlassPreset) {
+        if preset == .system {
+            panelLiquidGlassUsesSystemTranslucency = true
+            refreshSystemLiquidGlassTranslucency()
+            return
+        }
+        panelLiquidGlassUsesSystemTranslucency = false
+        if let target = preset.translucencyValue {
+            panelLiquidGlassTranslucency = target
+        } else if panelLiquidGlassPreset != .custom {
+            panelLiquidGlassTranslucency = lastCustomLiquidGlassTranslucency
+        }
+    }
+
+    func setLiquidGlassTranslucencyFromSlider(_ value: Double) {
+        panelLiquidGlassUsesSystemTranslucency = false
+        panelLiquidGlassTranslucency = LiquidGlassAppearance.clampedTranslucency(value)
     }
 
     /// How the status panel appears when it is opened.
@@ -3205,6 +3342,15 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    @Published var popupPanelSliderScrollTrigger: PopupSliderScrollTrigger {
+        didSet {
+            defaults.set(
+                popupPanelSliderScrollTrigger.rawValue,
+                forKey: Self.popupPanelSliderScrollTriggerDefaultsKey
+            )
+        }
+    }
+
     @Published var returnsToSummaryOnOpen: Bool {
         didSet {
             defaults.set(
@@ -3267,6 +3413,28 @@ final class SettingsStore: ObservableObject {
     func applyPanelBoldTextToggle(_ enabled: Bool) {
         statusPanelBoldTextEnabled = enabled
         statusPanelMediumTextEnabled = enabled
+    }
+
+    @Published var statusPanelBoldAllTextEnabled: Bool {
+        didSet {
+            defaults.set(
+                statusPanelBoldAllTextEnabled,
+                forKey: Self.statusPanelBoldAllTextDefaultsKey
+            )
+        }
+    }
+
+    @Published var statusPanelAllTextWeight: StatusPanelAllTextWeight {
+        didSet {
+            defaults.set(
+                statusPanelAllTextWeight.rawValue,
+                forKey: Self.statusPanelAllTextWeightDefaultsKey
+            )
+        }
+    }
+
+    var effectiveStatusPanelAllTextWeight: StatusPanelAllTextWeight? {
+        statusPanelBoldAllTextEnabled ? statusPanelAllTextWeight : nil
     }
 
     @Published var keepsPanelOpenWhenOpeningSettings: Bool {
@@ -3973,8 +4141,15 @@ final class SettingsStore: ObservableObject {
         systemChargeLimit: () -> Int? = { SystemChargeLimitReader.chargeLimit() },
         persistCoalescingInterval: Duration = .milliseconds(250),
         isDevelopmentBuild: Bool = AppMetadata.isDevelopmentBuild,
-        backgroundUITestingForcesHardwareMonitor: Bool = false
+        backgroundUITestingForcesHardwareMonitor: Bool = false,
+        systemLiquidGlassTranslucencyReader: @escaping () -> Double = {
+            LiquidGlassAppearance.systemTranslucency()
+        }
     ) {
+        self.systemLiquidGlassTranslucencyReader = systemLiquidGlassTranslucencyReader
+        self.systemLiquidGlassTranslucency = LiquidGlassAppearance.clampedTranslucency(
+            systemLiquidGlassTranslucencyReader()
+        )
         self.defaults = defaults
         self.persistCoalescingInterval = persistCoalescingInterval
         self.isDevelopmentBuild = isDevelopmentBuild
@@ -4159,6 +4334,28 @@ final class SettingsStore: ObservableObject {
         self.panelBackgroundStyle = PanelBackgroundStyle.resolved(
             storedPanelBackgroundStyle.flatMap(PanelBackgroundStyle.init(rawValue:))
         )
+        let storedLiquidGlassTranslucency = defaults.object(
+            forKey: Self.panelLiquidGlassTranslucencyDefaultsKey
+        ) as? Double
+        let initialLiquidGlassTranslucency = LiquidGlassAppearance.clampedTranslucency(
+            storedLiquidGlassTranslucency ?? LiquidGlassAppearance.defaultTranslucency
+        )
+        self.panelLiquidGlassTranslucency = initialLiquidGlassTranslucency
+        if LiquidGlassPreset.matching(translucency: initialLiquidGlassTranslucency) == .custom {
+            self.lastCustomLiquidGlassTranslucency = initialLiquidGlassTranslucency
+        }
+        self.panelLiquidGlassUsesAccentTint = defaults.bool(
+            forKey: Self.panelLiquidGlassUsesAccentTintDefaultsKey
+        )
+        self.panelLiquidGlassUsesSystemTranslucency = defaults.bool(
+            forKey: Self.panelLiquidGlassUsesSystemTranslucencyDefaultsKey
+        )
+        let storedLiquidGlassLayout = defaults.string(
+            forKey: Self.panelLiquidGlassLayoutDefaultsKey
+        )
+        self.panelLiquidGlassLayout = storedLiquidGlassLayout
+            .flatMap(LiquidGlassLayout.init(rawValue:))
+            ?? .unified
         self.panelOpenAnimation = defaults.string(
             forKey: Self.panelOpenAnimationDefaultsKey
         ).flatMap(PanelOpenAnimation.init(rawValue:)) ?? .fade
@@ -4734,6 +4931,11 @@ final class SettingsStore: ObservableObject {
         self.popupPanelScrollWheelAdjustsSliders = defaults.object(
             forKey: Self.popupPanelScrollWheelAdjustsSlidersDefaultsKey
         ) as? Bool ?? Self.defaultPopupPanelScrollWheelAdjustsSliders
+        self.popupPanelSliderScrollTrigger = defaults.string(
+            forKey: Self.popupPanelSliderScrollTriggerDefaultsKey
+        )
+        .flatMap(PopupSliderScrollTrigger.init(rawValue:))
+        ?? Self.defaultPopupPanelSliderScrollTrigger
         let migratedHardwareMetricOrder = Self.sanitizedHardwareMonitorMetricOrder(storedHardwareMetricOrder ?? [])
         self.hardwareMonitorMetricOrder = migratedHardwareMetricOrder
         let migratedHardwareOrderRaw = migratedHardwareMetricOrder.map(\.rawValue)
@@ -4758,6 +4960,12 @@ final class SettingsStore: ObservableObject {
         self.statusPanelMediumTextEnabled = defaults.object(
             forKey: Self.statusPanelMediumTextDefaultsKey
         ) as? Bool ?? true
+        self.statusPanelBoldAllTextEnabled = defaults.object(
+            forKey: Self.statusPanelBoldAllTextDefaultsKey
+        ) as? Bool ?? false
+        self.statusPanelAllTextWeight = defaults.string(
+            forKey: Self.statusPanelAllTextWeightDefaultsKey
+        ).flatMap(StatusPanelAllTextWeight.init(rawValue:)) ?? .defaultWeight
         self.keepsPanelOpenWhenOpeningSettings = defaults.object(
             forKey: Self.keepsPanelOpenWhenOpeningSettingsDefaultsKey
         ) as? Bool ?? false
@@ -4991,6 +5199,17 @@ final class SettingsStore: ObservableObject {
             defaults.stringArray(forKey: Self.localIconPluginDirectoriesDefaultsKey) ?? []
         bootstrapIconConfiguration()
         bootstrapIconSlotBindings()
+        Publishers.Merge(
+            NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification),
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+        )
+        .sink { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.panelLiquidGlassUsesSystemTranslucency else { return }
+                self.refreshSystemLiquidGlassTranslucency()
+            }
+        }
+        .store(in: &systemLiquidGlassObservationCancellables)
     }
 
     /// Legacy raw values of the removed `PopupVolumeScrollScope` picker, read

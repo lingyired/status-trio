@@ -39,7 +39,7 @@ struct VolumeControlsView: View {
     @EnvironmentObject private var localization: Localization
     let state: VolumePanelState
     let actions: StatusPanelActions
-    let scrollTargets: PopoverScrollTargets
+    @ObservedObject var scrollTargets: PopoverScrollTargets
     let onOpenSoundSettings: () -> Void
     var fillColor: Color = .primary
     var matchesBrightnessThickness: Bool = false
@@ -58,7 +58,7 @@ struct VolumeControlsView: View {
     ) {
         self.state = state
         self.actions = actions
-        self.scrollTargets = scrollTargets
+        self._scrollTargets = ObservedObject(wrappedValue: scrollTargets)
         self.onOpenSoundSettings = onOpenSoundSettings
         self.fillColor = fillColor
         self.matchesBrightnessThickness = matchesBrightnessThickness
@@ -111,6 +111,9 @@ struct VolumeControlsView: View {
                         onEditingChanged: { isEditing in
                             handleVolumeEditing(isEditing)
                         },
+                        sliderScrollTrigger: scrollTargets.sliderScrollTrigger,
+                        isSelectedForScroll: scrollTargets.isSelected(.volume),
+                        onSelectForScroll: { scrollTargets.select(.volume) },
                         height: matchesBrightnessThickness
                             ? PanelLevelSliderMetrics.controlHeight
                             : PanelLevelSliderMetrics.compactSlotHeight,
@@ -121,9 +124,12 @@ struct VolumeControlsView: View {
                         .background(VolumeControlScrollTarget(targets: scrollTargets))
 
                     Text(percentageText)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(minWidth: 34, alignment: .trailing)
+                        .font(.callout.monospacedDigit())
+                        .statusPanelTitleWeight()
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(minWidth: 38, alignment: .trailing)
                         .accessibilityHidden(true)
 
                     settingsButton

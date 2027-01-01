@@ -50,7 +50,6 @@ enum BluetoothSummaryActionAvailability {
 /// here instead: the refresh button beside the gear, and the one-line report of
 /// a level read that failed.
 struct BluetoothStatusView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @ObservedObject var controller: BluetoothDeviceController
     @ObservedObject var radioPower: BluetoothRadioPowerController
     @ObservedObject var mobileBatteryController: MobileBatteryController
@@ -414,11 +413,15 @@ struct BluetoothStatusView: View {
     }
 
     private var refreshButton: some View {
-        Button(action: BluetoothSummaryActionAvailability.refreshAction(
+        SpinningRefreshButton(action: BluetoothSummaryActionAvailability.refreshAction(
             refreshDevices: { controller.refreshFromUser() },
             refreshMobileBatteries: { mobileBatteryController.refresh() }
-        )) {
-            PanelActionGlyph(systemName: "arrow.clockwise", size: PanelSummaryActionMetrics.actionSlot)
+        )) { degrees in
+            PanelActionGlyph(
+                systemName: "arrow.clockwise",
+                size: PanelSummaryActionMetrics.actionSlot,
+                rotationDegrees: degrees
+            )
         }
         .buttonStyle(.panelHover)
         .foregroundStyle(.secondary)
@@ -506,7 +509,8 @@ struct BluetoothStatusView: View {
                 .foregroundStyle(titleIconColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(localization.string(.bluetoothTitle))
-                    .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                    .font(.headline)
+                    .statusPanelTitleWeight()
                 subtitle
             }
             Spacer()

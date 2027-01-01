@@ -2,7 +2,6 @@ import SwiftUI
 
 @MainActor
 struct HighEnergyAppsView: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     let ranking: ApplicationEnergyRanking
     @EnvironmentObject private var localization: Localization
     @Environment(\.displayScale) private var displayScale
@@ -59,7 +58,8 @@ struct HighEnergyAppsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(localization.string(titleKey))
-                .font(.caption.weight(panelBoldText ? .semibold : .regular))
+                .font(.caption)
+                .statusPanelTitleWeight()
             if ranking.phase == .sampling {
                 Text(localization.string(.batteryDetailsCollecting)).foregroundStyle(.secondary)
                 if ranking.effectiveDuration > 0 {

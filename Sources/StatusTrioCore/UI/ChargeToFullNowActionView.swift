@@ -121,7 +121,6 @@ struct ChargeToFullNowActionView: View {
 /// The underlying start/cancel logic differs; the button, icon, label weight,
 /// height and surface do not.
 struct ChargeActionButton: View {
-    @Environment(\.statusPanelMediumTextEnabled) private var panelMediumText
     @Environment(\.panelCardSurfaceStyle) private var cardStyle
     @Environment(\.colorScheme) private var scheme
 
@@ -144,7 +143,8 @@ struct ChargeActionButton: View {
                 }
 
                 Text(label)
-                    .font(.caption.weight(panelMediumText ? .medium : .regular))
+                    .font(.caption)
+                    .statusPanelMediumWeight()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 

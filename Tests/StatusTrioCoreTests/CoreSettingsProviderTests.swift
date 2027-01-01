@@ -51,6 +51,23 @@ struct CoreSettingsProviderTests {
         provider.setValue(.bool(false), for: "panel.behavior.scrollWheelAdjustsSliders")
         #expect(store.popupPanelScrollWheelAdjustsSliders == false)
         #expect(provider.value(for: "panel.behavior.scrollWheelAdjustsSliders") == .bool(false))
+        #expect(store.popupPanelSliderScrollTrigger == .hover)
+        provider.setValue(.string("clickToSelectAndAdjust"), for: "panel.behavior.sliderScrollTrigger")
+        #expect(store.popupPanelSliderScrollTrigger == .clickToSelectAndAdjust)
+        #expect(provider.value(for: "panel.behavior.sliderScrollTrigger") == .string("clickToSelectAndAdjust"))
+        provider.setValue(.string("clickToSelectOnly"), for: "panel.behavior.sliderScrollTrigger")
+        #expect(store.popupPanelSliderScrollTrigger == .clickToSelectOnly)
+        #expect(provider.value(for: "panel.behavior.sliderScrollTrigger") == .string("clickToSelectOnly"))
+    }
+
+    @Test("System Liquid Glass preference round-trips through the core provider")
+    func systemLiquidGlassRoundTrip() {
+        let (store, _) = makeStore()
+        let provider = CoreSettingsProvider(store: store)
+        #expect(provider.value(for: "panel.appearance.liquidGlassUsesSystemTranslucency") == .bool(false))
+        provider.setValue(.bool(true), for: "panel.appearance.liquidGlassUsesSystemTranslucency")
+        #expect(store.panelLiquidGlassUsesSystemTranslucency)
+        #expect(provider.value(for: "panel.appearance.liquidGlassUsesSystemTranslucency") == .bool(true))
     }
 
     @Test("Power info bar preference reaches the store, so a dev profile can enable it")

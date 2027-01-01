@@ -243,4 +243,63 @@ final class PhaseOneCorrectnessTests: XCTestCase {
         XCTAssertFalse(store.statusPanelBoldTextEnabled)
         XCTAssertFalse(store.statusPanelMediumTextEnabled)
     }
+
+    func testBoldAllPanelTextDefaultsPersistsAndStaysIndependentFromBoldText() throws {
+        let name = "StatusTrioCoreTests.BoldAll.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertFalse(store.statusPanelBoldAllTextEnabled)
+        XCTAssertEqual(store.statusPanelAllTextWeight, .semibold)
+        XCTAssertNil(store.effectiveStatusPanelAllTextWeight)
+
+        store.statusPanelBoldAllTextEnabled = true
+        store.statusPanelAllTextWeight = .bold
+        XCTAssertEqual(store.effectiveStatusPanelAllTextWeight, .bold)
+        XCTAssertFalse(store.statusPanelBoldTextEnabled)
+
+        store.applyPanelBoldTextToggle(true)
+        XCTAssertTrue(store.statusPanelBoldAllTextEnabled)
+        XCTAssertEqual(store.statusPanelAllTextWeight, .bold)
+
+        store.applyPanelBoldTextToggle(false)
+        XCTAssertTrue(store.statusPanelBoldAllTextEnabled)
+        XCTAssertEqual(store.statusPanelAllTextWeight, .bold)
+
+        let reopened = SettingsStore(defaults: defaults)
+        XCTAssertTrue(reopened.statusPanelBoldAllTextEnabled)
+        XCTAssertEqual(reopened.statusPanelAllTextWeight, .bold)
+        XCTAssertFalse(reopened.statusPanelBoldTextEnabled)
+    }
+
+    func testStatusPanelTypographyStacksBoldTitlesOnTopOfAllTextWeight() {
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: false, allTextWeight: nil), .regular)
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: true, allTextWeight: nil), .semibold)
+        XCTAssertEqual(StatusPanelTypography.mediumWeight(mediumCaptions: false, allTextWeight: nil), .regular)
+        XCTAssertEqual(StatusPanelTypography.mediumWeight(mediumCaptions: true, allTextWeight: nil), .medium)
+        XCTAssertEqual(StatusPanelTypography.promotedSemiboldWeight(allTextWeight: nil), .semibold)
+        XCTAssertEqual(StatusPanelTypography.sliderLabelNSFontWeight(allTextWeight: nil), .medium)
+
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: false, allTextWeight: .medium), .medium)
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: true, allTextWeight: .medium), .bold)
+        XCTAssertEqual(StatusPanelTypography.mediumWeight(mediumCaptions: true, allTextWeight: .medium), .semibold)
+        XCTAssertEqual(StatusPanelTypography.promotedSemiboldWeight(allTextWeight: .medium), .semibold)
+
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: false, allTextWeight: .semibold), .semibold)
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: true, allTextWeight: .semibold), .heavy)
+        XCTAssertEqual(StatusPanelTypography.mediumWeight(mediumCaptions: true, allTextWeight: .semibold), .bold)
+        XCTAssertEqual(StatusPanelTypography.promotedSemiboldWeight(allTextWeight: .semibold), .bold)
+
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: false, allTextWeight: .bold), .bold)
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: true, allTextWeight: .bold), .black)
+        XCTAssertEqual(StatusPanelTypography.mediumWeight(mediumCaptions: true, allTextWeight: .bold), .heavy)
+        XCTAssertEqual(StatusPanelTypography.promotedSemiboldWeight(allTextWeight: .bold), .heavy)
+
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: false, allTextWeight: .heavy), .heavy)
+        XCTAssertEqual(StatusPanelTypography.titleWeight(boldTitles: true, allTextWeight: .heavy), .black)
+        XCTAssertEqual(StatusPanelTypography.mediumWeight(mediumCaptions: true, allTextWeight: .heavy), .black)
+        XCTAssertEqual(StatusPanelTypography.sliderLabelNSFontWeight(allTextWeight: .heavy), .black)
+    }
 }

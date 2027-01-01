@@ -132,11 +132,12 @@ struct AboutCommunityView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 8) {
-                    Button {
+                    SpinningRefreshButton(isBusy: isRefreshingWeChat) {
                         refreshWeChatQR()
-                    } label: {
+                    } label: { degrees in
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.clockwise")
+                                .rotationEffect(.degrees(degrees))
                             Text(localization.string(.settingsAboutCommunityRefresh))
                         }
                     }

@@ -168,6 +168,38 @@ enum SettingsPreferenceCatalog {
             boolean("showsMenuBarTextInstances", \.showsMenuBarTextInstances, default: true),
             enumeration("dockIconBackgroundPreference", \.dockIconBackgroundPreference, default: .system),
             enumeration("panelBackgroundStyle", \.panelBackgroundStyle, default: PanelBackgroundStyle.systemDefault),
+            number(
+                "panelLiquidGlassTranslucency",
+                \.panelLiquidGlassTranslucency,
+                default: LiquidGlassAppearance.defaultTranslucency,
+                range: LiquidGlassAppearance.translucencyRange,
+                step: 1
+            ),
+            boolean(
+                "panelLiquidGlassUsesSystemTranslucency",
+                \.panelLiquidGlassUsesSystemTranslucency,
+                default: false
+            ),
+            boolean(
+                "panelLiquidGlassUsesAccentTint",
+                \.panelLiquidGlassUsesAccentTint,
+                default: false
+            ),
+            enumeration(
+                "panelLiquidGlassLayout",
+                \.panelLiquidGlassLayout,
+                default: .unified
+            ),
+            boolean(
+                "statusPanelBoldAllTextEnabled",
+                \.statusPanelBoldAllTextEnabled,
+                default: false
+            ),
+            enumeration(
+                "statusPanelAllTextWeight",
+                \.statusPanelAllTextWeight,
+                default: .defaultWeight
+            ),
             enumeration("statusTrioAppearance", \.statusTrioAppearance, default: .system),
             panelLevelSliderColorPreference,
             boolean(
@@ -309,6 +341,8 @@ enum SettingsPreferenceCatalog {
                     default: SettingsStore.defaultPopupPanelScrollAdjustsVolume),
             boolean("popupPanelScrollWheelAdjustsSliders", \.popupPanelScrollWheelAdjustsSliders,
                     default: SettingsStore.defaultPopupPanelScrollWheelAdjustsSliders),
+            enumeration("popupPanelSliderScrollTrigger", \.popupPanelSliderScrollTrigger,
+                        default: SettingsStore.defaultPopupPanelSliderScrollTrigger),
             boolean("returnsToSummaryOnOpen", \.returnsToSummaryOnOpen, default: false),
             enumeration("quickActionColumns", \.quickActionColumns, default: .four),
             enumeration("quickActionTileHeight", \.quickActionTileHeight, default: .standard),

@@ -77,7 +77,11 @@ enum PanelLevelSliderMetrics {
     }
 
     static var labelFont: NSFont {
-        .systemFont(ofSize: labelFontSize, weight: .medium)
+        labelFont(weight: .medium)
+    }
+
+    static func labelFont(weight: NSFont.Weight) -> NSFont {
+        .systemFont(ofSize: labelFontSize, weight: weight)
     }
 }
 
@@ -284,6 +288,11 @@ struct PanelLevelSlider: View {
     var accessibilityValue: String? = nil
     var accessibilityHint: String? = nil
     var onEditingChanged: (Bool) -> Void = { _ in }
+    /// Controls how clicking an unselected slider behaves for scroll-wheel activation.
+    var sliderScrollTrigger: PopupSliderScrollTrigger = .hover
+    /// True while this slider is actively selected for scroll-wheel adjustment.
+    var isSelectedForScroll: Bool = false
+    var onSelectForScroll: (() -> Void)? = nil
     /// Overall control height on screen. The panel's default is 30; the volume
     /// and mic rows opt into a shorter control while the brightness rows keep
     /// the default.
@@ -294,6 +303,7 @@ struct PanelLevelSlider: View {
     var barHeight: CGFloat = PanelLevelSliderMetrics.barHeight
 
     @Environment(\.panelCardSurfaceStyle) private var cardSurfaceStyle
+    @Environment(\.statusPanelAllTextWeight) private var allTextWeight
     /// True while a pointer drag is in flight; drives the Liquid Glass thumb.
     @State private var isDragging = false
 
@@ -314,9 +324,13 @@ struct PanelLevelSlider: View {
                     isDragging = editing
                     onEditingChanged(editing)
                 },
+                sliderScrollTrigger: sliderScrollTrigger,
+                isSelectedForScroll: isSelectedForScroll,
+                onSelectForScroll: onSelectForScroll,
                 height: height,
                 barHeight: barHeight,
-                hidesKnob: showsGlassThumb
+                hidesKnob: showsGlassThumb,
+                labelFontWeight: StatusPanelTypography.sliderLabelNSFontWeight(allTextWeight: allTextWeight)
             )
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -346,18 +360,26 @@ private extension PanelLevelSlider {
         let accessibilityHint: String?
         let onValueChanged: (Double) -> Void
         let onEditingChanged: (Bool) -> Void
+        let sliderScrollTrigger: PopupSliderScrollTrigger
+        let isSelectedForScroll: Bool
+        let onSelectForScroll: (() -> Void)?
         let height: CGFloat
         let barHeight: CGFloat
         let hidesKnob: Bool
+        let labelFontWeight: NSFont.Weight
 
         func makeNSView(context: Context) -> PanelLevelSliderView {
             let slider = PanelLevelSliderView()
             slider.onValueChanged = onValueChanged
             slider.onEditingChanged = onEditingChanged
+            slider.sliderScrollTrigger = sliderScrollTrigger
+            slider.isSelectedForScroll = isSelectedForScroll
+            slider.onSelectForScroll = onSelectForScroll
             slider.isEnabled = isEnabled
             slider.designHeight = height
             slider.barHeight = barHeight
             slider.hidesKnob = hidesKnob
+            slider.labelFontWeight = labelFontWeight
             slider.doubleValue = clamped(currentValue)
             slider.setLabel(label, animated: false)
             applyAccessibility(to: slider)
@@ -370,8 +392,12 @@ private extension PanelLevelSlider {
             nsView.designHeight = height
             nsView.barHeight = barHeight
             nsView.hidesKnob = hidesKnob
+            nsView.labelFontWeight = labelFontWeight
             nsView.onValueChanged = onValueChanged
             nsView.onEditingChanged = onEditingChanged
+            nsView.sliderScrollTrigger = sliderScrollTrigger
+            nsView.isSelectedForScroll = isSelectedForScroll
+            nsView.onSelectForScroll = onSelectForScroll
             nsView.setLabel(label, animated: true)
             applyAccessibility(to: nsView)
             // Mirror external draft changes into the native control. While the
@@ -413,6 +439,13 @@ private extension PanelLevelSlider {
 final class PanelLevelSliderView: NSSlider {
     var onValueChanged: ((Double) -> Void)?
     var onEditingChanged: ((Bool) -> Void)?
+    var sliderScrollTrigger: PopupSliderScrollTrigger = .hover
+    var isSelectedForScroll: Bool = false {
+        didSet {
+            if isSelectedForScroll != oldValue { needsDisplay = true }
+        }
+    }
+    var onSelectForScroll: (() -> Void)?
     var fillColor: NSColor = .labelColor {
         didSet {
             if !fillColor.isEqual(oldValue) { invalidateRaster() }
@@ -430,6 +463,11 @@ final class PanelLevelSliderView: NSSlider {
     var barHeight: CGFloat = PanelLevelSliderMetrics.barHeight {
         didSet {
             if barHeight != oldValue { invalidateRaster() }
+        }
+    }
+    var labelFontWeight: NSFont.Weight = .medium {
+        didSet {
+            if labelFontWeight != oldValue { needsDisplay = true }
         }
     }
     private var barCornerRadius: CGFloat { barHeight / 2 }
@@ -918,7 +956,7 @@ final class PanelLevelSliderView: NSSlider {
     private var isHovering = false
     private var trackingAreaRef: NSTrackingArea?
 
-    var isThumbVisible: Bool { isHovering || isGestureActive }
+    var isThumbVisible: Bool { isHovering || isGestureActive || isSelectedForScroll }
 
     func setHovering(_ hovering: Bool) {
         guard isHovering != hovering else { return }
@@ -1014,6 +1052,19 @@ final class PanelLevelSliderView: NSSlider {
         }
 
         drawLabel()
+
+        if isSelectedForScroll && isEnabled {
+            let ringRect = bar.insetBy(dx: 0.75, dy: 0.75)
+            let ringRadius = min(barCornerRadius, ringRect.height / 2)
+            let ringPath = NSBezierPath(
+                roundedRect: ringRect,
+                xRadius: ringRadius,
+                yRadius: ringRadius
+            )
+            ringPath.lineWidth = 1.5
+            NSColor.controlAccentColor.withAlphaComponent(0.9).setStroke()
+            ringPath.stroke()
+        }
 
         guard isThumbVisible, !hidesKnob else { return }
         let center = knobCenter(in: bounds)
@@ -1188,7 +1239,7 @@ final class PanelLevelSliderView: NSSlider {
         let frame = PanelLevelSliderLabelLayout.fixedFrame(controlWidth: bounds.width)
         guard frame.isVisible else { return }
 
-        let font = PanelLevelSliderMetrics.labelFont
+        let font = PanelLevelSliderMetrics.labelFont(weight: labelFontWeight)
         let height = ceil(font.ascender - font.descender + font.leading)
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingMiddle
@@ -1299,6 +1350,18 @@ final class PanelLevelSliderView: NSSlider {
 
     override func mouseDown(with event: NSEvent) {
         guard !isGestureActive else { return }
+        if !isSelectedForScroll {
+            switch sliderScrollTrigger {
+            case .hover:
+                break
+            case .clickToSelectAndAdjust:
+                onSelectForScroll?()
+            case .clickToSelectOnly:
+                _ = window?.makeFirstResponder(self)
+                onSelectForScroll?()
+                return
+            }
+        }
         cancelValueAnimation()
         let point = convert(event.locationInWindow, from: nil)
         isGestureActive = true

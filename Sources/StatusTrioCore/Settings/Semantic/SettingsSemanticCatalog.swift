@@ -1093,6 +1093,20 @@ enum SettingsSemanticCatalog {
             d.uiPath = "设置 › 状态面板 › 面板滚动 › 滚轮调节滑杆"
             d.defaultValue = b(true); d.storageKey = "popupPanelScrollWheelAdjustsSliders"; d.accessPolicy = .profileSafe; d.provider = "core"
         },
+        pref("panel.behavior.sliderScrollTrigger", "滑杆滚轮触发方式", "panel", .enumeration, "选择鼠标悬停在滑杆上直接滚动调节，或先点击选中滑杆后再用滚轮调节。") { d in
+            d.uiPath = "设置 › 状态面板 › 面板滚动 › 滑杆滚轮触发方式"
+            d.options = [
+                opt("hover", "悬停直接调节", "鼠标停留在滑杆上滚动滚轮即可直接调节数值。"),
+                opt("clickToSelectAndAdjust", "点击选中并调节", "首次点击滑杆立即定位或拖动改值，并保持选中以便滚轮继续微调。"),
+                opt("clickToSelectOnly", "点击仅选中再调节", "首次点击滑杆仅选中不改变数值，选中后再用滚轮或拖动调节。")
+            ]
+            d.defaultValue = s("hover")
+            d.storageKey = "popupPanelSliderScrollTrigger"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
+        pref("panel.appearance.liquidGlassUsesSystemTranslucency", "跟随系统液态玻璃通透度", "panel", .boolean, "使用 macOS 外观设置中的 Liquid Glass 通透度，并保留应用内自定义值。") { d in
+            d.uiPath = "设置 › 状态面板 › 液态玻璃预设 › 跟随系统"
+            d.storageKey = "panelLiquidGlassUsesSystemTranslucency"; d.accessPolicy = .profileSafe; d.provider = "core"
+        },
         pref("network.chart.fixedScale", "网络图表固定刻度", "network", .boolean, "网络速度图表使用固定刻度而非自适应。") { d in
             d.uiPath = "设置 › 网络 › 图表固定刻度"
             d.storageKey = "hardwareNetworkChartFixedScale"; d.accessPolicy = .profileSafe; d.provider = "core"

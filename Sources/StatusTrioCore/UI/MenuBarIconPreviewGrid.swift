@@ -465,7 +465,8 @@ struct AnimatedSceneIcon: View {
         if let footerPrimary {
             VStack(spacing: side * 0.012) {
                 Text(footerPrimary)
-                    .font(.system(size: side * 0.175, weight: .semibold, design: .rounded))
+                    .font(.system(size: side * 0.175, design: .rounded))
+                    .statusPanelSemiboldWeight()
                     .monospacedDigit()
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -473,7 +474,8 @@ struct AnimatedSceneIcon: View {
                 if let footerSecondary {
                     HStack(spacing: side * 0.025) {
                         Text("+")
-                            .font(.system(size: side * 0.12, weight: .semibold, design: .rounded))
+                            .font(.system(size: side * 0.12, design: .rounded))
+                            .statusPanelSemiboldWeight()
                         Text(footerSecondary)
                             .font(.system(size: side * 0.115, weight: .regular, design: .rounded))
                             .monospacedDigit()

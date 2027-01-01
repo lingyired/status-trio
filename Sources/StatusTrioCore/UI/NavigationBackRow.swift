@@ -32,7 +32,6 @@ extension EnvironmentValues {
 /// navigation. The back row still spans the remaining width, keeping its
 /// full-width hit area.
 struct NavigationBackRow<Trailing: View>: View {
-    @Environment(\.statusPanelBoldTextEnabled) private var panelBoldText
     @Environment(\.statusPanelDetailHost) private var isDetailHost
     @Environment(\.statusPanelInstanceDetailOnly) private var isInstanceDetailOnly
     @EnvironmentObject private var localization: Localization
@@ -58,7 +57,8 @@ struct NavigationBackRow<Trailing: View>: View {
                 HStack(alignment: .center, spacing: 8) {
                     PanelActionGlyph(systemName: closes ? "xmark" : "chevron.backward", size: closes ? 24 : 32)
                     Text(title)
-                        .font(.headline.weight(panelBoldText ? .semibold : .regular))
+                        .font(.headline)
+                        .statusPanelTitleWeight()
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -138,9 +138,11 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
             let expected: Set<String> = [
                 "appIconPlacement", "showsDockIcon", "showsMenuBarIcons", "showsMenuBarTextInstances",
                 "dockIconBackgroundPreference", "panelBackgroundStyle",
+                "panelLiquidGlassTranslucency", "panelLiquidGlassUsesSystemTranslucency",
+                "panelLiquidGlassUsesAccentTint", "panelLiquidGlassLayout",
                 "statusTrioAppearance",
                 "panelLevelSliderColor", "panelLevelSliderMatchesBrightnessThickness",
-                "popupPanelScrollWheelAdjustsSliders",
+                "popupPanelScrollWheelAdjustsSliders", "popupPanelSliderScrollTrigger",
                 "quickActionColumns", "quickActionTileHeight", "appearanceToggleKeepsAutomatic",
                 "cleanKeyboardBlocksPointer",
                 "menuBarRightClickAction", "iconSize", "batteryOnBatteryMarker",
@@ -174,7 +176,8 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
                 "popupPanelScrollAdjustsVolume", "returnsToSummaryOnOpen",
                 "popupVolumeNaturalScrolling", "popupVolumeScrollFeedbackOverride", "popupScrollWheelStepPercent", "menuBarInstances",
                 "menuBarGroups",
-                "showsLegacyChargeToFullButton", "legacySleepPolicy"
+                "showsLegacyChargeToFullButton", "legacySleepPolicy",
+                "statusPanelBoldAllTextEnabled", "statusPanelAllTextWeight"
             ]
             XCTAssertEqual(Set(snapshot.keys), expected)
         }
@@ -217,25 +220,50 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
     func testAppearanceRoundTripsThroughTheTransferCatalog() {
         withStore { source, _ in
             source.statusTrioAppearance = .dark
+            source.panelLiquidGlassTranslucency = 82
+            source.panelLiquidGlassUsesSystemTranslucency = true
+            source.panelLiquidGlassUsesAccentTint = true
+            source.panelLiquidGlassLayout = .floatingCards
             let snapshot = SettingsPreferenceCatalog.snapshot(source)
             XCTAssertEqual(snapshot["statusTrioAppearance"], .string("dark"))
+            XCTAssertEqual(snapshot["panelLiquidGlassTranslucency"], .number(82))
+            XCTAssertEqual(snapshot["panelLiquidGlassUsesSystemTranslucency"], .bool(true))
+            XCTAssertEqual(snapshot["panelLiquidGlassUsesAccentTint"], .bool(true))
+            XCTAssertEqual(snapshot["panelLiquidGlassLayout"], .string("floatingCards"))
             withStore { target, targetDefaults in
                 SettingsPreferenceCatalog.apply(snapshot, to: target)
                 XCTAssertEqual(target.statusTrioAppearance, .dark)
+                XCTAssertEqual(target.panelLiquidGlassTranslucency, 82)
+                XCTAssertTrue(target.panelLiquidGlassUsesSystemTranslucency)
+                XCTAssertEqual(target.panelLiquidGlassPreset, .system)
+                XCTAssertTrue(target.panelLiquidGlassUsesAccentTint)
+                XCTAssertEqual(target.panelLiquidGlassLayout, .floatingCards)
+                let reloaded = SettingsStore(defaults: targetDefaults, systemChargeLimit: { nil })
                 XCTAssertEqual(
-                    SettingsStore(defaults: targetDefaults, systemChargeLimit: { nil })
-                        .statusTrioAppearance,
+                    reloaded.statusTrioAppearance,
                     .dark
                 )
+                XCTAssertEqual(reloaded.panelLiquidGlassTranslucency, 82)
+                XCTAssertTrue(reloaded.panelLiquidGlassUsesSystemTranslucency)
+                XCTAssertTrue(reloaded.panelLiquidGlassUsesAccentTint)
+                XCTAssertEqual(reloaded.panelLiquidGlassLayout, .floatingCards)
             }
         }
 
         // An unknown imported value keeps the shipped fallback instead of
         // coercing to something else.
         let prepared = SettingsPreferenceCatalog.prepare([
-            "statusTrioAppearance": .string("purple")
+            "statusTrioAppearance": .string("purple"),
+            "panelLiquidGlassTranslucency": .number(120),
+            "panelLiquidGlassUsesSystemTranslucency": .string("yes"),
+            "panelLiquidGlassUsesAccentTint": .string("yes"),
+            "panelLiquidGlassLayout": .string("grid")
         ])
         XCTAssertEqual(prepared.values["statusTrioAppearance"], .string("system"))
+        XCTAssertEqual(prepared.values["panelLiquidGlassTranslucency"], .number(LiquidGlassAppearance.defaultTranslucency))
+        XCTAssertEqual(prepared.values["panelLiquidGlassUsesSystemTranslucency"], .bool(false))
+        XCTAssertEqual(prepared.values["panelLiquidGlassUsesAccentTint"], .bool(false))
+        XCTAssertEqual(prepared.values["panelLiquidGlassLayout"], .string("unified"))
         XCTAssertFalse(prepared.warnings.isEmpty)
     }
 
@@ -791,6 +819,21 @@ final class SettingsPreferenceCatalogTests: XCTestCase {
         ])
         XCTAssertEqual(prepared.warnings.count, 1)
         XCTAssertNil(prepared.values["hardwareCPUUsageRefreshSeconds"])
+    }
+
+    func testBoldAllPanelTextPreferencesRoundTrip() {
+        withStore { source, _ in
+            source.statusPanelBoldAllTextEnabled = true
+            source.statusPanelAllTextWeight = .bold
+            let snapshot = SettingsPreferenceCatalog.snapshot(source)
+            let prepared = SettingsPreferenceCatalog.prepare(snapshot)
+            XCTAssertTrue(prepared.warnings.isEmpty)
+            withStore { target, _ in
+                SettingsPreferenceCatalog.apply(prepared.values, to: target)
+                XCTAssertTrue(target.statusPanelBoldAllTextEnabled)
+                XCTAssertEqual(target.statusPanelAllTextWeight, .bold)
+            }
+        }
     }
 
     private func withStore(_ body: (SettingsStore, UserDefaults) -> Void) {

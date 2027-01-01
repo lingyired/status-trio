@@ -131,6 +131,45 @@ final class StatusPanelContentTests: XCTestCase {
         XCTAssertEqual(panel.collectionBehavior.contains(.canJoinAllSpaces), true)
     }
 
+    func testPanelKeepsActiveLiquidGlassFilterParametersWhileNotKey() throws {
+        guard #available(macOS 26.0, *) else {
+            throw XCTSkip("Liquid Glass needs macOS 26 or newer")
+        }
+        let panel = AnchoredStatusPanel()
+        let host = StatusPanelHostingController(rootView: FixedContent())
+        panel.installContent(
+            host,
+            backgroundStyle: .liquidGlass,
+            liquidGlassAppearance: LiquidGlassAppearance(translucency: 85, usesAccentTint: false, layout: .unified)
+        )
+        panel.setFrame(NSRect(x: -5000, y: -5000, width: 330, height: 140), display: false)
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+
+        RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+        panel.displayIfNeeded()
+
+        XCTAssertFalse(panel.isKeyWindow)
+        XCTAssertEqual(panel.value(forKey: "_hasActiveAppearanceIgnoringKeyFocus") as? Bool, true)
+
+        let glass = try XCTUnwrap(
+            panel.contentView?.subviews.compactMap { $0 as? AdaptiveGlassEffectView }.first
+        )
+        let filter = try XCTUnwrap(firstGlassBackgroundFilter(in: glass.layer))
+        let blurRadius = try XCTUnwrap(filter.value(forKey: "inputBlurRadius") as? Double)
+        let outerRefraction = try XCTUnwrap(filter.value(forKey: "inputOuterRefractionAmount") as? Double)
+        XCTAssertLessThan(blurRadius, 2.0, "non-key panel must keep crisp active Liquid Glass blur instead of falling back to cloudy inactive blur")
+        XCTAssertGreaterThan(outerRefraction, 0.0, "non-key panel must keep active outer refraction")
+    }
+
+    private func firstGlassBackgroundFilter(in layer: CALayer?) -> NSObject? {
+        guard let layer else { return nil }
+        if let match = layer.filters?.compactMap({ $0 as? NSObject }).first(where: { "\($0)".contains("glass") }) {
+            return match
+        }
+        return layer.sublayers?.lazy.compactMap(firstGlassBackgroundFilter(in:)).first
+    }
+
     // MARK: - Background style (issue #233)
 
     private func makeWrapper(
@@ -188,6 +227,71 @@ final class StatusPanelContentTests: XCTestCase {
             wrapper.view.subviews.contains { $0 is NSGlassEffectView },
             "liquid glass style must add an NSGlassEffectView on macOS 26+"
         )
+    }
+
+    func testLiquidGlassAppearanceUpdatesGlassViewInPlace() throws {
+        guard #available(macOS 26.0, *) else {
+            throw XCTSkip("Liquid Glass needs macOS 26 or newer")
+        }
+        let wrapper = makeWrapper(style: .liquidGlass)
+        wrapper.view.appearance = NSAppearance(named: .darkAqua)
+        let initialGlass = try XCTUnwrap(
+            wrapper.view.subviews.compactMap { $0 as? AdaptiveGlassEffectView }.first
+        )
+        let content = wrapper.hostingController.view
+
+        XCTAssertEqual(initialGlass.style, .regular)
+        XCTAssertNil(initialGlass.tintColor)
+
+        wrapper.applyLiquidGlassAppearance(LiquidGlassAppearance(translucency: 25, usesAccentTint: false))
+        let frostedGlass = try XCTUnwrap(
+            wrapper.view.subviews.compactMap { $0 as? AdaptiveGlassEffectView }.first
+        )
+        XCTAssertTrue(initialGlass === frostedGlass, "updating translucency must not rebuild the glass view")
+        XCTAssertEqual(frostedGlass.style, .regular)
+        XCTAssertNotNil(frostedGlass.tintColor)
+        XCTAssertTrue(content.isDescendant(of: frostedGlass))
+
+        wrapper.applyLiquidGlassAppearance(LiquidGlassAppearance(translucency: 85, usesAccentTint: true))
+        XCTAssertEqual(frostedGlass.style, .clear)
+        XCTAssertNotNil(frostedGlass.tintColor)
+
+        wrapper.applyLiquidGlassAppearance(LiquidGlassAppearance(translucency: 100, usesAccentTint: false))
+        XCTAssertEqual(frostedGlass.style, .clear)
+        XCTAssertNil(frostedGlass.tintColor)
+
+        wrapper.view.appearance = NSAppearance(named: .aqua)
+        wrapper.applyLiquidGlassAppearance(LiquidGlassAppearance(translucency: 100, usesAccentTint: false))
+        let lightTint = try XCTUnwrap(frostedGlass.tintColor?.usingColorSpace(.sRGB))
+        XCTAssertEqual(lightTint.alphaComponent, 0.055, accuracy: 0.0001)
+    }
+
+    func testFloatingGlassCardsModeDropsOuterSlabAndRestoresUnified() throws {
+        guard #available(macOS 26.0, *) else {
+            throw XCTSkip("Liquid Glass needs macOS 26 or newer")
+        }
+        let wrapper = makeWrapper(style: .liquidGlass)
+        let root = wrapper.view
+        let content = wrapper.hostingController.view
+        XCTAssertTrue(root.subviews.contains { $0 is AdaptiveGlassEffectView })
+        XCTAssertFalse(wrapper.usesFloatingGlassCards)
+
+        wrapper.applyLiquidGlassAppearance(
+            LiquidGlassAppearance(translucency: 85, usesAccentTint: false, layout: .floatingCards)
+        )
+        XCTAssertTrue(wrapper.usesFloatingGlassCards)
+        XCTAssertFalse(root.subviews.contains { $0 is NSGlassEffectView })
+        XCTAssertEqual(root.layer?.cornerRadius, 0)
+        XCTAssertEqual(root.layer?.masksToBounds, false)
+        XCTAssertTrue(root.subviews.contains { $0 === content })
+
+        wrapper.applyLiquidGlassAppearance(
+            LiquidGlassAppearance(translucency: 85, usesAccentTint: false, layout: .unified)
+        )
+        XCTAssertFalse(wrapper.usesFloatingGlassCards)
+        XCTAssertTrue(root.subviews.contains { $0 is AdaptiveGlassEffectView })
+        XCTAssertEqual(root.layer?.cornerRadius, AnchoredStatusPanel.cornerRadius)
+        XCTAssertEqual(root.layer?.masksToBounds, true)
     }
 
     func testApplyingStyleSwapsBackgroundAndKeepsContent() {

@@ -81,11 +81,17 @@ struct StatusPopoverView: View {
             }
         }
         .environment(\.panelCardSurfaceStyle, PanelCardSurfaceStyle.resolve(panel.effectivePanelBackgroundStyle))
+        .environment(
+            \.panelFloatingGlassAppearance,
+            panel.usesFloatingGlassCards ? panel.effectiveLiquidGlassAppearance : nil
+        )
         .environment(\.statusPanelDetailHost, host == .detail)
         .environment(\.statusPanelInstanceDetailOnly, host == .primary && panel.isInstanceDetailOnly)
         .frame(width: 330)
         .environment(\.statusPanelBoldTextEnabled, panel.statusPanelBoldTextEnabled)
         .environment(\.statusPanelMediumTextEnabled, panel.statusPanelMediumTextEnabled)
+        .environment(\.statusPanelAllTextWeight, panel.effectivePanelAllTextWeight)
+        .fontWeight(panel.effectivePanelAllTextWeight?.fontWeight)
     }
 
     /// The current route, inset for the panel's fixed width.
@@ -93,20 +99,45 @@ struct StatusPopoverView: View {
     /// The bottom inset is 12pt when the summary's pinned footer follows, which
     /// reproduces the old in-page `VStack` spacing before the footer's rule.
     private var routeContent: some View {
-        Group {
+        let _ = panel.systemColorsRevision
+        return Group {
             switch host {
             case .detail:
-                if panel.route != .summary { pageContent }
+                if panel.route != .summary {
+                    if panel.usesFloatingGlassCards {
+                        FloatingGlassSectionCard(
+                            appearance: panel.effectiveLiquidGlassAppearance,
+                            cornerRadius: 22,
+                            horizontalPadding: 14,
+                            verticalPadding: 12
+                        ) {
+                            pageContent
+                        }
+                    } else {
+                        pageContent
+                    }
+                }
             case .primary:
                 if panel.isShowingDetailPage && panel.detailPresentation == .alongside {
                     summary
                 } else {
-                    pageContent
+                    if panel.usesFloatingGlassCards && !panel.isSummaryVisible {
+                        FloatingGlassSectionCard(
+                            appearance: panel.effectiveLiquidGlassAppearance,
+                            cornerRadius: 22,
+                            horizontalPadding: 14,
+                            verticalPadding: 12
+                        ) {
+                            pageContent
+                        }
+                    } else {
+                        pageContent
+                    }
                 }
             }
         }
-        .padding(.top, host == .detail ? 8 : 14)
-        .padding(.horizontal, 14)
+        .padding(.top, panel.usesFloatingGlassCards ? 6 : (host == .detail ? 8 : 14))
+        .padding(.horizontal, panel.usesFloatingGlassCards ? 6 : 14)
         .padding(.bottom, routeBottomPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -205,18 +236,27 @@ struct StatusPopoverView: View {
     /// keeps 12pt so the footer's rule sits where the old in-page spacing put
     /// it; an empty summary lets the footer own the whole inset.
     private var routeBottomPadding: CGFloat {
+        if panel.usesFloatingGlassCards {
+            guard host == .primary, panel.isSummaryVisible else { return 6 }
+            return displayedSections.isEmpty ? 0 : 8
+        }
         guard host == .primary, panel.isSummaryVisible else { return 14 }
         return displayedSections.isEmpty ? 0 : 12
     }
 
     private var summary: some View {
         let sections = displayedSections
-        return VStack(alignment: .leading, spacing: 12) {
+        let usesFloatingCards = panel.usesFloatingGlassCards
+        return VStack(alignment: .leading, spacing: usesFloatingCards ? 10 : 12) {
             ForEach(sections) { section in
-                popupSection(section)
+                if usesFloatingCards {
+                    floatingCardSection(section)
+                } else {
+                    popupSection(section)
 
-                if section != sections.last {
-                    Divider()
+                    if section != sections.last {
+                        Divider()
+                    }
                 }
             }
         }
@@ -264,18 +304,50 @@ struct StatusPopoverView: View {
     }
 
     /// The summary footer, pinned to the panel's bottom edge (#237).
+    @ViewBuilder
     private var pinnedFooter: some View {
-        VStack(spacing: 12) {
-            if showsFooterRule {
-                Divider()
-                    .opacity(0.6)
-                    .padding(.vertical, 2)
+        if panel.usesFloatingGlassCards {
+            FloatingGlassSectionCard(
+                appearance: panel.effectiveLiquidGlassAppearance,
+                cornerRadius: 18,
+                horizontalPadding: 14,
+                verticalPadding: 7,
+                isInteractive: true
+            ) {
+                PopoverFooterView(openSettings: openSettings, quit: quit, dismissPanel: dismissPanel)
             }
+            .padding(.horizontal, 6)
+            .padding(.top, 2)
+            .padding(.bottom, 6)
+        } else {
+            VStack(spacing: 12) {
+                if showsFooterRule {
+                    Divider()
+                        .opacity(0.6)
+                        .padding(.vertical, 2)
+                }
 
-            PopoverFooterView(openSettings: openSettings, quit: quit, dismissPanel: dismissPanel)
+                PopoverFooterView(openSettings: openSettings, quit: quit, dismissPanel: dismissPanel)
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 14)
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 14)
+    }
+
+    @ViewBuilder
+    private func floatingCardSection(_ section: PopupSection) -> some View {
+        if section == .quickActions {
+            popupSection(section)
+        } else {
+            FloatingGlassSectionCard(
+                appearance: panel.effectiveLiquidGlassAppearance,
+                cornerRadius: 20,
+                horizontalPadding: 14,
+                verticalPadding: 12
+            ) {
+                popupSection(section)
+            }
+        }
     }
 
     @ViewBuilder

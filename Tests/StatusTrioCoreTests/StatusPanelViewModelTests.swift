@@ -1192,6 +1192,33 @@ final class StatusPanelViewModelTests: XCTestCase {
         XCTAssertFalse(panel.statusPanelBoldTextEnabled)
         XCTAssertFalse(panel.statusPanelMediumTextEnabled)
     }
+
+    func testBoldAllPanelTextAndWeightPropagateIndependently() {
+        let fixture = PanelStoreFixture()
+        let panel = fixture.makePanel()
+        defer { panel.stop(); fixture.store.stop() }
+        panel.start()
+
+        XCTAssertFalse(panel.statusPanelBoldAllTextEnabled)
+        XCTAssertEqual(panel.statusPanelAllTextWeight, .semibold)
+        XCTAssertNil(panel.effectivePanelAllTextWeight)
+
+        fixture.settings.statusPanelBoldAllTextEnabled = true
+        XCTAssertTrue(panel.statusPanelBoldAllTextEnabled)
+        XCTAssertEqual(panel.effectivePanelAllTextWeight, .semibold)
+        XCTAssertFalse(panel.statusPanelBoldTextEnabled)
+
+        fixture.settings.statusPanelAllTextWeight = .heavy
+        XCTAssertEqual(panel.effectivePanelAllTextWeight, .heavy)
+
+        fixture.settings.applyPanelBoldTextToggle(true)
+        XCTAssertTrue(panel.statusPanelBoldTextEnabled)
+        XCTAssertEqual(panel.effectivePanelAllTextWeight, .heavy)
+
+        fixture.settings.statusPanelBoldAllTextEnabled = false
+        XCTAssertNil(panel.effectivePanelAllTextWeight)
+        XCTAssertTrue(panel.statusPanelBoldTextEnabled)
+    }
 }
 
 /// Issue #369: clicking the *same* detail entry again closes that detail page
