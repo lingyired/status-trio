@@ -2447,7 +2447,6 @@ final class StatusBarController: NSObject {
     private func closePopover() {
         guard !isPopoverClosing else { return }
         isPopoverClosing = true
-        PersonalActions.shared.stopKeyboardCleaning()
         presentedInstanceID = nil
         // Whole-group close keeps the route so the reopen preference can restore
         // it; the detail window must go first so focus never lands on it.
@@ -2866,7 +2865,6 @@ final class StatusBarController: NSObject {
     }
 
     private func handlePanelDidClose() {
-        PersonalActions.shared.stopKeyboardCleaning()
         // Any path that closes the summary also takes the attached detail with
         // it, without letting the detail close clear the remembered route.
         if detailPanel.isShown {

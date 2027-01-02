@@ -47,6 +47,7 @@ final class PersonalActions: NSObject, ObservableObject {
     private let permissionProvider: () -> Bool
     private let escapeHoldDuration: Duration
     private var keyboardSession = 0
+    private var keyboardDismissalHint: String?
     private var escapeHoldTask: Task<Void, Never>?
 
     init(
@@ -82,6 +83,7 @@ final class PersonalActions: NSObject, ObservableObject {
     @objc func refreshPermissions() {
         let granted = permissionProvider()
         if granted != accessibilityGranted { accessibilityGranted = granted }
+        if !granted { stopKeyboardCleaning() }
     }
 
     func isOn(_ action: QuickActionID) -> Bool { active.contains(action) }
@@ -92,7 +94,10 @@ final class PersonalActions: NSObject, ObservableObject {
     }
 
     func quickActionsDidDisappear() {
-        stopKeyboardCleaning()
+        // Moving away dismisses the status panel, but cleaning is app-wide.
+        // The overlay and pointer-blocking mode already display their own exit hints.
+        guard isOn(.cleanKeyboard), !isOn(.cleanScreen), let keyboardDismissalHint else { return }
+        keyboardHint.show(text: keyboardDismissalHint, sticky: false)
     }
 
     func quickActionsVisibilityChanged(_ actions: [QuickActionID]) {
@@ -115,6 +120,7 @@ final class PersonalActions: NSObject, ObservableObject {
             keyboardSession &+= 1
             cancelEscapeHold()
             keyboard.stop()
+            keyboardDismissalHint = nil
             keyboardHint.hide()
         default: return
         }
@@ -165,7 +171,7 @@ final class PersonalActions: NSObject, ObservableObject {
                 if type == .keyDown {
                     let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
                     if KeyboardCleaningExit.isEscape(event) {
-                        // Key repeat must not restart the three-second count.
+                        // Key repeat must not restart the hold.
                         if !isRepeat { beginEscapeHold(session: session) }
                     } else {
                         // Any other key makes this a deliberate Esc hold, not
@@ -190,8 +196,9 @@ final class PersonalActions: NSObject, ObservableObject {
             }
             // The pointer cannot click anything while it is blocked, so the
             // exit shortcut has to be visible before the first key press.
-            if started, blocksPointer {
-                keyboardHint.show(text: pointerHint, sticky: true)
+            if started {
+                keyboardDismissalHint = blocksPointer ? nil : hint
+                if blocksPointer { keyboardHint.show(text: pointerHint, sticky: true) }
             }
         default:
             return
