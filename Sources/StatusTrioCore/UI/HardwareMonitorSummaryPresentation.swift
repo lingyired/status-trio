@@ -22,15 +22,16 @@ enum HardwareRingSlot: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Fixed identity of one of the four compact summary slots under the rings.
+/// Optional items below the rings. The ANE needs its own line for both values.
 enum HardwareSummaryMetric: String, CaseIterable, Identifiable, Sendable {
-    case download, upload, fan, disk
+    case download, upload, fan, disk, ane
 
     var id: Self { self }
 
     /// Localized title shown in the per-item settings toggles.
     var titleKey: LocalizationKey {
         switch self {
+        case .ane: .hardwareMonitorANE
         case .download: .hardwareMonitorDownload
         case .upload: .hardwareMonitorUpload
         case .fan: .hardwareMonitorFan
@@ -75,6 +76,28 @@ enum HardwareMonitorSummaryPresentation {
             fanItem(snapshot: snapshot, localization: localization),
             diskItem(snapshot: snapshot, localization: localization, speedUnitStyle: speedUnitStyle),
         ]
+    }
+
+    static func ane(snapshot: HardwareMetricsSnapshot, localization: Localization,
+                    now: Date = Date()) -> (power: String, label: String, activity: String) {
+        func current(_ id: HardwareMetricID) -> Double? {
+            let sample = snapshot[id]
+            guard sample.isFresh(at: now), let value = sample.value, (0...100).contains(value) else { return nil }
+            return value
+        }
+        let locale = localization.resolvedLanguage.locale
+        let power = current(.anePower).map { watts in
+            let value = watts > 0 && watts < 0.01 ? 0.01 : watts
+            return (value > watts ? "<" : "≈") +
+                value.formatted(.number.precision(.fractionLength(2)).locale(locale)) + " W"
+        } ?? "--"
+        let usage = current(.aneUsage)
+        let memory = usage == nil ? current(.aneMemoryActivity) : nil
+        let label = localization.string(memory == nil ? .hardwareDetailUsage : .hardwareMonitorANEMemory)
+        let activity = (usage ?? memory).map {
+            ($0 / 100).formatted(.percent.precision(.fractionLength(0...1)).locale(locale))
+        } ?? "--"
+        return (power, label, activity)
     }
 
     private static func displayValue(_ sample: HardwareMetricSample) -> Double? {

@@ -16,6 +16,19 @@ struct SettingsFeatureDescriptor: Codable, Equatable, Sendable, Identifiable {
     var mutations: [SettingsMutationDescriptor] = []
     var performanceImpact: SettingsPerformanceImpact? = nil
     var accessPolicy: SettingsAccessPolicy? = nil
+
+    func isSatisfied(by values: [String: SettingsTransferValue]) -> Bool {
+        for mutation in mutations {
+            guard let expected = mutation.value else { continue }
+            let current = values[mutation.id]
+            if mutation.operation == .set, current != expected { return false }
+            if mutation.operation == .add || mutation.operation == .remove {
+                guard case .array(let items) = current,
+                      items.contains(expected) == (mutation.operation == .add) else { return false }
+            }
+        }
+        return true
+    }
 }
 
 /// A capability the current environment may or may not support.

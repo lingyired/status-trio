@@ -127,10 +127,16 @@ final class HardwareMonitorSummaryLayoutTests: XCTestCase {
                        "three cards and three info items still fit without scrolling")
         XCTAssertGreaterThan(threeEach.fittingSize.height, 90)
 
-        let ringsGone = host(rings: [], info: Set(HardwareSummaryMetric.allCases))
+        let ringsGone = host(rings: [], info: SettingsStore.defaultEnabledHardwareSummaryMetrics)
         ringsGone.layoutSubtreeIfNeeded()
         XCTAssertLessThan(ringsGone.fittingSize.height, 60,
                           "hiding every ring collapses the ring block")
+
+        let aneOnly = host(rings: [], info: [.ane])
+        XCTAssertEqual(aneOnly.fittingSize.height, ringsGone.fittingSize.height, accuracy: 0.5)
+        let combined = host(rings: [], info: Set(HardwareSummaryMetric.allCases))
+        XCTAssertEqual(combined.fittingSize.width, 302, accuracy: 0.5)
+        XCTAssertEqual(combined.fittingSize.height, ringsGone.fittingSize.height + 34, accuracy: 0.5)
 
         let infoGone = host(rings: HardwareRingSlot.allCases, info: [])
         infoGone.layoutSubtreeIfNeeded()

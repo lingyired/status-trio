@@ -1331,9 +1331,16 @@ enum SettingsSemanticCatalog {
         pref("bluetooth.trustedAppleDevices", "受信任的 Apple 设备", "bluetooth", .orderedList, "已记录的受信任 Apple 设备元数据（设备标识属敏感信息）。") { d in
             d.uiPath = "设置 › 蓝牙 › 受信任设备"; d.storageKey = "trustedAppleDeviceMetadata.v1"; d.accessPolicy = sensitiveDescribed
         },
-        pref("hardware.summaryMetrics", "启用的硬件摘要指标", "hardware", .set, "状态面板硬件摘要行启用的指标集合。") { d in
-            d.uiPath = "设置 › 监控 › 摘要指标"; d.optionsProvider = "HardwareSummaryMetric"
-            d.storageKey = "enabledHardwareSummaryMetricsV1"; d.accessPolicy = .profileSafe; d.provider = "core"
+        pref("hardware.summaryMetrics", "启用的硬件摘要指标", "hardware", .set, "默认显示下载、上传、风扇和磁盘。可选 ane 在面板可见时采集 NPU 估算功耗、使用率或访存活跃度。") { d in
+            d.uiPath = "设置 › 系统监控 › 底部信息栏"
+            d.optionsProvider = "HardwareSummaryMetric"
+            d.storageKey = "enabledHardwareSummaryMetricsV1"
+            d.accessPolicy = .transferable
+            d.provider = "core"
+            d.visibleWhen = .equals(preference: "hardware.summary.enabled", value: b(true))
+            d.effectiveWhen = .allOf([.equals(preference: "panel.modules.hardwareMonitor", value: b(true)),
+                                      .equals(preference: "hardware.summary.enabled", value: b(true))])
+            d.performanceImpact = SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .onDemand)
             d.constraints = [SettingsConstraint(kind: .minimumCount, resolution: .reject, message: "至少保留一个硬件摘要指标。", min: 1)]
         },
         pref("hardware.metricColors", "硬件指标颜色", "hardware", .map, "各硬件指标的自定义颜色映射。") { d in
@@ -1373,6 +1380,18 @@ enum SettingsSemanticCatalog {
             title: "系统监控面板",
             description: "状态面板中的系统监控模块父功能。",
             mutations: [SettingsMutationDescriptor(id: "hardware.rings.enabled", operation: .set, value: b(true))],
+            performanceImpact: SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .onDemand)
+        ),
+        SettingsFeatureDescriptor(
+            id: "hardware.panel.ane",
+            title: "NPU 监控",
+            description: "在系统监控底部显示 Apple Neural Engine 估算功耗和活动指标。",
+            requires: ["panel.hardware"],
+            mutations: [
+                SettingsMutationDescriptor(id: "panel.modules.hardwareMonitor", operation: .set, value: b(true)),
+                SettingsMutationDescriptor(id: "hardware.summary.enabled", operation: .set, value: b(true)),
+                SettingsMutationDescriptor(id: "hardware.summaryMetrics", operation: .add, value: s("ane")),
+            ],
             performanceImpact: SettingsPerformanceImpact(resources: ["hardwareSampling"], activation: .onDemand)
         ),
         SettingsFeatureDescriptor(

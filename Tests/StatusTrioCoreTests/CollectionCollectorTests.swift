@@ -6,7 +6,7 @@ import XCTest
 final class CollectionCollectorTests: XCTestCase {
     func testEverySampledMetricBelongsToExactlyOneHardwareCollector() {
         let metrics: [HardwareMetricID] = [
-            .cpuUsage, .cpuFrequency, .gpuUsage,
+            .cpuUsage, .cpuFrequency, .gpuUsage, .anePower, .aneUsage, .aneMemoryActivity,
             .memoryUsage, .memoryUsedBytes, .memoryFreeBytes, .memoryPressure,
             .cpuTemperature, .gpuTemperature, .batteryTemperature, .fanRPM(index: 0),
             .networkDownload, .networkUpload,

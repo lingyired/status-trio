@@ -20,6 +20,31 @@ final class HardwareMonitorPanelDemandTests: XCTestCase {
         return panel
     }
 
+    func testANEFeatureOnlySamplesWhileSummaryIsVisible() throws {
+        let fixture = makeFixture()
+        let service = SettingsService(registry: SettingsSemanticCatalog.makeRegistry(),
+                                      provider: CoreSettingsProvider(store: fixture.settings))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data(#"{"schemaVersion":1,"features":["hardware.panel.ane"],"applyMode":"onLaunch"}"#.utf8).write(to: file)
+        let result = DevelopmentProfileBootstrap.run(profileURL: file, service: service)
+        XCTAssertTrue(result.applied, "\(result.log)")
+        XCTAssertTrue(fixture.settings.enabledPopupSections.contains(.hardwareMonitor))
+        XCTAssertEqual(fixture.settings.enabledHardwareSummaryMetrics, Set(HardwareSummaryMetric.allCases))
+        fixture.settings.hardwareBackgroundHistoryEnabled = true
+        let panel = startVisible(fixture)
+        defer {
+            panel.stop()
+            fixture.store.setPopoverVisible(false)
+            fixture.store.stop()
+        }
+        let hardware = fixture.store.hardwareMetrics
+        XCTAssertTrue(ANEReading.metrics.isSubset(of: hardware.demands[.panel] ?? []))
+        fixture.store.setPopoverVisible(false)
+        XCTAssertNil(hardware.demands[.panel])
+        XCTAssertTrue(ANEReading.metrics.isDisjoint(with: hardware.demands[.background] ?? []))
+    }
+
     func testDemandFollowsCardVisibility() {
         let fixture = makeFixture()
         let panel = startVisible(fixture)

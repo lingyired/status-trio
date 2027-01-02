@@ -125,7 +125,7 @@ struct SettingsStateEvaluator {
             return op.evaluate(lhs, rhs)
         case .featureEnabled(let id):
             if snapshot.enabledFeatures.contains(id) { return true }
-            if let feature = registry.feature(id) { return featureSatisfied(feature, snapshot) }
+            if let feature = registry.feature(id) { return feature.isSatisfied(by: snapshot.values) }
             return false
         case .capability(let id):
             switch capabilities.availability(for: id) {
@@ -136,10 +136,4 @@ struct SettingsStateEvaluator {
         }
     }
 
-    private func featureSatisfied(_ feature: SettingsFeatureDescriptor, _ snapshot: SettingsSnapshot) -> Bool {
-        for mutation in feature.mutations where mutation.operation == .set {
-            if let expected = mutation.value, snapshot.value(mutation.id) != expected { return false }
-        }
-        return true
-    }
 }

@@ -2886,7 +2886,7 @@
         "externalWrite" : false,
         "requiresConfirmation" : false,
         "systemSideEffect" : false,
-        "transferable" : false,
+        "transferable" : true,
         "uiAccessible" : true
       },
       "category" : "hardware",
@@ -2898,14 +2898,40 @@
           "resolution" : "reject"
         }
       ],
-      "description" : "状态面板硬件摘要行启用的指标集合。",
+      "description" : "默认显示下载、上传、风扇和磁盘。可选 ane 在面板可见时采集 NPU 估算功耗、使用率或访存活跃度。",
+      "effectiveWhen" : {
+        "conditions" : [
+          {
+            "preference" : "panel.modules.hardwareMonitor",
+            "type" : "equals",
+            "value" : true
+          },
+          {
+            "preference" : "hardware.summary.enabled",
+            "type" : "equals",
+            "value" : true
+          }
+        ],
+        "type" : "allOf"
+      },
       "id" : "hardware.summaryMetrics",
       "optionsProvider" : "HardwareSummaryMetric",
+      "performanceImpact" : {
+        "activation" : "onDemand",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
       "provider" : "core",
       "storageKey" : "enabledHardwareSummaryMetricsV1",
       "title" : "启用的硬件摘要指标",
       "type" : "set",
-      "uiPath" : "设置 › 监控 › 摘要指标"
+      "uiPath" : "设置 › 系统监控 › 底部信息栏",
+      "visibleWhen" : {
+        "preference" : "hardware.summary.enabled",
+        "type" : "equals",
+        "value" : true
+      }
     },
     {
       "accessPolicy" : {

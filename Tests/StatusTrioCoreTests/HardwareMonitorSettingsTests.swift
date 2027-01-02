@@ -88,12 +88,12 @@ final class HardwareMonitorSettingsTests: XCTestCase {
 
     // MARK: - Status-panel per-item visibility
 
-    func testPanelItemsDefaultToAllEnabled() {
+    func testPanelKeepsOriginalDefaultsWithANEOptIn() {
         let (defaults, name) = makeSuite()
         defer { defaults.removePersistentDomain(forName: name) }
         let store = SettingsStore(defaults: defaults)
         XCTAssertEqual(store.enabledHardwareRingSlots, Set(HardwareRingSlot.allCases))
-        XCTAssertEqual(store.enabledHardwareSummaryMetrics, Set(HardwareSummaryMetric.allCases))
+        XCTAssertEqual(store.enabledHardwareSummaryMetrics, [.download, .upload, .fan, .disk])
     }
 
     func testDisablingOneRingKeepsTheRestAndPersists() {
@@ -121,7 +121,7 @@ final class HardwareMonitorSettingsTests: XCTestCase {
         store.setHardwareRingSlot(.ssd, enabled: false)
         XCTAssertEqual(store.enabledHardwareRingSlots, [.ssd], "the final ring stays on")
 
-        for metric in HardwareSummaryMetric.allCases.dropLast() {
+        for metric in HardwareSummaryMetric.allCases where metric != .disk {
             store.setHardwareSummaryMetric(metric, enabled: false)
         }
         XCTAssertEqual(store.enabledHardwareSummaryMetrics, [.disk])
@@ -136,7 +136,7 @@ final class HardwareMonitorSettingsTests: XCTestCase {
         defaults.set(["bogus"], forKey: SettingsStore.enabledHardwareSummaryMetricsDefaultsKey)
         let store = SettingsStore(defaults: defaults)
         XCTAssertEqual(store.enabledHardwareRingSlots, Set(HardwareRingSlot.allCases))
-        XCTAssertEqual(store.enabledHardwareSummaryMetrics, Set(HardwareSummaryMetric.allCases),
+        XCTAssertEqual(store.enabledHardwareSummaryMetrics, [.download, .upload, .fan, .disk],
                        "an all-invalid set must not leave an empty block")
     }
 

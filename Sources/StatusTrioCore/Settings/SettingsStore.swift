@@ -821,11 +821,10 @@ final class SettingsStore: ObservableObject {
     static let defaultHardwareMonitorMetricOrder: [HardwareMonitorMetric] = HardwareMonitorMetric.allCases
     static let defaultEnabledHardwareMonitorMetrics: Set<HardwareMonitorMetric> =
         HardwareMonitorMetric.defaultEnabledMetrics
-    /// Status-panel summary: every ring card and every bottom info-bar item is
-    /// shown until the user switches one off.
+    /// Preserve the four existing summary items. ANE sampling is opt-in.
     static let defaultEnabledHardwareRingSlots: Set<HardwareRingSlot> = Set(HardwareRingSlot.allCases)
     static let defaultEnabledHardwareSummaryMetrics: Set<HardwareSummaryMetric> =
-        Set(HardwareSummaryMetric.allCases)
+        [.download, .upload, .fan, .disk]
     /// Legacy keys kept only as migration sources for the single panel-scroll
     /// option this change introduces. They are never written again.
     static let legacyPopupScrollAdjustsVolumeDefaultsKey = "popupScrollAdjustsVolume"

@@ -12,6 +12,7 @@ final class HardwareSampler: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.lingsmbp.StatusTrio.hardware-sampler", qos: .utility)
     private var cpuReader = CPUReader()
     private let gpuReader = GPUReader()
+    private var aneReader: ANEReader?
     private let memoryReader = MemoryReader()
     private let sensorReader = SensorSMCReader()
     private let networkReader = NetworkThroughputReader()
@@ -47,6 +48,7 @@ final class HardwareSampler: @unchecked Sendable {
             queue.async {
                 self.cpuReader.reset()
                 self.cpuFrequencyReader.reset()
+                self.aneReader = nil
                 self.sensorReader.resetCapabilities()
                 self.networkReader.resetSession()
                 self.diskReader.reset()
@@ -64,6 +66,10 @@ final class HardwareSampler: @unchecked Sendable {
     /// needed (CPU detail closed/hidden). Idempotent and cheap.
     func releaseFrequencyReader() {
         queue.async { self.cpuFrequencyReader.reset() }
+    }
+
+    func releaseANEReader() {
+        queue.async { self.aneReader = nil }
     }
 
     /// Drops the network session counters when the network detail page closes.
@@ -199,6 +205,11 @@ final class HardwareSampler: @unchecked Sendable {
                                             includeCPUFrequency: wantsFrequency,
                                             includeCPUDetail: wantsCPUDetail,
                                             gpuProvider: gpuProvider,
+                                            aneProvider: {
+                                                let reader = self.aneReader ?? ANEReader()
+                                                self.aneReader = reader
+                                                return reader.read()
+                                            },
                                             memoryProvider: { sampleDate in
                                                 memorySnapshot?.reading
                                                     ?? self.memoryReader.read(at: sampleDate,
@@ -362,6 +373,7 @@ final class HardwareSampler: @unchecked Sendable {
                         includeCPUFrequency: Bool = false,
                         includeCPUDetail: Bool = false,
                         gpuProvider: (Date) -> GPUReading?,
+                        aneProvider: () -> ANEReading? = { nil },
                         memoryProvider: (Date) -> MemoryReader.Reading?,
                         pressureProvider: () -> MemoryPressureLevel = { .unknown },
                          pressurePercentProvider: () -> Int? = { nil },
@@ -376,6 +388,7 @@ final class HardwareSampler: @unchecked Sendable {
         let cpu = ids.contains(.cpuUsage) ? cpuProvider(date) : nil
         let frequency = includeCPUFrequency ? frequencyProvider(date) : nil
         let gpu = ids.contains(.gpuUsage) ? gpuProvider(date) : nil
+        let ane = ids.isDisjoint(with: ANEReading.metrics) ? nil : aneProvider()
         let memory = (ids.contains(.memoryUsage)
                       || ids.contains(.memoryUsedBytes)
                       || ids.contains(.memoryFreeBytes)) ? memoryProvider(date) : nil
@@ -385,7 +398,7 @@ final class HardwareSampler: @unchecked Sendable {
         let network = needsNetwork ? networkProvider(date) : nil
         let needsDisk = ids.contains(.diskRead) || ids.contains(.diskWrite) || ids.contains(.diskTotal)
         let disk = needsDisk ? diskProvider(date) : nil
-        var snapshot = map(ids: ids, cpu: cpu, gpu: gpu, memory: memory, sensors: sensors, network: network,
+        var snapshot = map(ids: ids, cpu: cpu, gpu: gpu, ane: ane, memory: memory, sensors: sensors, network: network,
                            disk: disk, diskCapacity: diskCapacity, cpuFrequency: frequency,
                            includeCPUDetail: includeCPUDetail,
                            isFirstCPURead: isFirstCPURead, at: date)
@@ -401,7 +414,7 @@ final class HardwareSampler: @unchecked Sendable {
     /// of platform support, so it becomes temporarilyUnavailable. Only CPU's
     /// first baseline attempt remains collecting; only an explicit FNum==0 is
     /// fanless. Fan-family demand includes all per-fan values and limits.
-    static func map(ids: Set<HardwareMetricID>, cpu: CPUReading?, gpu: GPUReading?,
+    static func map(ids: Set<HardwareMetricID>, cpu: CPUReading?, gpu: GPUReading?, ane: ANEReading? = nil,
                     memory: MemoryReader.Reading? = nil, sensors: SensorReading?,
                     network: NetworkThroughputReading? = nil,
                     disk: DiskThroughputReading? = nil,
@@ -436,6 +449,12 @@ final class HardwareSampler: @unchecked Sendable {
                     value: value, unit: .percent, sampledAt: gpu?.sampledAt ?? date, source: .ioAccelerator,
                     availability: value != nil ? .measured : .temporarilyUnavailable,
                     sensorLabel: gpu?.deviceName)
+            case .anePower, .aneUsage, .aneMemoryActivity:
+                let raw = id == .anePower ? ane?.watts : (id == .aneUsage ? ane?.usage : ane?.memoryActivity)
+                let value = finite(raw, in: 0...100)
+                snapshot.samples[id] = HardwareMetricSample(
+                    value: value, unit: HardwareMetricsSnapshot.unit(for: id), sampledAt: date,
+                    source: .ioReport, availability: value == nil ? .temporarilyUnavailable : .measured)
             case .memoryUsedBytes:
                 let used = memory.map { Double($0.usedBytes) }
                 snapshot.samples[id] = HardwareMetricSample(

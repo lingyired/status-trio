@@ -94,7 +94,8 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .cpuUsage: return [.cpuUsage]
         case .cpuFrequency: return [.cpuFrequency]
-        case .gpuUsage: return [.gpuUsage]
+        // Share the GPU cadence, but request the ANE samples only for their own row.
+        case .gpuUsage: return [.gpuUsage, .anePower, .aneUsage, .aneMemoryActivity]
         case .memory: return [.memoryUsage, .memoryUsedBytes, .memoryFreeBytes, .memoryPressure]
         case .network: return [.networkDownload, .networkUpload]
         case .diskThroughput: return [.diskRead, .diskWrite, .diskTotal]
@@ -181,7 +182,7 @@ enum CollectionCollector: String, CaseIterable, Identifiable, Sendable {
         switch metric {
         case .cpuUsage: return .cpuUsage
         case .cpuFrequency: return .cpuFrequency
-        case .gpuUsage: return .gpuUsage
+        case .gpuUsage, .anePower, .aneUsage, .aneMemoryActivity: return .gpuUsage
         case .memoryUsage, .memoryUsedBytes, .memoryFreeBytes, .memoryPressure: return .memory
         case .networkDownload, .networkUpload: return .network
         case .diskRead, .diskWrite, .diskTotal: return .diskThroughput

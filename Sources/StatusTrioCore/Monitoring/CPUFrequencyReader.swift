@@ -7,33 +7,33 @@ import IOKit
 // `IOReport` stub. These are not a public frequency API; every read is guarded
 // and failure degrades to "unavailable" instead of affecting CPU utilisation.
 @_silgen_name("IOReportCopyChannelsInGroup")
-private func IOReportCopyChannelsInGroup(_ group: CFString?, _ subgroup: CFString?,
+func IOReportCopyChannelsInGroup(_ group: CFString?, _ subgroup: CFString?,
                                          _ a: UInt64, _ b: UInt64, _ c: UInt64) -> Unmanaged<CFMutableDictionary>?
 @_silgen_name("IOReportMergeChannels")
 private func IOReportMergeChannels(_ a: CFMutableDictionary, _ b: CFMutableDictionary,
                                    _ c: UnsafeRawPointer?) -> Void
 @_silgen_name("IOReportCreateSubscription")
-private func IOReportCreateSubscription(_ a: UnsafeMutableRawPointer?, _ channels: CFMutableDictionary,
+func IOReportCreateSubscription(_ a: UnsafeMutableRawPointer?, _ channels: CFMutableDictionary,
                                         _ subbed: UnsafeMutablePointer<Unmanaged<CFMutableDictionary>?>?,
                                         _ n: UInt64, _ b: CFTypeRef?) -> Unmanaged<CFTypeRef>?
 @_silgen_name("IOReportCreateSamples")
-private func IOReportCreateSamples(_ subscription: CFTypeRef, _ channels: CFMutableDictionary,
+func IOReportCreateSamples(_ subscription: CFTypeRef, _ channels: CFMutableDictionary,
                                    _ a: CFTypeRef?) -> Unmanaged<CFDictionary>?
 @_silgen_name("IOReportCreateSamplesDelta")
-private func IOReportCreateSamplesDelta(_ previous: CFDictionary, _ current: CFDictionary,
+func IOReportCreateSamplesDelta(_ previous: CFDictionary, _ current: CFDictionary,
                                         _ a: CFTypeRef?) -> Unmanaged<CFDictionary>?
 @_silgen_name("IOReportChannelGetGroup")
-private func IOReportChannelGetGroup(_ channel: CFDictionary) -> Unmanaged<CFString>?
+func IOReportChannelGetGroup(_ channel: CFDictionary) -> Unmanaged<CFString>?
 @_silgen_name("IOReportChannelGetSubGroup")
-private func IOReportChannelGetSubGroup(_ channel: CFDictionary) -> Unmanaged<CFString>?
+func IOReportChannelGetSubGroup(_ channel: CFDictionary) -> Unmanaged<CFString>?
 @_silgen_name("IOReportChannelGetChannelName")
-private func IOReportChannelGetChannelName(_ channel: CFDictionary) -> Unmanaged<CFString>?
+func IOReportChannelGetChannelName(_ channel: CFDictionary) -> Unmanaged<CFString>?
 @_silgen_name("IOReportStateGetCount")
-private func IOReportStateGetCount(_ channel: CFDictionary) -> Int32
+func IOReportStateGetCount(_ channel: CFDictionary) -> Int32
 @_silgen_name("IOReportStateGetNameForIndex")
-private func IOReportStateGetNameForIndex(_ channel: CFDictionary, _ index: Int32) -> Unmanaged<CFString>?
+func IOReportStateGetNameForIndex(_ channel: CFDictionary, _ index: Int32) -> Unmanaged<CFString>?
 @_silgen_name("IOReportStateGetResidency")
-private func IOReportStateGetResidency(_ channel: CFDictionary, _ index: Int32) -> Int64
+func IOReportStateGetResidency(_ channel: CFDictionary, _ index: Int32) -> Int64
 
 /// Estimated operating frequency of each CPU core cluster.
 ///

@@ -37,6 +37,40 @@
       "title" : "电量流向"
     },
     {
+      "description" : "在系统监控底部显示 Apple Neural Engine 估算功耗和活动指标。",
+      "id" : "hardware.panel.ane",
+      "mutations" : [
+        {
+          "id" : "panel.modules.hardwareMonitor",
+          "operation" : "set",
+          "value" : true
+        },
+        {
+          "id" : "hardware.summary.enabled",
+          "operation" : "set",
+          "value" : true
+        },
+        {
+          "id" : "hardware.summaryMetrics",
+          "operation" : "add",
+          "value" : "ane"
+        }
+      ],
+      "performanceImpact" : {
+        "activation" : "onDemand",
+        "resources" : [
+          "hardwareSampling"
+        ]
+      },
+      "preferences" : [
+
+      ],
+      "requires" : [
+        "panel.hardware"
+      ],
+      "title" : "NPU 监控"
+    },
+    {
       "description" : "显示 CPU 指标的硬件圆环。",
       "id" : "hardware.panel.cpu",
       "mutations" : [

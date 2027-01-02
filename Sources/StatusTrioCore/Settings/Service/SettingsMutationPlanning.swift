@@ -171,7 +171,13 @@ struct SettingsPlanner {
                 issues.append(.init(severity: .error, message: "未知设置：\(mutation.id)", preferenceID: mutation.id))
                 continue
             }
-            if let issue = validateType(mutation.value, for: descriptor) {
+            // Set edits carry a single identifier, while replacement carries the whole array.
+            if descriptor.type == .set, mutation.operation == .add || mutation.operation == .remove {
+                guard case .string(let id) = mutation.value, !id.isEmpty else {
+                    issues.append(.init(severity: .error, message: "集合操作需要单个标识符", preferenceID: mutation.id))
+                    continue
+                }
+            } else if let issue = validateType(mutation.value, for: descriptor) {
                 issues.append(issue)
             }
             apply(mutation, to: &candidate)
@@ -412,18 +418,10 @@ struct SettingsPlanner {
             return op.evaluate(lhs, rhs)
         case .featureEnabled(let id):
             guard let feature = registry.feature(id) else { return false }
-            return featureSatisfied(feature, values)
+            return feature.isSatisfied(by: values)
         case .capability:
             return nil
         }
     }
 
-    private func featureSatisfied(_ feature: SettingsFeatureDescriptor, _ values: [String: SettingsTransferValue]) -> Bool {
-        for mutation in feature.mutations {
-            if mutation.operation == .set, let expected = mutation.value {
-                if values[mutation.id] != expected { return false }
-            }
-        }
-        return true
-    }
 }

@@ -62,6 +62,8 @@ enum HardwareMetricDemandResolver {
         if inputs.showsHardwareSummaryRow {
             for item in inputs.enabledSummaryMetrics {
                 switch item {
+                case .ane:
+                    metrics.formUnion(ANEReading.metrics)
                 case .download:
                     metrics.insert(.networkDownload)
                 case .upload:

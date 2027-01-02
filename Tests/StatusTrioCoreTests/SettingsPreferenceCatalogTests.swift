@@ -4,6 +4,17 @@ import XCTest
 
 @MainActor
 final class SettingsPreferenceCatalogTests: XCTestCase {
+    func testANESummarySelectionRoundTrips() {
+        withStore { store, _ in
+            store.setEnabledHardwareSummaryMetrics([.ane, .disk])
+            let prepared = SettingsPreferenceCatalog.prepare(SettingsPreferenceCatalog.snapshot(store))
+            XCTAssertTrue(prepared.warnings.isEmpty)
+            store.setEnabledHardwareSummaryMetrics([.disk])
+            SettingsPreferenceCatalog.apply(prepared.values, to: store)
+            XCTAssertEqual(store.enabledHardwareSummaryMetrics, [.ane, .disk])
+        }
+    }
+
     func testMenuBarGroupPreferencesRoundTripWithoutRegrouping() {
         withStore { source, _ in
             let independent = MenuBarPreset.network.makeInstance()

@@ -30,7 +30,7 @@ struct HardwareMonitorSummaryView: View {
     /// half 50–100%) so the percentage in the gap never hides progress (#375).
     var hardwareRingSplitGapProgress: Bool = false
     /// Bottom info-bar metrics the user kept enabled.
-    var summaryMetrics: Set<HardwareSummaryMetric> = Set(HardwareSummaryMetric.allCases)
+    var summaryMetrics: Set<HardwareSummaryMetric> = SettingsStore.defaultEnabledHardwareSummaryMetrics
     /// Unit style for the download/upload and disk rates in the info bar.
     var speedUnitStyle: SpeedUnitStyle = .standard
     /// Unit style for the CPU/GPU ring centre temperatures: "61°" or "61°C".
@@ -58,7 +58,7 @@ struct HardwareMonitorSummaryView: View {
     /// least one item; hiding every item makes that block disappear so the other
     /// block can use the full width.
     private var showsAnyBlock: Bool {
-        (showsRings && !ringSlots.isEmpty) || (showsSummaryRow && !visibleItems.isEmpty)
+        (showsRings && !ringSlots.isEmpty) || (showsSummaryRow && !summaryMetrics.isEmpty)
     }
 
     private var visibleItems: [HardwareSummaryMetricPresentation] {
@@ -88,12 +88,33 @@ struct HardwareMonitorSummaryView: View {
                                   ssdIncludeExternalInPercent: ssdIncludeExternalInPercent,
                                   ssdSelectedExternalPaths: ssdSelectedExternalPaths)
             }
+            if showsSummaryRow, summaryMetrics.contains(.ane) {
+                let reading = HardwareMonitorSummaryPresentation.ane(snapshot: model.panelSnapshot,
+                                                                   localization: localization)
+                HStack(spacing: 6) {
+                    Text("NPU").fontWeight(.medium)
+                    Text(reading.power).monospacedDigit()
+                    Spacer(minLength: 8)
+                    Text(reading.label).foregroundStyle(.secondary)
+                    Text(reading.activity).monospacedDigit()
+                }
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 12)
+                .frame(height: HardwareSummaryMetricCell.barHeight)
+                .hardwareMonitorCardSurface(.silver(.disconnected), cornerRadius: 10)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(localization.string(.hardwareMonitorANEHelp))
+                .help(localization.string(.hardwareMonitorANEHelp))
+            }
             if showsSummaryRow, !visibleItems.isEmpty {
                 CompactSummaryInfoBar(items: visibleItems) { metric in
                     switch metric {
                     case .download, .upload: onOpenHardwareDetail?(.network)
                     case .disk: onOpenHardwareDetail?(.disk)
                     case .fan: onOpenHardwareDetail?(.fan)
+                    case .ane: break
                     }
                 }
             }
