@@ -108,6 +108,33 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
         XCTAssertEqual(model.elements(slot: .top).first { $0.id == id }?.fontSize, 8)
     }
 
+    func testUseRowFontClearsOnlyTheSelectedElementsTypography() throws {
+        let (model, store) = makeModel()
+        let top = try XCTUnwrap(model.addMetricElement(.inputPower, slot: .top))
+        let bottom = try XCTUnwrap(model.addMetricElement(.systemPower, slot: .bottom))
+        let unit = try XCTUnwrap(model.addTextElement("W", slot: .bottom))
+        model.setElementBold(true, elementID: top, slot: .top)
+        model.setElementColor(.systemDefault, elementID: bottom, slot: .bottom)
+        model.setElementMonospacedDigits(false, elementID: bottom, slot: .bottom)
+        model.setMonospacedDigits(true, slot: .bottom)
+        XCTAssertEqual(model.fontOverrides(slot: .bottom).map(\.id), [bottom])
+        XCTAssertEqual(model.fontOverrides(slot: .bottom).first?.usesMonospacedDigits, false)
+
+        model.setElementFontSize(11, elementID: bottom, slot: .bottom)
+        model.setElementFontFamily("serif", elementID: bottom, slot: .bottom)
+        model.setElementBold(false, elementID: bottom, slot: .bottom)
+        model.setElementFontSize(8, elementID: unit, slot: .bottom)
+        model.useRowFont(elementID: bottom, slot: .bottom)
+
+        let saved = try XCTUnwrap(store.menuBarInstances.instances.first?.content.lines)
+        XCTAssertEqual(saved.top?.elements.first?.isBold, true)
+        XCTAssertEqual(saved.bottom?.elements.first, MenuBarElement(
+            id: bottom, content: .metric(.systemPower), color: .systemDefault
+        ))
+        XCTAssertEqual(saved.bottom?.usesMonospacedDigits, true)
+        XCTAssertEqual(model.fontOverrides(slot: .bottom).map(\.id), [unit])
+    }
+
     func testMoveElement() {
         let (model, _) = makeModel()
         model.addTextElement("A", slot: .top)
@@ -222,9 +249,15 @@ final class MenuBarInstanceEditorModelTests: XCTestCase {
             8
         )
         XCTAssertEqual(
-            MenuBarInstanceInteractionEdits.lineSpacing(-2, in: instance).content.lines?.lineSpacing,
-            0
+            MenuBarInstanceInteractionEdits.lineSpacing(-1.6, in: instance).content.lines?.lineSpacing,
+            -2
         )
+        XCTAssertEqual(
+            MenuBarInstanceInteractionEdits.lineSpacing(-99, in: instance).content.lines?.lineSpacing,
+            -3
+        )
+        XCTAssertEqual(MenuBarLineContent.clampedLineSpacing(.nan), 0)
+        XCTAssertEqual(MenuBarLineContent.clampedLineSpacing(-.infinity), 0)
     }
 
     func testMinimumWidthEditUsesTheSameClampAndZeroMeansUnset() {

@@ -499,11 +499,8 @@ struct MenuBarLineContent: Equatable, Sendable {
     var top: MenuBarLine?
     var bottom: MenuBarLine?
     var leadingIcon: MenuBarIconSpec?
-    /// Extra space between the two text rows, in points.
-    ///
-    /// The rows keep their own heights; this value only opens the gap between
-    /// them, so a two-line item can be told apart at a glance and the user can
-    /// trade menu-bar height for legibility. `0` is the historical tight stack.
+    /// Signed gap between visible rows, in points. Negative values bring the
+    /// line boxes closer without changing either font or the individual heights.
     var lineSpacing: Double
     var innerPadding: Double
     var outerMargin: Double
@@ -556,12 +553,12 @@ extension MenuBarLineContent: Codable {
 extension MenuBarLineContent {
     /// The editable range of `lineSpacing`, shared by the editor, the store's
     /// validation and the renderer's clamps.
-    static let lineSpacingRange: ClosedRange<Double> = 0...8
+    static let lineSpacingRange: ClosedRange<Double> = -3...8
 
     /// Clamps one spacing value into `lineSpacingRange`; a non-finite stored
-    /// value falls back to the tight stack.
+    /// value keeps the original zero spacing.
     static func clampedLineSpacing(_ value: Double) -> Double {
-        guard value.isFinite else { return lineSpacingRange.lowerBound }
+        guard value.isFinite else { return 0 }
         return min(lineSpacingRange.upperBound, max(lineSpacingRange.lowerBound, value))
     }
 }

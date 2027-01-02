@@ -1770,6 +1770,7 @@
 "menubar.editor.character" = "Символ";
 "menubar.editor.fontFamily" = "Семейство шрифтов";
 "menubar.editor.useRowFont" = "Использовать шрифт строки";
+"menubar.editor.customStyleFormat" = "Отдельный стиль для «%@»";
 "menubar.editor.roundedFont" = "Округлый";
 "menubar.editor.serifFont" = "С засечками";
 "menubar.editor.monospacedFont" = "Моноширинный";

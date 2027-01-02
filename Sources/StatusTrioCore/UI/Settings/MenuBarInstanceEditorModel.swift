@@ -224,6 +224,25 @@ final class MenuBarInstanceEditorModel: ObservableObject {
 
     // MARK: - Line / instance styling
 
+    /// Explicit values remain independent even when they match today's row.
+    func fontOverrides(slot: MenuBarLineSlot) -> [MenuBarElement] {
+        elements(slot: slot).filter { element in
+            if case .icon = element.content { return false }
+            return element.isBold != nil || element.usesMonospacedDigits != nil
+                || element.fontSize != nil || element.fontFamily?.isEmpty == false
+        }
+    }
+
+    func useRowFont(elementID: UUID, slot: MenuBarLineSlot) {
+        mutateLine(slot) { line in
+            guard let index = line.elements.firstIndex(where: { $0.id == elementID }) else { return }
+            line.elements[index].fontFamily = nil
+            line.elements[index].fontSize = nil
+            line.elements[index].isBold = nil
+            line.elements[index].usesMonospacedDigits = nil
+        }
+    }
+
     func setColor(_ color: LineColor, slot: MenuBarLineSlot) { mutateLine(slot) { $0.color = color } }
     func setAlignment(_ alignment: LineAlignment, slot: MenuBarLineSlot) { mutateLine(slot) { $0.alignment = alignment } }
     func setBold(_ bold: Bool, slot: MenuBarLineSlot) { mutateLine(slot) { $0.isBold = bold } }

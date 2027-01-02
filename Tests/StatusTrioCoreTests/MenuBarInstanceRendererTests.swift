@@ -284,6 +284,46 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         XCTAssertEqual(result.totalHeight, result.lineHeights[0], accuracy: 0.001)
     }
 
+    func testTabularPowerReadingsUseEqualWidthsAcrossDigits() {
+        for family: String? in [nil, "rounded", "serif", "Arial", "Georgia"] {
+            let top = MenuBarLine(elements: [MenuBarElement(content: .metric(.inputPower))],
+                                  fontSize: 9, fontFamily: family)
+            let bottom = MenuBarLine(elements: [MenuBarElement(content: .metric(.systemPower))],
+                                     fontSize: 9, fontFamily: family)
+            for (a, b) in [("23.6 W", "23.3 W"), ("11.1 W", "88.8 W")] {
+                let power = input(top: top, bottom: bottom, readings: [
+                    .inputPower: MenuBarMetricReading(text: a, value: nil, availability: .measured),
+                    .systemPower: MenuBarMetricReading(text: b, value: nil, availability: .measured),
+                ])
+                let widths = MenuBarInstanceRenderer.measure(power, appearance: appearance).lineWidths
+                XCTAssertEqual(widths[0], widths[1], accuracy: 0.001, family ?? "system")
+            }
+        }
+    }
+
+    func testTabularDigitsPreserveLabelsUnitsAndKeycapEmoji() {
+        func width(_ text: String, monospaced: Bool) -> Double {
+            let line = MenuBarLine(
+                elements: [MenuBarElement(content: .text(text))],
+                fontSize: 9, fontFamily: "Georgia", usesMonospacedDigits: monospaced
+            )
+            return MenuBarInstanceRenderer.measure(input(top: line), appearance: appearance).lineWidths[0]
+        }
+        let label = "1️⃣ Power · W"
+        XCTAssertEqual(width(label, monospaced: true), width(label, monospaced: false), accuracy: 0.001)
+        XCTAssertEqual(width("🍎11.1 W", monospaced: true), width("🍎88.8 W", monospaced: true), accuracy: 0.001)
+        if let georgia = NSFont(name: "Georgia", size: 9) {
+            // Falling back to the system font could otherwise pass the equal-width checks.
+            let face = MenuBarFontCatalog.face(family: "Georgia", size: 9, bold: false, monospacedDigits: true)
+            let digit = face.attributed("1").attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+            XCTAssertEqual(digit?.familyName, georgia.familyName)
+            for text in ["11.1 W", "88.8 W"] {
+                let natural = (text as NSString).size(withAttributes: [.font: georgia]).width
+                XCTAssertEqual(width(text, monospaced: false), natural, accuracy: 0.001)
+            }
+        }
+    }
+
     // MARK: - Line spacing
 
     private func spacedInstance(_ spacing: Double, layoutMode: MenuBarLayoutMode = .doubleLine) -> MenuBarInstance {
@@ -325,6 +365,43 @@ final class MenuBarInstanceRendererTests: XCTestCase {
             appearance: appearance
         )
         XCTAssertEqual(tight.totalHeight, zero.totalHeight, accuracy: 0.001)
+    }
+
+    func testNegativeSpacingMovesIdenticalPowerRowsCloserWithoutResizingInk() throws {
+        let line = MenuBarLine(elements: [MenuBarElement(content: .text("23.6 W"))], fontSize: 9)
+        for scale: CGFloat in [1, 2] {
+            func raster(spacing: Double, bottom: MenuBarLine) throws -> NSBitmapImageRep {
+                let instance = MenuBarInstance(top: line, bottom: bottom, lineSpacing: spacing)
+                let image = try XCTUnwrap(MenuBarInstanceRenderer.render(
+                    MenuBarRenderInput(instance: instance, readings: [:]), appearance: appearance, scale: scale
+                ))
+                return NSBitmapImageRep(cgImage: try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil)))
+            }
+            let single = try raster(spacing: -2, bottom: MenuBarLine())
+            let compact = try raster(spacing: -2, bottom: line)
+            let standard = try raster(spacing: 0, bottom: line)
+            let pitch = single.pixelsHigh - Int(2 * scale)
+            XCTAssertEqual(standard.pixelsHigh, 2 * single.pixelsHigh)
+            XCTAssertEqual(compact.pixelsHigh, single.pixelsHigh + pitch)
+            XCTAssertEqual(compact.pixelsWide, single.pixelsWide)
+            func ink(_ image: NSBitmapImageRep) -> [Int: CGFloat] {
+                var pixels: [Int: CGFloat] = [:]
+                for y in 0..<image.pixelsHigh {
+                    for x in 0..<image.pixelsWide {
+                        guard let alpha = image.colorAt(x: x, y: y)?.alphaComponent, alpha > 0 else { continue }
+                        pixels[y * image.pixelsWide + x] = alpha
+                    }
+                }
+                return pixels
+            }
+            let first = ink(single)
+            XCTAssertFalse(first.isEmpty)
+            var expected = first
+            for (offset, alpha) in first {
+                expected[offset + pitch * single.pixelsWide] = alpha
+            }
+            XCTAssertTrue(ink(compact) == expected, "Both rows must match the single-line raster at \(scale)x")
+        }
     }
 
     func testRenderedRasterCoversWholeDevicePixels() {

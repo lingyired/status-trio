@@ -80,7 +80,9 @@ private struct MenuBarInstancePreviewImage: View {
                 .scaledToFit()
                 .frame(
                     width: min(image.size.width, 110),
-                    height: min(image.size.height, 18)
+                    // Leave 4 pt on each side of the 40 pt bar. Ordinary dual
+                    // rows then display at their actual menu-bar size.
+                    height: min(image.size.height, 32)
                 )
                 .fixedSize()
                 .accessibilityLabel(localization.string(.menuBarEditorPreview))

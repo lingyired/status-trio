@@ -223,6 +223,11 @@ struct MenuBarInstanceEditorView: View {
                 SettingsDivider()
             }
 
+            ForEach(model.fontOverrides(slot: selectedSlot)) { element in
+                fontOverrideRow(element)
+                SettingsDivider()
+            }
+
             SettingsToggleRow(symbol: "bold", tint: .orange, title: L(.menuBarEditorBold), isOn: Binding(
                 get: { currentLine?.isBold ?? false },
                 set: { model.setBold($0, slot: selectedSlot) }
@@ -289,6 +294,45 @@ struct MenuBarInstanceEditorView: View {
                 .accessibilityLabel(L(.menuBarEditorAlignment))
             }
         }
+    }
+
+    private func fontOverrideRow(_ element: MenuBarElement) -> some View {
+        let name: String
+        switch element.content {
+        case .metric(let metric): name = L(MenuBarMetricRegistry.titleKey(for: metric))
+        case .text(let value):
+            let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            name = text.isEmpty ? L(.menuBarEditorText) : String(text.prefix(32))
+        case .icon: name = L(.menuBarEditorCustomIcon)
+        }
+        let title = localization.format(.menuBarEditorCustomStyleFormat, name)
+        return SettingsRow("textformat", tint: .blue, title: title, subtitle: fontOverrideSummary(element)) {
+            Button(L(.menuBarEditorUseRowFont)) {
+                model.useRowFont(elementID: element.id, slot: selectedSlot)
+            }
+            .controlSize(.small)
+            .accessibilityHint(title)
+        }
+    }
+
+    private func fontOverrideSummary(_ element: MenuBarElement) -> String {
+        var parts: [String] = []
+        if let bold = element.isBold {
+            parts.append("\(L(.menuBarEditorBold)) (\(L(bold ? .batteryDetailsOn : .batteryDetailsOff)))")
+        }
+        if let mono = element.usesMonospacedDigits {
+            parts.append("\(L(.menuBarEditorMonospaced)) (\(L(mono ? .batteryDetailsOn : .batteryDetailsOff)))")
+        }
+        if let size = element.fontSize { parts.append("\(L(.menuBarEditorFontSize)) \(size.formatted())") }
+        if let family = element.fontFamily, !family.isEmpty {
+            switch family {
+            case "rounded": parts.append(L(.menuBarEditorRoundedFont))
+            case "serif": parts.append(L(.menuBarEditorSerifFont))
+            case "monospaced": parts.append(L(.menuBarEditorMonospacedFont))
+            default: parts.append(family)
+            }
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var fontSizeValue: Double {

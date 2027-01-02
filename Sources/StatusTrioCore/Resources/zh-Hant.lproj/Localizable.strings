@@ -1770,6 +1770,7 @@
 "menubar.editor.character" = "字元";
 "menubar.editor.fontFamily" = "字型";
 "menubar.editor.useRowFont" = "使用列字型";
+"menubar.editor.customStyleFormat" = "「%@」使用獨立樣式";
 "menubar.editor.roundedFont" = "圓體";
 "menubar.editor.serifFont" = "襯線";
 "menubar.editor.monospacedFont" = "等寬";

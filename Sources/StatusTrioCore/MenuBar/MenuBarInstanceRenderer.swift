@@ -161,7 +161,7 @@ enum MenuBarInstanceRenderer {
                 line: line, style: style, fonts: fonts, readings: input.readings
             ).reduce(0, +)
             lineWidths.append(Double(elementsWidth))
-            let textHeight = fonts.map(height(of:)).max() ?? style.height
+            let textHeight = fonts.map { height(of: $0.font) }.max() ?? style.height
             // Row heights and the raster width stay on the device pixel grid so
             // the item's height, its rows and its bitmap all share one grid.
             lineHeights.append(Double(pixelAligned(max(max(style.height, textHeight), iconHeight), scale: scale)))
@@ -209,23 +209,13 @@ enum MenuBarInstanceRenderer {
     }
 
     static func elementWidths(line: MenuBarLine, style: LineStyle, readings: [MenuBarMetricID: MenuBarMetricReading]) -> [CGFloat] {
-        let attributes: [NSAttributedString.Key: Any] = [.font: style.font]
-        return line.elements.map { element in
-            switch element.content {
-            case .metric, .text:
-                let text = displayText(for: element.content, readings: readings)
-                guard !text.isEmpty else { return 0 }
-                return (text as NSString).size(withAttributes: attributes).width
-            case .icon:
-                return style.height + elementIconGap
-            }
-        }
+        elementWidths(line: line, style: style, fonts: elementFonts(line: line, style: style), readings: readings)
     }
 
     private static func elementWidths(
         line: MenuBarLine,
         style: LineStyle,
-        fonts: [NSFont],
+        fonts: [MenuBarFontCatalog.Face],
         readings: [MenuBarMetricID: MenuBarMetricReading]
     ) -> [CGFloat] {
         line.elements.enumerated().map { index, element in
@@ -233,8 +223,7 @@ enum MenuBarInstanceRenderer {
             case .metric, .text:
                 let text = displayText(for: element.content, readings: readings)
                 guard !text.isEmpty else { return 0 }
-                let attributes: [NSAttributedString.Key: Any] = [.font: fonts[index]]
-                return (text as NSString).size(withAttributes: attributes).width
+                return fonts[index].attributed(text).size().width
             case .icon:
                 return style.height + elementIconGap
             }
@@ -251,7 +240,7 @@ enum MenuBarInstanceRenderer {
     private static func elementFonts(
         line: MenuBarLine,
         style: LineStyle
-    ) -> [NSFont] {
+    ) -> [MenuBarFontCatalog.Face] {
         line.elements.map { element in
             elementFont(element, line: line, style: style)
         }
@@ -263,7 +252,7 @@ enum MenuBarInstanceRenderer {
         _ element: MenuBarElement,
         line: MenuBarLine,
         style: LineStyle
-    ) -> NSFont {
+    ) -> MenuBarFontCatalog.Face {
         let size = CGFloat(element.fontSize ?? Double(style.font.pointSize))
         let bold = element.isBold ?? line.isBold
         let mono = element.usesMonospacedDigits ?? line.usesMonospacedDigits
@@ -273,7 +262,7 @@ enum MenuBarInstanceRenderer {
         } else {
             family = line.fontFamily
         }
-        return MenuBarFontCatalog.font(
+        return MenuBarFontCatalog.face(
             family: family, size: size, bold: bold, monospacedDigits: mono
         )
     }
@@ -486,7 +475,7 @@ enum MenuBarInstanceRenderer {
                 let style = style(for: line, baseSize: CGFloat(defaultSize))
                 let fonts = elementFonts(line: line, style: style)
                 let iconSize = line.leadingIcon == nil ? 0 : CGFloat(line.leadingIconSize)
-                let textHeight = fonts.map(height(of:)).max() ?? style.height
+                let textHeight = fonts.map { height(of: $0.font) }.max() ?? style.height
                 let rowHeight = pixelAligned(max(max(style.height, textHeight), iconSize), scale: scale)
                 if drewRow { y -= spacing }
                 y -= rowHeight
@@ -565,7 +554,7 @@ enum MenuBarInstanceRenderer {
         line: MenuBarLine,
         in rect: NSRect,
         style: LineStyle,
-        fonts: [NSFont],
+        fonts: [MenuBarFontCatalog.Face],
         input: MenuBarRenderInput,
         layer: MenuBarInkLayer,
         darkAppearance: Bool,
@@ -586,11 +575,7 @@ enum MenuBarInstanceRenderer {
                 case .metric, .text:
                     let text = displayText(for: element.content, readings: input.readings)
                     if !text.isEmpty {
-                        let attributes: [NSAttributedString.Key: Any] = [
-                            .font: fonts[index],
-                            .foregroundColor: ink.color,
-                        ]
-                        let attributed = NSAttributedString(string: text, attributes: attributes)
+                        let attributed = fonts[index].attributed(text, color: ink.color)
                         let textSize = attributed.size()
                         attributed.draw(at: NSPoint(
                             x: cursor,
