@@ -124,13 +124,14 @@ enum MenuBarFontCatalog {
                 size: size
             ) else { return Face(font: system) }
             guard monospacedDigits else { return Face(font: font) }
-            return Face(font: font, digitFont: tabularDigits(in: font))
+            return Face(font: font, digitFont: tabularDigits(in: font, weight: weight))
         }
     }
 
-    /// Prefer the family's own tabular glyphs. For families without those
-    /// glyphs, reserve the widest digit's advance once per cached face.
-    private static func tabularDigits(in font: NSFont) -> NSFont {
+    /// Prefer the family's own tabular glyphs. Verify that a requested advance
+    /// is actually honored before using it; some fonts ignore the descriptor
+    /// override, so those fall back to the system's tabular digits.
+    private static func tabularDigits(in font: NSFont, weight: NSFont.Weight) -> NSFont {
         let descriptor = font.fontDescriptor.addingAttributes([
             .featureSettings: [[
                 NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
@@ -138,11 +139,30 @@ enum MenuBarFontCatalog {
             ]],
         ])
         let digits = NSFont(descriptor: descriptor, size: font.pointSize) ?? font
+        if digitsHaveEqualWidths(in: Face(font: font, digitFont: digits)) {
+            return digits
+        }
         let widths = (0...9).map {
             (String($0) as NSString).size(withAttributes: [.font: digits, .kern: 0]).width
         }
-        guard let widest = widths.max(), widths.min() != widest else { return digits }
-        return NSFont(descriptor: digits.fontDescriptor.addingAttributes([.fixedAdvance: widest]),
-                      size: font.pointSize) ?? digits
+        if let widest = widths.max(),
+           let fixed = NSFont(
+               descriptor: digits.fontDescriptor.addingAttributes([.fixedAdvance: widest]),
+               size: font.pointSize
+           ),
+           digitsHaveEqualWidths(in: Face(font: font, digitFont: fixed)) {
+            return fixed
+        }
+        return NSFont.monospacedDigitSystemFont(ofSize: font.pointSize, weight: weight)
+    }
+
+    private static func digitsHaveEqualWidths(in face: Face) -> Bool {
+        let widths = (0...9).map {
+            face.attributed("\($0)\($0).\($0) W").size().width
+        }
+        guard let widest = widths.max(), let narrowest = widths.min() else {
+            return false
+        }
+        return widest - narrowest <= 0.001
     }
 }

@@ -301,7 +301,44 @@ final class MenuBarInstanceRendererTests: XCTestCase {
         }
     }
 
-    func testTabularDigitsPreserveLabelsUnitsAndKeycapEmoji() {
+    func testEveryInstalledFontFamilyAlignsDigitsWhenEnabled() {
+        for family in MenuBarFontCatalog.installedFamilies {
+            for bold in [false, true] {
+                let face = MenuBarFontCatalog.face(
+                    family: family, size: 9, bold: bold, monospacedDigits: true
+                )
+                let widths = (0...9).map {
+                    face.attributed("\($0)\($0).\($0) W").size().width
+                }
+                XCTAssertEqual(
+                    widths.min()!, widths.max()!, accuracy: 0.001, "\(family) bold=\(bold)"
+                )
+            }
+        }
+    }
+
+    func testKokonorFallbackStillAlignsDigits() throws {
+        guard let kokonor = NSFont(name: "Kokonor", size: 9) else {
+            throw XCTSkip("Kokonor is not installed")
+        }
+        let face = MenuBarFontCatalog.face(
+            family: "Kokonor", size: 9, bold: false, monospacedDigits: true
+        )
+        XCTAssertEqual(face.font.familyName, kokonor.familyName)
+
+        for bold in [false, true] {
+            let face = MenuBarFontCatalog.face(
+                family: "Kokonor", size: 9, bold: bold, monospacedDigits: true
+            )
+            let widths = (0...9).map {
+                face.attributed("\($0)\($0).\($0) W").size().width
+            }
+            XCTAssertEqual(widths.min()!, widths.max()!, accuracy: 0.001, "bold=\(bold)")
+        }
+    }
+
+    func testTabularDigitsPreserveLabelsUnitsAndKeycapEmoji() throws {
+        let georgia = try XCTUnwrap(NSFont(name: "Georgia", size: 9))
         func width(_ text: String, monospaced: Bool) -> Double {
             let line = MenuBarLine(
                 elements: [MenuBarElement(content: .text(text))],
@@ -309,18 +346,27 @@ final class MenuBarInstanceRendererTests: XCTestCase {
             )
             return MenuBarInstanceRenderer.measure(input(top: line), appearance: appearance).lineWidths[0]
         }
-        let label = "1️⃣ Power · W"
+        let label = "Power · W"
         XCTAssertEqual(width(label, monospaced: true), width(label, monospaced: false), accuracy: 0.001)
+        let keycap = "1️⃣"
+        XCTAssertEqual(
+            width("\(keycap) 11.1 W", monospaced: true),
+            width("\(keycap) 88.8 W", monospaced: true),
+            accuracy: 0.001
+        )
         XCTAssertEqual(width("🍎11.1 W", monospaced: true), width("🍎88.8 W", monospaced: true), accuracy: 0.001)
-        if let georgia = NSFont(name: "Georgia", size: 9) {
-            // Falling back to the system font could otherwise pass the equal-width checks.
-            let face = MenuBarFontCatalog.face(family: "Georgia", size: 9, bold: false, monospacedDigits: true)
-            let digit = face.attributed("1").attribute(.font, at: 0, effectiveRange: nil) as? NSFont
-            XCTAssertEqual(digit?.familyName, georgia.familyName)
-            for text in ["11.1 W", "88.8 W"] {
-                let natural = (text as NSString).size(withAttributes: [.font: georgia]).width
-                XCTAssertEqual(width(text, monospaced: false), natural, accuracy: 0.001)
-            }
+        let face = MenuBarFontCatalog.face(family: "Georgia", size: 9, bold: false, monospacedDigits: true)
+        let digit = face.attributed("1").attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        XCTAssertEqual(digit?.familyName, georgia.familyName)
+        let attributed = face.attributed("\(keycap) 11.1 W")
+        let keycapRange = ("\(keycap) 11.1 W" as NSString).range(of: keycap)
+        for location in keycapRange.location..<(keycapRange.location + keycapRange.length) {
+            let keycapFont = attributed.attribute(.font, at: location, effectiveRange: nil) as? NSFont
+            XCTAssertTrue(keycapFont === face.font)
+        }
+        for text in ["11.1 W", "88.8 W"] {
+            let natural = (text as NSString).size(withAttributes: [.font: georgia]).width
+            XCTAssertEqual(width(text, monospaced: false), natural, accuracy: 0.001)
         }
     }
 
