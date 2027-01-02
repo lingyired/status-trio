@@ -22,6 +22,7 @@ final class HardwareSampler: @unchecked Sendable {
     private let diskVolumesProvider: () -> [DiskVolumeReading]
     private let diskTotalsProvider: DiskThroughputReader.TotalsProvider
     private let cpuFrequencyReader = CPUFrequencyReader()
+    private lazy var frameRateReader = FrameRateReader(queue: queue)
     private var hasAttemptedCPURead = false
 
     /// CPU/GPU temperature fallback. All state is touched only on `queue`.
@@ -47,6 +48,7 @@ final class HardwareSampler: @unchecked Sendable {
             queue.async {
                 self.cpuReader.reset()
                 self.cpuFrequencyReader.reset()
+                self.frameRateReader.reset()
                 self.sensorReader.resetCapabilities()
                 self.networkReader.resetSession()
                 self.diskReader.reset()
@@ -64,6 +66,17 @@ final class HardwareSampler: @unchecked Sendable {
     /// needed (CPU detail closed/hidden). Idempotent and cheap.
     func releaseFrequencyReader() {
         queue.async { self.cpuFrequencyReader.reset() }
+    }
+
+    /// Takes the frame baseline when the GPU detail page opens, so the first
+    /// scheduled tick already has a rate to show.
+    func prepareFrameRateReader() {
+        queue.async { _ = self.frameRateReader.read() }
+    }
+
+    /// Releases the frame counters when the GPU detail page closes.
+    func releaseFrameRateReader() {
+        queue.async { self.frameRateReader.reset() }
     }
 
     /// Drops the network session counters when the network detail page closes.
@@ -182,8 +195,9 @@ final class HardwareSampler: @unchecked Sendable {
                 // counters, but keep their respective delta baselines.
                 let diskTotals = diskRatesDue ? self.diskTotalsProvider() : nil
                 let diskRate = diskRatesDue ? self.diskReader.read(at: date, totals: diskTotals) : nil
-                let gpuDetail: GPUDetailReading? = wantsGPUDetail
+                var gpuDetail: GPUDetailReading? = wantsGPUDetail
                     ? self.gpuReader.readDetail(at: date) : nil
+                if gpuDetail != nil { gpuDetail?.framesPerSecond = self.frameRateReader.read() }
                 let gpuReading: GPUReading? = gpuDetail.flatMap { detail in
                     guard let usage = detail.usage else { return nil }
                     return GPUReading(usage: usage, deviceName: detail.deviceName, sampledAt: date)

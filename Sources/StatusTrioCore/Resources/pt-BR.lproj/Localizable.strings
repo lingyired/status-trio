@@ -1553,6 +1553,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "Composição de núcleos";
 "hardware.detail.renderer" = "Renderizador";
+"hardware.detail.frameRate" = "Taxa de quadros";
 "hardware.detail.tiler" = "Tiler";
 "hardware.detail.gpuMemory" = "Memória da GPU (compartilhada)";
 "hardware.detail.device" = "Dispositivo";

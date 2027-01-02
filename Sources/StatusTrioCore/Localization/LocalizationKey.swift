@@ -278,6 +278,7 @@ enum LocalizationKey: String, CaseIterable, Hashable, Sendable {
     case hardwareDetailNice = "hardware.detail.nice"
     case hardwareDetailComposition = "hardware.detail.composition"
     case hardwareDetailRenderer = "hardware.detail.renderer"
+    case hardwareDetailFrameRate = "hardware.detail.frameRate"
     case hardwareDetailTiler = "hardware.detail.tiler"
     case hardwareDetailGPUMemory = "hardware.detail.gpuMemory"
     case hardwareDetailDevice = "hardware.detail.device"

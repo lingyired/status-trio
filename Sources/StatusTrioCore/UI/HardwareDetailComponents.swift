@@ -22,6 +22,11 @@ enum HardwareDetailFormat {
         return String(format: "%.1f%%", value)
     }
 
+    static func framesPerSecond(_ value: Double?) -> String {
+        guard let value, value.isFinite, value >= 0 else { return dash }
+        return "\(Int(value.rounded())) FPS"
+    }
+
     static func rpm(_ value: Double?) -> String {
         guard let value, value.isFinite, value >= 0 else { return dash }
         return "\(Int(value.rounded())) RPM"

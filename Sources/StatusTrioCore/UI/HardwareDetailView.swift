@@ -306,6 +306,8 @@ struct HardwareDetailView: View {
                       scale: .percent)
             HardwareDetailCard {
                 VStack(alignment: .leading, spacing: 6) {
+                    HardwareDetailRow(label: localization.string(.hardwareDetailFrameRate),
+                                      value: HardwareDetailFormat.framesPerSecond(detail?.framesPerSecond))
                     HardwareDetailRow(label: localization.string(.hardwareDetailRenderer),
                                       value: HardwareDetailFormat.percent(detail?.rendererUtilization))
                     HardwareDetailRow(label: localization.string(.hardwareDetailTiler),

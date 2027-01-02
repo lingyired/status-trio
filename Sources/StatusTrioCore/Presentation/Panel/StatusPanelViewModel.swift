@@ -802,6 +802,7 @@ final class StatusPanelViewModel: ObservableObject {
         store.powerSampling.end(.panel)
         store.powerSampling.end(.powerInfoBar)
         store.hardwareMetrics.end(.panel)
+        store.hardwareMetrics.setDetailDemand(nil)
         store.topApps.setDemand(nil)
         cancellables.removeAll()
     }

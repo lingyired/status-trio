@@ -1058,6 +1058,44 @@ final class HardwareMetricsServiceTests: XCTestCase {
     }
 
 
+    func testFrameBaselineKeepsTheRateOnScreen() async {
+        let clock = Clock()
+        let recorder = Recorder()
+        let service = HardwareMetricsService(automaticScheduling: false, now: { clock.date },
+                                             reader: recorder.waitingReader())
+        service.setDetailDemand(.gpu)
+        service.begin(.panel, metrics: [.gpuUsage])
+        await awaitReadingStarted(recorder)
+        func answer(_ index: Int, _ rate: Double?) async {
+            var reading = HardwareMetricsSnapshot.empty
+            reading.gpuDetail = GPUDetailReading(deviceName: "GPU", usage: 37, rendererUtilization: nil,
+                                                 tilerUtilization: nil, inUseSystemMemoryBytes: nil,
+                                                 sampledAt: clock.date, framesPerSecond: rate)
+            recorder.continuations[index].resume(returning: reading)
+            await drain(80)
+        }
+        await answer(0, 60)
+        XCTAssertEqual(service.observable.snapshot.gpuDetail?.framesPerSecond, 60)
+
+        service.setDetailDemand(nil)
+        service.setDetailDemand(.gpu)
+        service.forceRefresh()
+        await drain(80)
+        XCTAssertEqual(recorder.continuations.count, 2)
+        await answer(1, nil)
+        XCTAssertEqual(service.observable.snapshot.gpuDetail?.framesPerSecond, 60)
+
+        // Counters that stay away are unavailable, not a frame rate.
+        clock.date += HardwareMetricSample.cacheLifetime + 1
+        service.forceRefresh()
+        await drain(80)
+        XCTAssertEqual(recorder.continuations.count, 3)
+        await answer(2, nil)
+        XCTAssertNotNil(service.observable.snapshot.gpuDetail)
+        XCTAssertNil(service.observable.snapshot.gpuDetail?.framesPerSecond)
+        service.stopAll()
+    }
+
     func testSwitchingDetailDropsLatePayloadFromPreviousPage() async {
         let clock = Clock()
         let recorder = Recorder()

@@ -1553,6 +1553,7 @@
 "hardware.detail.nice" = "Nice";
 "hardware.detail.composition" = "Kernzusammensetzung";
 "hardware.detail.renderer" = "Renderer";
+"hardware.detail.frameRate" = "Bildrate";
 "hardware.detail.tiler" = "Tiler";
 "hardware.detail.gpuMemory" = "GPU-Speicher (geteilt)";
 "hardware.detail.device" = "Gerät";

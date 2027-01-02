@@ -271,6 +271,22 @@ final class HardwareMonitorPanelDemandTests: XCTestCase {
         XCTAssertFalse(service.isRunning)
     }
 
+    func testStoppingThePanelOnDetailEndsDetailWorkOthersDoNotNeed() {
+        let fixture = makeFixture()
+        let panel = startVisible(fixture)
+        defer {
+            fixture.store.setPopoverVisible(false)
+            fixture.store.stop()
+        }
+        let service = fixture.store.hardwareMetrics
+        panel.showHardwareDetail(.gpu)
+        XCTAssertEqual(service.detailKind, .gpu)
+
+        panel.stop()
+        XCTAssertNil(service.demands[.panel])
+        XCTAssertNil(service.detailKind, "another GPU demand must not keep the page's readers going")
+    }
+
     func testAlongsideHardwareDemandUnionsMetricsAndDropsDetailOnlyWork() {
         let fixture = makeFixture()
         let panel = startVisible(fixture)
